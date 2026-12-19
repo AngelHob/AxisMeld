@@ -1261,6 +1261,27 @@ class VIEW3D_MT_axismeld_lighting(Menu):
         shading = context.space_data.shading
         if shading.type == 'SOLID':
             self.layout.prop(shading, 'light', expand=True)
+            from axismeld import menubar_runtime
+            from axismeld.translations import iface
+            # Header menus must never fall back to a larger viewport in another area.
+            source = menubar_runtime.resolve_source(context)
+            local = source and source.area == context.area and context.space_data == context.area.spaces.active
+            token = menubar_runtime.source_token(context) if local else ''
+            key = 'view.shadows'
+            _, path, hint = viewport_actions.COMMANDS[key]
+            state = menubar_runtime.state(context, 'command', key, token) if token else None
+            enabled = bool(state and menubar_runtime.available(context, 'command', key, token)[0])
+            checked = bool(state and state[1])
+            self.layout.separator()
+            row = self.layout.row()
+            row.enabled = enabled
+            op = row.operator('axismeld.menubar_execute', text=iface(path[-1], MENU_CONTEXT),
+                              translate=False, icon='CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT')
+            op.kind, op.key, op.token, op.reason = 'command', key, token, hint
+            row = self.layout.row()
+            row.enabled = enabled and checked
+            row.prop(shading, 'shadow_intensity', text=_t(context, 'Shadow Intensity', '阴影强度'),
+                     translate=False, slider=True)
         elif shading.type in {'MATERIAL', 'RENDERED'}:
             suffix = '_render' if shading.type == 'RENDERED' else ''
             if viewport_actions.selected_light_field(context):
