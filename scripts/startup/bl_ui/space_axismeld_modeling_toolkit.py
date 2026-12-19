@@ -6,6 +6,7 @@ from functools import cache
 import bpy
 from axismeld import adapter, menubar_runtime, modeling_adapter, selection_constraints as constraints
 from axismeld import modeling_tool_entries, pick_angle, property_navigation
+from axismeld.maya_options import OPTION_COMMANDS
 from axismeld.translations import tip
 from .space_axismeld_layout import _t, is_maya_panel
 from .space_toolsystem_common import ToolSelectPanelHelper
@@ -172,6 +173,21 @@ def show_settings(context, operator):
 
 
 
+@cache
+def _component_option(key):
+    if key not in {'mesh.extrude_region', 'mesh.bevel_vertices', 'mesh.bevel_edges',
+                   'mesh.bridge', 'mesh.subdivide'}:
+        return None
+    option = key + '.options'
+    spec = modeling_adapter.SPECS.get(option)
+    if option not in OPTION_COMMANDS or not spec or len(spec.calls) != 1:
+        return None
+    call = spec.calls[0]
+    if call.invoke and call.operator in {'axismeld.mesh_parameters', 'axismeld.extrude_options'}:
+        return option
+    return None
+
+
 def _availability(context, token, groups):
     # The sidebar must not dispatch to a different viewport if its own view is hidden.
     source = menubar_runtime.shortcut_source(context, 'command', 'tool.mesh_knife', token)
@@ -186,6 +202,10 @@ def _availability(context, token, groups):
             for key, *_ in group:
                 ok, reason = modeling_adapter.available(bpy.context, key, cache=cache, panel_preview=True)
                 results[key] = (ok, reason, key in _SETTINGS and active_tool == _SETTINGS[key])
+                if context.mode == 'EDIT_MESH' and (option := _component_option(key)):
+                    enabled, hint = modeling_adapter.available(
+                        bpy.context, option, cache=cache, panel_preview=True)
+                    results[option] = (enabled, hint, False)
     return results
 
 
@@ -236,9 +256,13 @@ def _group(layout, context, status, token, columns, title, commands):
     grid.scale_y = 1.12
     for key, english, chinese, icon in commands:
         ok, reason, active = status.get(key, (False, '', False))
-        cell = grid.row(align=True)
+        option = _component_option(key) if context.mode == 'EDIT_MESH' else None
+        row = grid.row(align=True)
+        cell = row.row(align=True) if option else row
         cell.enabled = ok
-        if icon.startswith('ops.'):
+        if option and context.region.width < 144 * context.preferences.system.ui_scale:
+            art = {}
+        elif icon.startswith('ops.'):
             cell.context_string_set('axismeld_toolkit_icon', icon)
             art = {'icon_value': ToolSelectPanelHelper._icon_value_from_icon_handle(icon)}
         else:
@@ -259,6 +283,15 @@ def _group(layout, context, status, token, columns, title, commands):
         if key in _SETTINGS and ok:
             hint = _t(context, 'Double-click to open Tool Settings', '双击打开工具设置')
             op.axismeld_shelf_tip = '\n'.join(filter(None, (hint, op.axismeld_shelf_tip)))
+        if option:
+            # A separate sibling keeps both the tool artwork and the shelf payload off the gear.
+            gear = row.row(align=True)
+            gear.ui_units_x = 1.15
+            enabled, hint, _ = status.get(option, (False, 'Requires a 3D View.', False))
+            gear.enabled = enabled
+            op = gear.operator('axismeld.menubar_execute', text='', icon='PREFERENCES')
+            op.kind, op.key, op.token = 'command', option, token
+            op.reason = hint or modeling_adapter.SPECS[option].label
 
 
 def draw(layout, context):
@@ -276,7 +309,8 @@ def draw(layout, context):
         columns = 2 if context.region.width >= 242 * context.preferences.system.ui_scale else 1
         _constraints(layout, context, token, columns)
         _group(layout, context, status, token, columns, ('Mesh', '网格'), _MESH)
-        _group(layout, context, status, token, columns, ('Components', '组件'), components)
+        component_columns = 1 if edit and context.region.width < 312 * context.preferences.system.ui_scale else columns
+        _group(layout, context, status, token, component_columns, ('Components', '组件'), components)
         _group(layout, context, status, token, columns, ('Tools', '工具'), _TOOLS)
 
     header, body = layout.panel('AXISMELD_PT_toolkit_more', default_closed=mesh_mode)

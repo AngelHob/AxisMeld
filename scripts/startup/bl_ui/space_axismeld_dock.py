@@ -557,6 +557,7 @@ class AXISMELD_OT_select_channel(Operator):
     token: StringProperty(options={'SKIP_SAVE'})
     row: IntProperty(min=-3, max=9, options={'SKIP_SAVE'})
     range_end: IntProperty(default=-1, min=-1, max=9, options={'HIDDEN', 'SKIP_SAVE'})
+    range_ctrl: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     full_label: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     group: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     expected_mask: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
@@ -567,6 +568,8 @@ class AXISMELD_OT_select_channel(Operator):
         if properties.row < 0:
             return _t(context, 'Change the channel selection only', '仅更改通道选择')
         prefix = iface(properties.full_label, 'AxisMeld') + '\n' if properties.full_label else ''
+        prefix += _t(context, 'Ctrl-drag from an unselected row to add a range, or a selected row to remove it',
+                     'Ctrl 拖动通道名，从未选行开始追加，从已选行开始移除') + '\n'
         if context.mode == 'OBJECT':
             return prefix + _t(
                 context, 'Drag labels or Shift-click for a range, Ctrl toggles, right-click edits. With Select active, '
@@ -586,8 +589,18 @@ class AXISMELD_OT_select_channel(Operator):
         if self.range_end >= 0:
             if self.row < 0 or not self.display or not shown & (1 << self.range_end):
                 return {'CANCELLED'}
-            bits, anchor = channel_actions.select(0, self.row, self.range_end, shift=True)
-            selection = bits & shown, anchor
+            bits, start = channel_actions.select(0, self.row, self.range_end, shift=True)
+            bits &= shown
+            if self.range_ctrl:
+                if self.expected_mask != mask:
+                    return {'CANCELLED'}
+                if mask & (1 << self.row):
+                    bits = mask & ~bits
+                    start = (anchor if anchor >= 0 and bits & (1 << anchor)
+                             else (bits & -bits).bit_length() - 1)
+                else:
+                    bits |= mask
+            selection = bits, start
         elif self.row == -3:
             if mask != self.expected_mask:
                 return {'CANCELLED'}
@@ -1499,6 +1512,7 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                     if not translated or compact:
                         op.full_label = name + ' ' + axis
                     op.token, op.row, op.display = token, number, repr(view)
+                    op.expected_mask = mask
                     value = split.row(align=True)
                     if context.mode == 'OBJECT':
                         value.context_string_set('axismeld_channel', prop)

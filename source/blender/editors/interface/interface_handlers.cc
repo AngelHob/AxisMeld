@@ -452,6 +452,7 @@ struct HandleButtonData {
   int axismeld_channel_start = -1;
   int axismeld_channel_end = -1;
   int axismeld_channel_hover = -1;
+  int axismeld_channel_ctrl_mask = -1;
   std::string axismeld_channel_stamp;
   std::string axismeld_quick_token;
   bool axismeld_search_capture = false;
@@ -1061,6 +1062,10 @@ static void apply_but_func(bContext *C, Button *but)
       after->opptr->data = IDP_CopyProperty(static_cast<IDProperty *>(but->opptr->data));
       if (channel_range) {
         RNA_int_set(after->opptr, "range_end", but->active->axismeld_channel_end);
+        if (but->active->axismeld_channel_ctrl_mask >= 0) {
+          RNA_boolean_set(after->opptr, "range_ctrl", true);
+          RNA_int_set(after->opptr, "expected_mask", but->active->axismeld_channel_ctrl_mask);
+        }
       }
       else if (but->active && but->active->axismeld_toolbox_double_click) {
         RNA_boolean_set(after->opptr, "axismeld_show_settings", true);
@@ -5663,7 +5668,8 @@ static int axismeld_channel_pick(const Button *but, const HandleButtonData *data
   if (button_contains_point_px(but, data->region, event->xy)) {
     return data->axismeld_channel_start;
   }
-  if (event->modifier || event->keymodifier ||
+  const bool ctrl_range = data->axismeld_channel_ctrl_mask >= 0;
+  if ((ctrl_range ? event->modifier != KM_CTRL : event->modifier != 0) || event->keymodifier ||
       std::abs(event->xy[1] - origin[1]) <= WM_event_drag_threshold(event))
   {
     return -1;
@@ -5707,7 +5713,13 @@ std::optional<bool> channel_drag_selection(const Button *but)
   if (row < 0 || axismeld_channel_stamp(but) != data.axismeld_channel_stamp) {
     return std::nullopt;
   }
-  return row >= std::min(first, last) && row <= std::max(first, last);
+  const bool in_range = row >= std::min(first, last) && row <= std::max(first, last);
+  const int mask = data.axismeld_channel_ctrl_mask;
+  if (mask >= 0) {
+    /* Always start from the pressed selection, even when dragging back over a row. */
+    return in_range ? !(mask & (1 << first)) : bool(mask & (1 << row));
+  }
+  return in_range;
 }
 
 static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
@@ -5746,10 +5758,22 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
         button_contains_point_px(but, data->region, event->prev_press_xy);
     if ((event->type == LEFTMOUSE && event->val == KM_PRESS) || data->axismeld_toolbox_double_click)
     {
-      if (event->val == KM_PRESS && !event->modifier && !event->keymodifier && data->area &&
-          data->area->spacetype == SPACE_VIEW3D && data->region->regiontype == RGN_TYPE_UI)
+      if (event->val == KM_PRESS && (!event->modifier || event->modifier == KM_CTRL) &&
+          !event->keymodifier && data->area && data->area->spacetype == SPACE_VIEW3D &&
+          data->region->regiontype == RGN_TYPE_UI)
       {
         data->axismeld_channel_start = axismeld_channel_label(but);
+        data->axismeld_channel_ctrl_mask = -1;
+        if (data->axismeld_channel_start >= 0 && event->modifier == KM_CTRL) {
+          if (RNA_struct_find_property(but->opptr, "range_ctrl") &&
+              RNA_struct_find_property(but->opptr, "expected_mask"))
+          {
+            data->axismeld_channel_ctrl_mask = RNA_int_get(but->opptr, "expected_mask");
+          }
+          if (data->axismeld_channel_ctrl_mask < 0) {
+            data->axismeld_channel_start = -1;
+          }
+        }
         if (data->axismeld_channel_start >= 0) {
           data->axismeld_channel_stamp = axismeld_channel_stamp(but);
           data->dragstartx = event->xy[0];
