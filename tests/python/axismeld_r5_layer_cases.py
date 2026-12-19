@@ -130,20 +130,35 @@ def _input(api):
         yield from settle()
         grip = shot('display')
         api['log']('LAYER_BAR', side.width, grip)
-        yield from click(side.width - 47, 62)
+        yield from click(side.width - 38, 62)
         api['grab']('layer-actions-selection')
         yield from api['tap']('RET')
         yield from settle()
         new, = set(root.children) - initial
         assert set(new.objects) == {obj} and set(obj.users_collection) == original | {new}
         assert obj.select_get() and layer.objects.active == obj
-        yield from click(side.width - 68, 62)
+        yield from click(side.width - 58, 62)
         api['grab']('layer-actions-empty')
         yield from api['tap']('RET')
         yield from settle()
         empty, = set(root.children) - initial - {new}
         assert not empty.objects and set(obj.users_collection) == original | {new}
         api['log']('LAYER_NEW', new.name, empty.name)
+        yield from click(18, 184)
+        with api['view']():
+            state = bar._display(ctx)
+            master = layer.layer_collection
+            assert state.row == bar._identity(master.children[new.name])
+        yield from click(side.width - 98, 62)
+        assert next(iter(state.ordered(master, enumerate(master.children))))[1].collection == new
+        yield from click(side.width - 78, 62)
+        assert next(iter(state.ordered(master, enumerate(master.children))))[1].collection != new
+        assert layer.objects.active == obj and obj.select_get()
+        assert tuple(root.children)[1:] == (new, empty)
+        yield from click(29, 43)
+        api['grab']('layer-actions-menu')
+        yield from api['tap']('ESC')
+        yield from settle()
         ctx.preferences.view.language = 'zh_HANS'
         ctx.preferences.view.use_translate_interface = True
         yield from settle()

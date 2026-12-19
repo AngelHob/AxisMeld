@@ -44,11 +44,17 @@ def _smooth(api):
         with api['view']():
             assert not adapter.available(bpy.context, cmd)[0], 'dependent key'
             other.relative_key = obj.data.shape_keys.reference_key
+            other.value = 1.0
+            assert not adapter.available(bpy.context, cmd)[0], 'second contributing key'
+            other.value = 0.0
             target.lock_shape = True
             assert not adapter.available(bpy.context, cmd)[0], 'locked target'
             target.lock_shape = False
             bpy.context.view_layer.update()
-        assert api['dispatch'](cmd) == {'FINISHED'}
+            valid, reason = adapter.available(bpy.context, cmd)
+            assert valid, reason
+        result = api['dispatch'](cmd)
+        assert result == {'FINISHED'}, result
         yield from api['wait'](10)
         with api['view']():
             _tool(api)
@@ -76,7 +82,11 @@ def _mask(api):
         bpy.context.view_layer.update()
     try:
         for key in ('ESC', 'RET'):
-            assert api['dispatch'](cmd) == {'RUNNING_MODAL'}
+            with api['view']():
+                valid, reason = adapter.available(bpy.context, cmd)
+                assert valid, reason
+            result = api['dispatch'](cmd)
+            assert result == {'RUNNING_MODAL'}, result
             yield from api['wait'](6)
             assert obj.mode == 'OBJECT' and obj.vertex_groups.active == previous
             yield from api['tap'](key, count=10)

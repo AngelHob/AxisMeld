@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """R3 private window case for the two Display > Kinematics > Joints rows."""
 import bpy
-from axismeld import adapter
+from axismeld import modeling_adapter
 
 
 def _armatures(api):
@@ -48,7 +48,7 @@ def _armatures(api):
             yield from api['wait'](6)
             with api['view']():
                 assert main.show_object_viewport_armature == show
-                assert adapter.command_state(ctx, cmd) == ('radio', True)
+                assert modeling_adapter.command_state(ctx, cmd) == ('radio', True)
                 assert visible(main) == (show, False, True), (cmd, visible(main))
                 assert visible(side) == (True, False, True), (cmd, visible(side))
                 assert protected() == initial, (cmd, protected(), initial)

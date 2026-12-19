@@ -1,0 +1,42 @@
+{
+  "versions": [
+    "5cb16515a5d",
+    "b46d74af317"
+  ],
+  "roots": [
+    ["common", "3777681056bb4aedbbdf08fc5d61b41edbf3cb1ed80ef734a26e55bfe1a7170f"],
+    ["pane", "9f6d752c145628b53ac7eb0fb8bac15b9a6ace4a0e886b86b3ff8c9cddc76bc6"],
+    ["modeling", "835df3aa8e373e9447542be52c3f0dda985c14e8c02d49f462726860470ce5f5"]
+  ],
+  "prior_tree": "f2fda558e729ed2519433a3424963382d0065a3d7cd066f6036c33b34a7de035",
+  "new_commands": [
+    "display.hide_type_armature",
+    "display.show_type_armature",
+    "sculpt.mask_target",
+    "sculpt.mask_target.options",
+    "sculpt.smooth_target",
+    "sculpt.smooth_target.options",
+    "view.no_scene_lights"
+  ],
+  "new_rows": [
+    "m3.display.hide_type_armature",
+    "m3.display.show_type_armature",
+    "m3.sculpt.mask_target",
+    "m3.sculpt.smooth_target"
+  ],
+  "moves": [],
+  "previous_rows": [
+    ["maya.common.display.hide.hide_kinematics", 2, {"id": "maya.common.display.hide.hide_kinematics.joints", "kind": "disabled", "label": "Joints", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.common.display.show.show_kinematics", 2, {"id": "maya.common.display.show.show_kinematics.joints", "kind": "disabled", "label": "Joints", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.modeling.mesh_tools.sculpting_tools", 19, {"id": "maya.modeling.mesh_tools.sculpting_tools.smooth_target_tool", "kind": "disabled", "label": "Smooth Target Tool", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.modeling.mesh_tools.sculpting_tools.smooth_target_tool", 0, {"id": "maya.modeling.mesh_tools.sculpting_tools.smooth_target_tool.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}],
+    ["maya.modeling.mesh_tools.sculpting_tools", 21, {"id": "maya.modeling.mesh_tools.sculpting_tools.mask_target_tool", "kind": "disabled", "label": "Mask Target Tool", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.modeling.mesh_tools.sculpting_tools.mask_target_tool", 0, {"id": "maya.modeling.mesh_tools.sculpting_tools.mask_target_tool.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}]
+  ],
+  "restore": [
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya command adapter not implemented"}, ["maya.common.edit.keys.cut_keys", "maya.common.edit.keys.copy_keys", "maya.common.edit.keys.delete_keys", "maya.pane.panels.panel.trax_editor", "maya.pane.panels.panel.uv_editor"]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Trax Editor", "reason": "Maya command adapter not implemented"}, ["maya.common.windows.animation_editors.trax_editor"]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Animation Layers", "reason": "Maya command adapter not implemented"}, ["maya.common.windows.relationship_editors.animation_layers"]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Use No Lights", "reason": "Maya command adapter not implemented"}, ["maya.pane.lighting.use_no_lights"]]
+  ]
+}

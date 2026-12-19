@@ -166,6 +166,19 @@ class MenubarIsolationTests(unittest.TestCase):
         self._restore_added_rows(tree, delta, 135)
         return command_ids - additions
 
+    def _restore_layers_keys_catalog(self, tree, command_ids, added_commands):
+        """Check R5 native routes, then replay the entire previously delivered menu."""
+        from axismeld.commands import COMMANDS
+
+        delta = json.loads(Path(__file__).with_name('axismeld_hotbox_layers_keys.json').read_text('utf-8'))
+        self.assertEqual(delta['versions'], ['5cb16515a5d', 'b46d74af317'])
+        additions = set(delta['new_commands'])
+        self.assertTrue(additions <= command_ids)
+        self.assertFalse([k for k in additions if COMMANDS[k].key])
+        added_commands.update(additions)
+        self._restore_added_rows(tree, delta, 14)
+        return command_ids - additions
+
     def _restore_workspace_time_catalog(self, tree, command_ids, added_commands):
         """Check the R4 aliases, options and time slider before replaying the R3 boundary."""
         from axismeld.commands import COMMANDS
@@ -208,6 +221,7 @@ class MenubarIsolationTests(unittest.TestCase):
         def digest(data):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
+        command_ids = self._restore_layers_keys_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_workspace_time_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_viewport_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_interaction_catalog(tree, command_ids, added_commands)
@@ -551,7 +565,7 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld import hotbox_runtime, viewport_actions
         from axismeld.commands import COMMANDS
         source = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_hotbox_model.cc').read_text()
-        commands = {*PANEL_ACTIONS.values(), 'view.scene_lights', 'view.default_lighting',
+        commands = {*PANEL_ACTIONS.values(), 'view.scene_lights', 'view.no_scene_lights', 'view.default_lighting',
                     'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
                     'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected',
                     'view.create_camera_from_view', 'view.cycle_through_cameras', 'view.look_at_selection',

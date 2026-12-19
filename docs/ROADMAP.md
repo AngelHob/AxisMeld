@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R5 右侧编辑与主菜单
+
+[显示层行操作](development/2026-12-19-layer-actions.md)、[保留多选切活动物体](development/2026-12-19-channel-object-menu.md)、[固定插件面板](development/2026-12-19-channel-pinned.md)、[动画窗口](development/2026-12-19-window-animation.md)与[形态键工具](development/2026-12-19-sculpt-target-options.md)已接入。下一步围绕通道中键拖动、显示与动画各自滚动、工作区与当前选择关系继续。[灰项清单](development/2026-12-19-grey-inventory.md)分开处理真实缺项、动态绑定和参数格，先复用现有能力。参考[本批结果](compatibility/2026-12-19-layer-editor-input.md)。
+
 ## 2026-12-19 · R4 面板与操作衔接
 
 [右侧常驻双区](development/2026-12-19-channel-layer-split.md)、[UV 边界开关](development/2026-12-19-uv-seam-visibility.md)、[工作区文件](development/2026-12-19-workspace-exchange.md)、[K 拖动时间](development/2026-12-19-virtual-time.md)与建模选项已接入。[逐项结果](compatibility/2026-12-19-workspace-time-display.md)区分开发期实测、人工复核和待做的整包任务。后续继续整理主界面中可直接复用的原生入口、热盒与右键操作，再处理建模参数。UV 专项开发和外部格式保持原有分工。
