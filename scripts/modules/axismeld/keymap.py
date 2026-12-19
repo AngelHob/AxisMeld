@@ -627,7 +627,8 @@ def _command_modes(command, *, pose_space=False):
     if command in MENU_SET_COMMANDS or command in PANEL_DISPLAY_COMMANDS:
         return _VIEW_MODES
     if command == 'hotbox.open':
-        return _MODEL_MODES.union({'Pose', 'Sculpt'}) if pose_space else _MODEL_MODES
+        return (_MODEL_MODES.union({'Pose', 'Sculpt', 'Grease Pencil Edit Mode', 'Grease Pencil Draw Mode'})
+                if pose_space else _MODEL_MODES)
     targets = command_targets(command)
     return frozenset({'Object Mode', 'Mesh'}) if '3D View' in targets else frozenset(targets)
 
@@ -663,7 +664,7 @@ def addon_conflicts(keyconfig, bindings):
 
 
 def _pose_space_owner(keyconfigs):
-    """Mirror the shared Pose/Sculpt gate in wm_axismeld_playback_space, without polling."""
+    """Mirror the shared gate in wm_axismeld_playback_space, without polling."""
     def mapping(config, name):
         return next((km for km in config.keymaps if km.name == name and _map_modes(km)), None)
 

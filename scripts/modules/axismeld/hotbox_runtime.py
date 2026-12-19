@@ -21,7 +21,7 @@ from .context_hotbox import (COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COM
                              target_provider, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS)
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
 from .history_hotbox import HISTORY_LINKS, HISTORY_ROOT
-from . import context_face_mapping, hotbox_uv
+from . import context_face_mapping, hotbox_generate, hotbox_uv
 from .context_modeling_hotbox import (modeling_root, MODEL_ROOTS, MODEL_COMPANION_MAP,
                                      MODEL_COMPANION_ROOTS, MODEL_MENU_COMMANDS, requires_explicit_selection)
 from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
@@ -81,7 +81,7 @@ _session_document = {'schema_version': 1, 'settings': {}}
 # selectors, preferences pages and workspace routes are callable from Window and File.
 SUPPORTED_COMMANDS = frozenset({
     *hotbox_edit.PARENTS,
-    *viewport_hud.COMMANDS, *context_face_mapping.COMMANDS, *hotbox_uv.COMMANDS,
+    *viewport_hud.COMMANDS, *context_face_mapping.COMMANDS, *hotbox_uv.COMMANDS, *hotbox_generate.COMMANDS,
     *viewport_actions.COMMANDS,
     *viewport_actions.LISTS,
     *viewport_actions.POPOVERS,
@@ -184,6 +184,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
             return hotbox_zones.run(context, command)
         if command.startswith(hotbox_workflow.PREFIX):
             return hotbox_workflow.run(context, command, _settings)
+        if command in hotbox_generate.COMMANDS:
+            return {'CANCELLED'} if polygon_row else hotbox_generate.run(context, command)
         if command in hotbox_uv.COMMANDS:
             return {'CANCELLED'} if polygon_row else hotbox_uv.run(context, command)
         if command in context_face_mapping.COMMANDS:
@@ -822,6 +824,9 @@ def validate_snapshot(value):
                 if children or not hotbox_zones.command_allowed(
                         identifier, parent_id, node.get('direction'), node['command']):
                     raise ValueError('Invalid hotbox zone action')
+            elif identifier in hotbox_generate.ROWS or node['command'] in hotbox_generate.COMMANDS:
+                if not hotbox_generate.valid_node(identifier, node['command'], parent_id, parent_command, children):
+                    raise ValueError('Unexpected Generate hotbox command')
             elif identifier in hotbox_uv.ROWS or node['command'] in hotbox_uv.COMMANDS:
                 key = node['command']
                 option = key.endswith('.options')
@@ -1334,6 +1339,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             enabled = (context.mode == 'OBJECT' and (scope != 'ALL' or not context.selected_objects) and
                        polygon_display.allowed(context, node['command'], scope))
             reason = '' if enabled else polygon_display.unavailable_reason(context, node['command'], scope)
+        elif node['command'] in hotbox_generate.COMMANDS:
+            enabled, reason = hotbox_generate.available(context, node['command'], cache=capability_cache)
         elif node['command'] in hotbox_uv.COMMANDS:
             enabled, reason = hotbox_uv.available(context, node['command'], cache=capability_cache)
         elif node['command'] in context_face_mapping.COMMANDS:
@@ -1416,6 +1423,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
         node['reason'] = (node['reason'] if identifier.startswith((OBJECT_MENU + '.', OBJECT_ROOT + '.',
                                                                   CREATE_MENU + '.', CREATE_ROOT + '.',
                                                                   COMPONENT_MENU + '.', 'maya.modeling.uv.',
+                                                                  'maya.modeling.generate.',
                                                                   CONVERSION_MENU + '.', CONVERSION_ROOT + '.',
                                                                   HISTORY_ROOT + '.',
                                                                   *(root + '.' for root in (*MODEL_ROOTS, *MODEL_COMPANION_ROOTS))))
@@ -1460,6 +1468,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                     state = adapter.modeling_adapter.command_state(context, node['command'])
                 elif node['command'] in viewport_actions.COMMANDS:
                     state = viewport_actions.command_state(context, node['command'])
+                elif node['command'] in hotbox_generate.COMMANDS:
+                    state = hotbox_generate.state(context, node['command'])
                 elif node['command'] in viewport_hud.COMMANDS:
                     state = viewport_hud.command_state(context, node['command'])
                 elif node['command'] in {'view.wireframe', 'view.shaded'}:

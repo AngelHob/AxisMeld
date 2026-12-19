@@ -3899,7 +3899,7 @@ static PointerRNA wm_axismeld_bone_tool_properties(const bContext *C,
   return props;
 }
 
-/* Native Pose and Sculpt have a playback shortcut after mode/third-party handlers but before the
+/* The native playback shortcut follows mode and third-party handlers and precedes the
  * general 3D View map. Only defer this particular hit, never replay the event. */
 static bool wm_axismeld_playback_space(bContext *C, const wmKeyMapItem &item, const wmEvent &event)
 {
@@ -3907,7 +3907,11 @@ static bool wm_axismeld_playback_space(bContext *C, const wmKeyMapItem &item, co
       (event.flag & WM_EVENT_IS_REPEAT) || !STREQ(item.idname, "SCREEN_OT_animation_play") ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
       (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)) ||
-      !ELEM(CTX_data_mode_enum(C), CTX_MODE_POSE, CTX_MODE_SCULPT))
+      !ELEM(CTX_data_mode_enum(C),
+            CTX_MODE_POSE,
+            CTX_MODE_SCULPT,
+            CTX_MODE_PAINT_GREASE_PENCIL,
+            CTX_MODE_EDIT_GREASE_PENCIL))
   {
     return false;
   }

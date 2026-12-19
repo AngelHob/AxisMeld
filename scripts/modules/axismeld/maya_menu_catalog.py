@@ -7,7 +7,7 @@ No command text from Maya or from a user profile is evaluated here.
 """
 from hashlib import sha256
 
-from . import hotbox_uv
+from . import hotbox_generate, hotbox_uv
 from .context_hotbox import COMPONENT_ROOT
 from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
@@ -500,7 +500,9 @@ def rebuild_maya_menus(roots, node):
             if root_id in {'common.windows', 'common.create'}:
                 bindings = PANEL_BINDINGS if root_id == 'common.windows' else CREATE_BINDINGS
                 action = bindings.get((identifier, reference.get('maya_command')))
-            if root_id == 'modeling.uv' and identifier in hotbox_uv.ROWS:
+            if root_id == 'modeling.generate' and identifier in hotbox_generate.ROWS:
+                command, label, unavailable = hotbox_generate.binding(reference)
+            elif root_id == 'modeling.uv' and identifier in hotbox_uv.ROWS:
                 command = hotbox_uv.ROWS[identifier]
                 label = hotbox_uv.LABELS.get(command, label)
                 unavailable = ('Open the UV Editor in a new window' if command == hotbox_uv.EDITOR else '')
@@ -646,7 +648,13 @@ def rebuild_maya_menus(roots, node):
                 MAYA_ROW_INDICATORS[identifier] = indicator
             options = reference.get('options')
             resolved = maya_options.resolve(root_id, reference, command)
-            if command in hotbox_uv.COMMANDS and options and identifier + '.options' in hotbox_uv.ROWS:
+            if command in hotbox_generate.COMMANDS and options:
+                key, title, hint = hotbox_generate.binding(options)
+                if options['id'] != identifier + '.options' or key != command + '.options':
+                    raise ValueError('Unexpected Generate option')
+                result['children'] = [node(options['id'], 'command', title, command=key, reason=hint)]
+                MAYA_ADAPTATION_REASONS[options['id']] = hint
+            elif command in hotbox_uv.COMMANDS and options and identifier + '.options' in hotbox_uv.ROWS:
                 result['children'] = [node(identifier + '.options', 'command', 'Options',
                                            command=hotbox_uv.ROWS[identifier + '.options'],
                                            reason='Change UV tool settings without applying')]

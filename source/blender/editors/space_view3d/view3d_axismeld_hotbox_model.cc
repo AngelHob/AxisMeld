@@ -678,6 +678,60 @@ bool uv_menu_binding(const MenuNode &node,
   return false;
 }
 
+/* The Generate catalog may leave any unimplemented item disabled. Only these exact
+ * original paths can carry commands, including the single Paint Effects option. */
+bool generate_menu_binding(const MenuNode &node,
+                           const std::string_view kind,
+                           const std::string_view parent_id,
+                           const std::string_view parent_command,
+                           const int depth,
+                           const int64_t child_count)
+{
+  constexpr std::string_view root = "modeling.generate";
+  constexpr std::string_view prefix = "maya.modeling.generate.";
+  const std::string_view id = node.id;
+  if (id == root) {
+    return depth == 2 && parent_id == "modeling" && kind == "menu" && node.presentation == "list";
+  }
+  if (!id.starts_with(prefix)) {
+    return false;
+  }
+  const std::string_view suffix = id.substr(prefix.size());
+  const bool direct = suffix.find('.') == std::string_view::npos;
+  if (suffix.empty() || (direct && depth != 3) ||
+      parent_id != (direct ? root : id.substr(0, id.rfind('.'))))
+  {
+    return false;
+  }
+  if (kind != "command") {
+    return node.command.empty() && (kind == "disabled" || kind == "separator" ||
+                                    (kind == "menu" && node.presentation == "list"));
+  }
+  if (node.command != id.substr(std::string_view("maya.modeling.").size())) {
+    return false;
+  }
+  const bool radio = suffix == "paint_on_paintable_objects" || suffix == "paint_on_view_plane";
+  if (node.indicator != (radio ? "radio" : "")) {
+    return false;
+  }
+  if (suffix == "paint_effects_tool") {
+    return child_count == 1;
+  }
+  if (child_count != 0) {
+    return false;
+  }
+  if (suffix == "paint_effects_tool.options") {
+    return depth == 4 && parent_command == "generate.paint_effects_tool";
+  }
+  if (suffix == "curve_utilities.simplify_stroke_path_curves" ||
+      suffix == "curve_utilities.transfer_all_strokes_to_new_object")
+  {
+    return depth == 4 && parent_command.empty();
+  }
+  return radio || suffix == "get_brush" || suffix == "template_brush_settings" ||
+         suffix == "flip_tube_direction";
+}
+
 struct Parser {
   std::unordered_set<std::string> ids, menu_ids;
   size_t base_nodes = 0;
@@ -775,6 +829,17 @@ struct Parser {
           parent_id != std::string_view(out.id).substr(0, owner.size() + angle_row.size()) ||
           kind != "command" || !angle_options || !out.indicator.empty() ||
           !children->elements().is_empty())
+      {
+        return false;
+      }
+    }
+    const bool generate_action = out.command.starts_with("generate.");
+    if (generate_action || out.id == "modeling.generate" || parent_id == "modeling.generate" ||
+        out.id.starts_with("maya.modeling.generate.") ||
+        parent_id.starts_with("maya.modeling.generate."))
+    {
+      if (!generate_menu_binding(
+              out, kind, parent_id, parent_command, depth, children->elements().size()))
       {
         return false;
       }
@@ -1390,7 +1455,7 @@ struct Parser {
         }
         if ((!face_mapping && !mask && !playblast && !file_action && !edit_popup && !zone && !workflow && !companion && !history_link &&
              !bars && !uv_menu && !angle_options && create_option.empty() && !drag_action &&
-             out.command != "view.tool_settings" && !commands.contains(out.command) &&
+             !generate_action && out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&
              !creation_allows_command(out.id, out.command)) ||

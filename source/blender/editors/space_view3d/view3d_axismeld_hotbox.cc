@@ -365,6 +365,23 @@ static void draw(const wmWindow *window, void *customdata)
   CTX_free(draw_context);
 }
 
+static bool pencil_space_mode(const int mode)
+{
+  return ELEM(mode, CTX_MODE_PAINT_GREASE_PENCIL, CTX_MODE_EDIT_GREASE_PENCIL);
+}
+
+static bool pencil_hotbox_ready(bContext *C)
+{
+  wmWindow *window = CTX_wm_window(C);
+  const Base *base = CTX_data_active_base(C);
+  const Object *ob = CTX_data_active_object(C);
+  return window && screen_maya_layout(window) && base && ob && base->object == ob &&
+         ob->type == OB_GREASE_PENCIL && ob->data &&
+         (ob->mode & (CTX_data_mode_enum(C) == CTX_MODE_EDIT_GREASE_PENCIL ?
+                          OB_MODE_EDIT : OB_MODE_PAINT_GREASE_PENCIL)) &&
+         BASE_VISIBLE(CTX_wm_view3d(C), base);
+}
+
 static bool sculpt_hotbox_ready(bContext *C)
 {
   wmWindow *window = CTX_wm_window(C);
@@ -389,7 +406,8 @@ static bool modeling_menu_poll(bContext *C)
          (ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH,
                CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE,
                CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE) ||
-          (CTX_data_mode_enum(C) == CTX_MODE_SCULPT && sculpt_hotbox_ready(C)));
+          (CTX_data_mode_enum(C) == CTX_MODE_SCULPT && sculpt_hotbox_ready(C)) ||
+          (pencil_space_mode(CTX_data_mode_enum(C)) && pencil_hotbox_ready(C)));
 }
 
 static bool selected_modeling_context(bContext *C, const std::string_view root)
@@ -814,7 +832,8 @@ static bool source_context(bContext *C, const HotboxData &data)
   if (data.playback_object_uid) {
     Object *object = CTX_data_active_object(C);
     if (CTX_data_view_layer(C) != data.component_view_layer || !object ||
-        object->type != (data.mode == CTX_MODE_POSE ? OB_ARMATURE : OB_MESH) ||
+        object->type != (data.mode == CTX_MODE_POSE ? OB_ARMATURE :
+                          pencil_space_mode(data.mode) ? OB_GREASE_PENCIL : OB_MESH) ||
         !object->data || object->id.session_uid != data.playback_object_uid ||
         static_cast<ID *>(object->data)->session_uid != data.playback_data_uid)
     {
@@ -1838,6 +1857,14 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   // Strings must outlive cleanup and Python rebuilding its catalog/context.
   const std::string command = leaf.command, value = leaf.value;
   const bool setting = leaf.kind == MenuKind::Setting;
+  /* Generate belongs to the regular spacebar menu. Use the normal close-before-dispatch
+   * and release guard below, never the tool companion re-arm path. */
+  if (command.starts_with("generate.") &&
+      (!data.tool_root.empty() || data.direct_context_session || leaf.kind != MenuKind::Command ||
+       !leaf.enabled || !source_context(C, data)))
+  {
+    return close_guard(C, op, !data.direct_context_session);
+  }
   if (command.starts_with("mapping.face.")) {
     /* Never turn a pointer target into a selection for projection or its options.
      * With no pointer target, source_context rechecks the explicit face selection. */
@@ -2232,7 +2259,8 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   }
   /* Keep the existing hidden RNA name for the deferred Frames binding. */
   const bool playback_space = RNA_boolean_get(op->ptr, "pose_playback");
-  const bool sculpt = CTX_data_mode_enum(C) == CTX_MODE_SCULPT;
+  const bool paint_space = CTX_data_mode_enum(C) == CTX_MODE_SCULPT ||
+                           pencil_space_mode(CTX_data_mode_enum(C));
   unsigned int playback_object_uid = 0, playback_data_uid = 0;
   HotboxPlayback playback;
   if (playback_space) {
@@ -2242,8 +2270,8 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     }
     Object *object = CTX_data_active_object(C);
     if (!object || !object->data ||
-        (sculpt ? !modeling_menu_poll(C) :
-                  (CTX_data_mode_enum(C) != CTX_MODE_POSE || object->type != OB_ARMATURE)) ||
+        (paint_space ? !modeling_menu_poll(C) :
+                       (CTX_data_mode_enum(C) != CTX_MODE_POSE || object->type != OB_ARMATURE)) ||
         !from_key || direct_context || !tool_root.empty() ||
         event->type != EVT_SPACEKEY || event->modifier || event->keymodifier ||
         event->val != KM_PRESS || (event->flag & WM_EVENT_IS_REPEAT) ||
@@ -2254,7 +2282,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     playback_object_uid = object->id.session_uid;
     playback_data_uid = static_cast<ID *>(object->data)->session_uid;
   }
-  else if (sculpt) {
+  else if (paint_space) {
     return OPERATOR_PASS_THROUGH;
   }
   else if (ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE)) {
@@ -2303,7 +2331,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     if (handler.flag & WM_HANDLER_DO_FREE) {
       continue;
     }
-    if (!sculpt && handler.type == WM_HANDLER_TYPE_OP &&
+    if (!paint_space && handler.type == WM_HANDLER_TYPE_OP &&
         (tool_root.empty() || (modeling && !object_modeling) || (direct_context && !conversion)) &&
         WM_modal_tool_browse(C, reinterpret_cast<const wmEventHandler_Op *>(&handler), event))
     {

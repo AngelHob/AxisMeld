@@ -168,7 +168,7 @@ COMMANDS = MappingProxyType({command.id: command for command in (
               difference='Select the menu set for this session without changing the workspace or view.')
       for identifier, key in MENU_SET_COMMANDS.items()),
     Command('hotbox.open', 'View Hotbox', 'SPACE',
-            difference='Hold for the hotbox and configurable center menus (Views by default). Tap for single or quad view. In Pose and Sculpt modes, tap the default Space key to play or stop animation.'),
+            difference='Hold for the hotbox and configurable center menus (Views by default). Tap for single or quad view. In Pose, Sculpt, Grease Pencil Draw and Grease Pencil Edit modes, tap the default Space key to play or stop animation.'),
     Command('view.maximize_panel', 'Maximize Panel', 'SPACE', shift=True,
             difference='Maximize the current 3D View area with its panels. Press again to restore.'),
     Command('view.focus_panel', 'Focus Panel', 'SPACE', ctrl=True,

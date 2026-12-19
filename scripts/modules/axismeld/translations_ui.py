@@ -1129,7 +1129,7 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Preview Range': '预览范围',
  'Frame Range': '帧范围',
  'Step': '步长',
- 'Hold for the hotbox and configurable center menus (Views by default). Tap for single or quad view. In Pose and Sculpt modes, tap the default Space key to play or stop animation.': '按住打开热盒。中心菜单可自定义，默认为视图。轻点切换单视图和四视图。姿态或雕刻模式下轻点默认空格键播放或停止动画。',
+ 'Hold for the hotbox and configurable center menus (Views by default). Tap for single or quad view. In Pose, Sculpt, Grease Pencil Draw and Grease Pencil Edit modes, tap the default Space key to play or stop animation.': '按住打开热盒。中心菜单可自定义，默认为视图。轻点切换单视图和四视图。姿态、雕刻、蜡笔绘制和蜡笔编辑模式下，轻点默认空格键播放或停止动画。',
  'Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.': '激活内置笔刷，不自动落笔。在物体模式下使用会进入雕刻模式。',
  'Select one local, unshared mesh without modifiers, shape keys, face sets or dynamic topology': '请单选一个本地独立网格，不含修改器、形态键、面组或动态拓扑',
  'Enter Sculpt Mode manually to keep your custom brush': '请手动进入雕刻模式以保留自定义笔刷',
