@@ -95,7 +95,7 @@ def available(context, command, *, source_id=None, cache=None):
         if context.mode == 'EDIT_MESH' and view.local_view is not None and view.axismeld_isolate_counts():
             return False, 'Leave face isolation before entering Material Preview'
         return True, ''
-    if command in interaction_keys.KEYS and command != interaction_keys.CREATE_CAMERA:
+    if command in interaction_keys.ROUTED:
         return interaction_keys.available(context, command)
     if command in viewport_hud.COMMANDS:
         return viewport_hud.available(context, command)
@@ -286,7 +286,7 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         return soft_selection.run(context, command)
     if command in TRANSFORM_OPTIONS:
         return _activate_with_settings(context, TRANSFORM_OPTIONS[command][0])
-    if command in interaction_keys.KEYS and command != interaction_keys.CREATE_CAMERA:
+    if command in interaction_keys.ROUTED:
         return interaction_keys.run(context, command) if invoke else {'CANCELLED'}
     if command in viewport_hud.COMMANDS:
         return viewport_hud.run(context, command)

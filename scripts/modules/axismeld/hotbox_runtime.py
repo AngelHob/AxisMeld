@@ -81,6 +81,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.POPOVERS,
     *viewport_actions.PANEL_ROWS,
     *viewport_actions.NAVIGATION_ROWS,
+    *viewport_actions.NAVIGATION_OPTIONS,
     *viewport_actions.IMAGE_ROWS,
     viewport_actions.CAMERA_ATTRIBUTES,
     *hotbox_sets.COMMANDS, *tool_actions.COMMANDS, *custom_axis.COMMANDS,
@@ -207,6 +208,13 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
                 return window_preferences.run(ctx, key)
 
             return space_axismeld_dock._after_hotbox_release(context, after_release, defer=True)
+        if command in viewport_actions.NAVIGATION_OPTIONS:
+            if polygon_row:
+                return {'CANCELLED'}
+            from bl_ui import space_axismeld_dock
+            from . import navigation_options
+            return space_axismeld_dock._after_hotbox_release(
+                context, lambda ctx, _token: navigation_options.run(ctx, command), defer=True)
         if command in window_preview.ROWS:
             return {'CANCELLED'} if polygon_row else window_preview.hotbox(context, command)
         if command in menubar_actions.WINDOW_EDITOR_ROWS:
@@ -727,10 +735,18 @@ def validate_snapshot(value):
                         (node['command'] != viewport_actions.PAN_ZOOM and children)):
                     raise ValueError('Invalid viewport control row')
             elif node['command'] in navigation or identifier in navigation.values():
-                if (parent_id != 'maya.pane.view.camera_tools' or navigation.get(node['command']) != identifier or
-                        (node['command'] == 'view.fly' and children) or
-                        (node['command'] != 'view.fly' and (len(children) != 1 or children[0]['kind'] != 'disabled'))):
+                body = node['command']
+                if (parent_id != 'maya.pane.view.camera_tools' or navigation.get(body) != identifier or
+                        (body == 'view.fly' and children) or
+                        (body in viewport_actions.NAVIGATION_RTC and
+                         (len(children) != 1 or children[0].get('kind') != 'command' or
+                          children[0].get('command') != body + '.options'))):
                     raise ValueError('Invalid navigation row')
+            elif (node['command'] in viewport_actions.NAVIGATION_OPTIONS or
+                  identifier in viewport_actions.NAVIGATION_OPTIONS.values()):
+                if (children or viewport_actions.NAVIGATION_OPTIONS.get(node['command']) != identifier or
+                        navigation.get(parent_command) != parent_id or node['command'] != parent_command + '.options'):
+                    raise ValueError('Invalid navigation option')
             elif (node['command'] in viewport_actions.IMAGE_ROWS or
                   identifier in {row for row, _ in viewport_actions.IMAGE_ROWS.values()}):
                 if (parent_id != viewport_actions.IMAGE_PARENT or children or
@@ -769,11 +785,19 @@ def validate_snapshot(value):
                 if (views.get(node['command']) != identifier or
                         (node['command'] in {viewport_actions.COPY_PANEL, viewport_actions.DETACH_PANEL, 'panel.panel_editor'}
                          and parent_id != 'pane.panels') or
-                        (node['command'] in viewport_actions.PANEL_EDITOR_LABELS and
+                        ((node['command'] in viewport_actions.PANEL_EDITOR_LABELS or
+                          node['command'] == viewport_actions.REFERENCE_PANEL) and
                          parent_id != 'maya.pane.panels.panel') or
+                        (node['command'] == viewport_actions.EDIT_LAYOUTS and
+                         parent_id != 'maya.pane.panels.saved_layouts') or
                         (node['command'] in viewport_actions.PANE_ACTIONS and parent_id != 'maya.pane.panels.layouts') or
-                        (children and (node['command'] != viewport_actions.LOOK_THROUGH or
-                                       children[0]['kind'] != 'disabled'))):
+                        (node['command'] == viewport_actions.LOOK_THROUGH and
+                         (parent_id != 'pane.panels' or len(children) != 1 or
+                          children[0].get('command') != viewport_actions.LOOK_OPTIONS)) or
+                        (node['command'] == viewport_actions.LOOK_OPTIONS and
+                         (parent_id != views[viewport_actions.LOOK_THROUGH] or
+                          parent_command != viewport_actions.LOOK_THROUGH)) or
+                        (node['command'] != viewport_actions.LOOK_THROUGH and children)):
                     raise ValueError('Invalid Panels row')
             elif node['command'] in window_preview.ROWS or identifier in window_preview.ROWS.values():
                 if not window_preview.valid_row(identifier, node['command'], parent_id, parent_command, children):
@@ -1040,6 +1064,10 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             from .translations import iface
             target = viewport_actions.PANEL_EDITOR_LABELS[node['command']]
             node['label'] = iface(node['label']) + ' (' + iface(target) + ')'
+        elif node['command'] in {viewport_actions.REFERENCE_PANEL, viewport_actions.EDIT_LAYOUTS}:
+            from .translations import iface
+            node['label'] = iface('Linked Libraries (New Window)' if node['command'] == viewport_actions.REFERENCE_PANEL
+                                  else 'Manage Workspace Layouts...')
         scope = _polygon_scope(identifier, node['command'])
         if scope:
             from . import polygon_display
@@ -1068,6 +1096,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             enabled, reason = hotbox_sets.available(context, node['command'])
         elif node['command'] in window_preferences.COMMANDS:
             enabled, reason = window_preferences.available(context, node['command'])
+        elif node['command'] in viewport_actions.NAVIGATION_OPTIONS:
+            enabled, reason = viewport_actions.available(context, node['command'].removesuffix('.options'))
         elif (node['command'] in viewport_actions.LISTS or node['command'] in viewport_actions.PANEL_ROWS or
               node['command'] in viewport_actions.POPOVERS or
               node['command'] in viewport_actions.NAVIGATION_ROWS or

@@ -9,7 +9,8 @@ _OPTION_BODIES = frozenset({
     'normals.average_custom', 'normals.set_from_faces', 'normals.harden_by_angle', 'normals.reverse',
     'mesh.wedge_face', 'mesh.bevel_region_boundary', 'mesh.bridge_faces',
     'mesh.interactive_crease_vertices', 'mesh.interactive_crease_edges',
-    'mesh.connect_path', 'mesh.duplicate_faces', 'mesh.extract_faces',
+    'mesh.connect_path', 'mesh.duplicate_faces', 'mesh.extract_faces', 'mesh.extrude_region',
+    'color.set_value', 'normals.rotate',
 })
 
 
@@ -22,6 +23,8 @@ def requires_explicit_selection(command):
 def _option_cell(node, identifier, body):
     if body == 'mesh.connect_components':
         body = 'mesh.connect_path'
+    elif body == 'mesh.extrude_edges':
+        body = 'mesh.extrude_region'
     if body in _OPTION_BODIES:
         return (node(identifier + '.options', 'command', 'Options', command=body + '.options'),)
     return (node(identifier + '.options', 'disabled', 'Options', enabled=False,

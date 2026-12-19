@@ -4,6 +4,7 @@
 import bpy
 from bpy.props import StringProperty, IntProperty, FloatProperty, BoolProperty, EnumProperty
 from bpy.types import Operator
+from . import shelf_mesh_entry
 from .object_modeling_hotbox import (EDGE_DISPLAY, OBJECT_TOOLS, OBJECT_ACTIONS,
                                      OBJECT_ACTION_COMMANDS, OBJECT_SHADING, OBJECT_SURFACE_ACTIONS,
                                      object_modeling_targets)
@@ -196,9 +197,12 @@ class AXISMELD_OT_object_modeling_tool(Operator):
 
     def execute(self, context):
         special = self.command in _ENTRY
+        shelf_key = shelf_mesh_entry.KEYS.get(self.command)
+        if shelf_key and (self.target_uid or not shelf_mesh_entry.allowed(context, shelf_key)):
+            return {'CANCELLED'}
         if special and not entry_available(context, self.command, preview=True, target_uid=self.target_uid):
             return {'CANCELLED'}
-        if not special and self.command not in OBJECT_TOOLS:
+        if not special and not shelf_key and self.command not in OBJECT_TOOLS:
             self.report({'WARNING'}, 'Unknown Object modeling tool')
             return {'CANCELLED'}
         targets = object_modeling_targets(context, self.target_uid)
@@ -228,7 +232,9 @@ class AXISMELD_OT_object_modeling_tool(Operator):
                     not {obj.session_uid for obj in editing} <= expected or
                     {obj.data.session_uid for obj in editing} != set(meshes)):
                 raise RuntimeError('Native Edit Mode did not enter the complete target set')
-            if self.command in _COMPONENT_TOOLS:
+            if shelf_key:
+                shelf_mesh_entry.activate(context, shelf_key, active, _set_tool)
+            elif self.command in _COMPONENT_TOOLS:
                 if (sum(select_mode) != 1 or (self.command == 'tool.mesh_crease' and select_mode[2])):
                     bpy.ops.mesh.select_mode('EXEC_DEFAULT', False, type='EDGE', use_extend=False, use_expand=False)
                     if tuple(context.tool_settings.mesh_select_mode) != (False, True, False):

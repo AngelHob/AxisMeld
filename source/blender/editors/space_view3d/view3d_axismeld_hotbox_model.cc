@@ -238,7 +238,11 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.node_editor",
                                                   "panel.script_editor",
                                                   "panel.shape_editor",
+                                                  "panel.time_editor",
+                                                  "panel.reference_editor",
+                                                  "panel.edit_layouts",
                                                   "view.look_through_selected",
+                                                  "view.look_through_selected.options",
                                                   "window.display_layers",
                                                   "window.file_paths",
                                                   "window.render_view",
@@ -402,6 +406,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.persportho",
                                                   "view.fly",
                                                   "view.walk",
+                                                  "view.walk.options",
                                                   film_gate,
                                                   gate_mask,
                                                   safe_areas,
@@ -722,7 +727,23 @@ struct Parser {
             }
           }
         }
+        const auto option_body = [](const std::string_view value) {
+          constexpr std::string_view suffix = ".options";
+          return value.ends_with(suffix) ? value.substr(0, value.size() - suffix.size()) :
+                                           std::string_view{};
+        };
+        const std::string_view drag_body = option_body(out.command);
+        const std::string_view drag_row = option_body(out.id);
         for (const CameraDrag &drag : camera_drags) {
+          if (drag_body == drag.command || drag_row == drag.row) {
+            if (drag_body != drag.command || drag_row != drag.row || parent_id != drag.row ||
+                parent_command != drag.command || !children->elements().is_empty())
+            {
+              return false;
+            }
+            drag_action = true;
+            break;
+          }
           if (out.command == drag.command || out.id == drag.row) {
             if (out.command != drag.command || out.id != drag.row ||
                 parent_id != "maya.pane.view.camera_tools" || children->elements().size() != 1)
@@ -766,6 +787,9 @@ struct Parser {
             !panel_matches("view.fly", "maya.pane.view.camera_tools.fly_tool") ||
             ((out.command == "view.walk") != (out.id == "maya.pane.view.camera_tools.walk_tool")) ||
             (out.command == "view.walk" && children->elements().size() != 1) ||
+            !panel_matches("view.walk.options", "maya.pane.view.camera_tools.walk_tool.options") ||
+            (out.command == "view.walk.options" &&
+             (parent_id != "maya.pane.view.camera_tools.walk_tool" || parent_command != "view.walk")) ||
             ((out.command == "view.fly" || out.command == "view.walk") &&
              parent_id != "maya.pane.view.camera_tools") ||
             !panel_matches(along_pos_x, "maya.pane.view.view_along_axis.x") ||
@@ -835,10 +859,24 @@ struct Parser {
             !panel_matches("panel.node_editor", "maya.pane.panels.panel.node_editor") ||
             !panel_matches("panel.script_editor", "maya.pane.panels.panel.script_editor") ||
             !panel_matches("panel.shape_editor", "maya.pane.panels.panel.shape_editor") ||
+            !panel_matches("panel.time_editor", "maya.pane.panels.panel.time_editor") ||
+            !panel_matches("panel.reference_editor", "maya.pane.panels.panel.reference_editor") ||
+            !panel_matches("panel.edit_layouts", "maya.pane.panels.saved_layouts.edit_layouts") ||
+            ((out.command == "panel.time_editor" || out.command == "panel.reference_editor") &&
+             (parent_id != "maya.pane.panels.panel" || !children->elements().is_empty())) ||
+            (out.command == "panel.edit_layouts" &&
+             (parent_id != "maya.pane.panels.saved_layouts" || !children->elements().is_empty())) ||
             ((out.command == "panel.content_browser" || out.command == "panel.render_view" ||
               out.command == "panel.hypershade" || out.command == "panel.node_editor" ||
               out.command == "panel.script_editor" || out.command == "panel.shape_editor") &&
              parent_id != "maya.pane.panels.panel") ||
+            !panel_matches("view.look_through_selected.options",
+                           "maya.pane.panels.look_through_selected.options") ||
+            (out.command == "view.look_through_selected.options" &&
+             (parent_id != "maya.pane.panels.look_through_selected" ||
+              parent_command != "view.look_through_selected")) ||
+            (out.command == "view.look_through_selected" &&
+             (parent_id != "pane.panels" || children->elements().size() != 1)) ||
             ((out.command == "view.look_through_selected") !=
              (out.id == "maya.pane.panels.look_through_selected")))
         {
@@ -912,8 +950,11 @@ struct Parser {
             (next.kind != MenuKind::Command || next.command != "view.camera_pan_zoom_values")) ||
            (file_options &&
             (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
-           (((file_action && !file_options) || create_action || drag_action ||
-             out.command == "view.look_through_selected" || out.command == "view.walk") &&
+           (out.command == "view.look_through_selected" &&
+            (next.kind != MenuKind::Command || next.command != "view.look_through_selected.options")) ||
+           ((drag_action || out.command == "view.walk") &&
+            (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
+           (((file_action && !file_options) || create_action) &&
             next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))

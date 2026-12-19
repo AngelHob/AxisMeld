@@ -257,7 +257,8 @@ static bool wire_copy_destination(bContext *C, wmOperator *op)
 static wmOperatorStatus publish_wire_copy(bContext *C,
                                           Mesh *geometry,
                                           float matrix[4][4],
-                                          const char *name)
+                                          const char *name,
+                                          const bool solid_display = false)
 {
   Main *bmain = CTX_data_main(C);
   Scene *scene = CTX_data_scene(C);
@@ -268,7 +269,7 @@ static wmOperatorStatus publish_wire_copy(bContext *C,
   copy->data = &target->id;
   BKE_mesh_nomain_to_mesh(geometry, target, copy);
   BKE_object_apply_mat4(copy, matrix, false, false);
-  copy->dt = OB_WIRE;
+  copy->dt = solid_display ? OB_SOLID : OB_WIRE;
   copy->visibility_flag |= OB_HIDE_RENDER;
 
   /* The exact collection was checked above. Never substitute a writable parent. */
@@ -297,13 +298,17 @@ static bool split_edges_poll(bContext *C)
 
 static wmOperatorStatus split_edges_exec(bContext *C, wmOperator *op)
 {
-  Object *other;
-  if (!wire_copy_context(C, &other) || !wire_copy_destination(C, op)) {
+  Object *secondary;
+  if (!wire_copy_context(C, &secondary) || !wire_copy_destination(C, op)) {
     return OPERATOR_CANCELLED;
   }
+  /* Swap roles only. Keep the actual active base and selection intact. */
+  const bool reverse = RNA_boolean_get(op->ptr, "reverse");
   const Object *active = CTX_data_active_object(C);
+  const Object *surface = reverse ? secondary : active;
+  const Object *cutter = reverse ? active : secondary;
   float matrix[4][4], other_matrix[4][4], inverse[4][4], relative[4][4];
-  if (!placement(*active, matrix) || !placement(*other, other_matrix) ||
+  if (!placement(*surface, matrix) || !placement(*cutter, other_matrix) ||
       !invert_m4_m4(inverse, matrix))
   {
     return OPERATOR_CANCELLED;
@@ -328,7 +333,7 @@ static wmOperatorStatus split_edges_exec(bContext *C, wmOperator *op)
       return OPERATOR_CANCELLED;
   }
   Mesh *result = axismeld_split_edges_geometry(
-      *id_cast<const Mesh *>(active->data), *id_cast<const Mesh *>(other->data), relative, mode);
+      *id_cast<const Mesh *>(surface->data), *id_cast<const Mesh *>(cutter->data), relative, mode);
   if (!result) {
     if (mode == AxisMeldSurfaceCut::HolePunch || mode == AxisMeldSurfaceCut::CutOut) {
       BKE_report(op->reports,
@@ -342,7 +347,7 @@ static wmOperatorStatus split_edges_exec(bContext *C, wmOperator *op)
     }
     return OPERATOR_CANCELLED;
   }
-  return publish_wire_copy(C, result, matrix, name);
+  return publish_wire_copy(C, result, matrix, name, RNA_boolean_get(op->ptr, "solid_display"));
 }
 
 static bool uniform_faces_poll(bContext *C)
@@ -529,6 +534,18 @@ void MESH_OT_axismeld_split_edges_copy(wmOperatorType *ot)
   };
   PropertyRNA *prop = RNA_def_enum(
       ot->srna, "operation", operations, int(AxisMeldSurfaceCut::Split), "Operation", "");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna,
+                         "reverse",
+                         false,
+                         "Swap Surface and Cutter",
+                         "Cut the other selected surface using the active mesh");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna,
+                         "solid_display",
+                         false,
+                         "Solid Copy",
+                         "Use solid display on the copy. Hide the original manually if it overlaps");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
   ot->poll = split_edges_poll;
   ot->exec = split_edges_exec;

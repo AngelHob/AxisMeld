@@ -343,7 +343,7 @@ def rebuild_maya_menus(roots, node):
     MAYA_ADAPTATION_REASONS.clear()
     MAYA_ROW_IDS.clear()
 
-    def convert(reference, root_id):
+    def convert(reference, root_id, parent_id=''):
         kind = reference['kind']
         identifier = reference['id']
         label = reference['label']
@@ -359,7 +359,7 @@ def rebuild_maya_menus(roots, node):
         if not isinstance(reason, str):
             reason = 'Dynamic Maya members are not connected to Blender'
         if kind == 'menu':
-            children = [convert(child, root_id) for child in visible_children(reference)]
+            children = [convert(child, root_id, identifier) for child in visible_children(reference)]
             extra = {'maya.modeling.mesh.smooth_proxy': (*SMOOTH_DISPLAY, 'mesh.mirror_smooth_proxy'),
                      'modeling.edit_mesh': ('mesh.create_crease_set',)}.get(identifier)
             if extra:
@@ -382,7 +382,16 @@ def rebuild_maya_menus(roots, node):
                 action = bindings.get((identifier, reference.get('maya_command')))
             if root_id == 'pane.panels' and identifier in panel_commands:
                 command = panel_commands[identifier]
-                if command in PANEL_LAYOUTS:
+                if command in {'panel.time_editor', 'panel.reference_editor', 'panel.edit_layouts'}:
+                    if (parent_id != identifier.rpartition('.')[0] or reference.get('maya_command') or
+                            reference.get('children') or reference.get('options') or kind != 'item'):
+                        raise ValueError('Invalid fixed panel action')
+                    unavailable = {
+                        'panel.time_editor': 'Show Nonlinear Animation in this panel.',
+                        'panel.reference_editor': 'Open linked libraries in a new Outliner window.',
+                        'panel.edit_layouts': 'Open the workspace menu to manage saved layouts.',
+                    }[command]
+                elif command in PANEL_LAYOUTS:
                     unavailable = 'Switch this 3D viewport between single and quad view'
                     if command in PANE_ACTIONS:
                         unavailable = ('Close the added panes and keep the original view.' if
@@ -413,7 +422,7 @@ def rebuild_maya_menus(roots, node):
                 elif command == 'panel.shape_editor':
                     unavailable = 'Show existing shape key channels in this panel.'
                 else:
-                    unavailable = ('Look through the selected camera in this view only'
+                    unavailable = ('Look through the selected camera, light or object in this view only'
                                    if command == LOOK_THROUGH else 'Show the editor in this panel')
             elif (root_id == 'common.file' and
                   (identifier, reference.get('maya_command')) in hotbox_files.BINDINGS):

@@ -5,12 +5,18 @@
 from . import file_references, hotbox_rows_key, menubar_visibility
 
 CREATE_CAMERA = 'view.create_camera_from_view'
+DEFAULT_MATERIAL = 'view.use_default_material'
+MESH = frozenset({'selection.vertex_face_pick'})
+PANEL_CHORDS = {CREATE_CAMERA: 'C', DEFAULT_MATERIAL: 'FIVE'}
 OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA})
-VIEW = menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS
-KEYS = OBJECT | VIEW
+VIEW = menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS | {DEFAULT_MATERIAL}
+KEYS = OBJECT | VIEW | MESH
+ROUTED = KEYS.difference(PANEL_CHORDS, MESH)
 ALIASES = {
     'CreateReference': file_references.CREATE,
     'CreateCameraFromView': CREATE_CAMERA,
+    'ToggleUseDefaultMaterial': DEFAULT_MATERIAL,
+    'SelectVertexFaceMask': 'selection.vertex_face_pick',
     'ToggleMainMenubar': menubar_visibility.MAIN,
     'TogglePanelMenubar': menubar_visibility.PANES,
     'ToggleModelEditorBars': menubar_visibility.MODEL,
@@ -25,7 +31,7 @@ def backend(key):
         return menubar_visibility
     if key in hotbox_rows_key.COMMANDS:
         return hotbox_rows_key
-    # The camera action already goes through viewport_actions.
+    # Camera, material and face-corner actions keep their existing adapters.
     return None
 
 

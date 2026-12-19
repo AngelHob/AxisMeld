@@ -1,0 +1,163 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Confirmed numeric extrusion using the native edit-mesh macros."""
+
+from math import isfinite
+
+import bmesh
+import bpy
+from bpy.props import EnumProperty, FloatProperty
+
+from . import menubar_runtime
+from .translations import iface
+
+
+def _available(context):
+    obj = context.edit_object
+    view = context.space_data
+    ts = context.tool_settings
+    if (context.mode != 'EDIT_MESH' or not obj or obj != context.active_object or
+            getattr(view, 'type', '') != 'VIEW_3D' or
+            (view.local_view is not None and view.axismeld_isolate_counts()) or
+            tuple(context.objects_in_mode) != (obj,) or obj.library or obj.override_library or
+            not obj.is_editable or obj.modifiers or ts.use_mesh_automerge):
+        return False
+    mesh = obj.data
+    mode = tuple(ts.mesh_select_mode)
+    matrix = obj.matrix_world.to_3x3()
+    return (mesh.users == 1 and mesh.is_editable and not mesh.library and not mesh.override_library and
+            not mesh.shape_keys and not (mesh.use_mirror_x or mesh.use_mirror_y or mesh.use_mirror_z) and
+            matrix.is_orthogonal and matrix.determinant() > 0 and
+            0 < mesh.total_vert_sel <= 65536 and
+            ((mode == (False, True, False) and mesh.total_edge_sel > 0) or
+             (mode == (False, False, True) and mesh.total_face_sel > 0)))
+
+
+def _snapshot(context):
+    if not _available(context):
+        return None
+    obj = context.edit_object
+    mesh = obj.data
+    bm = bmesh.from_edit_mesh(mesh)
+    faces = context.tool_settings.mesh_select_mode[2]
+    verts = {v for v in bm.verts if v.select}
+    edges = {e for e in bm.edges if e.select}
+    caps = {f for f in bm.faces if f.select}
+    if (not edges or {v for e in edges for v in e.verts} != verts or
+            (faces and {e for f in caps for e in f.edges} != edges)):
+        return None
+    if any(v.hide or not all(map(isfinite, v.co)) or
+           any(e.hide for e in v.link_edges) or any(f.hide for f in v.link_faces) for v in verts):
+        return None
+    if any(not e.calc_length() > 1e-8 or
+           not (e.is_wire or e.is_boundary or (faces and e.is_manifold and e.is_contiguous))
+           for e in edges):
+        return None
+    if any(not f.calc_area() > 1e-12 or not f.normal.length_squared > 0.99 for f in caps):
+        return None
+
+    boundary = edges
+    if faces:
+        boundary = {e for e in edges if sum(f.select for f in e.link_faces) == 1}
+        # Every selected island needs a rim. Extruding a whole shell can just duplicate it.
+        interior = caps.copy()
+        pending = [f for e in boundary for f in e.link_faces if f.select]
+        while pending:
+            face = pending.pop()
+            if face in interior:
+                interior.remove(face)
+                pending.extend(f for e in face.edges for f in e.link_faces if f in interior)
+        if interior or any(not v.is_manifold for v in verts):
+            return None
+    if any(sum(e in boundary for e in v.link_edges) > 2 for v in verts):
+        return None
+
+    # Record actual edit elements without assigning BMesh indices. No geometry is held by the dialog.
+    stamp = (context.view_layer.as_pointer(), obj.session_uid, mesh.session_uid, faces,
+             tuple(map(tuple, obj.matrix_world)), len(bm.verts), len(bm.edges), len(bm.faces),
+             frozenset((hash(v), tuple(v.co)) for v in verts),
+             frozenset((hash(e), tuple(map(hash, e.verts)), tuple(map(hash, e.link_faces))) for e in edges),
+             frozenset((hash(f), tuple(map(hash, f.verts))) for f in caps))
+    # Columns of the inverse rotation give the world axes in mesh space.
+    axes = tuple(i for i, direction in enumerate(obj.matrix_world.to_3x3().row)
+                 if all((e.verts[1].co - e.verts[0].co).normalized().cross(direction).length > 1e-5
+                        for e in boundary)
+                 and (not faces or all(abs(f.normal.dot(direction)) > 1e-5 for f in caps)))
+    scale = max(abs(x) for v in verts for x in v.co)
+    return stamp, axes, scale
+
+
+class AXISMELD_OT_extrude_options(bpy.types.Operator):
+    bl_idname = 'axismeld.extrude_options'
+    bl_label = 'Extrude Options'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    method: EnumProperty(name='Extrude', items=(
+        ('REGION', 'Region Along Normals', ''),
+        ('INDIVIDUAL', 'Individual Face Normals', ''),
+        ('AXIS', 'Region Along World Axis', ''),
+    ), options={'SKIP_SAVE'})
+    axis: EnumProperty(name='World Axis', items=(
+        ('X', 'X', ''), ('Y', 'Y', ''), ('Z', 'Z', ''),
+    ), default='Z', options={'SKIP_SAVE'})
+    distance: FloatProperty(name='Distance', subtype='DISTANCE', default=0.1,
+                            min=-1e6, max=1e6, precision=5, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _available(context)
+
+    def invoke(self, context, _event):
+        self._source = menubar_runtime.source_token(context)
+        self._snapshot = _snapshot(context)
+        self._faces = context.tool_settings.mesh_select_mode[2]
+        if not self._source or not self._snapshot or (not self._faces and not self._snapshot[1]):
+            self.report({'WARNING'}, iface('Select a visible open face region, boundary edges or loose edges.'))
+            return {'CANCELLED'}
+        if self._snapshot[1]:
+            self.axis = 'XYZ'[self._snapshot[1][-1]]
+        return context.window_manager.invoke_props_dialog(self, width=360)
+
+    def draw(self, context):
+        if self._faces:
+            self.layout.prop(self, 'method')
+        if not self._faces or self.method == 'AXIS':
+            self.layout.prop(self, 'axis', expand=True)
+        self.layout.prop(self, 'distance')
+
+    def execute(self, context):
+        owner = menubar_runtime._from_token(context, getattr(self, '_source', ''), True)
+        if not owner:
+            return {'CANCELLED'}
+        self._source = ''
+        with menubar_runtime._override(owner):
+            if _snapshot(bpy.context) != self._snapshot:
+                self.report({'WARNING'}, iface('Selection changed. Reopen the options.'))
+                return {'CANCELLED'}
+            _, axes, scale = self._snapshot
+            if not isfinite(self.distance) or abs(self.distance) <= max(1e-8, scale * 2e-7):
+                self.report({'WARNING'}, iface('Choose a nonzero distance large enough for this mesh.'))
+                return {'CANCELLED'}
+            options = dict(mirror=False, use_proportional_edit=False, snap=False)
+            if self._faces and self.method != 'AXIS':
+                op = (bpy.ops.mesh.extrude_faces_move if self.method == 'INDIVIDUAL' else
+                      bpy.ops.mesh.extrude_region_shrink_fatten)
+                if not op.poll() or not bpy.ops.transform.shrink_fatten.poll():
+                    return {'CANCELLED'}
+                return op('EXEC_DEFAULT', False, TRANSFORM_OT_shrink_fatten=dict(
+                    options, value=self.distance, use_even_offset=False))
+            index = 'XYZ'.index(self.axis)
+            if index not in axes:
+                self.report({'WARNING'}, iface('This axis would produce a flat extrusion. Choose another axis.'))
+                return {'CANCELLED'}
+            op = bpy.ops.mesh.extrude_region_move if self._faces else bpy.ops.mesh.extrude_edges_move
+            if not op.poll() or not bpy.ops.transform.translate.poll():
+                return {'CANCELLED'}
+            delta = [0.0, 0.0, 0.0]
+            delta[index] = self.distance
+            return op('EXEC_DEFAULT', False, TRANSFORM_OT_translate=dict(
+                options, value=delta, orient_type='GLOBAL', use_automerge_and_split=False))
+
+
+COMMAND_POLLS = {'mesh.extrude_region.options': _available}
+classes = (AXISMELD_OT_extrude_options,)

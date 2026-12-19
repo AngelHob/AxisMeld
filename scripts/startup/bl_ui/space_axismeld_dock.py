@@ -1388,6 +1388,12 @@ def hotbox_editor_available(context):
             tuple(op.bl_idname for op in context.window.modal_operators) in ((), (_HOTBOX,)))
 
 
+def can_manage_layouts(context):
+    from .space_axismeld_layout import is_maya as main_workspace
+    from .space_axismeld_workspaces import _pending as pending_workspaces
+    return main_workspace(context) and context.window.as_pointer() not in pending_workspaces
+
+
 def hotbox_open_editor(context, command):
     from axismeld import menubar_actions
     if (command not in menubar_actions.WINDOW_EDITOR_ROWS or
@@ -1577,8 +1583,13 @@ def selected_camera(context):
     return None
 
 
+def look_target(context):
+    from axismeld.look_through import object_target
+    return selected_camera(context) or object_target(context)
+
+
 def look_through_selected(context):
-    camera = selected_camera(context)
+    camera = look_target(context)
     op = bpy.ops.view3d.object_as_camera
     if not camera or context.region.type != 'WINDOW' or not op.poll():
         return {'CANCELLED'}
@@ -1592,7 +1603,7 @@ def look_through_selected(context):
         view.use_local_camera = True
         if (view.use_local_camera and 'FINISHED' in op('EXEC_DEFAULT', False) and
                 view.camera == camera):
-            if not local and context.scene.camera == camera:
+            if camera.type == 'CAMERA' and not local and context.scene.camera == camera:
                 view.use_local_camera = False
             return {'FINISHED'}
     except (RuntimeError, TypeError, ValueError):
@@ -1849,17 +1860,17 @@ class VIEW3D_MT_axismeld_panel_cameras(Menu):
 class AXISMELD_OT_look_through_selected(Operator):
     bl_idname = 'axismeld.look_through_selected'
     bl_label = 'Look Through Selected'
-    bl_description = 'Look through the selected camera in this view only'
+    bl_description = 'Look through the selected camera, light or object in this view only'
     bl_options = {'INTERNAL'}
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     camera_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
-        return selected_camera(context) is not None
+        return look_target(context) is not None
 
     def execute(self, context):
-        camera = selected_camera(context)
+        camera = look_target(context)
         if (not camera or str(camera.session_uid) != self.camera_uid or
                 _panel_token(context, context.area) != self.token):
             return {'CANCELLED'}
@@ -1990,13 +2001,22 @@ class VIEW3D_MT_axismeld_panels(Menu):
         view.operator_context = 'INVOKE_REGION_WIN'
         view.menu('VIEW3D_MT_view_viewpoint', text=_t(context, 'Viewpoint', '视向'), translate=False)
         view.menu('VIEW3D_MT_view_cameras', text=_t(context, 'Cameras', '摄影机'), translate=False)
-        camera = selected_camera(context)
-        op = view.operator('axismeld.look_through_selected', text=iface('Look Through Selected'),
-                           translate=False, icon='VIEW_CAMERA')
+        camera = look_target(context)
+        row = view.row(align=True)
+        row.operator_context = 'INVOKE_REGION_WIN'
+        op = row.operator('axismeld.look_through_selected', text=iface('Look Through Selected'),
+                          translate=False, icon='VIEW_CAMERA')
         op.token = _panel_token(context, context.area)
         op.camera_uid = str(camera.session_uid) if camera else ''
+        settings = row.operator('axismeld.look_through_options', text='', icon='PREFERENCES')
+        settings.source_panel = op.token
+        settings.target_uid = op.camera_uid
         view.menu('VIEW3D_MT_axismeld_panel_layouts', text=_t(context, 'Layouts', '布局'),
                   translate=False, icon='AREA_DOCK')
+        saved = view.row()
+        saved.enabled = can_manage_layouts(context)
+        saved.menu('AXISMELD_MT_general_workspace', text=iface('Manage Workspace Layouts...'),
+                   translate=False, icon='WORKSPACE')
         if context.screen.show_fullscreen:
             view.operator('screen.back_to_previous', icon='SCREEN_BACK')
         else:
@@ -2028,6 +2048,13 @@ class VIEW3D_MT_axismeld_panels(Menu):
         layout.separator()
         layout.menu('AXISMELD_MT_editors', text=_t(context, 'Open in New Window', '在独立窗口中打开'),
                     translate=False, icon='WINDOW')
+        from axismeld import file_references
+        token = menubar_runtime.source_token(context)
+        row = layout.row()
+        row.enabled, reason = menubar_runtime.available(context, 'command', file_references.EDITOR, token)
+        op = row.operator('axismeld.menubar_execute', text=iface('Linked Libraries (New Window)'),
+                          translate=False, icon='OUTLINER')
+        op.kind, op.key, op.token, op.reason = 'command', file_references.EDITOR, token, reason
         layout.separator()
         layout.operator('screen.axismeld_panel_editor', text=_t(context, 'Panel Editor...', '面板编辑器…'),
                         translate=False, icon='WINDOW')

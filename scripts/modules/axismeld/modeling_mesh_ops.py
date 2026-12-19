@@ -16,7 +16,8 @@ from . import nurbs_control
 from . import subdiv_components, subdiv_smoothness, subdiv_visibility
 from . import connect_tool, create_polygon_options, transform_components, wedge_face
 
-from . import boolean_options, connect_options, face_output_options, modifier_options
+from . import boolean_copy_options, boolean_options, combine_options, connect_options, extrude_options
+from . import color_set_options, face_output_options, mesh_display_tools, mesh_transfer_options, modifier_options
 from . import mesh_parameters, normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
 from . import color_link, face_material_clipboard
 from . import primitive_workflow
@@ -1107,7 +1108,10 @@ COMMAND_POLLS = {
     **subdiv_smoothness.COMMAND_POLLS,
     **subdiv_components.COMMAND_POLLS,
     **subdiv_visibility.COMMAND_POLLS,
+    **color_set_options.COMMAND_POLLS, **mesh_display_tools.COMMAND_POLLS,
+    **combine_options.COMMAND_POLLS, **extrude_options.COMMAND_POLLS, **mesh_transfer_options.COMMAND_POLLS,
     **connect_options.COMMAND_POLLS, **face_output_options.COMMAND_POLLS,
+    **boolean_copy_options.COMMAND_POLLS,
     **smooth_proxy.COMMAND_POLLS, **boolean_options.COMMAND_POLLS, **modifier_options.COMMAND_POLLS,
     **{key: (lambda context: object_retopology.can_start(context))
        for key in ('mesh.retopologize_copy', 'mesh.retopologize_copy.options')},
@@ -1169,8 +1173,11 @@ classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.clas
            subdiv_smoothness.AXISMELD_OT_subdiv_smoothness,
            subdiv_components.AXISMELD_OT_subdiv_components,
            subdiv_visibility.AXISMELD_OT_subdiv_visibility,
+           *boolean_copy_options.classes,
            smooth_proxy.AXISMELD_OT_smooth_proxy, *boolean_options.classes,
            *connect_options.classes, *face_output_options.classes,
+           *color_set_options.classes, *mesh_display_tools.classes,
+           *combine_options.classes, *extrude_options.classes, *mesh_transfer_options.classes,
            AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,
            AXISMELD_OT_m3_remesh_faces,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,

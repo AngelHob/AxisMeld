@@ -4,6 +4,7 @@
 from .creation_hotbox import POLYGON_OPTIONS, polygon_option
 from .modeling_common import NURBS_OPTIONS, nurbs_option
 from . import file_workflows, mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
+from . import viewport_actions
 from .modeling_mesh import NORMAL_OPTIONS, normal_option
 from .modeling_registry import SPECS
 from .modeling_shapes import CURVE_OPTIONS, curve_option
@@ -121,6 +122,10 @@ def _selection_option(reference, command):
 
 
 _MESH_BOXES = {
+    'mesh.boolean_slice': ('booleans.slice', 'PolygonBooleanSlice'),
+    'mesh.boolean_hole_punch': ('booleans.hole_punch', 'PolygonBooleanHolePunch'),
+    'mesh.boolean_cut_out': ('booleans.cut_out', 'PolygonBooleanCutOut'),
+    'mesh.boolean_split_edges': ('booleans.split_edges', 'PolygonBooleanSplitEdges'),
     'mesh.boolean_union': ('booleans.union', 'PolygonBooleanUnion'),
     'mesh.boolean_difference': ('booleans.difference_a_b', 'PolygonBooleanDifference'),
     'mesh.boolean_difference_reverse': ('booleans.difference_b_a', 'PolygonBooleanDifferenceBA'),
@@ -129,13 +134,19 @@ _MESH_BOXES = {
     'mesh.reduce_modifier': ('reduce', 'ReducePolygon'),
     'mesh.mirror_geometry': ('mirror_29515ee364_1', 'MirrorPolygonGeometry'),
     'mesh.smooth_proxy': ('smooth_proxy.subdiv_proxy', 'SmoothProxy'),
+    'mesh.combine_objects': ('combine_51244e77af_1', 'CombinePolygons'),
+    'mesh.transfer_attributes': ('transfer_attributes', 'TransferAttributes', ''),
+    'mesh.transfer_materials': ('transfer_shading_sets', 'TransferShadingSets', ''),
+    'mesh.copy_face_material': ('clipboard_actions.copy_attributes', 'PolygonCopy'),
+    'mesh.paste_face_material': ('clipboard_actions.paste_attributes', 'PolygonPaste'),
+    'mesh.clear_face_material': ('clipboard_actions.clear_clipboard', 'PolygonClearClipboard'),
 }
 
 
 def _mesh_option(reference, command):
     if command in _MESH_BOXES:
-        leaf, rtc = _MESH_BOXES[command]
-        if _fixed_pair(reference, 'maya.modeling.mesh.' + leaf, rtc):
+        leaf, *commands = _MESH_BOXES[command]
+        if _fixed_pair(reference, 'maya.modeling.mesh.' + leaf, *commands):
             return command + '.options'
         return None
     if command == 'mesh.conform' and _fixed_pair(
@@ -163,13 +174,14 @@ _COMPONENT_BOXES = {
     'mesh.duplicate_faces': ('duplicate', 'DuplicateFace'),
     'mesh.extract_faces': ('extract', 'ExtractFace'),
     'mesh.connect_path': ('connect', 'ConnectComponents'),
+    'mesh.extrude_region': ('extrude', 'PolyExtrude', ''),
 }
 
 
 def _edit_mesh_option(reference, command):
     if command in _COMPONENT_BOXES:
-        leaf, rtc = _COMPONENT_BOXES[command]
-        if _fixed_pair(reference, 'maya.modeling.edit_mesh.' + leaf, rtc):
+        leaf, *commands = _COMPONENT_BOXES[command]
+        if _fixed_pair(reference, 'maya.modeling.edit_mesh.' + leaf, *commands):
             return command + '.options'
         return None
     if command == 'mesh.split_projected_copy' and _fixed_pair(
@@ -188,6 +200,9 @@ def _edit_mesh_option(reference, command):
 
 
 def _mesh_tools_option(reference, command):
+    if command == 'mesh.make_hole_copy' and _fixed_pair(
+            reference, 'maya.modeling.mesh_tools.make_hole', 'MakeHoleTool'):
+        return command + '.options'
     if command == 'mesh.paint_transfer_attributes':
         # Maya binds this cell to a brush-settings script, without a named RTC.
         target = reference.get('options') or {}
@@ -205,6 +220,24 @@ def _mesh_tools_option(reference, command):
             reference, 'maya.modeling.mesh_tools.create_polygon', 'CreatePolygonTool'):
         return command + '.options'
     return modeling_tool_entries.resolve(reference, command)
+
+
+_MESH_DISPLAY_BOXES = {
+    'color.set_value': ('apply_color', 'PolygonApplyColor'),
+    'color.attribute_add': ('create_empty_set', 'CreateEmptySet'),
+    'color.paint_mode': ('paint_vertex_color_tool', 'PaintVertexColorTool'),
+    'normals.set_vector': ('set_vertex_normal', 'SetVertexNormal'),
+    'normals.rotate': ('vertex_normal_edit_tool', 'PolygonNormalEditTool', ''),
+}
+
+
+def _mesh_display_option(reference, command):
+    if command not in _MESH_DISPLAY_BOXES:
+        return normal_option(reference, command)
+    leaf, *commands = _MESH_DISPLAY_BOXES[command]
+    if _fixed_pair(reference, 'maya.modeling.mesh_display.' + leaf, *commands):
+        return command + '.options'
+    return None
 
 
 def _display_option(reference, command):
@@ -232,9 +265,11 @@ _RESOLVERS = {
     'modeling.edit_mesh': _edit_mesh_option,
     'modeling.curves': curve_option,
     'modeling.surfaces': curve_option,
-    'modeling.mesh_display': normal_option,
+    'modeling.mesh_display': _mesh_display_option,
 }
 DIALOGS = frozenset({
+    'mesh.make_hole_copy.options',
+    *(body + '.options' for body in _MESH_DISPLAY_BOXES),
     'mesh.conform.options', 'mesh.paint_reduce_weights.options', 'mesh.paint_transfer_attributes.options',
     *sculpt_brushes.OPTIONS,
     'transform.apply_all.options', 'transform.reset_all.options',
@@ -279,10 +314,19 @@ def resolve(root, reference, command):
         return file_workflows.option(reference, command)
     if root == 'common.windows' and window_preview.option(reference, command):
         return window_preview.OPTIONS, window_preview.OPTION_HINT
+    if (root == 'pane.panels' and command == 'view.look_through_selected' and
+            _fixed_pair(reference, 'maya.pane.panels.look_through_selected', '', '')):
+        return command + '.options', 'Set the viewport clipping range for a selected light or object.'
     if (root == 'pane.show' and command == 'display.viewport_grid' and
             _fixed_pair(reference, 'maya.pane.show.viewport.grid', '', 'GridOptions')):
         key = 'display.grid.options'
         return key, SPECS[key].difference
+    if (root == 'pane.view' and command in viewport_actions.NAVIGATION_RTC and
+            _fixed_pair(reference, viewport_actions.NAVIGATION_ROWS[command],
+                        viewport_actions.NAVIGATION_RTC[command], '')):
+        if command == 'view.walk':
+            return command + '.options', 'Show global walk navigation preferences without starting a walk'
+        return command + '.options', 'Perform one navigation step without changing drag settings'
     if root == 'pane.view' and command == 'view.camera_pan_zoom':
         identifier = 'maya.pane.view.camera_tools.2d_pan_zoom_tool'
         options = reference.get('options') or {}

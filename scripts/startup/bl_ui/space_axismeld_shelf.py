@@ -176,7 +176,6 @@ class _Shelf:
 
 
 def _transfer(op, context, tab):
-    global _last_transfer
     origin = active(context)
     current = pages()
     if (_problem or op.drag_token != _drag_token(origin) or op.origin or
@@ -202,12 +201,19 @@ def _transfer(op, context, tab):
         source = (origin, op.source)
     index = len(current[tab]) if op.index == -1 else op.index
     value = shelf_config.insert(current, tab, index, op.key, source, copy=op.route == 'copy')
-    if op.route == 'move' and origin == tab and value[tab] == current[tab]:
+    return _publish_transfer(op, context, tab, op.route, value)
+
+
+def _publish_transfer(op, context, tab, route, value):
+    global _last_transfer
+    origin = active(context)
+    current = pages()
+    if route == 'move' and origin == tab and value[tab] == current[tab]:
         return {'CANCELLED'}
     affected = {origin, tab}
     record = {
         'origin': origin,
-        'route': op.route,
+        'route': route,
         'before': {name: current[name].copy() for name in affected},
         'after': {name: value[name].copy() for name in affected},
         'removed': {name: _removed[name] for name in affected if name in _removed},
@@ -706,6 +712,104 @@ def _appearance_button(layout, tab, index, key, text):
     op.tab, op.index, op.expected, op.revision = tab, index, key, _revision_token()
 
 
+_position_choices = ()
+
+
+def _position_pages(self, context):
+    # Blender may query an OperatorProperties wrapper rather than the Python operator.
+    return _position_choices
+
+
+class AXISMELD_OT_shelf_position(_Shelf, Operator):
+    bl_idname = 'axismeld.shelf_position'
+    bl_label = 'Place Shelf Item'
+    index: IntProperty(default=-1, options=_hidden)
+    key: StringProperty(options=_hidden)
+    stamp: StringProperty(options=_hidden)
+    destination: bpy.props.EnumProperty(items=_position_pages, options={'SKIP_SAVE'})
+    position: IntProperty(min=1, max=shelf_config.MAX_ITEMS, options={'SKIP_SAVE'})
+    duplicate: bpy.props.BoolProperty(options={'SKIP_SAVE'})
+
+    def _current(self, context):
+        origin = active(context)
+        items = pages()[origin]
+        return (not _problem and self.stamp == _drag_token(origin) and self.key in _ALLOWED and
+                0 <= self.index < len(items) and shelf_config.action(items[self.index]) == self.key)
+
+    def invoke(self, context, event):
+        global _position_choices
+        if not self._current(context):
+            return {'CANCELLED'}
+        # Keep dynamic enum strings alive, including translated and disambiguated labels.
+        self._choices = tuple((tab, _title(context, tab), '', i) for i, tab in enumerate(pages()))
+        _position_choices = self._choices
+        self.destination = active(context)
+        self.position = self.index + 1
+        self.duplicate = False
+        self._last_target = (self.destination, self.duplicate)
+        return context.window_manager.invoke_props_dialog(
+            self, width=405, title=_t(context, 'Place Shelf Item', '指定工具架位置'),
+            confirm_text=_t(context, 'Apply', '应用'), translate=False)
+
+    def _slots(self, context):
+        if not self._current(context) or self.destination not in pages():
+            return None
+        slots = pages()[self.destination].copy()
+        if self.destination == active(context) and not self.duplicate:
+            slots.pop(self.index)
+        return slots
+
+    def check(self, context):
+        target = self.destination, self.duplicate
+        if target != self._last_target:
+            self._last_target = target
+            slots = self._slots(context)
+            if slots is not None and self.position > len(slots) + 1:
+                self.position = len(slots) + 1
+        return True
+
+    def draw(self, context):
+        layout = self.layout
+        slots = self._slots(context)
+        if slots is None:
+            layout.label(text=_t(context, 'Shelf changed. Reopen this dialog.', '工具架已变化，请重新打开。'),
+                         translate=False, icon='ERROR')
+            return
+        origin = active(context)
+        item = pages()[origin][self.index]
+        layout.label(text=f'{_title(context, origin)} · {self.index + 1} · {_label(item, context)}',
+                     translate=False)
+        layout.prop(self, 'destination', text=_t(context, 'Shelf', '工具架'), translate=False)
+        layout.prop(self, 'duplicate', text=_t(context, 'Copy instead of moving', '保留原项并复制'),
+                    translate=False)
+        if len(slots) >= shelf_config.MAX_ITEMS:
+            layout.label(text=_t(context, 'Shelf is full', '工具架已满'), icon='ERROR', translate=False)
+            return
+        row = layout.row()
+        row.alert = self.position > len(slots) + 1
+        label = _t(context, 'Final position', '最终位置')
+        row.prop(self, 'position', text=f'{label} (1–{len(slots) + 1})', translate=False)
+        if row.alert:
+            return
+        slots.insert(self.position - 1, item)
+        for i in range(max(0, self.position - 2), min(len(slots), self.position + 1)):
+            layout.label(text=f'{i + 1} · {_label(slots[i], context)}', translate=False,
+                         icon='TRIA_RIGHT' if i == self.position - 1 else 'BLANK1')
+
+    def execute(self, context):
+        slots = self._slots(context)
+        if slots is None or len(slots) >= shelf_config.MAX_ITEMS or self.position > len(slots) + 1:
+            self.report({'WARNING'}, _t(context, 'Shelf or position unavailable', '工具架或位置不可用'))
+            return {'CANCELLED'}
+        origin, tab = active(context), self.destination
+        # insert() takes a gap in the original list, before it removes the source.
+        gap = self.position - 1
+        if not self.duplicate and tab == origin and self.index < gap:
+            gap += 1
+        value = shelf_config.insert(pages(), tab, gap, self.key, (origin, self.index), copy=self.duplicate)
+        return _publish_transfer(self, context, tab, 'copy' if self.duplicate else 'move', value)
+
+
 class AXISMELD_OT_shelf_targets(_Shelf, Operator):
     bl_idname = 'axismeld.shelf_targets'
     bl_label = 'Copy or Move Shelf Item'
@@ -744,6 +848,11 @@ class AXISMELD_OT_shelf_targets(_Shelf, Operator):
                 cell.enabled = any(item != items[index] for item in crossed)
                 op = cell.operator('axismeld.shelf_drop', text=_t(ctx, en, zh), translate=False)
                 op.route, op.key, op.source, op.index, op.drag_token = 'move', key, index, gap, stamp
+            cell = layout.row()
+            cell.operator_context = 'INVOKE_DEFAULT'
+            op = cell.operator('axismeld.shelf_position', text=_t(ctx, 'Place at Position…', '指定位置…'),
+                               icon='SORTSIZE', translate=False)
+            op.key, op.index, op.stamp = key, index, stamp
             layout.separator()
             column = layout.column()
             for tab, target in pages().items():
@@ -770,7 +879,16 @@ def _target_button(layout, tab, index, key, text=''):
 
 # Built-in slots predate drag-in menu IDs. Map only equivalent tools, never
 # labels or user-provided text (e.g. the unfilled circle is not a Disc).
+_MODEL_OPTIONS = {
+    'knife': ('maya.modeling.mesh_tools.multi_cut', 'tool.mesh_knife'),
+    'loop_cut': ('maya.modeling.mesh_tools.insert_edge_loop', 'tool.mesh_loopcut'),
+    'poly_build': ('maya.modeling.mesh_tools.quad_draw', 'tool.mesh_poly_build'),
+    'edge_slide': ('maya.modeling.mesh_tools.slide_edge', 'tool.mesh_edge_slide'),
+    'bevel': ('maya.modeling.edit_mesh.bevel', 'mesh.bevel_edges'),
+    'extrude_region': ('maya.modeling.edit_mesh.extrude', 'mesh.extrude_region'),
+}
 _OPTION_ROWS = {
+    **{key: row for key, (row, _) in _MODEL_OPTIONS.items()},
     **{key: 'maya.common.create.polygon_primitives.' + key
        for key in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane')},
     'nurbs_circle': 'maya.common.create.nurbs_primitives.circle',
@@ -789,12 +907,22 @@ def _command_options(layout, context, key):
     command = option.get('command')
     if option.get('kind') != 'command' or command not in bar.OPTION_COMMANDS:
         return
+    if key in _MODEL_OPTIONS:
+        _, body = _MODEL_OPTIONS[key]
+        if node.get('command') != body or command != body + '.options':
+            return
     token = menubar_runtime.source_token(context)
     enabled, reason = menubar_runtime.available(context, 'command', command, token)
     layout.separator()
     row = layout.row()
     row.enabled = bool(token and enabled)
-    title = _label(key, context) + _t(context, ' · Command Options…', ' · 命令选项…')
+    # These two open confirmation dialogs, not the persistent tool's last settings.
+    caption = _label(key, context)
+    if key == 'bevel':
+        caption = _t(context, 'Bevel Edges', '边倒角')
+    elif key == 'extrude_region':
+        caption = _t(context, 'Extrude Region', '区域挤出')
+    title = caption + _t(context, ' · Command Options…', ' · 命令选项…')
     op = row.operator('axismeld.menubar_execute', text=title, translate=False, icon='PREFERENCES')
     op.kind, op.key, op.token, op.reason = 'command', command, token, reason or option['reason']
 
@@ -1180,7 +1308,7 @@ def draw_items(layout, context, source):
 
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,
            AXISMELD_OT_shelf_appearance, AXISMELD_OT_shelf_popup_command,
-           AXISMELD_OT_shelf_targets,
+           AXISMELD_OT_shelf_position, AXISMELD_OT_shelf_targets,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
            AXISMELD_MT_shelf_navigation, AXISMELD_OT_shelf_view, AXISMELD_MT_shelf_view, AXISMELD_MT_shelf)

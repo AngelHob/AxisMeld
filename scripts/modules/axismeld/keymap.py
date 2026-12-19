@@ -243,6 +243,13 @@ def generate_keymaps(base, bindings):
         if (name == 'Dopesheet' and args.get('space_type') == 'DOPESHEET_EDITOR' and
                 args.get('region_type') == 'WINDOW' and not args.get('modal')):
             _bookmark_bindings(content['items'], result)
+        if (name == '3D View Tool: Edit Mesh, Bisect' and not args.get('modal') and
+                args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
+            # Bisect has no fallback gizmo. Keep its original drag immediately behind the macro.
+            drag = {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG'}
+            items = content['items']
+            if items and items[0] == ('mesh.bisect', drag, None):
+                items.insert(0, ('axismeld.empty_tool_select', drag, None))
         select_operator = DRAG_SELECTION_OPERATORS.get(name)
         if (select_operator and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type', 'WINDOW') == 'WINDOW'):
@@ -280,7 +287,7 @@ def generate_keymaps(base, bindings):
         # and never delete, the bundled Curve / Lattice primary tool bindings.
         local_owned.extend(event for layer in (baseline_bindings(), bindings)
                            for identifier, event in binding_events(layer)
-                           if event and identifier in MODELING_SPECS and
+                           if event and identifier in MODELING_SPECS and identifier not in interaction_keys.MESH and
                            name in keymap_targets(identifier))
         if name == 'Object Mode':
             if mode_map and history_keys:
@@ -308,7 +315,7 @@ def generate_keymaps(base, bindings):
             if command == 'hotbox.open' or ((command in MENU_SET_COMMANDS or command in VIEW_MODE_KEYS)
                                             and not menu_set_map):
                 continue
-            if command in interaction_keys.KEYS and not (mode_map if command in interaction_keys.OBJECT else menu_set_map):
+            if command in interaction_keys.KEYS and not (menu_set_map if command in interaction_keys.VIEW else mode_map):
                 continue
             if command in SELECTION_COMMANDS and not mode_map:
                 continue

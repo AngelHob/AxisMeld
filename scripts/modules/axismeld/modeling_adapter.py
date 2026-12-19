@@ -233,6 +233,7 @@ _SELECTION_HINTS = {
     'mesh.transfer_attributes': 'Select two meshes with matching color attributes. The active mesh is the source',
     'tool.mesh_target_weld': 'Use a single local unshared mesh without X-Ray, Local View or shape keys',
     'mesh.merge_border_edges': 'Choose two disjoint, consistently oriented boundary edges',
+    'normals.set_vector.options': 'Select vertices of a single mesh with all adjacent faces visible',
     'normals.set_vector': 'Select vertices of a single mesh with all adjacent faces visible',
     'deform.shape_key_swap': 'Activate an unlocked relative shape key with a compatible sibling on a single mesh.',
     'normals.store_free': 'Select one static mesh with no existing custom normals in Object Mode.',

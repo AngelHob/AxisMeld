@@ -149,9 +149,24 @@ class AXISMELD_MT_camera_tools(Menu):
                                   menubar_runtime.source_token(context), label=viewport_actions.PAN_ZOOM_LABEL)
                     _view_command(self.layout, context, viewport_actions.PAN_ZOOM_VALUES,
                                   menubar_runtime.source_token(context))
-                row = self.layout.row()
+                row = self.layout.row(align=True)
                 row.enabled = viewport_actions.available(context, action)[0]
                 row.operator('view3d.axismeld_camera_tool', text=iface(label), translate=False).action = action
+                cell = row.row(align=True)
+                cell.alignment = 'RIGHT'
+                cell.operator('axismeld.navigation_options', text='', icon='PREFERENCES').command = action + '.options'
+            if _compact_view_source(context):
+                self.layout.separator()
+                for key, label, operator in (('view.fly', 'Fly Tool', 'view3d.fly'),
+                                             ('view.walk', 'Walk Tool', 'view3d.walk')):
+                    row = self.layout.row(align=True)
+                    row.enabled = viewport_actions.available(context, key)[0]
+                    row.operator(operator, text=iface(label, MENU_CONTEXT), translate=False)
+                    if key == 'view.walk':
+                        cell = row.row(align=True)
+                        cell.alignment = 'RIGHT'
+                        cell.operator('axismeld.navigation_options', text='', icon='PREFERENCES').command = (
+                            'view.walk.options')
 
 
 class AXISMELD_MT_view_along_axis(Menu):

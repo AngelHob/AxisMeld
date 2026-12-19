@@ -39,8 +39,8 @@ class Command:
 
 COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(key, label, difference=reason) for key, (_, label, reason) in HUD_COMMANDS.items()),
-    *(Command(key, path[-1], 'C' if key == interaction_keys.CREATE_CAMERA else VIEW_MODE_KEYS.get(key),
-              ctrl=key == interaction_keys.CREATE_CAMERA, shift=key == interaction_keys.CREATE_CAMERA,
+    *(Command(key, path[-1], interaction_keys.PANEL_CHORDS.get(key, VIEW_MODE_KEYS.get(key)),
+              ctrl=key in interaction_keys.PANEL_CHORDS, shift=key in interaction_keys.PANEL_CHORDS,
               alt=key == PERSP_ORTHO, difference=reason)
       for key, (_, path, reason) in PANEL_ACTIONS.items()),
     Command('file.create_reference', 'Create Reference (Link)...', 'R', ctrl=True,

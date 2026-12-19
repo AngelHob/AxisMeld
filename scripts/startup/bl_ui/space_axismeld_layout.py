@@ -504,20 +504,33 @@ def _tool_route(source, key, index):
             ctx = bpy.context
             name = 'builtin.' + key
             item = paint_return.target(ctx, key) or item_from_id(ctx, 'VIEW_3D', name)
-            if item or index < 0 or key not in _SHELF_EDIT_TOOLS or ctx.mode != 'OBJECT' or not is_maya(ctx):
+            if item or index < 0 or ctx.mode != 'OBJECT' or not is_maya(ctx):
                 return item, ''
-            from axismeld import adapter, modeling_tool_entries
+            from axismeld import adapter, modeling_tool_entries, shelf_mesh_entry
             from axismeld.object_modeling_hotbox import OBJECT_TOOLS
-            entry = modeling_tool_entries.ENTRIES.get(_SHELF_EDIT_TOOLS[key])
-            if entry and entry.tool == name and OBJECT_TOOLS.get(entry.object_command) == name:
-                cache = getattr(source, 'tool_cache', None)
-                if adapter.available(ctx, entry.object_command, cache=cache)[0]:
-                    cls = ToolSelectPanelHelper._tool_class_from_space_type('VIEW_3D')
-                    if cls:
-                        tools = cls.tools_from_context(ctx, mode='EDIT_MESH')
-                        for tool in cls._tools_flatten(tools):
-                            if tool and tool.idname == name:
-                                return tool, entry.object_command
+            cache = getattr(source, 'tool_cache', None)
+            entry = modeling_tool_entries.ENTRIES.get(_SHELF_EDIT_TOOLS.get(key))
+            if (entry and entry.tool == name and OBJECT_TOOLS.get(entry.object_command) == name
+                    and adapter.available(ctx, entry.object_command, cache=cache)[0]):
+                command = entry.object_command
+            elif shelf_mesh_entry.allowed(ctx, key, cache):
+                command = 'shelf.mesh.' + key
+            else:
+                return None, ''
+            # The edit-mode toolbar can contain dynamic tool groups. Cache its
+            # resolved items only for this draw, never across clicks or windows.
+            token = ('shelf_edit_tools',)
+            if cache is None:
+                cache = {}
+            if token not in cache:
+                cls = ToolSelectPanelHelper._tool_class_from_space_type('VIEW_3D')
+                if not cls:
+                    return None, ''
+                tools = cls.tools_from_context(ctx, mode='EDIT_MESH')
+                cache[token] = {tool.idname: tool for tool in cls._tools_flatten(tools) if tool}
+            tool = cache[token].get(name)
+            if tool:
+                return tool, command
     return None, ''
 
 
@@ -582,6 +595,7 @@ class AXISMELD_OT_shelf_action(Operator):
     axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_tip: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_toolbox_button: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_shelf_tool: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     recent: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_tool_target: BoolProperty(
@@ -601,8 +615,13 @@ class AXISMELD_OT_shelf_action(Operator):
                 return _t(context, 'No recent tool', '暂无最近工具')
         else:
             title = _t(context, *values[:2]) if values else ''
-        if properties.axismeld_toolbox_button:
+        if properties.axismeld_toolbox_button or properties.axismeld_shelf_tool:
             title += _t(context, '\nDouble-click for Tool Settings', '\n双击显示工具设置')
+        if properties.axismeld_shelf_index >= 0 and context.mode == 'OBJECT':
+            from axismeld import shelf_mesh_entry
+            if key in shelf_mesh_entry.TOOLS:
+                title += _t(context, '\nActivate the tool, then pick components',
+                            '\n先激活工具，再选择要编辑的组件')
         extra = getattr(properties, 'axismeld_shelf_tip', '')
         return extra + '\n' + title if extra else title
 
@@ -611,6 +630,21 @@ class AXISMELD_OT_shelf_action(Operator):
         if not source or not is_maya(context):
             return {'CANCELLED'}
         key = self.key
+        if self.axismeld_show_settings and self.axismeld_shelf_tool:
+            from . import space_axismeld_shelf as shelf
+            from axismeld import shelf_config
+            items = shelf.pages().get(shelf.active(context), ())
+            index = self.axismeld_shelf_index
+            if (self.recent or key not in _TOOLS or not 0 <= index < len(items) or
+                    shelf_config.action(items[index]) != key or self.axismeld_shelf_key != key):
+                return {'CANCELLED'}
+            with _view(source):
+                ctx = bpy.context
+                active = ctx.workspace.tools.from_space_view3d_mode(ctx.mode, create=False)
+                op = bpy.ops.view3d.axismeld_show_tool_settings
+                if not active or active.idname != 'builtin.' + key or not op.poll():
+                    return {'CANCELLED'}
+                return op('EXEC_DEFAULT', False)
         with _view(source):
             if key in _TOOLS or self.recent:
                 if self.recent:
@@ -621,7 +655,10 @@ class AXISMELD_OT_shelf_action(Operator):
                     if not item:
                         return {'CANCELLED'}
                     if command_id:
-                        from axismeld import adapter
+                        from axismeld import adapter, shelf_mesh_entry
+                        if command_id in shelf_mesh_entry.KEYS:
+                            return bpy.ops.axismeld.object_modeling_tool(
+                                'EXEC_DEFAULT', True, command=command_id, target_uid='')
                         return adapter.run(bpy.context, command_id)
                 if not self.recent and key in paint_return.KEYS and paint_return.active(bpy.context):
                     return paint_return.switch(bpy.context, paint_return.KEYS[key], self)
@@ -685,7 +722,7 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     caption = ''
     if index >= 0 and shelf_view in {'TEXT', 'BOTH'}:
         caption = (appearance or {}).get('label') or title
-    if primary:
+    if primary or (index >= 0 and key in _TOOLS):
         title += _t(context, ' · Double-click for Tool Settings', ' · 双击显示工具设置')
     if appearance:
         if appearance['icon']:
@@ -697,6 +734,8 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     op = cell.operator('axismeld.shelf_action', text=caption, translate=False, depress=depressed, **icon)
     op.key, op.axismeld_shelf_key, op.axismeld_shelf_index = key, key, index
     op.axismeld_toolbox_button = primary
+    if index >= 0 and key in _TOOLS:
+        op.axismeld_shelf_tool = True
     if custom_tip:
         op.axismeld_shelf_tip = custom_tip
 

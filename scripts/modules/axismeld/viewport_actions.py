@@ -23,8 +23,11 @@ IMAGE_HINT = 'Add a viewport reference to one local, unshared camera in Camera V
 CREATE_CAMERA = 'view.create_camera_from_view'
 CYCLE_CAMERAS = 'view.cycle_through_cameras'
 LOOK_THROUGH = 'view.look_through_selected'
+LOOK_OPTIONS = 'view.look_through_selected.options'
 DETACH_PANEL = 'panel.tear_off'
 COPY_PANEL = 'panel.tear_off_copy'
+REFERENCE_PANEL = 'panel.reference_editor'
+EDIT_LAYOUTS = 'panel.edit_layouts'
 PANEL_EDITORS = MappingProxyType({
     'panel.outliner': 'OUTLINER',
     'panel.graph_editor': 'GRAPH_EDITOR',
@@ -35,6 +38,7 @@ PANEL_EDITORS = MappingProxyType({
     'panel.node_editor': 'NODE_CHOICES',
     'panel.script_editor': 'SCRIPT_CHOICES',
     'panel.shape_editor': 'SHAPEKEY',
+    'panel.time_editor': 'NLA_EDITOR',
 })
 PANEL_EDITOR_LABELS = MappingProxyType({
     'panel.content_browser': 'Asset Browser',
@@ -43,6 +47,7 @@ PANEL_EDITOR_LABELS = MappingProxyType({
     'panel.node_editor': 'Geometry / Compositing…',
     'panel.script_editor': 'Text / Python Console…',
     'panel.shape_editor': 'Shape Key Editor',
+    'panel.time_editor': 'Nonlinear Animation',
 })
 PANE_ACTIONS = MappingProxyType({
     'panel.two_panes_side_by_side': ('axismeld_side_by_side', 'TwoSideBySideViewArrangement'),
@@ -62,7 +67,10 @@ PANEL_LAYOUTS = MappingProxyType({
 PANEL_ROWS = MappingProxyType({
     **{key: 'maya.pane.panels.layouts.' + key.split('.')[1] for key in PANEL_LAYOUTS},
     **{key: 'maya.pane.panels.' + key for key in PANEL_EDITORS},
+    REFERENCE_PANEL: 'maya.pane.panels.panel.reference_editor',
+    EDIT_LAYOUTS: 'maya.pane.panels.saved_layouts.edit_layouts',
     LOOK_THROUGH: 'maya.pane.panels.look_through_selected',
+    LOOK_OPTIONS: 'maya.pane.panels.look_through_selected.options',
     'panel.panel_editor': 'maya.pane.panels.panel_editor',
     DETACH_PANEL: 'maya.pane.panels.tear_off',
     COPY_PANEL: 'maya.pane.panels.tear_off_copy',
@@ -96,10 +104,15 @@ VIEW_STEPS = MappingProxyType({VIEW_BACK: 'axismeld_view_back', VIEW_FORWARD: 'a
 DRAG_NAVIGATION = MappingProxyType({'view.tumble': 'Tumble Tool', 'view.track': 'Track Tool',
                                     'view.dolly': 'Dolly Tool', 'view.zoom_box': 'Zoom Tool',
                                     'view.roll': 'Roll Tool'})
+NAVIGATION_RTC = MappingProxyType({'view.tumble': 'TumbleTool', 'view.track': 'TrackTool',
+                                   'view.dolly': 'DollyTool', 'view.zoom_box': 'ZoomTool', 'view.roll': '',
+                                   'view.walk': 'WalkTool'})
 NAVIGATION_ROWS = MappingProxyType({**{key: 'maya.pane.view.camera_tools.' + label.lower().replace(' ', '_')
                                        for key, label in DRAG_NAVIGATION.items()},
                                     'view.fly': 'maya.pane.view.camera_tools.fly_tool',
                                     'view.walk': 'maya.pane.view.camera_tools.walk_tool'})
+NAVIGATION_OPTIONS = MappingProxyType({body + '.options': NAVIGATION_ROWS[body] + '.options'
+                                       for body in NAVIGATION_RTC})
 FRAME_CHILDREN = 'view.frame_children'
 CENTER_SELECTED = 'view.center_selected'
 AXIS_PARENT = 'maya.pane.view.view_along_axis'
@@ -736,6 +749,14 @@ def available(context, command):
         if command in PANEL_LAYOUTS:
             return _layout_available(context, command)
         from bl_ui import space_axismeld_dock as dock
+        if command in {REFERENCE_PANEL, EDIT_LAYOUTS}:
+            if not dock.hotbox_editor_available(context):
+                return False, 'Requires a 3D viewport'
+            if command == REFERENCE_PANEL:
+                from . import file_references
+                return file_references.available(context, file_references.EDITOR)
+            return (True, '') if dock.can_manage_layouts(context) else (
+                False, 'Use the main window after workspace restoration finishes')
         if command == DETACH_PANEL:
             import bpy
             from bl_ui import space_axismeld_workspaces as workspaces
@@ -748,8 +769,12 @@ def available(context, command):
             return (True, '') if dock.panel_copy_available(context, hotbox=True) else (
                 False, 'Requires an unlocked single view without local, rendered or XR display')
         if command == LOOK_THROUGH:
-            return (True, '') if dock.selected_camera(context) else (
-                False, 'Select one visible camera in an unlocked single view')
+            return (True, '') if dock.look_target(context) else (
+                False, 'Select one visible camera, light or object in an unlocked single view')
+        if command == LOOK_OPTIONS:
+            from . import look_through
+            return (True, '') if look_through.can_set(context) else (
+                False, 'Select a light or object. Existing cameras use their own clipping range.')
         if command in PANEL_EDITOR_LABELS and dock.hotbox_panel_available(context):
             if dock.panel_target_id(context, PANEL_EDITORS[command]) is None:
                 return False, {
@@ -788,7 +813,31 @@ def run(context, command):
         return window_preferences.run(context, 'preferences.panel_editor')
     if command in PANEL_ROWS:
         from bl_ui import space_axismeld_dock as dock
+        if command in {REFERENCE_PANEL, EDIT_LAYOUTS}:
+            def open_after_release(ctx, _token):
+                if not available(ctx, command)[0]:
+                    return {'CANCELLED'}
+                if command == REFERENCE_PANEL:
+                    from . import file_references
+                    return file_references.run(ctx, file_references.EDITOR)
+                import bpy
+                return bpy.ops.wm.call_menu('INVOKE_DEFAULT', False, name='AXISMELD_MT_general_workspace')
+
+            return dock._after_hotbox_release(context, open_after_release, defer=True)
         if command == LOOK_THROUGH:
             return dock.look_through_selected(context)
+        if command == LOOK_OPTIONS:
+            if not available(context, command)[0]:
+                return {'CANCELLED'}
+            uid = str(context.active_object.session_uid)
+
+            def open_clipping(ctx, token):
+                import bpy
+                if not available(ctx, command)[0] or str(ctx.active_object.session_uid) != uid:
+                    return {'CANCELLED'}
+                return bpy.ops.axismeld.look_through_options('INVOKE_DEFAULT', False,
+                                                            source_panel=token, target_uid=uid)
+
+            return dock._after_hotbox_release(context, open_clipping, defer=True)
         return dock.hotbox_change_panel(context, PANEL_EDITORS[command])
     return _call(context, command, execute=True)

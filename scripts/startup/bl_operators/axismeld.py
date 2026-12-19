@@ -19,11 +19,11 @@ from axismeld.hotbox_catalog import registered_menu_choices
 from axismeld.media_preview import AXISMELD_OT_view_media
 from axismeld.hotbox_profiles import DEFAULT_APPEARANCE
 from axismeld.tool_hotbox import TOOL_ROOTS
-from axismeld import modeling_common_ops, modeling_mesh_ops, modeling_shapes_ops
+from axismeld import empty_tool_select, look_through, modeling_common_ops, modeling_mesh_ops, modeling_shapes_ops
 from axismeld import skin_weight_ops
 from axismeld import edit_preselection
 from axismeld.history_hotbox import HISTORY_TRIGGER
-from axismeld import crash_ui, property_navigation, translations
+from axismeld import crash_ui, navigation_options, property_navigation, translations
 
 
 class AXISMELD_OT_panel_display(Operator):
@@ -527,6 +527,7 @@ classes = (AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_a
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
            *hotkey_keyboard.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_history.classes, *context_history_table.classes, *context_materials.classes, *context_metadata.classes, *context_paint.classes,
+           *empty_tool_select.classes, *look_through.classes, *navigation_options.classes,
            *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes)
 
 

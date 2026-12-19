@@ -9,17 +9,17 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1053,
+  "command_count": 1070,
   "category_commands": {
     "Select": 130,
     "Display": 146,
     "Modify": 140,
     "Edit": 37,
     "Create": 81,
-    "Mesh": 86,
-    "Edit Mesh": 95,
-    "Mesh Tools": 74,
-    "Mesh Display": 66,
+    "Mesh": 96,
+    "Edit Mesh": 96,
+    "Mesh Tools": 75,
+    "Mesh Display": 71,
     "Curves": 63,
     "Surfaces": 71,
     "Deform": 64
@@ -17290,12 +17290,21 @@
       "maya": [
         "SelectVertexFaceMask"
       ],
-      "key": null,
+      "key": "F9",
       "ctrl": false,
       "shift": false,
-      "alt": false,
+      "alt": true,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "F9",
+          "value": "PRESS",
+          "alt": true,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -20845,6 +20854,44 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.make_hole_copy.options",
+      "label": "Make Hole Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.m3_make_hole_copy",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "two_faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Project two parallel contours onto their outer, middle or inner plane. Keep the originals.",
+      "source": "scripts/modules/axismeld/make_hole_copy.py",
+      "maya": [
+        "MakeHoleToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.create_crease_set",
       "label": "Create Crease Selection Set...",
       "category": "Edit Mesh",
@@ -21708,6 +21755,41 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.copy_face_material.options",
+      "label": "Copy Face Attributes",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.copy_face_material_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Clipboard Actions"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose material or matching corner colors on visible faces. No UV or system clipboard changes.",
+      "source": "scripts/modules/axismeld/face_material_clipboard.py",
+      "maya": [
+        "PolygonCopyOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.paste_face_material",
       "label": "Paste Face Material",
       "category": "Mesh",
@@ -21733,6 +21815,41 @@
       "source": "scripts/modules/axismeld/face_material_clipboard.py",
       "maya": [
         "PolygonPaste"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.paste_face_material.options",
+      "label": "Paste Face Attributes",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.paste_face_material_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Clipboard Actions"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose material or matching corner colors on visible faces. No UV or system clipboard changes.",
+      "source": "scripts/modules/axismeld/face_material_clipboard.py",
+      "maya": [
+        "PolygonPasteOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -21770,6 +21887,153 @@
       "maya": [
         "PolygonClearClipboard"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.clear_face_material.options",
+      "label": "Clear Face Clipboard",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.clear_face_material_options",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Clipboard Actions"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose material or matching corner colors on visible faces. No UV or system clipboard changes.",
+      "source": "scripts/modules/axismeld/face_material_clipboard.py",
+      "maya": [
+        "PolygonClearClipboardOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.combine_objects.options",
+      "label": "Combine Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.combine_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Combine"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose which selected mesh and origin survive the native Join operation.",
+      "source": "scripts/modules/axismeld/combine_options.py",
+      "maya": [
+        "CombinePolygonsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.transfer_attributes.options",
+      "label": "Transfer Attributes Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_transfer_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "materials",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transfer"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Transfer matching color sets by vertex or face corner index. No UV changes.",
+      "source": "scripts/modules/axismeld/mesh_transfer_options.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.transfer_materials.options",
+      "label": "Transfer Shading Sets Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_transfer_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "materials",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transfer"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Transfer face materials by polygon index. Optionally append missing materials.",
+      "source": "scripts/modules/axismeld/mesh_transfer_options.py",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -22219,6 +22483,166 @@
       "source": "source/blender/editors/mesh/mesh_axismeld_split_edges.cc",
       "maya": [
         "PolygonBooleanSplitEdges"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.boolean_slice.options",
+      "label": "Slice Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.boolean_copy_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "SLICE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Swap the surface and cutter or choose solid display for the non-rendering copy.",
+      "source": "scripts/modules/axismeld/boolean_copy_options.py",
+      "maya": [
+        "PolygonBooleanSliceOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.boolean_hole_punch.options",
+      "label": "Hole Punch Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.boolean_copy_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "HOLE_PUNCH"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Swap the surface and cutter or choose solid display for the non-rendering copy.",
+      "source": "scripts/modules/axismeld/boolean_copy_options.py",
+      "maya": [
+        "PolygonBooleanHolePunchOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.boolean_cut_out.options",
+      "label": "Cut Out Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.boolean_copy_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "CUT_OUT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Swap the surface and cutter or choose solid display for the non-rendering copy.",
+      "source": "scripts/modules/axismeld/boolean_copy_options.py",
+      "maya": [
+        "PolygonBooleanCutOutOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.boolean_split_edges.options",
+      "label": "Split Edges Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.boolean_copy_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "SPLIT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Swap the surface and cutter or choose solid display for the non-rendering copy.",
+      "source": "scripts/modules/axismeld/boolean_copy_options.py",
+      "maya": [
+        "PolygonBooleanSplitEdgesOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -26861,6 +27285,39 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.extrude_region.options",
+      "label": "Extrude Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.extrude_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Extrude"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Extrude faces along normals or a world axis. Boundary and loose edges use a world axis.",
+      "source": "scripts/modules/axismeld/extrude_options.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.connect_path.options",
       "label": "Connect Components Options",
       "category": "Edit Mesh",
@@ -29710,6 +30167,145 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "color.set_value.options",
+      "label": "Apply Color Options",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.apply_color_options",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Color Attributes"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set chosen RGBA channels on the active color layer. Edit mode uses visible selected components.",
+      "source": "scripts/modules/axismeld/color_set_options.py",
+      "maya": [
+        "PolygonApplyColorOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "color.attribute_add.options",
+      "label": "Create Color Attribute Options",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.create_color_set_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Color Attributes"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Start a uniform layer or duplicate the active color attribute with its original storage type.",
+      "source": "scripts/modules/axismeld/color_set_options.py",
+      "maya": [
+        "CreateEmptySetOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "color.paint_mode.options",
+      "label": "Paint Vertex Color Tool Options",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.vertex_paint_settings",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Color Attributes"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Enter Vertex Paint on an independent mesh and show its brush settings.",
+      "source": "scripts/modules/axismeld/mesh_display_tools.py",
+      "maya": [
+        "PaintVertexColorToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "normals.rotate.options",
+      "label": "Vertex Normal Edit Tool Options",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.rotate_normal_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit Normals"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Rotate selected vertex normals by an angle around a local axis.",
+      "source": "scripts/modules/axismeld/mesh_display_tools.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "normals.average_custom.options",
       "label": "Average Normals Options",
       "category": "Mesh Display",
@@ -29940,6 +30536,41 @@
       "source": "scripts/modules/axismeld/explicit_normals.py",
       "maya": [
         "UnlockNormals"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "normals.set_vector.options",
+      "label": "Set Vertex Normal Options",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.set_vertex_normal_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit Normals"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set a normal direction in local or world space on selected vertices.",
+      "source": "scripts/modules/axismeld/vertex_normal.py",
+      "maya": [
+        "SetVertexNormalOptions"
       ],
       "key": null,
       "ctrl": false,

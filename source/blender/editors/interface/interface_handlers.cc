@@ -957,6 +957,14 @@ static bool axismeld_toolbox_button(const Button *but)
          RNA_boolean_get(but->opptr, "axismeld_toolbox_button");
 }
 
+static bool axismeld_shelf_tool_button(const Button *but)
+{
+  return but->optype && STREQ(but->optype->idname, "AXISMELD_OT_shelf_action") && but->opptr &&
+         RNA_struct_find_property(but->opptr, "axismeld_shelf_tool") &&
+         RNA_boolean_get(but->opptr, "axismeld_shelf_tool") &&
+         RNA_int_get(but->opptr, "axismeld_shelf_index") >= 0;
+}
+
 /**
  * Check if a #uiAfterFunc is needed for this button.
  */
@@ -1024,7 +1032,7 @@ static void apply_but_func(bContext *C, Button *but)
   if (!but->operator_never_call) {
     after->optype = but->optype;
     after->opcontext = but->opcontext;
-    if (axismeld_toolbox_button(but)) {
+    if (axismeld_toolbox_button(but) || axismeld_shelf_tool_button(but)) {
       /* Both clicks can arrive before the next redraw. Keep this button live and put
        * the one-shot settings request only on the deferred operator. */
       after->opptr = MEM_new<PointerRNA>(__func__, *but->opptr);
@@ -5580,11 +5588,14 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
   }
   if (data->state == BUTTON_STATE_HIGHLIGHT) {
     /* Keep regular release and drag-out cancellation. The initial press must have
-     * been in this same toolbox button, even with a large drag threshold. */
+     * been in this same tool button, even with a large drag threshold. */
     data->axismeld_toolbox_double_click =
         event->type == LEFTMOUSE && event->val == KM_DBL_CLICK && !event->modifier &&
-        !event->keymodifier && data->area && data->area->spacetype == SPACE_OUTLINER &&
-        data->region->regiontype == RGN_TYPE_TOOLS && axismeld_toolbox_button(but) &&
+        !event->keymodifier && data->area && data->region &&
+        ((data->area->spacetype == SPACE_OUTLINER && data->region->regiontype == RGN_TYPE_TOOLS &&
+          axismeld_toolbox_button(but)) ||
+         (data->area->spacetype == SPACE_TOPBAR && data->region->regiontype == RGN_TYPE_HEADER &&
+          axismeld_shelf_tool_button(but))) &&
         button_contains_point_px(but, data->region, event->prev_press_xy);
     if ((event->type == LEFTMOUSE && event->val == KM_PRESS) || data->axismeld_toolbox_double_click)
     {

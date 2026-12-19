@@ -92,6 +92,10 @@ _edit('mesh.make_hole_copy', 'Make Hole Copy from Two Faces', 'axismeld.m3_make_
       category='Mesh Tools', requires='two_faces', invoke=True, replayable=False, maya=('MakeHoleTool',),
       source='scripts/modules/axismeld/make_hole_copy.py',
       difference='Select two nested coplanar faces. Creates a separate triangulated surface with rendering disabled.')
+_edit('mesh.make_hole_copy.options', 'Make Hole Options', 'axismeld.m3_make_hole_copy',
+      category='Mesh Tools', requires='two_faces', invoke=True, replayable=False, maya=('MakeHoleToolOptions',),
+      kwargs={'show_options': True}, source='scripts/modules/axismeld/make_hole_copy.py',
+      difference='Project two parallel contours onto their outer, middle or inner plane. Keep the originals.')
 _edit('mesh.create_crease_set', 'Create Crease Selection Set...', 'axismeld.crease_set',
       requires='', section=('Creases',), invoke=True, replayable=False, maya=('CreateCreaseSet',),
       kwargs={'page': 'CREATE'}, source='scripts/modules/axismeld/crease_sets.py',
@@ -201,6 +205,27 @@ for _key, (_identity, _label, _hint) in FACE_MATERIAL_COMMANDS.items():
          modes=('OBJECT', 'EDIT_MESH') if _identity == 'PolygonClearClipboard' else _M,
          undo=_identity == 'PolygonPaste', difference=_hint,
          source='scripts/modules/axismeld/face_material_clipboard.py')
+    _add(_key + '.options', {'PolygonCopy': 'Copy Face Attributes', 'PolygonPaste': 'Paste Face Attributes',
+                             'PolygonClearClipboard': 'Clear Face Clipboard'}[_identity],
+         'Mesh', 'axismeld.' + _key.removeprefix('mesh.') + '_options',
+         section=('Clipboard Actions',), maya=(_identity + 'Options',), invoke=True, replayable=False,
+         modes=('OBJECT', 'EDIT_MESH') if _identity == 'PolygonClearClipboard' else _M,
+         undo=_identity == 'PolygonPaste', source='scripts/modules/axismeld/face_material_clipboard.py',
+         difference='Choose material or matching corner colors on visible faces. No UV or system clipboard changes.')
+
+
+_add('mesh.combine_objects.options', 'Combine Options', 'Mesh', 'axismeld.combine_options',
+     requires='two_mesh', section=('Combine',), maya=('CombinePolygonsOptions',), invoke=True,
+     source='scripts/modules/axismeld/combine_options.py',
+     difference='Choose which selected mesh and origin survive the native Join operation.')
+for _key, _label, _materials in (
+        ('mesh.transfer_attributes.options', 'Transfer Attributes Options', False),
+        ('mesh.transfer_materials.options', 'Transfer Shading Sets Options', True)):
+    _add(_key, _label, 'Mesh', 'axismeld.mesh_transfer_options', kwargs={'materials': _materials},
+         invoke=True, requires='two_mesh', section=('Transfer',),
+         source='scripts/modules/axismeld/mesh_transfer_options.py',
+         difference=('Transfer face materials by polygon index. Optionally append missing materials.'
+                     if _materials else 'Transfer matching color sets by vertex or face corner index. No UV changes.'))
 
 
 # Whole meshes, targeted modifiers and non-UV data transfer.
@@ -242,6 +267,14 @@ _add('mesh.boolean_split_edges', 'Split Edges on a Wire Copy', 'Mesh', 'mesh.axi
      requires='two_mesh', section=('Booleans',), maya=('PolygonBooleanSplitEdges',),
      source='source/blender/editors/mesh/mesh_axismeld_split_edges.cc',
      difference='Use two closed meshes. Add intersection edges on a separate wire copy of the active mesh.')
+for suffix, label, operation in (
+        ('slice', 'Slice', 'SLICE'), ('hole_punch', 'Hole Punch', 'HOLE_PUNCH'),
+        ('cut_out', 'Cut Out', 'CUT_OUT'), ('split_edges', 'Split Edges', 'SPLIT')):
+    _add('mesh.boolean_' + suffix + '.options', label + ' Options', 'Mesh', 'axismeld.boolean_copy_options',
+         requires='two_mesh', section=('Booleans',), invoke=True, replayable=False,
+         maya=('PolygonBoolean' + label.replace(' ', '') + 'Options',), kwargs={'operation': operation},
+         source='scripts/modules/axismeld/boolean_copy_options.py',
+         difference='Swap the surface and cutter or choose solid display for the non-rendering copy.')
 for name, operation, label, identity, reverse in (
         ('union', 'UNION', 'Union (Active + Other)', 'PolygonBooleanUnion', False),
         ('difference', 'DIFFERENCE', 'Difference (Active - Other)', 'PolygonBooleanDifference', False),
@@ -485,6 +518,10 @@ for _key, _action, _label, _rtc in (
           maya=(_rtc,), section=('Components',), invoke=True, replayable=False,
           source='scripts/modules/axismeld/face_output_options.py',
           difference='Separate into a new object or keep an independent shell in this mesh.')
+_edit('mesh.extrude_region.options', 'Extrude Options', 'axismeld.extrude_options',
+      requires='edges', section=('Extrude',), invoke=True, replayable=False,
+      source='scripts/modules/axismeld/extrude_options.py',
+      difference='Extrude faces along normals or a world axis. Boundary and loose edges use a world axis.')
 _edit('mesh.connect_path.options', 'Connect Components Options', 'axismeld.connect_options',
       requires='two_vertices', section=('Components',), maya=('ConnectComponentsOptions',),
       invoke=True, replayable=False, source='scripts/modules/axismeld/connect_options.py',
@@ -636,6 +673,24 @@ for _params_body, _params_entry in _parameters.ENTRIES.items():
           source='scripts/modules/axismeld/mesh_parameters.py',
           difference='Adjust native mesh parameters before applying to the current selection.')
 
+_add('color.set_value.options', 'Apply Color Options', 'Mesh Display', 'axismeld.apply_color_options',
+     modes=('OBJECT', 'EDIT_MESH'), invoke=True, requires='mesh', section=('Color Attributes',),
+     maya=('PolygonApplyColorOptions',), source='scripts/modules/axismeld/color_set_options.py',
+     difference='Set chosen RGBA channels on the active color layer. Edit mode uses visible selected components.')
+_add('color.attribute_add.options', 'Create Color Attribute Options', 'Mesh Display',
+     'axismeld.create_color_set_options', invoke=True, requires='mesh', section=('Color Attributes',),
+     maya=('CreateEmptySetOptions',), source='scripts/modules/axismeld/color_set_options.py',
+     difference='Start a uniform layer or duplicate the active color attribute with its original storage type.')
+_add('color.paint_mode.options', 'Paint Vertex Color Tool Options', 'Mesh Display',
+     'axismeld.vertex_paint_settings', invoke=True, requires='mesh', section=('Color Attributes',),
+     maya=('PaintVertexColorToolOptions',), source='scripts/modules/axismeld/mesh_display_tools.py',
+     difference='Enter Vertex Paint on an independent mesh and show its brush settings.')
+_edit('normals.rotate.options', 'Vertex Normal Edit Tool Options', 'axismeld.rotate_normal_options',
+      category='Mesh Display', invoke=True, requires='vertices', section=('Edit Normals',),
+      source='scripts/modules/axismeld/mesh_display_tools.py',
+      difference='Rotate selected vertex normals by an angle around a local axis.')
+
+
 NORMAL_OPTIONS = {
     'normals.average_custom': ('average', 'AveragePolygonNormals', 'Average Normals Options', 'vertices'),
     'normals.reverse': ('reverse', 'ReversePolygonNormals', 'Reverse Normals Options', 'faces'),
@@ -668,6 +723,10 @@ for name, label, clear, maya in (
          modes=('OBJECT',), invoke=True, replayable=False, source='scripts/modules/axismeld/explicit_normals.py',
          difference='Confirm one whole static mesh. Free corner vectors have no per-corner lock state.')
 
+_edit('normals.set_vector.options', 'Set Vertex Normal Options', 'axismeld.set_vertex_normal_options',
+      category='Mesh Display', section=('Edit Normals',), invoke=True, replayable=False,
+      maya=('SetVertexNormalOptions',), source='scripts/modules/axismeld/vertex_normal.py',
+      difference='Set a normal direction in local or world space on selected vertices.')
 _edit('normals.set_vector', 'Set Vertex Normal', 'axismeld.set_vertex_normal', category='Mesh Display',
       section=('Edit Normals',), invoke=True, replayable=False, maya=('SetVertexNormal',),
       difference='Set all normals of the selected vertices to one local direction. Keep adjacent faces visible.')

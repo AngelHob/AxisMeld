@@ -4,6 +4,15 @@
 
 优先主页面、按键与热盒共用入口，再补建模菜单。先读本机 Maya 命令和 Blender 的原生实现，缺少能力再按授权查找可最小集成的公开代码。兼容布局沿用原始键位。保留所有 Blender 原有功能，不把近似能力包装成完全等价的操作。
 
+## 新功能 · 工具架、相机和网格选项
+
+上一预览之后的三组工作统一先开发后逐项验证。测试以本次新增行为和受影响的旧入口为限。以下路径尚待验证。
+
+1. [工具架](2026-12-19-shelf-component-entry.md)与[无选择框选](2026-12-19-empty-tool-select.md)覆盖物体切入、原网格选择和已有编辑态选择。再看[双击](2026-12-19-shelf-double-click.md)、[模型选项](2026-12-19-shelf-model-options.md)和[按序号移动](2026-12-19-shelf-position.md)的连续工具、创建按钮、菜单按钮、分隔线、过期页面和撤回。
+2. [材质与顶点面快捷键](2026-12-19-material-corner-keys.md)保留现有改键和兼容布局。[从选定对象观察](2026-12-19-look-through.md)、[面板](2026-12-19-panel-reuse.md)、[单次导航](2026-12-19-navigation-options.md)和[行走](2026-12-19-walk-menu.md)分别确认透视、视区来源、松键、Esc、相机和渲染保护。行走设置是全局首选项。
+3. [合并](2026-12-19-combine-options.md)、[布尔副本](2026-12-19-boolean-copy-options.md)、[创建孔](2026-12-19-make-hole-options.md)和[挤出](2026-12-19-extrude-options.md)分别检查有效目标、空间、拒绝、保留原件和一次撤销。
+4. [面剪贴板](2026-12-19-face-clipboard-options.md)、[网格传递](2026-12-19-mesh-transfer-options.md)、[颜色集](2026-12-19-color-set-options.md)、[网格显示](2026-12-19-mesh-display-tools.md)和[方向空间](2026-12-19-normal-space-options.md)检查交换来源、反向、面角顺序、同名错域、部分通道、恢复和世界法线。
+
 ## 新功能 · 文件、按键与组件
 
 跟随 [文件与项目方案](2026-12-19-file-workflows.md) 开发，暂未进入验证。各项只记录新增路径，验收时复用上一版未更动部分的结果。
