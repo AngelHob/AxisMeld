@@ -20,6 +20,7 @@ class Settings(NamedTuple):
     speed: float = 1.0
     accelerate: bool = False
     names: str = 'AUTO'
+    custom: bool = True
 
 
 _DEFAULT = Settings()
@@ -52,7 +53,7 @@ def _token(context):
     return _panel_token(context, context.area) + repr(settings(context))
 
 
-def _save(context, prefs):
+def save(context, prefs):
     key = _key(context)
     if prefs == _DEFAULT:
         _VIEWS.pop(key, None)
@@ -97,7 +98,7 @@ class AXISMELD_OT_channel_names(Operator):
         if (not context.area or context.area.type != 'VIEW_3D' or not is_maya_panel(context) or
                 not self.source or self.source != _token(context)):
             return {'CANCELLED'}
-        _save(context, settings(context)._replace(names=self.mode))
+        save(context, settings(context)._replace(names=self.mode))
         return {'FINISHED'}
 
 
@@ -166,7 +167,7 @@ class AXISMELD_OT_channel_controls(Operator):
             prefs = prefs._replace(speed=_SPEEDS[(_SPEEDS.index(prefs.speed) + step) % len(_SPEEDS)])
         else:
             prefs = prefs._replace(accelerate=not prefs.accelerate)
-        _save(context, prefs)
+        save(context, prefs)
         return {'FINISHED'}
 
 

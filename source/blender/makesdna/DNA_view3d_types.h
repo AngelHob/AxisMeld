@@ -75,6 +75,16 @@ enum eAxisMeldPickConstraint : int {
   V3D_AXIS_PICK_SHELL = (5 << 12),
 };
 
+/** Independent per-view settings. All bits unset use the original display and picking. */
+enum eAxisMeldViewOptions : uint8_t {
+  V3D_AXIS_SHADE_SELECTED = (1 << 0),
+  V3D_AXIS_HIDE_IMAGE_EMPTIES = (1 << 1),
+  V3D_AXIS_HIDE_HANDLES = (1 << 2),
+  V3D_AXIS_IGNORE_HANDLES = (1 << 3),
+  V3D_AXIS_FILM_FIT_SHIFT = 4,
+  V3D_AXIS_FILM_FIT_MASK = 0x70,
+};
+
 /** #View3D_Runtime.flag */
 enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_PICK_MASK = (7 << 12),
@@ -122,6 +132,8 @@ enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_DISABLE_KEEP_SPACING = (1 << 11),
   /** Redirect completed object clicks to the topmost selectable hierarchy root. */
   V3D_RUNTIME_AXIS_PICK_ROOT = (1 << 18),
+  /** Per-view object picking only. Zero inherits native Empty picking. */
+  V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES = (1 << 30),
   V3D_RUNTIME_AXIS_XRAY_COMPONENTS = (1 << 19),
   V3D_RUNTIME_AXIS_FLAT_TRIANGLES = (1 << 20),
 };
@@ -785,7 +797,7 @@ struct View3D_Runtime {
   char axismeld_history_disabled = 0;
   char axismeld_history_stale = 0;
   char axismeld_hide_viewport_hud = 0;
-  char _pad_axismeld[1] = {};
+  uint8_t axismeld_view_options = 0;
 };
 
 /** 3D ViewPort Struct. */

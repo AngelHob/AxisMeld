@@ -13,7 +13,8 @@ DOMAINS = {'selection.mask_vertices': 'VERT', 'selection.mask_edges': 'EDGE', 's
 POINTS = 'selection.mask_points'
 LINES = 'selection.mask_lines'
 LATTICE = 'selection.mask_lattice'
-COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE))
+IMAGES = 'selection.mask_image_planes'
+COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, IMAGES))
 
 ROWS = {
     _COMPONENT + '.points.all': POINTS,
@@ -31,6 +32,7 @@ ROWS = {
     _COMPONENT + '.parameters.surface': 'selection.surface_point',
     _COMPONENT + '.lines.isoparms': 'selection.isoparm',
     _COMPONENT + '.hulls': 'selection.surface_hull',
+    _COMPONENT + '.misc.images': IMAGES,
 }
 
 _MIXED = 'These component types cannot share a single picking mask'
@@ -80,7 +82,7 @@ _RINGS = {
     _COMPONENT + '.misc': (
         ('all', 'NW', 'All Miscellaneous', _MIXED),
         ('axes', 'E', 'Local Rotation Axes', 'Displayed object axes are not selectable components'),
-        ('images', 'S', 'Image Planes', 'Camera backgrounds are not selectable components'),
+        ('images', 'S', 'Pick Image Empties'),
     ),
     _POLYGON: (
         ('vertices', 'N', 'Vertices'),

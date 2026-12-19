@@ -1251,6 +1251,12 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
               node['command'] in viewport_actions.IMAGE_ROWS or
               node['command'] == viewport_actions.CAMERA_ATTRIBUTES):
             enabled, reason = viewport_actions.available(context, node['command'])
+        elif node['command'] == mask_menu.IMAGES:
+            enabled, reason = adapter.available(context, mask_menu.IMAGES)
+            if enabled:
+                from .translations import iface
+                node['label'] = iface('Ignore Image Empties' if context.space_data.axismeld_pick_image_empties
+                                      else 'Pick Image Empties')
         elif node['command'] == TOOL_SETTINGS:
             enabled, reason = adapter.available(context, TOOL_SETTINGS, source_id=identifier)
         else:
@@ -1327,9 +1333,10 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                     shading = getattr(space, 'shading', None)
                     if shading is not None:
                         expected = 'WIREFRAME' if node['command'] == 'view.wireframe' else 'SOLID'
-                        flat = (expected == 'SOLID' and shading.type == 'SOLID' and
-                                viewport_actions.command_state(context, viewport_actions.FLAT_MESH)[1])
-                        state = (indicator, shading.type == expected and not flat)
+                        special = (expected == 'SOLID' and shading.type == 'SOLID' and
+                                   any(viewport_actions.command_state(context, key)[1]
+                                       for key in (viewport_actions.FLAT_MESH, *viewport_actions.SELECTION_LABELS)))
+                        state = (indicator, shading.type == expected and not special)
                 node['indicator'] = indicator
                 node['checked'] = bool(state[1]) if state is not None and not blocked else False
                 if state is None and node['enabled']:

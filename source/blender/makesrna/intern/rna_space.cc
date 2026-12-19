@@ -1376,6 +1376,18 @@ static void rna_SpaceView3D_axismeld_flat_triangles_set(PointerRNA *ptr, bool va
   SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_FLAT_TRIANGLES);
 }
 
+static bool rna_SpaceView3D_axismeld_shade_selected_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.axismeld_view_options & V3D_AXIS_SHADE_SELECTED) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_shade_selected_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.axismeld_view_options, value, V3D_AXIS_SHADE_SELECTED);
+}
+
 static float rna_SpaceView3D_axismeld_manipulator_size_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
@@ -1612,6 +1624,18 @@ static void rna_SpaceView3D_axismeld_pick_root_set(PointerRNA *ptr, bool value)
 {
   auto *view = static_cast<View3D *>(ptr->data);
   SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_PICK_ROOT);
+}
+
+static bool rna_SpaceView3D_axismeld_pick_image_empties_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES) == 0;
+}
+
+static void rna_SpaceView3D_axismeld_pick_image_empties_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES);
 }
 
 static bool rna_SpaceView3D_axismeld_free_rotate_get(PointerRNA *ptr)
@@ -6457,6 +6481,17 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                            "Use drawn triangle normals in this Solid viewport without editing meshes");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
+  prop = RNA_def_property(srna, "axismeld_shade_selected", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_shade_selected_get",
+                                 "rna_SpaceView3D_axismeld_shade_selected_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Shade Selected Meshes Only",
+                           "Show other ordinary meshes as wires in this Solid Object Mode view");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
   prop = RNA_def_property(srna, "axismeld_manipulator_size", PROP_FLOAT, PROP_NONE);
   RNA_def_property_float_funcs(prop,
                                "rna_SpaceView3D_axismeld_manipulator_size_get",
@@ -6699,6 +6734,18 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_ui_text(prop,
                            "Pick Hierarchy Root",
                            "Click an object to select its visible, selectable root in this view");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_pick_image_empties", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_pick_image_empties_get",
+                                 "rna_SpaceView3D_axismeld_pick_image_empties_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Pick Image Empties",
+                           "Allow picking image empties in this view when Empty picking is enabled");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_free_rotate", PROP_BOOLEAN, PROP_NONE);

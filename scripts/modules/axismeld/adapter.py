@@ -83,6 +83,17 @@ def _selection_operation(context, command):
 
 
 def available(context, command, *, source_id=None, cache=None):
+    if command == mask_menu.IMAGES:
+        if (context.mode != 'OBJECT' or not modeling_context(context) or
+                not hasattr(context.space_data, 'axismeld_pick_image_empties')):
+            return False, 'Requires a 3D View in Object Mode'
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        if (not is_maya_panel(context) or
+                getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
+            return False, 'Requires the Maya workspace and keymap'
+        if not (context.space_data.show_object_viewport_empty and context.space_data.show_object_select_empty):
+            return False, 'Enable visibility and picking for Empties in Object Types first'
+        return True, ''
     if command == mask_menu.LINES:
         from . import mask_select
         return mask_select.lines_available(context)
@@ -378,6 +389,13 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=CREATE_ROOT)
+    if command == mask_menu.IMAGES:
+        if not invoke:
+            return {'CANCELLED'}
+        view = context.space_data
+        view.axismeld_pick_image_empties = not view.axismeld_pick_image_empties
+        context.area.tag_redraw()
+        return {'FINISHED'}
     if command == mask_menu.LINES:
         return bpy.ops.axismeld.mask_lines('EXEC_DEFAULT', True) if invoke else {'CANCELLED'}
     if command in {mask_menu.POINTS, mask_menu.LATTICE}:

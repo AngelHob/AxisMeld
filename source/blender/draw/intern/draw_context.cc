@@ -60,6 +60,7 @@
 #include "DNA_mesh_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
 #include "DNA_world_types.h"
 
 #include "ED_gpencil_legacy.hh"
@@ -77,6 +78,7 @@
 #include "GPU_uniform_buffer.hh"
 #include "GPU_viewport.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
 
@@ -120,6 +122,53 @@
 namespace blender {
 
 thread_local DRWContext *DRWContext::g_context = nullptr;
+
+bool DRWContext::axismeld_wire_unselected(const Object &ob) const
+{
+  return axismeld_shade_selected && ob.type == OB_MESH && ob.dt >= OB_SOLID &&
+         ob.mode == OB_MODE_OBJECT && !(ob.base_flag & (BASE_SELECTED | BASE_FROM_DUPLI)) &&
+         ob.particlesystem.is_empty() && !BKE_modifiers_findby_type(&ob, eModifierType_Fluid);
+}
+
+/* Object picking has no bContext. Resolve the actual owner rather than the active window. */
+static bool axismeld_shade_selected_view(const DRWContext &ctx)
+{
+  const View3D *view = ctx.v3d;
+  if (!view || !(view->runtime.axismeld_view_options & V3D_AXIS_SHADE_SELECTED) || !ctx.rv3d ||
+      !ELEM(ctx.mode, DRWContext::VIEWPORT, DRWContext::SELECT_OBJECT, DRWContext::DEPTH,
+            DRWContext::DEPTH_ACTIVE_OBJECT) ||
+      ctx.object_mode != OB_MODE_OBJECT || view->shading.type != OB_SOLID ||
+      !ELEM(view->shading.light, V3D_LIGHTING_STUDIO, V3D_LIGHTING_MATCAP) ||
+      (view->flag2 & V3D_HIDE_OVERLAYS) || XRAY_FLAG_ENABLED(view) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    return false;
+  }
+  if ((view->runtime.flag & V3D_RUNTIME_AXIS_FAST_INTERACTION) &&
+      (ctx.rv3d->rflag & RV3D_NAVIGATING))
+  {
+    return false;
+  }
+  if (ctx.evil_C) {
+    const wmWindow *win = CTX_wm_window(ctx.evil_C);
+    return win && screen_maya_layout(win);
+  }
+  const wmWindowManager *wm = DEG_get_bmain(ctx.depsgraph)->wm.first();
+  if (wm) {
+    for (const wmWindow &win : wm->windows) {
+      if (!win.workspace_hook) {
+        continue;
+      }
+      const bScreen *screen = WM_window_get_active_screen(&win);
+      if (screen && BKE_screen_find_area_from_space(screen,
+                                                   reinterpret_cast<const SpaceLink *>(view)))
+      {
+        return screen_maya_layout(&win);
+      }
+    }
+  }
+  return false;
+}
 
 DRWContext::DRWContext(Mode mode_,
                        Depsgraph *depsgraph,
@@ -169,6 +218,8 @@ DRWContext::DRWContext(Mode mode_,
 
   /* View layer can be lazily synced. */
   BKE_view_layer_synced_ensure(*DEG_get_bmain(depsgraph), this->scene, this->view_layer);
+
+  this->axismeld_shade_selected = axismeld_shade_selected_view(*this);
 
   if ((mode == VIEWPORT || is_depth() || is_select()) && this->v3d && this->rv3d &&
       this->v3d->runtime.axismeld_view_cache &&

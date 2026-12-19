@@ -166,7 +166,7 @@ class Instance : public DrawEngine {
     }
 
     Object *ob = ob_ref.object;
-    if (!DRW_object_is_renderable(ob)) {
+    if (!DRW_object_is_renderable(ob) || draw_ctx->axismeld_wire_unselected(*ob)) {
       return;
     }
 

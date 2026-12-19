@@ -147,6 +147,8 @@ void SceneState::init(const DRWContext *context,
 
   int triangle_mode = 0;
   if (v3d && rv3d && (v3d->runtime.flag & V3D_RUNTIME_AXIS_FLAT_TRIANGLES) &&
+      (!(v3d->runtime.axismeld_view_options & V3D_AXIS_SHADE_SELECTED) ||
+       context->axismeld_shade_selected) &&
       context->mode == DRWContext::VIEWPORT && !context->is_image_render() &&
       !context->is_viewport_image_render() && shading.type == OB_SOLID &&
       ELEM(shading.light, V3D_LIGHTING_STUDIO, V3D_LIGHTING_MATCAP) &&
@@ -250,8 +252,8 @@ void SceneState::init(const DRWContext *context,
   else if (context->is_scene_render()) {
     _samples_len = scene->display.render_aa;
   }
-  if (is_navigating || is_playback) {
-    /* Only draw using SMAA or no AA when navigating. */
+  if (is_navigating || is_playback || context->axismeld_shade_selected) {
+    /* Selection alone can replace solid surfaces with wires without moving the view. */
     _samples_len = min_ii(_samples_len, 1);
   }
   /* 0 samples means no AA */

@@ -167,6 +167,8 @@ constexpr char x_ray_joints[] = "view.x_ray_joints";
 constexpr char x_ray_active[] = "view.x_ray_active_components";
 constexpr char cycle_rig[] = "view.cycle_rig_display";
 constexpr char flat_mesh[] = "view.flat_shade_all";
+constexpr char shaded_selection[] = "view.shaded_selected";
+constexpr char flat_selection[] = "view.flat_shade_selected";
 constexpr char smooth_wire[] = "view.smooth_wireframe";
 constexpr char lock_camera[] = "view.lock_camera";
 constexpr char depth_of_field[] = "view.depth_of_field";
@@ -504,6 +506,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   x_ray_active,
                                                   cycle_rig,
                                                   flat_mesh,
+                                                  shaded_selection,
+                                                  flat_selection,
                                                   smooth_wire,
                                                   lock_camera,
                                                   depth_of_field,
@@ -1075,10 +1079,13 @@ struct Parser {
             !panel_matches(x_ray_active, "maya.pane.shading.x_ray_active_components") ||
             !panel_matches(cycle_rig, "maya.pane.shading.cycle_rig_display_mode") ||
             !panel_matches(flat_mesh, "maya.pane.shading.flat_shade_all") ||
+            !panel_matches(shaded_selection, "maya.pane.shading.smooth_shade_selected_items") ||
+            !panel_matches(flat_selection, "maya.pane.shading.flat_shade_selected_items") ||
             !panel_matches(smooth_wire, "maya.pane.shading.smooth_wireframe") ||
             !panel_matches(depth_of_field, "maya.pane.shading.depth_of_field") ||
             ((out.command == default_material || out.command == hardware_texturing ||
               out.command == x_ray_joints || out.command == x_ray_active ||
+              out.command == shaded_selection || out.command == flat_selection ||
               out.command == flat_mesh || out.command == cycle_rig || out.command == smooth_wire ||
               out.command == depth_of_field || out.command == apply_shading) &&
              parent_id != "pane.shading") ||

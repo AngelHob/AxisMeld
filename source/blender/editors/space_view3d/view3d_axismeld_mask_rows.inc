@@ -29,7 +29,7 @@
 {"tools.component_mask.pivots.joint", "tools.component_mask.pivots", "SE", "disabled", "", 0},
 {"tools.component_mask.misc.all", "tools.component_mask.misc", "NW", "disabled", "", 0},
 {"tools.component_mask.misc.axes", "tools.component_mask.misc", "E", "disabled", "", 0},
-{"tools.component_mask.misc.images", "tools.component_mask.misc", "S", "disabled", "", 0},
+{"tools.component_mask.misc.images", "tools.component_mask.misc", "S", "command", "selection.mask_image_planes", 0},
 {"tools.polygon_mask.vertices", "tools.polygon_mask", "N", "command", "selection.mask_vertices", 0},
 {"tools.polygon_mask.edges", "tools.polygon_mask", "E", "command", "selection.mask_edges", 0},
 {"tools.polygon_mask.faces", "tools.polygon_mask", "S", "command", "selection.mask_faces", 0},

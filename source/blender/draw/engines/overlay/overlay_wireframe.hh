@@ -121,7 +121,8 @@ class Wireframe : Overlay {
                       Resources &res,
                       const State &state,
                       const bool in_edit_paint_mode,
-                      const bool in_edit_mode)
+                      const bool in_edit_mode,
+                      const bool selection_wire = false)
   {
     if (!enabled_) {
       return;
@@ -131,8 +132,8 @@ class Wireframe : Overlay {
       return;
     }
 
-    const bool all_edges = (ob_ref.object->dtx & OB_DRAW_ALL_EDGES) != 0;
-    const bool show_surface_wire = show_wire_ || (ob_ref.object->dtx & OB_DRAWWIRE) ||
+    const bool all_edges = selection_wire || (ob_ref.object->dtx & OB_DRAW_ALL_EDGES) != 0;
+    const bool show_surface_wire = selection_wire || show_wire_ || (ob_ref.object->dtx & OB_DRAWWIRE) ||
                                    (ob_ref.object->dt == OB_WIRE);
 
     ColoringPass &coloring = in_edit_paint_mode ? non_colored : colored;

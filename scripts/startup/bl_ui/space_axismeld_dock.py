@@ -5,6 +5,7 @@ import bpy
 from bpy.props import IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
 from axismeld import channel_actions, channel_mute, menubar_runtime, popup_choices
+from . import space_axismeld_channel_attributes as channel_attributes
 from . import space_axismeld_channel_sync as channel_sync
 from axismeld.translations import iface, tip
 
@@ -495,6 +496,7 @@ class VIEW3D_MT_axismeld_channel_filter(Menu):
             if mode == 'HIDE' and view[0] != mode:
                 icon = 'HIDE_ON'
             _filter_button(row, token, view, mode, _t(context, en, zh), icon)
+        channel_attributes.draw_toggle(self.layout, context, token)
 
 
 def _channel_groups(target, mask, shown=1023):
@@ -1155,6 +1157,7 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
     if section == 'EDIT':
         layout.separator()
         layout.menu('VIEW3D_MT_axismeld_channel_names', text=_t(context, 'Channel Names', '通道名称'), translate=False)
+        channel_attributes.draw_edit(layout, context)
         if context.mode == 'OBJECT':
             request = _duplicate_values(context, selected)
             en, zh, icon = _CHANNEL_ACTIONS['DUPLICATE_VALUES']
@@ -1420,6 +1423,9 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                     lock.prop(target, locks, index='XYZ'.index(axis), text='', emboss=False)
         if target == context.active_object:
             layout.prop(target, 'hide_viewport', text='Visibility', invert_checkbox=True)
+        if token:
+            channel_attributes.draw(layout, context, target, token)
+        if target == context.active_object:
             if 'SHAPE' in _attribute_pages(context):
                 _channel_shape(layout, context, target)
             _channel_inputs(layout, context, target)
@@ -2949,6 +2955,7 @@ def _reset(_unused):
     _anim_views.clear()
     _channel_selection.clear()
     channel_sync.reset()
+    channel_attributes.reset()
     _channel_filters.clear()
     _scrub_targets.clear()
     _scrub_preview.clear()
@@ -2998,6 +3005,7 @@ classes = (
     AXISMELD_OT_channel_lead,
     VIEW3D_MT_axismeld_channel_filter,
     *channel_sync.classes,
+    *channel_attributes.classes,
     AXISMELD_OT_select_channel,
     AXISMELD_OT_channel_scrub,
     AXISMELD_OT_copy_channels,

@@ -50,6 +50,7 @@
 #include "RNA_access.hh"
 #include "RNA_define.hh"
 
+#include "view3d_axismeld.hh"
 #include "view3d_intern.hh" /* own include */
 #include "view3d_navigate.hh"
 
@@ -723,6 +724,9 @@ int view3d_gpu_select_ex(const ViewContext *vc,
       object_filter.user_data = ob_pose_list;
       break;
     }
+    case VIEW3D_SELECT_FILTER_NO_IMAGE_EMPTIES:
+      object_filter.fn = [](Object *ob, void *) { return !axismeld_image_empty(*ob); };
+      break;
     case VIEW3D_SELECT_FILTER_EYEDROPPER:
     case VIEW3D_SELECT_FILTER_NOP:
       break;

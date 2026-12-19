@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R25 · 活动项自定义通道、选中着色和图像拾取（开发中）
+
+- [自定义通道](development/2026-12-19-channel-custom-attributes.md)、[选中项着色](development/2026-12-19-viewport-selected-shading.md)与[图像拾取](development/2026-12-19-mask-image-planes.md) 均保留原生数据和菜单路径。
+
 ## 2026-12-19 · R24 · 通道显示、层显隐、时间轴刻度和工具包约束（开发中）
 
 - [通道文字与隐藏](development/2026-12-19-channel-display.md)、[层显隐](development/2026-12-19-layer-visibility.md)、[时间轴短刻度](development/2026-12-19-channel-timeline-ticks.md)、[工具包约束](development/2026-12-19-toolkit-constraints.md) 复用原有面板、命令与编辑逻辑。

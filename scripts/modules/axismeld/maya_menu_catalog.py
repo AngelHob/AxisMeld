@@ -21,7 +21,7 @@ from .modeling_registry import SPECS
 from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
                                PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS, PANEL_STEREO, CYCLE_RIG, FLAT_MESH, FLAT_MESH_LABEL,
-                               VIEWPORT_HUD, VIEWPORT_HUD_LABEL,
+                               SELECTION_LABELS, VIEWPORT_HUD, VIEWPORT_HUD_LABEL,
                                SMOOTH_WIRE, SMOOTH_WIRE_LABEL, UNDOABLE_MOVEMENT, NO_SCENE_LIGHTS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .sculpt_brushes import BRUSH_LABELS, STROKES
@@ -551,6 +551,8 @@ def rebuild_maya_menus(roots, node):
                 label = 'Cycle Bone Display'
             if command in {UNDOABLE_MOVEMENT, NO_SCENE_LIGHTS}:
                 label = PANEL_ACTIONS[command][1][-1]
+            if command in SELECTION_LABELS:
+                label = SELECTION_LABELS[command]
             if command == FLAT_MESH:
                 label = FLAT_MESH_LABEL
             if command == VIEWPORT_HUD:

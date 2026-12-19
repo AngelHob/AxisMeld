@@ -170,12 +170,20 @@ SOLID_COLORS = MappingProxyType({DEFAULT_MATERIAL: 'SINGLE', TEXTURES: 'TEXTURE'
 XRAY_JOINTS = 'view.x_ray_joints'
 XRAY_COMPONENTS = 'view.x_ray_active_components'
 FLAT_MESH = 'view.flat_shade_all'
+SHADED_SELECTION = 'view.shaded_selected'
+FLAT_SELECTION = 'view.flat_shade_selected'
+SELECTION_LABELS = MappingProxyType({
+    SHADED_SELECTION: 'Shaded Selected Meshes',
+    FLAT_SELECTION: 'Flat Shade Selected Meshes (Triangles)',
+})
 FLAT_MESH_LABEL = 'Flat Shade All (Mesh Triangles)'
 SMOOTH_WIRE = 'view.smooth_wireframe'
 SMOOTH_WIRE_LABEL = 'Smooth Wireframe (Preferences)...'
 DEPTH_OF_FIELD = 'view.depth_of_field'
 APPLY_SHADING = 'view.apply_shading'
 SHADING_ROWS = MappingProxyType({FLAT_MESH: 'maya.pane.shading.flat_shade_all',
+                                 SHADED_SELECTION: 'maya.pane.shading.smooth_shade_selected_items',
+                                 FLAT_SELECTION: 'maya.pane.shading.flat_shade_selected_items',
                                  DEFAULT_MATERIAL: 'maya.pane.shading.use_default_material',
                                  XRAY_JOINTS: 'maya.pane.shading.x_ray_joints',
                                  XRAY_COMPONENTS: 'maya.pane.shading.x_ray_active_components',
@@ -215,6 +223,10 @@ COMMANDS = MappingProxyType({
                   'Toggle bone selection X-Ray in Pose Mode with overlays and bones visible.'),
     CYCLE_RIG: (CYCLE_RIG, ('Shading', 'Cycle rig display mode'),
                 'Cycle bone selection X-Ray, normal display and hidden bones in this Pose viewport. X-Ray affects picking.'),
+    SHADED_SELECTION: (SHADED_SELECTION, ('Shading', 'Smooth Shade Selected Items'),
+                       'Use original normals on selected meshes. Other ordinary meshes show as wires. Press 5 to reset.'),
+    FLAT_SELECTION: (FLAT_SELECTION, ('Shading', 'Flat Shade Selected Items'),
+                     'Use triangle normals on selected meshes. Other ordinary meshes show as wires. Press 5 to reset.'),
     FLAT_MESH: (FLAT_MESH, ('Shading', 'Flat Shade All'),
                 'Use triangle normals on meshes in this Solid viewport. Smooth Shade All restores native normals.'),
     SMOOTH_WIRE: (SMOOTH_WIRE, ('Shading', 'Smooth Wireframe'),
@@ -736,9 +748,9 @@ def command_state(context, command):
     if command == VIEWPORT_HUD:
         value = getattr(getattr(context, 'space_data', None), 'axismeld_viewport_hud', None)
         return ('checkbox', value) if value is not None else None
-    if command == FLAT_MESH:
+    if command == FLAT_MESH or command in SELECTION_LABELS:
         from . import flat_viewport
-        return 'radio', flat_viewport.state(context)
+        return 'radio', flat_viewport.state(context, command)
     if command in {LOCK_CAMERA, UNDOABLE_MOVEMENT, XRAY_COMPONENTS}:
         return 'checkbox', _view_toggle(command).state(context)
     if command == IGNORE_PAN_ZOOM:
@@ -828,7 +840,7 @@ def background_target(context, *, attributes=False):
     return camera
 
 
-_VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, LOCK_CAMERA, UNDOABLE_MOVEMENT, XRAY_COMPONENTS,
+_VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, *SELECTION_LABELS, LOCK_CAMERA, UNDOABLE_MOVEMENT, XRAY_COMPONENTS,
                              PANEL_STEREO, *NEW_CAMERAS})
 
 
@@ -858,9 +870,9 @@ def available(context, command):
     if command == CYCLE_RIG:
         from . import cycle_rig
         return cycle_rig.available(context)
-    if command == FLAT_MESH:
+    if command == FLAT_MESH or command in SELECTION_LABELS:
         from . import flat_viewport
-        return flat_viewport.available(context)
+        return flat_viewport.available(context, command)
     if command in {LOCK_CAMERA, UNDOABLE_MOVEMENT, XRAY_COMPONENTS}:
         return _view_toggle(command).available(context)
     if command == PANEL_STEREO:
@@ -986,9 +998,9 @@ def run(context, command):
     if command == CYCLE_RIG:
         from . import cycle_rig
         return cycle_rig.run(context)
-    if command == FLAT_MESH:
+    if command == FLAT_MESH or command in SELECTION_LABELS:
         from . import flat_viewport
-        return flat_viewport.run(context)
+        return flat_viewport.run(context, command)
     if command in {LOCK_CAMERA, UNDOABLE_MOVEMENT, XRAY_COMPONENTS}:
         return _view_toggle(command).run(context)
     if command == PANEL_STEREO:

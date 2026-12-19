@@ -542,7 +542,8 @@ void Instance::object_sync(ObjectRef &ob_ref, Manager &manager)
   const bool in_particle_edit_mode = object_is_particle_edit_mode(ob_ref);
   const bool in_edit_paint_mode = object_is_edit_paint_mode(
       ob_ref, in_edit_mode, in_paint_mode, in_sculpt_mode);
-  const bool needs_prepass = object_needs_prepass(ob_ref, in_paint_mode);
+  const bool selection_wire = DRW_context_get()->axismeld_wire_unselected(*ob_ref.object);
+  const bool needs_prepass = !selection_wire && object_needs_prepass(ob_ref, in_paint_mode);
 
   OverlayLayer &layer = object_is_in_front(ob_ref.object, state) ? infront : regular;
 
@@ -651,7 +652,7 @@ void Instance::object_sync(ObjectRef &ob_ref, Manager &manager)
 
   if (state.is_wireframe_mode || !state.hide_overlays) {
     layer.wireframe.object_sync_ex(
-        manager, ob_ref, resources, state, in_edit_paint_mode, in_edit_mode);
+        manager, ob_ref, resources, state, in_edit_paint_mode, in_edit_mode, selection_wire);
   }
 
   if (!state.hide_overlays) {

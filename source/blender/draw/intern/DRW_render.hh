@@ -337,6 +337,9 @@ struct DRWContext {
   Object *object_edit = nullptr;
   /** Evaluated edit object for just this interactive draw, never for an image render. */
   Object *axismeld_surface_cage = nullptr;
+  /** Shared by interactive Solid drawing, mesh wires and their selection/depth passes. */
+  bool axismeld_shade_selected = false;
+  bool axismeld_wire_unselected(const Object &ob) const;
 
   eObjectMode object_mode = OB_MODE_OBJECT;
 

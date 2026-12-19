@@ -97,6 +97,12 @@ class AXISMELD_MT_pick_mask(Menu):
             layout.separator()
             view = source.area.spaces.active
             layout.prop(view, 'axismeld_pick_root', text='Pick Hierarchy Root')
+            from axismeld.commands import PRESET_NAME
+            if (hasattr(view, 'axismeld_pick_image_empties') and
+                    getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME):
+                images = layout.row()
+                images.enabled = view.show_object_viewport_empty and view.show_object_select_empty
+                images.prop(view, 'axismeld_pick_image_empties', text='Pick Image Empties')
             _item(layout, context, token, 'selection.parent', 'Select Parent', icon='TRIA_UP')
             _item(layout, context, token, 'selection.child', 'Select Child', icon='TRIA_DOWN')
             layout.separator()

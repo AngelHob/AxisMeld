@@ -1834,7 +1834,9 @@ static Base *selection_handles_draw_or_pick(const bContext *C, const int *mouse)
 
   for (Base &base : *BKE_view_layer_object_bases_get(layer)) {
     if (!handles->contains(base.object->id.session_uid) || base.object->mode != OB_MODE_OBJECT ||
-        !BASE_SELECTABLE(view, &base))
+        !BASE_SELECTABLE(view, &base) ||
+        ((view->runtime.flag & V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES) &&
+         axismeld_image_empty(*base.object)))
     {
       continue;
     }

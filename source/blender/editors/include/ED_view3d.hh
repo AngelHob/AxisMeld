@@ -1020,6 +1020,8 @@ enum eV3DSelectObjectFilter {
   VIEW3D_SELECT_FILTER_WPAINT_POSE_MODE_LOCK = 3,
   /** Read-only eyedroppers can sample face-limited copies without selecting them. */
   VIEW3D_SELECT_FILTER_EYEDROPPER = 4,
+  /** Object picks only, excluding image empties before depth resolution. */
+  VIEW3D_SELECT_FILTER_NO_IMAGE_EMPTIES = 5,
 };
 
 enum class eV3DSelectShape {

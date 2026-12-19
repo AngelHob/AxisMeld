@@ -1195,8 +1195,16 @@ class VIEW3D_MT_axismeld_shading(Menu):
         self.layout.prop(context.space_data.shading, 'type', expand=True)
         from axismeld import flat_viewport
         if flat_viewport.available(context)[0]:
-            self.layout.prop(context.space_data, 'axismeld_flat_triangles',
-                             text=iface(viewport_actions.FLAT_MESH_LABEL, MENU_CONTEXT), translate=False)
+            view = context.space_data
+            scoped = getattr(view, 'axismeld_shade_selected', False)
+            allowed = flat_viewport.available(context, viewport_actions.SHADED_SELECTION)[0]
+            if scoped or allowed:
+                self.layout.prop(view, 'axismeld_shade_selected',
+                                 text=_t(context, 'Shade Selected Meshes Only', '仅着色选中网格'), translate=False)
+            if not scoped or allowed:
+                label = (viewport_actions.SELECTION_LABELS[viewport_actions.FLAT_SELECTION] if scoped else
+                         viewport_actions.FLAT_MESH_LABEL)
+                self.layout.prop(view, 'axismeld_flat_triangles', text=iface(label, MENU_CONTEXT), translate=False)
         self.layout.separator()
         token = menubar_runtime.source_token(context)
         toggles = {
