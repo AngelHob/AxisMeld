@@ -115,16 +115,19 @@ class AXISMELD_OT_channel_controls(Operator):
 
 def draw(layout, context):
     prefs = settings(context)
-    row = layout.row(align=True)
-    row.alignment = 'RIGHT'
+    line = layout.row(align=True)
+    line.alignment = 'RIGHT'
+    row = line.row(align=True)
     token = _token(context)
     icon = {'INVISIBLE': 'MOUSE_MMB_DRAG', 'OFF': 'CANCEL', 'STANDARD': 'GIZMO'}[prefs.mode]
     narrow = context.region.width < 165 * context.preferences.system.ui_scale
+    row.ui_units_x = 3.0 if narrow else 4.4
     for action, image, text, pressed in (
             ('MODE', icon, '', prefs.mode == 'STANDARD'),
             ('SPEED', 'TIME' if narrow else 'NONE', '' if narrow else f'{prefs.speed:g}×', prefs.speed != 1.0),
             ('CURVE', 'IPO_EXPO' if prefs.accelerate else 'IPO_LINEAR', '', prefs.accelerate)):
         button = row.row(align=True)
+        button.ui_units_x = 2.4 if text else 1.0
         button.enabled = action == 'MODE' or prefs.mode != 'OFF'
         op = button.operator('axismeld.channel_controls', text=text, icon=image,
                              translate=False, depress=pressed, emboss=pressed)
@@ -287,4 +290,16 @@ class AXISMELD_GGT_channel_axes(GizmoGroup):
                 props.axis_source = token
 
 
-classes = (AXISMELD_OT_channel_controls, AXISMELD_GGT_channel_axes)
+# Blender's bl_ui class loop expects is_registered, which GizmoGroup doesn't expose.
+# Keep the group lifetime inside that of its target operator, including Reload Scripts.
+def register_props():
+    bpy.utils.register_class(AXISMELD_GGT_channel_axes)
+
+
+def unregister_props():
+    if 'bl_rna' in AXISMELD_GGT_channel_axes.__dict__:
+        bpy.utils.unregister_class(AXISMELD_GGT_channel_axes)
+    reset()
+
+
+classes = (AXISMELD_OT_channel_controls,)

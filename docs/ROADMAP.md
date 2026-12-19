@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R6 视图交互和选择关系
+
+[通道操纵器](development/2026-12-19-channel-controls.md)、[两页滚动](development/2026-12-19-layer-scroll.md)、[成员关系](development/2026-12-19-selection-relationships.md)、[工作区删除](development/2026-12-19-workspace-remove.md)、[Home](development/2026-12-19-home-key.md)及[扫掠圆管副本](development/2026-12-19-sweep-curve-copy.md)已接入。[逐项结果](compatibility/2026-12-19-channel-controls.md)记录证据和适用范围。下一步处理空选提示和窄栏轴名、输入栈、热盒视口文字开关与边界边选项。
+
 ## 2026-12-19 · R5 右侧编辑与主菜单
 
 [显示层行操作](development/2026-12-19-layer-actions.md)、[保留多选切活动物体](development/2026-12-19-channel-object-menu.md)、[固定插件面板](development/2026-12-19-channel-pinned.md)、[动画窗口](development/2026-12-19-window-animation.md)与[形态键工具](development/2026-12-19-sculpt-target-options.md)已接入。下一步围绕通道中键拖动、显示与动画各自滚动、工作区与当前选择关系继续。[灰项清单](development/2026-12-19-grey-inventory.md)分开处理真实缺项、动态绑定和参数格，先复用现有能力。参考[本批结果](compatibility/2026-12-19-layer-editor-input.md)。

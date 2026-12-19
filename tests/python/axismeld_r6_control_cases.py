@@ -32,8 +32,21 @@ def _prefs(api):
 def _click(api, action, reverse=False):
     area, _ = api['loc']()
     side = next(r for r in area.regions if r.type == 'UI')
-    x = side.x + side.width - {'MODE': 92, 'SPEED': 65, 'CURVE': 39}[action]
-    yield from api['tap']('LEFTMOUSE', (x, side.y + side.height - 18), shift=reverse)
+    x = side.x + side.width - {'MODE': 106, 'SPEED': 72, 'CURVE': 39}[action]
+    point = (x, side.y + side.height - 18)
+    if reverse:
+        put = api['put']
+        put('MOUSEMOVE', 'NOTHING', point)
+        yield from api['wait'](4)
+        put('LEFT_SHIFT', 'PRESS', point, shift=True)
+        yield from api['wait'](4)
+        put('LEFTMOUSE', 'PRESS', point, shift=True)
+        yield from api['wait'](4)
+        put('LEFTMOUSE', 'RELEASE', point, shift=True)
+        yield from api['wait'](4)
+        put('LEFT_SHIFT', 'RELEASE', point)
+    else:
+        yield from api['tap']('LEFTMOUSE', point)
     api['put']('MOUSEMOVE', 'NOTHING')
     yield from api['wait'](5)
     api['log']('CHANNEL_CLICK', action, _prefs(api))
@@ -152,5 +165,100 @@ def _axes(api):
         area.tag_redraw()
 
 
+def _dials(api):
+    ctx = bpy.context
+    area, region = api['loc']()
+    view = area.spaces.active
+    obj, token = _setup(api, 3)
+    rotation, scale = obj.rotation_euler.copy(), obj.scale.copy()
+    flags = view.show_gizmo, view.show_gizmo_context, view.show_gizmo_object_rotate, view.show_gizmo_object_scale
+    try:
+        view.show_gizmo = view.show_gizmo_context = True
+        view.show_gizmo_object_rotate = view.show_gizmo_object_scale = False
+        idle = region.x + 80, region.y + 80
+        api['put']('MOUSEMOVE', 'NOTHING', idle)
+        yield from api['wait'](8)
+        hidden = _panel_image(api, region, 'controls-no-dial')
+        yield from _click(api, 'MODE')
+        for path, slot in (('rotation_euler', 3), ('scale', 6)):
+            if slot == 6:
+                obj.rotation_euler = rotation
+                _, token = _setup(api, slot)
+            api['put']('MOUSEMOVE', 'NOTHING', idle)
+            yield from api['wait'](9)
+            with api['view']():
+                stamp, fields = controls._selected(ctx)
+                assert fields == ((path, 0),)
+                axis, direction, center = controls._visible_projection(ctx, fields[0])
+                facing = (ctx.region_data.view_matrix.to_3x3() @ axis).z
+            image = _panel_image(api, region, 'controls-' + path)
+            delta = np.max(np.abs(image - hidden), axis=2)
+            y, x = np.where((delta > .08) & (image[:, :, 0] > image[:, :, 1] * 1.5))
+            x, y = x + region.x, y + region.y
+            distances = np.hypot(x - center.x, y - center.y)
+            live = np.flatnonzero((distances > 12) & (distances < 135))
+            assert len(live) > 10, (path, len(live))
+            k = live[np.argsort(distances[live])[int(len(live) * .80)]]
+            start = int(x[k]), int(y[k])
+            a, b = start[0] - center.x, start[1] - center.y
+            if slot == 3:
+                end = round(center.x - b), round(center.y + a)
+                expected = rotation.x + math.copysign(math.pi / 2, facing)
+            else:
+                ux, uy = direction.normalized()
+                end = round(start[0] + ux * 28), round(start[1] + uy * 28)
+                expected = scale.x + ((end[0] - start[0]) * ux + (end[1] - start[1]) * uy) / 100
+            api['log']('CHANNEL_HANDLE', path, start, end, expected)
+            yield from _drag(api, 'LEFTMOUSE', token, start, end)
+            values = getattr(obj, path)
+            assert abs(values.x - expected) < .025, (values[:], expected)
+            assert tuple(values[1:]) == tuple((rotation if slot == 3 else scale)[1:])
+    finally:
+        view.show_gizmo, view.show_gizmo_context, view.show_gizmo_object_rotate, view.show_gizmo_object_scale = flags
+        obj.rotation_euler, obj.scale = rotation, scale
+        controls.reset()
+        area.tag_redraw()
+
+
+def _narrow(api):
+    area, _ = api['loc']()
+    side = next(r for r in area.regions if r.type == 'UI')
+    put, wait = api['put'], api['wait']
+    original = side.width
+
+    def resize(width):
+        x, y = side.x + 1, side.y + side.height // 2
+        end = x + side.width - width, y
+        put('MOUSEMOVE', 'NOTHING', (x, y))
+        yield from wait(4)
+        put('LEFTMOUSE', 'PRESS', (x, y))
+        yield from wait(3)
+        put('MOUSEMOVE', 'NOTHING', end)
+        yield from wait(5)
+        put('LEFTMOUSE', 'RELEASE', end)
+        yield from wait(8)
+        put('MOUSEMOVE', 'NOTHING')
+        yield from wait(4)
+        api['log']('CHANNEL_WIDTH', width, side.width)
+
+    try:
+        yield from resize(158)
+        api['grab']('controls-narrow')
+        assert 135 < side.width < 165
+        x, y = side.x + side.width, side.y + side.height - 18
+        yield from api['tap']('LEFTMOUSE', (x - 60, y))
+        assert _prefs(api).speed == 10.0, _prefs(api)
+        yield from api['tap']('LEFTMOUSE', (x - 40, y))
+        assert _prefs(api).accelerate
+        yield from api['tap']('LEFTMOUSE', (x - 80, y))
+        assert _prefs(api).mode == 'STANDARD'
+    finally:
+        controls.reset()
+        if abs(original - side.width) > 2:
+            yield from resize(original)
+        area.tag_redraw()
+
+
 def cases():
-    return [('channel_slider', _slider), ('channel_axes', _axes)]
+    return [('channel_slider', _slider), ('channel_axes', _axes),
+            ('channel_dials', _dials), ('channel_narrow', _narrow)]

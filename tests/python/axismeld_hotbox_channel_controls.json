@@ -1,0 +1,23 @@
+{
+  "versions": [
+    "c96201acedf",
+    "1fa6c26a9e8"
+  ],
+  "roots": [
+    ["common", "f3ad298aff72a3f1ab2027bec17e63dfb6140932bddc1f411e5156df0981eca3"]
+  ],
+  "prior_tree": "558de780ee5ce1ad839926dae5790780d4dab4d135c6fd2d44c6b30e5242dc84",
+  "new_commands": [
+    "curve.sweep_copy",
+    "curve.sweep_copy.options"
+  ],
+  "new_rows": [
+    "m3.curve.sweep_copy"
+  ],
+  "moves": [],
+  "previous_rows": [],
+  "restore": [
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Display Layers", "reason": "Maya command adapter not implemented"}, ["maya.common.windows.relationship_editors.display_layers"]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Partitions", "reason": "Maya command adapter not implemented"}, ["maya.common.windows.relationship_editors.partitions"]]
+  ]
+}

@@ -21,9 +21,15 @@ def _invoke(api, key, token, action):
         rows = rel._snapshot(bpy.context, key)[1]
         index = next(i for i, row in enumerate(rows) if row.token == token)
         result = bpy.ops.axismeld.selection_relationships(
-            'INVOKE_DEFAULT', True, key=key, row_index=index, action=action)
+            'INVOKE_DEFAULT', True, key=key, row_index=index, action='VIEW')
         assert result == {'RUNNING_MODAL'}, result
     yield from api['wait'](5)
+    # The RNA callback for row_index disarms any action passed at invocation.
+    # Choose the actual button after selecting the row (factory scale and theme).
+    x, y = api['mid']()
+    yield from api['tap']('LEFTMOUSE', (x + {'ADD': 54, 'REMOVE': 220}[action], y + 55))
+    if key == rel.LAYERS and action == 'REMOVE':
+        api['grab']('collection-remove')
 
 
 def _relationships(api):

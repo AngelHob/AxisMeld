@@ -19,6 +19,7 @@ def _sweep(api):
         assert maya_options.resolve(root['id'], row, key)[0] == key + '.options'
     with api['view']():
         ctx = bpy.context
+        previous, active = tuple(ctx.selected_objects), ctx.active_object
         bpy.ops.object.select_all(action='DESELECT')
         data = bpy.data.curves.new('R6 Path', 'CURVE')
         data.dimensions = '3D'
@@ -75,6 +76,14 @@ def _sweep(api):
         assert other.data.bevel_resolution == 3 and not other.data.use_fill_caps
         assert result.data.bevel_depth == 0.25 and obj.data == data and not data.bevel_depth
         assert tuple(tuple(point.co) for point in row.points) == original and row.points[1].radius == 0.75
+        for created in (other, result, obj):
+            curve = created.data
+            bpy.data.objects.remove(created, do_unlink=True)
+            assert not curve.users
+            bpy.data.curves.remove(curve)
+        for original_object in previous:
+            original_object.select_set(True)
+        ctx.view_layer.objects.active = active
 
 
 def cases():

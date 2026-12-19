@@ -30,7 +30,8 @@ def _home(api):
         rv.view_rotation = Quaternion((0, 1, 0), .5)
         rv.view_distance = 9
         yield from tap('HOME')
-        expected = Quaternion((.800103, -.461940, .191342, .331414))
+        # RegionView3D.view_rotation returns the inverse of the native view quaternion.
+        expected = Quaternion((.800103, -.461940, .191342, .331414)).inverted()
         expected.normalize()
         assert rv.view_perspective == 'PERSP' and rv.view_location.length < .0001
         assert abs(rv.view_distance - 18) < .0001 and abs(rv.view_rotation.dot(expected)) > .99999

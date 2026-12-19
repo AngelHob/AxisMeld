@@ -1195,9 +1195,10 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                     preview = _scrub_preview.get(token, {}).get((prop, index))
                     if preview is None:
                         value.prop(target, prop, index=index, text='')
+                        value.prop_decorator(target, prop, index=index)
                     else:
                         value.label(text=preview, translate=False)
-                    value.prop_decorator(target, prop, index=index)
+                        value.label(text='', icon='BLANK1')
                     number += 1
                 else:
                     row.prop(target, prop, index=index, text=name + ' ' + axis, text_ctxt='AxisMeld')

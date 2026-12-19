@@ -166,6 +166,19 @@ class MenubarIsolationTests(unittest.TestCase):
         self._restore_added_rows(tree, delta, 135)
         return command_ids - additions
 
+    def _restore_channel_controls_catalog(self, tree, command_ids, added_commands):
+        """Check the new Create row and selection relationships before restoring R5."""
+        from axismeld.commands import COMMANDS
+
+        delta = json.loads(Path(__file__).with_name('axismeld_hotbox_channel_controls.json').read_text('utf-8'))
+        self.assertEqual(delta['versions'], ['c96201acedf', '1fa6c26a9e8'])
+        additions = set(delta['new_commands'])
+        self.assertTrue(additions <= command_ids)
+        self.assertFalse([k for k in additions if COMMANDS[k].key])
+        added_commands.update(additions)
+        self._restore_added_rows(tree, delta, 4)
+        return command_ids - additions
+
     def _restore_layers_keys_catalog(self, tree, command_ids, added_commands):
         """Check R5 native routes, then replay the entire previously delivered menu."""
         from axismeld.commands import COMMANDS
@@ -221,6 +234,7 @@ class MenubarIsolationTests(unittest.TestCase):
         def digest(data):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
+        command_ids = self._restore_channel_controls_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_layers_keys_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_workspace_time_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_viewport_catalog(tree, command_ids, added_commands)
@@ -234,6 +248,7 @@ class MenubarIsolationTests(unittest.TestCase):
         added_commands.update(new_commands)
         self.assertEqual({key: (COMMANDS[key].key, COMMANDS[key].ctrl, COMMANDS[key].shift, COMMANDS[key].alt)
                           for key in new_commands if COMMANDS[key].key}, {
+            'view.default_view': ('HOME', False, False, False),
             'display.viewport_curve': ('ONE', False, False, True),
             'mesh.preview_base': ('ONE', False, False, False),
             'mesh.preview_both': ('TWO', False, False, False),
