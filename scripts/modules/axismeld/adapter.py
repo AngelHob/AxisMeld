@@ -213,6 +213,9 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
                 return False, reason
         elif not any(active == root for root, _ in TOOL_SETTINGS_ITEMS.values()):
             return False, 'Activate Move, Rotate or Scale first'
+        # Toggle only the local Tool page. Windows > Tool Settings owns detached pages.
+        if getattr(context.area, 'axismeld_tool_settings_detached', False):
+            return False, 'This page is already in a separate dock or window'
     if command in OBJECT_TOOLS:
         return (True, '') if snapshot_targets(context, cache) else (False, 'Requires selected editable Mesh Objects')
     if command in OBJECT_ACTION_COMMANDS:

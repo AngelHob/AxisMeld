@@ -7,6 +7,10 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Open the Blender Pose Library in Pose Mode. Click to apply a pose or right-click for editing options': '在姿态模式打开 Blender 姿态库，单击应用姿态，右键查看编辑选项',
+    'Use an active armature in Pose Mode in a 3D Viewport': '请在 3D 视区将活动骨架置于姿态模式',
+    'The Blender Pose Library asset shelf is not enabled': '尚未启用 Blender 姿态库资产架',
+    'The Pose Library is unavailable in this viewport': '此视区无法使用姿态库',
     'Fit the highlighted time interval without changing playback or selecting keys': '将高亮时间段置于视窗内，不更改播放范围或选择关键帧',
     'Image Empty overrides require an updated application and a Maya viewport': '图像空物体覆盖需要新版应用和 Maya 视区',
     'Enable Empties in Playblast first': '请先在拍屏中启用空物体',

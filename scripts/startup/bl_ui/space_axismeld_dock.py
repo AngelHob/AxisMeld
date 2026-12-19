@@ -3159,7 +3159,7 @@ class VIEW3D_MT_axismeld_panels(Menu):
         from axismeld import menubar_actions, viewport_actions
         view.separator()
         token = menubar_runtime.source_token(context)
-        for key in viewport_actions.PANEL_RELATIONSHIPS.values():
+        for key in viewport_actions.PANEL_OBJECT_DIALOGS.values():
             action = menubar_actions.ACTIONS[key]
             possible, reason = menubar_runtime.available(context, 'action', key, token)
             stamp = menubar_runtime.editor_stamp(context, key, token) if possible else ''

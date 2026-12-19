@@ -21,7 +21,7 @@ from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
 from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
-                               PANE_ACTIONS, PANEL_LAYOUTS, PANEL_RELATIONSHIPS, PANEL_ROWS,
+                               PANE_ACTIONS, PANEL_LAYOUTS, PANEL_OBJECT_DIALOGS, PANEL_ROWS,
                                PANEL_STEREO, CYCLE_RIG, FLAT_MESH, FLAT_MESH_LABEL,
                                SELECTION_LABELS, VIEWPORT_HUD, VIEWPORT_HUD_LABEL,
                                SMOOTH_WIRE, SMOOTH_WIRE_LABEL, UNDOABLE_MOVEMENT, NO_SCENE_LIGHTS)
@@ -537,11 +537,11 @@ def rebuild_maya_menus(roots, node):
                 unavailable = ('Open the UV Editor in a new window' if command == hotbox_uv.EDITOR else '')
             elif root_id == 'pane.panels' and identifier in panel_commands:
                 command = panel_commands[identifier]
-                if command in PANEL_RELATIONSHIPS:
+                if command in PANEL_OBJECT_DIALOGS:
                     if (parent_id != identifier.rpartition('.')[0] or kind != 'item' or
                             reference.get('maya_command') or reference.get('children') or reference.get('options')):
-                        raise ValueError('Invalid panel relationship browser')
-                    editor = ACTIONS[PANEL_RELATIONSHIPS[command]]
+                        raise ValueError('Invalid panel object dialog')
+                    editor = ACTIONS[PANEL_OBJECT_DIALOGS[command]]
                     label, unavailable = editor['label'], editor['reason']
                 elif command in PANEL_CAMERA_HINTS or command == PANEL_STEREO:
                     if (parent_id != identifier.rpartition('.')[0] or kind != 'item' or

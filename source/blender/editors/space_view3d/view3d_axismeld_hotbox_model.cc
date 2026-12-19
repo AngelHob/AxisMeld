@@ -222,6 +222,7 @@ constexpr WindowEditorRow window_editors[] = {
     {"editor.console", "maya.common.windows.general_editors.command_shell"},
     {"editor.nla", "maya.common.windows.animation_editors.time_editor"},
     {"window.motion_trail", "maya.common.windows.animation_editors.motion_trail_editor"},
+    {"window.pose_assets", "maya.common.windows.animation_editors.pose_editor"},
     {"editor.trax", "maya.common.windows.animation_editors.trax_editor"},
     {"editor.sequencer", "maya.common.windows.animation_editors.camera_sequencer"},
     {"window.collection_membership", "maya.common.windows.relationship_editors.display_layers"},
@@ -323,6 +324,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.hypergraph_hierarchy",
                                                   "panel.hypergraph_connections",
                                                   "panel.relationship_editor",
+                                                  "panel.modifier_profiler",
+                                                  "panel.pose_assets",
                                                   "panel.reference_editor",
                                                   "panel.edit_layouts",
                                                   "view.look_through_selected",
@@ -361,6 +364,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "editor.console",
                                                   "editor.nla",
                                                   "window.motion_trail",
+                                                  "window.pose_assets",
                                                   "editor.trax",
                                                   "editor.sequencer",
                                                   "window.collection_membership",
@@ -1497,7 +1501,11 @@ struct Parser {
               out.command == "panel.hypergraph_connections") &&
              parent_id != "maya.pane.panels.hypergraph_panel") ||
             !panel_matches("panel.relationship_editor", "maya.pane.panels.panel.relationship_editor") ||
-            (out.command == "panel.relationship_editor" && parent_id != "maya.pane.panels.panel") ||
+            !panel_matches("panel.modifier_profiler", "maya.pane.panels.panel.profiler") ||
+            !panel_matches("panel.pose_assets", "maya.pane.panels.panel.pose_editor") ||
+            ((out.command == "panel.relationship_editor" ||
+              out.command == "panel.modifier_profiler" || out.command == "panel.pose_assets") &&
+             (parent_id != "maya.pane.panels.panel" || !children->elements().is_empty())) ||
             !panel_matches("panel.reference_editor", "maya.pane.panels.panel.reference_editor") ||
             !panel_matches("panel.edit_layouts", "maya.pane.panels.saved_layouts.edit_layouts") ||
             ((out.command == "panel.camera_sequencer" || out.command == "panel.time_editor" ||

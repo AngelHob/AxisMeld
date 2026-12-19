@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Armature Pose Assets...': '骨架姿态资产…',
+    'Edit Command Shortcuts': '编辑命令快捷键',
     'Frame Timeline': '适配显示',
     'Frame Highlighted Time Range': '适配高亮选段',
     'Copy Channel Paths': '复制通道路径',

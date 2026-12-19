@@ -318,12 +318,11 @@ def draw(context, layout, display_keymaps):
 _routes = {}
 
 
-def _source(context):
-    prefs = _active(context)
-    space = context.space_data
+def _source(window, area, prefs):
     if not prefs:
         return None
-    return (context.window.as_pointer(), context.area.as_pointer(), prefs.as_pointer(),
+    space = area.spaces.active
+    return (window.as_pointer(), area.as_pointer(), prefs.as_pointer(),
             space.filter_type, space.filter_text, prefs.hotkey_scope, prefs.hotkey_keyboard,
             prefs.hotkey_modified)
 
@@ -331,7 +330,7 @@ def _source(context):
 def _route(context):
     key = context.space_data.as_pointer()
     source, path = _routes.get(key, (None, ()))
-    if source is not None and source != _source(context):
+    if source is not None and source != _source(context.window, context.area, _active(context)):
         _routes.pop(key, None)
         return ()
     return path
@@ -355,6 +354,50 @@ def related_match(path, km, item):
         return _exact_key(item) == path[1]
     command = binding_command(km, item)
     return command is not None and command.id == path[0]
+
+
+def _navigate(window, area, prefs, path):
+    key = area.spaces.active.as_pointer()
+    _routes.pop(key, None)
+    if path:
+        if len(_routes) >= 8:
+            _routes.pop(next(iter(_routes)))
+        _routes[key] = (_source(window, area, prefs), path)
+    area.tag_redraw()
+
+
+def has_binding(context, command):
+    """Only offer real editable rows, including disabled user bindings."""
+    from .commands import COMMANDS
+    if not command or command not in COMMANDS or not _active(context):
+        return False
+    user = context.window_manager.keyconfigs.user
+    path = (command,)
+    maps = (base.active() for base in user.keymaps) if user else ()
+    return any(related_match(path, km, item) for km in maps if not km.is_modal for item in km.keymap_items)
+
+
+def open_bindings(context, command):
+    """Navigate without changing the user's filter or writing any binding."""
+    if not has_binding(context, command) or not bpy.ops.screen.userpref_show.poll():
+        return {'CANCELLED'}
+    origin = context.window
+    wm = context.window_manager
+    separate = context.preferences.view.preferences_display_type == 'WINDOW'
+    result = bpy.ops.screen.userpref_show('EXEC_DEFAULT', False, section='KEYMAP')
+    if 'FINISHED' not in result:
+        return result
+    # WM_window_open reuses the first single-area temporary Preferences window.
+    # Maximized editors instead replace the originating window's screen.
+    for window in (wm.windows if separate else (origin,)):
+        screen = window.screen
+        if not screen or (separate and not screen.is_temporary):
+            continue
+        areas = [area for area in screen.areas if area.type == 'PREFERENCES']
+        if len(areas) == 1 and (not separate or len(screen.areas) == 1):
+            _navigate(window, areas[0], _active(context), (command,))
+            break
+    return result
 
 
 class AXISMELD_OT_hotkey_related(bpy.types.Operator):
@@ -392,7 +435,7 @@ class AXISMELD_OT_hotkey_related(bpy.types.Operator):
             if self.chord or self.command:
                 return {'CANCELLED'}
             path = ()
-        elif not context.space_data.filter_text.strip() and not _active(context).hotkey_modified:
+        elif not path and not context.space_data.filter_text.strip() and not _active(context).hotkey_modified:
             return {'CANCELLED'}
         elif self.chord:
             if len(path) != 1 or self.command != path[0]:
@@ -404,13 +447,7 @@ class AXISMELD_OT_hotkey_related(bpy.types.Operator):
             path = (self.command,)
         else:
             path = path[:-1]
-        key = context.space_data.as_pointer()
-        _routes.pop(key, None)
-        if path:
-            if len(_routes) >= 8:
-                _routes.pop(next(iter(_routes)))
-            _routes[key] = (_source(context), path)
-        context.area.tag_redraw()
+        _navigate(context.window, context.area, _active(context), path)
         return {'FINISHED'}
 
 

@@ -87,7 +87,14 @@ PANEL_RELATIONSHIPS = MappingProxyType({
     'panel.hypergraph_connections': 'window.hypergraph_connections',
     'panel.relationship_editor': 'window.collection_membership',
 })
+PANEL_OBJECT_DIALOGS = MappingProxyType({
+    **PANEL_RELATIONSHIPS,
+    'panel.modifier_profiler': 'window.modifier_profiler',
+    'panel.pose_assets': 'window.pose_assets',
+})
 PANEL_ROWS = MappingProxyType({
+    'panel.modifier_profiler': 'maya.pane.panels.panel.profiler',
+    'panel.pose_assets': 'maya.pane.panels.panel.pose_editor',
     'panel.hypergraph_hierarchy': 'maya.pane.panels.hypergraph_panel.new_scene_hierarchy',
     'panel.hypergraph_connections': 'maya.pane.panels.hypergraph_panel.new_input_and_output_connections',
     'panel.relationship_editor': 'maya.pane.panels.panel.relationship_editor',
@@ -1113,9 +1120,9 @@ def available(context, command):
                 tuple(op.bl_idname for op in window.modal_operators) in ((), ('VIEW3D_OT_axismeld_hotbox',))):
             return True, ''
         return False, 'Use one unlocked perspective view in Object Mode with no other modal tool.'
-    if command in PANEL_RELATIONSHIPS:
+    if command in PANEL_OBJECT_DIALOGS:
         from . import menubar_actions
-        return menubar_actions.available(context, PANEL_RELATIONSHIPS[command], hotbox=True)
+        return menubar_actions.available(context, PANEL_OBJECT_DIALOGS[command], hotbox=True)
     if command == 'panel.panel_editor':
         from . import window_preferences
         return window_preferences.available(context, 'preferences.panel_editor')
@@ -1229,7 +1236,7 @@ def run(context, command):
             return {'CANCELLED'}
         from . import adapter
         return adapter.run(context, 'view.toggle_quad', invoke=False)
-    if command in PANEL_RELATIONSHIPS:
+    if command in PANEL_OBJECT_DIALOGS:
         return {'CANCELLED'}  # Only the object-window release path may dispatch these aliases.
     if command == 'panel.panel_editor':
         from . import window_preferences

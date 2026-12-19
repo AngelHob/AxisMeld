@@ -1100,6 +1100,45 @@ def _popup_commands(layout, context, tab, index, item):
         op.command, op.token = cmd, token
 
 
+def _binding_id(key):
+    node = _COMMANDS.get(key)
+    if node and node.get('kind') == 'command':
+        return node.get('command')
+    # Use the same select_box identity as the toolbox shortcut hint. Do not
+    # infer bindings from a label, the saved icon or a secondary action.
+    if key in {'select_box', 'select_lasso', 'select_circle', 'move', 'rotate', 'scale'}:
+        from axismeld.adapter import TOOLS
+        command = 'tool.select' if key == 'select_box' else next(
+            (name for name, tool in TOOLS.items() if tool == 'builtin.' + key), '')
+        if TOOLS.get(command) == 'builtin.' + key:
+            return command
+    return ''
+
+
+class AXISMELD_OT_shelf_bindings(_Shelf, Operator):
+    bl_idname = 'axismeld.shelf_bindings'
+    bl_label = 'Edit Command Shortcuts'
+    tab: StringProperty(options=_hidden)
+    index: IntProperty(default=-1, options=_hidden)
+    revision: StringProperty(options=_hidden)
+    expected: StringProperty(options=_hidden)
+    command: StringProperty(options=_hidden)
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Show bindings for this command without running the shelf button',
+                  '定位此命令的快捷键，不执行工具架按钮')
+
+    def execute(self, context):
+        from axismeld import hotkey_keyboard
+        if (_problem or self.tab != active(context) or self.revision != _revision_token() or
+                not 0 <= self.index < len(pages()[self.tab]) or
+                shelf_config.action(pages()[self.tab][self.index]) != self.expected or
+                not self.command or self.command != _binding_id(self.expected)):
+            return {'CANCELLED'}
+        return hotkey_keyboard.open_bindings(context, self.command)
+
+
 class AXISMELD_MT_shelf_button(Menu):
     bl_label = 'Edit Shelf'
 
@@ -1136,6 +1175,13 @@ class AXISMELD_MT_shelf_button(Menu):
         else:
             option('separator_after', 'Insert Separator After', '在后方插入分隔线', 'GRIP_V')
         _appearance_button(self.layout, tab, i, key, _t(context, 'Edit Button…', '编辑按钮…'))
+        from axismeld import hotkey_keyboard
+        command = _binding_id(key)
+        if command and hotkey_keyboard.has_binding(context, command):
+            op = self.layout.operator('axismeld.shelf_bindings', icon='PREFERENCES', translate=False,
+                                      text=_t(context, 'Edit Command Shortcuts…', '编辑命令快捷键…'))
+            op.tab, op.index, op.expected = tab, i, key
+            op.revision, op.command = _revision_token(), command
         _restore_option(self.layout, context, tab)
         _target_button(self.layout, tab, i, key, target_text)
         _command_options(self.layout, context, key)
@@ -1636,7 +1682,7 @@ def draw_items(layout, context, source):
 
 
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,
-           AXISMELD_OT_shelf_appearance, AXISMELD_OT_shelf_popup_command,
+           AXISMELD_OT_shelf_appearance, AXISMELD_OT_shelf_popup_command, AXISMELD_OT_shelf_bindings,
            AXISMELD_OT_shelf_position, AXISMELD_OT_shelf_targets, AXISMELD_OT_shelf_jump,
            AXISMELD_OT_shelf_find_copy,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
