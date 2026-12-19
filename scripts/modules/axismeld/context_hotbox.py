@@ -156,7 +156,7 @@ def component_companion(node):
             row('deselect_all', 'Deselect All', 'Clear the current Blender selection domain'),
             row('select_hierarchy', 'Select Hierarchy'),
             row('invert_selection', 'Invert Selection', 'Invert the current Blender selection domain'), sep('selection'),
-            row('select_similar', 'Select Similar', 'Choose a criterion for the current Mesh selection',
+            row('select_similar', 'Select Similar', 'Add objects of the active type or choose a mesh component criterion',
                 options=True), sep('similar'),
             row('make_live', 'Set Snap Target (Move)'), sep('live'),
             menu('dg_traversal', 'DG Traversal', (row('dg_traversal.nodes', 'Direct Modifier Links…'),)),

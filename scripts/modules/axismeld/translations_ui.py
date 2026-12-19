@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Select Similar Objects': '选择相似物体',
     'Jump to Sidebar Tab': '跳转到侧栏页签',
     'Find a visible sidebar tab in this 3D View': '查找当前 3D 视图可见的侧栏页签',
     'Control Point Selection': '控制点选择',

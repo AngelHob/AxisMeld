@@ -7,6 +7,10 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Add objects of the active type or choose a mesh component criterion.': '追加与活动物体同类型的物体，或选择网格组件的匹配条件。',
+    'Add objects of the active type or choose a mesh component criterion': '追加与活动物体同类型的物体，或选择网格组件的匹配条件',
+    'Choose a mesh criterion or add objects matching the active type, display color, data or material.': '选择网格组件匹配条件，或按活动物体的类型、显示色、数据或材质追加选择。',
+    'Select an active object or mesh components outside face isolation': '选中一个活动物体，或在面独显外选择网格组件',
     'Use native deselection for objects, mesh components, control points or bones in the current mode.': '使用原生操作清除当前模式下的对象、网格组件、控制点或骨骼选择。',
     'Context modeling on meshes or selected Bezier anchors and handles.': '适用于网格或选中的贝塞尔锚点和手柄。',
     'Blender selects eligible objects, mesh components, curve, surface or lattice points, edit bones or pose bones. Maya DAG/UFE rules are not reproduced.': '按 Blender 选择当前可选的对象、网格组件、曲线、曲面或晶格控制点、编辑骨骼或姿态骨骼。Maya DAG 和 UFE 范围规则不适用。',

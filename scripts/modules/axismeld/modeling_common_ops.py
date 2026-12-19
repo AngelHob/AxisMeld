@@ -2051,8 +2051,9 @@ COMMAND_POLLS = {
     'modify.search_replace_names': lambda context: not bpy.app.background and any(
         obj.is_editable and not obj.override_library for obj in context.selected_editable_objects),
     # Native Select Similar tests mesh hide flags, not per-viewport face masks.
-    'selection.similar': lambda context: context.mode == 'EDIT_MESH' and (
-        context.space_data.local_view is None or not context.space_data.axismeld_isolate_counts()),
+    'selection.similar': lambda context: context.mode == 'OBJECT' or (
+        context.mode == 'EDIT_MESH' and (context.space_data.local_view is None or
+                                         not context.space_data.axismeld_isolate_counts())),
     'selection.control_points': lambda context: context.active_object is not None and
         context.active_object.type in {'CURVE', 'SURFACE', 'LATTICE'} and context.active_object.data.is_editable,
     'selection.face_path': lambda context: context.mode == 'EDIT_MESH' and

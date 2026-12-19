@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""One native Select Similar execution with options for the current mesh domain."""
+"""Native object and mesh similarity criteria."""
 
 from functools import cache
 from hashlib import sha256
@@ -136,4 +136,99 @@ class AXISMELD_OT_similar_options(Operator):
         return bpy.ops.mesh.select_similar('EXEC_DEFAULT', False, **kwargs)
 
 
-classes = (AXISMELD_OT_similar_options,)
+_OBJECT_MATCHES = (
+    ('TYPE', 'Same object type', '相同物体类型'),
+    ('COLOR', 'Similar object display color (RGB)', '相近的物体显示色（RGB）'),
+    ('OBDATA', 'Shared object data', '共用物体数据'),
+    ('MATERIAL', 'Active material in any slot', '任一槽使用活动材质'),
+)
+
+
+def _object_source(context):
+    from .context_view import camera_hidden
+
+    obj = context.active_object
+    if (context.mode == 'OBJECT' and obj and obj == context.view_layer.objects.active and
+            getattr(context.space_data, 'type', '') == 'VIEW_3D' and
+            getattr(context.region, 'type', '') == 'WINDOW' and obj.select_get() and
+            not obj.hide_select and obj.visible_get(view_layer=context.view_layer, viewport=context.space_data) and
+            not camera_hidden(context, obj)):
+        return obj
+    return None
+
+
+def _reference(context, obj):
+    from .menubar_runtime import source_token
+
+    return (source_token(context), context.workspace.session_uid, context.space_data.as_pointer(),
+            obj.session_uid, obj.type, obj.name, tuple(obj.color),
+            getattr(obj.data, 'session_uid', 0), getattr(obj.active_material, 'session_uid', 0),
+            frozenset(item.session_uid for item in context.selected_objects))
+
+
+class AXISMELD_OT_similar_objects(Operator):
+    bl_idname = 'axismeld.similar_objects'
+    bl_label = 'Select Similar Objects'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    show_options: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    criterion: EnumProperty(items=[(key, label, '') for key, label, _ in _OBJECT_MATCHES],
+                            default='TYPE', options={'SKIP_SAVE'})
+    same_type: BoolProperty(default=False, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _object_source(context) is not None
+
+    def invoke(self, context, event):
+        obj = _object_source(context)
+        if obj is None:
+            return {'CANCELLED'}
+        if not self.show_options:
+            return self.execute(context)
+        self._source = _reference(context, obj)
+        self._name = obj.name
+        self._has_data = obj.data is not None
+        self._has_material = obj.active_material is not None
+        if not self._source[0]:
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(
+            self, width=380, title=_text(context, 'Select Similar Objects', '选择相似物体'),
+            confirm_text=_text(context, 'Add to Selection', '追加选择'), translate=False)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.label(text=_text(context, 'Reference', '参考物体') + ' · ' + self._name,
+                     translate=False)
+        for key, en, zh in _OBJECT_MATCHES:
+            row = layout.row()
+            row.enabled = {'OBDATA': self._has_data, 'MATERIAL': self._has_material}.get(key, True)
+            row.prop_enum(self, 'criterion', key, text=_text(context, en, zh), translate=False)
+        if self.criterion in {'COLOR', 'MATERIAL'}:
+            layout.prop(self, 'same_type', text=_text(
+                context, 'Only the same object type', '仅限相同物体类型'), translate=False)
+
+    def execute(self, context):
+        from .context_view import selectable
+
+        obj = _object_source(context)
+        if obj is None or (self.show_options and
+                           getattr(self, '_source', None) != _reference(context, obj)):
+            self.report({'WARNING'}, _text(context, 'View, reference or selection changed',
+                                         '视图、参考物体或选区已变化'))
+            return {'CANCELLED'}
+        kind = self.criterion if self.show_options else 'TYPE'
+        candidates = selectable(context)
+        if (obj not in candidates or (kind == 'OBDATA' and obj.data is None) or
+                (kind == 'MATERIAL' and obj.active_material is None)):
+            return {'CANCELLED'}
+        limit = self.same_type and kind in {'COLOR', 'MATERIAL'}
+        objects = [item for item in candidates if not limit or item.type == obj.type]
+        # Grouped reads selectable_bases, linked reads visible_bases.
+        select = (bpy.ops.object.select_grouped if kind in {'TYPE', 'COLOR'}
+                  else bpy.ops.object.select_linked)
+        with context.temp_override(selectable_objects=objects, visible_objects=objects):
+            return select('EXEC_DEFAULT', False, type=kind, extend=True)
+
+
+classes = (AXISMELD_OT_similar_options, AXISMELD_OT_similar_objects)

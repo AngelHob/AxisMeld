@@ -67,6 +67,8 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
         source = 'scripts/modules/axismeld/duplicate_special.py'
     if operator == 'axismeld.m3_match_pivots':
         source = 'scripts/modules/axismeld/match_pivots.py'
+    if operator == 'axismeld.similar_options':
+        source = 'scripts/modules/axismeld/similar_options.py'
     if operator == 'axismeld.reset_pivot':
         source = 'source/blender/editors/transform/transform_axismeld_pivot.cc'
     if operator == 'axismeld.m3_bake_pivot':
@@ -219,15 +221,17 @@ for mode, maya, key in (('VERT', 'ConvertSelectionToVertices', 'F9'),
                         'mesh.select_mode', modes=M, kwargs={'type': mode, 'use_expand': True},
                         maya=(maya,), requires='mesh', key=key, ctrl=True, section=('Convert Selection',),
                         difference="Higher domains select incident components; lower domains retain the source components' vertices or edges."))
-_specs.append(op('selection.similar.options', 'Select Similar Options', 'Select',
-                 'axismeld.similar_options', modes=M, requires='selection', invoke=True, replayable=False,
-                 maya=('SelectSimilarOptions',), section=('Mesh Components',),
-                 source='scripts/modules/axismeld/similar_options.py',
-                 difference='Choose a native similarity criterion for selected mesh components outside face isolation.'))
-_specs.append(_entry('selection.similar', 'Select Similar', 'Select', 'wm.call_menu',
-                     modes=M, kwargs={'name': 'VIEW3D_MT_edit_mesh_select_similar'}, line=1924,
-                     invoke=True, undo=False, requires='selection', maya=('SelectSimilar',),
-                     difference='Choose a Blender similarity criterion for selected mesh components; no object matching.'))
+_specs.append(_multi('selection.similar.options', 'Select Similar Options', 'Select', (
+    NativeCall('axismeld.similar_options', M, invoke=True),
+    NativeCall('axismeld.similar_objects', O, (('show_options', True),), invoke=True)),
+    requires='selection', invoke=True, replayable=False, maya=('SelectSimilarOptions',),
+    section=('Mesh Components',),
+    difference='Choose a mesh criterion or add objects matching the active type, display color, data or material.'))
+_specs.append(_multi('selection.similar', 'Select Similar', 'Select', (
+    NativeCall('wm.call_menu', M, (('name', 'VIEW3D_MT_edit_mesh_select_similar'),), invoke=True, undo=False),
+    NativeCall('axismeld.similar_objects', O, invoke=True)),
+    line=1924, invoke=True, requires='selection', maya=('SelectSimilar',),
+    difference='Add objects of the active type or choose a mesh component criterion.'))
 for kind, label, maya in (
         ('VERT_NORMAL', 'Vertex Normal', 'SelectSimilar'), ('VERT_FACES', 'Adjacent Faces', ''),
         ('VERT_GROUPS', 'Vertex Groups', ''), ('VERT_EDGES', 'Connecting Edges', ''),
