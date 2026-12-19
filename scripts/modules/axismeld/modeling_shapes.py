@@ -523,10 +523,10 @@ _curve('revolve', 'Spin Selected NURBS Row', 'curve.spin', surface=True, section
        kwargs={'center': (0.0, 0.0, 0.0), 'axis': (0.0, 0.0, 1.0)}, maya=('Revolve',),
        difference='Native full rotation of a selected NURBS control row about world origin/Z; select a valid open row. Adjust Last Operation exposes axis/center.')
 for _key, _label, _type, _maya in (
-        ('auto', 'Automatic Handles', 'AUTOMATIC', ('BezierPresetBezier', 'BezierSetAnchorSmooth')),
+        ('auto', 'Automatic Handles', 'AUTOMATIC', ('BezierPresetBezier',)),
         ('vector', 'Vector Corner Handles', 'VECTOR', ('BezierPresetCorner',)),
-        ('aligned', 'Aligned Handles', 'ALIGNED', ()),
-        ('free', 'Free Handles', 'FREE_ALIGN', ('BezierPresetBezierCorner', 'BezierSetAnchorBroken', 'BezierSetAnchorUneven'))):
+        ('aligned', 'Aligned Handles', 'ALIGNED', ('BezierSetAnchorSmooth',)),
+        ('free', 'Free Handles', 'FREE_ALIGN', ('BezierPresetBezierCorner', 'BezierSetAnchorBroken'))):
     _curve('handle_' + _key, _label, 'curve.handle_type_set', kwargs={'type': _type},
            section='Bezier Handles', maya=_maya,
            difference='Bezier handle constraint; Blender aligned/free handles do not reproduce all Maya anchor-length and NURBS CV-hardness rules.')

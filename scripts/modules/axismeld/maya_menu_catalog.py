@@ -7,7 +7,7 @@ No command text from Maya or from a user profile is evaluated here.
 """
 from hashlib import sha256
 
-from . import hotbox_generate, hotbox_uv
+from . import bezier_hotbox, hotbox_generate, hotbox_uv
 from .context_hotbox import COMPONENT_ROOT
 from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
@@ -61,7 +61,7 @@ PREFERRED_BINDINGS = {
     'TransferAttributes': 'mesh.transfer_attributes',
     'CleanupPolygon': 'mesh.cleanup_selection',
 }
-UNAVAILABLE_BINDINGS = {}
+UNAVAILABLE_BINDINGS = {'BezierSetAnchorUneven': bezier_hotbox.UNEVEN_REASON}
 CORE_BINDINGS = {
     'ViewImage': ('file.view_image', 'Preview one image in the built-in player'),
     'ViewSequence': ('file.view_sequence', 'Play numbered images from the chosen file to the first gap'),
@@ -614,6 +614,7 @@ def rebuild_maya_menus(roots, node):
                 unavailable = SPECS[command].difference
             else:
                 command, unavailable = _binding(reference, root_id, candidates)
+                label = bezier_hotbox.MENU_LABELS.get(reference.get('maya_command'), label)
             if root_id == 'common.file':
                 label = file_workflows.LABELS.get(command, label)
             if command == CYCLE_RIG:

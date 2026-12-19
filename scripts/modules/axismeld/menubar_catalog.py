@@ -8,6 +8,7 @@ text is provenance, never code. This tree is separate from the hotbox protocol.
 from copy import deepcopy
 from hashlib import sha256
 
+from . import bezier_hotbox
 from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
                                 visible_children)
 from .menubar_actions import (ACTIONS, CREATE_BINDINGS, GRAPH_OPTIONS, PANEL_BINDINGS, PANEL_ROWS,
@@ -387,6 +388,8 @@ def build_menubar():
         identity = reference.get('maya_command', '')
         if reference['kind'] not in {'menu', 'separator'}:
             command, reason = _binding(reference, root_id, candidates)
+            if identity in bezier_hotbox.MENU_LABELS:
+                result['label'] = bezier_hotbox.MENU_LABELS[identity]
             result.update(kind='command' if command else 'disabled', command=command, reason=reason)
             if command in edit_by_type.COMMANDS:
                 result.update(icon=edit_by_type.ICONS[command], label=edit_by_type.LABELS[command])
