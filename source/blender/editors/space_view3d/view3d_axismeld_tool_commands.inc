@@ -25,6 +25,7 @@
 "selection.soft_volume",
 "selection.soft_surface",
 "selection.soft_color",
+"symmetry.world",
 "symmetry.object",
 "symmetry.topology",
 "symmetry.x",

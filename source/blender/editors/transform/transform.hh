@@ -864,6 +864,8 @@ struct TransInfo {
   /** Held Maya snap modifiers exist only for this transform, never in ToolSettings. */
   AxisMeldSnapState axismeld_snap;
   AxisMeldPivotStart axismeld_pivot;
+  /** Captured once for this mesh drag. Zero keeps native mesh mirror settings. */
+  uint8_t axismeld_world_mirror_axis;
 
   /** Numerical input. */
   NumInput num;

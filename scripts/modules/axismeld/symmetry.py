@@ -1,17 +1,19 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Object-local edit mesh mirror settings shared by the Q/W/E/R menus."""
+"""Mesh mirror settings and the per-view transform override shared by Q/W/E/R."""
 
 _AXES = ('x', 'y', 'z')
 _TOPOLOGY = 'use_mirror_topology'
 _FIELDS = {**{'symmetry.' + axis: 'use_mirror_' + axis for axis in _AXES},
            'symmetry.object': _TOPOLOGY, 'symmetry.topology': _TOPOLOGY}
 OPTIONS = 'symmetry.options'
-COMMANDS = frozenset((*_FIELDS, OPTIONS))
+WORLD = 'symmetry.world'
+_VIEW_AXIS = 'axismeld_world_mirror_axis'
+_AXIS_KEYS = {'symmetry.' + axis: axis.upper() for axis in _AXES}
+COMMANDS = frozenset((*_FIELDS, WORLD, OPTIONS))
 _ROOTS = tuple('tools.' + tool + '.symmetry.' for tool in ('select', 'move', 'rotate', 'scale'))
 ROWS = {root + command.split('.')[1]: command for root in _ROOTS for command in COMMANDS}
 _SUMMARY = frozenset(root + 'options' for root in _ROOTS)
-_WORLD = frozenset(root + 'world' for root in _ROOTS)
 _LABELS = {'symmetry.object': ('Object', '物体'), 'symmetry.topology': ('Topology', '拓扑'),
            **{'symmetry.' + axis: (axis.upper() + ' Axis', axis.upper() + ' 轴') for axis in _AXES}}
 
@@ -51,9 +53,35 @@ def _read(context):
         return {}
 
 
+def _world(context):
+    view = getattr(context, 'space_data', None)
+    value = getattr(view, _VIEW_AXIS, 'LOCAL')
+    return value if value in {'X', 'Y', 'Z'} else ''
+
+
+def _world_target(context):
+    if (getattr(context, 'mode', '') != 'EDIT_MESH' or
+            not hasattr(getattr(context, 'space_data', None), _VIEW_AXIS)):
+        return False
+    obj = getattr(context, 'edit_object', None)
+    return bool(obj and obj.type == 'MESH' and tuple(context.objects_in_mode) == (obj,) and
+                obj.data.users == 1 and all(data.is_editable and not data.library and not data.override_library
+                                            for data in (obj, obj.data)))
+
+
 def _available(context, command, reading):
+    world = _world(context)
+    if (world and command in {WORLD, OPTIONS} and
+            getattr(getattr(context, 'area', None), 'type', '') == 'VIEW_3D' and
+            getattr(getattr(context, 'region', None), 'type', '') == 'WINDOW'):
+        return True, ''
     if not reading or command not in COMMANDS:
         return False, _text(context, 'Requires Mesh Edit Mode in a 3D view', '需要在三维视图编辑网格')
+    if command == WORLD or (world and command in _AXIS_KEYS):
+        if not _world_target(context):
+            return False, _text(context, 'Edit one local, single-user mesh to use world symmetry',
+                                '请编辑单个本地且未共享的网格，再启用世界对称')
+        return True, ''
     fields = reading if command == OPTIONS else (_FIELDS[command],)
     if not all(reading[field][1] for field in fields):
         return False, _text(context, 'Every edited mesh must be locally writable', '所有编辑网格都必须在本地可写')
@@ -69,6 +97,11 @@ def _checked(command, values):
 
 
 def state(context, command):
+    world = _world(context)
+    if command == WORLD:
+        return 'checkbox', bool(world)
+    if world and command in _FIELDS:
+        return 'checkbox', _AXIS_KEYS.get(command) == world
     reading = _read(context)
     if not reading or command not in _FIELDS:
         return None
@@ -83,29 +116,46 @@ def decorate(context, node, cache):
     """Fill a single fixed tool row in a fresh hotbox tree."""
     identifier = node.get('id')
     command = ROWS.get(identifier)
-    if not command and identifier not in _SUMMARY and identifier not in _WORLD:
+    if not command:
         return False
-    if identifier in _WORLD:
-        node['reason'] = _text(context, 'Mesh symmetry uses object axes only', '网格镜像仅使用物体局部轴')
-        return True
+    world = _world(context)
     if 'symmetry' not in cache:
         cache['symmetry'] = _read(context)
     reading = cache['symmetry']
     if identifier in _SUMMARY:
         enabled, reason = _available(context, OPTIONS, reading)
         node.update(enabled=enabled, reason=reason, label=_text(context, 'Mirror Options…', '镜像选项…'))
-        if reading:
+        if world:
+            node['label'] += _text(context, ' · World ', ' · 世界 ') + world
+        elif reading:
             axes = [reading['use_mirror_' + axis][0] for axis in _AXES]
             suffix = (_text(context, 'Mixed', '混合') if any(map(_mixed, axes)) else
                       '+'.join(axis.upper() for axis, values in zip(_AXES, axes) if all(values)) or
                       _text(context, 'Off', '关闭'))
             node['label'] += ' · ' + suffix
         if enabled:
-            node['reason'] = _text(context, 'Set local mirror axes and topology matching per mesh',
-                                   '逐网格设置局部镜像轴和拓扑配对方式')
+            node['reason'] = _text(context, 'Choose this view’s transform override or mesh mirror settings',
+                                   '设置本视区的变换对称，或逐网格设置局部镜像与拓扑配对')
         return True
     enabled, reason = _available(context, command, reading)
     node.update(enabled=enabled, reason=reason, indicator='checkbox', checked=False)
+    if command == WORLD:
+        node['label'] = _text(context, 'World (Transform)', '世界（变换）')
+        node['checked'] = bool(world)
+        if enabled:
+            node['reason'] = (_text(context, 'Turn off world symmetry and restore mesh settings',
+                                    '关闭世界对称，恢复网格原有设置') if world else
+                              _text(context, 'Reflect Move, Rotate and Scale across a world plane in this view',
+                                    '仅本视区的移动、旋转和缩放按世界坐标平面对称'))
+        return True
+    if world:
+        node['checked'] = _AXIS_KEYS.get(command) == world
+        if enabled:
+            node['reason'] = (_text(context, 'Select one world axis for Move, Rotate and Scale',
+                                    '为移动、旋转和缩放选择一根世界轴') if command in _AXIS_KEYS else
+                              _text(context, 'Leave world symmetry and choose the mesh pairing method',
+                                    '退出世界对称并设置网格配对方式'))
+        return True
     if not reading:
         return True
     values = reading[_FIELDS[command]][0]
@@ -128,6 +178,24 @@ def decorate(context, node, cache):
 def draw_options(context, layout):
     # The popover owns its own region. Only the invoking command requires WINDOW.
     meshes = _edited_meshes(context)
+    world = _world(context)
+    if world or _world_target(context):
+        layout.use_property_decorate = False
+        layout.label(text=_text(context, 'This View · Transform Symmetry', '本视区 · 变换对称'), translate=False)
+        row = layout.row(align=True)
+        row.prop_enum(context.space_data, _VIEW_AXIS, 'LOCAL',
+                      text=_text(context, 'Mesh Settings', '网格设置'), translate=False)
+        axes = row.row(align=True)
+        axes.enabled = _world_target(context)
+        for name in ('X', 'Y', 'Z'):
+            axes.prop_enum(context.space_data, _VIEW_AXIS, name,
+                           text=_text(context, 'World ', '世界 ') + name, translate=False)
+        if world:
+            layout.label(text=_text(context, 'Only Move, Rotate and Scale. Selection stays unchanged.',
+                                    '仅移动、旋转和缩放生效，保留当前选择。'), translate=False, icon='INFO')
+            layout.label(text=_text(context, 'Turn off soft selection, auto merge and local view.',
+                                    '请关闭软选择、自动合并和局部视图。'), translate=False)
+        layout.separator()
     if not meshes or not all(_writable(mesh, field) for mesh in meshes for field in set(_FIELDS.values())):
         layout.label(text=_text(context, 'Requires locally writable edit meshes', '需要本地可写的编辑网格'),
                      icon='INFO', translate=False)
@@ -158,6 +226,23 @@ def run(context, command):
         return {'FINISHED'} if 'INTERFACE' in status else status
     if command not in COMMANDS:
         return {'CANCELLED'}
+    world = _world(context)
+    if command == WORLD or (world and command in _AXIS_KEYS):
+        if not available(context, command)[0]:
+            return {'CANCELLED'}
+        try:
+            if command in _AXIS_KEYS:
+                value = _AXIS_KEYS[command]
+            elif world:
+                value = 'LOCAL'
+            else:
+                mesh = context.edit_object.data
+                axes = [axis.upper() for axis in _AXES if getattr(mesh, 'use_mirror_' + axis)]
+                value = axes[0] if len(axes) == 1 else 'X'
+            setattr(context.space_data, _VIEW_AXIS, value)
+            return {'FINISHED'} if getattr(context.space_data, _VIEW_AXIS) == value else {'CANCELLED'}
+        except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+            return {'CANCELLED'}
     field = _FIELDS[command]
     changed = []
     try:
@@ -173,6 +258,8 @@ def run(context, command):
                 setattr(mesh, field, value)
         if any(getattr(mesh, field) != value for mesh in meshes):
             raise RuntimeError('Mirror setting rejected')
+        if world:
+            setattr(context.space_data, _VIEW_AXIS, 'LOCAL')
     except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
         for mesh, previous in reversed(changed):
             try:

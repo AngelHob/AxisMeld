@@ -7,14 +7,21 @@
  */
 
 #include <algorithm>
+#include <cfloat>
+#include <cmath>
+#include <memory>
 
 #include "DNA_mesh_types.h"
+#include "DNA_modifier_types.h"
+#include "DNA_view3d_types.h"
 
 #include "MEM_guardedalloc.h"
 
 #include "BLI_array.hh"
+#include "BLI_kdtree.hh"
 #include "BLI_linklist_stack.hh"
 #include "BLI_math_geom_c.hh"
+#include "BLI_math_matrix.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
@@ -24,8 +31,10 @@
 #include "BKE_context.hh"
 #include "BKE_crazyspace.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_lib_id.hh"
 #include "BKE_mesh.hh"
 #include "BKE_modifier.hh"
+#include "BKE_report.hh"
 #include "BKE_scene.hh"
 
 #include "ED_mesh.hh"
@@ -94,7 +103,20 @@ struct PartialTypeState {
   ePartialType for_normals;
 };
 
+/* A world override belongs to this transform, never to Mesh.symmetry. */
+struct WorldMirror {
+  double3 normal_row;
+  double3 local_axis;
+  Array<float3> source_start;
+
+  WorldMirror(const double3 &normal, const double3 &axis, const int size)
+      : normal_row(normal), local_axis(axis), source_start(size)
+  {
+  }
+};
+
 struct TransCustomDataMesh {
+  WorldMirror *world_mirror;
   TransCustomDataLayer *cd_layer_correct;
   TransCustomData_PartialUpdate partial_update[PARTIAL_TYPE_MAX];
   PartialTypeState partial_update_state_prev;
@@ -127,6 +149,7 @@ static void mesh_customdata_free(TransCustomDataMesh *tcmd)
     }
   }
 
+  MEM_SAFE_DELETE(tcmd->world_mirror);
   MEM_delete(tcmd);
 }
 
@@ -1487,7 +1510,176 @@ static void VertsToTransData(TransInfo *t,
   }
 }
 
-static void createTransEditVerts(bContext * /*C*/, TransInfo *t)
+static int world_mirror_unique(const KDTree<double3> *tree, const double3 &point)
+{
+  int match = -1;
+  kdtree_range_search_cb<double3>(
+      tree, point, TRANSFORM_MAXDIST_MIRROR, [&](int index, const double3 &, double) {
+        if (match != -1) {
+          match = -1;
+          return false;
+        }
+        match = index;
+        return true;
+      });
+  return match;
+}
+
+static bool world_mirror_begin(bContext *C,
+                               TransInfo &t,
+                               TransDataContainer &tc,
+                               BMesh *bm,
+                               const float smtx[3][3],
+                               TransMirrorData &data)
+{
+  const int axis = int(t.axismeld_world_mirror_axis) - 1;
+  const View3D *view = CTX_wm_view3d(C);
+  Object *ob = tc.obedit;
+  Mesh *mesh = id_cast<Mesh *>(ob->data);
+  if (axis < 0 || axis > 2 || !view || view != t.view || view->localvd ||
+      t.data_container_len != 1 || !tc.use_local_mat || CTX_data_edit_object(C) != ob ||
+      CTX_data_active_object(C) != ob || mesh->id.us != 1 || ob->id.lib || mesh->id.lib ||
+      ID_IS_OVERRIDE_LIBRARY(ob) || ID_IS_OVERRIDE_LIBRARY(mesh) ||
+      !BKE_id_is_editable(t.bmain, &ob->id) || !BKE_id_is_editable(t.bmain, &mesh->id))
+  {
+    BKE_report(t.reports,
+               RPT_WARNING,
+               "World symmetry requires one local single-user edit mesh outside local view");
+    return false;
+  }
+  if ((t.flag & (T_PROP_EDIT | T_AUTOMERGE | T_AUTOSPLIT | T_NO_MIRROR)) ||
+      BKE_modifiers_get_cage_index(t.scene, ob, nullptr, true) != -1)
+  {
+    BKE_report(t.reports,
+               RPT_WARNING,
+               "Disable World (Transform) or turn off proportional editing, auto merge and "
+               "edit cage deformation");
+    return false;
+  }
+  for (const ModifierData &md : ob->modifiers) {
+    if (md.type == eModifierType_Mirror && (md.mode & eModifierMode_Realtime) &&
+        (reinterpret_cast<const MirrorModifierData *>(&md)->flag & MOD_MIR_CLIPPING))
+    {
+      BKE_report(t.reports, RPT_WARNING, "Disable World (Transform) or Mirror clipping");
+      return false;
+    }
+  }
+
+  /* The transform's ordinary pseudo-inverse may silently drop a collapsed component. */
+  double3x3 linear;
+  double3 offset;
+  for (int i = 0; i < 3; i++) {
+    linear[i] = double3(float3(tc.mat[i]));
+    offset[i] = tc.mat[3][i];
+  }
+  bool invertible;
+  const double3x3 inverse = math::invert(linear, invertible);
+  if (!invertible) {
+    BKE_report(t.reports, RPT_WARNING, "World symmetry requires an invertible object matrix");
+    return false;
+  }
+  for (int i = 0; i < 3; i++) {
+    const double3 error = linear * double3(float3(smtx[i])) - double3x3::identity()[i];
+    if (!(math::dot(error, error) < 1.0e-8) ||
+        !(math::length(inverse[i]) < 1.0 / PSEUDOINVERSE_EPSILON))
+    {
+      BKE_report(t.reports, RPT_WARNING, "Object scale is unstable for world symmetry");
+      return false;
+    }
+  }
+
+  BM_mesh_elem_table_ensure(bm, BM_VERT);
+  BM_mesh_elem_index_ensure(bm, BM_VERT);
+  /* Translation parallel to the mirror plane cancels from both sides of a distance. */
+  const auto position = [&](const BMVert *vert) {
+    double3 point = linear * double3(float3(vert->co));
+    point[axis] += offset[axis];
+    return point;
+  };
+  std::unique_ptr<KDTree<double3>, decltype(&kdtree_free<double3>)> tree(
+      kdtree_new<double3>(bm->totvert), kdtree_free<double3>);
+  for (int i = 0; i < bm->totvert; i++) {
+    const BMVert *vert = BM_vert_at_index(bm, i);
+    if (BM_elem_flag_test(vert, BM_ELEM_HIDDEN)) {
+      if (BM_elem_flag_test(vert, BM_ELEM_SELECT)) {
+        BKE_report(t.reports, RPT_WARNING, "Reveal hidden selections before using world symmetry");
+        return false;
+      }
+      continue;
+    }
+    const double3 point = position(vert);
+    if (!std::isfinite(math::dot(point, point)) ||
+        (math::length(point) + std::abs(offset[axis])) * (32.0 * DBL_EPSILON) >=
+            TRANSFORM_MAXDIST_MIRROR)
+    {
+      BKE_report(t.reports, RPT_WARNING, "Mesh coordinates lack precision for world symmetry");
+      return false;
+    }
+    kdtree_insert<double3>(tree.get(), i, point);
+  }
+  kdtree_balance(tree.get());
+
+  data.vert_map = MEM_new_array_uninitialized<MirrorDataVert>(bm->totvert, __func__);
+  for (int i = 0; i < bm->totvert; i++) {
+    data.vert_map[i] = MirrorDataVert{-1, 0};
+  }
+  const auto ambiguous = [&]() {
+    transform_convert_mesh_mirrordata_free(&data);
+    data = {};
+    BKE_report(t.reports,
+               RPT_WARNING,
+               "World symmetry needs unique visible partners. Check the axis or disable World "
+               "(Transform)");
+    return false;
+  };
+  for (int i = 0; i < bm->totvert; i++) {
+    const BMVert *vert = BM_vert_at_index(bm, i);
+    if (!BM_elem_flag_test(vert, BM_ELEM_SELECT)) {
+      continue;
+    }
+    double3 point = position(vert);
+    const double side = point[axis];
+    if (std::abs(side) <= TRANSFORM_MAXDIST_MIRROR) {
+      point[axis] = 0.0;
+      if (world_mirror_unique(tree.get(), point) != i) {
+        return ambiguous();
+      }
+      data.vert_map[i].flag = TD_MIRROR_EDGE_X << axis;
+      continue;
+    }
+
+    point[axis] = -side;
+    const int partner = world_mirror_unique(tree.get(), point);
+    if (partner < 0) {
+      return ambiguous();
+    }
+    const BMVert *other = BM_vert_at_index(bm, partner);
+    double3 reverse = position(other);
+    if (std::abs(reverse[axis]) <= TRANSFORM_MAXDIST_MIRROR) {
+      return ambiguous();
+    }
+    reverse[axis] *= -1.0;
+    if (world_mirror_unique(tree.get(), reverse) != i) {
+      return ambiguous();
+    }
+    /* A single selection drives its partner from either side. If both are selected,
+     * the positive side drives and the negative side still contributes to the pivot. */
+    if (side < 0 && BM_elem_flag_test(other, BM_ELEM_SELECT)) {
+      continue;
+    }
+    data.vert_map[partner] = MirrorDataVert{i, TD_MIRROR_X << axis};
+    data.mirror_elem_len++;
+  }
+  tc.use_mirror_axis_x = axis == 0;
+  tc.use_mirror_axis_y = axis == 1;
+  tc.use_mirror_axis_z = axis == 2;
+  const double3 row(linear[0][axis], linear[1][axis], linear[2][axis]);
+  mesh_customdata_ensure(&tc)->world_mirror = MEM_new<WorldMirror>(
+      __func__, row, inverse[axis], data.mirror_elem_len);
+  return true;
+}
+
+static void createTransEditVerts(bContext *C, TransInfo *t)
 {
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {
     TransDataExtension *tx = nullptr;
@@ -1538,6 +1730,26 @@ static void createTransEditVerts(bContext * /*C*/, TransInfo *t)
       continue;
     }
 
+    if (t->axismeld_world_mirror_axis) {
+      for (int i = 0; i < 4; i++) {
+        if (!is_finite_v3(tc->mat[i])) {
+          BKE_report(t->reports, RPT_WARNING, "World symmetry requires a finite object matrix");
+          return;
+        }
+      }
+    }
+    copy_m3_m4(mtx, tc->obedit->object_to_world().ptr());
+    /* We use a pseudo-inverse so that when one of the axes is scaled to 0,
+     * matrix inversion still works and we can still moving along the other. */
+    pseudoinverse_m3_m3(smtx, mtx, PSEUDOINVERSE_EPSILON);
+    WorldMirror *world = nullptr;
+    if (t->axismeld_world_mirror_axis) {
+      if (!world_mirror_begin(C, *t, *tc, bm, smtx, mirror_data)) {
+        return;
+      }
+      world = mesh_customdata_ensure(tc)->world_mirror;
+    }
+
     /* Snap rotation along normal needs a common axis for whole islands,
      * otherwise one get random crazy results, see #59104.
      * However, we do not want to use the island center for the pivot/translation reference. */
@@ -1566,11 +1778,6 @@ static void createTransEditVerts(bContext * /*C*/, TransInfo *t)
           em, bm, calc_single_islands, calc_island_center, calc_island_axismtx, &island_data);
     }
 
-    copy_m3_m4(mtx, tc->obedit->object_to_world().ptr());
-    /* We use a pseudo-inverse so that when one of the axes is scaled to 0,
-     * matrix inversion still works and we can still moving along the other. */
-    pseudoinverse_m3_m3(smtx, mtx, PSEUDOINVERSE_EPSILON);
-
     /* Original index of our connected vertex when connected distances are calculated.
      * Optional, allocate if needed. */
     int *dists_index = nullptr;
@@ -1589,10 +1796,12 @@ static void createTransEditVerts(bContext * /*C*/, TransInfo *t)
       bool use_select = (t->flag & T_PROP_EDIT) == 0;
       const bool mirror_axis[3] = {
           bool(tc->use_mirror_axis_x), bool(tc->use_mirror_axis_y), bool(tc->use_mirror_axis_z)};
-      transform_convert_mesh_mirrordata_calc(
-          em, bm, use_select, use_topology, mirror_axis, &mirror_data);
+      if (!world) {
+        transform_convert_mesh_mirrordata_calc(
+            em, bm, use_select, use_topology, mirror_axis, &mirror_data);
+      }
 
-      if (mirror_data.vert_map) {
+      if (mirror_data.vert_map && (!world || mirror_data.mirror_elem_len != 0)) {
         tc->data_mirror_len = mirror_data.mirror_elem_len;
         tc->data_mirror = MEM_new_array_zeroed<TransDataMirror>(mirror_data.mirror_elem_len,
                                                                 __func__);
@@ -1649,6 +1858,9 @@ static void createTransEditVerts(bContext * /*C*/, TransInfo *t)
         copy_v3_v3(td_mirror->iloc, eve->co);
         td_mirror->flag = mirror_data.vert_map[a].flag;
         td_mirror->loc_src = v_src->co;
+        if (world) {
+          world->source_start[td_mirror - tc->data_mirror] = float3(v_src->co);
+        }
         mesh_transdata_center_copy(&island_data, island_index, td_mirror->iloc, td_mirror->center);
 
         td_mirror++;
@@ -1685,7 +1897,10 @@ static void createTransEditVerts(bContext * /*C*/, TransInfo *t)
                 nullptr,
             tob);
 
-        if (tc->use_mirror_axis_any) {
+        if (world) {
+          tob->flag |= mirror_data.vert_map[a].flag;
+        }
+        else if (tc->use_mirror_axis_any) {
           if (tc->use_mirror_axis_x && fabsf(tob->loc[0]) < TRANSFORM_MAXDIST_MIRROR) {
             tob->flag |= TD_MIRROR_EDGE_X;
           }
@@ -2034,6 +2249,43 @@ static void mesh_partial_update(TransInfo *t,
 /** \name Recalc Mesh Data
  * \{ */
 
+/* Reflect displacement, not coordinates: a zero movement must preserve even the initial
+ * matching tolerance residual. In local coordinates A^-1 (I - 2ee^T) A is a rank-one update. */
+static bool world_mirror_apply(const WorldMirror &world, TransDataContainer &tc)
+{
+  const auto write = [&](TransDataBasic &item, const double3 &delta, const double factor) {
+    const double3 point = double3(float3(item.iloc)) + delta -
+                          world.local_axis * (factor * math::dot(world.normal_row, delta));
+    for (int j = 0; j < 3; j++) {
+      if (!(std::abs(point[j]) <= FLT_MAX)) {
+        return false;
+      }
+    }
+    copy_v3_v3(item.loc, float3(point));
+    return true;
+  };
+  for (int i = 0; i < tc.data_len; i++) {
+    TransData &td = tc.data[i];
+    const double3 value = double3(float3(td.loc));
+    if (!std::isfinite(math::dot(value, value))) {
+      return false;
+    }
+    if (td.flag & (TD_MIRROR_EDGE_X | TD_MIRROR_EDGE_Y | TD_MIRROR_EDGE_Z)) {
+      if (!write(td, value - double3(float3(td.iloc)), 1.0)) {
+        return false;
+      }
+    }
+  }
+  for (int i = 0; i < tc.data_mirror_len; i++) {
+    TransDataMirror &td = tc.data_mirror[i];
+    const double3 delta = double3(float3(td.loc_src)) - double3(world.source_start[i]);
+    if (!write(td, delta, 2.0)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 static void mesh_transdata_mirror_apply(TransDataContainer *tc)
 {
   if (tc->use_mirror_axis_any) {
@@ -2090,7 +2342,16 @@ static void recalcData_mesh(TransInfo *t)
       /* Apply clipping after so we never project past the clip plane #25423. */
       transform_convert_clip_mirror_modifier_apply(tc);
 
-      if (do_mirror) {
+      if (t->axismeld_world_mirror_axis) {
+        const WorldMirror *world = mesh_customdata_ensure(tc)->world_mirror;
+        if (!do_mirror || !world || !world_mirror_apply(*world, *tc)) {
+          BKE_report(t->reports, RPT_WARNING, "World symmetry failed. Transform cancelled");
+          t->state = TRANS_CANCEL;
+          restoreTransObjects(t);
+          return;
+        }
+      }
+      else if (do_mirror) {
         mesh_transdata_mirror_apply(tc);
       }
 
@@ -2103,6 +2364,10 @@ static void recalcData_mesh(TransInfo *t)
 
   PartialTypeState partial_state;
   mesh_partial_types_calc(t, &partial_state);
+  if (t->axismeld_world_mirror_axis) {
+    /* Reflected and seam displacements are not one affine transform in object space. */
+    partial_state = {PARTIAL_TYPE_ALL, PARTIAL_TYPE_ALL};
+  }
 
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {
     DEG_id_tag_update(tc->obedit->data, ID_RECALC_GEOMETRY);

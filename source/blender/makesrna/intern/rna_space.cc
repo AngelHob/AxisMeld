@@ -1392,6 +1392,18 @@ static void rna_SpaceView3D_axismeld_vertex_lighting_set(PointerRNA *ptr, int va
          ((value << V3D_AXIS_VERTEX_LIGHTING_SHIFT) & V3D_AXIS_VERTEX_LIGHTING_MASK);
 }
 
+static int rna_SpaceView3D_axismeld_world_mirror_axis_get(PointerRNA *ptr)
+{
+  return static_cast<const View3D *>(ptr->data)->runtime.axismeld_world_mirror_axis();
+}
+
+static void rna_SpaceView3D_axismeld_world_mirror_axis_set(PointerRNA *ptr, int value)
+{
+  auto &bits = static_cast<View3D *>(ptr->data)->runtime.axismeld_display_options;
+  bits = (bits & ~V3D_AXIS_WORLD_MIRROR_MASK) |
+         ((value << V3D_AXIS_WORLD_MIRROR_SHIFT) & V3D_AXIS_WORLD_MIRROR_MASK);
+}
+
 static bool rna_SpaceView3D_axismeld_flat_triangles_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
@@ -6790,6 +6802,25 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_ui_text(prop,
                            "Color Feedback During Transform",
                            "Show proportional weights while moving, rotating or scaling a mesh");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  static const EnumPropertyItem axismeld_world_axes[] = {
+      {0, "LOCAL", 0, "Mesh", "Use the mesh's original mirror settings"},
+      {1, "X", 0, "X", "Reflect mesh transform changes across world X = 0"},
+      {2, "Y", 0, "Y", "Reflect mesh transform changes across world Y = 0"},
+      {3, "Z", 0, "Z", "Reflect mesh transform changes across world Z = 0"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_property(srna, "axismeld_world_mirror_axis", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_items(prop, axismeld_world_axes);
+  RNA_def_property_enum_funcs(prop,
+                              "rna_SpaceView3D_axismeld_world_mirror_axis_get",
+                              "rna_SpaceView3D_axismeld_world_mirror_axis_set",
+                              nullptr);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(
+      prop, "World Symmetry", "Override mesh mirror settings for Maya transform tools in this view");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   static const EnumPropertyItem axismeld_pick_items[] = {

@@ -513,6 +513,70 @@ static void transformops_loopsel_hack(bContext *C, wmOperator *op)
 #  error "loopslide hack removed!"
 #endif /* USE_LOOPSLIDE_HACK */
 
+/* A completed world drag cannot be re-created from a value alone. This marker
+ * never grants access to world pairing and is not inherited by the next drag. */
+static constexpr char world_drag_marker[] = "axismeld_world_drag";
+
+static bool world_drag_recorded(wmOperator *op)
+{
+  return RNA_struct_property_is_set(op->ptr, world_drag_marker) &&
+         RNA_boolean_get(op->ptr, world_drag_marker);
+}
+
+static uint8_t world_drag_axis(bContext *C, wmOperator *op, const wmEvent *event, const int mode)
+{
+  if (!event || !ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE) ||
+      !WM_event_is_mouse_drag_or_press(event) || !(op->flag & OP_IS_INVOKE) || op->opm ||
+      (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)) || !op->reports ||
+      (op->reports->flag & RPT_OP_HOLD) || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    return 0;
+  }
+  const View3D *v3d = CTX_wm_view3d(C);
+  if (!v3d || !v3d->runtime.axismeld_world_mirror_axis()) {
+    return 0;
+  }
+  const ScrArea *area = CTX_wm_area(C);
+  const ARegion *region = CTX_wm_region(C);
+  if (!area || area->spacetype != SPACE_VIEW3D || !region || region->regiontype != RGN_TYPE_WINDOW ||
+      !CTX_wm_region_view3d(C) || !CTX_wm_window(C) || !screen_maya_layout(CTX_wm_window(C)) ||
+      CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH)
+  {
+    return 0;
+  }
+  const bToolRef *tool = area->runtime.tool;
+  if (!tool ||
+      !((mode == TFM_TRANSLATION && STREQ(op->idname, OP_TRANSLATION) &&
+         STREQ(tool->idname, "builtin.move")) ||
+        (mode == TFM_RESIZE && STREQ(op->idname, OP_RESIZE) &&
+         STREQ(tool->idname, "builtin.scale")) ||
+        (STREQ(tool->idname, "builtin.rotate") &&
+         ((mode == TFM_ROTATION && STREQ(op->idname, OP_ROTATION)) ||
+          (mode == TFM_TRACKBALL && STREQ(op->idname, OP_TRACKBALL))))))
+  {
+    return 0;
+  }
+
+  /* Both the native transform handles and the 3D View Tool keymaps set this
+   * explicitly. Do not infer a tool gesture from the user's release preference. */
+  if (!RNA_struct_property_is_set(op->ptr, "release_confirm") ||
+      !RNA_boolean_get(op->ptr, "release_confirm") || RNA_struct_property_is_set(op->ptr, "value"))
+  {
+    return 0;
+  }
+  for (const char *name : {"cursor_transform", "texture_space", "gpencil_strokes", "view2d_edge_pan"}) {
+    if (RNA_struct_property_is_set(op->ptr, name) && RNA_boolean_get(op->ptr, name)) {
+      return 0;
+    }
+  }
+  if (RNA_struct_property_is_set(op->ptr, "axismeld_pivot_owner") &&
+      RNA_int_get(op->ptr, "axismeld_pivot_owner") != 0)
+  {
+    return 0;
+  }
+  return v3d->runtime.axismeld_world_mirror_axis();
+}
+
 static void transformops_exit(bContext *C, wmOperator *op)
 {
 #ifdef USE_LOOPSLIDE_HACK
@@ -529,6 +593,9 @@ static void transformops_exit(bContext *C, wmOperator *op)
       (t->options & CTX_OBMODE_XFORM_OBDATA))
   {
     axismeld_pivot_finish(C, t->axismeld_pivot);
+  }
+  if (t->axismeld_world_mirror_axis && t->state == TRANS_CONFIRM) {
+    RNA_boolean_set(op->ptr, world_drag_marker, true);
   }
   saveTransform(C, t, op);
   MEM_delete(t);
@@ -551,11 +618,33 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
 {
   int retval = 1;
   if (op->customdata == nullptr) {
+    if (world_drag_recorded(op)) {
+      const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+      BKE_report(op->reports,
+                 RPT_WARNING,
+                 zh ? "世界对称不支持调整上一步或重复命令，请撤销后重新拖动" :
+                      "World symmetry cannot adjust or repeat the last operation. Undo and drag again");
+      return 0;
+    }
     TransInfo *t = MEM_new_zeroed<TransInfo>("TransInfo data2");
 
     t->undo_name = op->type->name;
 
     int mode = transformops_mode(op);
+    t->axismeld_world_mirror_axis = world_drag_axis(C, op, event, mode);
+    if (t->axismeld_world_mirror_axis) {
+      const Object *ob = CTX_data_edit_object(C);
+      const BMesh *bm = ob && ob->type == OB_MESH ? BKE_editmesh_bmesh_get(ob) : nullptr;
+      if (!bm || !bm->totvertsel) {
+        BKE_report(op->reports,
+                   RPT_WARNING,
+                   BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
+                       "世界对称需要选中可见的网格元素" :
+                       "Select visible mesh elements for world symmetry");
+        MEM_delete(t);
+        return 0;
+      }
+    }
     retval = initTransform(C, t, op, event, mode);
 
     /* Store data. */
@@ -768,6 +857,9 @@ static wmOperatorStatus transform_invoke(bContext *C, wmOperator *op, const wmEv
 
 static bool transform_poll_property(const bContext *C, wmOperator *op, const PropertyRNA *prop)
 {
+  if (world_drag_recorded(op)) {
+    return false;
+  }
   const char *prop_id = RNA_property_identifier(prop);
 
   /* Orientation/Constraints. */
@@ -840,6 +932,13 @@ static bool transform_poll_property(const bContext *C, wmOperator *op, const Pro
 void properties_register(wmOperatorType *ot, int flags)
 {
   PropertyRNA *prop;
+
+  if (ot->invoke == transform_invoke &&
+      STR_ELEM(ot->idname, OP_TRANSLATION, OP_ROTATION, OP_RESIZE, OP_TRACKBALL))
+  {
+    prop = RNA_def_boolean(ot->srna, world_drag_marker, false, "World Symmetry Drag", "");
+    RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  }
 
   if (flags & P_ORIENT_AXIS) {
     prop = RNA_def_property(ot->srna, "orient_axis", PROP_ENUM, PROP_NONE);

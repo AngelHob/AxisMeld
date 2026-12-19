@@ -67,8 +67,7 @@ COMPANION_ROOTS['tools.move.snap'] = 'tools.move.snap_menu'
 UNAVAILABLE_INDICATORS = {}
 for _tool in _TOOLS:
     _p = 'tools.' + _tool
-    for _suffix in ('symmetry.world',
-                    'select.container',
+    for _suffix in ('select.container',
                     'select.soft.global'):
         UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
     _menu = _p + '_menu'
@@ -128,9 +127,9 @@ def tool_menus(node):
 
     def mirror(p):
         root = p + '.symmetry'
-        children = [action(root, 'options', 'Mirror Options…', symmetry.OPTIONS, 'N'),
-                    _disabled(node, root + '.world', 'World', 'W')]
-        for suffix, title, direction in (('object', 'Object', 'E'), ('topology', 'Topology', 'NE'),
+        children = [action(root, 'options', 'Mirror Options…', symmetry.OPTIONS, 'N')]
+        for suffix, title, direction in (('world', 'World (Transform)', 'W'),
+                                         ('object', 'Object', 'E'), ('topology', 'Topology', 'NE'),
                                          ('x', 'X Axis', 'SW'), ('y', 'Y Axis', 'S'), ('z', 'Z Axis', 'SE')):
             command = symmetry.ROWS[root + '.' + suffix]
             item = action(root, suffix, title, command, direction)

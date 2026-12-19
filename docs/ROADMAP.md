@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R37 · 世界对称变换（开发中）
+
+- [按世界坐标反射变换增量](development/2026-12-19-world-symmetry.md)配合[交互手势与重放边界](development/2026-12-19-world-transform-gate.md)。不引入插件或新项目数据。
+
 ## 2026-12-19 · R36 · 集合关系并排与面板入口（开发中）
 
 - [西北关系区](development/2026-12-19-north-sets.md)接入[活动集合](development/2026-12-19-north-membership.md)与[面板菜单](development/2026-12-19-pane-relationships.md)。补充[颜色轨道归属保护](development/2026-12-19-color-track-ownership.md)。

@@ -93,6 +93,9 @@ enum eAxisMeldDisplayOptions : uint8_t {
   V3D_AXIS_VERTEX_BLEND_MASK = 0x0e,
   V3D_AXIS_VERTEX_LIGHTING_SHIFT = 4,
   V3D_AXIS_VERTEX_LIGHTING_MASK = 0x30,
+  /** Edit-mode transforms only. Zero leaves mesh mirror settings in control. */
+  V3D_AXIS_WORLD_MIRROR_SHIFT = 6,
+  V3D_AXIS_WORLD_MIRROR_MASK = 0xc0,
 };
 
 /** #View3D_Runtime.flag */
@@ -808,6 +811,14 @@ struct View3D_Runtime {
   char axismeld_history_stale = 0;
   uint8_t axismeld_display_options = 0;
   uint8_t axismeld_view_options = 0;
+
+#ifdef __cplusplus
+  uint8_t axismeld_world_mirror_axis() const
+  {
+    return (axismeld_display_options & V3D_AXIS_WORLD_MIRROR_MASK) >>
+           V3D_AXIS_WORLD_MIRROR_SHIFT;
+  }
+#endif
 };
 
 /** 3D ViewPort Struct. */

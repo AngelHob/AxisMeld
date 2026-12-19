@@ -1681,7 +1681,13 @@ static void draw_axismeld_readouts(const bContext *C,
     }
     if (flags & HUD_SYMMETRY) {
       std::string axes;
-      if (active && active->type == OB_MESH) {
+      const uint8_t world_axis = v3d->runtime.axismeld_world_mirror_axis();
+      if (world_axis && active && active->type == OB_MESH && (active->mode & OB_MODE_EDIT) &&
+          CTX_wm_window(C) && screen_maya_layout(CTX_wm_window(C)))
+      {
+        axes = fmt::format("{} {} · {}", IFACE_("World"), "XYZ"[world_axis - 1], IFACE_("Transform"));
+      }
+      else if (active && active->type == OB_MESH) {
         const Mesh *mesh = id_cast<const Mesh *>(active->data);
         if (mesh->symmetry & ME_SYMMETRY_X) {
           axes += "X";
