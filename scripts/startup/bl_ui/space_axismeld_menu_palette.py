@@ -7,7 +7,7 @@ from itertools import count
 
 import blf
 import bpy
-from bpy.props import IntProperty, StringProperty
+from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Operator, Panel
 
 from axismeld import menubar_runtime as runtime
@@ -247,6 +247,24 @@ def _open_original(bar, context, node):
     return {'FINISHED'}
 
 
+def _add_to_shelf(op, context, palette, node):
+    from . import space_axismeld_shelf as shelf
+
+    key = '#' + node.get('id', '')
+    original = shelf._COMMANDS.get(key)
+    kind = node.get('kind')
+    field = 'command' if kind == 'command' else 'action_key'
+    if (kind not in {'command', 'action'} or not original or key not in shelf._ALLOWED or
+            kind != original.get('kind') or not node.get(field) or node[field] != original.get(field) or
+            not runtime.available(context, kind, node[field], palette.source)[0] or shelf._problem or
+            not bpy.ops.axismeld.shelf_drop.poll()):
+        op.report({'WARNING'}, iface('This menu item cannot be added to the shelf.'))
+        return {'CANCELLED'}
+    tab = shelf.active(context)
+    return bpy.ops.axismeld.shelf_drop('EXEC_DEFAULT', False, key=key, destination=tab,
+                                       route='add', drag_token=shelf._drag_token(tab))
+
+
 class AXISMELD_OT_palette_action(Operator):
     bl_idname = 'axismeld.palette_action'
     bl_label = 'Menu Action'
@@ -258,6 +276,7 @@ class AXISMELD_OT_palette_action(Operator):
     revision: IntProperty(options={'SKIP_SAVE', 'HIDDEN'})
     subject: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
     hint: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
+    add_to_shelf: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
     @classmethod
     def description(cls, context, properties):
@@ -283,6 +302,11 @@ class AXISMELD_OT_palette_action(Operator):
                 node = nodes[self.index]
                 if self.stamp != _stamp(node, view.mode):
                     return {'CANCELLED'}
+                if self.add_to_shelf:
+                    if self.side != 'BODY' or _in_view(bar, view, node):
+                        self.report({'INFO'}, iface('Only the main command can be added to the shelf.'))
+                        return {'CANCELLED'}
+                    return _add_to_shelf(self, view, palette, node)
                 if _in_view(bar, view, node):
                     if self.side != 'HOST':
                         return {'CANCELLED'}

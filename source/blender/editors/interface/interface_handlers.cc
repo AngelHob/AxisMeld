@@ -11557,6 +11557,25 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     return false;
   }
   wmWindow *win = CTX_wm_window(C);
+  if (add && win && win->parent && but->optype && but->opptr && but->opptr->data &&
+      STREQ(but->optype->idname, "AXISMELD_OT_palette_action"))
+  {
+    /* The menu has its own window. Copy the exact posted row into the existing
+     * deferred callback, and never allow this chord to execute the body. */
+    if (!axismeld_shelf_visible(win->parent) ||
+        !RNA_struct_find_property(but->opptr, "add_to_shelf"))
+    {
+      BKE_report(CTX_wm_reports(C), RPT_WARNING, "Show the main shelf before adding an item.");
+      return true;
+    }
+    AfterFunc *after = afterfunc_new();
+    after->optype = but->optype;
+    after->opcontext = wm::OpCallContext::ExecDefault;
+    after->opptr = MEM_new<PointerRNA>(__func__, *but->opptr);
+    after->opptr->data = IDP_CopyProperty(static_cast<IDProperty *>(but->opptr->data));
+    RNA_boolean_set(after->opptr, "add_to_shelf", true);
+    return true;
+  }
   /* On a toolkit command, an explicit shelf gesture must never fall through to
    * the modeling operation, even in a floating panel without a shelf. */
   const auto capture = button_context_string_get(but, "axismeld_toolkit_capture");
