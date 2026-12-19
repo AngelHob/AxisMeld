@@ -687,6 +687,18 @@ struct Parser {
     {
       return false;
     }
+    /* Bind the complete list path, not just the immediate parent of a captured command. */
+    if (out.id == "context.component_menu.time_editor" ||
+        out.id == "context.component_menu.time_editor.select_clip" ||
+        out.id == "context.component_menu.time_editor.select_clip.include_parent" ||
+        out.id == "context.component_menu.time_editor.select_clip.exclude_parent")
+    {
+      if (kind != "menu" || out.presentation != "list" || parent_presentation != "list" ||
+          out.id.substr(0, out.id.rfind('.')) != parent_id)
+      {
+        return false;
+      }
+    }
     const bool mask = mask_id(out.id) || mask_id(parent_id) ||
                       out.command.starts_with("selection.mask_");
     if (mask && !mask_slot_matches(out, parent_id, kind, children->elements().size())) {

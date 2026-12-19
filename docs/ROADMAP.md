@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R50 · 物体右键选择 NLA 片段（开发中）（开发中）
+
+- [选择 NLA 片段](development/2026-12-19-context-clips.md) 通过固定行进入，保留原可编辑网格目标检查。按动作身份与物体集合匹配，父片段为 META 容器。
+
 ## 2026-12-19 · R49 · 显示与隐藏控制物体（开发中）
 
 - [按角色显示控制物体](development/2026-12-19-display-target-roles.md) 复用[当前视层可见性与确认名单](development/2026-12-19-visibility-targets.md)。蒙皮以骨架修改器引用为准，不检查每根骨骼的实际权重。

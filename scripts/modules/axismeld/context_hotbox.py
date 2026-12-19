@@ -76,6 +76,12 @@ COMPONENT_MENU_COMMANDS = {COMPONENT_MENU + '.' + suffix: command for suffix, co
     ('actions.template', 'display.template'), ('actions.untemplate', 'display.untemplate'),
     ('actions.unparent', 'edit.unparent'),
 )}
+COMPONENT_MENU_COMMANDS.update({
+    f'{COMPONENT_MENU}.time_editor.select_clip.{scope}.{match}':
+        f'context.object.time_editor.select_clip.{scope}.{match}'
+    for scope in ('include_parent', 'exclude_parent')
+    for match in ('exact', 'all', 'any', 'none')
+})
 TARGET_SELECTION = frozenset({'context.select_target', 'selection.hierarchy'})
 TARGET_COMMANDS = frozenset(command for command in COMPONENT_MENU_COMMANDS.values()
                             if command.startswith('context.') and command not in TARGET_SELECTION)
@@ -84,8 +90,9 @@ UNAVAILABLE_INDICATORS = {}
 
 def target_provider(command):
     # The menu catalog is also built outside Blender. Import the operators only on demand.
-    from . import context_attributes, context_colors, context_history, context_materials, context_metadata, context_object_actions
-    return next((module for module in (context_attributes, context_colors, context_history,
+    from . import (context_attributes, context_clips, context_colors, context_history, context_materials,
+                   context_metadata, context_object_actions)
+    return next((module for module in (context_attributes, context_clips, context_colors, context_history,
                                        context_materials, context_metadata, context_object_actions)
                  if command in module.COMMANDS), None)
 
@@ -133,11 +140,11 @@ def component_companion(node):
         ))
 
     # dagMenuProc.mel:2153-2177. English labels checked in resources/MayaStrings.
-    clips = menu('time_editor.select_clip', 'Select Clip', tuple(
+    clips = menu('time_editor.select_clip', 'Select NLA Strips by Action Source', tuple(
         menu('time_editor.select_clip.'+parent, label, tuple(
             row('time_editor.select_clip.'+parent+'.'+match, 'Match '+word)
             for match, word in (('exact', 'Exact'), ('all', 'All'), ('any', 'Any'), ('none', 'None'))))
-        for parent, label in (('exclude_parent', 'Exclude Parent'), ('include_parent', 'Include Parent'))))
+        for parent, label in (('exclude_parent', 'Exclude Parent Strips'), ('include_parent', 'Include Parent Strips'))))
     return node(
         COMPONENT_MENU, 'menu', 'Object Context', presentation='list', children=(
             row('object', 'Object...'), sep('object'),

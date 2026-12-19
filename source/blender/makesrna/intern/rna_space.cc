@@ -1276,6 +1276,11 @@ static bool rna_SpaceView3D_axismeld_has_current_asset(View3D *view, bContext *C
   return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_current_asset_label(C) != nullptr;
 }
 
+static bool rna_SpaceView3D_axismeld_camera_hidden(View3D *view, bContext *C, Object *object)
+{
+  return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_camera_hidden(C, object);
+}
+
 static bool rna_SpaceView3D_axismeld_can_edit_origin(View3D *view, bContext *C)
 {
   return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_pivot_target(C) != 0;
@@ -6574,6 +6579,14 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   prop = RNA_def_pointer(func, "collection", "Collection", "", "Local collection asset or None to clear");
   RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
   prop = RNA_def_boolean(func, "success", false, "", "The current asset was set or cleared");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(srna, "axismeld_camera_hidden", "rna_SpaceView3D_axismeld_camera_hidden");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Check this viewport's camera visibility filter only");
+  prop = RNA_def_pointer(func, "object", "Object", "", "Object to check in this viewport");
+  RNA_def_parameter_flags(prop, PROP_NEVER_NULL, PARM_REQUIRED);
+  prop = RNA_def_boolean(func, "hidden", false, "", "Filtered by the current camera");
   RNA_def_function_return(func, prop);
 
   func = RNA_def_function(srna, "axismeld_can_edit_origin", "rna_SpaceView3D_axismeld_can_edit_origin");
