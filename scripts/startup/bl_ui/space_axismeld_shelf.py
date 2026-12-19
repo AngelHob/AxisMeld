@@ -6,7 +6,7 @@ from pathlib import Path
 import bpy
 from bpy.types import Menu, Operator
 from bpy.props import IntProperty, StringProperty
-from axismeld import shelf_config, menubar_runtime
+from axismeld import shelf_config, menubar_runtime, popup_choices
 from . import space_axismeld_menubar as bar
 from .space_axismeld_layout import _PRIMITIVES, _TOOLS, _TARGETS, _SHELVES, _t, _button, is_maya
 
@@ -398,6 +398,41 @@ class AXISMELD_OT_shelf_file(_Shelf, Operator):
         return {'FINISHED'}
 
 
+_binding_cache = {}
+
+
+def _bindable(key):
+    if not key or key == '|' or key not in _ALLOWED:
+        return False
+    if not key.startswith('#'):
+        return True
+    command = _COMMANDS[key].get('command')
+    return bool(command and _search_command(key, command))
+
+
+def _bindings(context):
+    # Non-suggestion search callbacks also run on redraw. Cache only static labels and keys.
+    view = context.preferences.view
+    language = view.language if view.use_translate_interface else ''
+    if language not in _binding_cache:
+        labels = {}
+        for key in sorted(_ALLOWED):
+            if _bindable(key):
+                labels[f'{_label(key, context)} · {key}'] = key
+        if len(_binding_cache) >= 4:
+            _binding_cache.clear()
+        _binding_cache[language] = labels
+    return _binding_cache[language]
+
+
+def _keep(context):
+    return _t(context, 'Keep current command', '保留当前命令')
+
+
+def _binding_search(_self, context, _text):
+    return (_keep(context), *_bindings(context)) if context else ()
+
+
 def _popup_choices(self, context):
     zh = context is not None and _t(context, 'en', 'zh') == 'zh'
     available = _ALLOWED.popup_choices(self.expected)
@@ -414,6 +449,7 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
     revision: StringProperty(options=_hidden)
     index: IntProperty(default=-1, options=_hidden)
     expected: StringProperty(options=_hidden)
+    primary: StringProperty(search=_binding_search, search_options=set(), options={'SKIP_SAVE'})
     caption: StringProperty(options={'SKIP_SAVE'})
     hint: StringProperty(options={'SKIP_SAVE'})
     badge: StringProperty(options={'SKIP_SAVE'})
@@ -442,6 +478,7 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
         if item is None:
             return {'CANCELLED'}
         style = item if isinstance(item, dict) else {}
+        self.primary = _keep(context)
         self.caption = style.get('label', '')
         self.hint = style.get('tip', '')
         self.icon = style.get('icon') or 'DEFAULT'
@@ -458,6 +495,7 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
         layout = self.layout
         layout.label(text=_t(context, 'Action', '原操作') + ' · ' + _label(self.expected, context),
                      translate=False)
+        layout.prop(self, 'primary', text=_t(context, 'Main Command', '主命令'), translate=False)
         col = layout.column()
         col.enabled = not self.reset
         col.prop(self, 'caption', text=_t(context, 'Display Name', '显示名'), translate=False)
@@ -481,13 +519,24 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
         if item is None:
             return {'CANCELLED'}
         try:
-            replacement = self.expected if self.reset else shelf_config.appearance(
-                self.expected, self.caption.strip(), self.hint.strip(),
+            key = self.expected
+            if self.properties.is_property_set('primary') and self.primary != _keep(context):
+                key = _bindings(context).get(self.primary)
+                if not _bindable(key):
+                    self.report({'WARNING'}, _t(context, 'Choose a registered shelf command.',
+                                                '请选择已登记的工具架命令。'))
+                    return {'CANCELLED'}
+            replacement = key if self.reset else shelf_config.appearance(
+                key, self.caption.strip(), self.hint.strip(),
                 '' if self.icon == 'DEFAULT' else self.icon, self.badge.strip())
             popup = shelf_config.popup(item)
             if any(self.properties.is_property_set(f'popup_{i}') for i in range(shelf_config.MAX_POPUP)):
                 names = (getattr(self, f'popup_{i}') for i in range(shelf_config.MAX_POPUP))
                 popup = [k for k in names if k != 'NONE']
+            if key != self.expected and not set(popup).issubset(_ALLOWED.popup_choices(key)):
+                self.report({'WARNING'}, _t(context, 'Change the conflicting right-click command first.',
+                                            '请先修改与新主命令冲突的右键附加命令。'))
+                return {'CANCELLED'}
             replacement = shelf_config.with_popup(replacement, popup, _ALLOWED)
         except ValueError:
             self.report({'WARNING'}, _t(context, 'Check the button style and remove duplicate commands.',
@@ -686,7 +735,9 @@ def _restore_option(layout, context, tab):
         op.action, op.tab, op.revision = 'undo_transfer', tab, _revision_token()
     if not _problem and tab in _edited:
         index, item, _ = _edited[tab]
-        if shelf_config.popup(item) != shelf_config.popup(pages()[tab][index]):
+        current = pages()[tab][index]
+        if (shelf_config.action(item) != shelf_config.action(current) or
+                shelf_config.popup(item) != shelf_config.popup(current)):
             label = _t(context, 'Undo Button Edit', '撤回按钮修改')
         else:
             label = _t(context, 'Undo Button Appearance', '撤回按钮外观修改')
@@ -1084,6 +1135,53 @@ class AXISMELD_MT_shelf_pages(Menu):
             op.tab = name
 
 
+# invoke_search_popup copies RNA properties. Keep the enum strings alive per window.
+_jump_requests = {}
+
+
+class AXISMELD_OT_shelf_jump(_Shelf, Operator):
+    bl_idname = 'axismeld.shelf_jump'
+    bl_label = 'Jump to Shelf'
+    bl_property = 'choice'
+
+    choice_request: StringProperty(options=_hidden)
+    choice: bpy.props.EnumProperty(items=popup_choices.items('choice'), options={'SKIP_SAVE'},
+                                   translation_context='AXISMELD_SHELF_NAME')
+
+    def invoke(self, context, event):
+        names = tuple(pages())
+        choices = []
+        for i, name in enumerate(names):
+            aliases = dict.fromkeys((_title(context, name), name, _NAMES.get(name, name)))
+            label = f'{i + 1:02d}  ' + ' · '.join(aliases)
+            choices.append((str(i), label, '', 'CHECKMARK' if name == active(context) else 'NONE', i))
+        popup_choices.bind(self, choice=choices)
+        window = context.window.as_pointer()
+        _jump_requests.pop(window, None)
+        if len(_jump_requests) >= 8:
+            del _jump_requests[next(iter(_jump_requests))]
+        _jump_requests[window] = (self.choice_request, _drag_token(active(context)), names,
+                                  self._popup_choices)
+        context.window_manager.invoke_search_popup(self)
+        return {'INTERFACE'}
+
+    def execute(self, context):
+        window = context.window.as_pointer()
+        request = _jump_requests.get(window)
+        if not request or request[0] != self.choice_request:
+            return {'CANCELLED'}
+        del _jump_requests[window]
+        names = tuple(pages())
+        if (request[1] != _drag_token(active(context)) or request[2] != names or
+                not self.properties.is_property_set('choice')):
+            return {'CANCELLED'}
+        choice = self.choice
+        tab = next((name for i, name in enumerate(names) if str(i) == choice), None)
+        if not tab or tab == active(context):
+            return {'CANCELLED'}
+        return bpy.ops.axismeld.shelf_tab('EXEC_DEFAULT', False, tab=tab)
+
+
 class AXISMELD_MT_shelf_navigation(Menu):
     bl_label = 'Navigate Shelves'
 
@@ -1094,7 +1192,9 @@ class AXISMELD_MT_shelf_navigation(Menu):
             op = self.layout.operator('axismeld.shelf_tab', text=_t(context, en, zh), translate=False)
             op.tab = names[(index + delta) % len(names)]
         self.layout.separator()
-        self.layout.menu('AXISMELD_MT_shelf_pages', text=_t(context, 'Jump to Shelf…', '跳转到工具架…'))
+        self.layout.operator_context = 'INVOKE_DEFAULT'
+        self.layout.operator('axismeld.shelf_jump', text=_t(context, 'Jump to Shelf…', '跳转到工具架…'),
+                             icon='VIEWZOOM', translate=False)
 
 
 # Keep every registered shortcut reachable even when it is absent from the
@@ -1308,7 +1408,7 @@ def draw_items(layout, context, source):
 
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,
            AXISMELD_OT_shelf_appearance, AXISMELD_OT_shelf_popup_command,
-           AXISMELD_OT_shelf_position, AXISMELD_OT_shelf_targets,
+           AXISMELD_OT_shelf_position, AXISMELD_OT_shelf_targets, AXISMELD_OT_shelf_jump,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
            AXISMELD_MT_shelf_navigation, AXISMELD_OT_shelf_view, AXISMELD_MT_shelf_view, AXISMELD_MT_shelf)
