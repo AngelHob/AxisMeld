@@ -162,11 +162,31 @@ class ModelingRegistryTest(unittest.TestCase):
         self.assertEqual(result[2], base[2])
         for name, _args, content in result[:2]:
             self.assertIn(base[0][2]['items'][0], content['items'])
-            for operator, _event, data in content['items']:
+            tools = {'tool.select': 'Q', 'transform.move': 'W', 'transform.rotate': 'E',
+                     'transform.scale': 'R', 'tool.recent': 'Y', 'context.tool_hotbox': 'RIGHTMOUSE'}
+            seen = {}
+            for operator, event, data in content['items']:
                 if operator == 'axismeld.command':
                     command = dict(data['properties'])['command']
-                    self.assertIn(command, SPECS)
-                    self.assertIn(name, keymap_targets(command))
+                    if command in tools:
+                        self.assertNotIn(command, seen)
+                        seen[command] = event['type']
+                    else:
+                        self.assertIn(command, SPECS)
+                        self.assertIn(name, keymap_targets(command))
+            self.assertEqual(seen, tools)
+            self.assertLess(next(i for i, (_, event, _) in enumerate(content['items']) if event['type'] == 'Q'),
+                            content['items'].index(base[0][2]['items'][0]))
+
+    def test_unbound_bone_commands_are_optional_in_existing_profiles(self):
+        from axismeld.profiles import resolve_profiles
+        for command in ('selection.visible_bones', 'display.bone_names'):
+            profile = resolve_profiles()
+            self.assertFalse(profile.diagnostics)
+            self.assertNotIn(command, profile.bindings)
+            assigned = resolve_profiles([('user', {'schema_version': 1, 'bindings': {command: {'type': 'F19'}}})])
+            self.assertFalse(assigned.diagnostics)
+            self.assertEqual(assigned.bindings[command]['type'], 'F19')
 
     def test_default_aliases_follow_remap_disable_and_global_conflict_checks(self):
         from axismeld.keymap import binding_events, validate_global_bindings

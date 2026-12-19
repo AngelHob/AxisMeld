@@ -108,7 +108,8 @@ def _apply(bindings, document, implicit, follow_frame):
 def resolve_profiles(layers=(), *, validate=None):
     defaults = baseline_bindings()
     result = ResolvedProfile(defaults, {key: 'maya2026-default' for key in defaults}, [])
-    implicit = {key: defaults[key] for key in _PANEL_DEFAULTS}
+    # Optional bone actions can be assigned by a user but ship without a shortcut.
+    implicit = {key: defaults[key] for key in _PANEL_DEFAULTS.intersection(defaults)}
     for name, document in layers:
         try:
             candidate = _apply(result.bindings, document, implicit,

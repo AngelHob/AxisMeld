@@ -21,6 +21,7 @@
 #include "BLI_listbase.hh"
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
+#include "BLI_string.hh"
 
 #include "DNA_armature_types.h"
 #include "DNA_curve_types.h"

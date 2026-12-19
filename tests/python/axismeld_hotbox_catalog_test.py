@@ -137,14 +137,15 @@ class HotboxCatalogTest(unittest.TestCase):
                                         tool + '_tool')['command'], 'transform.' + tool)
         self.assertEqual([node['command'] for node in node_by_id(catalog, 'pane.view')['children']
                           if node['kind'] == 'command'], [
-            'view.select_camera', 'view.create_camera_from_view', 'view.cycle_through_cameras',
+            'view.select_camera', 'view.lock_camera', 'view.create_camera_from_view', 'view.cycle_through_cameras',
             'view.undo_view_change', 'view.redo_view_change', 'view.default_view',
             'view.look_at_selection', 'view.center_selected', 'view.frame_all', 'view.focus_selected',
             'view.frame_children', 'view.align_camera_to_polygon', 'view.camera_attribute_editor'])
         self.assertEqual([node['command'] for node in node_by_id(catalog, 'pane.shading')['children']
                           if node['kind'] == 'command'], [
-            'view.wireframe', 'view.shaded', 'view.use_default_material', 'display.wire_overlay',
-            'display.xray', 'view.x_ray_joints', 'display.backface_culling', 'view.hardware_texturing',
+            'view.wireframe', 'view.shaded', 'view.flat_shade_all', 'view.use_default_material', 'display.wire_overlay',
+            'display.xray', 'view.x_ray_joints', 'view.x_ray_active_components', 'view.cycle_rig_display',
+            'display.backface_culling', 'view.smooth_wireframe', 'view.hardware_texturing',
             'view.depth_of_field', 'view.apply_shading'])
         uv = node_by_id(catalog, 'modeling.uv')
         self.assertEqual(uv['kind'], 'menu')

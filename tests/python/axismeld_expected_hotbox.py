@@ -23,6 +23,7 @@ FILE_OPTIONS = {
         ('new_scene', 'new_scene'), ('open_scene', 'open'), ('save_scene', 'save'),
         ('save_scene_as', 'save_as'), ('archive_scene', 'archive_scene'),
         ('optimize_scene_size', 'cleanup'), ('create_reference', 'create_reference'),
+        ('import', 'import'), ('export_all', 'export'), ('export_selection', 'export_selection'),
     )
 }
 FILE.update(FILE_OPTIONS)
@@ -49,6 +50,9 @@ SHARED_LABELS = {
     'window.component_editor': 'Component Editor · Active Vertex Weights',
     'window.display_layers': 'Display Layer Editor (Collections)',
     'window.file_paths': 'File Path Editor (Read Only)',
+    'window.home': 'Home (Splash Screen)',
+    'window.drivers': 'Driver Expression Editor',
+    'window.render_layers': 'Render Setup (View Layer)',
 }
 MENUBAR_LABELS = {
     **SHARED_LABELS,
@@ -66,9 +70,17 @@ HOTBOX_LABELS = {
     'display.viewport_empty': 'Empties (Including Images)',
     'display.viewport_annotation': 'Viewport Annotations',
     'view.renderer_menu': 'Scene Renderer...',
+    'view.flat_shade_all': 'Flat Shade All (Mesh Triangles)',
+    'view.cycle_rig_display': 'Cycle Bone Display',
+    'view.smooth_wireframe': 'Smooth Wireframe (Preferences)...',
 }
 
 WINDOWS = {
+    'maya.common.windows.home': 'window.home',
+    'maya.common.windows.animation_editors.expression_editor': 'window.drivers',
+    'maya.common.windows.rendering_editors.render_setup': 'window.render_layers',
+    'maya.common.windows.rendering_editors.light_editor': 'window.light_editor',
+    'maya.common.windows.minimize_application': 'window.minimize_application',
     'maya.common.windows.general_editors.viewport': 'editor.viewport',
     'maya.common.windows.general_editors.attribute_spread_sheet': 'window.attribute_spreadsheet',
     'maya.common.windows.general_editors.component_editor': 'window.component_editor',

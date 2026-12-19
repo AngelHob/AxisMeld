@@ -1675,7 +1675,7 @@ static bool axismeld_attribute_cell(const Button *but)
   if (!but->rnapoin.type || !but->rnaprop || RNA_property_type(but->rnaprop) != PROP_FLOAT) {
     return false;
   }
-  if (RNA_struct_is_a(but->rnapoin.type, &RNA_Light)) {
+  if (RNA_struct_is_a(but->rnapoin.type, RNA_Light)) {
     const auto marker = button_context_string_get(but, "axismeld_light_cell");
     return marker && *marker == "1" &&
            ELEM(StringRef(RNA_property_identifier(but->rnaprop)), "color", "energy");

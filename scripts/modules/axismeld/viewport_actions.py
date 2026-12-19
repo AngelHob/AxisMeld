@@ -504,10 +504,14 @@ def frame_available(context, *, all_panes=False):
         view.lock_camera and any(r.view_perspective == 'CAMERA' for r in panes))
 
 
+def _viewport_context(context):
+    return (getattr(getattr(context, 'space_data', None), 'type', None) == 'VIEW_3D' and
+            getattr(getattr(context, 'area', None), 'type', None) == 'VIEW_3D' and
+            getattr(getattr(context, 'region', None), 'type', None) == 'WINDOW')
+
+
 def _call(context, command, *, execute):
-    if ((command not in COMMANDS and command not in LISTS) or getattr(getattr(context, 'space_data', None), 'type', None) != 'VIEW_3D' or
-            getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
-            getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
+    if (command not in COMMANDS and command not in LISTS) or not _viewport_context(context):
         return {'CANCELLED'} if execute else False
     if command == IGNORE_PAN_ZOOM:
         from . import panel_views
@@ -761,7 +765,12 @@ def background_target(context, *, attributes=False):
     return camera
 
 
+_VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, LOCK_CAMERA, XRAY_COMPONENTS, PANEL_STEREO, *NEW_CAMERAS})
+
+
 def available(context, command):
+    if command in _VIEW_OPERATORS and not _viewport_context(context):
+        return False, 'Requires a 3D viewport'
     if command == CYCLE_RIG:
         from . import cycle_rig
         return cycle_rig.available(context)
@@ -871,6 +880,8 @@ def available(context, command):
 
 
 def run(context, command):
+    if command in _VIEW_OPERATORS and not _viewport_context(context):
+        return {'CANCELLED'}
     if command == CYCLE_RIG:
         from . import cycle_rig
         return cycle_rig.run(context)

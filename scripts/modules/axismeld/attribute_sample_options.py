@@ -64,13 +64,16 @@ class AXISMELD_OT_attribute_sample_options(bpy.types.Operator):
         if not self._token or not self._stamp:
             return {'CANCELLED'}
         settings = self._stamp[5]
-        self.limit, self.size = settings.limit, settings.size
-        self.mode = samples.color_mode(context.active_object, settings)
+        mode = samples.color_mode(context.active_object, settings)
+        defaults = dict(limit=settings.limit, size=settings.size, mode=mode)
         self._boolean = self._stamp[2][5] == 'BOOLEAN'
-        if self.mode == 'MANUAL':
-            self.low, self.high = settings.bounds
+        if mode == 'MANUAL':
+            defaults.update(low=settings.bounds[0], high=settings.bounds[1])
         elif self._stamp[6][-2] < self._stamp[6][-1]:
-            self.low, self.high = self._stamp[6][-2:]
+            defaults.update(low=self._stamp[6][-2], high=self._stamp[6][-1])
+        for key, value in defaults.items():
+            if not self.properties.is_property_set(key):
+                setattr(self, key, value)
         return context.window_manager.invoke_props_dialog(
             self, width=390, title=text(context, 'Attribute Sample Options', '属性抽样选项'),
             confirm_text=text(context, 'Apply', '应用'), translate=False)

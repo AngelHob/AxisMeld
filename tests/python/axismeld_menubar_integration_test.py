@@ -102,6 +102,14 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertEqual([c['id'] for c in index['maya.common.modify.convert']['children']].count(
             'm3.mesh.subdivision_modifier'), 1)
         self.assertIn('maya.modeling.mesh.smooth', [c['id'] for c in index['modeling.mesh']['children']])
+        self._reverse_rows(delta, index, rows)
+        self.assertEqual(digest(tree), delta['prior_tree'])
+        previous = enabled()
+        self.assertEqual(len(live) - len(previous), 178)
+        self.assertFalse({n['command'] for n in previous} - current)
+        return command_ids - additions
+
+    def _reverse_rows(self, delta, index, rows):
         moves = list(delta['moves'])
         detach = set(delta['new_rows']) | {key for _, _, key in moves}
         self.assertTrue(detach <= index.keys())
@@ -121,10 +129,47 @@ class MenubarIsolationTests(unittest.TestCase):
                         del index[key][field]
                     else:
                         index[key][field] = value
+
+    def _restore_viewport_catalog(self, tree, command_ids, added_commands):
+        """Keep the earlier complete-tree fingerprints, including every active R2 command."""
+        from axismeld.commands import COMMANDS
+
+        delta = json.loads(Path(__file__).with_name('axismeld_hotbox_viewport_modeling.json').read_text('utf-8'))
+        self.assertEqual(delta['versions'], ['258762e603c', 'bceee2a2062'])
+        additions = set(delta['new_commands'])
+        self.assertTrue(additions <= command_ids)
+        added_commands.update(additions)
+        self.assertEqual({k: (COMMANDS[k].key, COMMANDS[k].ctrl, COMMANDS[k].alt, COMMANDS[k].shift)
+                          for k in additions | {'transform.show_manipulator'} if COMMANDS[k].key}, {
+            'view.cycle_rig_display': ('A', False, True, False),
+            'display.isolate_selected': ('I', False, False, True),
+            'view.cycle_background': ('B', False, True, False),
+            'tool.recent': ('Y', False, False, False),
+            'transform.show_manipulator': ('T', False, False, False),
+            'transform.toggle_pivot': ('INSERT', False, False, False),
+            'view.manipulator_larger': ('EQUAL', False, False, False),
+            'view.manipulator_smaller': ('MINUS', False, False, False),
+        })
+
+        def digest(value):
+            return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+        def enabled(rows):
+            return [n['command'] for n in rows if n['enabled'] and n['kind'] == 'command']
+
+        rows = list(walk(tree))
+        index = {n['id']: n for n in rows}
+        self.assertEqual(len(index), len(rows))
+        for key, expected in delta['roots']:
+            self.assertEqual(digest(index[key]), expected, key)
+        before = enabled(rows)
+        self.assertFalse(delta['moves'])
+        self.assertTrue(all(item['kind'] == 'disabled' for _, _, item in delta['previous_rows']))
+        self._reverse_rows(delta, index, rows)
         self.assertEqual(digest(tree), delta['prior_tree'])
-        previous = enabled()
-        self.assertEqual(len(live) - len(previous), 178)
-        self.assertFalse({n['command'] for n in previous} - current)
+        previous = enabled(walk(tree))
+        self.assertEqual(len(before) - len(previous), 95)
+        self.assertFalse(set(previous) - set(before))
         return command_ids - additions
 
     def _restore_december_catalog(self, tree, command_ids, added_commands):
@@ -134,6 +179,7 @@ class MenubarIsolationTests(unittest.TestCase):
         def digest(data):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
+        command_ids = self._restore_viewport_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_interaction_catalog(tree, command_ids, added_commands)
         delta = json.loads(Path(__file__).with_name('axismeld_hotbox_delta.json').read_text(encoding='utf-8'))
         self.assertEqual(delta['versions'], ['69586316307', 'e60f822b8b4'])
@@ -151,6 +197,7 @@ class MenubarIsolationTests(unittest.TestCase):
             'selection.vertex_face_pick': ('F9', False, False, True),
             'selection.soft': ('B', False, False, False),
             'transform.edit_pivot': ('D', False, False, False),
+            'transform.show_manipulator': ('T', False, False, False),
         })
         rows = list(walk(tree))
         index = {row['id']: row for row in rows}
@@ -484,18 +531,19 @@ class MenubarIsolationTests(unittest.TestCase):
                     'view.undo_view_change', 'view.redo_view_change', 'view.apply_shading', 'view.default_view',
                     'view.ignore_2d_pan_zoom', 'view.film_gate', 'view.camera_pan_zoom',
                     'view.camera_pan_zoom_values', 'view.clip_range', 'view.find_orthographic_camera',
-                    'view.find_perspective_camera'}
+                    'view.find_perspective_camera', 'view.lock_camera', 'view.x_ray_active_components',
+                    'view.flat_shade_all', 'view.smooth_wireframe', 'view.cycle_rig_display'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
         # Count the declaration, not the later row and parent checks.
         source = source[:source.index('};', source.index('std::unordered_set<std::string> commands ='))]
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
                                   space_data=SimpleNamespace(type='VIEW_3D'))
-        defaults = {'view.scene_lights': 'SEVEN', 'view.persportho': 'P',
+        defaults = {'view.scene_lights': 'SEVEN', 'view.persportho': 'P', 'view.cycle_rig_display': 'A',
                     'view.create_camera_from_view': 'C', 'view.use_default_material': 'FIVE',
                     'view.undo_view_change': 'LEFT_BRACKET', 'view.redo_view_change': 'RIGHT_BRACKET'}
         for key in commands:
             self.assertEqual(COMMANDS[key].key, defaults.get(key))
-            self.assertEqual(COMMANDS[key].alt, key == 'view.persportho')
+            self.assertEqual(COMMANDS[key].alt, key in {'view.persportho', 'view.cycle_rig_display'})
             chord = key in {'view.create_camera_from_view', 'view.use_default_material'}
             self.assertEqual((COMMANDS[key].ctrl, COMMANDS[key].shift), (chord, chord))
             self.assertEqual(source.count('"' + key + '"'), 1)

@@ -176,7 +176,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 1089, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 1157, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
@@ -384,7 +384,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         for expected in self.reference:
             compare_options(self.by_id[expected['id']], expected)
         # Independently counted from the captured Maya 2026 reference, not the binder.
-        self.assertEqual(enabled, 226)
+        self.assertEqual(enabled, 276)
         self.assertEqual(found, 369, 'Review a deliberate reference Options inventory change')
 
 
