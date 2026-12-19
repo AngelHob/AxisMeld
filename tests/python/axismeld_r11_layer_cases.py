@@ -66,7 +66,17 @@ def _layer(api):
             assert set(obj.users_collection) == original and not new.objects
             assert state.row == first_id and win.view_layer.active_layer_collection == active_layer
             assert ctx.active_object == obj and set(ctx.selected_objects) == {obj}
+        # The same row's explicit Make Current action must leave the radio choice elsewhere.
+        yield from api['tap']('RIGHTMOUSE', point)
+        yield from api['tap']('M', point)
+        yield from wait(4)
+        api['grab']('row-current')
+        with api['view']():
+            assert win.view_layer.active_layer_collection.collection == new
+            assert state.row == first_id and ctx.active_object == obj
+            assert set(ctx.selected_objects) == {obj} and set(obj.users_collection) == original
     finally:
+        win.view_layer.active_layer_collection = active_layer
         edit.draw_edit_actions = draw
         bpy.data.collections.remove(new, do_unlink=True)
         bar.reset()

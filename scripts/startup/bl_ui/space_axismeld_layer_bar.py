@@ -205,9 +205,10 @@ def collection_controls(context, draw_members):
         _button(row, source, 'FOCUS', token, text='', emboss=False,
                 icon='RADIOBUT_ON' if state.row == token else 'RADIOBUT_OFF')
         mark = draw_members(row, child, icon)
-        if mark == 'NONE' and child == context.view_layer.active_layer_collection:
-            return 'CHECKMARK'
-        return mark
+        if mark != 'NONE':
+            return mark
+        # Keep layer names aligned when the active destination changes.
+        return 'CHECKMARK' if child == context.view_layer.active_layer_collection else 'BLANK1'
 
     return members, state.ordered
 

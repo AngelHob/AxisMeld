@@ -1,5 +1,10 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R17 · 当前集合、命令行草稿与关键帧粘贴
+
+- [当前集合](development/2026-12-19-layer-current.md)、[命令行](development/2026-12-19-status-draft.md)、[软选择反馈](development/2026-12-19-soft-feedback-hints.md)及[曲线粘贴](development/2026-12-19-paste-keys.md)已接入。
+- 下一步检查短视窗的反馈和层列表、径向菜单路径、混合面选择的建模命令，保留现有 Blender 数据语义。
+
 ## 2026-12-19 · R16 · 侧栏旁的子环定位与通道筛选
 
 - [临边子环](development/2026-12-19-radial-window-edge.md)、[隐藏高亮行](development/2026-12-19-channel-hide-rows.md)、[球形投射控制物体](development/2026-12-19-sphere-cast-targets.md)已接入。
