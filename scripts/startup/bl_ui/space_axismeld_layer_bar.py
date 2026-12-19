@@ -61,6 +61,17 @@ class _Display:
         self.revision = str(next(_revisions))
         return True
 
+    def select_empty(self, context):
+        rows = dict(_listed(context, self, empty_only=True))
+        if not rows:
+            return 0
+        self.row = next(iter(rows))
+        if len(rows) > 1:
+            self.selected = frozenset(rows)
+            self.same_parent = len(set(rows.values())) == 1
+            self.revision = str(next(_revisions))
+        return len(rows)
+
     def ordered(self, parent, entries):
         if self.alphabetical:
             return sorted(entries, key=lambda item: item[1].name.casefold())
@@ -114,7 +125,7 @@ def _row(context, token):
     return None, None
 
 
-def _listed(context, state):
+def _listed(context, state, *, empty_only=False):
     # Match VIEW3D_PT_collections._draw_collection, including its native child-group order.
     pending = [context.view_layer.layer_collection]
     while pending:
@@ -123,6 +134,9 @@ def _listed(context, state):
         parent_id = _identity(parent)
         for _, child in state.ordered(parent, enumerate(children)):
             if not child.exclude and not child.collection.hide_viewport:
+                # Test membership, not visibility. An excluded child still makes a container.
+                if empty_only and (child.collection.children or next(iter(child.collection.objects), None)):
+                    continue
                 yield _identity(child), parent_id
         pending.extend(child for child in reversed(children) if child.children)
 
@@ -157,6 +171,8 @@ _ACTIONS = {
     'NAME_ISOLATE': ('Click Layer Names to Isolate (Blender)', '单击层名独显（Blender）'),
     'NEW_CURRENT': ('Offer to make new collections current when created here, for this session',
                     '本次会话从这里新建集合时，默认将其设为当前集合'),
+    'SELECT_EMPTY': ('Select listed rows with no objects or child collections. Nothing is deleted',
+                     '选择没有物体和子集合的列表行，不删除任何内容'),
 }
 
 
@@ -323,7 +339,15 @@ class AXISMELD_OT_layer_row(Operator):
         if self.source != repr(_source(context)):
             return {'CANCELLED'}
         state = _display(context, write=True)
-        if self.action == 'NAME_ISOLATE':
+        if self.action == 'SELECT_EMPTY':
+            if self.token != _menu_row(state):
+                return {'CANCELLED'}
+            count_rows = state.select_empty(context)
+            if not count_rows:
+                self.report({'INFO'}, _t(context, 'No empty collection rows', '没有空集合行'))
+                return {'CANCELLED'}
+            self.report({'INFO'}, _t(context, 'Empty rows selected: ', '已选空集合行数：') + str(count_rows))
+        elif self.action == 'NAME_ISOLATE':
             state.isolate_names = not state.isolate_names
         elif self.action == 'NEW_CURRENT':
             state.make_current = not state.make_current
@@ -856,6 +880,8 @@ class VIEW3D_MT_axismeld_layers(Menu):
             _tools(layout, context, state, labels=True)
             layout.separator()
         _draw_current(layout, context, context.view_layer.layer_collection, root=True)
+        _button(layout, repr(_source(context)), 'SELECT_EMPTY', _menu_row(state),
+                text=_t(context, 'Select Empty Collection Rows', '选择空集合行'), icon='OUTLINER_COLLECTION')
         _draw_branches(layout, context, state)
         layout.separator()
         if len(state.selected) > 1:
