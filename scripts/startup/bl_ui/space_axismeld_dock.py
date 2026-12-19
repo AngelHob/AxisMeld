@@ -851,13 +851,14 @@ def _scrub_snapshot(context, token, mask, fields):
             units.system, units.scale_length, units.system_rotation)
 
 
-def _scrub_number(units, path, value):
+def _scrub_number(units, path, value, precision=4):
     if path == 'location' and units.system != 'NONE':
-        return bpy.utils.units.to_string(units.system, 'LENGTH', value * units.scale_length, precision=4)
+        return bpy.utils.units.to_string(units.system, 'LENGTH', value * units.scale_length, precision=precision)
     if path == 'rotation_euler':
         from math import degrees
-        return f'{degrees(value):.4g}°' if units.system_rotation == 'DEGREES' else f'{value:.4g} rad'
-    return f'{value:.4g}'
+        return (f'{degrees(value):.{precision}g}°' if units.system_rotation == 'DEGREES'
+                else f'{value:.{precision}g} rad')
+    return f'{value:.{precision}g}'
 
 
 class AXISMELD_OT_channel_scrub(Operator):
@@ -925,6 +926,7 @@ class AXISMELD_OT_channel_scrub(Operator):
         units = context.scene.unit_settings
         uid = context.active_object.session_uid
         self._offsets = {}
+        precision = 4 if self._axis else self._prefs.precision
         labels = {}
         for path, index in self._fields:
             delta = radians(step * 10) if path == 'rotation_euler' else step
@@ -934,8 +936,8 @@ class AXISMELD_OT_channel_scrub(Operator):
                 labels[path, index] = _t(context, 'Skipped', '已跳过')
             else:
                 sign = ' + ' if delta >= 0 else ' − '
-                labels[path, index] = (_scrub_number(units, path, value) + sign +
-                                       _scrub_number(units, path, abs(delta)))
+                labels[path, index] = (_scrub_number(units, path, value, precision) + sign +
+                                       _scrub_number(units, path, abs(delta), precision))
         from . import space_axismeld_channel_preview as preview
         preview.update(self._token, self._offsets)
         _scrub_preview[self._token] = labels
@@ -1268,6 +1270,10 @@ class VIEW3D_MT_axismeld_channel_actions(Menu):
 
 
 def _channel_context(self, context):
+    if getattr(context, 'axismeld_control_action', None):
+        from .space_axismeld_channel_controls import draw_button_menu
+        draw_button_menu(self.layout, context)
+        return
     row = getattr(context, 'axismeld_channel_row', None)
     if isinstance(row, str) and len(row) == 1 and row in '0123456789':
         self.layout.separator()

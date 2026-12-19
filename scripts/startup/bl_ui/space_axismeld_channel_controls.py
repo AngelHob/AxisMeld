@@ -21,6 +21,7 @@ class Settings(NamedTuple):
     accelerate: bool = False
     names: str = 'AUTO'
     custom: bool = True
+    precision: int = 4
 
 
 _DEFAULT = Settings()
@@ -171,6 +172,93 @@ class AXISMELD_OT_channel_controls(Operator):
         return {'FINISHED'}
 
 
+# The same source used for cycling also guards a menu left open across a settings change.
+_PRESETS = {
+    'MODE': ('mode', (('OFF', 'Off', '关闭', 'OFF'),
+                      ('INVISIBLE', 'Invisible Manipulators', '隐藏操纵器', 'INVISIBLE'),
+                      ('STANDARD', 'Standard Manipulators', '标准操纵器', 'STANDARD'))),
+    'SPEED': ('speed', tuple((f'SPEED_{i}', f'{v:g}×', f'{v:g}×', v) for i, v in enumerate(_SPEEDS))),
+    'CURVE': ('accelerate', (('LINEAR', 'Linear', '线性', False),
+                             ('HYPERBOLIC', 'Hyperbolic', '双曲响应', True))),
+    'PRECISION': ('precision', tuple((f'DIGITS_{n}', str(n), str(n), n) for n in (2, 4, 6))),
+}
+_CHOICES = {key: (action, field, value) for action, (field, options) in _PRESETS.items()
+            for key, _en, _zh, value in options}
+
+
+def _valid_source(context, source):
+    from .space_axismeld_dock import _current, _CHANNEL
+    return (source and AXISMELD_OT_channel_controls.poll(context) and
+            _current(context.area) == _CHANNEL and source == _token(context))
+
+
+class AXISMELD_OT_channel_preset(Operator):
+    bl_idname = 'axismeld.channel_preset'
+    bl_label = 'Channel Box Controls'
+    bl_options = {'INTERNAL'}
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    choice: EnumProperty(items=tuple((key, key, '') for key in (*_CHOICES, 'RESET')),
+                         options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.choice == 'RESET':
+            return _t(context, 'Reset controls, preview precision, names and custom attribute display in this view',
+                      '恢复当前视区的操纵器、速度、响应、预览精度、名称和自定义属性显示')
+        if properties.choice.startswith('DIGITS_'):
+            return _t(context, 'Only middle-drag readouts change. Input and applied values retain full precision',
+                      '仅调整中键拖动的读数，输入框和实际变换精度不变')
+        return _t(context, 'Apply to this Channel Box', '应用到当前通道盒')
+
+    def execute(self, context):
+        if not _valid_source(context, self.source):
+            return {'CANCELLED'}
+        prefs = settings(context)
+        if self.choice == 'RESET':
+            result = _DEFAULT
+        else:
+            action, field, value = _CHOICES[self.choice]
+            if action in {'SPEED', 'CURVE'} and prefs.mode == 'OFF':
+                return {'CANCELLED'}
+            result = prefs._replace(**{field: value})
+        if result == prefs:
+            return {'CANCELLED'}
+        save(context, result)
+        return {'FINISHED'}
+
+
+def draw_button_menu(layout, context):
+    action = getattr(context, 'axismeld_control_action', None)
+    source = getattr(context, 'axismeld_control_source', '')
+    if action not in {'MODE', 'SPEED', 'CURVE'} or not _valid_source(context, source):
+        return
+    button = getattr(context, 'button_operator', None)
+    if button is not None and (button.bl_rna.identifier != 'AXISMELD_OT_channel_controls' or
+                               button.action != action or button.source != source):
+        return
+    prefs = settings(context)
+    column = layout.column()
+    column.operator_context = 'EXEC_REGION_WIN'
+    for group in (action, 'PRECISION'):
+        column.separator()
+        if group == 'PRECISION':
+            column.label(text=_t(context, 'Middle-Drag Readout Precision', '中键拖动读数精度'), translate=False)
+        field, options = _PRESETS[group]
+        for key, en, zh, value in options:
+            row = column.row()
+            row.enabled = group not in {'SPEED', 'CURVE'} or prefs.mode != 'OFF'
+            icon = 'RADIOBUT_ON' if getattr(prefs, field) == value else 'RADIOBUT_OFF'
+            op = row.operator('axismeld.channel_preset', text=_t(context, en, zh), icon=icon, translate=False)
+            op.choice, op.source = key, source
+    column.separator()
+    row = column.row()
+    row.enabled = prefs != _DEFAULT
+    op = row.operator('axismeld.channel_preset', icon='LOOP_BACK', translate=False,
+                      text=_t(context, 'Reset Channel Box Settings (This View)', '恢复通道盒默认设置（当前视区）'))
+    op.choice, op.source = 'RESET', source
+
+
 def draw(layout, context):
     prefs = settings(context)
     line = layout.row(align=True)
@@ -187,6 +275,8 @@ def draw(layout, context):
         button = row.row(align=True)
         button.ui_units_x = 2.4 if text else 1.0
         button.enabled = action == 'MODE' or prefs.mode != 'OFF'
+        button.context_string_set('axismeld_control_action', action)
+        button.context_string_set('axismeld_control_source', token)
         op = button.operator('axismeld.channel_controls', text=text, icon=image,
                              translate=False, depress=pressed, emboss=pressed)
         op.source, op.action = token, action
@@ -370,4 +460,5 @@ def unregister_props():
     reset()
 
 
-classes = (AXISMELD_OT_channel_controls, AXISMELD_OT_channel_names, VIEW3D_MT_axismeld_channel_names)
+classes = (AXISMELD_OT_channel_controls, AXISMELD_OT_channel_preset,
+           AXISMELD_OT_channel_names, VIEW3D_MT_axismeld_channel_names)
