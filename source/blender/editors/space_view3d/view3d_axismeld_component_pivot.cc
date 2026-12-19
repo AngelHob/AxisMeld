@@ -443,7 +443,8 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
 
 static bool component_reset_poll(bContext *C)
 {
-  return component_poll(C) && ED_view3d_axismeld_component_pivot_get(C, nullptr);
+  return ED_view3d_axismeld_component_pivot_get(C, nullptr) ||
+         ED_view3d_axismeld_component_pivot_pinned(C);
 }
 
 static wmOperatorStatus component_reset(bContext *C, wmOperator * /*op*/)

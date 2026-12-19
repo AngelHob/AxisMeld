@@ -2207,6 +2207,12 @@ static wmOperatorStatus gizmo_modal(bContext *C,
       }
 
       if (update) {
+        if (ggd->component_pivot && axis_type == MAN_AXES_TRANSLATE) {
+          const auto *t = static_cast<const TransInfo *>(op->customdata);
+          if (t->axismeld_component_pinned) {
+            copy_v3_v3(twmat[3], t->axismeld_component_pivot);
+          }
+        }
         if (ggd->component_pivot && ggd->surface_active && axis_type == MAN_AXES_TRANSLATE) {
           copy_v3_v3(ggd->surface.origin, twmat[3]);
         }

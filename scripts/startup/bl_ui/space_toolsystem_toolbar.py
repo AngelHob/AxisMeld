@@ -311,6 +311,34 @@ class _defs_annotate:
 
 class _defs_transform:
 
+    @staticmethod
+    def draw_component_pivot(context, layout):
+        if (context.mode != 'EDIT_MESH' or context.region.type != 'UI' or
+                context.space_data.type != 'VIEW_3D'):
+            return
+        from axismeld.commands import PRESET_NAME
+        from .space_axismeld_layout import _t, is_maya_panel
+        if (context.window_manager.keyconfigs.active.name != PRESET_NAME or
+                not is_maya_panel(context) or len(context.objects_in_mode) != 1):
+            return
+
+        pinned = bpy.ops.view3d.axismeld_unpin_component_pivot.poll()
+        row = layout.row(align=True)
+        row.use_property_split = False
+        row.operator_context = 'EXEC_DEFAULT'
+        pin = row.row(align=True)
+        pin.context_string_set('axismeld_help', _t(
+            context, "Pin keeps the world pivot when selecting other components on this mesh",
+            "固定后，在同一编辑网格内改选组件时保持枢轴的世界位置"))
+        pin.operator(
+            "view3d.axismeld_unpin_component_pivot" if pinned else "view3d.axismeld_pin_component_pivot",
+            text=_t(context, "Unpin", "取消固定") if pinned else _t(context, "Pin Pivot", "固定枢轴"),
+            translate=False, depress=pinned)
+        row.operator("view3d.axismeld_reset_component_axes",
+                     text=_t(context, "Reset Axes", "重置方向"), translate=False)
+        row.operator("view3d.axismeld_reset_component_pivot",
+                     text=_t(context, "Reset All", "全部重置"), translate=False)
+
     def draw_transform_sculpt_tool_settings(context, layout):
         if context.mode != 'SCULPT':
             return
@@ -321,6 +349,7 @@ class _defs_transform:
         def draw_settings(context, layout, _tool):
             _defs_transform.draw_transform_sculpt_tool_settings(context, layout)
             _template_widget.VIEW3D_GGT_xform_gizmo.draw_settings_with_index(context, layout, 1)
+            _defs_transform.draw_component_pivot(context, layout)
         return dict(
             idname="builtin.move",
             label="Move",
@@ -337,6 +366,7 @@ class _defs_transform:
         def draw_settings(context, layout, _tool):
             _defs_transform.draw_transform_sculpt_tool_settings(context, layout)
             _template_widget.VIEW3D_GGT_xform_gizmo.draw_settings_with_index(context, layout, 2)
+            _defs_transform.draw_component_pivot(context, layout)
         return dict(
             idname="builtin.rotate",
             label="Rotate",
@@ -353,6 +383,7 @@ class _defs_transform:
         def draw_settings(context, layout, _tool):
             _defs_transform.draw_transform_sculpt_tool_settings(context, layout)
             _template_widget.VIEW3D_GGT_xform_gizmo.draw_settings_with_index(context, layout, 3)
+            _defs_transform.draw_component_pivot(context, layout)
         return dict(
             idname="builtin.scale",
             label="Scale",

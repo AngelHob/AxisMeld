@@ -587,14 +587,22 @@ static bool component_pivot_confirm(bContext *C, TransInfo *t)
   {
     return false;
   }
-  float axes[3][3];
-  if (ED_view3d_axismeld_component_pivot_axes_get(C, axes) != t->axismeld_component_axes ||
+  float axes[3][3], position[3];
+  if (!ED_view3d_axismeld_component_pivot_get(C, position) ||
+      !equals_v3v3(position, t->axismeld_component_pivot) ||
+      ED_view3d_axismeld_component_pivot_pinned(C) != t->axismeld_component_pinned ||
+      ED_view3d_axismeld_component_pivot_axes_get(C, axes) != t->axismeld_component_axes ||
       (t->axismeld_component_axes && !equals_m3m3(axes, t->orient[O_SCENE].matrix)))
   {
     return false;
   }
   if (t->mode != TFM_TRANSLATION) {
     return ELEM(t->mode, TFM_ROTATION, TFM_TRACKBALL, TFM_RESIZE);
+  }
+
+  if (t->axismeld_component_pinned) {
+    /* The selected geometry moves relative to a fixed world reference. */
+    return true;
   }
 
   /* Use the same final world delta as gizmo_modal, including snapping and numeric input. */
@@ -672,6 +680,7 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
       {
         /* A strong check can invalidate the old center while reporting a new valid selection. */
         t->axismeld_component_pivot_stamp = ED_view3d_axismeld_component_pivot_stamp(C);
+        t->axismeld_component_pinned = ED_view3d_axismeld_component_pivot_pinned(C);
         if (!t->axismeld_component_pivot_stamp ||
             !ED_view3d_axismeld_component_pivot_get(C, t->axismeld_component_pivot) ||
             !is_finite_v3(t->axismeld_component_pivot))

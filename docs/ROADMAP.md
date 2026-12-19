@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R42 · 固定组件枢轴（开发中）
+
+- [固定组件枢轴](development/2026-12-19-pin-selection-pivot.md) 关联[同一网格内的改选](development/2026-12-19-pivot-pin.md)与[工具选项](development/2026-12-19-pivot-panel.md)。
+
 ## 2026-12-19 · R41 · 组件枢轴方向（开发中）
 
 - [临时方向](development/2026-12-19-component-pivot-alignment.md) 串接[点击规则](development/2026-12-19-pivot-snap.md)与[工具轴约束](development/2026-12-19-pivot-axes.md)。

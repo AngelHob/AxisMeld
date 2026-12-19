@@ -201,6 +201,8 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_component_pivot);
   WM_operatortype_append(VIEW3D_OT_axismeld_reset_component_pivot);
   WM_operatortype_append(VIEW3D_OT_axismeld_reset_component_axes);
+  WM_operatortype_append(VIEW3D_OT_axismeld_pin_component_pivot);
+  WM_operatortype_append(VIEW3D_OT_axismeld_unpin_component_pivot);
   WM_operatortype_append(VIEW3D_OT_axismeld_surface_cage);
   WM_operatortype_append(VIEW3D_OT_axismeld_surface_cage_clear);
   WM_operatortype_append(VIEW3D_OT_axismeld_live);

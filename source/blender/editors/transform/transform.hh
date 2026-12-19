@@ -870,6 +870,7 @@ struct TransInfo {
   uint64_t axismeld_component_pivot_stamp;
   /** A frozen world basis in orient[O_SCENE], independent of the scene's orientation slots. */
   bool axismeld_component_axes;
+  bool axismeld_component_pinned;
   float axismeld_component_pivot[3];
 
   /** Numerical input. */

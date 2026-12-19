@@ -96,6 +96,9 @@ bool ED_view3d_axismeld_component_pivot_set(bContext *C,
                                           const float axes[3][3] = nullptr);
 bool ED_view3d_axismeld_component_pivot_axes_clear(bContext *C);
 bool ED_view3d_axismeld_component_pivot_clear(bContext *C);
+/** A pin survives temporary empty selection, but get() still requires a selection. */
+bool ED_view3d_axismeld_component_pivot_pinned(const bContext *C);
+bool ED_view3d_axismeld_component_pivot_pin(bContext *C, bool pin);
 /** View notifier hook. Selection changes request one recheck, mode exit discards the pivot. */
 void ED_view3d_axismeld_component_pivot_invalidate(View3D *view, bool discard);
 

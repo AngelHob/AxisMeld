@@ -98,12 +98,53 @@ bool axismeld_component_pivot_axes(const bContext *C,
 
 static bool reset_component_axes_poll(bContext *C)
 {
-  return CTX_wm_region_view3d(C) && ED_view3d_axismeld_component_pivot_axes_get(C, nullptr);
+  return ED_view3d_axismeld_component_pivot_axes_get(C, nullptr);
 }
 
 static wmOperatorStatus reset_component_axes_exec(bContext *C, wmOperator * /*op*/)
 {
   return ED_view3d_axismeld_component_pivot_axes_clear(C) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+static bool pin_component_pivot_poll(bContext *C)
+{
+  return ED_view3d_axismeld_component_pivot_get(C, nullptr) &&
+         !ED_view3d_axismeld_component_pivot_pinned(C);
+}
+
+static bool unpin_component_pivot_poll(bContext *C)
+{
+  return ED_view3d_axismeld_component_pivot_pinned(C);
+}
+
+static wmOperatorStatus pin_component_pivot_exec(bContext *C, wmOperator * /*op*/)
+{
+  return ED_view3d_axismeld_component_pivot_pin(C, true) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+static wmOperatorStatus unpin_component_pivot_exec(bContext *C, wmOperator * /*op*/)
+{
+  return ED_view3d_axismeld_component_pivot_pin(C, false) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+void VIEW3D_OT_axismeld_pin_component_pivot(wmOperatorType *ot)
+{
+  ot->idname = "VIEW3D_OT_axismeld_pin_component_pivot";
+  ot->name = "Pin Component Pivot";
+  ot->description = "Keep the world pivot when selecting or moving other components on this mesh";
+  ot->poll = pin_component_pivot_poll;
+  ot->exec = pin_component_pivot_exec;
+  ot->flag = OPTYPE_INTERNAL;
+}
+
+void VIEW3D_OT_axismeld_unpin_component_pivot(wmOperatorType *ot)
+{
+  ot->idname = "VIEW3D_OT_axismeld_unpin_component_pivot";
+  ot->name = "Unpin Component Pivot";
+  ot->description = "Let the pivot follow the current selection and reset on selection changes";
+  ot->poll = unpin_component_pivot_poll;
+  ot->exec = unpin_component_pivot_exec;
+  ot->flag = OPTYPE_INTERNAL;
 }
 
 void VIEW3D_OT_axismeld_reset_component_axes(wmOperatorType *ot)
