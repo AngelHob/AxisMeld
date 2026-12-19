@@ -36,7 +36,7 @@ CREATE_OPTIONS['maya.common.create.cameras.camera.options'] = 'object.create_cam
 
 # Menu bar opens independent editors. The hotbox also offers pane replacements.
 EDITOR_LABELS = {
-    'editor.viewport': '3D Viewport', 'editor.text': 'Text Editor', 'editor.console': 'Python Console',
+    'editor.sequencer': 'Video Sequencer',    'editor.viewport': '3D Viewport', 'editor.text': 'Text Editor', 'editor.console': 'Python Console',
     'editor.nla': 'Nonlinear Animation', 'editor.shape': 'Shape Key Editor',
     'editor.shader': 'Shader Editor', 'editor.assets': 'Asset Browser',
 }

@@ -52,16 +52,17 @@ def _layer(api):
             assert bpy.ops.axismeld.layer_edit(token=token, action='ADD', row_request=request) == {'CANCELLED'}
             other.select_set(False)
             assert not new.objects
-            assert bpy.ops.axismeld.layer_edit(token=token, action='ADD', row_request=request) == {'FINISHED'}
-            assert set(obj.users_collection) == original | {new}
+        # Use the menu's assigned access keys in the driver's English locale.
+        yield from api['tap']('RIGHTMOUSE', point)
+        yield from api['tap']('A', point)
+        assert set(obj.users_collection) == original | {new}
         yield from wait(4)
         observed.clear()
         yield from api['tap']('RIGHTMOUSE', (side.x + 18, point[1]))
         assert observed and all(uid == new.session_uid and req for uid, req in observed)
-        yield from api['tap']('ESC', point)
+        api['grab']('row-circle')
+        yield from api['tap']('R', (side.x + 18, point[1]))
         with api['view']():
-            assert bpy.ops.axismeld.layer_edit(token=token, action='REMOVE',
-                                              row_request=observed[-1][1]) == {'FINISHED'}
             assert set(obj.users_collection) == original and not new.objects
             assert state.row == first_id and win.view_layer.active_layer_collection == active_layer
             assert ctx.active_object == obj and set(ctx.selected_objects) == {obj}

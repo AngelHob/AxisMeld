@@ -176,7 +176,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 1205, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 1206, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
@@ -395,7 +395,8 @@ class FinalCatalogBindingTest(unittest.TestCase):
         # R8 uses the Solidify options cell for the strength of the existing group copy.
         # R9 adds an explicit binding choice to the three session wire operations.
         # R10 adapts Amplify to the native Enhance Details filter with independent options.
-        self.assertEqual(enabled, 299)
+        # R11 selects two explicit targets in the same relative shape-key block.
+        self.assertEqual(enabled, 300)
         self.assertEqual(found, 369, 'Review a deliberate reference Options inventory change')
 
 

@@ -140,6 +140,7 @@ def collection_controls(context, draw_members):
         token = _identity(child)
         row.context_string_set('axismeld_layer_origin', source)
         row.context_string_set('axismeld_layer_occurrence', token)
+        row.context_string_set('axismeld_layer_title', child.name)
         _button(row, source, 'FOCUS', token, text='', emboss=False,
                 icon='RADIOBUT_ON' if state.row == token else 'RADIOBUT_OFF')
         return draw_members(row, child, icon)
@@ -180,7 +181,7 @@ def _request(context, layer):
     # in more than one branch and the circle may be on an unrelated row.
     from hashlib import sha256
     selected = sorted(obj.session_uid for obj in context.selected_objects)
-    signature = repr((_source(context), context.workspace.session_uid, context.mode, selected))
+    signature = repr((_source(context), context.workspace.session_uid, context.mode, layer.name, selected))
     return _identity(layer) + '|' + sha256(signature.encode()).hexdigest()
 
 
@@ -194,7 +195,8 @@ def requested_layer(context, token, request):
 
 
 def _draw_members(layout, context, layer, request=''):
-    layout.label(text=layer.name, translate=False, icon='OUTLINER_COLLECTION')
+    if not request:
+        layout.label(text=layer.name, translate=False, icon='OUTLINER_COLLECTION')
     token = str(layer.collection.session_uid)
     row = layout.row()
     row.enabled = layer.visible_get()
@@ -216,7 +218,7 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
                 getattr(context, 'axismeld_layer_origin', '') != repr(_source(context))):
             return
         _, layer = _row(context, getattr(context, 'axismeld_layer_occurrence', ''))
-        if not layer:
+        if not layer or layer.name != getattr(context, 'axismeld_layer_title', ''):
             return
         request = _request(context, layer)
         layout = self.layout

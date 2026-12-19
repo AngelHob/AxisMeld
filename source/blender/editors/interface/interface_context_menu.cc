@@ -591,8 +591,11 @@ bool popup_context_menu_for_button(bContext *C, Button *but, const wmEvent *even
   }
 
   const bContextStore *previous_ctx = CTX_store_get(C);
+  const auto layer_title = button_context_string_get(but, "axismeld_layer_title");
   PopupMenu *pup = popup_menu_begin(
-      C, button_context_menu_title_from_button(*but).c_str(), ICON_NONE);
+      C,
+      layer_title ? layer_title->c_str() : button_context_menu_title_from_button(*but).c_str(),
+      ICON_NONE);
   Layout &layout = *popup_menu_layout(pup);
 
   set_layout_context_from_button(C, layout, but);

@@ -236,6 +236,9 @@ class MenubarIsolationTests(unittest.TestCase):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
         command_ids = self._restore_command_delta(
+            tree, command_ids, added_commands, 'axismeld_hotbox_layer_masks.json',
+            ['13624f7106a', '33143fe6a6b'], 3)
+        command_ids = self._restore_command_delta(
             tree, command_ids, added_commands, 'axismeld_hotbox_preview_guides.json',
             ['18be9589332', 'bf9f5a65ceb'], 3)
         command_ids = self._restore_command_delta(
@@ -949,6 +952,7 @@ class MenubarIsolationTests(unittest.TestCase):
             'editor.shader': ('Windows', 'Rendering Editors'),
             'editor.compositor': ('Windows', 'Rendering Editors'),
             'editor.nla': ('Windows', 'Animation Editors'),
+            'editor.sequencer': ('Windows', 'Animation Editors'),
             'windows.workspace_next': ('Windows', 'Workspaces'),
             'windows.defaults': ('Windows', 'Settings/Preferences'),
             'display.type_meta': ('Display', 'Viewport Settings', 'Object Types'),

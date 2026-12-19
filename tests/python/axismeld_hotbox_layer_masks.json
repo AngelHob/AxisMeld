@@ -1,0 +1,23 @@
+{
+  "versions": [
+    "13624f7106a",
+    "33143fe6a6b"
+  ],
+  "roots": [
+    ["common", "47c8958eca3dc80168c0d0b4d3ea40523e094ea17817a685fe8cac51a0a12380"],
+    ["modeling", "87bd6023298fc51aaccf288deec83f1b227fc3310641479f6513959e7e65bd7a"],
+    ["internal", "0cfa1b8048d9efe5f59605acc20637c248c33a0c621852359b27ab5516fd39ab"]
+  ],
+  "prior_tree": "482a48ca6dc587765462b960e68e7f643e27db2aa04f6eab8e5bdc933beab03e",
+  "new_commands": [
+    "deform.shape_key_swap.options"
+  ],
+  "new_rows": [],
+  "moves": [],
+  "previous_rows": [],
+  "restore": [
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Camera Sequencer", "reason": "Maya command adapter not implemented"}, ["maya.common.windows.animation_editors.camera_sequencer"]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya parameter adapter not implemented; main action is not invoked"}, ["m3.deform.shape_key_swap.options"]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "All Points", "reason": "These component types cannot share a single picking mask"}, ["tools.component_mask.points.all"]]
+  ]
+}
