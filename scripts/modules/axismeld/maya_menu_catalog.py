@@ -297,6 +297,19 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if reference.get('id') == 'maya.common.display.heads_up_display':
+        # XGen was present only in the top menu capture. Share its fixed checkbox.
+        xgen = 'maya.common.display.heads_up_display.xgen_info'
+        if not any(row['id'] == xgen for row in children):
+            from .menubar_reference import REFERENCE_MENUS as menubar
+            item = next((row for root in menubar if root['id'] == 'common.display'
+                         for menu in root['children'] if menu['id'] == reference['id']
+                         for row in menu['children'] if row['id'] == xgen), None)
+            if item:
+                index = next((i + 1 for i, row in enumerate(children)
+                              if row['id'] == 'maya.common.display.heads_up_display.viewport_renderer'),
+                             len(children))
+                return (*children[:index], item, *children[index:])
     if (reference.get('id') == _ASSET_MENU and reference.get('kind') == 'menu' and
             len(children) == 1 and children[0].get('maya_command') == 'ClearCurrentContainer'):
         # Never turn the names in a .blend into executable commands in the menu.
@@ -360,6 +373,7 @@ ADAPTED_LABELS = frozenset({
     'curve.lock_length', 'curve.unlock_length',
     'display.camera_light_controls', 'display.highlight_affected',
     'selection.visible_bones', 'selection.ik_targets', 'display.bone_names',
+    'object.create_ambient_light', 'object.create_volume_light',
     'object.volume_sphere', 'object.volume_cube', 'object.volume_cone',
     'display.hide_fluid_domains', 'display.show_fluid_domains',
     'display.hide_cloth_objects', 'display.show_cloth_objects',

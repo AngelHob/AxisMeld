@@ -54,8 +54,10 @@
 #include "BLT_lang.hh"
 #include "BLT_translation.hh"
 
+#include "DNA_action_types.h"
 #include "DNA_armature_types.h"
 #include "DNA_camera_types.h"
+#include "DNA_curves_types.h"
 #include "DNA_key_types.h"
 #include "DNA_layer_types.h"
 #include "DNA_mesh_types.h"
@@ -75,6 +77,7 @@
 #include "ED_gpencil_legacy.hh"
 #include "ED_info.hh"
 #include "ED_scene.hh"
+#include "ED_armature.hh"
 #include "ED_screen.hh"
 #include "ED_transform.hh"
 #include "ED_util.hh"
@@ -82,6 +85,7 @@
 #include "ED_view3d_offscreen.hh"
 #include "ED_viewer_path.hh"
 
+#include "ANIM_armature.hh"
 #include "ANIM_bone_collections.hh"
 
 #include "DEG_depsgraph_debug.hh"
@@ -1816,6 +1820,49 @@ static void draw_axismeld_readouts(const bContext *C,
   if ((flags & HUD_CACHE) && y - VIEW3D_OVERLAY_LINEHEIGHT >= rect.ymin + 2 * U.widget_unit) {
     line(axismeld_point_cache_label(C, *CTX_data_scene(C)));
   }
+  if ((flags & HUD_ARMATURE_DETAILS) &&
+      y - VIEW3D_OVERLAY_LINEHEIGHT >= rect.ymin + 2 * U.widget_unit)
+  {
+    const Object *active = CTX_data_active_object(C);
+    if (active && active->type == OB_ARMATURE && active->data) {
+      const bArmature *arm = id_cast<const bArmature *>(active->data);
+      const int total = arm->edbo ? arm->edbo->count() :
+                                    BKE_armature_bonelist_count(&arm->bonebase);
+      std::string text = fmt::format("{} {}", IFACE_("Bones"), total);
+      if (!arm->edbo && (active->mode & OB_MODE_POSE) && active->pose &&
+          !(active->pose->flag & POSE_RECALC))
+      {
+        int visible = 0, selected = 0;
+        BKE_pose_ensure_bone_indices(*active);
+        for (const bPoseChannel &pchan : active->pose->chanbase) {
+          const Bone *bone = pchan.bone_get(*arm);
+          if (bone && animrig::bone_is_visible(arm, {&pchan, bone})) {
+            visible++;
+            selected += (pchan.flag & POSE_SELECTED) != 0;
+          }
+        }
+        text += fmt::format("   {} {}/{}", IFACE_("Selected / Visible"), selected, visible);
+      }
+      line(text);
+    }
+    else {
+      line(fmt::format("{} —", IFACE_("Bones")));
+    }
+  }
+  if ((flags & HUD_HAIR_CURVES) && y - VIEW3D_OVERLAY_LINEHEIGHT >= rect.ymin + 2 * U.widget_unit) {
+    const Object *active = CTX_data_active_object(C);
+    if (active && active->type == OB_CURVES && active->data) {
+      const Curves *curves = id_cast<const Curves *>(active->data);
+      line(fmt::format("{} {}   {} {}",
+                       IFACE_("Source Curves"),
+                       curves->geometry.curve_num,
+                       IFACE_("Control Points"),
+                       curves->geometry.point_num));
+    }
+    else {
+      line(fmt::format("{} —", IFACE_("Source Curves")));
+    }
+  }
 }
 
 static bool axismeld_transform_gizmo_visible(const ScrArea &area, const View3D &view)
@@ -2191,7 +2238,8 @@ void view3d_draw_region_info(const bContext *C, ARegion *region, const int camer
                            region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopRight;
     if (show_hud && show_text && (region_ok || quad_user)) {
       int flags = ED_axismeld_hud_readouts_get(v3d);
-      constexpr int maya_only = HUD_IN_VIEW_MESSAGES | HUD_CACHE | HUD_MATERIAL_LOADING;
+      constexpr int maya_only = HUD_IN_VIEW_MESSAGES | HUD_CACHE | HUD_MATERIAL_LOADING |
+                                HUD_ARMATURE_DETAILS | HUD_HAIR_CURVES;
       if ((flags & maya_only) && !ED_view3d_axismeld_maya_panel(C)) {
         flags &= ~maya_only;
       }

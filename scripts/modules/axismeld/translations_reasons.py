@@ -7,6 +7,18 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Add a background shader to this scene. Lights the world and brightens the background.': '为当前场景增加一个环境光着色器，同时提亮背景。',
+    'Add a mesh filled with an emissive volume at the 3D cursor. Solid view shows the boundary.': '在 3D 游标处添加含发光体积的网格。实体视图显示边界。',
+    'Use Object Mode with a local editable World and EEVEE or Cycles': '请在物体模式下使用本地可编辑的世界和 EEVEE 或 Cycles',
+    'Use Object Mode with a visible local mesh collection and EEVEE or Cycles': '请在物体模式下使用可见的本地集合和 EEVEE 或 Cycles',
+    'Show the active armature bone count and selected visible bones in Pose Mode.': '显示活动骨架的骨骼总数和姿态模式下可见骨骼的选择情况。',
+    'Show curve and control point counts on the active Curves object before modifiers.': '显示活动毛发曲线物体在修改器处理前的曲线和控制点数量。',
+    'Select an idle mesh with an active group and an unlocked vertex group': '选择一个非播放状态下有活动组和未锁定顶点组的网格',
+    'Disable X vertex group mirroring to avoid creating a mirror group': '关闭 X 轴顶点组镜像，避免新增镜像组',
+    'Disable Multi-Paint to paint one vertex group': '关闭多组绘制以绘制单个顶点组',
+    'Return the bound armature to Object Mode first': '先让关联骨架返回物体模式',
+    'Choose an existing mesh color attribute or unlocked vertex group before entering paint mode.': '从已有网格颜色属性或未锁定顶点组中选择绘制目标。',
+    'Choose an existing color or weight group, enter paint mode and show Tool Settings.': '选择已有颜色属性或顶点组，进入绘制模式并显示工具设置。',
     'Allow this role in Playblast. Object types and other visibility filters still apply.': '允许拍屏显示此类物体，仍受类型和其他可见性过滤限制。',
     'Playblast role overrides require an updated application': '拍屏分类覆盖需要新版程序',
     'Changes visibility in this viewport only. All also clears subtype filters. None hides object types and preserves subtype filters.': '仅改变当前视口的可见性。“全部”同时重置子类过滤，“无”隐藏物体类型并保留子类设置。',

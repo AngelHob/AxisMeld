@@ -19,6 +19,15 @@ def paintable(layer):
 
 
 def available(context, command, *, cache=None):
+    return _available(context, command, cache=cache, weight=False)
+
+
+def weight_target(context, *, cache=None):
+    """Use the same single-mesh gate without requiring a color layer."""
+    return _available(context, PAINT, cache=cache, weight=True)
+
+
+def _available(context, command, *, cache, weight):
     if command not in COMMANDS:
         return False, 'Unknown AxisMeld command'
     obj = context.active_object
@@ -50,6 +59,10 @@ def available(context, command, *, cache=None):
             return False, 'Select a single editable mesh object'
         if mesh.is_editmode or not mesh.polygons or obj.display_type not in {'SOLID', 'TEXTURED'}:
             return False, 'Vertex Paint requires a mesh with faces and Solid or Textured display'
+        if weight:
+            if not bpy.ops.paint.weight_paint_toggle.poll():
+                return False, 'Native operation is unavailable'
+            return True, ''
         colors = mesh.color_attributes
         if (not any(map(paintable, colors)) or
                 (colors.active_color_name and colors.active_color is None)):

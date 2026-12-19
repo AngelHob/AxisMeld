@@ -32,6 +32,12 @@ COMMANDS = MappingProxyType({
     'display.hud_caps_lock': (
         'Caps Lock', 'Caps Lock (Windows)',
         'Show Caps Lock status when the viewport redraws on Windows.'),
+    'display.hud_hik_details': (
+        'HIK Details', 'Armature Details (Active Object)',
+        'Show the active armature bone count and selected visible bones in Pose Mode.'),
+    'display.hud_xgen_info': (
+        'XGen Info', 'Hair Curves (Active Object)',
+        'Show curve and control point counts on the active Curves object before modifiers.'),
     'display.hud_material_loading': (
         'Material Loading Details', 'Material Loading Details (EEVEE)',
         'EEVEE preview only. Show texture requests in the last sync and pending shader work with engine messages.'),
@@ -90,6 +96,8 @@ _READOUTS = {
     'display.hud_in_view_messages': 1 << 9,
     'display.hud_cache': 1 << 10,
     'display.hud_material_loading': 1 << 11,
+    'display.hud_hik_details': 1 << 12,
+    'display.hud_xgen_info': 1 << 13,
 }
 _OVERLAYS = {
     'display.hud_evaluation': 'show_performance',

@@ -150,6 +150,10 @@ def _requirement(context, requirement, cache=None):
 
 _SELECTION_HINTS = {
     'object.fluid_to_polygons': 'Select one baked liquid domain with a visible surface at this frame',
+    **dict.fromkeys(('object.create_ambient_light', 'object.create_ambient_light.options'),
+                    'Use Object Mode with a local editable World and EEVEE or Cycles'),
+    **dict.fromkeys(('object.create_volume_light', 'object.create_volume_light.options'),
+                    'Use Object Mode with a visible local mesh collection and EEVEE or Cycles'),
     'object.create_illustrator': 'Use Object Mode and an independent editable collection in a 3D Viewport',
     'object.create_illustrator.options': 'Use Object Mode and an independent editable collection in a 3D Viewport',
     'object.texture_to_geometry': 'Use Object Mode, a visible writable collection and native image tracing',
@@ -406,9 +410,9 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         from .object_modeling_ops import surface_available
         return surface_available(context, _OBJECT_CONVERSIONS[command], snapshot_targets(context, cache))
     if call.operator == 'axismeld.paint_color_attribute':
-        from . import context_colors
+        from . import context_paint
         ok, reason = _cached(cache, 'paint_color_attribute',
-                             lambda: context_colors.available(context, context_colors.PAINT, cache=cache))
+                             lambda: context_paint.available(context, cache=cache))
         if ok and command.endswith('.options'):
             from . import property_navigation
             return property_navigation.menu_panel(context, 'TOOL', hotbox=True)
@@ -474,7 +478,8 @@ def command_state(context, command):
 
 def run(context, command, *, invoke=True):
     command = _mode_command(context, command)
-    if not invoke and (command in VERTEX_BAKE or command in {'color.key_selected', 'modify.paint_color_attribute'}):
+    if not invoke and (command in VERTEX_BAKE or command in {
+            'color.key_selected', 'modify.paint_color_attribute', 'modify.paint_color_attribute.options'}):
         return {'CANCELLED'}
     if command == 'color.attribute_editor':
         from . import context_colors
@@ -562,7 +567,8 @@ def run(context, command, *, invoke=True):
                                   'mesh.remesh_faces',
                                   'object.smooth_preview_mesh', 'object.subdiv_to_polygons',
                                   'object.texture_to_geometry', 'object.create_illustrator',
-                                  'object.fluid_to_polygons',
+                                  'object.create_ambient_light', 'object.create_ambient_light.options',
+                                  'object.create_volume_light.options', 'object.fluid_to_polygons',
                                   'object.type_to_curves', 'object.displacement_to_polygons',
                                   'object.displacement_to_polygons_with_history',
                                   'display.show_grease_pencil_objects', 'display.show_ik_targets',

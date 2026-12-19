@@ -542,14 +542,14 @@ for kind, label, maya in (('ORIGIN_GEOMETRY', 'Center Origin to Geometry', 'Cent
                         requires='selection', section=('Object Origin',), maya=(maya,) if maya else (), line=2908,
                         difference='Uses one Blender origin; independent Maya rotate and scale pivots are not reproduced.'))
 _specs.extend((
-    op('modify.paint_color_attribute', 'Vertex Paint Color Attribute…', 'Modify',
-       'axismeld.paint_color_attribute', invoke=True, kwargs={'show_settings': False},
+    op('modify.paint_color_attribute', 'Paint Color or Vertex Group Weights…', 'Modify',
+       'axismeld.paint_color_attribute', invoke=True, kwargs={'show_settings': False, 'allow_weights': True},
        maya=('ArtPaintAttrTool',), source='scripts/modules/axismeld/context_paint.py',
-       difference='Choose an existing mesh color attribute and enter Vertex Paint.'),
-    op('modify.paint_color_attribute.options', 'Vertex Paint Color Attribute and Show Brush Settings', 'Modify',
-       'axismeld.paint_color_attribute', invoke=True, kwargs={'show_settings': True},
+       difference='Choose an existing mesh color attribute or unlocked vertex group before entering paint mode.'),
+    op('modify.paint_color_attribute.options', 'Paint Color or Weights and Show Brush Settings', 'Modify',
+       'axismeld.paint_color_attribute', invoke=True, kwargs={'show_settings': True, 'allow_weights': True},
        maya=('ArtPaintAttrToolOptions',), source='scripts/modules/axismeld/context_paint.py',
-       difference='Choose an existing mesh color attribute, enter Vertex Paint and show Tool Settings.'),
+       difference='Choose an existing color or weight group, enter paint mode and show Tool Settings.'),
 ))
 _specs.append(_entry('snap.live_target', 'Set Snap Target (Move)', 'Modify', 'view3d.axismeld_live',
                      modes=O + M, maya=('MakeLive',), replayable=False, undo=False,

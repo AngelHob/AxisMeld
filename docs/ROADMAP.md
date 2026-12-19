@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R213–R216 · 工作区、抬头显示、绘制属性和灯光（开发中）
+
+- [工作区](development/2026-12-20-workspacevariants.md)、[骨架及毛发显示](development/2026-12-20-hudrig.md)、[绘制目标](development/2026-12-20-modelingpaint.md)和[灯光](development/2026-12-20-environment-volume-lights.md)进入源码。保留原编辑器、绘制入口及普通灯光。
+
 ## 2026-12-20 · R209–R212 · 固定属性页、跨架复制和热盒级联（开发中）
 
 - [固定属性页](development/2026-12-20-attrpin.md)、[跨页复制按钮](development/2026-12-20-shelfworkflow.md)、[恢复目标焊接](development/2026-12-20-modellingtoggle.md)和[热盒子菜单避让](development/2026-12-20-hotbox-cascade-space.md)已进入本地源码，待逐项验证。

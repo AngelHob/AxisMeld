@@ -227,6 +227,12 @@ static bool parse_layout(const char *layout, Plan &plan)
       {
         return false;
       }
+      if (page->lookup("shape_keys") &&
+          (editor->type != SPACE_ACTION || editor->subtype != SACTCONT_DOPESHEET ||
+           !page->lookup_bool("shape_keys").has_value()))
+      {
+        return false;
+      }
       if (page->lookup("channel_split") &&
           (editor->type != SPACE_VIEW3D || !IN_RANGE_INCL(number(*page, "channel_split"), 1, 9999)))
       {
@@ -271,6 +277,11 @@ static std::string extent_key(int index)
 static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &sl, Dict &page)
 {
   auto views = sl.spacetype == SPACE_VIEW3D ? page.append_array("views") : nullptr;
+  if (sl.spacetype == SPACE_ACTION &&
+      reinterpret_cast<const SpaceAction &>(sl).mode == SACTCONT_SHAPEKEY)
+  {
+    page.append_bool("shape_keys", true);
+  }
   if (sl.spacetype == SPACE_SEQ) {
     const auto &seq = reinterpret_cast<const SpaceSeq &>(sl);
     for (const auto &item : sequencer_views) {
@@ -457,6 +468,15 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
   }
   else if (item.subtype >= 0) {
     area->type->space_subtype_set(area, item.subtype);
+    /* The native area subtype only distinguishes Timeline from Dope Sheet.
+     * Initialize the editor mode once, including its return from Timeline. */
+    if (item.type == SPACE_ACTION && item.subtype == SACTCONT_DOPESHEET &&
+        page.lookup_bool("shape_keys").value_or(false))
+    {
+      SpaceAction *action = area->spacedata.first_as<SpaceAction>();
+      action->mode = SACTCONT_SHAPEKEY;
+      action->mode_prev = SACTCONT_SHAPEKEY;
+    }
   }
 
   /* Capture records tools_width even for a hidden toolbox. Preserve that region on restore. */

@@ -59,10 +59,12 @@ ENGINE_MENUS = {
         {'kind': 'native', 'native_key': 'help.about', 'label': 'About Blender', 'icon': 'INFO'},
     ),
     _LIGHTS: (
+        {'id': 'maya.common.create.lights.ambient_light'},
         {'id': 'maya.common.create.lights.directional_light'},
         {'id': 'maya.common.create.lights.point_light'},
         {'id': 'maya.common.create.lights.spot_light'},
         {'id': 'maya.common.create.lights.area_light'},
+        {'id': 'maya.common.create.lights.volume_light'},
     ),
     _UTILITIES: (
         {'id': 'menubar.action.editor.compositor'},

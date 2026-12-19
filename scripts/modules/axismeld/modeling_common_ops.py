@@ -23,7 +23,7 @@ from . import liquid_mesh
 from . import joint_mask, mask_return, mask_select, object_walk, particle_mask, pixel_move
 from . import asset_members, create_asset, create_camera, create_light, create_set, curve_create_options, free_image_plane
 from . import illustrator_create, stroke_convert, stroke_nurbs, texture_to_geometry
-from . import attribute_sample_options, display_gizmos, select_bones, visibility_families, volume_primitives
+from . import attribute_sample_options, display_gizmos, select_bones, visibility_families, volume_primitives, world_light
 from . import component_visibility, nurbs_display_options, visibility_options
 from . import replace_options, snap_together_options, universal_options
 from . import type_tool
@@ -2046,7 +2046,7 @@ COMMAND_POLLS = {
     **liquid_mesh.COMMAND_POLLS,
     **stroke_convert.COMMAND_POLLS,
     **stroke_nurbs.COMMAND_POLLS, **texture_to_geometry.COMMAND_POLLS, **illustrator_create.COMMAND_POLLS,
-    **create_camera.COMMAND_POLLS, **create_light.COMMAND_POLLS,
+    **create_camera.COMMAND_POLLS, **create_light.COMMAND_POLLS, **world_light.COMMAND_POLLS,
     **asset_members.COMMAND_POLLS, **create_set.COMMAND_POLLS, **create_asset.COMMAND_POLLS, **free_image_plane.COMMAND_POLLS,
     **nurbs_display_options.COMMAND_POLLS, **visibility_options.COMMAND_POLLS,
     'modify.pause_modifiers': lambda c: node_evaluation.available(c, False),
@@ -2132,7 +2132,7 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (*asset_members.classes, *create_camera.classes, *create_light.classes, *create_set.classes, *create_asset.classes, *free_image_plane.classes,
+classes = (*asset_members.classes, *create_camera.classes, *create_light.classes, *world_light.classes, *create_set.classes, *create_asset.classes, *free_image_plane.classes,
            *curve_create_options.classes, *volume_primitives.classes, *display_gizmos.classes,
            *attribute_sample_options.classes, *visibility_families.classes, *select_bones.classes,
            *convert_type_displace.classes, *pixel_move.classes, *mask_select.classes, *object_walk.classes,

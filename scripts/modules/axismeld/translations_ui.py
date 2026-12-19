@@ -6,6 +6,18 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Ambient Light (World)': '环境光（世界）',
+    'Ambient Light (World) Options': '环境光（世界）选项',
+    'Volume Light (Emissive Volume)': '体积光（发光体积）',
+    'Volume Light (Emissive Volume) Options': '体积光（发光体积）选项',
+    'Pin Attribute Tab in New Window': '在新窗口固定属性页签',
+    'Armature Details (Active Object)': '骨架详情（活动物体）',
+    'Hair Curves (Active Object)': '毛发曲线（活动物体）',
+    'Bones': '骨骼',
+    'Selected / Visible': '已选 / 可见',
+    'Source Curves': '源曲线',
+    'Paint Color or Vertex Group Weights…': '绘制颜色或顶点组权重…',
+    'Paint Color or Weights and Show Brush Settings': '绘制颜色或权重并显示笔刷设置',
     'Find and Copy Shelf Button': '查找并复制工具架按钮',
     'Pin Attribute in New Window': '在新窗口固定属性',
     'AxisMeld Construction Planes': 'AxisMeld 构建平面',

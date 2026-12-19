@@ -30,6 +30,8 @@ enum AxisMeldHudReadout {
   HUD_IN_VIEW_MESSAGES = 1 << 9,
   HUD_CACHE = 1 << 10,
   HUD_MATERIAL_LOADING = 1 << 11,
+  HUD_ARMATURE_DETAILS = 1 << 12,
+  HUD_HAIR_CURVES = 1 << 13,
 };
 int ED_axismeld_hud_readouts_get(const View3D *view);
 void ED_axismeld_hud_readouts_set(View3D *view, int flags);

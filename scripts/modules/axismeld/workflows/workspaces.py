@@ -8,31 +8,35 @@ PRESETS = {
     'MODELING': ('Modeling - Standard', '建模 - 标准'),
     'MODELING_EXPERT': ('Modeling - Expert', '建模 - 专家'),
     'SCULPTING': ('Sculpting', '雕刻'),
+    'POSE_SCULPTING': ('Pose Sculpting (Shape Keys)', '姿态雕刻（形态键）'),
     'UV': ('UV Editing', 'UV 编辑'),
     'RIGGING': ('Rigging', '绑定'),
     'ANIMATION': ('Animation', '动画'),
     'FX': ('FX', '特效'),
     'RENDERING': ('Rendering - Standard', '渲染 - 标准'),
     'RENDERING_EXPERT': ('Rendering - Expert', '渲染 - 专家'),
+    'MOTION_GRAPHICS': ('Motion Graphics (Shader and Graph)', '运动图形（着色器与曲线图）'),
 }
 
 # Only reviewed equivalents share a route with the workspace picker.
 WORKSPACE_MENU = 'maya.common.windows.workspaces'
 WORKSPACE_FILES = ('workspace.import_workspace_files', 'workspace.export_workspace_file')
 MENU_LINK_PRESETS = frozenset({'GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING', 'RIGGING', 'ANIMATION',
-                               'RENDERING', 'RENDERING_EXPERT'})
+                               'RENDERING', 'RENDERING_EXPERT', 'POSE_SCULPTING', 'MOTION_GRAPHICS'})
 WORKSPACE_ROWS = {
     **{WORKSPACE_MENU + '.' + key.split('.')[1]: ('FILE', key) for key in WORKSPACE_FILES},
     WORKSPACE_MENU + '.general': ('PRESET', 'GENERAL'),
     WORKSPACE_MENU + '.modeling_standard': ('PRESET', 'MODELING'),
     WORKSPACE_MENU + '.modeling_expert': ('PRESET', 'MODELING_EXPERT'),
     WORKSPACE_MENU + '.sculpting': ('PRESET', 'SCULPTING'),
+    WORKSPACE_MENU + '.pose_sculpting': ('PRESET', 'POSE_SCULPTING'),
     WORKSPACE_MENU + '.uv_editing': ('PRESET', 'UV'),
     WORKSPACE_MENU + '.rigging': ('PRESET', 'RIGGING'),
     WORKSPACE_MENU + '.animation': ('PRESET', 'ANIMATION'),
     WORKSPACE_MENU + '.fx': ('PRESET', 'FX'),
     WORKSPACE_MENU + '.rendering_standard': ('PRESET', 'RENDERING'),
     WORKSPACE_MENU + '.rendering_expert': ('PRESET', 'RENDERING_EXPERT'),
+    WORKSPACE_MENU + '.motion_graphics': ('PRESET', 'MOTION_GRAPHICS'),
     WORKSPACE_MENU + '.reset_current_workspace_to_factory_default': ('RESET', ''),
     WORKSPACE_MENU + '.save_current_workspace_as': ('SAVE', ''),
     WORKSPACE_MENU + '.disable_docking_undocking': ('LOCK', ''),
@@ -49,6 +53,8 @@ _LAYOUTS = {
     'MODELING': ('MODELING', 'Poly Modeling', 'Modeling Toolkit', ()),
     'MODELING_EXPERT': ('MODELING', 'Poly Modeling', '', ()),
     'SCULPTING': ('MODELING', 'Sculpting', 'Tool', ()),
+    'POSE_SCULPTING': ('MODELING', 'Sculpting', 'Tool', ('DOPESHEET_EDITOR', 'ASSETS', 'PROPERTIES')),
+    'MOTION_GRAPHICS': ('ANIMATION', 'Animation', 'Attribute Editor', ('ShaderNodeTree', 'ASSETS', 'GRAPH_EDITOR')),
     'UV': ('MODELING', 'UV Editing', '', ('UV', 'IMAGE_EDITOR')),
     'RIGGING': ('RIGGING', 'Rigging', 'Channel Box', ('DRIVERS', 'PROPERTIES')),
     'ANIMATION': ('ANIMATION', 'Animation', 'Channel Box', ('GRAPH_EDITOR', 'DOPESHEET_EDITOR', 'NLA_EDITOR')),
@@ -88,6 +94,8 @@ def preset(key, width, height, scale=1.0):
     outline_y = bottom
     companion = None
     tabs = [{'type': editor, 'header': True} for editor in editors]
+    if key == 'POSE_SCULPTING':
+        tabs[0].update(shape_keys=True, channels=True)
 
     if key == 'UV':
         # Give UV the wider half and open its own tool settings instead of two sidebars.

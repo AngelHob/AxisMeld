@@ -506,7 +506,7 @@ def _label(context, workspace):
     return workspace.name
 
 
-_MODE_SAFE = {'SCULPTING', 'MODELING_EXPERT', 'RENDERING_EXPERT'}
+_MODE_SAFE = {'SCULPTING', 'MODELING_EXPERT', 'RENDERING_EXPERT', 'POSE_SCULPTING', 'MOTION_GRAPHICS'}
 _MODE_BLOCKED = ('This layout requires unpinned workspaces with default mode settings.',
                  '此布局要求两个工作区均未固定场景，且工作区模式设置为默认值。')
 
@@ -659,6 +659,12 @@ class AXISMELD_OT_workspace_profile(Operator):
         if properties.action == 'PRESET' and properties.target in _MODE_SAFE:
             if not _mode_safe(context, properties.target):
                 return _t(context, *_MODE_BLOCKED)
+            if properties.target == 'POSE_SCULPTING':
+                return _t(context, 'Show Shape Keys, Assets and Properties without creating keys or changing mode.',
+                          '显示形态键、资产和属性，不创建形态键或切换模式。')
+            if properties.target == 'MOTION_GRAPHICS':
+                return _t(context, 'Show Shader, Assets and Graph editors with the Animation shelf.',
+                          '显示着色器、资产和曲线图编辑器，使用动画工具架。')
             if properties.target == 'RENDERING_EXPERT':
                 return _t(context, 'Show the 3D View and image editor for existing results. No render starts.',
                           '显示 3D 视图和用于查看已有渲染结果的图像编辑器，不启动渲染。')
@@ -910,7 +916,8 @@ def draw_window_item(row, context, node):
     elif action == 'PRESET':
         state = row.row(align=True)
         state.label(text='', icon='RADIOBUT_ON' if _checked_preset(context) == target else 'RADIOBUT_OFF')
-        _button(row.row(align=True), context, action, target, _t(context, *PRESETS[target]), bar._icon(node))
+        icon = {'POSE_SCULPTING': 'SHAPEKEY_DATA', 'MOTION_GRAPHICS': 'GRAPH'}.get(target, bar._icon(node))
+        _button(row.row(align=True), context, action, target, _t(context, *PRESETS[target]), icon)
         if node.get('options') and target in menu_options.TARGETS:
             return menu_options.draw_option(row.row(align=True), context, target)
     else:

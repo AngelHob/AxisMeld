@@ -14,6 +14,8 @@ ACTION_OPTIONS = MappingProxyType({
     if ACTIONS[body].get('maya_command')
 })
 _OTHER = {
+    'object.create_ambient_light': ('lights.ambient_light', 'CreateAmbientLight'),
+    'object.create_volume_light': ('lights.volume_light', 'CreateVolumeLight'),
     'object.create_camera_aim': ('cameras.camera_and_aim', 'CreateCameraAim'),
     'object.create_camera_aim_up': ('cameras.camera_aim_and_up', 'CreateCameraAimUp'),
     'object.create_illustrator': ('adobe_r_illustrator_r_object', 'CreateIllustratorCurves'),
@@ -42,6 +44,19 @@ def resolve(reference, body):
 
 
 def specs():
+    for kind, label, operator, module, reason in (
+            ('ambient', 'Ambient Light (World)', 'world_light', 'world_light',
+             'Add a background shader to this scene. Lights the world and brightens the background.'),
+            ('volume', 'Volume Light (Emissive Volume)', 'volume_light', 'volume_primitives',
+             'Add a mesh filled with an emissive volume at the 3D cursor. Solid view shows the boundary.')):
+        key = 'object.create_' + kind + '_light'
+        rtc = _OTHER[key][1]
+        for options in (False, True):
+            yield op(key + ('.options' if options else ''), label + (' Options' if options else ''), 'Create',
+                     'axismeld.' + operator, section=('Lights',), invoke=True, replayable=False,
+                     kwargs={'show_options': options}, maya=(rtc + ('Options' if options else ''),),
+                     source='scripts/modules/axismeld/' + module + '.py', difference=reason)
+
     for kind, title in (('SUN', 'Directional Light'), ('POINT', 'Point Light'),
                         ('SPOT', 'Spot Light'), ('AREA', 'Area Light')):
         body = 'create.light_' + kind.lower()
