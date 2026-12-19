@@ -48,6 +48,7 @@
 #include "ED_grease_pencil.hh"
 #include "ED_image.hh"
 #include "ED_object.hh"
+#include "ED_paint.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_view3d.hh"
@@ -62,6 +63,7 @@
 #include "BLT_translation.hh"
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_toolsystem.hh"
 #include "WM_types.hh"
 
@@ -320,7 +322,17 @@ static wmOperatorStatus grease_pencil_brush_stroke_invoke(bContext *C,
     return OPERATOR_FINISHED;
   }
 
-  WM_event_add_modal_handler(C, op);
+  wmEventHandler_Op *handler = WM_event_add_modal_handler(C, op);
+  wmWindow *window = CTX_wm_window(C);
+  if (handler && window && ISMOUSE_BUTTON(event->type) &&
+      axismeld_paint_session(C, *window, AxisMeldPaintAction::Check))
+  {
+    /* A live pen drag, like a release-confirm gizmo, owns the gesture until pen-up.
+     * Do not let an underlying transform binding turn into an implicit Return. */
+    WM_modal_tool_handoff_set(handler, [](wmOperator * /*op*/, const int action) {
+      return action == WM_TOOL_BROWSE ? wmToolHandoff::Keep : wmToolHandoff::Consume;
+    });
+  }
   return OPERATOR_RUNNING_MODAL;
 }
 
