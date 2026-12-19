@@ -110,6 +110,14 @@ def discover(root):
             key = 'uv.viewport.' + rid.rsplit('.', 1)[-1]
         if dispatch in hotbox_runtime.TARGET_SELECTION and rid in hotbox_runtime.COMPONENT_MENU_COMMANDS:
             evidence = 'AXM_context_modeling.hh + hotbox_runtime.TARGET_SELECTION'
+        if surface == 'gesture' and rid == 'context.empty.complete_tool':
+            # The idle radial row has no pending tool. Placement owns its own completion ring.
+            evidence = 'view3d_axismeld_hotbox.cc:completion_event (placement only)'
+            key = 'placement.complete'
+        if surface == 'gesture' and rid in {'context.component_menu.scene_assembly.data',
+                                            'context.component_menu.assign_new_material.plugins'}:
+            evidence = 'context_hotbox.py:dynamic (provider placeholder)'
+            key = ''
         if surface == 'space' and rid in work:
             evidence = 'bl_ui/space_axismeld_workspaces.py:populate_hotbox'
             key = work[rid]
