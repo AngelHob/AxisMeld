@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R325–R329 · 通道盒组合筛选与多格录入（开发中）
+
+- [显示筛选](development/2026-12-20-channeltypes.md)、[个人条目](development/2026-12-20-channelpresets.md)和[值框选择](development/2026-12-20-channel-value-field.md)共用固定上下区。[点击](development/2026-12-20-valuepick.md)与[数值提交](development/2026-12-20-valueapply.md)分开。
+
 ## 2026-12-20 · R323–R324 · 视图标题重复与中键拖动分开（开发中）
 
 - [视图菜单](development/2026-12-20-viewrepeat.md)共用既有可用性检查。[标题拖动](development/2026-12-20-menupan.md)越过阈值后交回原生平移。

@@ -441,7 +441,20 @@ struct MenuRepeatPress {
   bool left_title = false;
 };
 
+#ifdef USE_ALLSELECT
+struct AxisMeldValueEdit {
+  int row;
+  int mask;
+  std::string stamp;
+  unsigned int active_uid;
+  Vector<unsigned int> selected;
+};
+#endif
+
 struct HandleButtonData {
+#ifdef USE_ALLSELECT
+  std::optional<AxisMeldValueEdit> axismeld_values;
+#endif
   wmWindowManager *wm = nullptr;
   wmWindow *window = nullptr;
   ScrArea *area = nullptr;
@@ -470,6 +483,7 @@ struct HandleButtonData {
   int axismeld_channel_end = -1;
   int axismeld_channel_hover = -1;
   int axismeld_channel_ctrl_mask = -1;
+  int axismeld_value_mask = -1;
   std::string axismeld_channel_stamp;
   std::shared_ptr<MenuRepeatPress> axismeld_repeat;
   std::string axismeld_quick_token;
@@ -2515,6 +2529,222 @@ static bool selectcontext_begin(bContext *C, Button *but, uiSelectContextStore *
   return success;
 }
 
+/* Only the value widgets opt into this group. Label and scrub selections are independent. */
+static int axismeld_value_index(const Button *but, const StringRef key, const int limit)
+{
+  const auto text = button_context_string_get(but, key);
+  if (!text || text->is_empty()) {
+    return -1;
+  }
+  int index = -1;
+  const auto result = std::from_chars(text->begin(), text->end(), index);
+  return result.ec == std::errc() && result.ptr == text->end() && index >= 0 && index < limit ?
+             index :
+             -1;
+}
+
+static Vector<unsigned int> axismeld_value_objects(bContext *C)
+{
+  Vector<PointerRNA> objects;
+  CTX_data_selected_objects(C, &objects);
+  Vector<unsigned int> ids;
+  for (const PointerRNA &object : objects) {
+    ids.append(object.owner_id->session_uid);
+  }
+  return ids;
+}
+
+static void axismeld_value_begin(bContext *C, Button *but, HandleButtonData *data)
+{
+  data->axismeld_values.reset();
+#ifdef USE_DRAG_MULTINUM
+  if (data->multi_data.has_mbuts) {
+    return;
+  }
+#endif
+  const int row = axismeld_value_index(but, "axismeld_value_row", 10);
+  const int mask = axismeld_value_index(but, "axismeld_value_mask", 1024);
+  if (row < 0 || mask <= 0 || !(mask & (1 << row)) || mask == (1 << row)) {
+    return;
+  }
+  const auto stamp = button_context_string_get(but, "axismeld_value_stamp");
+  data->axismeld_values.emplace(AxisMeldValueEdit{
+      row, mask, stamp ? stamp->c_str() : "", but->rnapoin.owner_id->session_uid,
+      axismeld_value_objects(C)});
+}
+
+static bool axismeld_value_field(Button &field, const int row, const int mode)
+{
+  if (!axismeld_channel_field(&field)) {
+    return false;
+  }
+  const int scale_start = mode >= ROT_MODE_XYZ ? 6 : 7;
+  const StringRef rotation = mode >= ROT_MODE_XYZ ? "rotation_euler" :
+                             mode == ROT_MODE_QUAT ? "rotation_quaternion" :
+                                                     "rotation_axis_angle";
+  const StringRef name = RNA_property_identifier(field.rnaprop);
+  if (row < 3) {
+    return name == "location" && field.rnaindex == row;
+  }
+  if (row < scale_start) {
+    return name == rotation && field.rnaindex == row - 3;
+  }
+  return row < scale_start + 3 && name == "scale" && field.rnaindex == row - scale_start;
+}
+
+enum class ChannelCommit { Native, Applied, Unchanged, Invalid };
+
+static ChannelCommit axismeld_value_commit(bContext *C,
+                                           Button *but,
+                                           HandleButtonData *data,
+                                           const bool delta)
+{
+  const AxisMeldValueEdit &edit = *data->axismeld_values;
+  if (edit.stamp.empty() || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+      CTX_data_active_object(C) != but->rnapoin.data || !axismeld_channel_field(but) ||
+      but->rnapoin.owner_id->session_uid != edit.active_uid ||
+      edit.selected != axismeld_value_objects(C))
+  {
+    return ChannelCommit::Invalid;
+  }
+
+  Button *fields[10] = {};
+  const int mode = RNA_enum_get(&but->rnapoin, "rotation_mode");
+  int found = 0;
+  for (Button &field : but->block->buttons()) {
+    if (!ELEM(field.type, ButtonType::Num, ButtonType::NumSlider)) {
+      continue;
+    }
+    const int row = axismeld_value_index(&field, "axismeld_value_row", 10);
+    if (row < 0 || !(edit.mask & (1 << row))) {
+      continue;
+    }
+    const auto stamp = button_context_string_get(&field, "axismeld_value_stamp");
+    if (fields[row] || !stamp || *stamp != StringRef(edit.stamp) ||
+        axismeld_value_index(&field, "axismeld_value_mask", 1024) != edit.mask ||
+        field.rnapoin.data != but->rnapoin.data || !axismeld_value_field(field, row, mode))
+    {
+      return ChannelCommit::Invalid;
+    }
+    fields[row] = &field;
+    found |= 1 << row;
+  }
+  if (found != edit.mask || fields[edit.row] != but) {
+    return ChannelCommit::Invalid;
+  }
+
+  const StringRef text = StringRef(data->text_edit.edit_string).trim();
+  const bool relative = text.size() >= 2 && text[1] == '=' && ELEM(text[0], '+', '-', '*', '/');
+  const char op = relative ? text[0] : '=';
+  const StringRef input = relative ? text.drop_prefix(2).trim() : text;
+  if (!relative) {
+    /* Never evaluate a native expression or a driver once per field. */
+    const StringRef number = text.startswith("+") ? text.drop_prefix(1) : text;
+    double value;
+    const auto parsed = std::from_chars(number.begin(), number.end(), value);
+    const StringRef suffix = StringRef(parsed.ptr, number.end() - parsed.ptr).trim();
+    if (parsed.ec == std::errc::invalid_argument ||
+        (!suffix.is_empty() && !ELEM(suffix, "mm", "cm", "m", "km", "in", "ft", "deg", "rad", "°")))
+    {
+      return ChannelCommit::Native;
+    }
+  }
+
+  /* Plan every field before the first RNA setter. Read the actual RNA component, not
+   * the active number widget's edit buffer. Keep the real button flags untouched. */
+  Vector<uiSelectContextElem> changes[10];
+  bool changed = false;
+  for (int row = 0; row < 10; row++) {
+    Button *field = fields[row];
+    if (!field) {
+      continue;
+    }
+    double operand;
+    if (!axismeld_channel_operand(C, field, op, input, operand)) {
+      return ChannelCommit::Invalid;
+    }
+    const int index = field->rnaindex;
+    PropertyRNA *prop = field->rnaprop;
+    const float active = RNA_property_float_get_index(&field->rnapoin, prop, index);
+    uiSelectContextStore targets;
+    targets.channel_text = true;
+    if (!data->select_others.channel_single) {
+      Button probe(*field);
+      selectcontext_begin(C, &probe, &targets);
+    }
+    if (!(field->flag & BUT_DRIVEN) &&
+        axismeld_channel_writable(field->rnapoin, prop, index))
+    {
+      uiSelectContextElem item;
+      item.ptr = field->rnapoin;
+      item.val_f = active;
+      targets.elems.append(item);
+    }
+    for (uiSelectContextElem &item : targets.elems) {
+      const double base = item.val_f;
+      double value;
+      switch (op) {
+        case '+':
+          value = base + operand;
+          break;
+        case '-':
+          value = base - operand;
+          break;
+        case '*':
+          value = base * operand;
+          break;
+        case '/':
+          value = base / operand;
+          break;
+        default:
+          value = delta && item.ptr.data != field->rnapoin.data ? base + (operand - active) :
+                                                                  operand;
+          break;
+      }
+      float lower, upper;
+      RNA_property_float_range(&item.ptr, prop, &lower, &upper);
+      if (!std::isfinite(base) || !std::isfinite(value) || value < lower || value > upper ||
+          value < field->hardmin || value > field->hardmax)
+      {
+        return ChannelCommit::Invalid;
+      }
+      if (float(value) != item.val_f) {
+        item.val_f = float(value);
+        changes[row].append(item);
+        changed = true;
+      }
+    }
+  }
+  if (!changed) {
+    return ChannelCommit::Unchanged;
+  }
+  for (int row = 0; row < 10; row++) {
+    if (changes[row].is_empty()) {
+      continue;
+    }
+    Button &field = *fields[row];
+    for (uiSelectContextElem &item : changes[row]) {
+      RNA_property_float_set_index(&item.ptr, field.rnaprop, field.rnaindex, item.val_f);
+    }
+  }
+  /* Auto-key only after the complete transform is in place. The exit path still owns undo. */
+  for (int row = 0; row < 10; row++) {
+    if (changes[row].is_empty()) {
+      continue;
+    }
+    Button key(*fields[row]);
+    for (uiSelectContextElem &item : changes[row]) {
+      key.rnapoin = item.ptr;
+      RNA_property_update(C, &key.rnapoin, key.rnaprop);
+      apply_but_autokey(C, &key);
+    }
+  }
+  data->select_others.channel_skip_active = true;
+  data->retval = but->retval;
+  data->applied = true;
+  return ChannelCommit::Applied;
+}
+
 static void selectcontext_end(Button *but, uiSelectContextStore *selctx_data)
 {
   if (selctx_data->do_free) {
@@ -2898,6 +3128,19 @@ static void apply_but(
         const bool driver = expression || data->text_edit.edit_string[0] == '#';
         selection.channel_skip_active = !expression && !axismeld_channel_writable(
             but->rnapoin, but->rnaprop, but->rnaindex);
+        if (data->axismeld_values && !driver) {
+          const ChannelCommit result = axismeld_value_commit(C, but, data, IS_ALLSELECT_EVENT(event));
+          if (result != ChannelCommit::Native) {
+            if (result == ChannelCommit::Invalid) {
+              BKE_report(CTX_wm_reports(C),
+                         RPT_ERROR,
+                         RPT_("Channel selection changed or input is invalid. No values changed"));
+              WM_report_banner_show(CTX_wm_manager(C), CTX_wm_window(C));
+            }
+            data->cancel = result != ChannelCommit::Applied;
+            return;
+          }
+        }
         if (!selection.channel_single && !driver) {
           /* Preserve the original Alt-at-confirmation delta shortcut. */
           selection.is_copy = !IS_ALLSELECT_EVENT(event);
@@ -4465,6 +4708,7 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
   if (is_num_but) {
     if (axismeld_channel_field(but) && CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
       data->select_others.channel_text = true;
+      axismeld_value_begin(C, but, data);
       data->select_others.channel_single |= IS_ALLSELECT_EVENT(win->runtime->eventstate);
     }
     else if (IS_ALLSELECT_EVENT(win->runtime->eventstate)) {
@@ -5918,21 +6162,64 @@ static std::string axismeld_channel_stamp(const Button *but)
   return token && view ? std::string(token->c_str()) + '\n' + view->c_str() : std::string();
 }
 
+#ifdef USE_ALLSELECT
+static int axismeld_value_row(const Button *but)
+{
+  if (!but || !ELEM(but->type, ButtonType::Num, ButtonType::NumSlider) ||
+      (but->flag & (BUT_DISABLED | UI_HIDDEN | BUT_DRIVEN)) || !axismeld_channel_field(but))
+  {
+    return -1;
+  }
+  return axismeld_value_index(but, "axismeld_value_row", 10);
+}
+
+static int axismeld_value_mask(const Button *but)
+{
+  return axismeld_value_index(but, "axismeld_value_mask", 1024);
+}
+#endif
+
+/* The two gestures share the hit-test and preview but never share selection state. */
+static int axismeld_channel_match(const Button *but, const HandleButtonData &data)
+{
+#ifdef USE_ALLSELECT
+  if (data.axismeld_value_mask >= 0) {
+    const int row = axismeld_value_row(but);
+    if (row < 0 || axismeld_value_mask(but) != data.axismeld_value_mask) {
+      return -1;
+    }
+    const auto stamp = button_context_string_get(but, "axismeld_value_stamp");
+    return stamp && data.axismeld_channel_stamp == stamp->c_str() ? row : -1;
+  }
+#endif
+  const int row = axismeld_channel_label(but);
+  return row >= 0 && data.axismeld_channel_stamp == axismeld_channel_stamp(but) ? row : -1;
+}
+
 static int axismeld_channel_pick(const Button *but, const HandleButtonData *data, const wmEvent *event)
 {
   const int origin[2] = {data->dragstartx, data->dragstarty};
-  if (axismeld_channel_label(but) != data->axismeld_channel_start ||
+  const bool values = data->axismeld_value_mask >= 0;
+  const bool ctrl_range = data->axismeld_channel_ctrl_mask >= 0;
+  const int modifiers = (ctrl_range ? KM_CTRL : 0) | (values ? KM_SHIFT : 0);
+  if (axismeld_channel_match(but, *data) != data->axismeld_channel_start ||
       data->axismeld_channel_stamp.empty() ||
-      data->axismeld_channel_stamp != axismeld_channel_stamp(but) ||
-      !button_contains_point_px(but, data->region, origin))
+      !button_contains_point_px(but, data->region, origin) ||
+      (values && (event->modifier != modifiers || event->keymodifier ||
+                  button_find_mouse_over_ex(data->region, origin, false, false, nullptr, nullptr) !=
+                      but)))
   {
     return -1;
   }
   if (button_contains_point_px(but, data->region, event->xy)) {
+    if (values &&
+        button_find_mouse_over_ex(data->region, event->xy, false, false, nullptr, nullptr) != but)
+    {
+      return -1;
+    }
     return data->axismeld_channel_start;
   }
-  const bool ctrl_range = data->axismeld_channel_ctrl_mask >= 0;
-  if ((ctrl_range ? event->modifier != KM_CTRL : event->modifier != 0) || event->keymodifier ||
+  if (event->modifier != modifiers || event->keymodifier ||
       std::abs(event->xy[1] - origin[1]) <= WM_event_drag_threshold(event))
   {
     return -1;
@@ -5940,9 +6227,9 @@ static int axismeld_channel_pick(const Button *but, const HandleButtonData *data
   /* Native hit testing also clips the independently scrolled upper/lower panels. */
   Button *end = button_find_mouse_over_ex(
       data->region, event->xy, false, false, nullptr, nullptr);
-  const int row = axismeld_channel_label(end);
+  const int row = axismeld_channel_match(end, *data);
   if (row < 0 || row == data->axismeld_channel_start || end->block != but->block ||
-      data->axismeld_channel_stamp != axismeld_channel_stamp(end))
+      (values && end->rnapoin.data != but->rnapoin.data))
   {
     return -1;
   }
@@ -5972,8 +6259,8 @@ std::optional<bool> channel_drag_selection(const Button *but)
   if (first < 0 || last < 0 || first == last) {
     return std::nullopt;
   }
-  const int row = axismeld_channel_label(but);
-  if (row < 0 || axismeld_channel_stamp(but) != data.axismeld_channel_stamp) {
+  const int row = axismeld_channel_match(but, data);
+  if (row < 0) {
     return std::nullopt;
   }
   const bool in_range = row >= std::min(first, last) && row <= std::max(first, last);
@@ -9981,6 +10268,41 @@ static void axismeld_preview_drag(
   }
 }
 
+#ifdef USE_ALLSELECT
+static bool axismeld_value_context(bContext *C, Button *but, HandleButtonData *data)
+{
+  return data->area && data->area->spacetype == SPACE_VIEW3D &&
+         data->region->regiontype == RGN_TYPE_UI && !but->block->handle &&
+         CTX_wm_area(C) == data->area && CTX_wm_region(C) == data->region &&
+         CTX_data_mode_enum(C) == CTX_MODE_OBJECT && CTX_data_active_object(C) == but->rnapoin.data &&
+         axismeld_channel_writable(but->rnapoin, but->rnaprop, but->rnaindex);
+}
+
+static void axismeld_value_release(bContext *C,
+                                   Button *but,
+                                   HandleButtonData *data,
+                                   const wmEvent *event)
+{
+  const int row = axismeld_channel_pick(but, data, event);
+  if (row < 0 || !axismeld_value_context(C, but, data)) {
+    return;
+  }
+  Button *end = button_find_mouse_over_ex(data->region, event->xy, false, false, nullptr, nullptr);
+  if (!end || !axismeld_channel_writable(end->rnapoin, end->rnaprop, end->rnaindex)) {
+    return;
+  }
+  if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_value_pick", true)) {
+    PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
+    RNA_string_set(props, "stamp", data->axismeld_channel_stamp.c_str());
+    RNA_int_set(props, "row", data->axismeld_channel_start);
+    RNA_int_set(props, "range_end", row == data->axismeld_channel_start ? -1 : row);
+    RNA_boolean_set(props, "ctrl", data->axismeld_channel_ctrl_mask >= 0);
+    RNA_boolean_set(props, "shift", true);
+    handle_afterfunc_add_operator_ex(ot, &props, wm::OpCallContext::ExecDefault, nullptr);
+  }
+}
+#endif
+
 static int do_button(bContext *C, Block *block, Button *but, const wmEvent *event)
 {
   HandleButtonData *data = but->active;
@@ -10105,6 +10427,33 @@ static int do_button(bContext *C, Block *block, Button *but, const wmEvent *even
      * through to parts of the UI that are logically behind this button, see: #92364. */
     return WM_UI_HANDLER_CONTINUE;
   }
+
+#ifdef USE_ALLSELECT
+  if (!is_disabled && data->state == BUTTON_STATE_HIGHLIGHT && event->type == LEFTMOUSE &&
+      event->val == KM_PRESS && !event->keymodifier &&
+      ELEM(event->modifier, KM_SHIFT, (KM_SHIFT | KM_CTRL)) &&
+      ELEM(but->type, ButtonType::Num, ButtonType::NumSlider) &&
+      button_context_string_get(but, "axismeld_value_row") && axismeld_channel_field(but))
+  {
+    const int row = axismeld_value_row(but);
+    const int mask = axismeld_value_mask(but);
+    const auto stamp = button_context_string_get(but, "axismeld_value_stamp");
+    /* Never start a numeric edit on a stale or locked field during a selection gesture. */
+    if (row >= 0 && mask >= 0 && stamp && !stamp->is_empty() &&
+        axismeld_value_context(C, but, data) &&
+        button_find_mouse_over_ex(data->region, event->xy, false, false, nullptr, nullptr) == but)
+    {
+      data->axismeld_value_mask = mask;
+      data->axismeld_channel_start = row;
+      data->axismeld_channel_ctrl_mask = (event->modifier & KM_CTRL) ? mask : -1;
+      data->axismeld_channel_stamp = stamp->c_str();
+      data->dragstartx = event->xy[0];
+      data->dragstarty = event->xy[1];
+      button_activate_state(C, but, BUTTON_STATE_WAIT_RELEASE);
+    }
+    return WM_UI_HANDLER_BREAK;
+  }
+#endif
 
   if (data->state == BUTTON_STATE_HIGHLIGHT && event->val == KM_PRESS &&
       event->modifier == KM_CTRL && !event->keymodifier &&
@@ -12099,6 +12448,32 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
     /* handle button type specific events */
     retval = do_button(C, block, but, event);
   }
+#ifdef USE_ALLSELECT
+  else if (data->state == BUTTON_STATE_WAIT_RELEASE && data->axismeld_value_mask >= 0) {
+    const int modifiers = data->axismeld_channel_ctrl_mask >= 0 ? (KM_SHIFT | KM_CTRL) : KM_SHIFT;
+    const bool release = event->type == LEFTMOUSE && event->val == KM_RELEASE;
+    const bool cancel = ELEM(event->type, WINDEACTIVATE, EVT_BUT_CANCEL, EVT_ESCKEY, RIGHTMOUSE) ||
+                        (event->type == MIDDLEMOUSE && event->val == KM_PRESS) ||
+                        ((ISKEYBOARD(event->type) || event->type == MOUSEMOVE || release) &&
+                         (event->modifier != modifiers || event->keymodifier));
+    if (cancel || release) {
+      if (!cancel) {
+        axismeld_value_release(C, but, data, event);
+      }
+      /* End as an unapplied button even on success. Only the deferred selection op runs. */
+      data->cancel = true;
+      button_activate_state(C, but, BUTTON_STATE_EXIT);
+    }
+    else if (event->type == MOUSEMOVE) {
+      const int row = axismeld_channel_pick(but, data, event);
+      if (data->axismeld_channel_hover != row) {
+        data->axismeld_channel_hover = row;
+        ED_region_tag_redraw_no_rebuild(region);
+      }
+    }
+    retval = WM_UI_HANDLER_BREAK;
+  }
+#endif
   else if (data->state == BUTTON_STATE_WAIT_RELEASE) {
     if (data->axismeld_channel_start >= 0 &&
         (event->type == MOUSEMOVE || ISKEYBOARD(event->type)))

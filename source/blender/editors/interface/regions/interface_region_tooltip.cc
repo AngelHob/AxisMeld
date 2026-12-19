@@ -1142,6 +1142,18 @@ static std::unique_ptr<TooltipData> tooltip_data_from_button_or_extra_icon(
     return data->fields.is_empty() ? nullptr : std::move(data);
   }
 
+  if (!extra_icon && but->context && ELEM(but->type, ButtonType::Num, ButtonType::NumSlider) &&
+      !(but->flag & (BUT_DRIVEN | BUT_DISABLED)))
+  {
+    if (const auto selected = button_context_string_get(but, "axismeld_value_selected")) {
+      const char *hint = *selected == "1" ?
+                             TIP_("Enter a number or use +=, -=, *=, /= for each value. Alt-click edits the active object only") :
+                             TIP_("Shift-click or Shift-drag value fields for a range. Ctrl-Shift adds or removes fields. Type in a selected field to set the group");
+      tooltip_text_field_add(
+          *data, hint, {}, TIP_STYLE_NORMAL, TIP_LC_NORMAL, !data->fields.is_empty());
+    }
+  }
+
   /* Enum field label & tip. */
   if (!enum_tip.empty()) {
     enum_tip = tooltip_with_period(enum_tip);

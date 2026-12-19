@@ -6260,6 +6260,26 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
 
   const float zoom = 1.0f / but->block->aspect;
   wt->state(wt, &state, state.emboss);
+  if (but->context && ELEM(but->type, ButtonType::Num, ButtonType::NumSlider) &&
+      !state.is_text_input && !(state.but_flag & (BUT_DISABLED | BUT_INACTIVE | BUT_DRIVEN)))
+  {
+    /* Field selection is independent of the name on its left. Tint the field but keep
+     * the original animation color, key decorators and active text-edit caret. */
+    if (const auto marked = button_context_string_get(but, "axismeld_value_selected")) {
+      if (channel_drag_selection(but).value_or(*marked == "1")) {
+        const uchar *accent = theme::theme_get()->tui.wcol_toggle.inner_sel;
+        if (!(state.but_flag & (BUT_ANIMATED | BUT_ANIMATED_KEY | BUT_OVERRIDDEN | BUT_REDALERT)) &&
+            !(state.but_drawflag & BUT_ANIMATED_CHANGED))
+        {
+          color_blend_v3_v3(wt->wcol.inner, accent, 0.65f);
+          color_ensure_contrast_v3(wt->wcol.text, wt->wcol.inner, 100);
+        }
+        copy_v3_v3_uchar(wt->wcol.outline, accent);
+        color_ensure_contrast_v3(wt->wcol.outline, wt->wcol.inner, 54);
+        wt->wcol.outline[3] = 255;
+      }
+    }
+  }
   if (wt->draw == widget_menubut && state.emboss == EmbossType::Emboss && region &&
       ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER) && maya_workspace(C))
   {

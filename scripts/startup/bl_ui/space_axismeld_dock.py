@@ -10,6 +10,8 @@ from . import space_axismeld_channel_editors as channel_editors
 from . import space_axismeld_channel_links as channel_links
 from . import space_axismeld_channel_keys as channel_keys
 from . import space_axismeld_channel_sync as channel_sync
+from . import space_axismeld_channel_values as channel_values
+from . import space_axismeld_channel_presets as channel_presets
 from . import space_axismeld_track_bar as track_bar
 from axismeld.translations import iface, tip
 
@@ -326,9 +328,17 @@ _TRANSFORM_FILTERS = (
     ('SCALE', 'Scale Rows Only', '仅缩放行'),
 )
 _GROUP_MODES = frozenset(mode for mode, _, _ in _TRANSFORM_FILTERS)
+_TYPE_SWITCHES = (
+    ('TOGGLE_TRANSLATE', 'Translate', '平移'),
+    ('TOGGLE_ROTATE', 'Rotate', '旋转'),
+    ('TOGGLE_SCALE', 'Scale', '缩放'),
+)
+_TYPE_BITS = {mode: 1 << i for i, (mode, _, _) in enumerate(_TYPE_SWITCHES)}
 _FILTERS = (
     ('ALL', 'Show All Transform Channels', '显示全部变换通道'),
     ('SELECTED', 'Only Selected Rows', '仅所选行'),
+    ('SELECTED_TYPES', 'Show Selected Types', '显示所选类型'),
+    ('INVERT_SHOWN', 'Invert Shown Rows', '反转显示行'),
     *_TRANSFORM_FILTERS,
     ('KEYED', 'Keys or Samples in Active Action', '当前动作中有键或采样的行'),
     ('MUTED', 'Muted Curves in Active Action', '当前动作中已禁用的曲线'),
@@ -342,7 +352,7 @@ _FILTERS = (
 def _shown(target, rows, mode, pinned):
     if mode == 'ALL':
         return (1 << len(rows)) - 1
-    if mode in {'SELECTED', 'HIDE'}:
+    if mode in {'SELECTED', 'HIDE', 'TYPE_ROWS'}:
         return pinned
     if mode in _GROUP_MODES:
         # Preserve original row indices, including the fourth quaternion or axis-angle row.
@@ -400,6 +410,7 @@ def _hideable_locks(target, rows):
 
 
 def _set_filter(context, token, mode, pinned, mask, anchor, *, hide_locked=0):
+    channel_values.forget(context)
     if mode == 'ALL' and not hide_locked:
         _channel_filters.pop(token, None)
     else:
@@ -428,6 +439,38 @@ def _channel_view(context, token):
             mode = 'LOCK_HIDE'
     mask, anchor = _channel_selection.get(token, (0, -1))
     return mode, shown, mask & shown, anchor if anchor >= 0 and shown & (1 << anchor) else -1
+
+
+def _type_rows(target):
+    rows = channel_actions.rows(target)
+    for i, (mode, _, _) in enumerate(_TRANSFORM_FILTERS):
+        yield 1 << i, mode, _shown(target, rows, mode, 0)
+
+
+def type_bits(target, shown):
+    """A partially shown type also contributes its bit (T=1, R=2, S=4)."""
+    return sum(bit for bit, _, rows in _type_rows(target) if shown & rows)
+
+
+def type_mask(target, bits):
+    return sum(rows for bit, _, rows in _type_rows(target) if bits & bit)
+
+
+def _apply_rows(context, token, view, shown):
+    target = _target(context)
+    mode = next((name for _, name, rows in _type_rows(target) if rows == shown), 'TYPE_ROWS')
+    if shown == type_mask(target, 7):
+        mode = 'ALL'
+    _set_filter(context, token, mode, shown if mode == 'TYPE_ROWS' else 0, view[2], view[3])
+
+
+def apply_types(context, token, view, bits):
+    """Replace only the original transform view, including a valid empty set."""
+    if (type(bits) is not int or not 0 <= bits <= 7 or not token or token != _channel_token(context) or
+            token in _scrub_preview or view != _channel_view(context, token)):
+        return False
+    _apply_rows(context, token, view, type_mask(_target(context), bits))
+    return True
 
 
 def _channel_stamp(context, token):
@@ -463,6 +506,19 @@ class AXISMELD_OT_channel_filter(Operator):
 
     @classmethod
     def description(cls, context, properties):
+        if properties.mode in _TYPE_BITS:
+            from .space_axismeld_layout import _t
+            return _t(context, 'Toggle this transform type. A dash means some rows are visible. '
+                      'Click to hide them, then click again to show the entire type.',
+                      '切换此变换类型。短横线表示仅显示部分行，单击隐藏，再次单击显示整类。')
+        if properties.mode == 'SELECTED_TYPES':
+            from .space_axismeld_layout import _t
+            return _t(context, 'Show all transform rows of the highlighted types, including hidden rows',
+                      '显示高亮行所属类型的全部变换行，包括已隐藏的行')
+        if properties.mode == 'INVERT_SHOWN':
+            from .space_axismeld_layout import _t
+            return _t(context, 'Replace the filter with the currently hidden transform rows. Locks stay unchanged',
+                      '替换筛选条件，仅显示当前隐藏的变换行。锁定状态不变')
         if properties.mode == 'LOCKED':
             from .space_axismeld_layout import _t
             return _t(context, 'Replace the filter and show locked transform rows, including hidden ones. '
@@ -477,12 +533,25 @@ class AXISMELD_OT_channel_filter(Operator):
 
     def execute(self, context):
         if (not self.token or self.token != _channel_token(context) or
-                self.mode not in {key for key, _, _ in _FILTERS}):
+                (self.mode not in _TYPE_BITS and self.mode not in {key for key, _, _ in _FILTERS})):
             return {'CANCELLED'}
         view = _channel_view(context, self.token)
         _, visible, mask, anchor = view
-        if self.display != repr(view) or (self.mode in {'SELECTED', 'HIDE'} and not mask):
+        if self.display != repr(view) or (self.mode in {'SELECTED', 'SELECTED_TYPES', 'HIDE'} and not mask):
             return {'CANCELLED'}
+        if self.mode in _TYPE_BITS or self.mode in {'SELECTED_TYPES', 'INVERT_SHOWN'}:
+            if self.token in _scrub_preview:
+                return {'CANCELLED'}
+            target = _target(context)
+            if self.mode == 'SELECTED_TYPES':
+                shown = type_mask(target, type_bits(target, mask))
+            elif self.mode == 'INVERT_SHOWN':
+                shown = type_mask(target, 7) & ~visible
+            else:
+                group = type_mask(target, _TYPE_BITS[self.mode])
+                shown = visible & ~group if visible & group else visible | group
+            _apply_rows(context, self.token, view, shown)
+            return {'FINISHED'}
         if (self.mode in _GROUP_MODES or self.mode == 'LOCKED') and self.token in _scrub_preview:
             return {'CANCELLED'}
         pinned = mask if self.mode == 'SELECTED' else 0
@@ -516,6 +585,32 @@ def _empty_display_menu(layout, context, section):
     return True
 
 
+class VIEW3D_MT_axismeld_channel_types(Menu):
+    bl_label = 'Transform Attributes'
+
+    def draw(self, context):
+        from .space_axismeld_layout import _t
+        token = _channel_token(context)
+        if not token or token != getattr(context, 'axismeld_group_source', None):
+            return
+        view = _channel_view(context, token)
+        if repr(view) != getattr(context, 'axismeld_channel_view', None):
+            return
+        layout = self.layout
+        layout.operator_context = 'INVOKE_REGION_WIN'
+        layout.enabled = token not in _scrub_preview
+        target = _target(context)
+        for mode, en, zh in _TYPE_SWITCHES:
+            group = type_mask(target, _TYPE_BITS[mode])
+            visible = view[1] & group
+            icon = 'CHECKBOX_HLT' if visible == group else 'REMOVE' if visible else 'CHECKBOX_DEHLT'
+            _filter_button(layout, token, view, mode, _t(context, en, zh), icon)
+        layout.separator()
+        for mode, en, zh in _TRANSFORM_FILTERS:
+            icon = 'RADIOBUT_ON' if view[0] == mode else 'RADIOBUT_OFF'
+            _filter_button(layout, token, view, mode, _t(context, en, zh), icon)
+
+
 class VIEW3D_MT_axismeld_channel_filter(Menu):
     bl_label = 'Show Transform Channels'
 
@@ -531,13 +626,28 @@ class VIEW3D_MT_axismeld_channel_filter(Menu):
             return
         self.layout.operator_context = 'INVOKE_REGION_WIN'
         for mode, en, zh in _FILTERS:
+            if mode in _GROUP_MODES:
+                if mode == 'TRANSLATE':
+                    sub = self.layout.row()
+                    sub.enabled = token not in _scrub_preview
+                    sub.context_string_set('axismeld_group_source', token)
+                    sub.context_string_set('axismeld_channel_view', repr(view))
+                    sub.menu('VIEW3D_MT_axismeld_channel_types', text=_t(context, 'Attributes', '属性'),
+                             translate=False, icon='FILTER')
+                continue
             row = self.layout.row()
-            row.enabled = ((mode not in {'SELECTED', 'HIDE'} or bool(view[2])) and
-                           (token not in _scrub_preview or (mode not in {'HIDE', 'LOCKED'} and mode not in _GROUP_MODES)))
+            row.enabled = ((mode not in {'SELECTED', 'SELECTED_TYPES', 'HIDE'} or bool(view[2])) and
+                           (token not in _scrub_preview or mode not in {
+                               'HIDE', 'LOCKED', 'SELECTED_TYPES', 'INVERT_SHOWN'}))
             icon = 'RADIOBUT_ON' if view[0] == mode else 'RADIOBUT_OFF'
-            if mode == 'HIDE' and view[0] != mode:
+            if mode == 'SELECTED_TYPES':
+                icon = 'RESTRICT_SELECT_OFF'
+            elif mode == 'INVERT_SHOWN':
+                icon = 'ARROW_LEFTRIGHT'
+            elif mode == 'HIDE' and view[0] != mode:
                 icon = 'HIDE_ON'
             _filter_button(row, token, view, mode, _t(context, en, zh), icon)
+        channel_presets.draw(self.layout, context, token, view)
         channel_attributes.draw_toggle(self.layout, context, token)
 
 
@@ -629,6 +739,7 @@ class AXISMELD_OT_select_channel(Operator):
             old = next(iter(_channel_selection))
             _channel_selection.pop(old)
             _scrub_targets.pop(old, None)
+        channel_values.forget(context)
         _channel_selection[self.token] = selection
         channel_sync.sync(context, self.token, selection[0])
         _scrub_targets.pop(self.token, None)
@@ -1553,11 +1664,14 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
         token = _channel_token(context) if target is not None else ''
         reveal = channel_links.take_reveal(context, token)
         if target is None:
+            channel_values.forget(context)
             _channel_hint(layout, context)
             return
         if reveal is not None:
             layout.context_string_set('axismeld_reveal_channel', str(reveal))
-        heading = layout
+        view = _channel_view(context, token) if token else None
+        value_mask, _, value_stamp = channel_values.snapshot(context, token, view)
+        heading = layout.row(align=True) if value_mask else layout
         if token in _scrub_preview:
             from .space_axismeld_channel_preview import counts
             if (numbers := counts(token)) is not None:
@@ -1568,6 +1682,7 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             heading = heading.row(align=True)
             heading.context_string_set('axismeld_channel_short_name', target.name)
         heading.prop(target, 'name', text='', icon='BONE_DATA' if target != context.active_object else 'OBJECT_DATA')
+        channel_values.heading(heading, value_mask, value_stamp)
         if context.mode == 'EDIT_MESH':
             op = layout.operator('axismeld.dock_page', text='Component Transform', icon='EDITMODE_HLT')
             op.page, op.token = 'Item', menubar_runtime.source_token(context)
@@ -1578,7 +1693,6 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             return
         rotation = channel_actions.rotation_path(target)
         if token:
-            view = _channel_view(context, token)
             _, shown, mask, _ = view
             if not shown:
                 from .space_axismeld_layout import _t
@@ -1621,6 +1735,7 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                     value = split.row(align=True)
                     if context.mode == 'OBJECT':
                         value.context_string_set('axismeld_channel', prop)
+                        channel_values.mark(value, number, value_mask, value_stamp)
                     preview = _scrub_preview.get(token, {}).get((prop, index))
                     if preview is None:
                         value.prop(target, prop, index=index, text='')
@@ -3331,6 +3446,7 @@ def _reset(_unused):
     _anim_views.clear()
     track_bar.reset()
     _channel_selection.clear()
+    channel_values.reset()
     channel_sync.reset()
     channel_attributes.reset()
     channel_links.reset()
@@ -3384,7 +3500,10 @@ classes = (
     AXISMELD_OT_animation_track,
     *track_bar.classes,
     AXISMELD_OT_channel_filter,
+    *channel_values.classes,
+    *channel_presets.classes,
     AXISMELD_OT_channel_lead,
+    VIEW3D_MT_axismeld_channel_types,
     VIEW3D_MT_axismeld_channel_filter,
     *channel_sync.classes,
     *channel_attributes.classes,

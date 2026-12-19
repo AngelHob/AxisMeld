@@ -7,6 +7,8 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Shift-click or Shift-drag value fields for a range. Ctrl-Shift adds or removes fields. Type in a selected field to set the group': 'Shift 单击或拖过数值框连选，Ctrl＋Shift 增减。在选中的框内输入可同时修改整组',
+    'Enter a number or use +=, -=, *=, /= for each value. Alt-click edits the active object only': '输入数值，或用 +=、-=、*=、/= 分别调整。Alt 单击只改活动物体',
     'Show the main shelf before adding an item.': '请先显示主工具架。',
     'Only the main command can be added to the shelf.': '只能将菜单正文命令添加到工具架。',
     'This menu item cannot be added to the shelf.': '无法将此菜单项添加到工具架。',

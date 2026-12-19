@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Select Channel Values': '选择通道数值框',
+    'Custom Transform Filter': '自定义变换筛选',
+    'Custom Transform Filters': '自定义变换筛选',
+    'Transform Attributes': '变换属性',
+    'Channel selection changed or input is invalid. No values changed': '通道选择已改变或输入无效，未更改任何值',
     'Remember Menu Selection': '记住菜单选择',
     'Repeat Last Menu Command': '重复上一次菜单命令',
     'No repeatable command in this menu yet.': '这个菜单还没有可重复的命令。',
