@@ -6,6 +6,7 @@ from bpy.props import StringProperty, BoolProperty, EnumProperty, FloatProperty,
 
 from axismeld import adapter, runtime, hotbox_runtime, hotkey_keyboard, marking_editor, viewport_actions
 from axismeld.context_hotbox import COMPONENT_HOTBOX
+from axismeld import control_hotbox
 from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
 from axismeld import pick_angle
 from axismeld.tool_hotbox import CURRENT_TOOL_HOTBOX
@@ -194,10 +195,15 @@ class AXISMELD_OT_command(Operator):
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
     def _native_component(self, context, event):
-        background = event.type == 'RIGHTMOUSE' and context.mode == 'OBJECT'
+        right = event.type == 'RIGHTMOUSE'
+        background = right and context.mode == 'OBJECT'
+        control = control_hotbox.domain(context) if right else None
+        if context.mode in control_hotbox.MODES.values() and not control:
+            return {'PASS_THROUGH'}
         result = bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(
-                context, include_empty_rmb=background, include_workflows=False, component_actions=True),
+                context, include_empty_rmb=background, include_workflows=False, component_actions=True,
+                control_shape=control),
             tool_menu='context.components')
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 

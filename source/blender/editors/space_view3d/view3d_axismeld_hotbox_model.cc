@@ -798,6 +798,42 @@ struct Parser {
         (!text(*dict, "presentation", out.presentation) || kind != "menu" ||
          (out.presentation != "radial" && out.presentation != "list")))
       return false;
+    if (out.id == control_rmb_root || out.id == control_rmb_menu) {
+      if (depth != 2 || parent_id != "internal" || parent_presentation != "list" ||
+          kind != "menu" || out.presentation != (out.id == control_rmb_root ? "radial" : "list") ||
+          children->elements().is_empty())
+      {
+        return false;
+      }
+    }
+    else if (parent_id == control_rmb_root || parent_id == control_rmb_menu) {
+      const ControlRmbRow *row = control_rmb_row(out.id);
+      if (depth != 3 || !row || row->direction != out.direction ||
+          (row->direction.empty() ? control_rmb_menu : control_rmb_root) != parent_id ||
+          !children->elements().is_empty() || !out.indicator.empty() || !out.value.empty())
+      {
+        return false;
+      }
+      /* Terminal rows have their own allow-list. Never fall through to ordinary commands. */
+      if (!row->command.empty()) {
+        out.kind = MenuKind::Command;
+        return kind == "command" && out.command == row->command;
+      }
+      if (out.enabled || !out.command.empty()) {
+        return false;
+      }
+      if (parent_id == control_rmb_menu) {
+        out.kind = MenuKind::Separator;
+        return kind == "separator";
+      }
+      out.kind = MenuKind::Disabled;
+      return kind == "disabled" && !out.reason.empty();
+    }
+    else if (out.id.starts_with("context.control_points.") ||
+             out.id.starts_with("context.control_menu.") || out.command.starts_with("control."))
+    {
+      return false;
+    }
     /* Only the four tool companions own the Angle radio and its dialog cell. */
     constexpr std::string_view angle_key = "selection.constraint_angle";
     constexpr std::string_view options_key = "selection.constraint_angle.options";
@@ -1646,6 +1682,15 @@ bool parse_menu_snapshot(const std::string_view json, MenuSnapshot &out, std::st
   const char *groups[] = {"common", "pane", "center", "modeling"};
   const MenuNode &last_base = next.menus[base_count - 1];
   const bool has_internal = last_base.id == "internal";
+  /* These direct-session roots are never valid center-button destinations. */
+  const bool control_ring = parser.menu_ids.erase(std::string(control_rmb_root)) != 0;
+  const bool control_list = parser.menu_ids.erase(std::string(control_rmb_menu)) != 0;
+  if (control_ring != control_list || (control_ring && !has_internal)) {
+    return false;
+  }
+  if (control_ring) {
+    parser.menu_ids.erase("internal");
+  }
   const size_t ordinary_count = base_count - size_t(has_internal);
   const size_t complete_count = 4 + std::size(companion_roots);
   const size_t legacy_complete_count = complete_count - 1;

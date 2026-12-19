@@ -5,7 +5,15 @@
 Names of user objects, bones, paths and feature-set authors are not catalog keys.
 """
 
-ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ZH_HANS = {
+    'Lattice Point': '晶格点',
+    'Surface Patch': '曲面面片',
+    'Surface UV': '曲面 UV',
+    'Hull (Linked Spline)': '控制多边形（关联样条）',
+    'Hull Row / Column…': '控制网格行或列…',
+    'Bezier Anchor': '贝塞尔锚点',
+    'Blender Context Menu…': 'Blender 上下文菜单…',
+ 'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
  "Edit Component Pivot": "编辑组件枢轴",
  "Place the temporary pivot of the mesh selection in this viewport": "设置此视图内网格选区的临时枢轴",
  "Remove the temporary mesh pivot from this viewport": "清除当前视图的临时网格枢轴",

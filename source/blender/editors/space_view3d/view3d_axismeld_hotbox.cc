@@ -138,6 +138,7 @@ struct HotboxData : HotboxVisual {
   unsigned int object_active_uid = 0;
   std::vector<std::pair<unsigned int, unsigned int>> object_selection;
   wmEventModifierFlag required_modifiers = wmEventModifierFlag(0);
+  unsigned int control_workspace_uid = 0;
   unsigned int component_target_uid = 0;
   unsigned int component_data_uid = 0;
   unsigned int component_active_uid = 0;
@@ -702,6 +703,17 @@ static bool empty_rmb_tree_allowed(const MenuNode &root)
          north.children.empty();
 }
 
+static bool control_tree_allowed(const MenuNode &node)
+{
+  if (node.kind == MenuKind::Setting ||
+      (node.kind == MenuKind::Command &&
+       (!node.command.starts_with("control.") || !control_rmb_allows_command(node.id, node.command))))
+  {
+    return false;
+  }
+  return std::all_of(node.children.begin(), node.children.end(), control_tree_allowed);
+}
+
 static bool component_companion_tree_allowed(const MenuNode &node)
 {
   if (node.kind == MenuKind::Setting ||
@@ -824,6 +836,40 @@ static void enable_preselected_object_command(MenuNode &node)
 
 static bool object_modeling_context(bContext *C, const HotboxData &data);
 
+/* This branch only operates on the active target. Never commit a mesh preselection. */
+static const Object *control_rmb_object(bContext *C)
+{
+  const Base *base = CTX_data_active_base(C);
+  if (!base || !BASE_SELECTABLE(CTX_wm_view3d(C), base)) {
+    return nullptr;
+  }
+  Object *ob = base->object;
+  if (!ELEM(ob->type, OB_CURVES_LEGACY, OB_SURF, OB_LATTICE) || !ob->data ||
+      !ID_IS_EDITABLE(ob) || !ID_IS_EDITABLE(ob->data) || ID_IS_OVERRIDE_LIBRARY(ob) ||
+      ID_IS_OVERRIDE_LIBRARY(ob->data) || ED_view3d_axismeld_camera_hidden(C, ob))
+  {
+    return nullptr;
+  }
+  const auto mode = CTX_data_mode_enum(C);
+  if (mode == CTX_MODE_OBJECT) {
+    return ob->mode == OB_MODE_OBJECT && (base->flag & BASE_SELECTED) ? ob : nullptr;
+  }
+  if (CTX_data_edit_object(C) != ob || !(ob->mode & OB_MODE_EDIT)) {
+    return nullptr;
+  }
+  return ((mode == CTX_MODE_EDIT_CURVE && ob->type == OB_CURVES_LEGACY) ||
+          (mode == CTX_MODE_EDIT_SURFACE && ob->type == OB_SURF) ||
+          (mode == CTX_MODE_EDIT_LATTICE && ob->type == OB_LATTICE)) ? ob : nullptr;
+}
+
+static bool control_source_current(bContext *C, const HotboxData &data)
+{
+  const Object *ob = control_rmb_object(C);
+  return ob && ob->id.session_uid == data.component_target_uid &&
+         static_cast<const ID *>(ob->data)->session_uid == data.component_data_uid &&
+         CTX_wm_workspace(C) && CTX_wm_workspace(C)->id.session_uid == data.control_workspace_uid;
+}
+
 static bool source_context(bContext *C, const HotboxData &data)
 {
   if (!source_live(C, data)) {
@@ -845,6 +891,7 @@ static bool source_context(bContext *C, const HotboxData &data)
          CTX_data_scene(C) && CTX_data_scene(C)->id.session_uid == data.scene_uid &&
          modeling_menu_poll(C) &&
          (!data.component_session || CTX_data_view_layer(C) == data.component_view_layer) &&
+         (data.tool_root != control_rmb_root || control_source_current(C, data)) &&
          (!data.modeling_session ||
           (CTX_data_view_layer(C) == data.component_view_layer &&
             (data.object_modeling_session ? object_modeling_context(C, data) :
@@ -964,6 +1011,11 @@ static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = fal
   MenuSnapshot next;
   std::string error;
   if (!parse_menu_snapshot(axismeld_hotbox_refresh(C, data.tool_root.empty()), next, error)) {
+    return false;
+  }
+  if (hotbox_find_node(next.menus, control_rmb_root) ||
+      hotbox_find_node(next.menus, control_rmb_menu))
+  {
     return false;
   }
   if (opening_tool) {
@@ -1857,6 +1909,25 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   // Strings must outlive cleanup and Python rebuilding its catalog/context.
   const std::string command = leaf.command, value = leaf.value;
   const bool setting = leaf.kind == MenuKind::Setting;
+  if (data.tool_root == control_rmb_root || command.starts_with("control.")) {
+    bool valid = data.component_session && data.tool_root == control_rmb_root &&
+                 data.trigger == RIGHTMOUSE && !data.required_modifiers &&
+                 leaf.kind == MenuKind::Command && leaf.enabled &&
+                 control_rmb_allows_command(leaf.id, command) && source_context(C, data);
+    if (valid && data.mode == CTX_MODE_OBJECT) {
+      std::vector<std::pair<unsigned int, unsigned int>> selection;
+      unsigned int active_uid = 0;
+      component_selection_signature(C, selection, active_uid);
+      valid = active_uid == data.component_active_uid && selection == data.component_selection;
+    }
+    const std::string source_row = leaf.id;
+    cleanup(C, op);
+    if (!valid) {
+      return OPERATOR_CANCELLED;
+    }
+    const auto result = axismeld_hotbox_dispatch(C, command.c_str(), nullptr, source_row.c_str());
+    return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
+  }
   /* Generate belongs to the regular spacebar menu. Use the normal close-before-dispatch
    * and release guard below, never the tool companion re-arm path. */
   if (command.starts_with("generate.") &&
@@ -2251,6 +2322,14 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
                     tool_root == "tools.rotate" || tool_root == "tools.scale";
   const bool direct_context = RNA_boolean_get(op->ptr, "direct_context");
   const bool from_key = RNA_boolean_get(op->ptr, "use_trigger_event");
+  const bool control_press = component && !direct_context && !from_key &&
+                             event->type == RIGHTMOUSE && !event->modifier && !event->keymodifier;
+  const bool control_edit = control_press &&
+                            ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_CURVE,
+                                 CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE);
+  if (tool_root == control_rmb_root || tool_root == control_rmb_menu) {
+    return OPERATOR_PASS_THROUGH;
+  }
   if (mask && (!from_key || direct_context ||
                (!ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) &&
                 !(tool_root == "tools.component_mask" && CTX_data_mode_enum(C) == CTX_MODE_EDIT_SURFACE))))
@@ -2294,8 +2373,8 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   else if (!tool_root.empty() &&
            ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE))
   {
-    /* Only held transform/select keys and the active tool popup. No object or mesh sessions. */
-    if (!tool || from_key == direct_context || !modeling_menu_poll(C))
+    /* The ordinary RMB may resolve to a control-point session after parsing. */
+    if ((!control_edit && (!tool || from_key == direct_context)) || !modeling_menu_poll(C))
     {
       return OPERATOR_PASS_THROUGH;
     }
@@ -2386,7 +2465,12 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   if (!component && hotbox_find_node(snapshot.menus, empty_rmb_root)) {
     return OPERATOR_CANCELLED;
   }
-  if (!tool_root.empty() && !deferred) {
+  const MenuNode *control_ring = hotbox_find_node(snapshot.menus, control_rmb_root);
+  const MenuNode *control_list = hotbox_find_node(snapshot.menus, control_rmb_menu);
+  if (!component && (control_ring || control_list)) {
+    return OPERATOR_CANCELLED;
+  }
+  if (!tool_root.empty() && !deferred && !component) {
     const MenuNode *root = radial_root(snapshot, tool_root);
     if ((!tool && !direct && !history) || !root) {
       return OPERATOR_CANCELLED;
@@ -2509,17 +2593,31 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
       }
     }
   }
+  const Object *control = nullptr;
+  if (control_edit) {
+    control = control_rmb_object(C);
+    if (!control) {
+      return OPERATOR_PASS_THROUGH;
+    }
+  }
   if (component && CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
     Base *target = nullptr;
     if (ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE)) {
       const int mval[2] = {event->xy[0] - CTX_wm_region(C)->winrct.xmin,
                            event->xy[1] - CTX_wm_region(C)->winrct.ymin};
       target = ED_view3d_give_nearest_selectable_base_under_cursor(C, mval);
-      if (target && !component_target_valid(C, target)) {
-        return OPERATOR_PASS_THROUGH;
-      }
     }
-    if (!target && event->type == RIGHTMOUSE && empty_object_selection(C)) {
+    if (control_press && (!target || target == CTX_data_active_base(C))) {
+      control = control_rmb_object(C);
+    }
+    if (control) {
+      /* Never pass the control object to the mesh companion preparation. */
+      target = nullptr;
+    }
+    else if (target && !component_target_valid(C, target)) {
+      return OPERATOR_PASS_THROUGH;
+    }
+    else if (!target && event->type == RIGHTMOUSE && empty_object_selection(C)) {
       const MenuNode *background = hotbox_find_node(snapshot.menus, empty_rmb_root);
       if (!background || !empty_rmb_tree_allowed(*background)) {
         return OPERATOR_PASS_THROUGH;
@@ -2537,6 +2635,21 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
       enable_component_target_commands(snapshot.menus);
     }
   }
+  if (control) {
+    if (!CTX_wm_workspace(C) || !control_ring || !control_list || !control_ring->enabled ||
+        control_ring->kind != MenuKind::Menu || control_ring->presentation != "radial" ||
+        control_list->kind != MenuKind::Menu || control_list->presentation != "list" ||
+        !control_list->enabled || !control_tree_allowed(*control_ring) ||
+        !control_tree_allowed(*control_list))
+    {
+      return OPERATOR_PASS_THROUGH;
+    }
+    tool_root = control_rmb_root;
+    target_uid = control->id.session_uid;
+  }
+  else if (component && !radial_root(snapshot, "context.components")) {
+    return OPERATOR_CANCELLED;
+  }
   auto *data = new HotboxData();
   data->playback_object_uid = playback_object_uid;
   data->playback_data_uid = playback_data_uid;
@@ -2546,7 +2659,14 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   if (mask) {
     data->mask_source = history_context(C);
   }
-  if (component && tool_root != empty_rmb_root) {
+  if (control) {
+    data->control_workspace_uid = CTX_wm_workspace(C)->id.session_uid;
+    data->component_data_uid = static_cast<const ID *>(control->data)->session_uid;
+    if (CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
+      component_selection_signature(C, data->component_selection, data->component_active_uid);
+    }
+  }
+  else if (component && tool_root != empty_rmb_root) {
     Base *target = nullptr;
     BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), data->component_view_layer);
     for (Base &base : *BKE_view_layer_object_bases_get(data->component_view_layer)) {

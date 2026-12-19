@@ -29,6 +29,49 @@ inline constexpr std::string_view creation_root = "context.create";
 inline constexpr std::string_view creation_menu = "context.create_menu";
 inline constexpr std::string_view empty_rmb_root = "context.empty";
 
+/* Optional siblings inside internal. Do not change the ordered top-level companion_roots. */
+inline constexpr std::string_view control_rmb_root = "context.control_points";
+inline constexpr std::string_view control_rmb_menu = "context.control_menu";
+
+struct ControlRmbRow {
+  std::string_view id, direction, command;
+};
+
+inline const ControlRmbRow *control_rmb_row(const std::string_view id)
+{
+  static constexpr ControlRmbRow rows[] = {
+      {"context.control_points.object", "NE", "control.object"},
+      {"context.control_points.cv", "W", "control.cv"},
+      {"context.control_points.curve", "N", "control.curve"},
+      {"context.control_points.edit", "S", "control.edit"},
+      {"context.control_points.hull", "E", "control.hull"},
+      {"context.control_points.isoparm", "N", "control.isoparm"},
+      {"context.control_points.surface", "S", "control.surface"},
+      {"context.control_points.lattice", "N", "control.lattice"},
+      {"context.control_points.face", "SW", ""},
+      {"context.control_points.uv", "SE", ""},
+      {"context.control_menu.native", "", "control.native"},
+      {"context.control_menu.select_all", "", "control.select_all"},
+      {"context.control_menu.clear", "", "control.clear"},
+      {"context.control_menu.invert", "", "control.invert"},
+      {"context.control_menu.more", "", "control.more"},
+      {"context.control_menu.less", "", "control.less"},
+      {"context.control_menu.sep", "", ""},
+  };
+  for (const ControlRmbRow &row : rows) {
+    if (row.id == id) {
+      return &row;
+    }
+  }
+  return nullptr;
+}
+
+inline bool control_rmb_allows_command(const std::string_view id, const std::string_view command)
+{
+  const ControlRmbRow *row = control_rmb_row(id);
+  return row && !row->command.empty() && row->command == command;
+}
+
 inline std::string_view tool_settings_owner(const std::string_view row)
 {
   if (row == "tools.move_menu.options") { return "builtin.move"; }
@@ -99,6 +142,9 @@ inline bool conversion_allows_command(const std::string_view id, const std::stri
 
 inline std::string_view companion_root(const std::string_view root)
 {
+  if (root == control_rmb_root) {
+    return control_rmb_menu;
+  }
   for (const auto &[owner, menu] : companion_roots) {
     if (root == owner) { return menu; }
   }
@@ -107,6 +153,9 @@ inline std::string_view companion_root(const std::string_view root)
 
 inline std::string_view companion_owner(const std::string_view id)
 {
+  if (id == control_rmb_menu || id.starts_with("context.control_menu.")) {
+    return control_rmb_menu;
+  }
   for (const auto &[owner, menu] : companion_roots) {
     if (id == menu || (id.starts_with(menu) && id.size() > menu.size() && id[menu.size()] == '.')) {
       return menu;

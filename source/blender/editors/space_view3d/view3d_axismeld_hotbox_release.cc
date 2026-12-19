@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+#include "AXM_context_modeling.hh"
 #include "BKE_context.hh"
 #include "BKE_wm_runtime.hh"
 #include "BLI_listbase.hh"
@@ -239,7 +240,8 @@ wmOperatorStatus axismeld_hotbox_dispatch(bContext *C,
   PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_dispatch");
   RNA_string_set(&props, "command", command);
   if (source_row && (std::string_view(source_row).starts_with("context.modeling_object_menu.polygon_display.") ||
-                     std::string_view(source_row).starts_with("context.create_menu.polygon_display_all.")))
+                     std::string_view(source_row).starts_with("context.create_menu.polygon_display_all.") ||
+                     axismeld::control_rmb_allows_command(source_row, command)))
   {
     RNA_string_set(&props, "polygon_row", source_row);
   }

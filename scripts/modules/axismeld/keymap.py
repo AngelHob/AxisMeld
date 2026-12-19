@@ -17,7 +17,7 @@ from .profiles import MODIFIERS
 from .modeling_registry import SPECS as MODELING_SPECS, keymap_targets
 from .modeling_mesh import SMOOTH_KEYS
 
-CONTEXT_TARGETS = {COMPONENT_HOTBOX: ('Object Mode', 'Mesh'),
+CONTEXT_TARGETS = {COMPONENT_HOTBOX: ('Object Mode', 'Mesh', 'Curve', 'Lattice'),
                    CONVERSION_HOTBOX: ('Object Mode', 'Mesh'),
                    CURRENT_TOOL_HOTBOX: ('Object Mode', 'Mesh', 'Curve', 'Lattice'),
                    CREATE_HOTBOX: ('Object Mode',), MODEL_HOTBOX: ('Object Mode', 'Mesh')}

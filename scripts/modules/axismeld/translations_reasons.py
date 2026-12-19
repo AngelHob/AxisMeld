@@ -7,6 +7,17 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Surface patches have no independent face selection in Blender': 'Blender 曲面没有独立的面片选择域',
+    'Surface parameters are not mesh UV coordinates': '曲面参数与网格 UV 坐标是两个不同的选择域',
+    'Object Mode is unavailable': '当前无法切换到对象模式',
+    'Return to Object Mode to pick parameters without changing control points': '请先返回对象模式再拾取参数，保留控制点选择',
+    'Parameter picking requires an open NURBS curve': '请在开放的 NURBS 曲线上拾取参数',
+    'Enable overlays to edit control points': '请先开启叠加层再编辑控制点',
+    'Control point display is unavailable': '当前无法显示控制点',
+    'Show control points before selecting them': '请先显示控制点再选择',
+    'Enter control point editing before selecting a hull': '请先进入控制点编辑，再选择控制网格',
+    'Select a control point on a spline': '请先在样条线上选中一个控制点',
+    'Selection is unavailable': '当前无法选择',
     'Select one editable Grease Pencil with a visible open polyline on the active layer': '请选择一个可编辑的蜡笔对象，活动层应有一条可见的开放折线',
     'Use selected light objects in Material Preview or the EEVEE viewport. World, emission and final render stay unchanged.': '在材质预览或 EEVEE 视口中，仅使用选定的灯光物体。环境、自发光和最终渲染不变。',
     'Draw Grease Pencil': '蜡笔绘制',
