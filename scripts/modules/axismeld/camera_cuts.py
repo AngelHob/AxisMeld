@@ -228,16 +228,21 @@ def draw(layout, context):
         row.operator(command, text='', icon='TRIA_RIGHT').step = 1
 
 
-def _owns_shortcut(configs, operator, event):
+def _owns_shortcut(configs, operator, event, *, from_view=False):
     # Resolve conflicts in the actual merged keymap, including late add-on registrations.
-    shared = {'Time Scrub', 'Dopesheet', 'Dopesheet Generic', 'Animation', 'Animation Channels',
-              'Frames', 'Markers', 'View2D', 'View2D Buttons List', 'Screen', 'Screen Editing',
-              'Window', 'User Interface'}
+    shared = {'Frames', 'Screen', 'Screen Editing', 'Window', 'User Interface', 'Animation', 'Markers'}
+    if from_view:
+        owner, space = '3D View', 'VIEW_3D'
+        shared.update({'3D View', '3D View Generic', 'Object Mode', 'Object Non-modal', 'AxisMeld Hotbox'})
+    else:
+        owner, space = 'Dopesheet', 'DOPESHEET_EDITOR'
+        shared.update({'Time Scrub', 'Dopesheet', 'Dopesheet Generic', 'Animation Channels',
+                       'View2D', 'View2D Buttons List'})
     modifiers = ('ctrl', 'shift', 'alt', 'oskey', 'hyper')
     found = False
     for config in (configs.addon, configs.user):
         for km in getattr(config, 'keymaps', ()):
-            if km.is_modal or (km.name not in shared and km.space_type != 'DOPESHEET_EDITOR'):
+            if km.is_modal or (km.name not in shared and km.space_type != space):
                 continue
             for item in km.keymap_items:
                 if not item.active or item.type != event.type:
@@ -245,7 +250,8 @@ def _owns_shortcut(configs, operator, event):
                 if not item.any and any(getattr(item, mod) not in (-1, int(getattr(event, mod)))
                                         for mod in modifiers):
                     continue
-                if (config == configs.addon or found or km.name != 'Dopesheet' or
+                if (config == configs.addon or found or km.name != owner or
+                        (from_view and (km.space_type != space or km.region_type != 'WINDOW')) or
                         item.idname != operator or item.map_type != 'KEYBOARD' or
                         item.value != 'PRESS' or item.key_modifier != 'NONE' or item.any or
                         any(getattr(item, mod) == -1 for mod in modifiers)):
@@ -262,13 +268,15 @@ class _CutShortcut:
         from .commands import PRESET_NAME
 
         return (context.region is not None and context.region.type == 'WINDOW' and
-                context.window_manager.keyconfigs.active.name == PRESET_NAME and _can_jump(context))
+                context.window_manager.keyconfigs.active.name == PRESET_NAME and
+                _ready(context, getattr(context.area, 'type', None) == 'VIEW_3D'))
 
     def invoke(self, context, event):
+        from_view = context.area.type == 'VIEW_3D'
         if event.value != 'PRESS' or not _owns_shortcut(
-                context.window_manager.keyconfigs, type(self).bl_idname, event):
+                context.window_manager.keyconfigs, type(self).bl_idname, event, from_view=from_view):
             return {'PASS_THROUGH'}
-        return bpy.ops.axismeld.camera_cut_jump('INVOKE_DEFAULT', step=self.step)
+        return bpy.ops.axismeld.camera_cut_jump('INVOKE_DEFAULT', from_view=from_view, step=self.step)
 
 
 class AXISMELD_OT_previous_camera_cut(_CutShortcut, bpy.types.Operator):

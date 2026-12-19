@@ -291,6 +291,14 @@ def _history_replaces_parent_key(item, keys):
             data == {'properties': [('direction', direction), ('extend', False)]})
 
 
+def _cut_shortcuts(items):
+    # Industry uses Ctrl+arrows for range navigation. Leave both shortcuts opt-in.
+    for direction, arrow in (('previous', 'LEFT_ARROW'), ('next', 'RIGHT_ARROW')):
+        items.append(('axismeld.' + direction + '_camera_cut',
+                      {'type': arrow, 'value': 'PRESS', 'ctrl': True},
+                      {'active': False}))
+
+
 def generate_keymaps(base, bindings):
     result = deepcopy(base)
     history_keys = {event['type'] for key, event in bindings.items()
@@ -310,11 +318,7 @@ def generate_keymaps(base, bindings):
         if (name == 'Dopesheet' and args.get('space_type') == 'DOPESHEET_EDITOR' and
                 args.get('region_type') == 'WINDOW' and not args.get('modal')):
             _bookmark_bindings(content['items'], result)
-            # Industry uses Ctrl+arrows for range navigation. Leave both shortcuts opt-in.
-            for direction, arrow in (('previous', 'LEFT_ARROW'), ('next', 'RIGHT_ARROW')):
-                content['items'].append(('axismeld.' + direction + '_camera_cut',
-                                         {'type': arrow, 'value': 'PRESS', 'ctrl': True},
-                                         {'active': False}))
+            _cut_shortcuts(content['items'])
         if (name in {'3D View Tool: Edit Mesh, Loop Cut', '3D View Tool: Edit Mesh, Offset Edge Loop Cut'} and
                 not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
@@ -548,6 +552,8 @@ def generate_keymaps(base, bindings):
             gesture = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}
             if not any(overlaps(event, gesture) for _, event, _ in content['items']):
                 content['items'].append(('axismeld.channel_scrub', gesture, None))
+            if not args.get('modal'):
+                _cut_shortcuts(content['items'])
         if name == 'Object Non-modal' and not args.get('modal'):
             # Keep Transfer Mode intact over another object. Only extend its default key.
             grave = {'type': 'ACCENT_GRAVE', 'value': 'PRESS'}

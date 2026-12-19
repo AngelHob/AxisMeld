@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R367 · 视区和时间轴分别设置切镜快捷键（开发中）
+
+- [视区切镜键](development/2026-12-20-cutviewkeys.md) 沿用时间轴的操作器和原生键图，不增加启动时监听。
+
 ## 2026-12-20 · R364–R366 · 跟随视区可按时间轴标记切镜（开发中）
 
 - [切镜子菜单](development/2026-12-20-shot-menu.md) 与 [时间轴查找](development/2026-12-20-cutview.md) 共用操作器，搭配 [HUD 当前区段](development/2026-12-20-cuthud.md)。
