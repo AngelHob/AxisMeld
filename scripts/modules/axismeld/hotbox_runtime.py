@@ -780,8 +780,15 @@ def validate_snapshot(value):
                         menubar_visibility.ROWS.get(identifier) != node['command']):
                     raise ValueError('Invalid window controls row')
             elif node['command'] in edit_keys.ROWS or identifier in edit_keys.ROWS.values():
-                if (parent_id != edit_keys.PARENT or edit_keys.ROWS.get(node['command']) != identifier or
-                        len(children) != 1 or children[0]['kind'] != 'disabled'):
+                key = node['command']
+                if edit_keys.ROWS.get(key) != identifier:
+                    raise ValueError('Invalid Edit Keys command')
+                if key == edit_keys.SNAP_OPTIONS:
+                    if parent_id != edit_keys.ROWS[edit_keys.SNAP] or parent_command != edit_keys.SNAP or children:
+                        raise ValueError('Invalid Snap Keys options')
+                elif (parent_id != edit_keys.PARENT or len(children) != 1 or
+                      (key == edit_keys.SNAP and children[0].get('command') != edit_keys.SNAP_OPTIONS) or
+                      (key != edit_keys.SNAP and children[0]['kind'] != 'disabled')):
                     raise ValueError('Invalid Edit Keys row')
             elif node['command'] in edit_by_type.ROWS or identifier in edit_by_type.ROWS.values():
                 if (parent_id != 'maya.common.edit.delete_by_type' or children or

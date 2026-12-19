@@ -234,6 +234,8 @@ _SELECTION_HINTS = {
     'curve.fillet_segments': 'Select two open, two-point Poly curves with one shared endpoint',
     'curve.radius.options': 'Select visible control points on one static single-user curve.',
     'curve.weight.options': 'Select visible control points on one static single-user curve.',
+    **{key + suffix: 'Select vertices on a single static mesh with an unlocked leaf shape key and no mirror.'
+       for key in sculpt_targets.VERTEX_ROWS for suffix in ('', '.options')},
     'curve.nurbs_weight': 'Select visible controls on one static single-user NURBS curve.',
     'surface.nurbs_weight': 'Select visible controls on one static single-user NURBS patch.',
     'curve.nurbs_to_bezier': 'Select all points of one open cubic NURBS with Bézier knots and unit weights',
@@ -427,6 +429,8 @@ def run(context, command, *, invoke=True):
     if command in sculpt_targets.DELEGATES:
         return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
     if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
+        return {'CANCELLED'}
+    if not invoke and command in sculpt_targets.VERTEX_ROWS:
         return {'CANCELLED'}
     if not invoke and command in sculpt_brushes.STROKE_COMMANDS:
         return {'CANCELLED'}

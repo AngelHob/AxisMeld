@@ -551,6 +551,7 @@ _CHANNEL_ACTIONS = {
     'KEY': ('Key Selected', '为所选通道设置关键帧', 'KEY_HLT'),
     'KEY_ALL': ('Key All Transform Channels', '为全部变换通道设帧', 'KEY_HLT'),
     'PASTE': ('Paste Selected Attribute Values', '粘贴所选属性值', 'PASTEDOWN'),
+    'DUPLICATE_VALUES': ('Copy Values to Other Selected Objects', '复制数值到其他所选物体', 'DUPLICATE'),
     'RESET': ('Reset Selected to Default', '重置所选通道为默认值', 'LOOP_BACK'),
     'LOCK': ('Lock Selected', '锁定所选通道', 'LOCKED'),
     'UNLOCK': ('Unlock Selected', '解锁所选通道', 'UNLOCKED'),
@@ -574,6 +575,33 @@ def _all_key_targets(context, targets):
     return f'{targets}:{scene.frame_current}:{scene.frame_subframe}'
 
 
+def _duplicate_values(context, mask):
+    """Snapshot only the highlighted rows, with the active object excluded from writes."""
+    from hashlib import sha256
+    from math import isfinite
+    from bpy_extras.anim_utils import AutoKeying
+
+    if (not mask or context.mode != 'OBJECT' or context.screen.is_animation_playing or
+            context.scene.is_nla_tweakmode or not context.scene.is_editable):
+        return None
+    stamp, choices = _channel_leads(context)
+    if not stamp or set(choices) != set(context.selected_objects):
+        return None
+    if any(obj.library or obj.override_library or not obj.is_editable or
+           (obj.animation_data and obj.animation_data.use_tweak_mode) for obj in choices):
+        return None
+    values = channel_actions.snapshot(choices[0], mask)
+    if not values or not all(map(isfinite, values.values())):
+        return None
+    try:
+        options = AutoKeying.autokeying_options(context)
+    except RuntimeError:
+        return None
+    signature = (_all_key_targets(context, stamp), mask, tuple(values.items()),
+                 tuple(obj.rotation_mode for obj in choices), None if options is None else sorted(options))
+    return sha256(repr(signature).encode('utf8')).hexdigest(), choices[1:], values, options
+
+
 class AXISMELD_OT_channel_action(Operator):
     bl_idname = 'axismeld.channel_action'
     bl_label = 'Edit Channels'
@@ -589,6 +617,10 @@ class AXISMELD_OT_channel_action(Operator):
     @classmethod
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
+        if properties.operation == 'DUPLICATE_VALUES':
+            return _t(context, 'Copy highlighted transform values from the active object without copying connections. '
+                      'Skip protected channels and respect Auto Keying. Keep the clipboard unchanged.',
+                      '将活动物体高亮的变换值复制到其他所选物体，不复制连接。跳过受保护通道，遵循自动设帧，不改剪贴板。')
         if properties.operation == 'PASTE' and properties.paste_row >= 0:
             return _t(context, 'Paste matching values on this row or its selected rows. Use Edit for the full set',
                       '仅按名称粘贴至此行或此行所在的高亮行组。整批粘贴请用标题“编辑”菜单')
@@ -612,6 +644,17 @@ class AXISMELD_OT_channel_action(Operator):
         view = _channel_view(context, self.token)
         if self.display and self.display != repr(view):
             return {'CANCELLED'}
+        if self.operation == 'DUPLICATE_VALUES':
+            if self.display != repr(view) or self.mask != view[2]:
+                return {'CANCELLED'}
+            request = _duplicate_values(context, self.mask)
+            if not request or self.targets != request[0]:
+                return {'CANCELLED'}
+            _, destinations, values, options = request
+            scene = context.scene
+            result = channel_actions.apply(destinations, 'PASTE', values, options=options,
+                                           frame=scene.frame_current + scene.frame_subframe)
+            return _channel_result(self, context, self.operation, result)
         if self.operation == 'KEY_ALL':
             if self.targets != _all_key_targets(context, _channel_targets(context)):
                 return {'CANCELLED'}
@@ -996,6 +1039,14 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
             op.targets = _all_key_targets(context, targets) if action == 'KEY_ALL' else targets
         op.token, op.mask, op.display = token, mask, repr(view)
     if section == 'EDIT':
+        if context.mode == 'OBJECT':
+            request = _duplicate_values(context, selected)
+            en, zh, icon = _CHANNEL_ACTIONS['DUPLICATE_VALUES']
+            row = layout.row()
+            row.enabled = bool(request)
+            op = row.operator('axismeld.channel_action', text=_t(context, en, zh), icon=icon, translate=False)
+            op.operation, op.token, op.display = 'DUPLICATE_VALUES', token, repr(view)
+            op.mask, op.targets = selected, request[0] if request else ''
         return
     target = _target(context)
     if section in {'ALL', 'OBJECT'} and target.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
@@ -1624,10 +1675,19 @@ class VIEW3D_PT_axismeld_layer_bar(_DockPanel, Panel):
             row.operator('axismeld.open_editor', text='NLA', icon='NLA', translate=False).editor = 'NLA_EDITOR'
         else:
             from .space_axismeld_layer_bar import draw_bar
+            local = context.space_data.use_local_collections
+            multiple = len(context.scene.view_layers) > 1
+            if local or multiple:
+                hint = bar.row(align=True)
+                hint.alignment = 'RIGHT'
+                name = context.view_layer.name if multiple else _t(context, 'Local', '本地')
+                hint.label(text='' if compact else name, translate=False,
+                           icon='LAYER_ACTIVE' if local else 'RENDERLAYERS')
             draw_bar(column, context)
 
 
 class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
+    _axismeld_layer_options = True
     bl_category = _CHANNEL
     bl_label = 'Layer Editor'
     bl_options = {'HIDE_HEADER'}
@@ -1646,8 +1706,6 @@ class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
         if _attribute_view(context) in _anim_views:
             _animation_layers(self.layout, context)
             return
-        self.layout.template_search(context.window, 'view_layer', context.scene, 'view_layers',
-                                    new='scene.view_layer_add', unlink='scene.view_layer_remove')
         VIEW3D_PT_collections.draw(self, context)
 
 

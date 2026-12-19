@@ -4,7 +4,7 @@
 from .creation_hotbox import POLYGON_OPTIONS, polygon_option
 from .curve_create_entries import CURVE_CREATE_OPTIONS, curve_create_option
 from .modeling_common import NURBS_OPTIONS, nurbs_option
-from . import sculpt_targets
+from . import edit_keys, sculpt_targets
 from . import file_workflows, mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
 from . import create_object_entries, pane_renderer, viewport_actions
 from . import stroke_convert_entries
@@ -224,8 +224,8 @@ def _mesh_tools_option(reference, command):
             reference, 'maya.modeling.mesh_tools.sculpting_tools.amplify_tool',
             'SetMeshAmplifyTool', 'ShowMeshAmplifyToolOptions'):
         return command + '.options'
-    if command in sculpt_targets.ROWS:
-        slug, stem, *_ = sculpt_targets.ROWS[command]
+    if command in sculpt_targets.ROWS or command in sculpt_targets.VERTEX_ROWS:
+        slug, stem, *_ = (sculpt_targets.ROWS.get(command) or sculpt_targets.VERTEX_ROWS[command])
         if _fixed_pair(reference, 'maya.modeling.mesh_tools.sculpting_tools.' + slug,
                        'SetMesh' + stem + 'Tool', 'ShowMesh' + stem + 'ToolOptions'):
             return command + '.options'
@@ -327,7 +327,7 @@ DIALOGS = frozenset({
     *(body + '.options' for body in _DISPLAY_BOXES),
     'mesh.conform.options', 'mesh.paint_reduce_weights.options', 'mesh.paint_transfer_attributes.options',
     'sculpt.detail_filter.options',
-    *sculpt_targets.OPTIONS,
+    *sculpt_targets.OPTIONS, *(body + '.options' for body in sculpt_targets.VERTEX_ROWS),
     *sculpt_brushes.OPTIONS, *sculpt_brushes.STROKE_OPTIONS,
     'transform.apply_all.options', 'transform.reset_all.options',
     'surface.subdiv_copy.options',
@@ -356,7 +356,7 @@ DIALOGS = frozenset({
     'transform.align.options',
     *(body + '.options' for body in NORMAL_OPTIONS),
 })
-OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS, {window_preview.OPTIONS}, file_workflows.OPTIONS)
+OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS, {window_preview.OPTIONS, edit_keys.SNAP_OPTIONS}, file_workflows.OPTIONS)
 
 
 def extension_options(used):
@@ -367,6 +367,9 @@ def extension_options(used):
 
 
 def resolve(root, reference, command):
+    if (root == 'common.edit' and command == edit_keys.SNAP and
+            _fixed_pair(reference, edit_keys.ROWS[edit_keys.SNAP], 'SnapKeys')):
+        return edit_keys.SNAP_OPTIONS, 'Snap selected Graph Editor keys to whole frames or whole seconds'
     if root == 'common.file':
         return file_workflows.option(reference, command)
     if root == 'common.windows' and window_preview.option(reference, command):

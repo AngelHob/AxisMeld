@@ -7,11 +7,13 @@ from struct import Struct
 
 _FLOAT = Struct('f')
 SNAP = 'edit.snap_keys'
+SNAP_OPTIONS = SNAP + '.options'
 COPY = 'edit.copy_keys'
 CUT = 'edit.cut_keys'
 DELETE = 'edit.delete_keys'
 PARENT = 'maya.common.edit.keys'
 ROWS = {key: PARENT + '.' + key.split('.')[1] for key in (COPY, CUT, DELETE, SNAP)}
+ROWS[SNAP_OPTIONS] = ROWS[SNAP] + '.options'
 BINDINGS = {
     (ROWS[SNAP], 'SnapKeys'): (SNAP, 'Snap selected Graph Editor keys to the nearest whole frames'),
     (ROWS[COPY], 'CopyKeys'): (COPY, 'Copy selected keys from selected channels in the same window’s Graph Editor'),
@@ -28,28 +30,71 @@ def nearest_frame(frame):
     return floor(_FLOAT.unpack(_FLOAT.pack(frame + 0.5))[0])
 
 
-def _snap_check(fc, flags, snapshot):
+def _float32(value):
+    return _FLOAT.unpack(_FLOAT.pack(value))[0]
+
+
+def grid_frame(frame, step):
+    # snap_bezier_nearestsec uses a float division, addition and product.
+    if step == 1.0:
+        return nearest_frame(frame)
+    return _float32(nearest_frame(_float32(frame / step)) * step)
+
+
+def _grid_issue(coords, flags, step):
+    previous = float('-inf')
+    for i, selected in enumerate(flags):
+        frame = coords[2 * i]
+        end = grid_frame(frame, step) if selected else frame
+        if not -1048574 <= end <= 1048574:
+            return 'Use keys within the supported frame range'
+        if end - previous <= 0.01:
+            return 'Snapping would merge or reorder keys, or keys are too close'
+        previous = end
+    return ''
+
+
+def _snap_check(fc, flags, snapshot, grids=None):
     from array import array
     keys = fc.keyframe_points
     handles = bytearray(len(keys))
     for side in ('select_left_handle', 'select_right_handle'):
         keys.foreach_get(side, memoryview(handles).cast('?'))
+        if grids is not None and snapshot is not None:
+            snapshot.append((fc.as_pointer(), side, bytes(handles)))
         if any(handle and not center for handle, center in zip(handles, flags)):
             return 'Select keyframe control points instead of handles alone'
     coords = array('f', [0.0]) * (2 * len(keys))
     keys.foreach_get('co', coords)
-    previous = snapped = float('-inf')
-    for i, selected in enumerate(flags):
-        frame = coords[2 * i]
+    previous = float('-inf')
+    for frame in coords[::2]:
         if not -1048574 <= frame <= 1048574:
             return 'Use keys within the supported frame range'
-        end = nearest_frame(frame) if selected else frame
-        # BKE_fcurve_merge_duplicate_keys may delete an unselected neighbour.
-        if frame - previous <= 0.01 or end - snapped <= 0.01:
+        if frame - previous <= 0.01:
             return 'Snapping would merge or reorder keys, or keys are too close'
-        previous, snapped = frame, end
+        previous = frame
+    # BKE_fcurve_merge_duplicate_keys may delete an unselected neighbour.
+    if grids is None:
+        issue = _grid_issue(coords, flags, 1.0)
+        if issue:
+            return issue
+    else:
+        for mode, (step, issue) in grids.items():
+            if not issue:
+                grids[mode] = step, _grid_issue(coords, flags, step)
+        if all(issue for step, issue in grids.values()):
+            return grids['NEAREST_FRAME'][1]
     if snapshot is not None:
-        snapshot.append((fc.as_pointer(), coords.tobytes(), bytes(flags)))
+        if grids is not None:
+            # Match an open dialog to the original handles as well as the key centers.
+            # Native snapping recalculates handles on every visible editable curve.
+            for prop in ('handle_left', 'handle_right'):
+                handles_xy = array('f', [0.0]) * len(coords)
+                keys.foreach_get(prop, handles_xy)
+                snapshot.append((fc.as_pointer(), prop, handles_xy.tobytes()))
+            snapshot.append((fc.as_pointer(), 'centers', coords.tobytes(), bytes(flags)))
+        else:
+            snapshot.append((fc.as_pointer(), coords.tobytes(), bytes(flags)))
     return ''
 
 
@@ -77,7 +122,14 @@ def _inspect(context, command, snapshot):
     bag = action_get_channelbag_for_slot(action, data.action_slot)
     if not bag:
         return None, _TARGET
-    snapping = command == SNAP
+    grids = None
+    if command == SNAP_OPTIONS:
+        render = context.scene.render
+        rate = render.fps, render.fps_base
+        if not (rate[0] > 0 and 0 < rate[1] < float('inf')):
+            return None, _GRAPH
+        grids = {'NEAREST_FRAME': (1.0, ''), 'NEAREST_SECOND': (_float32(rate[0] / rate[1]), '')}
+    snapping = command in {SNAP, SNAP_OPTIONS}
     snap_state = [] if snapping and snapshot else None
     writing = command != COPY
     undo = context.preferences.edit
@@ -115,7 +167,7 @@ def _inspect(context, command, snapshot):
             if flags:
                 keys.foreach_get('select_control_point', memoryview(flags).cast('?'))
             if snapping and fc in editable:
-                problem = _snap_check(fc, flags, snap_state)
+                problem = _snap_check(fc, flags, snap_state, grids)
                 if problem:
                     return None, problem
             if not any(flags):
@@ -128,6 +180,9 @@ def _inspect(context, command, snapshot):
             if snapshot:
                 points = tuple((i, tuple(p.co), tuple(p.handle_left), tuple(p.handle_right), p.interpolation)
                                for i, p in enumerate(keys) if flags[i])
+                if grids is not None:
+                    snap_state.append((fc.as_pointer(), 'types', tuple(
+                        (keys[i].handle_left_type, keys[i].handle_right_type) for i, *_ in points)))
             rows.append((fc.data_path, fc.array_index, fc.as_pointer(), len(keys), points))
         if not rows:
             return None, _TARGET
@@ -140,6 +195,8 @@ def _inspect(context, command, snapshot):
                  obj.name, action.name, tuple(sorted(rows)))
     if snap_state is not None:
         signature = (*signature[:-3], tuple(sorted(snap_state)), *signature[-3:])
+    if grids is not None:
+        signature = (*signature[:-3], rate, tuple(grids.items()), *signature[-3:])
     return (signature, area, regions[0]), ''
 
 

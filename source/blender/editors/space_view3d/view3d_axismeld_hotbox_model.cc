@@ -251,6 +251,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.copy_keys",
                                                   "edit.delete_keys",
                                                   "edit.snap_keys",
+                                                  "edit.snap_keys.options",
                                                   "edit.clear_object_constraints",
                                                   "edit.clear_motion_paths",
                                                   "sets.quick_create",
@@ -628,6 +629,15 @@ struct Parser {
         !key_matches("edit.copy_keys", "maya.common.edit.keys.copy_keys") ||
         !key_matches("edit.delete_keys", "maya.common.edit.keys.delete_keys") ||
         !key_matches("edit.snap_keys", "maya.common.edit.keys.snap_keys"))
+    {
+      return false;
+    }
+    if ((out.command == "edit.snap_keys.options" ||
+         out.id == "maya.common.edit.keys.snap_keys.options") &&
+        !(kind == "command" && out.command == "edit.snap_keys.options" &&
+          out.id == "maya.common.edit.keys.snap_keys.options" &&
+          parent_id == "maya.common.edit.keys.snap_keys" && parent_command == "edit.snap_keys" &&
+          children->elements().is_empty()))
     {
       return false;
     }
@@ -1138,7 +1148,10 @@ struct Parser {
              out.command == "display.isolation_bookmark") &&
             (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
            (!create_option.empty() && (next.kind != MenuKind::Command || next.command != create_option)) ||
-           (parent_id == "maya.common.edit.keys" && next.kind != MenuKind::Disabled) ||
+           (parent_id == "maya.common.edit.keys" &&
+            (out.command == "edit.snap_keys" ?
+                 next.kind != MenuKind::Command || next.command != "edit.snap_keys.options" :
+                 next.kind != MenuKind::Disabled)) ||
            (file_action && !file_options && next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))

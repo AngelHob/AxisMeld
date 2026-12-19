@@ -6484,8 +6484,9 @@ class VIEW3D_PT_collections(Panel):
         view_layer = context.view_layer
 
         layout.use_property_split = True
-        layout.prop(view, "use_local_collections")
-        layout.separator()
+        if not getattr(self, "_axismeld_layer_options", False):
+            layout.prop(view, "use_local_collections")
+            layout.separator()
 
         # We pass index 0 here because the index is increased
         # so the first real index is 1

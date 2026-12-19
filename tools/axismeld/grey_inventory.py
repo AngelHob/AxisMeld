@@ -42,13 +42,15 @@ def discover(root):
                           menubar_runtime, viewport_actions, workspace_menu_catalog)
     from axismeld.modeling_registry import SPECS
     from axismeld.workflows import rendering
-    from axismeld.workflows.workspaces import WORKSPACE_COMMANDS
+    from axismeld.workflows.workspaces import MENU_LINK_PRESETS, WORKSPACE_COMMANDS, WORKSPACE_ROWS
 
     workspace = workspace_menu_catalog.build_workspace_menubar()
     visible = set().union(*workspace['sets'].values())
     roots = [n for n in workspace['menus'] if n['id'] in visible]
     refs = {n['id']: n for n in index(maya_menu_reference.REFERENCE_MENUS)}
     work = {v: k for k, v in WORKSPACE_COMMANDS.items()}
+    workspace_options = {row + '.options' for row, (action, target) in WORKSPACE_ROWS.items()
+                         if action == 'PRESET' and target in MENU_LINK_PRESETS}
     rows = []
     # _backend() itself imports bpy for M3 and the core adapter. Use its pure rosters.
     mr = menubar_runtime
@@ -103,6 +105,9 @@ def discover(root):
         if surface == 'top' and rid in replacements:
             evidence = 'bl_ui/space_axismeld_menubar.py:_draw_item/_menu_nodes'
             key = replacements[rid]
+        if surface == 'top' and option and rid in workspace_options:
+            evidence = 'bl_ui/space_axismeld_workspaces.py:draw_window_item -> menu_options.draw_option'
+            key = 'axismeld.workspace_menu_link'
         if surface == 'top' and (rid == 'maya.common.display.polygons.texture_border_edges' or
                 rid in {'maya.common.select.convert_selection.' + suffix for suffix in
                         ('to_uv_shell', 'to_uv_shell_border', 'to_uv_perimeter')}):

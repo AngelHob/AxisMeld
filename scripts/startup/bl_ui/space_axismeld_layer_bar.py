@@ -267,6 +267,11 @@ class VIEW3D_MT_axismeld_layer_options(Menu):
             else:
                 icon = 'RADIOBUT_ON' if (action == 'ALPHA') == state.alphabetical else 'RADIOBUT_OFF'
             _button(self.layout, source, action, text=_t(context, *_ACTIONS[action]), icon=icon)
+        self.layout.separator()
+        self.layout.label(text=_t(context, 'View Layer', '视图层'), translate=False)
+        self.layout.template_search(context.window, 'view_layer', context.scene, 'view_layers',
+                                    new='scene.view_layer_add', unlink='scene.view_layer_remove')
+        self.layout.prop(context.space_data, 'use_local_collections')
 
 
 class VIEW3D_MT_axismeld_layer_help(Menu):

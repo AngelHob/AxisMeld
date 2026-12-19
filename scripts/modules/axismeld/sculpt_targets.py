@@ -13,6 +13,12 @@ ROWS = {
                            'Paint Active Shape Key Mask Weights',
                            'Object Mode: paint the assigned vertex group. Zero hides the deformation.'),
 }
+VERTEX_ROWS = {
+    'sculpt.clone_target': ('clone_target_tool', 'CloneTarget', 'Copy Shape to Selected Vertices',
+                            'Edit Mode: copy positions from a sibling shape key to the active target once.'),
+    'sculpt.erase_target': ('erase_target_tool', 'Erase', 'Restore Selected Vertices to Basis',
+                            'Edit Mode: blend selected vertices of the active shape key toward Basis once.'),
+}
 DELEGATES = {key + suffix: row[2] + suffix
              for key, row in ROWS.items() for suffix in ('', '.options')}
 OPTIONS = frozenset(key for key in DELEGATES if key.endswith('.options'))

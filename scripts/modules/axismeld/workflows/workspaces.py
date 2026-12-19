@@ -19,6 +19,8 @@ PRESETS = {
 # Only reviewed equivalents share a route with the workspace picker.
 WORKSPACE_MENU = 'maya.common.windows.workspaces'
 WORKSPACE_FILES = ('workspace.import_workspace_files', 'workspace.export_workspace_file')
+MENU_LINK_PRESETS = frozenset({'GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING', 'RIGGING', 'ANIMATION',
+                               'RENDERING', 'RENDERING_EXPERT'})
 WORKSPACE_ROWS = {
     **{WORKSPACE_MENU + '.' + key.split('.')[1]: ('FILE', key) for key in WORKSPACE_FILES},
     WORKSPACE_MENU + '.general': ('PRESET', 'GENERAL'),

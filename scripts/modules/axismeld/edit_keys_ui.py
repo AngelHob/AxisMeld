@@ -2,10 +2,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
-from bpy.props import StringProperty
+from bpy.props import EnumProperty, StringProperty
 
 from . import edit_keys, menubar_runtime
 from .translations import iface
+
+
+def _issue(signature, grid):
+    step, issue = dict(signature[-4])[grid]
+    if not issue and all(edit_keys.grid_frame(p[1][0], step) == p[1][0]
+                         for row in signature[-1] for p in row[-1]):
+        return 'Selected keys are already on this time grid.'
+    return issue
 
 
 class AXISMELD_OT_edit_keys(bpy.types.Operator):
@@ -14,16 +22,24 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    grid: EnumProperty(items=(('NEAREST_FRAME', 'Whole Frames', ''),
+                              ('NEAREST_SECOND', 'Whole Seconds', '')),
+                       default='NEAREST_FRAME', options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
-        if self.command not in {edit_keys.CUT, edit_keys.DELETE, edit_keys.SNAP}:
+        if self.command not in {edit_keys.CUT, edit_keys.DELETE, edit_keys.SNAP, edit_keys.SNAP_OPTIONS}:
             return {'CANCELLED'}
         self._source = menubar_runtime.source_token(context)
         target, _reason = edit_keys.targets(context, self.command)
         if not target or not menubar_runtime._from_token(context, self._source, True):
             return {'CANCELLED'}
         self._signature = target[0]
-        if self.command == edit_keys.SNAP:
+        if self.command == edit_keys.SNAP_OPTIONS:
+            title = 'Snap Selected Keys'
+            if (not self.properties.is_property_set('grid') and _issue(self._signature, self.grid) and
+                    not _issue(self._signature, 'NEAREST_SECOND')):
+                self.grid = 'NEAREST_SECOND'
+        elif self.command == edit_keys.SNAP:
             if all(p[1][0].is_integer() for row in self._signature[-1] for p in row[-1]):
                 self.report({'INFO'}, iface('Selected keys are already on whole frames.'))
                 return {'CANCELLED'}
@@ -35,14 +51,30 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
 
     def draw(self, context):
         obj, action, rows = self._signature[-3:]
+        if self.command == edit_keys.SNAP_OPTIONS:
+            grids = dict(self._signature[-4])
+            row = self.layout.row(align=True)
+            row.prop_enum(self, 'grid', 'NEAREST_FRAME', text=iface('Whole Frames'), translate=False)
+            row.prop_enum(self, 'grid', 'NEAREST_SECOND', text=iface('Whole Seconds'), translate=False)
+            step = grids[self.grid][0]
+            self.layout.label(text=iface('Frame spacing from frame 0') + f'  {step:.9g}', translate=False)
+            self.layout.label(text=iface('Blender recalculates handles on visible editable curves.'),
+                              translate=False)
+            issue = _issue(self._signature, self.grid)
+            if issue:
+                self.layout.label(text=iface(issue), icon='ERROR', translate=False)
         self.layout.label(text=obj, icon='OBJECT_DATA', translate=False)
         self.layout.label(text=action, icon='ACTION', translate=False)
         for path, index, _pointer, _size, points in rows:
-            if self.command == edit_keys.SNAP:
+            if self.command == edit_keys.SNAP_OPTIONS:
+                times = ', '.join(f'{p[1][0]:.9g} → {edit_keys.grid_frame(p[1][0], step):.9g}' for p in points[:3])
+                if len(points) > 3:
+                    times += ', …'
+            elif self.command == edit_keys.SNAP:
                 times = ', '.join(f'{p[1][0]:g} → {edit_keys.nearest_frame(p[1][0])}' for p in points[:5])
             else:
                 times = ', '.join(str(p[1][0]) for p in points[:5])
-            if len(points) > 5:
+            if self.command != edit_keys.SNAP_OPTIONS and len(points) > 5:
                 times += ', …'
             self.layout.label(text=f'{path}[{index}]  × {len(points)}  ({times})', translate=False)
         if self.command == edit_keys.CUT:
@@ -59,6 +91,12 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
                 target, _reason = edit_keys.targets(bpy.context, self.command)
                 if target and target[0] == expected:
                     with bpy.context.temp_override(area=target[1], region=target[2]):
+                        if self.command == edit_keys.SNAP_OPTIONS:
+                            issue = _issue(expected, self.grid)
+                            if issue:
+                                self.report({'WARNING'}, iface(issue))
+                                return {'CANCELLED'}
+                            return bpy.ops.graph.snap('EXEC_DEFAULT', False, type=self.grid)
                         if self.command == edit_keys.SNAP:
                             return bpy.ops.graph.snap('EXEC_DEFAULT', False, type='NEAREST_FRAME')
                         if self.command == edit_keys.CUT:

@@ -317,6 +317,7 @@ ADAPTED_LABELS = frozenset({
     'selection.rigid_constraints', 'selection.cloth_objects',
     *BRUSH_LABELS, *STROKES, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
     'sculpt.smooth_target', 'sculpt.mask_target', 'sculpt.detail_filter',
+    'sculpt.clone_target', 'sculpt.erase_target',
     'curve.sweep_copy',
     *FACE_MATERIAL_COMMANDS,
     'snap.live_target', 'display.surface_hulls', 'display.surface_cvs', 'display.lattice_points',

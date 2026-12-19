@@ -9,7 +9,7 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1217,
+  "command_count": 1221,
   "category_commands": {
     "Select": 133,
     "Display": 176,
@@ -18,7 +18,7 @@
     "Create": 102,
     "Mesh": 96,
     "Edit Mesh": 97,
-    "Mesh Tools": 87,
+    "Mesh Tools": 91,
     "Mesh Display": 71,
     "Curves": 78,
     "Surfaces": 83,
@@ -36083,6 +36083,166 @@
       "source": "scripts/modules/axismeld/sculpt_detail_filter.py",
       "maya": [
         "ShowMeshAmplifyToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.clone_target",
+      "label": "Copy Shape to Selected Vertices…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.target_vertices",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.clone_target"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Edit Mode: copy positions from a sibling shape key to the active target once.",
+      "source": "scripts/modules/axismeld/target_vertices.py",
+      "maya": [
+        "SetMeshCloneTargetTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.clone_target.options",
+      "label": "Copy Shape to Selected Vertices Options…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.target_vertices",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.clone_target.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Edit Mode: copy positions from a sibling shape key to the active target once.",
+      "source": "scripts/modules/axismeld/target_vertices.py",
+      "maya": [
+        "ShowMeshCloneTargetToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.erase_target",
+      "label": "Restore Selected Vertices to Basis…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.target_vertices",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.erase_target"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Edit Mode: blend selected vertices of the active shape key toward Basis once.",
+      "source": "scripts/modules/axismeld/target_vertices.py",
+      "maya": [
+        "SetMeshEraseTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.erase_target.options",
+      "label": "Restore Selected Vertices to Basis Options…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.target_vertices",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.erase_target.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Edit Mode: blend selected vertices of the active shape key toward Basis once.",
+      "source": "scripts/modules/axismeld/target_vertices.py",
+      "maya": [
+        "ShowMeshEraseToolOptions"
       ],
       "key": null,
       "ctrl": false,

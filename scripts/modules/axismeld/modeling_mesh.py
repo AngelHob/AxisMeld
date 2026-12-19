@@ -950,6 +950,16 @@ for _options in (False, True):
          difference='Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect.')
 
 
+for _body, (_slug, _stem, _title, _hint) in sculpt_targets.VERTEX_ROWS.items():
+    for _options in (False, True):
+        _command = _body + ('.options' if _options else '')
+        _rtc = 'ShowMesh' + _stem + 'ToolOptions' if _options else 'SetMesh' + _stem + 'Tool'
+        _add(_command, _title + (' Options…' if _options else '…'), 'Mesh Tools',
+             'axismeld.target_vertices', modes=_M, requires='vertices', section=('Sculpting Tools',),
+             invoke=True, replayable=False, kwargs={'command': _command}, maya=(_rtc,),
+             source='scripts/modules/axismeld/target_vertices.py', difference=_hint)
+
+
 for _body, (_stem, _title, _hint) in sculpt_brushes.STROKES.items():
     for _options in (False, True):
         _command = _body + ('.options' if _options else '')

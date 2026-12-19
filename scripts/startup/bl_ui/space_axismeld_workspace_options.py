@@ -4,12 +4,10 @@
 import bpy
 from bpy.props import EnumProperty, StringProperty
 from axismeld.workflows import SET_LABELS, SETS_ZH
-from axismeld.workflows.workspaces import PRESETS
+from axismeld.workflows.workspaces import MENU_LINK_PRESETS as TARGETS, PRESETS
 from .space_axismeld_layout import _t
 
 
-TARGETS = frozenset({'GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING', 'RIGGING', 'ANIMATION',
-                     'RENDERING', 'RENDERING_EXPERT'})
 _links = {}
 
 
