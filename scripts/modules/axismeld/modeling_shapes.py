@@ -588,6 +588,11 @@ for _id, _label, _kind, _maya, _difference in (
                      section=('Targets and Binding',) if _kind in {'LATTICE', 'SHRINKWRAP', 'CURVE', 'SURFACE_DEFORM', 'MESH_DEFORM', 'WARP'} else ('Nonlinear and Smooth',),
                      difference=_difference + ' Parameters: Edit > Adjust Last Operation and native Modifier properties.',
                      source='source/blender/makesrna/intern/rna_modifier.cc; scripts/startup/bl_ui/properties_data_modifier.py'))
+_specs.append(op('deform.curve_warp', 'Curve Warp on Copies…', 'Deform', 'axismeld.curve_warp_copy',
+                 requires='mesh', invoke=True, replayable=False, maya=('CurveWarp',),
+                 section=('Targets and Binding',),
+                 difference='Fit a mesh copy to an editable open poly, Bezier or endpoint NURBS guide copy. Viewport only.',
+                 source='source/blender/modifiers/intern/MOD_curve.cc; scripts/modules/axismeld/curve_warp.py'))
 for _show, _verb in ((True, 'Display'), (False, 'Hide')):
     _specs.append(op('deform.' + _verb.lower() + '_input_wire', _verb + ' Pre-Deform Mesh Wire', 'Deform',
                      'axismeld.input_wire', requires='selection', section=('Intermediate Objects',),

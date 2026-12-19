@@ -1237,6 +1237,15 @@ def draw_menus(layout, context):
         row.menu('VIEW3D_MT_' + menu, text=_t(context, en, zh), translate=False)
 
 
+def _xray_button(context, shading_type):
+    # Match the native _toggle_xray_operator target, including a posing rig in weight paint.
+    obj = context.active_object
+    if obj and (obj.mode == 'POSE' or (obj.mode == 'WEIGHT_PAINT' and context.pose_object is not None)):
+        return True, _t(context, 'Bone Selection X-Ray', '骨骼选择透显')
+    enabled = context.mode == 'EDIT_MESH' or shading_type in {'WIREFRAME', 'SOLID'}
+    return enabled, _t(context, 'X-Ray', 'X 射线显示')
+
+
 def draw_buttons(layout, context):
     from .space_view3d import VIEW3D_HT_header, _toggle_xray_operator
     view = context.space_data
@@ -1261,8 +1270,8 @@ def draw_buttons(layout, context):
     row.context_string_set('axismeld_help', _t(context, 'Viewport Shading', '视图着色'))
     row.prop(shading, 'type', text='', expand=True)
     xray = row.row(align=True)
-    xray.active = context.mode in {'EDIT_MESH', 'POSE'} or shading.type in {'WIREFRAME', 'SOLID'}
-    xray.context_string_set('axismeld_help', _t(context, 'X-Ray', 'X 射线显示'))
+    xray.active, hint = _xray_button(context, shading.type)
+    xray.context_string_set('axismeld_help', hint)
     _toggle_xray_operator(xray, context, text='')
     row.context_string_set('axismeld_help', _t(context, 'Wireframe on Shaded', '着色时显示线框'))
     row.prop(overlay, 'show_wireframes', text='', icon='MOD_WIREFRAME')

@@ -94,7 +94,12 @@ static int section_for(const Panel *panel)
   if (!panel || !panel->type) {
     return -1;
   }
-  const char *id = panel->type->idname;
+  /* A registered child, including a nested add-on panel, shares its root's clip. */
+  const PanelType *type = panel->type;
+  while (type->parent) {
+    type = type->parent;
+  }
+  const char *id = type->idname;
   if (STREQ(id, "VIEW3D_PT_axismeld_channels")) {
     return Channels;
   }
@@ -123,7 +128,7 @@ static const rcti *block_clip(const ARegion *region, const Block *block)
     return nullptr;
   }
   const int i = section_for(block->panel);
-  /* Layout admitted only the four sections and pinned panels with their descendants. */
+  /* Other admitted roots belong to the upper scroller. */
   return &stack->bounds[i == -1 ? Channels : i];
 }
 
@@ -151,23 +156,24 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
     return false;
   }
   std::array<Panel *, SectionCount> parts{};
-  Vector<Panel *, 4> pinned;
+  Vector<Panel *, 4> extras;
   for (Panel &panel : region->panels) {
     if (!panel_is_active(&panel)) {
       continue;
     }
+    if (!panel.type || panel_is_dragging(&panel)) {
+      return false;
+    }
     const int i = section_for(&panel);
     if (i == -1) {
-      /* Keep search, third-party categories and panel reordering in native layout. */
-      if (!panel.type || !(panel.flag & PNL_PIN) || !panel_can_be_pinned(&panel) ||
-          (panel.type->flag & PANEL_TYPE_NO_HEADER) || panel_is_dragging(&panel))
-      {
+      /* Instanced lists and native reordering use their own layout. */
+      if (!panel_can_be_pinned(&panel)) {
         return false;
       }
-      pinned.append(&panel);
+      extras.append(&panel);
       continue;
     }
-    if (parts[i] || !panel.children.is_empty()) {
+    if (parts[i]) {
       return false;
     }
     parts[i] = &panel;
@@ -175,17 +181,24 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
   if (std::find(parts.begin(), parts.end(), nullptr) != parts.end()) {
     return false;
   }
-  if (pinned.size() > 1) {
-    std::stable_sort(pinned.begin(), pinned.end(), [](const Panel *a, const Panel *b) {
+  if (extras.size() > 1) {
+    std::stable_sort(extras.begin(), extras.end(), [](const Panel *a, const Panel *b) {
       return a->sortorder < b->sortorder;
     });
   }
-  /* panel_size_y includes the header and open descendants. For a collapsed root it
-   * counts only the header, even though sizey still describes the expanded body. */
+  /* panel_size_y includes the header and open descendants. A closed root retains its
+   * expanded sizey, but only its header counts towards the scrollable extent. */
   const int gap = int(UI_PANEL_MARGIN_Y);
-  int extra_height = pinned.is_empty() ? 0 : gap;
-  for (const Panel *panel : pinned) {
-    extra_height += gap + panel_size_y(panel);
+  int extra_height = extras.is_empty() ? 0 : gap;
+  for (const Panel *panel : extras) {
+    const char *category = panel->type->category;
+    if (category[0] && !STREQ(category, parts[Channels]->type->category) &&
+        !(panel->flag & PNL_PIN))
+    {
+      return false;
+    }
+    const bool background = panel_should_show_background(region, panel->type);
+    extra_height += (background ? gap : 0) + panel_size_y(panel);
   }
   if (!storage || storage.use_count() > 1) {
     const float fraction = storage ? storage->layer_fraction : default_layer_fraction;
@@ -262,7 +275,9 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
       s.limit[pane] = std::max(0, content - BLI_rcti_size_y(&box));
       offset = s.scroll[pane] = std::clamp(s.scroll[pane], 0, s.limit[pane]);
     }
-    if (i == Channels && !compact && pinned.is_empty() && !s.limit[0]) {
+    if (i == Channels && !compact && extras.is_empty() && panel.sizey == panel.blocksizey &&
+        !s.limit[0])
+    {
       /* Center only the empty selection hint, following the divider without a redraw timer. */
       const Button *first = panel.runtime->block->first_but();
       if (first && button_context_string_get(first, "axismeld_empty_channels")) {
@@ -277,10 +292,11 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
     *x = std::max(*x, offset_x + panel.sizex);
   }
   int bottom = parts[Channels]->ofsy;
-  for (Panel *panel : pinned) {
+  for (Panel *panel : extras) {
+    const bool background = panel_should_show_background(region, panel->type);
     panel->runtime->region_ofsx = offset_x;
-    panel->ofsx = offset_x + int(UI_PANEL_MARGIN_X);
-    bottom -= gap + panel_size_y(panel);
+    panel->ofsx = offset_x + (background ? int(UI_PANEL_MARGIN_X) : 0);
+    bottom -= (background ? gap : 0) + panel_size_y(panel);
     panel->ofsy = bottom - (panel_is_closed(panel) ? panel->sizey : 0);
     *x = std::max(*x, panel->ofsx + panel->sizex);
   }

@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R19 · 插件分区、骨骼透显与曲线扭曲（开发中）
+
+- [同栏插件](development/2026-12-19-channel-addons.md)、[X 射线按钮](development/2026-12-19-viewport-bar-xray.md)和[曲线扭曲](development/2026-12-19-curve-warp-copy.md)已进入开发分支。下一步完善相机辅助、颜色集入口和编辑菜单的关键帧操作。
+
 ## 2026-12-19 · R18 · 上下常驻区和建模右键菜单（开发中）
 
 - [上下分区](development/2026-12-19-layer-list-contrast.md)、[对象选项](development/2026-12-19-object-menu-options.md)、[组件选项](development/2026-12-19-component-option-routing.md)、[回中](development/2026-12-19-list-center-return.md)、[反馈](development/2026-12-19-viewport-feedback-wrap.md)、[面岛](development/2026-12-19-bevel-islands.md)已经写入开发分支。

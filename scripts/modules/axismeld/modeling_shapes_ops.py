@@ -18,7 +18,7 @@ from . import subdiv_surface
 from . import shape_bake, shape_mask_groups, shape_swap, surface_boundary, surface_copy, surface_rails, surface_seams, surface_solid
 from . import curve_direction_options, curve_edit_options, curve_endpoint_options, curve_shape_options
 from . import target_choice_options
-from . import sweep_curve
+from . import sweep_curve, curve_warp
 from . import curve_join_options
 from . import curve_hardness, curve_align, curve_fillet, curve_intersections, curve_smoothing, point_on_curve, project_curve, surface_bevel, surface_loft, surface_planar
 
@@ -900,6 +900,7 @@ COMMAND_POLLS.update(curve_direction_options.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_endpoint_options.COMMAND_POLLS)
 COMMAND_POLLS.update(target_choice_options.COMMAND_POLLS)
 COMMAND_POLLS.update(sweep_curve.COMMAND_POLLS)
+COMMAND_POLLS.update(curve_warp.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_join_options.COMMAND_POLLS)
 COMMAND_POLLS['surface.open_close_v'] = _selected_points
 COMMAND_POLLS['surface.revolve'] = lambda c: bool(c.active_object and c.active_object.type == 'SURFACE') and _selected_points(c) and any(
@@ -924,7 +925,7 @@ def command_state(context, command):
 classes = (*curve_value_options.classes, *nurbs_point_weight.classes, *wrap_influences.classes, *wire_rest.classes, *wire_controls.classes, *wire_choice.classes, *shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *surface_tangent_edit.classes, *curve_hardness.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
            *curve_edit_options.classes, *curve_shape_options.classes,
            *curve_direction_options.classes, *curve_endpoint_options.classes, *target_choice_options.classes,
-           *sweep_curve.classes,
+           *sweep_curve.classes, *curve_warp.classes,
            *curve_join_options.classes,
            *subdiv_copy.classes, *surface_fillet.classes, *surface_blend.classes, *surface_round.classes, *surface_section.classes, *surface_project.classes,
            *surface_curve_edit.classes, *surface_trim.classes, *surface_handles.classes, *surface_solid.classes, *surface_seams.classes, *subdiv_surface.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,

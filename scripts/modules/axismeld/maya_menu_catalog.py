@@ -271,6 +271,16 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if reference.get('id') == 'modeling.deform' and not any(
+            row.get('maya_command') == 'CurveWarp' for row in children):
+        # Maya adds this plug-in row dynamically. Use the captured top menu identity.
+        from .menubar_reference import REFERENCE_MENUS as menubar
+        warp = next((row for root in menubar if root['id'] == 'modeling.deform'
+                     for row in root['children'] if row['id'] == 'maya.modeling.deform.curve_warp'), None)
+        if warp:
+            index = next((i for i, row in enumerate(children)
+                          if row['id'] == 'maya.modeling.deform.delta_mush'), len(children))
+            return (*children[:index], warp, *children[index:])
     if reference.get('id') == 'common.create' and not any(
             row['id'] == 'maya.common.create.sweep_mesh' for row in children):
         # The hotbox capture omits this row. Reuse the menubar entry including its option box.
@@ -366,7 +376,7 @@ ADAPTED_LABELS = frozenset({
     'curve.duplicate_surface_curves', 'deform.edit_members', 'display.hide_wrap_influences',
     'display.show_wrap_influences',
     'select.polygon_filter', 'transform.reorder_rotation',
-    'deform.soft_mod',
+    'deform.soft_mod', 'deform.curve_warp',
     'surface.global_stitch',
     'curve.project_tangent',
     'surface.offset_mesh', 'surface.align', 'surface.stitch_edges', 'surface.stitch_corners',
