@@ -3,7 +3,7 @@
 """Maya file and display shortcuts. Only the registered viewport commands are callable."""
 
 from . import cycle_background, cycle_rig, file_references, hotbox_rows_key, manipulator_size, menubar_visibility
-from . import select_bones_entries
+from . import mask_menu, pixel_move_entries, select_bones_entries, viewport_time
 
 CREATE_CAMERA = 'view.create_camera_from_view'
 DEFAULT_MATERIAL = 'view.use_default_material'
@@ -14,14 +14,22 @@ TOGGLE_PIVOT = 'transform.toggle_pivot'
 SIZE_KEYS = frozenset({manipulator_size.LARGER, manipulator_size.SMALLER})
 CYCLE_RIG = cycle_rig.KEY
 BONE_COMMANDS = frozenset({CYCLE_RIG, select_bones_entries.BONES, select_bones_entries.NAMES})
-MODELING = frozenset({'selection.vertex_face_pick', 'display.toggle_visibility', 'transform.show_manipulator',
+PIXEL_MOVE = frozenset(spec.id for spec in pixel_move_entries.SPECS)
+MODELING = PIXEL_MOVE | frozenset({'selection.vertex_face_pick', 'display.toggle_visibility', 'transform.show_manipulator',
                       select_bones_entries.BONES, select_bones_entries.NAMES})
 PANEL_CHORDS = {CREATE_CAMERA: 'C', DEFAULT_MATERIAL: 'FIVE'}
-OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA})
-VIEW = menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS | {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | SIZE_KEYS
-KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {RECENT_TOOL, ISOLATE_SELECTED}
-ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS)
+WALK = {'selection.walk_' + direction.lower(): direction for direction in ('UP', 'DOWN', 'LEFT', 'RIGHT')}
+VIEW_TIME = frozenset((*viewport_time.ACTIONS, *viewport_time.PIES))
+REPEAT = viewport_time.REPEAT | frozenset(WALK)
+OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK})
+VIEW = menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS | {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | SIZE_KEYS | VIEW_TIME
+KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED}
+ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS)
 ALIASES = {
+    **{rtc: key for key, rtc, *_ in viewport_time.BINDINGS},
+    **{'PickWalk' + direction.title(): key for key, direction in WALK.items()},
+    'SelectComponentToolMarkingMenu': mask_menu.COMPONENT,
+    'SelectPolygonToolMarkingMenu': mask_menu.POLYGON,
     'SelectIsolate': ISOLATE_SELECTED,
     'CycleDisplayMode': CYCLE_RIG,
     'CycleBackgroundColor': CYCLE_BACKGROUND,
@@ -42,6 +50,11 @@ ALIASES = {
 
 
 def backend(key):
+    if key in VIEW_TIME:
+        return viewport_time
+    if key in WALK:
+        from . import object_walk
+        return object_walk
     if key == ISOLATE_SELECTED:
         from . import isolate_selected
         return isolate_selected
@@ -66,7 +79,10 @@ def available(context, key):
     from bl_ui.space_axismeld_layout import is_maya_panel
     from . import modeling_adapter
     module = backend(key)
-    if (not module or not is_maya_panel(context) or not modeling_adapter.menu_context(context) or
+    pose_time = (key in VIEW_TIME and context.mode == 'POSE' and
+                 getattr(context.area, 'type', None) == 'VIEW_3D' and getattr(context.region, 'type', None) == 'WINDOW')
+    if (not module or not is_maya_panel(context) or
+            (not pose_time and not modeling_adapter.menu_context(context)) or
             (key in OBJECT and context.mode != 'OBJECT')):
         return False, 'Requires a supported Maya viewport'
     return module.available(context, key)

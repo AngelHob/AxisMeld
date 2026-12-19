@@ -1733,6 +1733,7 @@ static ui::Block *wm_operator_ui_create(bContext *C, ARegion *region, void *user
    * Preserve the native buttons' undo flags. Never enable this in redo panels. */
   const bool edits_data = STREQ(op->type->idname, "AXISMELD_OT_attribute_spreadsheet") ||
                           STREQ(op->type->idname, "AXISMELD_OT_light_editor") ||
+                          STREQ(op->type->idname, "AXISMELD_OT_light_linking") ||
                           STREQ(op->type->idname, "AXISMELD_OT_image_plane_attributes");
   uiTemplateOperatorPropertyButs(C,
                                  &layout,

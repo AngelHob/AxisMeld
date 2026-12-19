@@ -64,6 +64,20 @@ class AXISMELD_OT_select_visible_bones(bpy.types.Operator):
         return {'CANCELLED'}
 
 
+def ik_target_objects(layer):
+    """Direct IK object references. Callers restrict these to eligible layer members."""
+    controllers = set()
+    for owner in layer.objects:
+        if owner.type != 'ARMATURE' or not owner.pose:
+            continue
+        for bone in owner.pose.bones:
+            for con in bone.constraints:
+                if (con.type == 'IK' and con.is_valid and not con.mute and con.influence > 0 and
+                        con.target and con.target != owner and not con.subtarget):
+                    controllers.add(con.target)
+    return controllers
+
+
 class AXISMELD_OT_select_ik_targets(bpy.types.Operator):
     bl_idname = 'axismeld.select_ik_targets'
     bl_label = 'Select IK Target Objects'
@@ -75,15 +89,7 @@ class AXISMELD_OT_select_ik_targets(bpy.types.Operator):
 
     def execute(self, context):
         layer = context.view_layer
-        controllers = set()
-        for owner in layer.objects:
-            if owner.type != 'ARMATURE' or not owner.pose:
-                continue
-            for bone in owner.pose.bones:
-                for con in bone.constraints:
-                    if (con.type == 'IK' and con.is_valid and not con.mute and con.influence > 0 and
-                            con.target and con.target != owner and not con.subtarget):
-                        controllers.add(con.target)
+        controllers = ik_target_objects(layer)
         eligible = tuple(context.selectable_objects)
         targets = controllers.intersection(eligible)
         if not targets:

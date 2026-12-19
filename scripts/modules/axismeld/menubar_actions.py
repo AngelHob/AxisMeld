@@ -54,8 +54,14 @@ PANEL_ROWS = {
 }
 # Use the captured row and the runtime command together. Other menu sets can
 # contain identically named commands with a different window or panel target.
-RENDER_TABS = {'properties.render': 'RENDER', 'window.render_layers': 'VIEW_LAYER'}
+RENDER_TABS = {'properties.render': 'RENDER', 'window.render_layers': 'VIEW_LAYER',
+               'window.shading_group': 'MATERIAL'}
 WINDOW_ADAPTERS = {
+    'window.channel_control': ('maya.common.windows.general_editors.channel_control', 'ChannelControlEditor'),
+    'window.light_centric': ('maya.common.windows.relationship_editors.light_linking.light_centric', 'LightCentricLightLinkingEditor'),
+    'window.object_centric': ('maya.common.windows.relationship_editors.light_linking.object_centric', 'ObjectCentricLightLinkingEditor'),
+    'window.render_flags': ('maya.common.windows.rendering_editors.rendering_flags', 'RenderFlagsWindow'),
+    'window.shading_group': ('maya.common.windows.rendering_editors.shading_group_attributes', 'ShadingGroupAttributeEditor'),
     'window.home': ('maya.common.windows.home', 'AppHome'),
     'window.drivers': ('maya.common.windows.animation_editors.expression_editor', 'ExpressionEditor'),
     'window.render_layers': ('maya.common.windows.rendering_editors.render_setup', 'RenderSetupWindow'),
@@ -75,6 +81,16 @@ WINDOW_ADAPTERS = {
 }
 LEGACY_EDITORS = ('editor.text', 'editor.console', 'editor.nla', 'editor.shader')
 for _key, _label, _icon, _hint in (
+        ('window.channel_control', 'Channel Control (Transform Locks)', 'DECORATE_LOCKED',
+         "Review the active object's channels and change individual transform locks together"),
+        ('window.light_centric', 'Light-Centric (Active Light)', 'LIGHT_DATA',
+         "Edit the active light's receiver collection using Blender Light Linking"),
+        ('window.object_centric', 'Object-Centric (Direct Links)', 'LINKED',
+         "Find direct receiver links to the active object in this view layer"),
+        ('window.render_flags', 'Rendering Flags (Object Visibility)', 'RESTRICT_RENDER_OFF',
+         "Edit render visibility for the active object using the current render engine"),
+        ('window.shading_group', 'Active Material Properties', 'MATERIAL_DATA',
+         "Open material slots and properties for the active object"),
         ('window.home', 'Home (Splash Screen)', 'HOME',
          'Show startup templates and recent files without changing startup preferences'),
         ('window.drivers', 'Driver Expression Editor', 'DRIVER',
@@ -159,7 +175,7 @@ def _render_editor(context, key='properties.render'):
     windows.extend(w for w in context.window_manager.windows if w.parent == context.window and
                    not w.screen.is_temporary and w.scene == context.scene and
                    w.workspace == context.window.workspace and
-                   (key != 'window.render_layers' or w.view_layer == context.view_layer))
+                   (key == 'properties.render' or w.view_layer == context.view_layer))
     for window in windows:
         for area in window.screen.areas:
             if (area.type != 'PROPERTIES' or not menubar_runtime._visible(area) or
@@ -192,6 +208,35 @@ def _live_window(context):
     manager = getattr(context, 'window_manager', None)
     return bool(window and manager and
                 any(_identity(item) == _identity(window) for item in manager.windows))
+
+
+_LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
+_RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
+OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | {'window.channel_control'}
+
+
+def _object_editor(key):
+    if key in _LIGHT_LINKS:
+        from . import window_light_linking
+        return window_light_linking
+    if key in _RENDER_OBJECT:
+        from . import window_render_properties
+        return window_render_properties
+    if key == 'window.channel_control':
+        from . import window_channel_control
+        return window_channel_control
+    raise ValueError('Unknown object editor')
+
+
+def object_target(context, key):
+    """Keep only session identities while a menu or its release handler owns the mouse."""
+    try:
+        if key == 'window.channel_control':
+            obj = context.active_object
+            return (obj.session_uid,) if obj and context.mode == 'OBJECT' else None
+        return _object_editor(key).target(context, key)
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+        return None
 
 
 def shape_target(context):
@@ -236,6 +281,9 @@ def available(context, key, *, hotbox=False):
             from bl_ui import space_axismeld_dock
             if not space_axismeld_dock.hotbox_editor_available(context):
                 return False, 'Source window is unavailable'
+        if key in OBJECT_WINDOWS:
+            editor = _object_editor(key)
+            return editor.available(context) if key == 'window.channel_control' else editor.available(context, key)
         if key == 'window.light_editor':
             from . import window_lights
             return window_lights.available(context)
@@ -288,6 +336,12 @@ def available(context, key, *, hotbox=False):
 def _open_editor(context, key):
     import bpy
     manager = context.window_manager
+    subject = None
+    if key == 'window.shading_group':
+        obj = context.active_object
+        if not obj or not obj.active_material:
+            return {'CANCELLED'}
+        subject = context.scene, context.view_layer, obj, obj.active_material
     before = {_identity(window) for window in manager.windows}
     existing_screens = {_identity(window.screen) for window in manager.windows}
     with bpy.context.temp_override(window=context.window):
@@ -301,6 +355,10 @@ def _open_editor(context, key):
     try:
         if result != {'FINISHED'} or _identity(target.screen) in existing_screens or len(target.screen.areas) != 1:
             raise RuntimeError('New editor window did not own an independent single-area screen')
+        if subject:
+            active = target.view_layer.objects.active
+            if not active or (target.scene, target.view_layer, active, active.active_material) != subject:
+                raise RuntimeError('Material editor target changed')
         area = target.screen.areas[0]
         if key in RENDER_TABS:
             area_type, subtype = 'PROPERTIES', RENDER_TABS[key]
@@ -391,6 +449,9 @@ def run(context, key, *, hotbox=False):
         return bpy.ops.wm.splash('INVOKE_DEFAULT', False)
     if key == 'window.drivers':
         return bpy.ops.screen.drivers_editor_show('EXEC_DEFAULT', False)
+    if key in OBJECT_WINDOWS:
+        editor = _object_editor(key)
+        return editor.run(context) if key == 'window.channel_control' else editor.run(context, key)
     if key == 'window.light_editor':
         from . import window_lights
         return window_lights.run(context)

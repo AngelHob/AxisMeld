@@ -4,7 +4,7 @@
 from dataclasses import replace
 
 from . import create_object_entries, curve_create_entries, gizmo_entries
-from . import select_bones_entries, visibility_family_entries, volume_entries
+from . import pixel_move_entries, select_bones_entries, visibility_family_entries, volume_entries
 from .modeling_schema import NativeCall, op
 from .selection_by_type import TYPES as SELECTION_TYPES
 
@@ -603,6 +603,17 @@ _specs.append(op('object.convert_curve.options', 'Polygon Edges to Curve Options
                  section=('Convert',), maya=('CreateCurveFromPolyOptions',),
                  difference='Choose an exact polyline or a NURBS curve from selected non-branching edge chains.',
                  source='scripts/modules/axismeld/edges_to_curve.py'))
+for _key, _label, _action, _rtc, _scope in (
+        ('object.type_to_curves', 'Text to Outline Curve', 'TEXT', 'ConvertTypeCapsToCurves',
+         'Copy the closed outlines of a single text object to a curve.'),
+        ('object.displacement_to_polygons', 'Displace Modifier to Mesh', 'STATIC', 'DisplacementToPolygon',
+         'Copy the current result of one Displace modifier to an independent mesh.'),
+        ('object.displacement_to_polygons_with_history', 'Live Displaced Mesh', 'LIVE', 'SetupAnimatedDisplacement',
+         'Create a geometry nodes link to a mesh with one Displace modifier. Later modifiers also affect this copy.')):
+    _specs.append(op(_key, _label, 'Modify', 'axismeld.convert_type_displace', modes=O, invoke=True,
+                     kwargs={'action': _action}, requires='object', section=('Convert',), maya=(_rtc,),
+                     difference=_scope + ' Keep the source. Exclude the copy from renders.', replayable=False,
+                     source='scripts/modules/axismeld/convert_type_displace.py'))
 for _key, _label, _action, _rtc in (
         ('object.convert_mesh.options', 'NURBS to Polygons Options', 'SURFACE', 'NURBSToPolygonsOptions'),
         ('object.smooth_preview_mesh', 'Smooth Mesh Preview to Polygons', 'PREVIEW', 'CreatePolyFromPreview'),
@@ -1293,6 +1304,7 @@ for _restore, _key, _label, _rtc in (
 
 _specs.extend(create_object_entries.specs())
 _specs.extend(curve_create_entries.SPECS)
+_specs.extend(pixel_move_entries.SPECS)
 _specs.extend(select_bones_entries.SPECS)
 _specs.extend(gizmo_entries.SPECS)
 _specs.extend(visibility_family_entries.SPECS)

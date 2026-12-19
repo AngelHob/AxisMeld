@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Select objects by their native physics settings without evaluating simulations."""
+"""Select objects by native type or physics settings without evaluating simulations."""
 
 import bpy
 from bpy.props import EnumProperty
@@ -15,6 +15,8 @@ def _available(context):
 
 
 def _matches(obj, action):
+    if action == 'STROKES':
+        return obj.type == 'GREASEPENCIL'
     if action == 'RIGID_BODY':
         return obj.rigid_body is not None
     if action == 'RIGID_CONSTRAINT':
@@ -32,7 +34,7 @@ def _matches(obj, action):
 
 class AXISMELD_OT_select_by_type(bpy.types.Operator):
     bl_idname = 'axismeld.select_by_type'
-    bl_label = 'Select Physics Objects by Type'
+    bl_label = 'Select Objects by Type'
     bl_options = {'REGISTER', 'UNDO'}
 
     action: EnumProperty(name='Type', items=[

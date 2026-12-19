@@ -19,4 +19,7 @@ TYPES = {
     'CLOTH': (
         'selection.cloth_objects', 'Cloth Objects', 'SelectAllNCloths',
         'Select visible, selectable objects with a Cloth modifier, excluding collision-only objects.'),
+    'STROKES': (
+        'selection.grease_pencil_objects', 'Grease Pencil Objects', 'SelectAllStrokes',
+        'Select visible, selectable Grease Pencil objects, not individual strokes or annotations.'),
 }

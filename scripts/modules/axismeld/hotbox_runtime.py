@@ -27,6 +27,7 @@ from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJ
                                      PROJECTION_COMMANDS, projection_targets)
 from .modeling_registry import SPECS as MODELING_SPECS
 from .hotbox_catalog import default_catalog, command_policy, CONTROL_UNAVAILABLE_INDICATORS
+from . import mask_menu
 from .maya_menu_catalog import MAYA_ROW_IDS, MAYA_ROW_INDICATORS, MAYA_ADAPTATION_REASONS
 from .maya_menu_reference import UNAVAILABLE_INDICATORS as MAYA_UNAVAILABLE_INDICATORS
 from . import hotbox_custom, hotbox_workflow, hotbox_zones, marking_profile, menubar_visibility
@@ -98,7 +99,7 @@ SUPPORTED_COMMANDS = frozenset({
     *OBJECT_ACTION_COMMANDS,
     *MODELING_SPECS,
     *CREATE_COMMANDS,
-    *TRANSFORM_OPTIONS, *MENU_COMMANDS, TOOL_SETTINGS, 'mode.object',
+    *TRANSFORM_OPTIONS, *MENU_COMMANDS, *mask_menu.DOMAINS, TOOL_SETTINGS, 'mode.object',
     'view.perspective', 'view.side', 'view.bottom', 'view.front', 'view.back',
     'view.top', 'view.left', 'view.focus_selected', 'view.frame_all', 'view.wireframe',
     'view.shaded', 'view.toggle_quad', 'selection.toggle_component', 'selection.vertex_mode',
@@ -208,6 +209,20 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
         if command in MEDIA_ROWS:
             import bpy
             return bpy.ops.axismeld.view_media('INVOKE_DEFAULT', sequence=command == 'file.view_sequence')
+        if command in menubar_actions.OBJECT_WINDOWS:
+            from bl_ui import space_axismeld_dock
+            if not menubar_actions.available(context, command, hotbox=True)[0]:
+                return {'CANCELLED'}
+            subject = menubar_actions.object_target(context, command)
+            if not subject:
+                return {'CANCELLED'}
+
+            def object_after_release(ctx, _token):
+                if menubar_actions.object_target(ctx, command) != subject:
+                    return {'CANCELLED'}
+                return menubar_actions.run(ctx, command, hotbox=True)
+
+            return space_axismeld_dock._after_hotbox_release(context, object_after_release, defer=True)
         if command in {'preferences.panel_editor', 'preferences.marking_menu_editor', 'panel.panel_editor',
                        menubar_actions.MINIMIZE, 'window.raise_application_windows', 'window.raise_main_window',
                        'window.home', 'window.drivers', 'window.light_editor', *menubar_actions.RENDER_TABS}:
@@ -705,6 +720,8 @@ def validate_snapshot(value):
         children = node['children']
         if not isinstance(children, list):
             raise ValueError('node children must be an array')
+        if not mask_menu.valid_slot(node, parent_id):
+            raise ValueError('Invalid selection mask row')
         item_value = node.get('value', '')
         if not isinstance(item_value, str):
             raise ValueError('node value must be a string')
@@ -894,7 +911,7 @@ def validate_snapshot(value):
             elif (identifier not in hotbox_edit.PARENTS and
                     node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
                     node['command'] not in custom_axis.COMMANDS and node['command'] not in hotbox_sets.COMMANDS and
-                    node['command'] not in tool_actions.COMMANDS and
+                    node['command'] not in tool_actions.COMMANDS and node['command'] not in mask_menu.DOMAINS and
                     window_preferences.ROWS.get(node['command']) != identifier and
                     WORKSPACE_COMMANDS.get(node['command']) != identifier):
                 raise ValueError(f'unknown command ID: {node["command"]}')

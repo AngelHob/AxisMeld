@@ -463,6 +463,18 @@ static bool supported(bContext *C, wmOperator *op)
   return true;
 }
 
+/* History shares its cache with layout and selection state. Never free the whole cache
+ * when the switch changes. A poll must also reject stale entries before the next redraw. */
+static void discard_stale_navigation(View3D &view, ViewCache *cache)
+{
+  if (view.runtime.flag & V3D_RUNTIME_AXIS_HISTORY_STALE) {
+    if (cache) {
+      cache->history = {};
+    }
+    view.runtime.flag &= ~V3D_RUNTIME_AXIS_HISTORY_STALE;
+  }
+}
+
 static bool toggle_quad(bContext *C, ViewCache &cache)
 {
   ScrArea *area = CTX_wm_area(C);
@@ -478,6 +490,8 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
   /* Only a successful AxisMeld quad transition may transfer numeric history. Capture
    * unpainted navigation too, without branching a redo when the pose is unchanged. */
   const bool expanding = regions.size() == 1;
+  discard_stale_navigation(*v3d, &cache);
+  const bool recording = !(v3d->runtime.flag & V3D_RUNTIME_AXIS_HISTORY_DISABLED);
   auto histories = cache.history;
   bool found_source = false;
   for (size_t i = 0; i < regions.size(); i++) {
@@ -485,7 +499,8 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
     found_source |= &region == source;
     const auto &rv = *static_cast<const RegionView3D *>(region.regiondata);
     NavigationHistory &history = histories[i];
-    if (!history.matches(region) || rv.sms || rv.smooth_timer || (rv.rflag & RV3D_NAVIGATING) ||
+    if (!recording || !history.matches(region) || rv.sms || rv.smooth_timer ||
+        (rv.rflag & RV3D_NAVIGATING) ||
         !navigation_supported(*v3d, rv))
     {
       history = {};
@@ -1562,6 +1577,9 @@ static NavigationHistory *navigation_history(const bContext *C,
                                              const bool create)
 {
   View3D *v3d = CTX_wm_view3d(C);
+  if (v3d->runtime.flag & (V3D_RUNTIME_AXIS_HISTORY_DISABLED | V3D_RUNTIME_AXIS_HISTORY_STALE)) {
+    return nullptr;
+  }
   ScrArea *area = CTX_wm_area(C);
   auto *cache = static_cast<ViewCache *>(v3d->runtime.axismeld_view_cache);
   if (!cache || cache->scene_uid != CTX_data_scene(C)->id.session_uid) {
@@ -1586,11 +1604,16 @@ static NavigationHistory *navigation_history(const bContext *C,
 
 static void navigation_record(const bContext *C, const ARegion &region, const bool axis_action)
 {
+  View3D *v3d = CTX_wm_view3d(C);
+  discard_stale_navigation(*v3d, static_cast<ViewCache *>(v3d->runtime.axismeld_view_cache));
+  if (v3d->runtime.flag & V3D_RUNTIME_AXIS_HISTORY_DISABLED) {
+    return;
+  }
   const auto &rv = *static_cast<const RegionView3D *>(region.regiondata);
   if (rv.sms || rv.smooth_timer || (rv.rflag & RV3D_NAVIGATING)) {
     return;
   }
-  const bool valid = navigation_supported(*CTX_wm_view3d(C), rv);
+  const bool valid = navigation_supported(*v3d, rv);
   if (NavigationHistory *history = navigation_history(C, region, valid)) {
     if (valid) {
       history->record(region, NavigationPose(rv), axis_action);

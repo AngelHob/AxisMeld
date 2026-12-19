@@ -9,7 +9,7 @@ import bpy
 from bpy.props import EnumProperty
 from bpy_extras import view3d_utils
 
-from . import parameter_actions, parameter_draw
+from . import mask_menu, parameter_actions, parameter_draw
 from .modal_timer import timer_advanced
 from .parameter_project import ParameterProjector
 from .polygon_display import in_maya
@@ -167,7 +167,7 @@ def _handoff(context, event):
             if (item.active and item.idname == 'axismeld.command' and item.type == event.type and
                     item.value in {'PRESS', 'ANY'} and item.key_modifier == 'NONE' and
                     getattr(item.properties, 'command', '') in {
-                        'tool.select', 'transform.move', 'transform.rotate', 'transform.scale'} and
+                        *mask_menu.TOOLS, 'tool.select', 'transform.move', 'transform.rotate', 'transform.scale'} and
                     (item.any or all(getattr(item, mod) in {-1, getattr(event, mod)}
                                      for mod in ('shift', 'ctrl', 'alt', 'oskey')))):
                 return True

@@ -12,6 +12,7 @@ from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .panel_camera_entries import HINTS as PANEL_CAMERA_HINTS
+from . import mask_menu
 from .tool_hotbox import TOOL_ROOTS
 from . import edit_by_type, file_workflows, hotbox_files, hotbox_sets, maya_options, pane_renderer
 from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY
@@ -20,7 +21,7 @@ from .modeling_registry import SPECS
 from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
                                PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS, PANEL_STEREO, CYCLE_RIG, FLAT_MESH, FLAT_MESH_LABEL,
-                               SMOOTH_WIRE, SMOOTH_WIRE_LABEL)
+                               SMOOTH_WIRE, SMOOTH_WIRE_LABEL, UNDOABLE_MOVEMENT)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .sculpt_brushes import BRUSH_LABELS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
@@ -86,6 +87,8 @@ CORE_BINDINGS = {
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
 PATH_BINDINGS = {
+    ('pane.view', ('View', 'Camera Settings', 'Undoable Movement')):
+        (UNDOABLE_MOVEMENT, PANEL_ACTIONS[UNDOABLE_MOVEMENT][2]),
     **{('pane.view', ('View', 'Camera Tools', label)):
        (key, 'Drag with the left mouse button. Q switches to selection. Esc exits')
        for key, label in DRAG_NAVIGATION.items()},
@@ -270,6 +273,9 @@ ADAPTED_LABELS = frozenset({
     'display.hide_fluid_domains', 'display.show_fluid_domains',
     'display.hide_cloth_objects', 'display.show_cloth_objects',
     'display.hide_hair_curves', 'display.show_hair_curves',
+    'selection.grease_pencil_objects', 'display.hide_grease_pencil_objects', 'display.show_grease_pencil_objects',
+    'display.hide_ik_targets', 'display.show_ik_targets',
+    'object.type_to_curves', 'object.displacement_to_polygons', 'object.displacement_to_polygons_with_history',
     'selection.fluid_domains', 'selection.particle_emitters', 'selection.rigid_bodies',
     'selection.rigid_constraints', 'selection.cloth_objects',
     *BRUSH_LABELS, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
@@ -479,6 +485,8 @@ def rebuild_maya_menus(roots, node):
                 label = file_workflows.LABELS.get(command, label)
             if command == CYCLE_RIG:
                 label = 'Cycle Bone Display'
+            if command == UNDOABLE_MOVEMENT:
+                label = PANEL_ACTIONS[command][1][-1]
             if command == FLAT_MESH:
                 label = FLAT_MESH_LABEL
             if command == SMOOTH_WIRE:
@@ -530,7 +538,7 @@ def rebuild_maya_menus(roots, node):
     # Create or Modify menus. Keep their IDs and gestures without invented parents.
     marking_ids = (COMPONENT_ROOT, CREATE_ROOT, *MODEL_ROOTS, OBJECT_ROOT, *TOOL_ROOTS.values())
     marking = node('internal.marking', 'menu', 'Marking Menus', presentation='list',
-                   children=tuple(old[identifier] for identifier in marking_ids))
+                   children=tuple(old[identifier] for identifier in marking_ids) + tuple(mask_menu.menus(node)))
     extensions = []
     categories = {}
     sections = {}

@@ -18,7 +18,8 @@ from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotatio
 from . import custom_axis_ops
 from . import group_options, manual_lods, model_lods, parent_options, transfer_attribute_options
 from . import align_objects_options, align_tool, normal_move_options, point_to_point
-from . import bounds_options, convert_preview, display_options, edges_to_curve, pivot_options
+from . import bounds_options, convert_preview, convert_type_displace, display_options, edges_to_curve, pivot_options
+from . import mask_select, object_walk, pixel_move
 from . import create_camera, create_light, create_set, curve_create_options, free_image_plane
 from . import attribute_sample_options, display_gizmos, select_bones, visibility_families, volume_primitives
 from . import component_visibility, nurbs_display_options, visibility_options
@@ -1952,6 +1953,7 @@ COMMAND_POLLS = {
     **curve_create_options.COMMAND_POLLS, **volume_primitives.COMMAND_POLLS,
     **attribute_sample_options.COMMAND_POLLS, **display_gizmos.COMMAND_POLLS,
     **visibility_families.COMMAND_POLLS, **select_bones.COMMAND_POLLS,
+    **convert_type_displace.COMMAND_POLLS, **pixel_move.COMMAND_POLLS,
     **create_camera.COMMAND_POLLS, **create_light.COMMAND_POLLS,
     **create_set.COMMAND_POLLS, **free_image_plane.COMMAND_POLLS,
     **nurbs_display_options.COMMAND_POLLS, **visibility_options.COMMAND_POLLS,
@@ -2036,6 +2038,7 @@ for spec in SPECS:
 classes = (*create_camera.classes, *create_light.classes, *create_set.classes, *free_image_plane.classes,
            *curve_create_options.classes, *volume_primitives.classes, *display_gizmos.classes,
            *attribute_sample_options.classes, *visibility_families.classes, *select_bones.classes,
+           *convert_type_displace.classes, *pixel_move.classes, *mask_select.classes, *object_walk.classes,
            AXISMELD_OT_proportional_options,
            *component_visibility.classes, *nurbs_display_options.classes, *visibility_options.classes,
            *node_evaluation.classes, *cluster_curve.classes, *contiguous_options.classes,

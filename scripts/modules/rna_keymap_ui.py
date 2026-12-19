@@ -32,9 +32,19 @@ def _is_operator_available(idname):
 
 
 def _keymap_item_name(kmi):
+    # In Maya layouts the two native pie shortcuts are behind time navigation.
+    # Keep their editable keymap rows discoverable by the same names as the View menu.
+    if kmi.idname == "wm.call_menu_pie":
+        from axismeld.commands import PRESET_NAME
+        if getattr(bpy.context.window_manager.keyconfigs.active, "name", "") == PRESET_NAME:
+            from axismeld.viewport_time import PIES
+            menu = getattr(kmi.properties, "name", "")
+            for name, label, _icon in PIES.values():
+                if name == menu:
+                    return label
     # Shared AxisMeld operators carry the actual action in their properties.
     if kmi.idname in {"axismeld.command", "axismeld.menu_set", "axismeld.swap_attribute_channel",
-                      "axismeld.select_all_bones", "axismeld.panel_display"}:
+                      "axismeld.select_all_bones", "axismeld.bone_command", "axismeld.panel_display"}:
         from axismeld.commands import COMMANDS
         from axismeld.keymap import command_operator
 
@@ -42,7 +52,7 @@ def _keymap_item_name(kmi):
             command = COMMANDS.get(kmi.properties.command)
         except (AttributeError, ReferenceError):
             command = None
-        keymap = 'Armature' if kmi.idname == 'axismeld.select_all_bones' else None
+        keymap = {'axismeld.select_all_bones': 'Armature', 'axismeld.bone_command': 'Pose'}.get(kmi.idname)
         if command is not None and command_operator(command.id, keymap) == kmi.idname:
             return command.label
     return kmi.name

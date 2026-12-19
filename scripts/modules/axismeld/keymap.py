@@ -55,6 +55,8 @@ def command_operator(command, keymap):
         return 'axismeld.menu_set'
     if command == 'view.swap_attribute_channel':
         return 'axismeld.swap_attribute_channel'
+    if command in interaction_keys.VIEW_TIME and keymap == 'Pose':
+        return 'axismeld.bone_command'
     if command in interaction_keys.BONE_COMMANDS and keymap in BONE_MAPS:
         return 'axismeld.bone_command'
     if command == 'selection.select_all' and keymap in BONE_MAPS:
@@ -85,10 +87,14 @@ def command_targets(command):
         return SELECTION_MAPS
     if command == interaction_keys.CYCLE_RIG:
         return ('Pose',)
+    if command in interaction_keys.VIEW_TIME:
+        return ('3D View', 'Pose')
     if command == 'hotbox.open':
         return ('AxisMeld Hotbox',)
     if command in MODELING_SPECS:
         return keymap_targets(command)
+    if command == interaction_keys.mask_menu.COMPONENT:
+        return ('Object Mode', 'Mesh', 'Curve')
     if command in TOOL_ROOTS or command in {SOFT_SELECT, interaction_keys.RECENT_TOOL}:
         # Control point tools retain their native keymap as a fallback outside Maya panels.
         return ('Object Mode', 'Mesh', 'Curve', 'Lattice')
@@ -329,10 +335,13 @@ def generate_keymaps(base, bindings):
             if command == 'hotbox.open' or ((command in MENU_SET_COMMANDS or command in VIEW_MODE_KEYS)
                                             and not menu_set_map):
                 continue
-            if command == interaction_keys.RECENT_TOOL:
+            if command in {interaction_keys.RECENT_TOOL, interaction_keys.mask_menu.COMPONENT}:
                 if (not mode_map and (name not in {'Curve', 'Lattice'} or
                                       args.get('space_type', 'EMPTY') != 'EMPTY' or
                                       args.get('region_type', 'WINDOW') != 'WINDOW')):
+                    continue
+            elif command in interaction_keys.VIEW_TIME:
+                if not menu_set_map and not (mode_map and name == 'Pose'):
                     continue
             elif command in interaction_keys.KEYS and not (menu_set_map if command in interaction_keys.VIEW else mode_map):
                 continue
@@ -353,7 +362,10 @@ def generate_keymaps(base, bindings):
                                      if command == interaction_keys.TOGGLE_PIVOT else None)
                         content['items'].insert(0, (operator, dict(event), args_held))
                     continue
-                item = (operator, dict(event), {'properties': [('command', command)]})
+                key_event = dict(event)
+                if command in interaction_keys.REPEAT:
+                    key_event['repeat'] = True
+                item = (operator, key_event, {'properties': [('command', command)]})
                 # Generic also serves non-content regions. Keep the native asset shelf after our poll.
                 if (command in CONTEXT_HOTBOXES or command in interaction_keys.KEYS or
                         command in PANEL_DISPLAY_COMMANDS or name == 'Pose'
@@ -370,7 +382,8 @@ def generate_keymaps(base, bindings):
             for arrow in ('LEFT_ARROW', 'RIGHT_ARROW'):
                 gesture = {'type': arrow, 'value': 'PRESS'}
                 if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(
-                        event and overlaps(event, gesture) for _, event in binding_events(bindings)):
+                        event and command not in interaction_keys.WALK and overlaps(event, gesture)
+                        for command, event in binding_events(bindings)):
                     content['items'].append(('axismeld.pick_walk_loop', gesture, None))
         if (name == '3D View' and args.get('space_type') == 'VIEW_3D' and
                 args.get('region_type', 'WINDOW') == 'WINDOW'):
@@ -537,6 +550,8 @@ def interaction_key_free(context, command, event):
 
 
 def _command_modes(command, *, pose_space=False):
+    if command in interaction_keys.VIEW_TIME:
+        return _MODEL_MODES.union({'Pose'})
     if command in interaction_keys.VIEW:
         return _MODEL_MODES
     if command in VIEW_STEP_KEYS:

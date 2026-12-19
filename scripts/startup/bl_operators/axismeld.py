@@ -134,7 +134,7 @@ class AXISMELD_OT_select_all_bones(Operator):
 
 
 class AXISMELD_OT_bone_command(Operator):
-    """Limit the shared Pose keymap to dedicated, non-modal bone commands."""
+    """Restrict Pose shortcuts to bone commands, timeline navigation and native pies."""
     bl_idname = 'axismeld.bone_command'
     bl_label = 'AxisMeld Bone Command'
     bl_options = {'INTERNAL'}
@@ -148,8 +148,9 @@ class AXISMELD_OT_bone_command(Operator):
 
     def invoke(self, context, event):
         from axismeld.keymap import interaction_key_free
-        if (self.command not in interaction_keys.BONE_COMMANDS or event.value != 'PRESS' or
-                event.is_repeat or context.window.modal_operators or
+        time_action = self.command in interaction_keys.VIEW_TIME and context.mode == 'POSE'
+        if ((not time_action and self.command not in interaction_keys.BONE_COMMANDS) or event.value != 'PRESS' or
+                (event.is_repeat and self.command not in interaction_keys.REPEAT) or context.window.modal_operators or
                 not adapter.available(context, self.command)[0] or
                 not interaction_key_free(context, self.command, event)):
             return {'PASS_THROUGH'}
@@ -210,11 +211,15 @@ class AXISMELD_OT_command(Operator):
                     getattr(context.region_data, 'use_clip_planes', False)):
                 # Alt+B must still clear a native clipping region in this view.
                 return {'PASS_THROUGH'}
-            if (event.value != 'PRESS' or event.is_repeat or not is_maya_panel(context) or
+            if (event.value != 'PRESS' or (event.is_repeat and self.command not in interaction_keys.REPEAT) or
+                    not is_maya_panel(context) or
                     context.window.modal_operators or not interaction_key_free(context, self.command, event)):
                 return {'PASS_THROUGH'}
             allowed, hint = adapter.available(context, self.command)
             if not allowed:
+                if self.command in interaction_keys.WALK or self.command in interaction_keys.viewport_time.ACTIONS:
+                    # At a hierarchy boundary, do not let native arrow or pie shortcuts run instead.
+                    return {'CANCELLED'}
                 if self.command == interaction_keys.ISOLATE_SELECTED:
                     # Never replay an invalid selection or stale isolation into a different command.
                     if hint:

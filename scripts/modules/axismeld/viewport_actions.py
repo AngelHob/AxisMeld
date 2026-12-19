@@ -92,6 +92,7 @@ PAN_ZOOM_LABEL = '2D Pan/Zoom Tool'
 PAN_ZOOM_VALUES_LABEL = '2D Pan/Zoom (Numeric)...'
 CLIP_LABEL = 'Viewport Clipping Range...'
 PERSP_ORTHO = 'view.persportho'
+UNDOABLE_MOVEMENT = 'view.undoable_movement'
 VIEW_BACK = 'view.undo_view_change'
 VIEW_FORWARD = 'view.redo_view_change'
 VIEW_HOME = 'view.default_view'
@@ -102,6 +103,7 @@ CAMERA_SEARCH = MappingProxyType({
 VIEW_CONTROL_ROWS = MappingProxyType({
     **{key: ('panel.find.' + row[1], 'maya.pane.panels.' + row[1]) for key, row in CAMERA_SEARCH.items()},
     VIEW_HOME: ('maya.pane.view.default_view', 'pane.view'),
+    UNDOABLE_MOVEMENT: ('maya.pane.view.camera_settings.undoable_movement', 'maya.pane.view.camera_settings'),
     VIEW_CLIP: ('panel.view.clip_range', 'maya.pane.view.camera_settings'),
     IGNORE_PAN_ZOOM: ('maya.pane.view.camera_settings.ignore_2d_pan_zoom', 'maya.pane.view.camera_settings'),
     PAN_ZOOM: ('maya.pane.view.camera_tools.2d_pan_zoom_tool', 'maya.pane.view.camera_tools'),
@@ -226,6 +228,8 @@ COMMANDS = MappingProxyType({
                       'Temporarily reset a shifted or zoomed camera view. Toggle again before saving to restore the same unchanged frame.'),
     VIEW_CLIP: (VIEW_CLIP, ('View', 'Camera Settings', CLIP_LABEL),
                 'Set near and far clipping for one unlocked free perspective viewport. Camera data stays unchanged.'),
+    UNDOABLE_MOVEMENT: (UNDOABLE_MOVEMENT, ('View', 'Camera Settings', 'Undoable Movement (Free View)'),
+                        'Record free view navigation in this viewport. Turning off clears its history.'),
     VIEW_BACK: (VIEW_BACK, ('View', 'Undo View Change'),
                 'Go back one step in this free view without undoing scene edits.'),
     VIEW_FORWARD: (VIEW_FORWARD, ('View', 'Redo View Change'),
@@ -665,6 +669,9 @@ def _call(context, command, *, execute):
 
 
 def _view_toggle(command):
+    if command == UNDOABLE_MOVEMENT:
+        from . import view_history_toggle
+        return view_history_toggle
     if command == LOCK_CAMERA:
         from . import lock_camera
         return lock_camera
@@ -676,7 +683,7 @@ def command_state(context, command):
     if command == FLAT_MESH:
         from . import flat_viewport
         return 'radio', flat_viewport.state(context)
-    if command in {LOCK_CAMERA, XRAY_COMPONENTS}:
+    if command in {LOCK_CAMERA, UNDOABLE_MOVEMENT, XRAY_COMPONENTS}:
         return 'checkbox', _view_toggle(command).state(context)
     if command == IGNORE_PAN_ZOOM:
         from . import panel_views
@@ -765,7 +772,8 @@ def background_target(context, *, attributes=False):
     return camera
 
 
-_VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, LOCK_CAMERA, XRAY_COMPONENTS, PANEL_STEREO, *NEW_CAMERAS})
+_VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, LOCK_CAMERA, UNDOABLE_MOVEMENT, XRAY_COMPONENTS,
+                             PANEL_STEREO, *NEW_CAMERAS})
 
 
 def available(context, command):
@@ -777,7 +785,7 @@ def available(context, command):
     if command == FLAT_MESH:
         from . import flat_viewport
         return flat_viewport.available(context)
-    if command in {LOCK_CAMERA, XRAY_COMPONENTS}:
+    if command in {LOCK_CAMERA, UNDOABLE_MOVEMENT, XRAY_COMPONENTS}:
         return _view_toggle(command).available(context)
     if command == PANEL_STEREO:
         from . import stereo_camera
@@ -888,7 +896,7 @@ def run(context, command):
     if command == FLAT_MESH:
         from . import flat_viewport
         return flat_viewport.run(context)
-    if command in {LOCK_CAMERA, XRAY_COMPONENTS}:
+    if command in {LOCK_CAMERA, UNDOABLE_MOVEMENT, XRAY_COMPONENTS}:
         return _view_toggle(command).run(context)
     if command == PANEL_STEREO:
         from . import stereo_camera

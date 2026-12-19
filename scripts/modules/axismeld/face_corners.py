@@ -9,7 +9,7 @@ from bpy.props import BoolProperty
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-from . import corner_colors
+from . import corner_colors, mask_menu
 from .modal_timer import timer_advanced
 
 PICK = 'selection.vertex_face_pick'
@@ -347,7 +347,7 @@ def _handoff(context, event):
         if (item.active and item.idname == 'axismeld.command' and item.type == event.type and
                 item.value in {'PRESS', 'ANY'} and item.key_modifier == 'NONE' and
                 getattr(item.properties, 'command', '') in {
-                    'tool.select', 'transform.move', 'transform.rotate', 'transform.scale'} and
+                    *mask_menu.TOOLS, 'tool.select', 'transform.move', 'transform.rotate', 'transform.scale'} and
                 (item.any or all(getattr(item, mod) in {-1, getattr(event, mod)}
                                  for mod in ('shift', 'ctrl', 'alt', 'oskey')))):
             return True

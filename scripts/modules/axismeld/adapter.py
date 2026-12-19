@@ -11,6 +11,7 @@ from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import (EDGE_DISPLAY, OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
                                      OBJECT_SURFACE_ACTIONS, snapshot_targets, object_modeling_targets, projection_targets)
 from .commands import COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME
+from . import mask_menu
 from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, AXIS_ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX,
                           TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, TRANSFORM_OPTIONS, current_tool_root)
 from .history_hotbox import HISTORY_ROOT, HISTORY_TRIGGER
@@ -82,6 +83,15 @@ def _selection_operation(context, command):
 
 
 def available(context, command, *, source_id=None, cache=None):
+    if command in mask_menu.DOMAINS:
+        from . import mask_select
+        return modeling_adapter._cached(cache, ('mask_select',), lambda: mask_select.available(context))
+    if command in mask_menu.TOOLS:
+        if command == mask_menu.COMPONENT and context.mode == 'EDIT_SURFACE':
+            return available(context, 'tool.select')
+        if not modeling_context(context):
+            return False, 'Requires a 3D View window in Object or mesh Edit Mode'
+        return available(context, 'tool.select')
     if command in TRANSFORM_OPTIONS:
         from . import property_navigation
         if not is_tool_target(context, TRANSFORM_OPTIONS[command][0], menu=True):
@@ -248,7 +258,7 @@ def is_tool_target(context, command, *, menu=False):
             return False
         name = args.get('name')
     else:
-        name = TOOLS.get(command)
+        name = TOOLS.get('tool.select' if command in mask_menu.TOOLS else command)
     return bool(name and available(context, command)[0] and
                 item_from_id(context, 'VIEW_3D', name) is not None)
 
@@ -359,13 +369,18 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=CREATE_ROOT)
-    if command in TOOLS:
+    if command in mask_menu.DOMAINS:
+        if not invoke:
+            return {'CANCELLED'}
+        return bpy.ops.axismeld.select_mask('EXEC_DEFAULT', True, domain=mask_menu.DOMAINS[command])
+    if command in TOOLS or command in mask_menu.TOOLS:
         # Explicit selection is idempotent; repeated W must not cycle tools.
-        result = _set_tool(TOOLS[command])
-        if result == {'FINISHED'} and keyboard_tool_session and command in TOOL_ROOTS:
+        root = mask_menu.TOOLS.get(command) or TOOL_ROOTS.get(command)
+        result = _set_tool(TOOLS['tool.select' if command in mask_menu.TOOLS else command])
+        if result == {'FINISHED'} and keyboard_tool_session and root:
             # The held menu takes a live snapshot on its first mouse press.
             return bpy.ops.view3d.axismeld_hotbox(
-                'INVOKE_DEFAULT', tool_menu=TOOL_ROOTS[command], use_trigger_event=True)
+                'INVOKE_DEFAULT', tool_menu=root, use_trigger_event=True)
         return result
     if command in ORIENTATIONS:
         index, orientation = ORIENTATIONS[command]

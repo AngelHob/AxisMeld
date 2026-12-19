@@ -9,20 +9,20 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1157,
+  "command_count": 1179,
   "category_commands": {
-    "Select": 132,
-    "Display": 166,
-    "Modify": 141,
+    "Select": 133,
+    "Display": 170,
+    "Modify": 148,
     "Edit": 38,
     "Create": 100,
     "Mesh": 96,
     "Edit Mesh": 96,
     "Mesh Tools": 75,
     "Mesh Display": 71,
-    "Curves": 68,
-    "Surfaces": 77,
-    "Deform": 97
+    "Curves": 72,
+    "Surfaces": 81,
+    "Deform": 99
   },
   "native_commands": [
     {
@@ -692,6 +692,46 @@
       "source": "scripts/modules/axismeld/selection_by_type_ui.py",
       "maya": [
         "SelectAllNCloths"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.grease_pencil_objects",
+      "label": "Grease Pencil Objects",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.select_by_type",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "STROKES"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Select visible, selectable Grease Pencil objects, not individual strokes or annotations.",
+      "source": "scripts/modules/axismeld/selection_by_type_ui.py",
+      "maya": [
+        "SelectAllStrokes"
       ],
       "key": null,
       "ctrl": false,
@@ -10242,6 +10282,126 @@
       "source": "scripts/modules/axismeld/edges_to_curve.py",
       "maya": [
         "CreateCurveFromPolyOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.type_to_curves",
+      "label": "Text to Outline Curve",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.convert_type_displace",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "TEXT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Copy the closed outlines of a single text object to a curve. Keep the source. Exclude the copy from renders.",
+      "source": "scripts/modules/axismeld/convert_type_displace.py",
+      "maya": [
+        "ConvertTypeCapsToCurves"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.displacement_to_polygons",
+      "label": "Displace Modifier to Mesh",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.convert_type_displace",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "STATIC"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Copy the current result of one Displace modifier to an independent mesh. Keep the source. Exclude the copy from renders.",
+      "source": "scripts/modules/axismeld/convert_type_displace.py",
+      "maya": [
+        "DisplacementToPolygon"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.displacement_to_polygons_with_history",
+      "label": "Live Displaced Mesh",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.convert_type_displace",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "LIVE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a geometry nodes link to a mesh with one Displace modifier. Later modifiers also affect this copy. Keep the source. Exclude the copy from renders.",
+      "source": "scripts/modules/axismeld/convert_type_displace.py",
+      "maya": [
+        "SetupAnimatedDisplacement"
       ],
       "key": null,
       "ctrl": false,
@@ -21411,6 +21571,206 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "transform.pixel_up",
+      "label": "Move One Pixel Up",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.pixel_move",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "direction",
+              "UP"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Translate at the mean selection depth in this viewport. Native locks and constraints apply.",
+      "source": "scripts/modules/axismeld/pixel_move.py",
+      "maya": [
+        "MoveUp"
+      ],
+      "key": "UP_ARROW",
+      "ctrl": false,
+      "shift": false,
+      "alt": true,
+      "manual_status": "待人工测试",
+      "default_bindings": [
+        {
+          "type": "UP_ARROW",
+          "value": "PRESS",
+          "alt": true,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.pixel_down",
+      "label": "Move One Pixel Down",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.pixel_move",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "direction",
+              "DOWN"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Translate at the mean selection depth in this viewport. Native locks and constraints apply.",
+      "source": "scripts/modules/axismeld/pixel_move.py",
+      "maya": [
+        "MoveDown"
+      ],
+      "key": "DOWN_ARROW",
+      "ctrl": false,
+      "shift": false,
+      "alt": true,
+      "manual_status": "待人工测试",
+      "default_bindings": [
+        {
+          "type": "DOWN_ARROW",
+          "value": "PRESS",
+          "alt": true,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.pixel_left",
+      "label": "Move One Pixel Left",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.pixel_move",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "direction",
+              "LEFT"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Translate at the mean selection depth in this viewport. Native locks and constraints apply.",
+      "source": "scripts/modules/axismeld/pixel_move.py",
+      "maya": [
+        "MoveLeft"
+      ],
+      "key": "LEFT_ARROW",
+      "ctrl": false,
+      "shift": false,
+      "alt": true,
+      "manual_status": "待人工测试",
+      "default_bindings": [
+        {
+          "type": "LEFT_ARROW",
+          "value": "PRESS",
+          "alt": true,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.pixel_right",
+      "label": "Move One Pixel Right",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.pixel_move",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "direction",
+              "RIGHT"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Translate at the mean selection depth in this viewport. Native locks and constraints apply.",
+      "source": "scripts/modules/axismeld/pixel_move.py",
+      "maya": [
+        "MoveRight"
+      ],
+      "key": "RIGHT_ARROW",
+      "ctrl": false,
+      "shift": false,
+      "alt": true,
+      "manual_status": "待人工测试",
+      "default_bindings": [
+        {
+          "type": "RIGHT_ARROW",
+          "value": "PRESS",
+          "alt": true,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "selection.visible_bones",
       "label": "Visible Bones",
       "category": "Select",
@@ -21842,6 +22202,94 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.hide_grease_pencil_objects",
+      "label": "Hide Grease Pencil Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_family",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "family",
+              "STROKES"
+            ],
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Whole Grease Pencil objects only. Keep annotations and individual layers unchanged.",
+      "source": "scripts/modules/axismeld/visibility_families.py",
+      "maya": [
+        "HideStrokes"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_ik_targets",
+      "label": "Hide IK Target Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_family",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "family",
+              "IK_TARGET"
+            ],
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Direct object targets of active bone IK constraints. Exclude pole targets and bone subtargets.",
+      "source": "scripts/modules/axismeld/visibility_families.py",
+      "maya": [
+        "HideIKHandles"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.show_fluid_domains",
       "label": "Show Fluid Domains",
       "category": "Display",
@@ -21964,6 +22412,94 @@
       "source": "scripts/modules/axismeld/visibility_families.py",
       "maya": [
         "ShowHairSystems"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_grease_pencil_objects",
+      "label": "Show Grease Pencil Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_family",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "family",
+              "STROKES"
+            ],
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Whole Grease Pencil objects only. Keep annotations and individual layers unchanged. Confirm the list, including manually hidden objects.",
+      "source": "scripts/modules/axismeld/visibility_families.py",
+      "maya": [
+        "ShowStrokes"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_ik_targets",
+      "label": "Show IK Target Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_family",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "family",
+              "IK_TARGET"
+            ],
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Direct object targets of active bone IK constraints. Exclude pole targets and bone subtargets. Confirm the list, including manually hidden objects.",
+      "source": "scripts/modules/axismeld/visibility_families.py",
+      "maya": [
+        "ShowIKHandles"
       ],
       "key": null,
       "ctrl": false,
@@ -45169,6 +45705,406 @@
       "source": "scripts/modules/axismeld/hook_weight_options.py",
       "maya": [
         "MirrorDeformerWeightsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.reverse.options",
+      "label": "Reverse Curve Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_direction_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "curve.reverse"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Reverse a complete spline in place or reverse a copy in the same object.",
+      "source": "scripts/modules/axismeld/curve_direction_options.py",
+      "maya": [
+        "ReverseCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.open_close.options",
+      "label": "Open/Close Curve Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_direction_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "curve.open_close"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Open or close one complete spline. Optionally keep the original in the same object.",
+      "source": "scripts/modules/axismeld/curve_direction_options.py",
+      "maya": [
+        "OpenCloseCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.reverse.options",
+      "label": "Reverse Surface U Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_direction_options",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "surface.reverse"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Reverse U on a complete patch or on a copy in the same object.",
+      "source": "scripts/modules/axismeld/curve_direction_options.py",
+      "maya": [
+        "ReverseSurfaceDirectionOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.choose_open_close.options",
+      "label": "Open/Close Surface Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_direction_options",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "surface.choose_open_close"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Open or close U or V on one complete patch. Optionally keep the original in the same object.",
+      "source": "scripts/modules/axismeld/curve_direction_options.py",
+      "maya": [
+        "OpenCloseSurfacesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.duplicate.options",
+      "label": "Duplicate NURBS Patch Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_direction_options",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "surface.duplicate"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Duplicate a complete patch in the same object with a local or world offset.",
+      "source": "scripts/modules/axismeld/curve_direction_options.py",
+      "maya": [
+        "DuplicateNURBSPatchesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.extrude.options",
+      "label": "Extend End Control Edge Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_endpoint_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "EXTEND"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Extend one selected Poly or NURBS endpoint along the last control edge by a world distance.",
+      "source": "scripts/modules/axismeld/curve_endpoint_options.py",
+      "maya": [
+        "ExtendCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.detach.options",
+      "label": "Detach Curve Segment Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_endpoint_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CURVE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Split an end segment into a spline or separate it to a new object. Shape may change.",
+      "source": "scripts/modules/axismeld/curve_endpoint_options.py",
+      "maya": [
+        "DetachCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.detach.options",
+      "label": "Detach Surface Strip Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_endpoint_options",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SURFACE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Split an end strip of complete rows or columns in place or to a new object. Shape may change.",
+      "source": "scripts/modules/axismeld/curve_endpoint_options.py",
+      "maya": [
+        "DetachSurfacesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.shape_key_remove.options",
+      "label": "Remove One Shape Key",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.target_choice_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "deform.shape_key_remove.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Shape Keys"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose one unlocked zero-influence relative key on a static local mesh. Keep the Basis.",
+      "source": "scripts/modules/axismeld/target_choice_options.py",
+      "maya": [
+        "RemoveBlendShapeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.curve_target.options",
+      "label": "Choose Curve Deform Target",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.target_choice_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "deform.curve_target.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Targets and Binding"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Assign one selected curve to an existing Curve modifier. This replaces its previous target.",
+      "source": "scripts/modules/axismeld/target_choice_options.py",
+      "maya": [
+        "AddWireOptions"
       ],
       "key": null,
       "ctrl": false,

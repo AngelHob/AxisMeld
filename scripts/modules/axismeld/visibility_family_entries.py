@@ -11,6 +11,10 @@ FAMILIES = {
               'Only meshes with a Cloth modifier.'),
     'HAIR': ('hair_curves', 'Hair Curves Objects', 'HairSystems',
              'Only Curves objects. Keep surface meshes, particle emitters and legacy curves unchanged.'),
+    'STROKES': ('grease_pencil_objects', 'Grease Pencil Objects', 'Strokes',
+                'Whole Grease Pencil objects only. Keep annotations and individual layers unchanged.'),
+    'IK_TARGET': ('ik_targets', 'IK Target Objects', 'IKHandles',
+                  'Direct object targets of active bone IK constraints. Exclude pole targets and bone subtargets.'),
 }
 
 SPECS = tuple(

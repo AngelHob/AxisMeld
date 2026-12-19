@@ -2163,6 +2163,11 @@ static std::string direction_id(const HotboxAction action)
   }
 }
 
+static bool mask_tool_root(const std::string_view root)
+{
+  return root == "tools.component_mask" || root == "tools.polygon_mask";
+}
+
 static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   std::string tool_root = RNA_string_get(op->ptr, "tool_menu");
@@ -2172,10 +2177,17 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   const bool modeling = object_modeling || modeling_root_domain(tool_root) >= 0;
   const bool conversion = tool_root == "context.convert";
   const bool history = tool_root == history_root;
-  const bool tool = tool_root == "tools.select" || tool_root == "tools.move" ||
+  const bool mask = mask_tool_root(tool_root);
+  const bool tool = mask || tool_root == "tools.select" || tool_root == "tools.move" ||
                     tool_root == "tools.rotate" || tool_root == "tools.scale";
   const bool direct_context = RNA_boolean_get(op->ptr, "direct_context");
   const bool from_key = RNA_boolean_get(op->ptr, "use_trigger_event");
+  if (mask && (!from_key || direct_context ||
+               (!ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) &&
+                !(tool_root == "tools.component_mask" && CTX_data_mode_enum(C) == CTX_MODE_EDIT_SURFACE))))
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
   /* Keep the existing hidden RNA name for the deferred Frames binding. */
   const bool playback_space = RNA_boolean_get(op->ptr, "pose_playback");
   const bool sculpt = CTX_data_mode_enum(C) == CTX_MODE_SCULPT;
@@ -2829,13 +2841,30 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   const bool previous_escape = event->type == EVT_ESCKEY && event->val == KM_RELEASE &&
                                data.trigger != EVT_ESCKEY &&
                                event->modifier == data.required_modifiers;
+  const bool mask_release = event->val == KM_RELEASE && event->type != data.trigger &&
+                            ELEM(event->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY,
+                                 EVT_LEFTALTKEY, EVT_RIGHTALTKEY) &&
+                            mask_tool_root(data.tool_root);
   if (data.draw_failed || (event->type == EVT_ESCKEY && !previous_escape) ||
       !source_context(C, data) ||
       ((data.creation_session || data.tool_root == empty_rmb_root) && !empty_object_selection(C))) {
     if (event->type == data.active_mouse && event->val == KM_RELEASE) {
       data.active_mouse = 0;
     }
-    return close_guard(C, op, !(event->type == data.trigger && event->val == KM_RELEASE));
+    const bool trigger_up = event->type == data.trigger && event->val == KM_RELEASE;
+    const wmOperatorStatus result = close_guard(C, op, !trigger_up);
+    return mask_release ? result | OPERATOR_PASS_THROUGH : result;
+  }
+  if (mask_release) {
+    /* The initiating chord selects the root. Only the trigger owns its lifetime.
+     * WM already removed the released modifier. Never adopt unrelated changes. */
+    const auto released = ELEM(event->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY) ? KM_SHIFT :
+                                                                                  KM_ALT;
+    if ((event->modifier | released) != data.required_modifiers) {
+      return close_guard(C, op, true) | OPERATOR_PASS_THROUGH;
+    }
+    data.required_modifiers = event->modifier;
+    return OPERATOR_PASS_THROUGH;
   }
   if (data.history_session) {
     // A deferred choice is tied to the posted objects/data, not whatever happens

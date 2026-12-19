@@ -187,6 +187,20 @@ def _override(source):
     return bpy.context.temp_override(**kwargs)
 
 
+def editor_stamp(context, key, token):
+    """Remember the menu's active subject, independent of the current header context."""
+    from . import menubar_actions
+    if key not in menubar_actions.OBJECT_WINDOWS:
+        return ''
+    source = _from_token(context, token, True)
+    if not source:
+        return ''
+    import bpy
+    with _override(source):
+        subject = menubar_actions.object_target(bpy.context, key)
+    return repr(subject) if subject else ''
+
+
 def shortcut_source(context, kind, key, token):
     """Read the same captured source used by execution; never choose a new one.
 

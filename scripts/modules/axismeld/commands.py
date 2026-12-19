@@ -44,6 +44,13 @@ COMMANDS = MappingProxyType({command.id: command for command in (
               ctrl=key in interaction_keys.PANEL_CHORDS, shift=key in interaction_keys.PANEL_CHORDS,
               alt=key in {PERSP_ORTHO, interaction_keys.CYCLE_RIG}, difference=reason)
       for key, (_, path, reason) in PANEL_ACTIONS.items()),
+    *(Command(key, label, shortcut, alt=alt, shift=shift, difference=interaction_keys.viewport_time.HINT)
+      for key, _rtc, _action, shortcut, alt, shift, label in interaction_keys.viewport_time.BINDINGS),
+    *(Command(key, label, difference='Open the native Blender pie menu in this viewport.')
+      for key, (_menu, label, _icon) in interaction_keys.viewport_time.PIES.items()),
+    *(Command(key, 'Pick Walk ' + direction.title(), direction + '_ARROW',
+              difference='Walk visible, selectable parents, children or siblings in view layer order.')
+      for key, direction in interaction_keys.WALK.items()),
     Command('file.create_reference', 'Create Reference (Link)...', 'R', ctrl=True,
             difference='Open the Blender library selector in Object Mode.'),
     Command('window.main_menubar', 'Show Main Menubar', 'M', ctrl=True,
@@ -95,6 +102,10 @@ COMMANDS = MappingProxyType({command.id: command for command in (
       for identifier, label in (('selection.marquee', 'Marquee Select'),
                                  ('selection.lasso', 'Lasso Select'),
                                  ('selection.paint', 'Paint Selection'))),
+    Command(interaction_keys.mask_menu.COMPONENT, 'Select Tool with Component Mask Menu', 'Q', shift=True,
+            difference='Hold and press the left mouse button to pick an available component type.'),
+    Command(interaction_keys.mask_menu.POLYGON, 'Select Tool with Polygon Mask Menu', 'Q', alt=True,
+            difference='Hold and press the left mouse button for vertices, edges or faces. Clear component selection.'),
     Command('selection.clear', 'Clear Selection', 'D', alt=True,
             difference='Native deselect in the current Object or Mesh Edit set; no mode switching.'),
     *(Command(identifier, orientation.title(),

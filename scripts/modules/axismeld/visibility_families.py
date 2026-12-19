@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Layer-local object visibility without editing simulation or hair settings."""
+"""Layer-local object visibility without editing object data or constraints."""
 from functools import partial
 
 import bpy
@@ -11,7 +11,15 @@ from .selection_by_type_ui import _matches
 from .visibility_family_entries import FAMILIES
 
 
-_ZH = {'FLUID_DOMAIN': '流体域', 'CLOTH': '布料物体', 'HAIR': '毛发曲线物体'}
+_ZH = {'FLUID_DOMAIN': '流体域', 'CLOTH': '布料物体', 'HAIR': '毛发曲线物体',
+       'STROKES': '蜡笔物体', 'IK_TARGET': 'IK 目标物体'}
+_KINDS = {'HAIR': 'CURVES', 'STROKES': 'GREASEPENCIL', 'CLOTH': 'MESH', 'FLUID_DOMAIN': 'MESH'}
+_SUFFIX = {'GREASEPENCIL': 'grease_pencil', 'SURFACE': 'surf'}
+
+
+def _type_visible(view, kind):
+    # Same suffixes as VIEW3D_PT_object_type_visibility. Skip unknown types.
+    return getattr(view, 'show_object_viewport_' + _SUFFIX.get(kind, kind.lower()), False)
 
 
 def _isolated(view):
@@ -24,7 +32,7 @@ def _allowed(family, context):
             context.area.type != 'VIEW_3D' or not context.scene or not context.scene.is_editable or
             not context.view_layer or not view or view.type != 'VIEW_3D' or _isolated(view)):
         return False
-    if not (view.show_object_viewport_curves if family == 'HAIR' else view.show_object_viewport_mesh):
+    if family != 'IK_TARGET' and not _type_visible(view, _KINDS[family]):
         return False
     # Base visibility is common to all windows displaying this view layer.
     return not any(_isolated(area.spaces.active)
@@ -35,13 +43,20 @@ def _allowed(family, context):
 
 def _targets(context, family, show):
     layer = context.view_layer
-    kind = 'CURVES' if family == 'HAIR' else 'MESH'
+    if family == 'IK_TARGET':
+        from .select_bones import ik_target_objects
+        controllers = ik_target_objects(layer)
     targets = []
     for obj in layer.objects:
-        if (obj.type != kind or obj.mode != 'OBJECT' or not obj.is_editable or
+        if family == 'IK_TARGET':
+            if obj not in controllers or not _type_visible(context.space_data, obj.type):
+                continue
+        elif obj.type != _KINDS[family]:
+            continue
+        if (obj.mode != 'OBJECT' or not obj.is_editable or
                 obj.library or obj.override_library or obj.hide_viewport or
-                (kind == 'MESH' and not _matches(obj, family)) or
-                obj.hide_get(view_layer=layer) != show):
+                obj.hide_get(view_layer=layer) != show or
+                (obj.type == 'MESH' and family != 'IK_TARGET' and not _matches(obj, family))):
             continue
         if show or obj.visible_get(view_layer=layer, viewport=context.space_data):
             targets.append(obj)

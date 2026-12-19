@@ -16,7 +16,8 @@ from . import surface_project, surface_round, surface_section, surface_trim
 from . import subdiv_copy
 from . import subdiv_surface
 from . import shape_bake, shape_mask_groups, shape_swap, surface_boundary, surface_copy, surface_rails, surface_seams, surface_solid
-from . import curve_edit_options, curve_shape_options
+from . import curve_direction_options, curve_edit_options, curve_endpoint_options, curve_shape_options
+from . import target_choice_options
 from . import curve_hardness, curve_align, curve_fillet, curve_intersections, curve_smoothing, point_on_curve, project_curve, surface_bevel, surface_loft, surface_planar
 
 
@@ -891,6 +892,9 @@ COMMAND_POLLS.update(curve_intersections.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_smoothing.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_edit_options.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_shape_options.COMMAND_POLLS)
+COMMAND_POLLS.update(curve_direction_options.COMMAND_POLLS)
+COMMAND_POLLS.update(curve_endpoint_options.COMMAND_POLLS)
+COMMAND_POLLS.update(target_choice_options.COMMAND_POLLS)
 COMMAND_POLLS['surface.open_close_v'] = _selected_points
 COMMAND_POLLS['surface.revolve'] = lambda c: bool(c.active_object and c.active_object.type == 'SURFACE') and _selected_points(c) and any(
     s.type == 'NURBS' and s.point_count_v == 1 and any(p.select for p in s.points)
@@ -913,6 +917,7 @@ def command_state(context, command):
 
 classes = (*wrap_influences.classes, *wire_rest.classes, *wire_controls.classes, *shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *surface_tangent_edit.classes, *curve_hardness.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
            *curve_edit_options.classes, *curve_shape_options.classes,
+           *curve_direction_options.classes, *curve_endpoint_options.classes, *target_choice_options.classes,
            *subdiv_copy.classes, *surface_fillet.classes, *surface_blend.classes, *surface_round.classes, *surface_section.classes, *surface_project.classes,
            *surface_curve_edit.classes, *surface_trim.classes, *surface_handles.classes, *surface_solid.classes, *surface_seams.classes, *subdiv_surface.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,

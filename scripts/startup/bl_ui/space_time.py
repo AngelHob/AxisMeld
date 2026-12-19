@@ -497,18 +497,8 @@ class ACTION_OT_axismeld_time_navigation(Operator):
         return self.execute(context)
 
     def execute(self, context):
-        screen = bpy.ops.screen
-        if self.command == 'PLAY':
-            op = screen.animation_pause if context.screen.is_animation_playing else screen.animation_play
-            return op() if op.poll() else {'CANCELLED'}
-        if self.command == 'START':
-            return screen.frame_jump(end=False) if screen.frame_jump.poll() else {'CANCELLED'}
-        if self.command in {'PREV_KEY', 'NEXT_KEY'}:
-            if screen.keyframe_jump.poll():
-                return screen.keyframe_jump(next=self.command == 'NEXT_KEY')
-        elif screen.frame_offset.poll():
-            return screen.frame_offset(delta=1 if self.command == 'NEXT_FRAME' else -1)
-        return {'CANCELLED'}
+        from axismeld.viewport_time import run_action
+        return run_action(context, self.command)
 
 
 class TIME_MT_axismeld_playback_speed(Menu):

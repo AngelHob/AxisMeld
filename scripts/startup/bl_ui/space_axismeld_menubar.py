@@ -15,7 +15,9 @@ from axismeld.workflows.workspaces import WORKSPACE_MENU, WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import viewport_hud, object_partitions
-from axismeld import attribute_spreadsheet, file_path_editor, menubar_actions, window_layers, window_lights, window_node_choice, window_playblast
+from axismeld import (attribute_spreadsheet, file_path_editor, menubar_actions, window_channel_control,
+                       window_layers, window_light_linking, window_lights, window_node_choice,
+                       window_playblast, window_render_properties)
 from axismeld import edit_by_type_ui, file_format_options, file_reference_options, file_save_options
 from axismeld import recent_projects, scene_archive
 from . import space_axismeld_partitions
@@ -261,9 +263,24 @@ def draw_camera_display(layout, context):
     _shortcut_context(projection, source)
     projection.operator("view3d.view_persportho", text="Perspective/Orthographic")
     _view_command(layout, context, actions.VIEW_CLIP, token)
-    for key in (actions.FILM_GATE, actions.GATE_MASK, actions.SAFE_AREAS, actions.IGNORE_PAN_ZOOM):
+    for key in (actions.UNDOABLE_MOVEMENT, actions.IGNORE_PAN_ZOOM, actions.FILM_GATE,
+                actions.GATE_MASK, actions.SAFE_AREAS):
         _view_command(layout, context, key, token, checked=True)
     layout.separator()
+
+
+class AXISMELD_MT_view_pies(Menu):
+    bl_label = 'Blender Pie Menus'
+
+    def draw(self, _context):
+        from axismeld.viewport_time import PIES
+        self.layout.operator_context = 'INVOKE_REGION_WIN'
+        for menu, label, icon in PIES.values():
+            self.layout.operator('wm.call_menu_pie', text=iface(label), translate=False, icon=icon).name = menu
+
+
+def _view_pies(layout):
+    layout.menu('AXISMELD_MT_view_pies', text=iface('Blender Pie Menus'), translate=False)
 
 
 class AXISMELD_MT_view_more(Menu):
@@ -307,6 +324,7 @@ def draw_compact_view(layout, context):
     layout.menu('VIEW3D_MT_view_cameras', text=iface('Camera Settings', MENU_CONTEXT), translate=False)
     _view_camera_editors(layout, context, source)
     layout.separator()
+    _view_pies(layout)
     layout.menu('AXISMELD_MT_view_more', text=iface('More View Options'), translate=False)
     return True
 
@@ -316,6 +334,8 @@ def draw_viewport_menu_choice(layout, context, *, additional=False):
     if _viewport_role(context) or (_style(context) != 'MAYA' and enabled(context) and
                                    getattr(getattr(context, 'area', None), 'type', '') == 'VIEW_3D'):
         layout.prop_menu_enum(context.window_manager, 'axismeld_viewport_menus')
+    if not additional and enabled(context) and _style(context) != 'BLENDER':
+        _view_pies(layout)
     if (not additional and enabled(context) and _style(context) != 'BLENDER' and
             getattr(context, 'mode', None) in {'OBJECT', 'EDIT_MESH'}):
         from axismeld import viewport_actions as actions
@@ -564,6 +584,7 @@ class AXISMELD_OT_menubar_execute(Operator):
     key: StringProperty(options={'SKIP_SAVE'})
     token: StringProperty(options={'SKIP_SAVE'})
     reason: StringProperty(options={'SKIP_SAVE'})
+    editor_subject: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_index: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_tip: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -581,6 +602,8 @@ class AXISMELD_OT_menubar_execute(Operator):
 
     def execute(self, context):
         try:
+            if self.editor_subject and self.editor_subject != menubar_runtime.editor_stamp(context, self.key, self.token):
+                return {'CANCELLED'}
             result = menubar_runtime.run(context, self.kind, self.key, self.token)
             if result == {'CANCELLED'} and self.key in {'mesh.bridge', 'mesh.connect_path'}:
                 from .space_axismeld_layout import _t
@@ -1137,6 +1160,10 @@ def _draw_item(layout, context, node):
         op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=caption,
                            text_ctxt=_caption_context(node), icon=_icon(node))
         op.kind, op.key, op.token, op.reason = kind, key, token, reason or node.get('reason', '')
+        if available and kind == 'action' and key in menubar_actions.OBJECT_WINDOWS:
+            stamp = menubar_runtime.editor_stamp(context, key, token)
+            body.enabled = bool(stamp)
+            op.editor_subject = stamp
         if kind in {'command', 'action'} and key and node.get('id'):
             op.axismeld_shelf_key = '#' + node['id']
         if available and kind == 'action' and key in _ACTION_HINTS:
@@ -1366,13 +1393,14 @@ def unregister_props():
 
 
 classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
+            *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
             *window_playblast.classes, *window_node_choice.classes,
             *edit_by_type_ui.classes, *file_format_options.classes, *file_reference_options.classes,
             *file_save_options.classes,
             *recent_projects.classes, *scene_archive.classes,
             AXISMELD_MT_export_selection,
             AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
-            AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_more,
+            AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_pies, AXISMELD_MT_view_more,
             AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
             AXISMELD_OT_quick_set, *space_axismeld_partitions.classes, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
             AXISMELD_OT_mesh_context_menu, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +

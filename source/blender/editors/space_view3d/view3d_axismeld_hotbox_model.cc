@@ -185,6 +185,11 @@ constexpr WindowEditorRow window_editors[] = {
     {"window.home", "maya.common.windows.home"},
     {"window.drivers", "maya.common.windows.animation_editors.expression_editor"},
     {"window.render_layers", "maya.common.windows.rendering_editors.render_setup"},
+    {"window.channel_control", "maya.common.windows.general_editors.channel_control"},
+    {"window.light_centric", "maya.common.windows.relationship_editors.light_linking.light_centric"},
+    {"window.object_centric", "maya.common.windows.relationship_editors.light_linking.object_centric"},
+    {"window.render_flags", "maya.common.windows.rendering_editors.rendering_flags"},
+    {"window.shading_group", "maya.common.windows.rendering_editors.shading_group_attributes"},
     {"window.light_editor", "maya.common.windows.rendering_editors.light_editor"},
     {"window.display_layers", "maya.common.windows.general_editors.display_layer_editor"},
     {"window.file_paths", "maya.common.windows.general_editors.file_path_editor"},
@@ -278,6 +283,11 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "window.home",
                                                   "window.drivers",
                                                   "window.render_layers",
+                                                  "window.channel_control",
+                                                  "window.light_centric",
+                                                  "window.object_centric",
+                                                  "window.render_flags",
+                                                  "window.shading_group",
                                                   "window.light_editor",
                                                   "window.display_layers",
                                                   "window.file_paths",
@@ -426,6 +436,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.redo_view_change",
                                                   "view.default_view",
                                                   "view.clip_range",
+                                                  "view.undoable_movement",
                                                   "view.ignore_2d_pan_zoom",
                                                   "view.find_perspective_camera",
                                                   "view.find_orthographic_camera",
@@ -467,6 +478,37 @@ const std::unordered_set<std::string> commands = {"tool.select",
 #include "view3d_axismeld_tool_commands.inc"
 #include "view3d_axismeld_modeling_commands.inc"
 };
+
+struct MaskSlot {
+  std::string_view id, parent, direction, kind, command;
+  int children;
+};
+
+constexpr MaskSlot mask_slots[] = {
+#include "view3d_axismeld_mask_rows.inc"
+};
+
+bool mask_id(const std::string_view id)
+{
+  return id.starts_with("tools.component_mask") || id.starts_with("tools.polygon_mask");
+}
+
+bool mask_slot_matches(const MenuNode &node,
+                       const std::string_view parent,
+                       const std::string_view kind,
+                       const int64_t child_count)
+{
+  for (const MaskSlot &slot : mask_slots) {
+    if (node.id == slot.id) {
+      return parent == slot.parent && node.direction == slot.direction && kind == slot.kind &&
+             node.command == slot.command && child_count == slot.children &&
+             node.indicator.empty() && node.value.empty() &&
+             (kind != "menu" || node.presentation == "radial") &&
+             (kind != "disabled" || !node.enabled);
+    }
+  }
+  return false;
+}
 
 struct Parser {
   std::unordered_set<std::string> ids, menu_ids;
@@ -533,6 +575,11 @@ struct Parser {
         (!text(*dict, "presentation", out.presentation) || kind != "menu" ||
          (out.presentation != "radial" && out.presentation != "list")))
       return false;
+    const bool mask = mask_id(out.id) || mask_id(parent_id) ||
+                      out.command.starts_with("selection.mask_");
+    if (mask && !mask_slot_matches(out, parent_id, kind, children->elements().size())) {
+      return false;
+    }
     const auto delete_matches = [&](const std::string_view key, const std::string_view id) {
       return (out.command != key && out.id != id) ||
              (kind == "command" && out.command == key && out.id == id &&
@@ -846,6 +893,8 @@ struct Parser {
             !panel_matches("view.find_orthographic_camera", "panel.find.orthographic") ||
             (out.command == "view.find_orthographic_camera" &&
              parent_id != "maya.pane.panels.orthographic") ||
+            !panel_matches("view.undoable_movement", "maya.pane.view.camera_settings.undoable_movement") ||
+            (out.command == "view.undoable_movement" && parent_id != "maya.pane.view.camera_settings") ||
             !panel_matches("view.ignore_2d_pan_zoom", "maya.pane.view.camera_settings.ignore_2d_pan_zoom") ||
             (out.command == "view.ignore_2d_pan_zoom" && parent_id != "maya.pane.view.camera_settings") ||
             !panel_matches("view.clip_range", "panel.view.clip_range") ||
@@ -986,7 +1035,7 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!file_action && !edit_popup && !zone && !workflow && !companion && !history_link &&
+        if ((!mask && !file_action && !edit_popup && !zone && !workflow && !companion && !history_link &&
              !bars && create_option.empty() && !drag_action &&
              out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
