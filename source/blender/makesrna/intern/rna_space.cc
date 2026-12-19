@@ -1849,6 +1849,16 @@ static void rna_SpaceView3D_axismeld_move_surface_slide_set(PointerRNA *ptr, boo
   }
 }
 
+static float rna_SpaceView3D_axismeld_pick_angle_get(PointerRNA *ptr)
+{
+  return ED_view3d_axismeld_pick_angle(static_cast<const View3D *>(ptr->data));
+}
+
+static void rna_SpaceView3D_axismeld_pick_angle_set(PointerRNA *ptr, float angle)
+{
+  ED_view3d_axismeld_pick_angle_set(static_cast<View3D *>(ptr->data), angle);
+}
+
 static int rna_SpaceView3D_axismeld_selection_constraint_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
@@ -6922,6 +6932,17 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(
       prop, "World Symmetry", "Override mesh mirror settings for Maya transform tools in this view");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_pick_angle", PROP_FLOAT, PROP_NONE);
+  RNA_def_property_float_funcs(prop,
+                               "rna_SpaceView3D_axismeld_pick_angle_get",
+                               "rna_SpaceView3D_axismeld_pick_angle_set",
+                               nullptr);
+  RNA_def_property_range(prop, -1.0f, M_PI);
+  RNA_def_property_float_default(prop, -1.0f);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Linked Face Angle", "Radians, or a negative value to follow Select Linked Flat Faces");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   static const EnumPropertyItem axismeld_pick_items[] = {

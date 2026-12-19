@@ -7,6 +7,7 @@ from bpy.props import StringProperty, BoolProperty, EnumProperty, FloatProperty,
 from axismeld import adapter, runtime, hotbox_runtime, hotkey_keyboard, marking_editor, viewport_actions
 from axismeld.context_hotbox import COMPONENT_HOTBOX
 from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
+from axismeld import pick_angle
 from axismeld.tool_hotbox import CURRENT_TOOL_HOTBOX
 from axismeld.creation_hotbox import CREATE_HOTBOX
 from axismeld.context_modeling_hotbox import MODEL_HOTBOX, modeling_root
@@ -562,7 +563,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
             layout.label(text=message, icon='ERROR')
 
 
-classes = (AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
+classes = (*pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
            AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
            AXISMELD_OT_select_all_bones, AXISMELD_OT_bone_command, AXISMELD_OT_command,
            AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,

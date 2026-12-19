@@ -3402,13 +3402,17 @@ static bool edbm_select_linked_pick_ex(bContext *C,
 
 /* Use the same normal test and last threshold as Select Linked Flat Faces. The seed is
  * this click only, so existing islands in an extended selection remain untouched. */
-static void axismeld_pick_flat(BMesh *bm, BMFace *seed, const bool select)
+static void axismeld_pick_flat(const View3D *view, BMesh *bm, BMFace *seed, const bool select)
 {
-  float angle = DEG2RADF(1.0f);
-  if (wmOperatorType *ot = WM_operatortype_find("MESH_OT_faces_select_linked_flat", true)) {
-    PointerRNA last;
-    WM_operator_last_properties_ensure(ot, &last);
-    angle = RNA_float_get(&last, "sharpness");
+  float angle = ED_view3d_axismeld_pick_angle(view);
+  const bool follow = angle < 0.0f;
+  if (follow) {
+    angle = DEG2RADF(1.0f);
+    if (wmOperatorType *ot = WM_operatortype_find("MESH_OT_faces_select_linked_flat", true)) {
+      PointerRNA last;
+      WM_operator_last_properties_ensure(ot, &last);
+      angle = RNA_float_get(&last, "sharpness");
+    }
   }
   const float threshold = cosf(angle);
   Set<BMFace *> seen;
@@ -3426,8 +3430,12 @@ static void axismeld_pick_flat(BMesh *bm, BMFace *seed, const bool select)
       }
       BM_ITER_ELEM (other, &radial, loop, BM_LOOPS_OF_LOOP) {
         BMFace *next = other->f;
-        if (!BM_elem_flag_test(next, BM_ELEM_HIDDEN) && dot_v3v3(face->no, next->no) > threshold &&
-            seen.add(next))
+        const float dot = dot_v3v3(face->no, next->no);
+        /* Preserve the native strict threshold when following the last operation. */
+        const bool within = follow ? dot > threshold :
+                                     !is_zero_v3(face->no) && !is_zero_v3(next->no) &&
+                                         dot >= threshold - 2.0f * FLT_EPSILON;
+        if (within && !BM_elem_flag_test(next, BM_ELEM_HIDDEN) && seen.add(next))
         {
           pending.append(next);
         }
@@ -3457,7 +3465,7 @@ static void axismeld_expand_pick(bContext *C,
     edbm_select_linked_pick_ex(C, object, bm, mode, seed, select, 0);
   }
   else if (mode == SCE_SELECT_FACE && face && constraint == V3D_AXIS_PICK_ANGLE) {
-    axismeld_pick_flat(bm, face, select);
+    axismeld_pick_flat(CTX_wm_view3d(C), bm, face, select);
   }
   else if (mode == SCE_SELECT_EDGE && edge &&
            ELEM(constraint, V3D_AXIS_PICK_BORDER, V3D_AXIS_PICK_LOOP, V3D_AXIS_PICK_RING))

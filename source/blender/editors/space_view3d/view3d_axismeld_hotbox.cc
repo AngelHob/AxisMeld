@@ -2036,7 +2036,15 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
     axismeld_hotbox_dispatch(C, command.c_str());
     return OPERATOR_FINISHED;
   }
-  if (!data.tool_root.empty() && !setting && tool_command_rearms(command)) {
+  /* Close the hotbox before invoking the dialog, unlike synchronous tool switches. */
+  const bool angle_options = command == "selection.constraint_angle.options";
+  if (angle_options &&
+      (data.tool_root.empty() || companion_root(data.tool_root) != companion_owner(leaf.id) ||
+       !source_context(C, data)))
+  {
+    return close_guard(C, op, true);
+  }
+  if (!data.tool_root.empty() && !setting && !angle_options && tool_command_rearms(command)) {
     rearm_tool(C, data);
     const wmOperatorStatus result = axismeld_hotbox_dispatch(C, command.c_str());
     // An armed, hidden tool has no open path to lay out. The next mouse press

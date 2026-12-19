@@ -12,6 +12,7 @@ from .menubar_native import MEDIA_ROWS
 from .workflows.workspaces import REMOVE_CURRENT, WORKSPACE_COMMANDS, WORKSPACE_FILES, WORKSPACE_MENU
 from . import custom_axis, hotbox_sets, menubar_actions, symmetry, tool_actions, viewport_actions, viewport_hud, window_preferences
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
+                         ANGLE_OPTIONS, ANGLE_OPTION_ROWS,
                          TRANSFORM_OPTIONS, OPTION_ROWS, TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
                          UNAVAILABLE_INDICATORS as TOOL_UNAVAILABLE_INDICATORS)
@@ -103,7 +104,7 @@ SUPPORTED_COMMANDS = frozenset({
     *OBJECT_ACTION_COMMANDS,
     *MODELING_SPECS,
     *CREATE_COMMANDS,
-    *TRANSFORM_OPTIONS, *MENU_COMMANDS, *mask_menu.COMMANDS, TOOL_SETTINGS, 'mode.object',
+    ANGLE_OPTIONS, *TRANSFORM_OPTIONS, *MENU_COMMANDS, *mask_menu.COMMANDS, TOOL_SETTINGS, 'mode.object',
     'view.perspective', 'view.side', 'view.bottom', 'view.front', 'view.back',
     'view.top', 'view.left', 'view.focus_selected', 'view.frame_all', 'view.wireframe',
     'view.shaded', 'view.toggle_quad', 'selection.toggle_component', 'selection.vertex_mode',
@@ -200,6 +201,9 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
             return menubar_visibility.run(context, command)
         if command in custom_axis.COMMANDS:
             return custom_axis.run(context, command)
+        if command == ANGLE_OPTIONS:
+            from . import pick_angle
+            return {'CANCELLED'} if polygon_row else pick_angle.run(context, command)
         if command in tool_actions.COMMANDS:
             return tool_actions.run(context, command)
         if polygon_row:
@@ -878,6 +882,17 @@ def validate_snapshot(value):
             elif node['command'] in MEDIA_ROWS or identifier in MEDIA_ROWS.values():
                 if parent_id != 'common.file' or children or MEDIA_ROWS.get(node['command']) != identifier:
                     raise ValueError('Invalid media preview row')
+            elif node['command'] == ANGLE_OPTIONS.removesuffix('.options') or identifier + '.options' in ANGLE_OPTION_ROWS:
+                if (identifier + '.options' not in ANGLE_OPTION_ROWS or
+                        node['command'] != ANGLE_OPTIONS.removesuffix('.options') or
+                        parent_id != identifier.removesuffix('.angle') or parent_command or
+                        not children or children[0].get('command') != ANGLE_OPTIONS):
+                    raise ValueError('Invalid angle constraint row')
+            elif node['command'] == ANGLE_OPTIONS or identifier in ANGLE_OPTION_ROWS:
+                if (identifier not in ANGLE_OPTION_ROWS or node['command'] != ANGLE_OPTIONS or
+                        parent_id != identifier.removesuffix('.options') or
+                        parent_command != ANGLE_OPTIONS.removesuffix('.options') or children):
+                    raise ValueError('Invalid linked face angle option cell')
             elif node['command'] in TRANSFORM_OPTIONS or identifier in OPTION_ROWS:
                 if (OPTION_ROWS.get(identifier) != node['command'] or children or
                         TRANSFORM_OPTIONS[node['command']][0] != parent_command):
@@ -1252,8 +1267,22 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             if state is not None:
                 node['indicator'], node['checked'] = state
             continue
+        if node['command'] == ANGLE_OPTIONS:
+            from . import pick_angle
+            if ANGLE_OPTIONS not in capability_cache:
+                capability_cache[ANGLE_OPTIONS] = pick_angle.available(context, ANGLE_OPTIONS)
+            allowed, reason = capability_cache[ANGLE_OPTIONS]
+            node.update(enabled=allowed, reason='Set the angle for this view without selecting faces.' if allowed else reason)
+            continue
         if node['command'] in tool_actions.COMMANDS:
             command = node['command']
+            if command == ANGLE_OPTIONS.removesuffix('.options'):
+                angle = getattr(context.space_data, 'axismeld_pick_angle', -1.0)
+                if angle >= 0:
+                    from math import degrees
+                    from .translations import iface
+                    value = f'{degrees(angle):.3f}'.rstrip('0').rstrip('.')
+                    node['label'] = f"{iface('Angle')} ({value}°)"
             if command == tool_actions.soft_selection.COLOR:
                 if command not in capability_cache:
                     capability_cache[command] = tool_actions.soft_selection.color_row(context)

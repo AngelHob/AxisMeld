@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -386,6 +387,7 @@ struct ComponentPivot {
 struct ViewCache {
   /* A view setting, independent of scene or quad history. */
   bool preserve_uv = false;
+  float pick_angle = -1.0f;
   ComponentPivot pivot;
   SurfaceCage cage;
   Set<unsigned int> selection_handles;
@@ -459,6 +461,7 @@ static ViewCache &cache_ensure(const bContext *C, View3D *v3d, ScrArea *area)
   const auto signature = topology(area);
   const unsigned int scene_uid = CTX_data_scene(C)->id.session_uid;
   const bool preserve_uv = cache && cache->preserve_uv;
+  const float pick_angle = cache ? cache->pick_angle : -1.0f;
   if (cache && (cache->scene_uid != scene_uid || cache->topology != signature)) {
     delete cache;
     cache = nullptr;
@@ -466,6 +469,7 @@ static ViewCache &cache_ensure(const bContext *C, View3D *v3d, ScrArea *area)
   if (!cache) {
     cache = new ViewCache();
     cache->preserve_uv = preserve_uv;
+    cache->pick_angle = pick_angle;
     cache->scene_uid = scene_uid;
     cache->topology = signature;
     v3d->runtime.axismeld_view_cache = cache;
@@ -646,19 +650,38 @@ bool ED_view3d_axismeld_preserve_uv(const View3D *view)
   return cache && cache->preserve_uv;
 }
 
-void ED_view3d_axismeld_preserve_uv_set(View3D *view, const bool enable)
+static ViewCache *axismeld_option_cache(View3D *view, const bool create)
 {
   auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
-  if (!cache) {
-    if (!enable) {
-      return;
-    }
+  if (!cache && create) {
     /* Scene and topology will be filled in when a scene-specific feature starts. */
     cache = new ViewCache();
     view->runtime.axismeld_view_cache = cache;
     view->runtime.axismeld_view_cache_free = axismeld_view_cache_free;
   }
-  cache->preserve_uv = enable;
+  return cache;
+}
+
+void ED_view3d_axismeld_preserve_uv_set(View3D *view, const bool enable)
+{
+  if (ViewCache *cache = axismeld_option_cache(view, enable)) {
+    cache->preserve_uv = enable;
+  }
+}
+
+float ED_view3d_axismeld_pick_angle(const View3D *view)
+{
+  const auto *cache = view ? static_cast<const ViewCache *>(view->runtime.axismeld_view_cache) :
+                             nullptr;
+  return cache ? cache->pick_angle : -1.0f;
+}
+
+void ED_view3d_axismeld_pick_angle_set(View3D *view, const float angle)
+{
+  const bool custom = std::isfinite(angle) && angle >= 0.0f;
+  if (ViewCache *cache = axismeld_option_cache(view, custom)) {
+    cache->pick_angle = custom ? std::min(angle, float(M_PI)) : -1.0f;
+  }
 }
 
 bool axismeld_boxview_clip_preserve(const ScrArea *area)

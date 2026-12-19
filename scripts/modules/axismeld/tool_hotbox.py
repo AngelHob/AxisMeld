@@ -62,6 +62,8 @@ _TOOLS = ('select', 'move', 'rotate', 'scale')
 COMPANION_ROOTS = {f'tools.{tool}': f'tools.{tool}_menu' for tool in _TOOLS}
 COMPANION_ROOTS.update({f'tools.{tool}.select': f'tools.{tool}.select_menu' for tool in _TOOLS})
 COMPANION_ROOTS['tools.move.snap'] = 'tools.move.snap_menu'
+ANGLE_OPTIONS = selection_constraints.PICK_ROWS['angle'] + '.options'
+ANGLE_OPTION_ROWS = frozenset(f'tools.{tool}_menu.selection_constraints.angle.options' for tool in _TOOLS)
 
 # Exact fixed IDs only. Empty checkbox/radio means unavailable, not Maya's current state.
 UNAVAILABLE_INDICATORS = {}
@@ -230,7 +232,10 @@ def tool_companions(node):
 
         return [menu(p, 'selection_constraints', 'Selection Constraints', [
             *(node(selection + '.' + name, 'command', selection_constraints.COMMANDS[command][0],
-                   command=command) for name, command in selection_constraints.PICK_ROWS.items()),
+                   command=command,
+                   children=[node(selection + '.angle.options', 'command', 'Options',
+                                  command=ANGLE_OPTIONS)] if name == 'angle' else [])
+              for name, command in selection_constraints.PICK_ROWS.items()),
             disabled(selection, 'uv_loop', 'UV Edge Loop')]),
             menu(p, 'transform_constraints', 'Transform Constraints', [
                 slide('off', selection_constraints.SLIDE_OFF),

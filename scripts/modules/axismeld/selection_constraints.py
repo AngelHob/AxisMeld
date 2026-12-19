@@ -9,7 +9,7 @@ NORMALS = 'transform.slide_normals'
 SPACING = 'transform.keep_spacing'
 PICKS = {
     'off': ('Off', 'Stop expanding mesh picks in this view.'),
-    'angle': ('Angle', 'Pick linked faces using the last Select Linked Flat Faces angle.'),
+    'angle': ('Angle', 'Pick linked faces by the angle for this view. Follow Select Linked Flat Faces by default.'),
     'border': ('Border', 'Pick a connected mesh boundary. Interior edges keep the previous selection.'),
     'loop': ('Edge Loop', 'Expand edge picks along the native edge loop.'),
     'ring': ('Edge Ring', 'Expand edge picks across faces to an edge ring.'),

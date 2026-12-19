@@ -740,6 +740,42 @@ struct Parser {
         (!text(*dict, "presentation", out.presentation) || kind != "menu" ||
          (out.presentation != "radial" && out.presentation != "list")))
       return false;
+    /* Only the four tool companions own the Angle radio and its dialog cell. */
+    constexpr std::string_view angle_key = "selection.constraint_angle";
+    constexpr std::string_view options_key = "selection.constraint_angle.options";
+    constexpr std::string_view angle_menu = ".selection_constraints";
+    constexpr std::string_view angle_row = ".selection_constraints.angle";
+    constexpr std::string_view angle_cell = ".selection_constraints.angle.options";
+    const std::string_view owner = out.id.starts_with("tools.") ? companion_owner(out.id) :
+                                                                     std::string_view{};
+    const bool angle_tool = owner == "tools.select_menu" || owner == "tools.move_menu" ||
+                            owner == "tools.rotate_menu" || owner == "tools.scale_menu";
+    const std::string_view tail = std::string_view(out.id).substr(owner.size());
+    const bool angle_options = out.command == options_key;
+    if (angle_tool && tail == angle_menu &&
+        (depth != 2 || parent_id != owner || parent_presentation != "list" ||
+         kind != "menu" || out.presentation != "list"))
+    {
+      return false;
+    }
+    if (out.command == angle_key || (angle_tool && tail == angle_row)) {
+      if (!angle_tool || tail != angle_row || depth != 3 || parent_presentation != "list" ||
+          parent_id != std::string_view(out.id).substr(0, owner.size() + angle_menu.size()) ||
+          kind != "command" || out.command != angle_key || out.indicator != "radio" ||
+          children->elements().size() != 1)
+      {
+        return false;
+      }
+    }
+    if (angle_options || parent_command == angle_key || (angle_tool && tail == angle_cell)) {
+      if (!angle_tool || tail != angle_cell || depth != 4 || parent_command != angle_key ||
+          parent_id != std::string_view(out.id).substr(0, owner.size() + angle_row.size()) ||
+          kind != "command" || !angle_options || !out.indicator.empty() ||
+          !children->elements().is_empty())
+      {
+        return false;
+      }
+    }
     if (out.id == face_mapping_menu &&
         (depth != 2 || parent_id != "context.modeling_face_menu" ||
          parent_presentation != "list" || kind != "menu" || out.presentation != "list"))
@@ -1350,7 +1386,7 @@ struct Parser {
           return false;
         }
         if ((!face_mapping && !mask && !playblast && !file_action && !edit_popup && !zone && !workflow && !companion && !history_link &&
-             !bars && !uv_menu && create_option.empty() && !drag_action &&
+             !bars && !uv_menu && !angle_options && create_option.empty() && !drag_action &&
              out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&
