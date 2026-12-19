@@ -93,6 +93,14 @@ enum StepIndex {
 };
 
 enum NurbsPlacement { NURBS_DISABLED, NURBS_ONCE, NURBS_REPEAT };
+enum PlanarPlacement {
+  PLANAR_NONE,
+  PLANAR_MESH,
+  PLANAR_MESH_REPEAT,
+  PLANAR_PATCH,
+  PLANAR_SQUARE,
+  PLANAR_CIRCLE,
+};
 
 struct InteractivePlaceData {
   /* Window manager variables (set these even when waiting for input). */
@@ -180,6 +188,7 @@ struct InteractivePlaceData {
   bool wait_for_input;
   bool maya_handoff;
   NurbsPlacement nurbs;
+  PlanarPlacement planar;
   unsigned int collection_uid;
 
   /* WORKAROUND: We need to remove #SCE_SNAP_TO_GRID temporarily. */
@@ -606,7 +615,9 @@ static void draw_primitive_view_impl(const bContext *C,
   draw_line_bounds(&bounds, color);
 
   if (ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE) {
-    /* pass */
+    if (ipd->planar == PLANAR_CIRCLE) {
+      draw_circle_in_quad(UNPACK4(bounds.vec), 32, color);
+    }
   }
   else if (ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CYLINDER) {
     draw_circle_in_quad(UNPACK4(bounds.vec), 32, color);
@@ -962,7 +973,10 @@ static bool placement_supports_handoff(bContext *C, wmOperator *op, InteractiveP
 static bool placement_has_dimensions(InteractivePlaceData *ipd, const bool depth)
 {
   BoundBox bounds;
-  if (ipd->wait_for_input || (depth && ipd->step_index != STEP_DEPTH) || !calc_bbox(ipd, &bounds)) {
+  const bool require_depth = depth && ipd->planar == PLANAR_NONE;
+  if (ipd->wait_for_input || (require_depth && ipd->step_index != STEP_DEPTH) ||
+      !calc_bbox(ipd, &bounds))
+  {
     return false;
   }
   for (const auto &point : bounds.vec) {
@@ -971,7 +985,7 @@ static bool placement_has_dimensions(InteractivePlaceData *ipd, const bool depth
     }
   }
   for (const int corner : {3, 1, 4}) {
-    if (!depth && corner == 4) {
+    if (!require_depth && corner == 4) {
       break;
     }
     const float length = len_v3v3(bounds.vec[0], bounds.vec[corner]);
@@ -1011,10 +1025,15 @@ static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
   ipd->v3d = CTX_wm_view3d(C);
   ipd->maya_handoff = placement_supports_handoff(C, op, ipd);
   ipd->nurbs = NurbsPlacement(RNA_enum_get(op->ptr, "axismeld_nurbs"));
-  if (ipd->nurbs != NURBS_DISABLED) {
+  ipd->planar = PlanarPlacement(RNA_enum_get(op->ptr, "axismeld_planar"));
+  if (ipd->nurbs != NURBS_DISABLED || ipd->planar != PLANAR_NONE) {
     const Collection *collection = CTX_data_collection(C);
+    const bool mesh = ELEM(ipd->planar, PLANAR_MESH, PLANAR_MESH_REPEAT);
     if (!ipd->maya_handoff || !wait_for_input || !collection ||
-        !RNA_struct_property_is_set(op->ptr, "primitive_type"))
+        !RNA_struct_property_is_set(op->ptr, "primitive_type") ||
+        (ipd->planar != PLANAR_NONE &&
+         (RNA_enum_get(op->ptr, "primitive_type") != PLACE_PRIMITIVE_TYPE_CUBE ||
+          mesh != (ipd->nurbs == NURBS_DISABLED))))
     {
       MEM_delete(ipd);
       op->customdata = nullptr;
@@ -1066,14 +1085,13 @@ static void view3d_interactive_add_exit(bContext *C, wmOperator *op)
   MEM_delete(ipd);
 }
 
-/* No mesh operator is called on this path. Every completed primitive owns one independent
- * native undo step. Keep the original modal handler only when awaiting another placement. */
-static wmOperatorStatus placement_add_nurbs(bContext *C,
-                                            wmOperator *op,
-                                            const float location[3],
-                                            const float rotation[3],
-                                            const float scale[3],
-                                            const bool tool_switch)
+/* Each completed shape uses a native undo step. Keep only the placement handler for repeats. */
+static wmOperatorStatus placement_add_axismeld(bContext *C,
+                                               wmOperator *op,
+                                               const float location[3],
+                                               const float rotation[3],
+                                               const float scale[3],
+                                               const bool tool_switch)
 {
   auto *ipd = static_cast<InteractivePlaceData *>(op->customdata);
   const auto current = [&]() {
@@ -1083,7 +1101,11 @@ static wmOperatorStatus placement_add_nurbs(bContext *C,
            CTX_wm_region(C) == ipd->region && CTX_wm_view3d(C) == ipd->v3d &&
            placement_supports_handoff(C, op, ipd);
   };
-  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_nurbs_primitive", true);
+  const PlanarPlacement planar = ipd->planar;
+  const NurbsPlacement nurbs = ipd->nurbs;
+  const bool mesh = ELEM(planar, PLANAR_MESH, PLANAR_MESH_REPEAT);
+  wmOperatorType *ot = WM_operatortype_find(
+      mesh ? "MESH_OT_primitive_plane_add" : "AXISMELD_OT_nurbs_primitive", true);
   if (!ot || !current() || !WM_operator_poll(C, ot)) {
     view3d_interactive_add_exit(C, op);
     return OPERATOR_CANCELLED;
@@ -1091,7 +1113,15 @@ static wmOperatorStatus placement_add_nurbs(bContext *C,
   const char *kind = nullptr;
   switch (ipd->primitive_type) {
     case PLACE_PRIMITIVE_TYPE_CUBE:
-      kind = "CUBE";
+      if (planar == PLANAR_NONE) {
+        kind = "CUBE";
+      }
+      else if (planar == PLANAR_CIRCLE) {
+        kind = "CIRCLE";
+      }
+      else {
+        kind = planar == PLANAR_SQUARE ? "SQUARE" : "PLANE";
+      }
       break;
     case PLACE_PRIMITIVE_TYPE_CYLINDER:
       kind = "CYLINDER";
@@ -1107,24 +1137,37 @@ static wmOperatorStatus placement_add_nurbs(bContext *C,
       return OPERATOR_CANCELLED;
   }
   PointerRNA props = WM_operator_properties_create_ptr(ot);
-  /* Refuse older scripts rather than running the ordinary cursor command. */
-  if (!RNA_struct_find_property(&props, "placement_scale") ||
-      !RNA_struct_find_property(&props, "placement_location") ||
-      !RNA_struct_find_property(&props, "placement_rotation"))
-  {
-    WM_operator_properties_free(&props);
-    view3d_interactive_add_exit(C, op);
-    return OPERATOR_CANCELLED;
+  if (mesh) {
+    RNA_float_set_array(&props, "location", location);
+    RNA_float_set_array(&props, "rotation", rotation);
+    RNA_float_set_array(&props, "scale", scale);
+    RNA_float_set(&props, "size", 2.0f);
+    RNA_boolean_set(&props, "axismeld_placement", true);
+    RNA_boolean_set(&props, "enter_editmode", false);
   }
-  RNA_enum_set_identifier(C, &props, "kind", kind);
-  RNA_float_set_array(&props, "placement_location", location);
-  RNA_float_set_array(&props, "placement_rotation", rotation);
-  RNA_float_set_array(&props, "placement_scale", scale);
+  else {
+    PropertyRNA *kind_prop = RNA_struct_find_property(&props, "kind");
+    int value;
+    /* Never substitute a cursor primitive if the scripts do not support this placement. */
+    if (!kind_prop || !RNA_property_enum_value(C, &props, kind_prop, kind, &value) ||
+        !RNA_struct_find_property(&props, "placement_scale") ||
+        !RNA_struct_find_property(&props, "placement_location") ||
+        !RNA_struct_find_property(&props, "placement_rotation"))
+    {
+      WM_operator_properties_free(&props);
+      view3d_interactive_add_exit(C, op);
+      return OPERATOR_CANCELLED;
+    }
+    RNA_property_enum_set(&props, kind_prop, value);
+    RNA_float_set_array(&props, "placement_location", location);
+    RNA_float_set_array(&props, "placement_rotation", rotation);
+    RNA_float_set_array(&props, "placement_scale", scale);
+  }
   const wmOperatorStatus result = WM_operator_name_call_ptr(
       C, ot, wm::OpCallContext::ExecDefault, &props, nullptr);
   WM_operator_properties_free(&props);
   const bool again = (result & OPERATOR_FINISHED) && !tool_switch &&
-                     ipd->nurbs == NURBS_REPEAT && current();
+                     (nurbs == NURBS_REPEAT || planar == PLANAR_MESH_REPEAT) && current();
   const unsigned int collection_uid = ipd->collection_uid;
   view3d_interactive_add_exit(C, op);
   if (!again) {
@@ -1137,7 +1180,8 @@ static wmOperatorStatus placement_add_nurbs(bContext *C,
   next->region = CTX_wm_region(C);
   next->v3d = CTX_wm_view3d(C);
   next->maya_handoff = true;
-  next->nurbs = NURBS_REPEAT;
+  next->nurbs = nurbs;
+  next->planar = planar;
   next->collection_uid = collection_uid;
   next->wait_for_input = true;
   view3d_interactive_add_status(op, C);
@@ -1310,7 +1354,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     return OPERATOR_RUNNING_MODAL;
   }
 
-  if (ipd->step_index == STEP_BASE) {
+  if (ipd->step_index == STEP_BASE && ipd->planar == PLANAR_NONE) {
     if (ELEM(event->type, ipd->launch_event, LEFTMOUSE)) {
       if (event->val == KM_RELEASE) {
         if (ipd->maya_handoff && !placement_has_dimensions(ipd, false)) {
@@ -1356,9 +1400,10 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
       }
     }
   }
-  else if (ipd->step_index == STEP_DEPTH) {
+  else if (ipd->step_index == STEP_DEPTH || ipd->planar != PLANAR_NONE) {
     if (handoff_confirm || ELEM(event->type, ipd->launch_event, LEFTMOUSE)) {
-      if (handoff_confirm || event->val == KM_PRESS) {
+      const bool confirm = event->val == (ipd->planar == PLANAR_NONE ? KM_PRESS : KM_RELEASE);
+      if (handoff_confirm || confirm) {
         if (ipd->maya_handoff && !placement_has_dimensions(ipd, true)) {
           view3d_interactive_add_cancel(C, op);
           return OPERATOR_CANCELLED;
@@ -1402,8 +1447,11 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
           scale[i] /= 2.0f;
         }
 
-        if (ipd->nurbs != NURBS_DISABLED) {
-          return placement_add_nurbs(C, op, location, rotation, scale, handoff_confirm);
+        if (ipd->planar != PLANAR_NONE) {
+          scale[2] = 1.0f;
+        }
+        if (ipd->nurbs != NURBS_DISABLED || ipd->planar != PLANAR_NONE) {
+          return placement_add_axismeld(C, op, location, rotation, scale, handoff_confirm);
         }
         wmOperatorType *ot = nullptr;
         if (ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE) {
@@ -1610,6 +1658,18 @@ void VIEW3D_OT_interactive_add(wmOperatorType *ot)
       {PLACE_PRIMITIVE_TYPE_SPHERE_QUAD, "SPHERE_QUAD", 0, "Quad Sphere", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
+
+  static const EnumPropertyItem planar_output[] = {
+      {PLANAR_NONE, "NONE", 0, "Volume", ""},
+      {PLANAR_MESH, "MESH", 0, "Mesh Plane", ""},
+      {PLANAR_MESH_REPEAT, "MESH_REPEAT", 0, "Repeat Mesh Plane", ""},
+      {PLANAR_PATCH, "PLANE", 0, "NURBS Plane", ""},
+      {PLANAR_SQUARE, "SQUARE", 0, "NURBS Square", ""},
+      {PLANAR_CIRCLE, "CIRCLE", 0, "NURBS Circle", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_enum(ot->srna, "axismeld_planar", planar_output, PLANAR_NONE, "Planar Shape", "");
+  RNA_def_property_flag(prop, PropertyFlag(PROP_HIDDEN | PROP_SKIP_SAVE));
 
   static const EnumPropertyItem nurbs_output[] = {
       {NURBS_DISABLED, "NONE", 0, "Mesh", ""},

@@ -2815,15 +2815,15 @@ ZH_HANS = {
  'Select one visible face with a material.': '请选择一个已赋材质的可见面。',
  'Select visible faces only.': '请只选择可见面。',
  'Selected faces already use this material.': '选中面已使用该材质。',
- 'Place a cube, cylinder, cone or sphere interactively. Other shapes and Options use the 3D Cursor.':
-     '交互放置立方体、圆柱、圆锥或球体。其他形状和参数选项仍在三维游标处创建。',
- 'End placement after one primitive. Otherwise keep the Add tool active until you switch tools.':
-     '创建一个基本体后结束放置。关闭后可连续创建，直到切换工具。',
+ 'Place a cube, cylinder, cone, sphere or supported plane interactively. Other shapes and Options use the 3D Cursor.':
+     '交互放置立方体、圆柱、圆锥、球体及受支持的平面。其他形状和参数选项仍在三维游标处创建。',
+ 'End placement after one primitive. Otherwise continue placing primitives until you exit or switch tools.':
+     '创建一个基本体后结束放置。关闭后可连续创建，直到退出或切换工具。',
  'Enable Interactive Creation first.': '请先开启交互式创建。',
  'Polygon Creation Workflow': '多边形创建方式',
  'NURBS Creation Workflow': 'NURBS 创建方式',
- 'Interactively place a NURBS cube, cylinder, cone or sphere. Options still use the 3D Cursor.':
-     '交互放置 NURBS 立方体、圆柱、圆锥或球体。参数选项仍使用三维游标。',
+ 'Interactively place a NURBS plane, square, circle, cube, cylinder, cone or sphere. Options still use the 3D Cursor.':
+     '交互放置 NURBS 平面、方框、圆、立方体、圆柱、圆锥或球体。参数选项仍使用三维游标。',
  'Exit after one NURBS primitive. Otherwise keep placing until Esc or a tool switch.':
      '创建一个 NURBS 基本体后退出。关闭后可连续放置，按 Esc 或切换工具结束。',
  'Average Normals: Custom': '平均法线：自定义',

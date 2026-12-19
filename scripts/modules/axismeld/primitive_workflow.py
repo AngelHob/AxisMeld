@@ -5,7 +5,7 @@ import bpy
 from bpy.props import EnumProperty
 from bpy.types import Operator
 
-from .creation_hotbox import EXIT_AFTER, INTERACTIVE, PLACEMENT
+from .creation_hotbox import EXIT_AFTER, INTERACTIVE, PLACEMENT, PLANE
 
 
 SETTINGS = {INTERACTIVE: False, EXIT_AFTER: True}
@@ -16,8 +16,26 @@ def interactive(_context):
     return SETTINGS[INTERACTIVE]
 
 
-def uses_placement(command):
-    return SETTINGS[INTERACTIVE] and command in PLACEMENT
+def _plane_output():
+    return 'MESH' if SETTINGS[EXIT_AFTER] else 'MESH_REPEAT'
+
+
+def uses_placement(command, context=None, *, invoke=True):
+    if not SETTINGS[INTERACTIVE] or command not in PLACEMENT:
+        return False
+    if command != PLANE:
+        return True
+
+    from bl_ui.space_axismeld_layout import is_maya
+    from .commands import PRESET_NAME
+
+    context = context if context is not None else bpy.context
+    if (not invoke or context.mode != 'OBJECT' or not is_maya(context) or context.screen.show_fullscreen or
+            getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
+        return False
+    # Older builds must keep primitive_plane_add. CUBE alone would create the wrong mesh.
+    prop = bpy.ops.view3d.interactive_add.get_rna_type().properties.get('axismeld_planar')
+    return prop is not None and _plane_output() in prop.enum_items_static
 
 
 def _view(context):
@@ -43,9 +61,18 @@ def _leave_owned_tool(context):
 
 
 def available(context, command):
-    if (_view(context) and uses_placement(command) and
+    if (_view(context) and uses_placement(command, context) and
             all(op.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for op in context.window.modal_operators)):
-        if SETTINGS[EXIT_AFTER]:
+        if command == PLANE:
+            from .set_management import writable
+            view, col = context.space_data, context.collection
+            if not (view.local_view is None and not view.use_local_collections and
+                    view.show_object_viewport_mesh and view.show_object_select_mesh and
+                    writable(context.scene) and col and writable(col) and
+                    not col.hide_select and not col.hide_viewport and
+                    (col == context.scene.collection or context.layer_collection.is_visible)):
+                return False, 'Plane placement requires visible selectable meshes and an editable visible collection'
+        if command == PLANE or SETTINGS[EXIT_AFTER]:
             if bpy.ops.view3d.interactive_add.poll():
                 return True, ''
         else:
@@ -60,6 +87,10 @@ def start(context, command):
     global _tool_owner
     if not available(context, command)[0]:
         return {'CANCELLED'}
+    if command == PLANE:
+        return bpy.ops.view3d.interactive_add(
+            'INVOKE_DEFAULT', True, primitive_type='CUBE', wait_for_input=True,
+            axismeld_planar=_plane_output())
     primitive, name = PLACEMENT[command]
     if SETTINGS[EXIT_AFTER]:
         return bpy.ops.view3d.interactive_add('INVOKE_DEFAULT', True, primitive_type=primitive,

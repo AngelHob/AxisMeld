@@ -8,14 +8,16 @@ CREATE_HOTBOX = 'context.create_hotbox'
 CREATE_MENU = 'context.create_menu'
 INTERACTIVE = 'mesh.primitive_interactive'
 EXIT_AFTER = 'mesh.primitive_exit'
+PLANE = 'mesh.create_plane'
 PLACEMENT = {
+    PLANE: ('PLANE', None),  # Modal placement only, never activate the cube tool.
     'mesh.create_cube': ('CUBE', 'builtin.primitive_cube_add'),
     'mesh.create_cylinder': ('CYLINDER', 'builtin.primitive_cylinder_add'),
     'mesh.create_cone': ('CONE', 'builtin.primitive_cone_add'),
     'mesh.create_sphere': ('SPHERE_UV', 'builtin.primitive_uv_sphere_add'),
 }
-PLACEMENT_HINT = 'Place a cube, cylinder, cone or sphere interactively. Other shapes and Options use the 3D Cursor.'
-EXIT_HINT = 'End placement after one primitive. Otherwise keep the Add tool active until you switch tools.'
+PLACEMENT_HINT = 'Place a cube, cylinder, cone, sphere or supported plane interactively. Other shapes and Options use the 3D Cursor.'
+EXIT_HINT = 'End placement after one primitive. Otherwise continue placing primitives until you exit or switch tools.'
 CREATE_MENU_COMMANDS = {
     CREATE_MENU + '.interactive_creation': INTERACTIVE,
     CREATE_MENU + '.exit_on_completion': EXIT_AFTER,

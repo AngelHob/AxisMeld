@@ -86,7 +86,7 @@ def _selection_operation(context, command):
     return None
 
 
-def available(context, command, *, source_id=None, cache=None):
+def available(context, command, *, source_id=None, cache=None, invoke=True):
     if command in mask_menu.PICK_FIELDS:
         field = mask_menu.PICK_FIELDS[command][0]
         if context.mode != 'OBJECT' or not modeling_context(context) or not hasattr(context.space_data, field):
@@ -244,7 +244,7 @@ def available(context, command, *, source_id=None, cache=None):
     if command in CREATE_OPERATORS:
         if context.mode != 'OBJECT':
             return False, 'Primitive creation requires Object Mode'
-        if primitive_workflow.uses_placement(command):
+        if primitive_workflow.uses_placement(command, context, invoke=invoke):
             return primitive_workflow.available(context, command)
         operator_name, _properties = CREATE_OPERATORS[command]
         operation = getattr(bpy.ops.mesh, operator_name, None)
@@ -338,7 +338,7 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
     if command == 'file.import_svg':
         from . import svg_creation
         return svg_creation.run(context) if invoke else {'CANCELLED'}
-    valid, reason = available(context, command)
+    valid, reason = available(context, command, invoke=invoke)
     if not valid:
         raise ValueError(reason)
     if command == soft_selection.TOGGLE:
@@ -400,7 +400,7 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
     if command in {'tool.empty_poly_build', 'tool.empty_poly_build.options'}:
         return bpy.ops.axismeld.empty_poly_build('EXEC_DEFAULT', True, show_options=command.endswith('.options'))
     if command in CREATE_OPERATORS:
-        if primitive_workflow.uses_placement(command):
+        if primitive_workflow.uses_placement(command, context, invoke=invoke):
             if not invoke:
                 return {'CANCELLED'}
             return primitive_workflow.start(context, command)

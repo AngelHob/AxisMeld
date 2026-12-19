@@ -369,7 +369,7 @@ def available(context, command, *, cache=None, panel_preview=False):
         if (context.window_manager.is_interface_locked or context.screen.is_animation_playing or
                 bpy.app.is_job_running('RENDER') or bpy.app.is_job_running('OBJECT_BAKE')):
             return False, 'Stop playback and wait for the current render or bake to finish'
-    if command.startswith('surface.create_'):
+    if command.startswith(('surface.create_', 'curve.create_nurbs_')):
         from . import nurbs_primitives
         shape = nurbs_primitives.placement(context, command)
         if shape and not nurbs_primitives.can_place(context, shape):
@@ -496,16 +496,18 @@ def run(context, command, *, invoke=True):
                                                          'mesh.cleanup_selection', 'mesh.transform_components',
                                                          'mesh.object_unsmooth', 'mesh.split_projected_copy'}):
         return {'CANCELLED'}
-    if command.startswith('surface.create_'):
+    if command.startswith(('surface.create_', 'curve.create_nurbs_')):
         from . import nurbs_primitives
         shape = nurbs_primitives.placement(context, command)
         if shape:
             if not invoke:
                 return {'CANCELLED'}
             repeat = not nurbs_primitives.SETTINGS[nurbs_primitives.EXIT_AFTER]
-            return bpy.ops.view3d.interactive_add('INVOKE_DEFAULT', True, primitive_type=shape,
-                                                   wait_for_input=True,
-                                                   axismeld_nurbs='REPEAT' if repeat else 'ONCE')
+            placement = ({'primitive_type': 'CUBE', 'axismeld_planar': shape}
+                         if shape in nurbs_primitives.PLANAR else {'primitive_type': shape})
+            return bpy.ops.view3d.interactive_add('INVOKE_DEFAULT', True, wait_for_input=True,
+                                                   axismeld_nurbs='REPEAT' if repeat else 'ONCE',
+                                                   **placement)
     if not invoke and command in {'display.nurbs_custom_smoothness', 'selection.object_partition', 'selection.vertex_face_pick', 'selection.vertex_face_convert',
                                   'surface.edit_handles', 'surface.break_tangent', 'surface.smooth_tangent',
                                   'surface.project_curve', 'surface.circular_fillet', 'surface.freeform_fillet',

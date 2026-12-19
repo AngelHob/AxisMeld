@@ -251,12 +251,18 @@ static wmOperatorStatus add_primitive_plane_exec(bContext *C, wmOperator *op)
   WM_operator_view3d_unit_defaults(C, op);
   ed::object::add_generic_get_opts(
       C, op, 'Z', loc, rot, nullptr, &enter_editmode, &local_view_bits, nullptr);
+  /* The regular plane is square. Only the interactive placement supplies a rectangle. */
+  float scale[3];
+  const bool placed = RNA_boolean_get(op->ptr, "axismeld_placement");
+  if (placed) {
+    RNA_float_get_array(op->ptr, "scale", scale);
+  }
   obedit = make_prim_init(C,
                           op,
                           CTX_DATA_(BLT_I18NCONTEXT_ID_MESH, "Plane"),
                           loc,
                           rot,
-                          nullptr,
+                          placed ? scale : nullptr,
                           local_view_bits,
                           &creation_data);
 
@@ -598,6 +604,10 @@ void MESH_OT_primitive_plane_add(wmOperatorType *ot)
   ot->idname = "MESH_OT_primitive_plane_add";
 
   /* API callbacks. */
+  PropertyRNA *prop = RNA_def_boolean(
+      ot->srna, "axismeld_placement", false, "Use Placement Dimensions", "");
+  RNA_def_property_flag(prop, PropertyFlag(PROP_HIDDEN | PROP_SKIP_SAVE));
+
   ot->exec = add_primitive_plane_exec;
   ot->poll = ED_operator_scene_editable;
 

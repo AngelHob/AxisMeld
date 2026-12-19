@@ -19,7 +19,10 @@ INTERACTIVE = 'surface.primitive_interactive'
 EXIT_AFTER = 'surface.primitive_exit'
 SETTINGS = {INTERACTIVE: False, EXIT_AFTER: True}
 PLACEMENT = {'surface.create_cube': 'CUBE', 'surface.create_cylinder': 'CYLINDER',
-             'surface.create_cone': 'CONE', 'surface.create_sphere': 'SPHERE_UV'}
+             'surface.create_cone': 'CONE', 'surface.create_sphere': 'SPHERE_UV',
+             'surface.create_surface': 'PLANE', 'curve.create_nurbs_square': 'SQUARE',
+             'curve.create_nurbs_circle': 'CIRCLE'}
+PLANAR = frozenset({'PLANE', 'SQUARE', 'CIRCLE'})
 
 
 def _maya(context):
@@ -41,6 +44,11 @@ def placement(context, command):
 
 
 def can_place(context, primitive):
+    if primitive in PLANAR:
+        # An older placement backend must never interpret a planar preview as a cube.
+        prop = bpy.ops.view3d.interactive_add.get_rna_type().properties.get('axismeld_planar')
+        if prop is None or primitive not in prop.enum_items:
+            return False
     return (available(context, 'SPHERE' if primitive == 'SPHERE_UV' else primitive) and
             bpy.ops.view3d.interactive_add.poll() and
             all(op.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for op in context.window.modal_operators))
@@ -121,28 +129,33 @@ def _tube(row, op):
         point.co[:3] = (x * radius, y * radius, op.height * (0.5 if z > 0 else -0.5))
 
 
-def _surface(context, obj, op):
+def _native_splines(context, obj, op):
     count = 6 if op.kind == 'CUBE' else 1
     tube = op.kind in {'CONE', 'CYLINDER'}
-    add = (bpy.ops.surface.primitive_nurbs_surface_sphere_add if op.kind == 'SPHERE' else
+    add = (bpy.ops.curve.primitive_nurbs_circle_add if op.kind == 'CIRCLE' else
+           bpy.ops.surface.primitive_nurbs_surface_sphere_add if op.kind == 'SPHERE' else
            bpy.ops.surface.primitive_nurbs_surface_cylinder_add if tube else
            bpy.ops.surface.primitive_nurbs_surface_surface_add)
     layer = context.view_layer
-    if any(other != obj and other.type == 'SURFACE' and other.select_get(view_layer=layer)
+    if any(other != obj and other.type == obj.type and other.select_get(view_layer=layer)
            for other in layer.objects):
-        raise ValueError('Another surface is selected')
+        raise ValueError('Another curve is selected' if op.kind == 'CIRCLE' else 'Another surface is selected')
     surface_loft._mode(obj, 'EDIT')
     for _ in range(count):
         if context.edit_object != obj or tuple(context.objects_in_mode) != (obj,):
-            raise ValueError('Active surface changed')
+            raise ValueError('Active curve changed' if op.kind == 'CIRCLE' else 'Active surface changed')
         if add('EXEC_DEFAULT', False, align='WORLD', location=(0, 0, 0),
                rotation=(0, 0, 0), radius=1.0) != {'FINISHED'}:
-            raise ValueError('Cannot add native NURBS surface')
+            raise ValueError('Cannot add native NURBS primitive')
     surface_loft._mode(obj, 'OBJECT')
     rows = obj.data.splines
     if len(rows) != count:
-        raise ValueError('Unexpected surface patch count')
-    if op.kind == 'SPHERE':
+        raise ValueError('Unexpected NURBS spline count')
+    if op.kind == 'CIRCLE':
+        row = rows[0]
+        if row.type != 'NURBS' or len(row.points) != 8 or row.order_u != 3 or not row.use_cyclic_u:
+            raise ValueError('Unexpected native NURBS circle')
+    elif op.kind == 'SPHERE':
         if rows[0].type != 'NURBS' or min(rows[0].point_count_u, rows[0].point_count_v) < 2:
             raise ValueError('Unexpected native NURBS sphere')
     elif tube:
@@ -159,7 +172,9 @@ def _create(context, op):
     placed = op.properties.is_property_set('placement_scale')
     location = tuple(op.placement_location if placed else context.scene.cursor.location)
     if placed:
-        if (op.show_options or not _maya(context) or op.kind not in {'SPHERE', 'CONE', 'CYLINDER', 'CUBE'}
+        if (op.show_options or not _maya(context)
+                or op.kind not in PLANAR | {'SPHERE', 'CONE', 'CYLINDER', 'CUBE'}
+                or (op.kind in PLANAR and op.placement_scale[2] != 1.0)
                 or not op.properties.is_property_set('placement_location')
                 or not op.properties.is_property_set('placement_rotation')
                 or not all(map(isfinite, op.placement_rotation))
@@ -182,9 +197,10 @@ def _create(context, op):
     layer = context.view_layer
     previous, active = tuple(context.selected_objects), layer.objects.active
     square = op.kind == 'SQUARE'
+    object_type = 'CURVE' if op.kind in {'SQUARE', 'CIRCLE'} else 'SURFACE'
     data = obj = None
     try:
-        data = bpy.data.curves.new('NURBS ' + op.kind.title(), 'CURVE' if square else 'SURFACE')
+        data = bpy.data.curves.new('NURBS ' + op.kind.title(), object_type)
         data.dimensions = '3D'
         if square:
             _square(data, op.width, op.depth)
@@ -200,10 +216,10 @@ def _create(context, op):
         layer.objects.active = obj
         if layer.objects.active != obj or not obj.select_get(view_layer=layer):
             raise ValueError('Cannot activate the new object')
+        if obj.type != object_type:
+            raise ValueError('Unexpected NURBS object type')
         if not square:
-            if obj.type != 'SURFACE':
-                raise ValueError('Expected a NURBS surface')
-            _surface(context, obj, op)
+            _native_splines(context, obj, op)
         obj.location = location
         if placed:
             obj.rotation_euler = op.placement_rotation

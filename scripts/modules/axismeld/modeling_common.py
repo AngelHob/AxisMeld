@@ -924,7 +924,7 @@ for _arc, _label, _rtc, _hint in (
 # Keep the existing five primitive bodies and their native defaults.
 for _key, _label, _identity, _hint in (
         ('surface.primitive_interactive', 'Interactive Creation', 'ToggleCreateNurbsPrimitivesAsTool',
-         'Interactively place a NURBS cube, cylinder, cone or sphere. Options still use the 3D Cursor.'),
+         'Interactively place a NURBS plane, square, circle, cube, cylinder, cone or sphere. Options still use the 3D Cursor.'),
         ('surface.primitive_exit', 'Exit On Completion', 'ToggleNurbsPrimitivesAsToolExitOnComplete',
          'Exit after one NURBS primitive. Otherwise keep placing until Esc or a tool switch.')):
     _specs.append(op(_key, _label, 'Create', 'axismeld.nurbs_workflow',

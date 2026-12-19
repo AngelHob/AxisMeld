@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-20 · R98 · 平面与平面曲线的一次拖建（开发中）
+
+- [视图放置](development/2026-12-20-planar-creation.md)连接[多边形平面](development/2026-12-20-mesh-plane.md)和[NURBS 平面、方框与圆](development/2026-12-20-nurbs-plane.md)，沿用既有交互开关。
+
 ## 2026-12-20 · R97 · 已展开热盒分区的再次点击（开发中）
 
 - [热盒分区点按](development/2026-12-20-zone-flow.md) 区分初次拖动的死区与已展开环上的明确点击。
