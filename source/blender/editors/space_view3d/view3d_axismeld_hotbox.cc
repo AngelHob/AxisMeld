@@ -24,6 +24,7 @@
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_span.hh"
 #include "BLI_time.hh"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
@@ -2059,6 +2060,25 @@ static constexpr KnifeChoice knife_choices[] = {
     {"tools.knife.through", "NW", "Cut Through", "穿透切割", KnifeMenuSetting::Through},
 };
 
+static constexpr KnifeChoice knife_slice_choices[] = {
+    {"tools.knife.cut_only", "N", "Cut Only", "仅切割", KnifeMenuSetting::Result, 0},
+    {"tools.knife.extract_faces", "E", "Extract Faces", "提取面", KnifeMenuSetting::Result, 1},
+    {"tools.knife.delete_faces", "S", "Delete Faces", "删除面", KnifeMenuSetting::Result, 2},
+    {"tools.knife.flip_side", "W", "Flip Side", "翻转一侧", KnifeMenuSetting::Flip},
+    {"tools.knife.through", "NW", "Cut Through", "穿透", KnifeMenuSetting::Through},
+};
+
+static Span<KnifeChoice> knife_menu_choices(const KnifeMenuState &state)
+{
+  return state.slicing ? Span<KnifeChoice>(knife_slice_choices) : Span<KnifeChoice>(knife_choices);
+}
+
+static bool knife_choice_enabled(const KnifeMenuState &state, const KnifeChoice &choice)
+{
+  return !state.slicing || state.side_available || choice.setting == KnifeMenuSetting::Through ||
+         (choice.setting == KnifeMenuSetting::Result && choice.step == 0);
+}
+
 static void knife_menu_build(MenuSnapshot &snapshot, const KnifeMenuState &state)
 {
   const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
@@ -2067,8 +2087,9 @@ static void knife_menu_build(MenuSnapshot &snapshot, const KnifeMenuState &state
   root.kind = MenuKind::Menu;
   root.presentation = "radial";
   root.enabled = true;
-  for (const KnifeChoice &choice : knife_choices) {
+  for (const KnifeChoice &choice : knife_menu_choices(state)) {
     const bool step = choice.setting == KnifeMenuSetting::Step;
+    const bool result = choice.setting == KnifeMenuSetting::Result;
     MenuNode item{};
     item.id = choice.id;
     item.label = zh ? choice.zh : choice.en;
@@ -2076,17 +2097,20 @@ static void knife_menu_build(MenuSnapshot &snapshot, const KnifeMenuState &state
       item.label += " 1/" + std::to_string(state.divisions);
     }
     item.direction = choice.direction;
-    item.enabled = !state.slicing || choice.setting == KnifeMenuSetting::Through;
+    item.enabled = knife_choice_enabled(state, choice);
     item.kind = item.enabled ? MenuKind::Command : MenuKind::Disabled;
-    item.indicator = step ? "radio" : "checkbox";
+    item.indicator = (step || result) ? "radio" : "checkbox";
     item.checked = step ? state.step == choice.step :
+                   result ? state.slice_result == choice.step :
+                   choice.setting == KnifeMenuSetting::Flip ? state.flip_side :
                    choice.setting == KnifeMenuSetting::First ? state.snap_first :
                                                                state.through;
     if (item.enabled) {
       item.command = item.id;
     }
     else {
-      item.reason = zh ? "切片时只可切换穿透" : "Only Cut Through applies to a slice";
+      item.reason = zh ? "需要单个无隐藏几何的网格，并开启穿透切片" :
+                         "Requires one mesh with no hidden geometry and Cut Through enabled";
     }
     root.children.push_back(std::move(item));
   }
@@ -2098,10 +2122,13 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   auto &data = *static_cast<HotboxData *>(op->customdata);
   if (data.tool_root == knife_root) {
     if (data.direct_context_session && leaf.enabled && leaf.kind == MenuKind::Command &&
-        leaf.command == leaf.id && source_context(C, data))
+        leaf.command == leaf.id && source_context(C, data) &&
+        hotbox_find_node(data.snapshot.menus, leaf.id) == &leaf)
     {
-      for (const KnifeChoice &choice : knife_choices) {
-        if (leaf.id == choice.id) {
+      for (const KnifeChoice &choice : knife_menu_choices(data.knife_state)) {
+        if (leaf.id == choice.id && leaf.direction == choice.direction &&
+            knife_choice_enabled(data.knife_state, choice))
+        {
           const KnifeMenuState expected = data.knife_state;
           cleanup(C, op);
           return EDBM_knife_menu_apply(C, expected, choice.setting, choice.step) ?

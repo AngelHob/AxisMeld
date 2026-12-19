@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R184–R187 · 切片单侧结果与笼预览（开发中）
+
+- [切片结果](development/2026-12-20-knife-slice-output.md) 串接 [几何侧别](development/2026-12-20-sliceside.md)、[切片热盒](development/2026-12-20-slicering.md) 与工具设置。[笼预览](development/2026-12-20-knifecage.md) 复用现有显示操作。
+
 ## 2026-12-20 · R182 · 多切割首刀从面上拖出切片（开发中）
 
 - [Shift 拖切](development/2026-12-20-shiftcuts.md) 只在多切割待命时解释 Shift 拖动，复用当前编辑笼和切片预览。

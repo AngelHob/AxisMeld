@@ -6,6 +6,12 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Delete Marked Side': '删除红色箭头一侧',
+    'Extract Marked Side': '提取蓝色箭头一侧',
+    'Could not separate the marked side. Kept the ordinary cut': '未能安全分开标记侧，保留普通切割',
+    'Extract Offset': '提取偏移',
+    'World offset for Extract Faces on an adjustable slice': '可调切片执行“提取面”时使用的世界坐标偏移',
+    'Show Cage and Smooth Mesh': '显示笼与平滑结果',
     'Adjustable Face Slice': '可调面切片',
     'Shift-drag from a face before the first cut to position an adjustable slice': '首刀前按住 Shift 从面上拖出可调切片',
     'Edit Edge Flow Options': '编辑边流选项',

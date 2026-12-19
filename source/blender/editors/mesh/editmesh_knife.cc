@@ -45,6 +45,7 @@
 #include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
+#include "BKE_library.hh"
 #include "BKE_main.hh"
 #include "BKE_mesh_types.hh"
 #include "BKE_report.hh"
@@ -89,6 +90,9 @@
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
+#include "DNA_modifier_types.h"
+
+#include "editmesh_axismeld_slice.hh"
 #include "mesh_intern.hh" /* Own include. */
 
 namespace blender {
@@ -373,6 +377,14 @@ struct KnifeSlice {
   bool quick = false;
   bool visible_only = false;
   bool valid = false;
+  /* One preview only. Never store a destructive side choice on the tool. */
+  int result = 0;
+  bool flip = false;
+  bool output_ready = false;
+  bool output_done = false;
+  float3 world_point{};
+  float3 world_normal{};
+  float3 offset{};
 };
 
 /* struct for properties used while drawing */
@@ -1148,6 +1160,49 @@ static void knife_draw_division_markers(const Span<float3> markers)
   immUnbindProgram();
 }
 
+/* Called with the knife's uniform 3D line shader. Make the operation side
+ * legible in both camera types, at a constant on-screen size. */
+static void knife_draw_slice_side(const KnifeTool_OpData &data, const uint pos)
+{
+  const KnifeSlice &slice = data.slice;
+  if (!slice.active || !slice.result || !slice.valid) {
+    return;
+  }
+  const float2 delta = slice.ends[1] - slice.ends[0];
+  const float length = math::length(delta);
+  if (!(length > 0.0f)) {
+    return;
+  }
+  const float2 axis = delta / length;
+  const float2 normal = float2(axis.y, -axis.x) * (slice.flip ? -1.0f : 1.0f);
+  const float2 center = (slice.ends[0] + slice.ends[1]) * 0.5f;
+  const float2 tip = center + normal * (42.0f * UI_SCALE_FAC);
+  const auto point = [&](const float2 &mouse) {
+    float3 world;
+    ED_view3d_win_to_3d(data.vc.v3d, data.region, data.prev.cage, mouse, world);
+    immVertex3fv(pos, world);
+  };
+  const GPUDepthTest depth = GPU_depth_test_get();
+  GPU_depth_test(GPU_DEPTH_NONE);
+  if (slice.result == 2) {
+    immUniformColor3ub(255, 75, 68);
+  }
+  else {
+    immUniformColor3ub(77, 228, 255);
+  }
+  immBegin(GPU_PRIM_LINES, 18);
+  for (int i = 0; i < 7; i++) {
+    point(center + normal * ((i * 6.0f + 1.0f) * UI_SCALE_FAC));
+    point(center + normal * ((i * 6.0f + 4.0f) * UI_SCALE_FAC));
+  }
+  for (const float sign : {-1.0f, 1.0f}) {
+    point(tip);
+    point(tip + (axis * (6.0f * sign) - normal * 8.0f) * UI_SCALE_FAC);
+  }
+  immEnd();
+  GPU_depth_test(depth);
+}
+
 /* Modal loop selection drawing callback. */
 static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
 {
@@ -1315,6 +1370,7 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
     immVertex3fv(pos, kcd->prev.cage);
     immVertex3fv(pos, kcd->curr.cage);
     immEnd();
+    knife_draw_slice_side(*kcd, pos);
   }
 
   if (drag.original && drag.index + 1 < drag.anchors.size()) {
@@ -1514,6 +1570,11 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
       status.item(IFACE_("Release to Slice"), ICON_MOUSE_MMB_DRAG);
     }
     else {
+      if (kcd->slice.result) {
+        status.item(kcd->slice.result == 2 ? IFACE_("Delete Marked Side") :
+                                            IFACE_("Extract Marked Side"),
+                    kcd->slice.result == 2 ? ICON_TRASH : ICON_UNLINKED);
+      }
       status.item(IFACE_("Move Slice Point"), ICON_MOUSE_LMB_DRAG);
       status.item(IFACE_("Move Slice Plane"), ICON_MOUSE_MMB_DRAG);
       status.opmodal(IFACE_("Confirm"), op->type, KNF_MODAL_CONFIRM);
@@ -2832,11 +2893,23 @@ static void knife_make_cuts(KnifeTool_OpData *kcd, int ob_index)
   const bool set_smoothing = kcd->axismeld_smoothing_angle >= 0.0f && !kcd->slice.active;
   const int segments = kcd->slice.active ? 1 : kcd->axismeld_cut_segments;
   Vector<BMEdge *> cut_edges;
+  const bool collect = set_smoothing || segments > 1 || kcd->slice.output_ready;
   for (auto [f, list] : fhash.items()) {
-    knife_make_face_cuts(kcd, bm, f, list, (set_smoothing || segments > 1) ? &cut_edges : nullptr);
+    knife_make_face_cuts(kcd, bm, f, list, collect ? &cut_edges : nullptr);
   }
   if (set_smoothing && !cut_edges.is_empty()) {
     knife_set_cut_smoothing(cut_edges.as_span(), kcd->axismeld_smoothing_angle);
+  }
+  if (kcd->slice.output_ready && !cut_edges.is_empty()) {
+    KnifeSlice &slice = kcd->slice;
+    slice.output_done = axismeld_slice_side(bm,
+                                           ob,
+                                           cut_edges.as_span(),
+                                           slice.world_point,
+                                           slice.world_normal,
+                                           slice.result == 1,
+                                           slice.offset);
+    return;
   }
   if (segments > 1) {
     /* Interpolate point and loop data using Blender's edge splitter. The original
@@ -5774,6 +5847,73 @@ static void knife_slice_update(KnifeTool_OpData &data)
   slice.valid = data.linehits.size() >= 2;
 }
 
+/* An optional one-sided result is meaningful only for a through-plane in an
+ * unambiguous edit cage. This walk runs on menu access and confirmation, never
+ * on ordinary knife motion or draw. */
+static bool knife_slice_output_allowed(const KnifeTool_OpData &data)
+{
+  const KnifeSlice &slice = data.slice;
+  if (!slice.active || slice.quick || !slice.valid || !data.cut_through || slice.visible_only ||
+      data.objects.size() != 1 || data.isolation.session || !data.vc.v3d || !data.vc.rv3d ||
+      RV3D_CLIPPING_ENABLED(data.vc.v3d, data.vc.rv3d) || !knife_points_same_view(data))
+  {
+    return false;
+  }
+  Object *ob = data.objects[0];
+  if (!ob || ob != data.vc.obedit || !ob->data || ob->type != OB_MESH ||
+      ob->data->us != 1 || id_cast<Mesh *>(ob->data)->key || !ID_IS_EDITABLE(ob) ||
+      !ID_IS_EDITABLE(ob->data) || ID_IS_OVERRIDE_LIBRARY(ob) || ID_IS_OVERRIDE_LIBRARY(ob->data))
+  {
+    return false;
+  }
+  for (const ModifierData &md : ob->modifiers) {
+    if ((md.mode & eModifierMode_Realtime) && (md.mode & eModifierMode_Editmode)) {
+      return false;
+    }
+  }
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
+  if (!bm || (data.only_select && bm->totfacesel != bm->totface)) {
+    return false;
+  }
+  float inverse[4][4];
+  if (!invert_m4_m4(inverse, ob->object_to_world().ptr())) {
+    return false;
+  }
+  BMIter iter;
+  BMFace *face;
+  BM_ITER_MESH (face, &iter, bm, BM_FACES_OF_MESH) {
+    if (BM_elem_flag_test(face, BM_ELEM_HIDDEN)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/* Save the same plane as knife_find_line_hits before knife_add_cut advances
+ * the previous endpoint. The normal points right along the drawn stroke. */
+static void knife_slice_prepare_output(KnifeTool_OpData &data)
+{
+  KnifeSlice &slice = data.slice;
+  slice.output_ready = false;
+  if (!slice.result || !knife_slice_output_allowed(data)) {
+    return;
+  }
+  slice.world_point = data.prev.cage;
+  if (data.is_ortho) {
+    cross_v3_v3v3(slice.world_normal, data.curr.cage - data.prev.cage, data.vc.rv3d->viewinv[2]);
+  }
+  else {
+    const float3 eye = data.vc.rv3d->viewinv[3];
+    cross_v3_v3v3(slice.world_normal, data.prev.cage - eye, data.curr.cage - eye);
+  }
+  if (slice.flip) {
+    slice.world_normal = -slice.world_normal;
+  }
+  slice.output_ready = normalize_v3(slice.world_normal) > 0.0f &&
+                       is_finite_v3(slice.world_normal) && is_finite_v3(slice.world_point) &&
+                       is_finite_v3(slice.offset);
+}
+
 static void knife_slice_begin(KnifeTool_OpData &data,
                               const float2 &start,
                               const float2 &end,
@@ -6108,6 +6248,7 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
       if (!knife_isolation_current(C, *kcd, true)) {
         return knife_cancel_changed_isolation(C, op);
       }
+      knife_slice_prepare_output(*kcd);
       knife_add_cut(kcd);
     }
   }
@@ -6200,6 +6341,9 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
         }
         else {
           knifetool_finish(op);
+        }
+        if (kcd->slice.active && kcd->slice.result && !kcd->slice.output_done) {
+          BKE_report(op->reports, RPT_WARNING, "Could not separate the marked side. Kept the ordinary cut");
         }
         knifetool_exit(op);
         ED_workspace_status_text(C, nullptr);
@@ -6766,6 +6910,11 @@ bool EDBM_knife_menu_state(bContext *C, KnifeMenuState &state)
     }
     state.running = true;
     state.slicing = data->slice.active;
+    if (state.slicing) {
+      state.slice_result = data->slice.result;
+      state.flip_side = data->slice.flip;
+      state.side_available = knife_slice_output_allowed(*data);
+    }
     state.through = data->cut_through;
     state.step = RNA_enum_get(op->ptr, "axismeld_snap_step");
     state.divisions = RNA_int_get(op->ptr, "axismeld_snap_divisions");
@@ -6780,7 +6929,11 @@ bool EDBM_knife_menu_apply(bContext *C,
 {
   KnifeMenuState current;
   if (!EDBM_knife_menu_state(C, current) || !(current == expected) ||
-      (current.slicing && setting != KnifeMenuSetting::Through) ||
+      (current.slicing && !ELEM(setting, KnifeMenuSetting::Through, KnifeMenuSetting::Result,
+                                 KnifeMenuSetting::Flip)) ||
+      (setting == KnifeMenuSetting::Result &&
+       (!current.slicing || !ELEM(step, 0, 1, 2) || (step && !current.side_available))) ||
+      (setting == KnifeMenuSetting::Flip && (!current.slicing || !current.side_available)) ||
       (setting == KnifeMenuSetting::Step && !ELEM(step, 1, 2, 4, 5, 10, 20)))
   {
     return false;
@@ -6788,10 +6941,31 @@ bool EDBM_knife_menu_apply(bContext *C,
   wmOperatorType *ot = WM_operatortype_find("MESH_OT_knife_tool", false);
   wmOperator *op = WM_operator_find_modal_by_type(CTX_wm_window(C), ot);
   auto *data = op ? static_cast<KnifeTool_OpData *>(op->customdata) : nullptr;
+  if (ELEM(setting, KnifeMenuSetting::Result, KnifeMenuSetting::Flip)) {
+    if (!data || !data->slice.active || data->slice.quick) {
+      return false;
+    }
+    if (setting == KnifeMenuSetting::Result) {
+      data->slice.result = step;
+      if (!step) {
+        data->slice.flip = false;
+      }
+    }
+    else {
+      data->slice.flip = !data->slice.flip;
+    }
+    knife_update_header(C, op, data);
+    ED_area_tag_redraw(CTX_wm_area(C));
+    return true;
+  }
   /* Opening and cancelling the menu must not create workspace settings. */
   PointerRNA props;
   WM_toolsystem_ref_properties_ensure_from_operator(WM_toolsystem_ref_from_context(C), ot, &props);
   switch (setting) {
+    case KnifeMenuSetting::Result:
+    case KnifeMenuSetting::Flip:
+      BLI_assert_unreachable();
+      return false;
     case KnifeMenuSetting::Step:
       RNA_enum_set(&props, "axismeld_snap_step", step);
       if (data) {
@@ -6813,6 +6987,10 @@ bool EDBM_knife_menu_apply(bContext *C,
         data->cut_through = !current.through;
         if (current.slicing) {
           data->slice.visible_only = current.through;
+          if (data->slice.visible_only) {
+            data->slice.result = 0;
+            data->slice.flip = false;
+          }
         }
       }
       break;
@@ -7352,6 +7530,7 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
   }
 
   kcd->slice.visible_only = RNA_boolean_get(op->ptr, "axismeld_slice_visible_only");
+  RNA_float_get_array(op->ptr, "axismeld_extract_offset", kcd->slice.offset);
   if (((quick_slice || shift_slice) && !kcd->reposition.enabled) ||
       (shift_slice && !knife_shift_slice_face(*kcd, *event)))
   {
@@ -7502,6 +7681,18 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
                          true,
                          "Two-Click Slice",
                          "Click empty space on opposite sides of the mesh to place a slice plane");
+  RNA_def_property_flag(prop, PROP_HIDDEN);
+  prop = RNA_def_float_vector_xyz(ot->srna,
+                                  "axismeld_extract_offset",
+                                  3,
+                                  nullptr,
+                                  -1.0e6f,
+                                  1.0e6f,
+                                  "Extract Offset",
+                                  "World offset for Extract Faces on an adjustable slice",
+                                  -10.0f,
+                                  10.0f);
+  RNA_def_property_subtype(prop, PROP_TRANSLATION);
   RNA_def_property_flag(prop, PROP_HIDDEN);
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_slice_visible_only",

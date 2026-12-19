@@ -1349,7 +1349,9 @@ class _defs_edit_mesh:
                 layout.prop(props, "angle_snapping_increment", text="Snap Increment")
                 if (getattr(bpy.context.window_manager.keyconfigs.active, "name", "") == "AxisMeld_Maya_2026" and
                         not bpy.context.preferences.view.use_axismeld_blender_ui):
+                    from axismeld.smooth_display import draw_knife_preview
                     from .space_axismeld_layout import _t
+                    draw_knife_preview(bpy.context, layout, tool)
                     label = _t(bpy.context, "Edge Snap Step", "边吸附步长")
                     keymap = bpy.context.window_manager.keyconfigs.user.keymaps.get("Knife Tool Modal Map")
                     stock = keymap and keymap.is_modal and not keymap.is_user_modified
@@ -1396,6 +1398,16 @@ class _defs_edit_mesh:
                                 text=_t(bpy.context, "Slice Visible Faces Only", "切片仅限可见面"), translate=False)
                     if (stock and bpy.context.area and bpy.context.area.type == "VIEW_3D" and
                             is_maya_panel(bpy.context)):
+                        side = layout.column(align=True)
+                        side.enabled = not props.axismeld_slice_visible_only
+                        side.label(text=_t(bpy.context, "Slice Result · Ctrl Shift RMB", "切片结果 · Ctrl Shift 右键"),
+                                   translate=False)
+                        side.context_string_set(
+                            'axismeld_help', _t(bpy.context,
+                                "Place a slice first. Choose Extract Faces in the marking menu to apply this offset",
+                                "先放下切片，在标记菜单中选提取面，使用此世界坐标偏移"))
+                        side.prop(props, "axismeld_extract_offset",
+                                  text=_t(bpy.context, "Extract Offset", "提取偏移"), translate=False)
                         cut = layout.column(align=True)
                         title = (_t(bpy.context, "Slice Selected Faces Along Plane", "沿平面剖分选中面")
                                  if props.only_selected else

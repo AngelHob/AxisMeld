@@ -62,9 +62,12 @@ struct KnifeMenuState {
   bool through = false;
   bool running = false;
   bool slicing = false;
+  int slice_result = 0;
+  bool flip_side = false;
+  bool side_available = false;
   bool operator==(const KnifeMenuState &) const = default;
 };
-enum class KnifeMenuSetting { Step, First, Through };
+enum class KnifeMenuSetting { Step, First, Through, Result, Flip };
 bool EDBM_knife_menu_state(bContext *C, KnifeMenuState &state);
 bool EDBM_knife_menu_apply(bContext *C,
                            const KnifeMenuState &expected,

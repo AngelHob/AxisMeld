@@ -23,6 +23,7 @@ set(SRC
   editmesh_automerge.cc
   editmesh_axismeld_merge.cc
   editmesh_axismeld_partition.cc
+  editmesh_axismeld_slice.cc
   editmesh_axismeld_connect.cc
   editmesh_axismeld_loop.cc
   editmesh_axismeld_vertex_extrude.cc
@@ -68,6 +69,7 @@ set(SRC
   meshtools.cc
 
   editmesh_axismeld_partition.hh
+  editmesh_axismeld_slice.hh
   mesh_axismeld_join.hh
   mesh_axismeld_span.hh
   mesh_intern.hh

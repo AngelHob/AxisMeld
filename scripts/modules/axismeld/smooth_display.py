@@ -7,7 +7,7 @@ from secrets import token_hex
 import bmesh
 import bpy
 from bpy.app.handlers import persistent
-from bpy.props import EnumProperty
+from bpy.props import EnumProperty, StringProperty
 from bpy.types import Operator
 
 from .modeling_mesh import SMOOTH_DISPLAY
@@ -120,6 +120,53 @@ def _switch(obj, mod, mode):
         raise
 
 
+def _knife_source(context):
+    from bl_ui.space_axismeld_layout import is_maya_panel
+    from . import menubar_runtime
+
+    if (context.mode != 'EDIT_MESH' or getattr(context.area, 'type', '') != 'VIEW_3D' or
+            not is_maya_panel(context) or
+            getattr(context.window_manager.keyconfigs.active, 'name', '') != 'AxisMeld_Maya_2026'):
+        return None
+    tool = context.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
+    if not tool or tool.idname != 'builtin.knife':
+        return None
+    token = menubar_runtime.source_token(context)
+    source = menubar_runtime._from_token(context, token, True)
+    if source and source.area == context.area:
+        return source, token
+    return None
+
+
+def _knife_stamp(context, token, target):
+    if not target:
+        return ''
+    obj, mod = target
+    preview = (_signature(obj, mod), mod.show_viewport, mod.show_on_cage) if mod else None
+    return repr((token, context.workspace.session_uid, obj.session_uid, obj.data.session_uid, preview))
+
+
+def draw_knife_preview(context, layout, tool):
+    from bl_ui.space_axismeld_layout import _t
+    from . import menubar_runtime
+
+    request = _knife_source(context)
+    if not request or tool.idname != 'builtin.knife':
+        return
+    source, token = request
+    with menubar_runtime._override(source):
+        target = _target(bpy.context)
+        stamp = _knife_stamp(bpy.context, token, target)
+        enabled = _allowed(bpy.context, 'BOTH', target)
+    row = layout.row()
+    row.operator_context = 'EXEC_DEFAULT'
+    row.enabled = enabled
+    button = row.operator('axismeld.smooth_display', icon='MOD_SUBSURF', translate=False,
+                          text=_t(context, 'Show Cage and Smooth Mesh', '显示笼与平滑结果'))
+    button.mode = 'BOTH'
+    button.knife_source = stamp or '-'
+
+
 class AXISMELD_OT_smooth_display(Operator):
     bl_idname = 'axismeld.smooth_display'
     bl_label = 'Smooth Mesh Preview'
@@ -127,6 +174,19 @@ class AXISMELD_OT_smooth_display(Operator):
 
     mode: EnumProperty(items=(('BASE', 'Original', ''), ('BOTH', 'Cage and Smooth', ''),
                               ('SMOOTH', 'Smooth', '')), options={'SKIP_SAVE'})
+    knife_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        if not properties.knife_source:
+            return cls.bl_label
+        from bl_ui.space_axismeld_layout import _t
+        return _t(context,
+                  'Show the edit cage and smooth mesh once. Requires overlays. Adds a managed '
+                  'viewport subdivision modifier on first use, saved with the object across views. '
+                  'The default 1 key hides the preview and keeps the modifier.',
+                  '显示编辑笼与平滑结果，需开启叠加层。首次使用会添加受管的视窗细分修改器，'
+                  '各视图共享并随物体保存。默认按 1 隐藏预览，保留修改器。')
 
     @classmethod
     def register(cls):
@@ -140,7 +200,21 @@ class AXISMELD_OT_smooth_display(Operator):
             bpy.app.handlers.load_pre.remove(_clear)
 
     def execute(self, context):
-        target = _target(context)
+        if not self.knife_source:
+            return self._apply_preview(context, _target(context))
+        from . import menubar_runtime
+        request = _knife_source(context)
+        if (self.mode != 'BOTH' or not request or
+                any(op.bl_idname == 'MESH_OT_knife_tool' for op in context.window.modal_operators)):
+            return {'CANCELLED'}
+        source, token = request
+        with menubar_runtime._override(source):
+            target = _target(bpy.context)
+            if self.knife_source != _knife_stamp(bpy.context, token, target):
+                return {'CANCELLED'}
+            return self._apply_preview(bpy.context, target)
+
+    def _apply_preview(self, context, target):
         if not _allowed(context, self.mode, target):
             return {'CANCELLED'}
         obj, mod = target
