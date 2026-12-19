@@ -14,7 +14,7 @@ from axismeld.workflows import rendering as _rendering
 from axismeld.workflows.workspaces import WORKSPACE_MENU, WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
-from axismeld import viewport_hud, object_partitions
+from axismeld import viewport_hud, object_partitions, vertex_bake_sets
 from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor, menubar_actions, window_channel_control,
                        object_graph, window_layers, window_light_linking, window_lights, window_node_choice,
                        window_playblast, window_render_properties)
@@ -931,6 +931,8 @@ class AXISMELD_OT_quick_set(_QuickSetBase, Operator):
     @classmethod
     def register(cls):
         setattr(bpy.types.Scene, object_partitions.FIELD, StringProperty(options={'HIDDEN'}))
+        setattr(bpy.types.Scene, vertex_bake_sets.SETS, StringProperty(options={'HIDDEN'}))
+        setattr(bpy.types.Object, vertex_bake_sets.TAGS, StringProperty(options={'HIDDEN'}))
         setattr(bpy.types.Scene, quick_sets.SETS, StringProperty(options={'HIDDEN'}))
         setattr(bpy.types.Object, quick_sets.TAGS, StringProperty(options={'HIDDEN'}))
         setattr(bpy.types.Scene, set_origins.OBJECT_LINKS, StringProperty(options={'HIDDEN'}))
@@ -949,6 +951,8 @@ class AXISMELD_OT_quick_set(_QuickSetBase, Operator):
         delattr(bpy.types.Scene, set_origins.OBJECT_LINKS)
         delattr(bpy.types.Object, quick_sets.TAGS)
         delattr(bpy.types.Scene, quick_sets.SETS)
+        delattr(bpy.types.Object, vertex_bake_sets.TAGS)
+        delattr(bpy.types.Scene, vertex_bake_sets.SETS)
         delattr(bpy.types.Scene, object_partitions.FIELD)
 
     @classmethod

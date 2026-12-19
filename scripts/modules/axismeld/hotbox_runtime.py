@@ -27,6 +27,7 @@ from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJ
                                      PROJECTION_COMMANDS, projection_targets)
 from .modeling_common import CAMERA_CLEAR
 from .modeling_registry import SPECS as MODELING_SPECS
+from .modeling_mesh import VERTEX_BAKE
 from .hotbox_catalog import default_catalog, command_policy, CONTROL_UNAVAILABLE_INDICATORS
 from . import mask_menu
 from .maya_menu_catalog import MAYA_ROW_IDS, MAYA_ROW_INDICATORS, MAYA_ADAPTATION_REASONS
@@ -1341,6 +1342,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                                                                   *(root + '.' for root in (*MODEL_ROOTS, *MODEL_COMPANION_ROOTS))))
                           else '') if enabled else _CAPABILITY_REASONS.get(str(reason), str(reason))
         if node['command'] in MODELING_SPECS:
+            if enabled and node['command'] in VERTEX_BAKE:
+                node['reason'] = MODELING_SPECS[node['command']].difference
             state = (polygon_display.state(context, node['command'], scope) if scope else
                      adapter.modeling_adapter.command_state(context, node['command']))
             if state is not None:

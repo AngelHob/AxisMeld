@@ -15,7 +15,7 @@ from .panel_camera_entries import HINTS as PANEL_CAMERA_HINTS
 from . import color_preview, mask_menu
 from .tool_hotbox import TOOL_ROOTS
 from . import edit_by_type, edit_keys, file_workflows, hotbox_files, hotbox_sets, maya_options, pane_renderer
-from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY
+from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY, VERTEX_BAKE
 from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
 from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
@@ -60,8 +60,6 @@ PREFERRED_BINDINGS = {
     'CleanupPolygon': 'mesh.cleanup_selection',
 }
 UNAVAILABLE_BINDINGS = {
-    'AssignNewSet': 'Maya vertex bake sets have no equivalent Blender color attribute.',
-    'EditAssignedSet': 'Maya vertex bake sets have no equivalent Blender color attribute.',
     'SetKeyframeForVertexColor': 'Blender color animation paths can target different corners after topology edits.',
 }
 CORE_BINDINGS = {
@@ -197,8 +195,15 @@ def _walk(nodes):
         yield from _walk(entry['children'])
 
 
+_BAKE_MENU = 'maya.modeling.mesh_display.assign_existing_set'
+_BAKE_CHOICE = _BAKE_MENU + '.choose'
+
+
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
+    if (root_id == 'modeling.mesh_display' and reference.get('id') == _BAKE_CHOICE and
+            reference.get('kind') == 'item' and not identity and not reference.get('children')):
+        return 'color.bake_set_assign', SPECS['color.bake_set_assign'].difference
     if identity in {'LockCurveLength', 'UnlockCurveLength'}:
         suffix = 'lock_length' if identity == 'LockCurveLength' else 'unlock_length'
         if (root_id != 'modeling.curves' or reference.get('kind') != 'item' or
@@ -287,6 +292,12 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if (reference.get('id') == _BAKE_MENU and reference.get('kind') == 'menu' and
+            not children and not reference.get('maya_command')):
+        # Only the dialog reads the scene. The menu carries a single fixed action.
+        label = SPECS['color.bake_set_assign'].label
+        return (dict(id=_BAKE_CHOICE, kind='item', label=label, path=(*reference['path'], label),
+                     maya_command='', indicator='', children=()),)
     if reference.get('id') == 'modeling.deform' and not any(
             row.get('maya_command') == 'CurveWarp' for row in children):
         # Maya adds this plug-in row dynamically. Use the captured top menu identity.
@@ -329,6 +340,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    *VERTEX_BAKE,
     *CAMERA_VISIBILITY,
     *color_preview.CHOICES,
     'curve.lock_length', 'curve.unlock_length',
@@ -439,6 +451,8 @@ def rebuild_maya_menus(roots, node):
                 not reference.get('children')):
             # The live camera slots are enumerated only after the hotbox has closed.
             kind = 'item'
+        if identifier == _BAKE_MENU:
+            reason = SPECS['color.bake_set_assign'].difference
         if identifier == 'maya.pane.show.isolate_select.bookmarks':
             reason = 'Manage named bookmarks in the viewport Show menu.'
         if not isinstance(reason, str):

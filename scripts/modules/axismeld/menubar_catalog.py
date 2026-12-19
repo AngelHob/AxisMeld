@@ -220,6 +220,10 @@ ROOT_ICONS = {
     'menubar.cache': 'FILE_CACHE', 'menubar.help': 'HELP',
 }
 KEY_ICONS = {
+    'color.prelight': 'LIGHT_DATA',
+    'color.bake_set_new': 'ADD',
+    'color.bake_set_assign': 'GROUP',
+    'color.bake_set_edit': 'PREFERENCES',
     'view.undoable_movement': 'SORTTIME',
     'object.type_to_curves': 'FONT_DATA',
     'object.displacement_to_polygons': 'MOD_DISPLACE',

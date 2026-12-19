@@ -347,6 +347,7 @@ void OBJECT_OT_collection_objects_select(wmOperatorType *ot);
 
 void OBJECT_OT_bake_image(wmOperatorType *ot);
 void OBJECT_OT_bake(wmOperatorType *ot);
+void OBJECT_OT_axismeld_prelight(wmOperatorType *ot);
 
 /* object_bake_simulation.cc */
 

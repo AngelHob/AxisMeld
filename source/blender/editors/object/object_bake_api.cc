@@ -7,6 +7,8 @@
  */
 
 #include <cmath>
+#include <memory>
+#include <utility>
 #include <sys/stat.h>
 
 #include "MEM_guardedalloc.h"
@@ -21,7 +23,10 @@
 #include "RNA_define.hh"
 #include "RNA_enum_types.hh"
 
+#include "BLI_array.hh"
 #include "BLI_listbase.hh"
+#include "BLI_map.hh"
+#include "BLI_string.hh"
 #include "BLI_math_geom_c.hh"
 #include "BLI_path_utils.hh"
 #include "BLI_string_ref.hh"
@@ -79,6 +84,29 @@ namespace blender::ed::object {
 /* prototypes */
 static void bake_set_props(wmOperator *op, Scene *scene);
 
+/* Only used by the internal, interactive Prelight entry point. Never keep GPU or RNA objects
+ * alive after a job. The original bake buffers are moved here instead of copying their pixels. */
+struct PrelightResult {
+  unsigned int mesh_uid = 0;
+  int verts = 0;
+  Array<int> face_offsets;
+  Array<int> corner_verts;
+  int channels = 0;
+  std::unique_ptr<float, MEM_smart_ptr_deleter<float>> pixels;
+
+  bool matches(const Mesh &mesh) const
+  {
+    return mesh.id.session_uid == mesh_uid && mesh.verts_num == verts &&
+           face_offsets.as_span() == mesh.face_offsets() && corner_verts.as_span() == mesh.corner_verts();
+  }
+};
+
+struct PrelightBatch {
+  std::string name;
+  bke::AttrDomain domain = bke::AttrDomain::Corner;
+  Map<unsigned int, PrelightResult> results;
+};
+
 struct BakeAPIRender {
   /* Data to work on. */
   Main *main;
@@ -86,6 +114,7 @@ struct BakeAPIRender {
   ViewLayer *view_layer;
   Object *ob;
   Vector<PointerRNA> selected_objects;
+  std::unique_ptr<PrelightBatch> prelight;
 
   /* Baking settings. */
   eBakeTarget target;
@@ -444,7 +473,8 @@ static bool bake_object_check(const Main &bmain,
                               ViewLayer *view_layer,
                               Object *ob,
                               const eBakeTarget target,
-                              ReportList *reports)
+                              ReportList *reports,
+                              const bool new_colors = false)
 {
   BKE_view_layer_synced_ensure(bmain, scene, view_layer);
   Base *base = BKE_view_layer_base_find(view_layer, ob);
@@ -472,7 +502,7 @@ static bool bake_object_check(const Main &bmain,
   }
 
   if (target == R_BAKE_TARGET_VERTEX_COLORS) {
-    if (!BKE_id_attributes_color_find(&mesh->id, mesh->active_color_attribute)) {
+    if (!new_colors && !BKE_id_attributes_color_find(&mesh->id, mesh->active_color_attribute)) {
       BKE_reportf(reports,
                   RPT_ERROR,
                   "Mesh does not have an active color attribute \"%s\"",
@@ -629,10 +659,13 @@ static bool bake_objects_check(Main *bmain,
                                Span<PointerRNA> selected_objects,
                                ReportList *reports,
                                const bool is_selected_to_active,
-                               const eBakeTarget target)
+                               const eBakeTarget target,
+                               const bool new_colors = false)
 {
-  /* error handling and tag (in case multiple materials share the same image) */
-  BKE_main_id_tag_idcode(bmain, ID_IM, ID_TAG_DOIT, false);
+  /* The new-layer path does not touch images or shared tag state. */
+  if (!new_colors) {
+    BKE_main_id_tag_idcode(bmain, ID_IM, ID_TAG_DOIT, false);
+  }
 
   if (is_selected_to_active) {
     int tot_objects = 0;
@@ -671,7 +704,7 @@ static bool bake_objects_check(Main *bmain,
 
     for (const PointerRNA &ptr : selected_objects) {
       if (!bake_object_check(
-              *bmain, scene, view_layer, static_cast<Object *>(ptr.data), target, reports))
+              *bmain, scene, view_layer, static_cast<Object *>(ptr.data), target, reports, new_colors))
       {
         return false;
       }
@@ -984,7 +1017,8 @@ static bool bake_targets_output_external(const BakeAPIRender *bkr,
 static bool bake_targets_init_vertex_colors(Main *bmain,
                                             BakeTargets *targets,
                                             Object *ob,
-                                            ReportList *reports)
+                                            ReportList *reports,
+                                            const bool new_colors)
 {
   if (ob->type != OB_MESH) {
     BKE_report(reports, RPT_ERROR, "Color attribute baking is only supported for mesh objects");
@@ -992,7 +1026,7 @@ static bool bake_targets_init_vertex_colors(Main *bmain,
   }
 
   Mesh *mesh = id_cast<Mesh *>(ob->data);
-  if (!BKE_id_attributes_color_find(&mesh->id, mesh->active_color_attribute)) {
+  if (!new_colors && !BKE_id_attributes_color_find(&mesh->id, mesh->active_color_attribute)) {
     BKE_report(reports, RPT_ERROR, "No active color attribute to bake to");
     return false;
   }
@@ -1171,10 +1205,13 @@ static void convert_float_color_to_byte_color(const ColorGeometry4f *float_color
   }
 }
 
-static bool bake_targets_output_vertex_colors(BakeTargets *targets, Object *ob)
+static bool bake_targets_output_vertex_colors(BakeTargets *targets,
+                                              Object *ob,
+                                              const StringRef destination = {})
 {
   Mesh *mesh = id_cast<Mesh *>(ob->data);
-  const StringRef attr_name = mesh->active_color_attribute;
+  const StringRef attr_name = destination.is_empty() ? StringRef(mesh->active_color_attribute) :
+                                                       destination;
   const bke::AttrDomain domain = [&]() {
     if (BMesh *bm = BKE_editmesh_bmesh_get_for_write(mesh)) {
       return BM_data_layer_lookup(*bm, attr_name).domain;
@@ -1298,6 +1335,124 @@ static bool bake_targets_output_vertex_colors(BakeTargets *targets, Object *ob)
   return true;
 }
 
+static bool prelight_target_ready(const Object &ob, const StringRef name)
+{
+  if (ob.type != OB_MESH || ob.mode != OB_MODE_OBJECT || !ob.data || !ID_IS_EDITABLE(&ob.id) ||
+      ID_IS_OVERRIDE_LIBRARY(&ob.id) || ID_IS_LINKED(&ob.id))
+  {
+    return false;
+  }
+  const Mesh &mesh = *id_cast<const Mesh *>(ob.data);
+  return mesh.id.us == 1 && ID_IS_EDITABLE(&mesh.id) && !ID_IS_OVERRIDE_LIBRARY(&mesh.id) &&
+         !ID_IS_LINKED(&mesh.id) && mesh.faces_num > 0 && !mesh.attributes().contains(name);
+}
+
+static bool prelight_prepare(BakeAPIRender &bake_job, wmOperator *op)
+{
+  if (bake_job.target != R_BAKE_TARGET_VERTEX_COLORS || bake_job.is_selected_to_active ||
+      bake_job.is_cage || bake_job.is_clear || bake_job.selected_objects.is_empty() ||
+      !STREQ(bake_job.scene->r.engine, "CYCLES") ||
+      !ELEM(bake_job.pass_type, SCE_PASS_DIFFUSE_COLOR, SCE_PASS_COMBINED, SCE_PASS_AO, SCE_PASS_EMIT))
+  {
+    return false;
+  }
+
+  auto batch = std::make_unique<PrelightBatch>();
+  batch->name = RNA_string_get(op->ptr, "axismeld_output");
+  if (batch->name.empty() || batch->name.front() == '.' ||
+      batch->name.size() >= MAX_CUSTOMDATA_LAYER_NAME_NO_PREFIX)
+  {
+    return false;
+  }
+  batch->domain = RNA_boolean_get(op->ptr, "axismeld_point_domain") ? bke::AttrDomain::Point :
+                                                                     bke::AttrDomain::Corner;
+  for (const PointerRNA &ptr : bake_job.selected_objects) {
+    const Object *ob = static_cast<const Object *>(ptr.data);
+    if (!ob || !prelight_target_ready(*ob, batch->name) ||
+        batch->results.contains(ob->id.session_uid))
+    {
+      return false;
+    }
+    const Mesh &mesh = *id_cast<const Mesh *>(ob->data);
+    PrelightResult &result = batch->results.lookup_or_add_default(ob->id.session_uid);
+    result.mesh_uid = mesh.id.session_uid;
+    result.verts = mesh.verts_num;
+    result.face_offsets = Array<int>(mesh.face_offsets());
+    result.corner_verts = Array<int>(mesh.corner_verts());
+  }
+  bake_job.prelight = std::move(batch);
+  return true;
+}
+
+static bool prelight_collect(PrelightBatch &batch, const Object &ob, BakeTargets &targets)
+{
+  PrelightResult *result = batch.results.lookup_ptr(ob.id.session_uid);
+  if (!result || result->pixels || !targets.result || targets.channels_num <= 0 ||
+      !prelight_target_ready(ob, batch.name) ||
+      !result->matches(*id_cast<const Mesh *>(ob.data)) ||
+      targets.pixels_num < result->corner_verts.size())
+  {
+    return false;
+  }
+  result->channels = targets.channels_num;
+  result->pixels.reset(std::exchange(targets.result, nullptr));
+  return true;
+}
+
+/* Run only from the main-thread completion callback. Validate the full batch before adding
+ * attributes. A cancelled or partially failed job never replaces the active color of a mesh. */
+static bool prelight_publish(BakeAPIRender &job)
+{
+  PrelightBatch &batch = *job.prelight;
+  if (!BKE_view_layer_synced_ensure(*job.main, job.scene, job.view_layer)) {
+    return false;
+  }
+  Vector<Object *> objects;
+  for (Object &ob : job.main->objects) {
+    const PrelightResult *result = batch.results.lookup_ptr(ob.id.session_uid);
+    if (!result) {
+      continue;
+    }
+    if (!result->pixels || !prelight_target_ready(ob, batch.name) ||
+        !result->matches(*id_cast<const Mesh *>(ob.data)) ||
+        !BKE_view_layer_base_find(job.view_layer, &ob))
+    {
+      return false;
+    }
+    objects.append(&ob);
+  }
+  if (objects.size() != batch.results.size()) {
+    return false;
+  }
+
+  Vector<Mesh *> created;
+  for (Object *ob : objects) {
+    Mesh *mesh = id_cast<Mesh *>(ob->data);
+    if (!mesh->attributes_for_write().add(
+            batch.name, batch.domain, bke::AttrType::ColorFloat, bke::AttributeInitConstruct()))
+    {
+      for (Mesh *added : created) {
+        added->attributes_for_write().remove(batch.name);
+      }
+      return false;
+    }
+    created.append(mesh);
+  }
+
+  for (Object *ob : objects) {
+    const PrelightResult &result = batch.results.lookup(ob->id.session_uid);
+    BakeTargets targets = {};
+    targets.channels_num = result.channels;
+    targets.result = result.pixels.get();
+    bake_targets_output_vertex_colors(&targets, ob, batch.name);
+  }
+  for (Mesh *mesh : created) {
+    BKE_id_attributes_active_color_set(&mesh->id, StringRef(batch.name));
+    WM_main_add_notifier(NC_GEOM | ND_DATA, &mesh->id);
+  }
+  return true;
+}
+
 /* Bake Targets */
 
 static bool bake_targets_init(const BakeAPIRender *bkr,
@@ -1319,7 +1474,7 @@ static bool bake_targets_init(const BakeAPIRender *bkr,
     }
   }
   else if (bkr->target == R_BAKE_TARGET_VERTEX_COLORS) {
-    if (!bake_targets_init_vertex_colors(bkr->main, targets, ob, reports)) {
+    if (!bake_targets_init_vertex_colors(bkr->main, targets, ob, reports, bool(bkr->prelight))) {
       return false;
     }
   }
@@ -1369,6 +1524,9 @@ static bool bake_targets_output(const BakeAPIRender *bkr,
     }
   }
   else if (bkr->target == R_BAKE_TARGET_VERTEX_COLORS) {
+    if (bkr->prelight) {
+      return prelight_collect(*bkr->prelight, *ob, *targets);
+    }
     return bake_targets_output_vertex_colors(targets, ob);
   }
 
@@ -2009,7 +2167,8 @@ static void bake_startjob(void *bkv, wmJobWorkerStatus *worker_status)
                           bkr->selected_objects,
                           bkr->reports,
                           bkr->is_selected_to_active,
-                          bkr->target))
+                          bkr->target,
+                          bool(bkr->prelight)))
   {
     return;
   }
@@ -2041,6 +2200,11 @@ static void bake_startjob(void *bkv, wmJobWorkerStatus *worker_status)
 static void bake_job_complete(void *bkv)
 {
   BakeAPIRender *bkr = static_cast<BakeAPIRender *>(bkv);
+  if (bkr->prelight && (G.is_break || !prelight_publish(*bkr))) {
+    BKE_report(bkr->reports, RPT_WARNING, "Prelight did not finish. No new color attributes were kept");
+    BKE_callback_exec_id(bkr->main, &bkr->ob->id, BKE_CB_EVT_OBJECT_BAKE_CANCEL);
+    return;
+  }
   BKE_callback_exec_id(bkr->main, &bkr->ob->id, BKE_CB_EVT_OBJECT_BAKE_COMPLETE);
 }
 static void bake_job_canceled(void *bkv)
@@ -2184,6 +2348,11 @@ static wmOperatorStatus bake_invoke(bContext *C, wmOperator *op, const wmEvent *
 
   /* init bake render */
   bake_init_api_data(op, C, bkr);
+  if (RNA_struct_find_property(op->ptr, "axismeld_output") && !prelight_prepare(*bkr, op)) {
+    BKE_report(op->reports, RPT_ERROR, "Prelight requires local single-user meshes and a new color name");
+    MEM_delete(bkr);
+    return OPERATOR_CANCELLED;
+  }
   BKE_callback_exec_id(CTX_data_main(C), &bkr->ob->id, BKE_CB_EVT_OBJECT_BAKE_PRE);
   re = bkr->render;
 
@@ -2382,6 +2551,27 @@ void OBJECT_OT_bake(wmOperatorType *ot)
                  MAX_CUSTOMDATA_LAYER_NAME_NO_PREFIX,
                  "UV Layer",
                  "UV layer to override active");
+}
+
+void OBJECT_OT_axismeld_prelight(wmOperatorType *ot)
+{
+  /* Reuse Blender's bake settings, modal handler, renderer and progress reporting. This
+   * separate entry is deliberately invoke-only, so a scripted exec cannot touch an old layer. */
+  OBJECT_OT_bake(ot);
+  ot->name = "Bake Lighting to New Color Attributes";
+  ot->idname = "OBJECT_OT_axismeld_prelight";
+  ot->description = "Bake the selected meshes to new color attributes on successful completion";
+  ot->exec = nullptr;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+
+  RNA_def_string(ot->srna,
+                 "axismeld_output",
+                 nullptr,
+                 MAX_CUSTOMDATA_LAYER_NAME_NO_PREFIX,
+                 "New Color Attribute",
+                 "A new, unused color attribute name for every selected mesh");
+  RNA_def_boolean(
+      ot->srna, "axismeld_point_domain", false, "Vertex", "Average face corners per vertex");
 }
 
 }  // namespace blender::ed::object

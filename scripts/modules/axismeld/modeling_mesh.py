@@ -897,6 +897,30 @@ _add('color.select_shared_instances', 'Select Mesh Instances Sharing the Active 
      source='source/blender/editors/object/object_select.cc; Maya polyColorSelectSharedInstances.mel',
      difference='Select visible selectable objects sharing the entire mesh and its active color attribute. '
                 'Separate per-instance color sets are unavailable.')
+VERTEX_PRELIGHT = frozenset({'color.prelight', 'color.prelight_options'})
+VERTEX_BAKE = VERTEX_PRELIGHT | {'color.bake_set_new', 'color.bake_set_assign', 'color.bake_set_edit'}
+for _options in (False, True):
+    _add('color.prelight_options' if _options else 'color.prelight',
+         'Vertex Prelight Options (Cycles)...' if _options else 'Vertex Prelight (Cycles)...',
+         'Mesh Display', 'axismeld.vertex_prelight', requires='mesh', section=('Vertex Bake Sets',),
+         invoke=True, replayable=False, kwargs={'options': _options},
+         maya=('PreflightPolygonOptions' if _options else 'PreflightPolygon',),
+         source='scripts/modules/axismeld/vertex_prelight.py',
+         difference=('Choose options and confirm a Cycles bake to a new float color attribute. Existing colors stay.'
+                     if _options else
+                     'Confirm a Cycles bake to a new float color attribute without changing the render engine.'))
+
+for _key, _action, _rtc, _label, _hint in (
+        ('color.bake_set_new', 'CREATE', 'AssignNewSet', 'Create and Assign Vertex Bake Set...',
+         'Create a scene bake preset and assign it to the selected mesh objects without baking.'),
+        ('color.bake_set_assign', 'ASSIGN', '', 'Choose Existing Bake Set...',
+         'Assign an existing scene bake preset to selected mesh objects without baking.'),
+        ('color.bake_set_edit', 'EDIT', 'EditAssignedSet', 'Edit Assigned Vertex Bake Set...',
+         'Edit the assigned scene bake preset without baking or replacing vertex colors.')):
+    _add(_key, _label, 'Mesh Display', 'axismeld.vertex_bake_set', requires='mesh',
+         section=('Vertex Bake Sets',), invoke=True, replayable=False, kwargs={'action': _action},
+         maya=(_rtc,) if _rtc else (), source='scripts/modules/axismeld/vertex_bake_ui.py', difference=_hint)
+
 _add('color.display_active', 'Display Active Vertex Colors', 'Mesh Display', 'axismeld.m3_color_display',
      modes=('OBJECT', 'EDIT_MESH'), requires='mesh', section=('Vertex Colors',), undo=False,
      replayable=False, maya=('ToggleDisplayColorsAttr',),

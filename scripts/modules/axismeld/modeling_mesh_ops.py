@@ -20,6 +20,7 @@ from . import boolean_copy_options, boolean_options, combine_options, connect_op
 from . import color_set_options, face_output_options, mesh_display_tools, mesh_transfer_options, modifier_options
 from . import mesh_parameters, normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
 from . import color_link, color_preview, face_material_clipboard
+from . import vertex_bake_ui, vertex_prelight
 from . import primitive_workflow
 from .modeling_mesh import MESH_TOOL_IDS
 from .pick_walk import AXISMELD_OT_pick_walk_loop
@@ -1125,6 +1126,7 @@ def _target_weld(context):
 
 
 COMMAND_POLLS = {
+    **vertex_bake_ui.COMMAND_POLLS, **vertex_prelight.COMMAND_POLLS,
     **target_vertices.COMMAND_POLLS,
     'mesh.merge_border_edges.options': mesh_parameters.border_poll,
     'mesh.create_polygon.options': create_polygon_options.AXISMELD_OT_create_polygon_options.poll,
@@ -1218,6 +1220,7 @@ classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.clas
            AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,
            AXISMELD_OT_m3_remesh_faces,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
+           *vertex_bake_ui.classes, *vertex_prelight.classes,
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_restore_vertex_lighting,
            AXISMELD_OT_m3_separate_shells,
            *_component_classes, *mesh_parameters.classes, *normal_options.classes, *vertex_normal.classes, *explicit_normals.classes,

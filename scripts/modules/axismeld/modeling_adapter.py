@@ -5,6 +5,7 @@ import bpy
 from .maya_options import DIALOGS
 from .polygon_display_keys import POLYGON_COMMANDS
 from .modeling_registry import SPECS
+from .modeling_mesh import VERTEX_BAKE, VERTEX_PRELIGHT
 from .modeling_common import CAMERA_CLEAR, CAMERA_VISIBILITY, WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
 from . import sculpt_targets
@@ -148,6 +149,10 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'color.bake_set_new': 'Select editable local mesh objects in Object Mode',
+    'color.bake_set_edit': 'Select a local mesh with an assigned vertex bake set',
+    'color.bake_set_assign': 'Select local mesh objects and create a vertex bake set first',
+    **{key: 'Select a single-user local mesh in Object Mode for vertex baking' for key in VERTEX_PRELIGHT},
     **{key: 'Use a Maya viewport in Object Mode with Solid or Wireframe shading' for key in CAMERA_VISIBILITY},
     **{key: color_preview.MATERIAL_REQUIRED if color_preview.needs_material(key) else color_preview.COLOR_REQUIRED
        for key in color_preview.CHOICES},
@@ -349,6 +354,12 @@ def available(context, command, *, cache=None, panel_preview=False):
         return False, _SELECTION_HINTS.get(command, 'Unavailable in the current object or component mode')
     if command not in WINDOW_UI_COMMANDS and (not context.scene or not context.scene.is_editable):
         return False, 'Requires an editable scene'
+    if command in VERTEX_PRELIGHT:
+        if context.scene.render.engine != 'CYCLES':
+            return False, 'Vertex prelight requires Cycles. The render engine will not switch automatically.'
+        if (context.window_manager.is_interface_locked or context.screen.is_animation_playing or
+                bpy.app.is_job_running('RENDER') or bpy.app.is_job_running('OBJECT_BAKE')):
+            return False, 'Stop playback and wait for the current render or bake to finish'
     if command.startswith('surface.create_'):
         from . import nurbs_primitives
         shape = nurbs_primitives.placement(context, command)
@@ -437,6 +448,8 @@ def command_state(context, command):
 
 def run(context, command, *, invoke=True):
     command = _mode_command(context, command)
+    if not invoke and command in VERTEX_BAKE:
+        return {'CANCELLED'}
     if command == 'color.attribute_editor':
         from . import context_colors
         return context_colors.run(context, context_colors.EDITOR) if invoke else {'CANCELLED'}
