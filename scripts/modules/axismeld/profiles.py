@@ -19,7 +19,7 @@ KEY_TYPES = frozenset((*'ABCDEFGHIJKLMNOPQRSTUVWXYZ', *(f'F{i}' for i in range(1
                        'ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE',
                        'SPACE', 'TAB', 'RET', 'BACK_SPACE', 'DEL', 'INSERT', 'HOME', 'END',
                        'PAGE_UP', 'PAGE_DOWN', 'LEFT_ARROW', 'RIGHT_ARROW', 'UP_ARROW', 'DOWN_ARROW',
-                       'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE', 'COMMA', 'PERIOD', 'SLASH',
+                       'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE', 'COMMA', 'PERIOD', 'SLASH', 'BACK_SLASH',
                        'SEMI_COLON', 'QUOTE', 'LEFT_BRACKET', 'RIGHT_BRACKET', 'MINUS', 'EQUAL'))
 
 
@@ -51,6 +51,7 @@ def event_signature(event):
 # Existing profiles may already own newly introduced panel keys. Only the
 # implicit defaults yield. Two explicitly assigned shortcuts must still fail.
 _PANEL_DEFAULTS = frozenset({*interaction_keys.KEYS, *VIEW_STEP_KEYS, *SMOOTH_KEYS, 'display.viewport_curve', 'display.viewport_mesh',
+                            'display.viewport_image_planes',
                             'display.wire_overlay', 'view.persportho', 'selection.soft', 'transform.edit_pivot',
                             interaction_keys.TOGGLE_PIVOT})
 

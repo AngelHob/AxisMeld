@@ -8,6 +8,7 @@ from bpy.props import StringProperty
 from .commands import PRESET_NAME
 from .keymap import (BONE_INVERT, CONTROL_CLEAR, CONTROL_DESELECT, CONTROL_MAPS, CONTROL_SELECT, CONTROL_SELECTION,
                      MASK_MAPS, MASK_RETURN, MASK_TOGGLE, _map_modes, command_operator)
+from .keymap import MESH_ENTRY_KEYS, OBJECT_MESH_ENTRY
 from .profiles import KEY_TYPES, MODIFIERS
 
 
@@ -172,5 +173,64 @@ class AXISMELD_OT_bone_invert(_ConditionalKey, bpy.types.Operator):
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
 
+def _mesh_entry_free(configs, command, event):
+    """A native edit or disable of the original must not leave a stale object shortcut."""
+    owners = set()
+    for km in getattr(configs.addon, 'keymaps', ()):
+        if 'Object Mode' in _map_modes(km) and any(k.active and _overlap(k, event) for k in km.keymap_items):
+            return False
+    for km in configs.user.keymaps:
+        scope = _map_modes(km)
+        if 'Object Mode' not in scope and not (km.name == 'Mesh' and 'Mesh' in scope):
+            continue
+        for item in km.keymap_items:
+            if not item.active or not _overlap(item, event):
+                continue
+            if (km.name not in {'Mesh', 'Object Mode'} or km.name in owners or
+                    item.idname != command_operator(command, km.name) or
+                    getattr(item.properties, 'command', '') != command or
+                    item.value != 'PRESS' or item.any or item.key_modifier != 'NONE' or
+                    any(getattr(item, mod) == -1 for mod in (*MODIFIERS, 'hyper'))):
+                return False
+            owners.add(km.name)
+    return owners == {'Object Mode', 'Mesh'}
+
+
+class AXISMELD_OT_object_mesh_entry(bpy.types.Operator):
+    bl_idname = OBJECT_MESH_ENTRY
+    bl_label = 'Start Mesh Tool from Object Mode'
+    bl_options = {'INTERNAL'}
+
+    command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def invoke(self, context, event):
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        from . import adapter, modeling_tool_entries
+
+        configs = context.window_manager.keyconfigs
+        if (self.command not in MESH_ENTRY_KEYS or context.mode != 'OBJECT' or
+                not context.area or context.area.type != 'VIEW_3D' or not context.region or
+                context.region.type != 'WINDOW' or not context.region_data or
+                context.area.spaces.active != context.space_data or not is_maya_panel(context) or
+                not configs.user or configs.active.name != PRESET_NAME or context.window.modal_operators or
+                event.value != 'PRESS' or event.is_repeat or event.hyper or
+                event.type not in KEY_TYPES or event.type.endswith('MOUSE') or
+                not _mesh_entry_free(configs, self.command, event)):
+            return {'PASS_THROUGH'}
+        command = modeling_tool_entries.ENTRIES[self.command].object_command
+        if not context.selected_objects:
+            if self.command != 'tool.mesh_poly_build':
+                return {'PASS_THROUGH'}
+            command = 'tool.empty_poly_build'
+        try:
+            return adapter.run(context, command)
+        except ValueError:
+            # The adapter refuses hidden selections, mixed types and unsafe empty creation.
+            return {'PASS_THROUGH'}
+        except RuntimeError as error:
+            self.report({'WARNING'}, str(error))
+            return {'CANCELLED'}
+
+
 classes = (AXISMELD_OT_mask_return, AXISMELD_OT_control_clear, AXISMELD_OT_control_select,
-           AXISMELD_OT_bone_invert)
+           AXISMELD_OT_bone_invert, AXISMELD_OT_object_mesh_entry)

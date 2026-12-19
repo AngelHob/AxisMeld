@@ -51,7 +51,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
           ('transform.scale.options', 'Scale Tool Options'),
       )),
     *(Command(key, 'Cycle Bone Display' if key == interaction_keys.CYCLE_RIG else path[-1],
-              'A' if key == interaction_keys.CYCLE_RIG else interaction_keys.PANEL_CHORDS.get(key, VIEW_MODE_KEYS.get(key)),
+              'A' if key == interaction_keys.CYCLE_RIG else 'BACK_SLASH' if key == interaction_keys.CAMERA_FRAME
+              else interaction_keys.PANEL_CHORDS.get(key, VIEW_MODE_KEYS.get(key)),
               ctrl=key in interaction_keys.PANEL_CHORDS, shift=key in interaction_keys.PANEL_CHORDS,
               alt=key in {PERSP_ORTHO, interaction_keys.CYCLE_RIG}, difference=reason)
       for key, (_, path, reason) in PANEL_ACTIONS.items()),
@@ -68,6 +69,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
             difference='Step from selected keys at one time in the open Graph Editor or Dope Sheet.'),
     Command(interaction_keys.step_selected_key.NEXT, 'Select Next Key', 'PERIOD', ctrl=True, alt=True,
             difference='Step from selected keys at one time in the open Graph Editor or Dope Sheet.'),
+    Command(interaction_keys.ASSIGN_MATERIAL, 'Assign New Material', 'T', shift=True,
+            difference='Choose a new material for selected meshes or selected faces.'),
     Command(interaction_keys.SEARCH, 'Menu Search...', 'F', ctrl=True,
             difference='Search menu commands in the current 3D viewport.'),
     Command('file.create_reference', 'Create Reference (Link)...', 'R', ctrl=True,

@@ -3,6 +3,7 @@
 """Interactive and numeric framing for one existing viewport. No camera or scene writes."""
 
 from math import cos, isfinite, sin, sqrt
+from time import monotonic
 
 import bpy
 from bpy.types import Operator
@@ -150,7 +151,25 @@ class AXISMELD_OT_camera_frame_drag(Operator):
     bl_label = '2D Pan/Zoom Tool'
     bl_options = {'INTERNAL', 'BLOCKING'}
 
+    held: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+
     def invoke(self, context, event):
+        self._key = None
+        if self.held:
+            from bl_ui.space_axismeld_layout import is_maya_panel
+            from .interaction_keys import CAMERA_FRAME
+            from .keymap import interaction_key_free
+            if (event.value != 'PRESS' or event.is_repeat or event.hyper or
+                    not is_maya_panel(context) or context.mode != 'OBJECT' or
+                    getattr(context.area, 'type', '') != 'VIEW_3D' or
+                    getattr(context.region, 'type', '') != 'WINDOW' or not context.region_data or
+                    context.window.modal_operators or context.screen.is_animation_playing or
+                    context.window_manager.is_interface_locked or
+                    not interaction_key_free(context, CAMERA_FRAME, event) or not _snapshot(context, True)):
+                return {'PASS_THROUGH'}
+            self._key = event.type
+            self._started = monotonic()
+            self._used = False
         self._source = menubar_runtime.source_token(context)
         self._before = _snapshot(context, True)
         if not self._source or not self._before:
@@ -162,9 +181,13 @@ class AXISMELD_OT_camera_frame_drag(Operator):
         self._button = None
         if not context.window_manager.modal_handler_add(self):
             return {'CANCELLED'}
-        context.workspace.status_text_set(_text(
-            context, 'Left/Middle drag: Pan   Ctrl+Left drag: Zoom horizontally   Release: Apply   Esc/RMB: Cancel',
-            '左键或中键拖动平移    Ctrl+左键水平拖动缩放    松开确认    Esc 或右键取消'))
+        if self.held:
+            hint = _text(context, 'Tap to toggle framing   Drag to pan   Ctrl+Left drag to zoom   Esc to cancel',
+                         '轻触切换画框    拖动平移    Ctrl+左键拖动缩放    松开快捷键确认    Esc 取消')
+        else:
+            hint = _text(context, 'Left/Middle drag: Pan   Ctrl+Left drag: Zoom horizontally   Release: Apply   Esc/RMB: Cancel',
+                         '左键或中键拖动平移    Ctrl+左键水平拖动缩放    松开确认    Esc 或右键取消')
+        context.workspace.status_text_set(hint)
         return {'RUNNING_MODAL'}
 
     def _finish(self, context, apply=False):
@@ -196,6 +219,16 @@ class AXISMELD_OT_camera_frame_drag(Operator):
                 with menubar_runtime._override(source):
                     if (_snapshot(bpy.context, True) == (self._before[0], self._last) and
                             _drag_frame(bpy.context) == self._frame):
+                        if self.held and event.type == self._key and event.value == 'RELEASE':
+                            if self._button:
+                                self._drag(source, event, final=True)
+                            if self._last != self._before[1]:
+                                view_bookmarks.forget_camera_frame(bpy.context.space_data)
+                                return self._finish(context, apply=True)
+                            if not self._used and monotonic() - self._started < 0.3:
+                                result = ignore_camera_frame(bpy.context, execute=True)
+                                return self._finish(context, apply='FINISHED' in result)
+                            return self._finish(context)
                         result = self._drag(source, event)
                         if result is None:
                             return {'RUNNING_MODAL'}
@@ -205,7 +238,7 @@ class AXISMELD_OT_camera_frame_drag(Operator):
             pass
         return self._finish(context)
 
-    def _drag(self, source, event):
+    def _drag(self, source, event, *, final=False):
         if not self._button:
             if event.type not in {'LEFTMOUSE', 'MIDDLEMOUSE'} or event.value != 'PRESS':
                 return None
@@ -214,14 +247,16 @@ class AXISMELD_OT_camera_frame_drag(Operator):
                     or event.alt or event.oskey):
                 return False
             self._button = event.type
+            self._used = True
+            self._origin = self._last
             self._zooming = event.ctrl and self._button == 'LEFTMOUSE'
             self._start = event.mouse_x, event.mouse_y
             return None
 
         release = event.type == self._button and event.value == 'RELEASE'
-        if not release and event.type != 'MOUSEMOVE':
+        if not (release or final or event.type == 'MOUSEMOVE'):
             return None
-        values = _drag_values(self._before[1], self._frame, event.mouse_x - self._start[0],
+        values = _drag_values(self._origin, self._frame, event.mouse_x - self._start[0],
                               event.mouse_y - self._start[1], self._zooming)
         rv = bpy.context.region_data
         if self._zooming:
@@ -231,6 +266,10 @@ class AXISMELD_OT_camera_frame_drag(Operator):
         # Read back RNA float precision for external-change detection.
         self._last = _values(bpy.context.space_data, True)
         source.area.tag_redraw()
+        if self.held:
+            if release:
+                self._button = None
+            return None
         if release and self._last != self._before[1]:
             view_bookmarks.forget_camera_frame(bpy.context.space_data)
             return True

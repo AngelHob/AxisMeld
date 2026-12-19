@@ -141,6 +141,18 @@ for _key, (_part, _label, _rtc) in SUBDIV_COMPONENTS.items():
                     'Use the fitted cage in Edit Mode. Faces are represented by center points.')
 
 
+PREVIEW_STEPS = {
+    'display.preview_level_up': (1, 'Increase Existing Preview Level', 'SmoothingLevelIncrease', 'PAGE_UP'),
+    'display.preview_level_down': (-1, 'Decrease Existing Preview Level', 'SmoothingLevelDecrease', 'PAGE_DOWN'),
+}
+for _key, (_step, _label, _rtc, _shortcut) in PREVIEW_STEPS.items():
+    _add(_key, _label, 'Display', 'axismeld.subdiv_smoothness',
+         modes=('OBJECT', 'EDIT_MESH'), section=('Subdivision Preview',),
+         kwargs={'step': _step}, maya=(_rtc,), key=_shortcut, replayable=False,
+         source='scripts/modules/axismeld/subdiv_smoothness.py',
+         difference='Step one existing session preview between the control hull and level 3 in all views. '
+                    'No new modifier or render change.')
+
 SUBDIV_SMOOTHNESS = {
     'display.subdiv_hull': (0, 'Preview Control Hull', 'SubdivSmoothnessHull'),
     'display.subdiv_rough': (1, 'Rough Preview (Level 1)', 'SubdivSmoothnessRough'),

@@ -10,9 +10,10 @@ from .tool_hotbox import TRANSFORM_OPTIONS
 CREATE_CAMERA = 'view.create_camera_from_view'
 VIEW_HOME = 'view.default_view'
 SEARCH = 'view.search_commands'
+ASSIGN_MATERIAL = 'material.assign_new'
 # Share a viewport binding across Object and Mesh, without taking the held tool keys.
 TOOL_OPTION_KEYS = tuple(TRANSFORM_OPTIONS)
-VIEW_FALLBACKS = frozenset({VIEW_HOME, SEARCH, *TOOL_OPTION_KEYS})
+VIEW_FALLBACKS = frozenset({VIEW_HOME, SEARCH, ASSIGN_MATERIAL, *TOOL_OPTION_KEYS})
 # Unassigned until the user edits the inactive Maya template or binds a profile key.
 ARRANGEMENTS = {
     'panel.previous_arrangement': ('LEFT_BRACKET', 'Previous Arrangement', 'PreviousViewArrangement'),
@@ -22,8 +23,10 @@ ARRANGEMENTS = {
 CAMERA_ACTIONS = ('view.cycle_through_cameras', 'view.select_camera')
 OPTIONAL_OBJECT_KEYS = frozenset((*ARRANGEMENTS, *CAMERA_ACTIONS))
 KEY_STEPS = frozenset({step_selected_key.PREVIOUS, step_selected_key.NEXT})
-OBJECT_CHORDS = KEY_STEPS | {repeat_pointer.KEY}
-STRICT_FALLBACKS = VIEW_FALLBACKS | OPTIONAL_OBJECT_KEYS | OBJECT_CHORDS
+CAMERA_FRAME = 'view.camera_pan_zoom'
+OBJECT_CHORDS = KEY_STEPS | {repeat_pointer.KEY, CAMERA_FRAME}
+PREVIEW_LEVELS = frozenset({'display.preview_level_up', 'display.preview_level_down'})
+STRICT_FALLBACKS = VIEW_FALLBACKS | OPTIONAL_OBJECT_KEYS | OBJECT_CHORDS | PREVIEW_LEVELS
 DEFAULT_MATERIAL = 'view.use_default_material'
 RECENT_TOOL = 'tool.recent'
 ISOLATE_SELECTED = 'display.isolate_selected'
@@ -34,7 +37,8 @@ SIZE_KEYS = frozenset({manipulator_size.LARGER, manipulator_size.SMALLER})
 CYCLE_RIG = cycle_rig.KEY
 BONE_COMMANDS = frozenset({CYCLE_RIG, select_bones_entries.BONES, select_bones_entries.NAMES})
 PIXEL_MOVE = frozenset(spec.id for spec in pixel_move_entries.SPECS)
-MODELING = PIXEL_MOVE | frozenset({'selection.vertex_face_pick', 'display.toggle_visibility', 'transform.show_manipulator',
+MODELING = PIXEL_MOVE | PREVIEW_LEVELS | frozenset({
+                      'selection.vertex_face_pick', 'display.toggle_visibility', 'transform.show_manipulator',
                       select_bones_entries.BONES, select_bones_entries.NAMES})
 PANEL_CHORDS = {CREATE_CAMERA: 'C', DEFAULT_MATERIAL: 'FIVE'}
 WALK = {'selection.walk_' + direction.lower(): direction for direction in ('UP', 'DOWN', 'LEFT', 'RIGHT')}
@@ -45,9 +49,10 @@ VIEW = (menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS |
         {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | VIEW_FALLBACKS | SIZE_KEYS | VIEW_TIME)
 KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED, VIRTUAL_TIME}
 ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS, CAMERA_ACTIONS,
-                         TOOL_OPTION_KEYS, {VIRTUAL_TIME, VIEW_HOME})
+                         TOOL_OPTION_KEYS, {VIRTUAL_TIME, VIEW_HOME, CAMERA_FRAME})
 ALIASES = {
     'SearchEngine': SEARCH,
+    'AssignNewMaterial': ASSIGN_MATERIAL,
     'RepeatLastActionAtMousePosition': repeat_pointer.KEY,
     'SelectPreviousKey': step_selected_key.PREVIOUS,
     'SelectNextKey': step_selected_key.NEXT,
@@ -55,6 +60,8 @@ ALIASES = {
     **{rtc + 'Options': key for key, (_, _, rtc) in TRANSFORM_OPTIONS.items()},
     'CycleThroughCameras': 'view.cycle_through_cameras',
     **{rtc: key for key, (_, _, rtc) in ARRANGEMENTS.items()},
+    'TogglePanZoomPress': CAMERA_FRAME,
+    'TogglePanZoomRelease': CAMERA_FRAME,
     'TimeDraggerToolActivate': VIRTUAL_TIME,
     'TimeDraggerToolDeactivate': VIRTUAL_TIME,
     **{rtc: key for key, rtc, *_ in viewport_time.BINDINGS},
@@ -81,6 +88,9 @@ ALIASES = {
 
 
 def backend(key):
+    if key == ASSIGN_MATERIAL:
+        from . import context_materials
+        return context_materials
     if key == repeat_pointer.KEY:
         return repeat_pointer
     if key in KEY_STEPS:

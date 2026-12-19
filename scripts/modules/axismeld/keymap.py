@@ -24,6 +24,7 @@ CONTEXT_TARGETS = {COMPONENT_HOTBOX: ('Object Mode', 'Mesh', 'Curve', 'Lattice')
 CONTEXT_HOTBOXES = frozenset(CONTEXT_TARGETS)
 HELD_GESTURES = {
     interaction_keys.VIRTUAL_TIME: 'axismeld.virtual_time',
+    interaction_keys.CAMERA_FRAME: 'axismeld.camera_frame_drag',
     SOFT_SELECT: 'view3d.axismeld_soft_selection',
     'transform.edit_pivot': 'view3d.axismeld_pivot',
     interaction_keys.TOGGLE_PIVOT: 'view3d.axismeld_pivot',
@@ -38,6 +39,8 @@ CONTROL_MAPS = {'EDIT_CURVE': 'Curve', 'EDIT_SURFACE': 'Curve', 'EDIT_LATTICE': 
 CONTROL_CLEAR = 'axismeld.control_clear'
 CONTROL_SELECT = 'axismeld.control_select'
 BONE_INVERT = 'axismeld.bone_invert'
+OBJECT_MESH_ENTRY = 'axismeld.object_mesh_entry'
+MESH_ENTRY_KEYS = ('tool.mesh_poly_build', 'tool.mesh_knife')
 CONTROL_SELECTION = {
     'Curve': ('selection.select_all', 'selection.grow', 'selection.shrink'),
     'Lattice': ('selection.select_all',),
@@ -58,12 +61,16 @@ DRAG_SELECTION_OPERATORS = {
 def gesture_command(item):
     """D and Insert use different modes of the same operator, including after remapping."""
     command = _GESTURE_COMMANDS.get(item.idname)
+    if command == interaction_keys.CAMERA_FRAME and not getattr(item.properties, 'held', False):
+        return None
     if command == 'transform.edit_pivot' and getattr(getattr(item, 'properties', None), 'toggle', False):
         return interaction_keys.TOGGLE_PIVOT
     return command
 
 
 def command_operator(command, keymap):
+    if command in MESH_ENTRY_KEYS and keymap == 'Object Mode':
+        return OBJECT_MESH_ENTRY
     if command == MASK_TOGGLE and keymap in MASK_MAPS.values():
         return MASK_RETURN
     if command == 'selection.clear' and keymap in CONTROL_MAPS.values():
@@ -120,6 +127,8 @@ def command_targets(command):
         return ('3D View', 'Pose')
     if command == 'hotbox.open':
         return ('AxisMeld Hotbox',)
+    if command in MESH_ENTRY_KEYS:
+        return ('Mesh', 'Object Mode')
     if command in MODELING_SPECS:
         return keymap_targets(command)
     if command == interaction_keys.mask_menu.COMPONENT:
@@ -198,7 +207,7 @@ def validate_global_bindings(base, bindings):
                     event.get('key_modifier', 'NONE') != 'NONE' or event.get('hyper') == 1):
                 continue
             for command, owned in remaps:
-                if command == interaction_keys.VIRTUAL_TIME:
+                if command in {interaction_keys.VIRTUAL_TIME, interaction_keys.CAMERA_FRAME}:
                     if (name not in (*command_targets(command), 'Object Non-modal', '3D View Generic', '3D View')
                             or operator == HELD_GESTURES[command]):
                         continue
@@ -398,7 +407,8 @@ def generate_keymaps(base, bindings):
             local_owned.extend(event for key, event in bindings.items() if event and key in SELECTION_COMMANDS)
         content['items'] = [item for item in content['items']
                              if item[0] not in {*_GESTURE_COMMANDS, 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
-                                                'axismeld.select_all_bones', 'axismeld.bone_command', 'axismeld.panel_display'}
+                                                'axismeld.select_all_bones', 'axismeld.bone_command',
+                                                'axismeld.panel_display', OBJECT_MESH_ENTRY}
                              and not (item[0] == 'axismeld.command' and item[2] and
                                      any(('command', command) in item[2].get('properties', ())
                                          for command in (*CONTEXT_HOTBOXES, *OBJECT_BOUND_COMMANDS,
@@ -427,6 +437,11 @@ def generate_keymaps(base, bindings):
             target = command_targets(command)
             if name in target and event is not None:
                 operator = command_operator(command, name)
+                if operator == OBJECT_MESH_ENTRY:
+                    # Never retire a native Object shortcut on behalf of an Edit Mesh tool.
+                    if (not mode_map or event['type'].endswith('MOUSE') or
+                            any(overlaps(existing, event) for _, existing, _ in content['items'])):
+                        continue
                 # Held gestures must see the real key PRESS, including user remaps.
                 if command in HELD_GESTURES:
                     if mode_map or (command in {SOFT_SELECT, interaction_keys.VIRTUAL_TIME} and name in {'Curve', 'Lattice'} and
@@ -437,6 +452,8 @@ def generate_keymaps(base, bindings):
                             continue
                         args_held = ({'properties': [('toggle', True)]}
                                      if command == interaction_keys.TOGGLE_PIVOT else None)
+                        if command == interaction_keys.CAMERA_FRAME:
+                            args_held = {'properties': [('held', True)]}
                         if (command == interaction_keys.VIRTUAL_TIME and name == 'Mesh' and
                                 event['type'] == 'K' and not any(event.get(mod) for mod in MODIFIERS)):
                             knife = ('wm.tool_set_by_id', {'type': 'K', 'value': 'PRESS'},
@@ -691,7 +708,7 @@ def interaction_key_free(context, command, event):
             if (item.idname in {'axismeld.command', 'axismeld.bone_command'} and
                     getattr(item.properties, 'command', '') == command):
                 continue
-            if command == interaction_keys.VIRTUAL_TIME and item.idname == HELD_GESTURES[command]:
+            if command in {interaction_keys.VIRTUAL_TIME, interaction_keys.CAMERA_FRAME} and gesture_command(item) == command:
                 continue
             if command not in interaction_keys.STRICT_FALLBACKS and not (
                     item.is_user_defined or item.is_user_modified or item.id <= 0):

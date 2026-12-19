@@ -16,6 +16,9 @@ _PRESETS = (
 _EN = tuple((key, en, '', number) for number, key, en, _, _ in _PRESETS)
 _ZH = tuple((key, zh, '', number) for number, key, _, zh, _ in _PRESETS)
 _NODES = {key: node for _, key, _, _, node in _PRESETS}
+# Keep the original shader enum and its numeric identities intact for the RMB preset dialog.
+_ASSIGN_EN = (('PRINCIPLED', 'Principled BSDF', '', 100), *_EN)
+_ASSIGN_ZH = (('PRINCIPLED', '原理化 BSDF', '', 100), *_ZH)
 
 
 def supported(engine):
@@ -29,6 +32,10 @@ def items(self, context):
         if view.use_translate_interface and view.language.startswith('zh'):
             return _ZH
     return _EN
+
+
+def assign_items(self, context):
+    return _ASSIGN_ZH if items(self, context) is _ZH else _ASSIGN_EN
 
 
 def _replace(mat, node_type, socket_id):

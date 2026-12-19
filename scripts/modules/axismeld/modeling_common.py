@@ -1166,7 +1166,7 @@ for action, (identifier, label) in ISOLATE_ACTIONS.items():
                      kwargs={'action': action}, section=('Viewport', 'Isolate Select'), undo=False, replayable=False,
                      source='scripts/startup/bl_ui/space_axismeld_view.py', difference=ISOLATE_REASON))
 for action, (label, _attribute) in VIEWPORT_FILTERS.items():
-    panel_key = {'CURVE': 'ONE', 'MESH': 'TWO'}.get(action)
+    panel_key = {'CURVE': 'ONE', 'MESH': 'TWO', 'IMAGE_PLANES': 'FOUR'}.get(action)
     _specs.append(op('display.viewport_' + action.lower(), label, 'Display', 'axismeld.viewport_filter',
                      modes=M if action == 'DIMENSIONS' else O if action in VIEWPORT_ROLES else ALL,
                      kwargs={'action': action},

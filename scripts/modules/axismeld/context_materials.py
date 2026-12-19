@@ -7,6 +7,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 from . import context_view, menubar_runtime, surface_shaders
+from .interaction_keys import ASSIGN_MATERIAL
 
 
 ATTRIBUTES = 'context.material_attributes'
@@ -82,6 +83,11 @@ def _targets(context):
 
 
 def available(context, command, *, cache=None):
+    if command == ASSIGN_MATERIAL:
+        if context.mode == 'EDIT_MESH':
+            from . import face_material_assign
+            return face_material_assign.available(context, NEW, cache=cache)
+        command = NEW
     try:
         if command not in COMMANDS or not _active(context):
             return False, _SELECT
@@ -113,6 +119,15 @@ def available(context, command, *, cache=None):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
+    if command == ASSIGN_MATERIAL:
+        if context.mode == 'EDIT_MESH':
+            presets = surface_shaders.supported(context.engine)
+            return bpy.ops.axismeld.face_assign_material(
+                'INVOKE_DEFAULT', True, command=SURFACE if presets else NEW, include_default=presets)
+        if surface_shaders.supported(context.engine):
+            return bpy.ops.axismeld.context_assign_material(
+                'INVOKE_DEFAULT', True, command=SURFACE, include_default=True)
+        command = NEW
     if command == ATTRIBUTES:
         from bl_ui import space_axismeld_dock as dock
         token = dock._attribute_token(context)
@@ -278,6 +293,8 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     new_name: StringProperty(options={'SKIP_SAVE'})
     shader: EnumProperty(items=surface_shaders.items, default=0, options={'SKIP_SAVE'})
+    include_default: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    assign_shader: EnumProperty(items=surface_shaders.assign_items, default=100, options={'SKIP_SAVE'})
     existing: StringProperty(search=_search, options={'SKIP_SAVE'})
     favorite: StringProperty(search=_search_favorites, options={'SKIP_SAVE'})
 
@@ -298,7 +315,7 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
                      if self.command == FAVORITE else _text(context, 'Assign Existing Material', '指定现有材质'))
         else:
             self.new_name = _text(context, 'Material', '材质')
-            if self.command == SURFACE:
+            if self.command == SURFACE and not self.include_default:
                 self.shader = 'DIFFUSE'
                 title = _text(context, 'New Material from Surface Shader', '从表面着色器新建材质')
             else:
@@ -310,7 +327,8 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
         self.layout.label(text=_text(context, f'All faces of {count} selected meshes',
                                      f'为 {count} 个选中网格的全部面指定材质'), translate=False)
         if self.command == SURFACE:
-            self.layout.prop(self, 'shader', text=_text(context, 'Surface', '表面'), translate=False)
+            self.layout.prop(self, 'assign_shader' if self.include_default else 'shader',
+                             text=_text(context, 'Surface', '表面'), translate=False)
         self.layout.prop(self, {EXISTING: 'existing', FAVORITE: 'favorite',
                                 NEW: 'new_name', SURFACE: 'new_name'}[self.command],
                          text=_text(context, 'Material', '材质'), translate=False)
@@ -341,7 +359,9 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
                     return {'CANCELLED'}
                 mat = bpy.data.materials.new(name)
                 if self.command == SURFACE:
-                    surface_shaders.configure(mat, context.engine, self.shader)
+                    shader = self.assign_shader if self.include_default else self.shader
+                    if shader != 'PRINCIPLED':
+                        surface_shaders.configure(mat, context.engine, shader)
             for obj, row in zip(targets, stamp[-1]):
                 touched.append((obj, row))
                 _assign(obj, mat, row)

@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Assign New Material to Selected Faces': '为选中面指定新材质',
+    'Start Mesh Tool from Object Mode': '从物体模式启动网格工具',
+    'Increase Existing Preview Level': '提高当前预览级别',
+    'Decrease Existing Preview Level': '降低当前预览级别',
     'Drag to resize. Double-click to restore the default split': '拖动调整高度，双击恢复默认比例',
     'Show Namespace': '显示命名空间',
     'Previous Camera Cut': '上一切镜区段',

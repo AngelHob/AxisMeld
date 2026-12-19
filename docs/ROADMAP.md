@@ -2,6 +2,11 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R270–R276 · 视区工具键、画框导航和选面指定材质（开发中）
+
+- [建模按键](development/2026-12-20-meshentry.md)、[预览级别](development/2026-12-20-previewstep.md)、[图像平面](development/2026-12-20-panelshort.md)和[画框](development/2026-12-20-camera-hotkey.md)均沿用已有工具或属性。[Shift+J](development/2026-12-20-relativesnap.md)保留现状。
+- [指定新材质](development/2026-12-20-materialkey.md)和[选择面](development/2026-12-20-facematerial.md)按编辑模式明确作用范围。
+
 ## 2026-12-20 · R265–R269 · 通道盒名称显示、参考面放置和数值输入（开发中）
 
 - [通道名称](development/2026-12-20-channelnames.md)、[分隔条](development/2026-12-20-resetdivider.md)与[欧拉顺序](development/2026-12-20-numeric-euler.md)保留原生属性。

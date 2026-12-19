@@ -135,6 +135,7 @@ struct HotboxData : HotboxVisual {
   bool modeling_session = false;
   bool object_modeling_session = false;
   uint64_t edit_selection_stamp = 0;
+  uint64_t face_material_stamp = 0;
   bool projection_only = false;
   bool direct_context_session = false;
   KnifeMenuState knife_state{};
@@ -1355,6 +1356,11 @@ static Base *component_captured_base(bContext *C,
   return nullptr;
 }
 
+static bool component_face_material_command(const std::string_view command)
+{
+  return command == "context.assign_new_material" || command == "context.assign_surface_material";
+}
+
 static bool component_selected_context(bContext *C, const HotboxData &data)
 {
   Base *target = data.component_selected_target ? component_captured_base(C, data) : nullptr;
@@ -2381,8 +2387,18 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
         cleanup(C, op);
         return selected ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
       }
-      if (setting || !source_context(C, data) ||
-          (!component_menu_selection_wide(command) && !component_selected_context(C, data))) {
+      if (data.mode == CTX_MODE_EDIT_MESH && component_face_material_command(command)) {
+        uint64_t current = 0;
+        if (setting || !source_context(C, data) || !data.face_material_stamp ||
+            !selected_modeling_context(C, "context.modeling_face", &current) ||
+            current != data.face_material_stamp)
+        {
+          cleanup(C, op);
+          return OPERATOR_CANCELLED;
+        }
+      }
+      else if (setting || !source_context(C, data) ||
+               (!component_menu_selection_wide(command) && !component_selected_context(C, data))) {
         cleanup(C, op);
         return OPERATOR_CANCELLED;
       }
@@ -3144,6 +3160,13 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
         if (node.kind == MenuKind::Command && component_menu_allows_command(node.id, node.command) &&
             !component_menu_selection_wide(node.command) &&
             !component_captured_selection(node.command) && !data->component_selected_target) {
+          if (node.enabled && CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH &&
+              component_face_material_command(node.command) &&
+              (data->face_material_stamp ||
+               selected_modeling_context(C, "context.modeling_face", &data->face_material_stamp)))
+          {
+            continue;
+          }
           node.enabled = false;
           node.reason = "Requires the captured target to be the selected active Object; selection is not changed on open";
         }

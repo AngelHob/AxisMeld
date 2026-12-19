@@ -223,6 +223,11 @@ def dispatch(context, command, *, file_release_token=0, polygon_row='', control_
         if command in context_face_mapping.COMMANDS:
             return {'CANCELLED'} if polygon_row else context_face_mapping.run(context, command)
         if command in TARGET_COMMANDS:
+            if context.mode == 'EDIT_MESH':
+                from . import face_material_assign
+                if command in face_material_assign.COMMANDS and not polygon_row:
+                    return face_material_assign.run(context, command)
+                return {'CANCELLED'}
             provider = target_provider(command)
             if not provider or context.mode != 'OBJECT':
                 return {'CANCELLED'}
@@ -1333,6 +1338,12 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                 node['reason'] = '' if node['enabled'] else 'Requires Object Mode'
                 continue
             if command in TARGET_COMMANDS:
+                if component_actions and context.mode == 'EDIT_MESH':
+                    from . import face_material_assign
+                    if command in face_material_assign.COMMANDS:
+                        node['enabled'], node['reason'] = face_material_assign.available(
+                            context, command, cache=capability_cache)
+                        continue
                 if not component_actions or context.mode != 'OBJECT':
                     node.update(enabled=False, reason='Requires Object Mode')
                     continue

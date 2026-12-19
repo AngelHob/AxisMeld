@@ -6,7 +6,7 @@ import bpy
 from bpy.props import IntProperty
 
 from . import smooth_display as preview
-from .modeling_mesh import SUBDIV_SMOOTHNESS
+from .modeling_mesh import PREVIEW_STEPS, SUBDIV_SMOOTHNESS
 
 
 def _target(context):
@@ -39,6 +39,17 @@ def _allowed(context, target, level):
             (context.mode == 'EDIT_MESH' or preview._fits(obj.data, level)))
 
 
+def _step_level(context, target, step):
+    if not target or not context.region or context.region.type != 'WINDOW':
+        return None
+    obj, mod = target
+    level = _current(mod) + step
+    if (not 0 <= level <= 3 or not _allowed(context, target, level) or
+            tuple(obj.users_scene) != (context.scene,)):
+        return None
+    return level
+
+
 def _set_level(obj, mod, level):
     if not level:
         preview._switch(obj, mod, 'BASE')
@@ -66,21 +77,23 @@ class AXISMELD_OT_subdiv_smoothness(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     level: IntProperty(min=0, max=3, default=2, options={'SKIP_SAVE'})
+    step: IntProperty(min=-1, max=1, default=0, options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
         target = _target(context)
-        if not _allowed(context, target, self.level):
+        level = _step_level(context, target, self.step) if self.step else self.level
+        if level is None or not _allowed(context, target, level):
             return {'CANCELLED'}
         obj, mod = target
         if tuple(obj.users_scene) != (context.scene,):
             self.report({'WARNING'}, 'Use a preview in a single scene')
             return {'CANCELLED'}
-        if self.level and context.mode == 'EDIT_MESH' and not preview._fits_edit(obj.data, self.level):
+        if level and context.mode == 'EDIT_MESH' and not preview._fits_edit(obj.data, level):
             self.report({'WARNING'}, 'Fine preview requires faces and at most 62,500 mesh corners'
-                        if self.level == 3 else 'Preview requires faces and at most 250,000 mesh corners')
+                        if level == 3 else 'Preview requires faces and at most 250,000 mesh corners')
             return {'CANCELLED'}
         try:
-            _set_level(obj, mod, self.level)
+            _set_level(obj, mod, level)
         except (AttributeError, RuntimeError, ReferenceError, ValueError, TypeError, KeyError):
             self.report({'WARNING'}, 'Could not change the viewport subdivision preview')
             return {'CANCELLED'}
@@ -91,3 +104,7 @@ COMMAND_POLLS = {
     key: (lambda context, level=level: _allowed(context, _target(context), level))
     for key, (level, _label, _rtc) in SUBDIV_SMOOTHNESS.items()
 }
+COMMAND_POLLS.update({
+    key: (lambda context, step=step: _step_level(context, _target(context), step) is not None)
+    for key, (step, _label, _rtc, _shortcut) in PREVIEW_STEPS.items()
+})

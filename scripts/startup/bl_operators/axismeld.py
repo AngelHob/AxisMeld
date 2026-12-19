@@ -15,7 +15,7 @@ from axismeld.context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from axismeld.object_modeling_hotbox import OBJECT_ROOT
 from axismeld import (object_modeling_ops, context_attributes, context_clips, context_history, context_instances,
                       context_materials, context_metadata, context_paint, context_uv_links, context_uv_sets)
-from axismeld import context_history_table, interaction_keys
+from axismeld import context_history_table, face_material_assign, interaction_keys
 from axismeld.commands import PRESET_NAME, VIEW_MODE_KEYS
 from axismeld.modeling_mesh import SMOOTH_KEYS
 from axismeld.hotbox_catalog import registered_menu_choices
@@ -625,7 +625,8 @@ classes = (*interaction_keys.step_selected_key.classes, *control_target.classes,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
            *hotkey_keyboard.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_clips.classes, *context_history.classes, *context_history_table.classes,
-           *context_instances.classes, *context_materials.classes, *context_metadata.classes, *context_paint.classes,
+           *context_instances.classes, *context_materials.classes, *face_material_assign.classes,
+           *context_metadata.classes, *context_paint.classes,
            *context_uv_links.classes, *context_uv_sets.classes,
            *look_through.classes, *navigation_options.classes, *panel_camera_create.classes,
            *stereo_camera.classes, *lock_camera.classes, *virtual_time.classes,

@@ -368,6 +368,8 @@
 "display.nurbs_rough.options",
 "display.origins",
 "display.overlays",
+"display.preview_level_down",
+"display.preview_level_up",
 "display.range_slider",
 "display.relationships",
 "display.reset_polygon_display",

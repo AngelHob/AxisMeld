@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select visible faces on one local single-user mesh with data-linked slots': '请选择单用户本地网格中的可见面，并使用数据关联材质槽',
+    'Step one existing session preview between the control hull and level 3 in all views. No new modifier or render change.': '在所有视图中逐级切换现有预览，可选控制笼至三级。不新建修改器或改变渲染。',
+    'Choose a new material for selected meshes or selected faces.': '为选中的网格或选中的面选择新材质。',
     'Turn off Enter Edit Mode on Add to repeat a torus at the pointer': '请关闭“新建物体时进入编辑模式”后再在指针处重复圆环',
     'Use a Maya 3D View in Object Mode with playback stopped': '请在 Maya 界面三维视区中切到物体模式并停止播放',
     'Open one Graph Editor or Dope Sheet in this window': '请在当前窗口打开一个曲线编辑器或摄影表',
