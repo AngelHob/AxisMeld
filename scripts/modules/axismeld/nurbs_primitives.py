@@ -20,6 +20,7 @@ EXIT_AFTER = 'surface.primitive_exit'
 SETTINGS = {INTERACTIVE: False, EXIT_AFTER: True}
 PLACEMENT = {'surface.create_cube': 'CUBE', 'surface.create_cylinder': 'CYLINDER',
              'surface.create_cone': 'CONE', 'surface.create_sphere': 'SPHERE_UV',
+             'surface.create_torus': 'TORUS',
              'surface.create_surface': 'PLANE', 'curve.create_nurbs_square': 'SQUARE',
              'curve.create_nurbs_circle': 'CIRCLE'}
 PLANAR = frozenset({'PLANE', 'SQUARE', 'CIRCLE'})
@@ -38,17 +39,15 @@ def _maya(context):
 def placement(context, command):
     if not SETTINGS[INTERACTIVE] or command not in PLACEMENT or not _maya(context):
         return None
-    if command == 'surface.create_sphere' and context.preferences.edit.object_align == 'VIEW':
+    if command in {'surface.create_sphere', 'surface.create_torus'} and context.preferences.edit.object_align == 'VIEW':
         return None
     return PLACEMENT[command]
 
 
 def can_place(context, primitive):
-    if primitive in PLANAR:
-        # An older placement backend must never interpret a planar preview as a cube.
-        prop = bpy.ops.view3d.interactive_add.get_rna_type().properties.get('axismeld_planar')
-        if prop is None or primitive not in prop.enum_items:
-            return False
+    from .primitive_workflow import placement_args
+    if primitive in PLANAR | {'TORUS'} and not placement_args(primitive):
+        return False
     return (available(context, 'SPHERE' if primitive == 'SPHERE_UV' else primitive) and
             bpy.ops.view3d.interactive_add.poll() and
             all(op.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for op in context.window.modal_operators))
@@ -134,6 +133,7 @@ def _native_splines(context, obj, op):
     tube = op.kind in {'CONE', 'CYLINDER'}
     add = (bpy.ops.curve.primitive_nurbs_circle_add if op.kind == 'CIRCLE' else
            bpy.ops.surface.primitive_nurbs_surface_sphere_add if op.kind == 'SPHERE' else
+           bpy.ops.surface.primitive_nurbs_surface_torus_add if op.kind == 'TORUS' else
            bpy.ops.surface.primitive_nurbs_surface_cylinder_add if tube else
            bpy.ops.surface.primitive_nurbs_surface_surface_add)
     layer = context.view_layer
@@ -155,6 +155,11 @@ def _native_splines(context, obj, op):
         row = rows[0]
         if row.type != 'NURBS' or len(row.points) != 8 or row.order_u != 3 or not row.use_cyclic_u:
             raise ValueError('Unexpected native NURBS circle')
+    elif op.kind == 'TORUS':
+        row = rows[0]
+        if (row.type != 'NURBS' or min(row.point_count_u, row.point_count_v) < 2
+                or not row.use_cyclic_u or not row.use_cyclic_v):
+            raise ValueError('Unexpected native NURBS torus')
     elif op.kind == 'SPHERE':
         if rows[0].type != 'NURBS' or min(rows[0].point_count_u, rows[0].point_count_v) < 2:
             raise ValueError('Unexpected native NURBS sphere')
@@ -173,13 +178,13 @@ def _create(context, op):
     location = tuple(op.placement_location if placed else context.scene.cursor.location)
     if placed:
         if (op.show_options or not _maya(context)
-                or op.kind not in PLANAR | {'SPHERE', 'CONE', 'CYLINDER', 'CUBE'}
+                or op.kind not in PLANAR | {'SPHERE', 'TORUS', 'CONE', 'CYLINDER', 'CUBE'}
                 or (op.kind in PLANAR and op.placement_scale[2] != 1.0)
                 or not op.properties.is_property_set('placement_location')
                 or not op.properties.is_property_set('placement_rotation')
                 or not all(map(isfinite, op.placement_rotation))
                 or not all(isfinite(s) and s > 0.0 for s in op.placement_scale)
-                or (op.kind == 'SPHERE' and context.preferences.edit.object_align == 'VIEW')):
+                or (op.kind in {'SPHERE', 'TORUS'} and context.preferences.edit.object_align == 'VIEW')):
             return {'CANCELLED'}
         op.width = op.depth = op.height = 2.0
         op.radius = 1.0

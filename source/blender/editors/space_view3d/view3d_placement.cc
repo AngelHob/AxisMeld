@@ -93,13 +93,13 @@ enum StepIndex {
 };
 
 enum NurbsPlacement { NURBS_DISABLED, NURBS_ONCE, NURBS_REPEAT };
-enum PlanarPlacement {
-  PLANAR_NONE,
-  PLANAR_MESH,
-  PLANAR_MESH_REPEAT,
-  PLANAR_PATCH,
-  PLANAR_SQUARE,
-  PLANAR_CIRCLE,
+enum PlacementShape {
+  AX_SHAPE_NONE,
+  AX_SHAPE_STANDARD,
+  AX_SHAPE_PLANE,
+  AX_SHAPE_SQUARE,
+  AX_SHAPE_CIRCLE,
+  AX_SHAPE_TORUS,
 };
 
 struct InteractivePlaceData {
@@ -188,7 +188,11 @@ struct InteractivePlaceData {
   bool wait_for_input;
   bool maya_handoff;
   NurbsPlacement nurbs;
-  PlanarPlacement planar;
+  PlacementShape shape;
+  bool repeat;
+  bool second_drag;
+  float second_origin[3];
+  float section_radius;
   unsigned int collection_uid;
 
   /* WORKAROUND: We need to remove #SCE_SNAP_TO_GRID temporarily. */
@@ -396,9 +400,56 @@ static void draw_line_bounds(const BoundBox *bounds, const float color[4])
   GPU_blend(GPU_BLEND_NONE);
 }
 
+static bool placement_flat(const InteractivePlaceData *ipd)
+{
+  return ELEM(ipd->shape, AX_SHAPE_PLANE, AX_SHAPE_SQUARE, AX_SHAPE_CIRCLE);
+}
+
+static bool placement_radial(const InteractivePlaceData *ipd)
+{
+  return ipd->shape == AX_SHAPE_TORUS ||
+         (ipd->shape == AX_SHAPE_STANDARD && ipd->primitive_type == PLACE_PRIMITIVE_TYPE_SPHERE_UV);
+}
+
+static bool placement_one_drag(const InteractivePlaceData *ipd)
+{
+  return placement_flat(ipd) ||
+         (placement_radial(ipd) && (ipd->shape != AX_SHAPE_TORUS || ipd->nurbs != NURBS_DISABLED));
+}
+
+/* Use the distance to the snapped cursor. A radius is independent of the drag direction. */
+static bool placement_radial_bounds(const InteractivePlaceData *ipd, BoundBox *bounds)
+{
+  const float radius = len_v3v3(ipd->co_src, ipd->step[STEP_BASE].co_dst);
+  if (!(radius > FLT_EPSILON) || !std::isfinite(radius)) {
+    return false;
+  }
+  float xy = radius, z = radius;
+  if (ipd->shape == AX_SHAPE_TORUS) {
+    z = ipd->section_radius > FLT_EPSILON ? ipd->section_radius : radius * 0.25f;
+    if (ipd->nurbs == NURBS_DISABLED) {
+      xy += z;
+    }
+  }
+  const int axis = ipd->orient_axis;
+  const float *x = ipd->matrix_orient[(axis + 1) % 3];
+  const float *y = ipd->matrix_orient[(axis + 2) % 3];
+  for (int i = 0; i < 8; i++) {
+    float *point = bounds->vec[i];
+    copy_v3_v3(point, ipd->co_src);
+    madd_v3_v3fl(point, x, (i & 2) ? xy : -xy);
+    madd_v3_v3fl(point, y, ELEM(i % 4, 1, 2) ? xy : -xy);
+    madd_v3_v3fl(point, ipd->matrix_orient[axis], i >= 4 ? z : -z);
+  }
+  return true;
+}
+
 static bool calc_bbox(InteractivePlaceData *ipd, BoundBox *bounds)
 {
   *bounds = BoundBox{};
+  if (placement_radial(ipd)) {
+    return placement_radial_bounds(ipd, bounds);
+  }
 
   if (compare_v3v3(ipd->co_src, ipd->step[0].co_dst, FLT_EPSILON)) {
     return false;
@@ -566,6 +617,33 @@ static void draw_circle_in_quad(const float v1[3],
 /** \name Drawing Callbacks
  * \{ */
 
+static void draw_placement_torus(const BoundBox &bounds,
+                                 const InteractivePlaceData *ipd,
+                                 const float color[4])
+{
+  const float radius = len_v3v3(ipd->co_src, ipd->step[STEP_BASE].co_dst);
+  if (radius <= FLT_EPSILON) {
+    return;
+  }
+  const float section = ipd->section_radius > FLT_EPSILON ? ipd->section_radius : radius * 0.25f;
+  const float outer = ipd->nurbs == NURBS_DISABLED ? radius + section : radius;
+  const float inset = section / outer;
+  float center[3], outer_ring[4][3], inner_ring[4][3], top[4][3], bottom[4][3];
+  mid_v3_v3v3(center, bounds.vec[0], bounds.vec[6]);
+  for (int i = 0; i < 4; i++) {
+    mid_v3_v3v3(outer_ring[i], bounds.vec[i], bounds.vec[i + 4]);
+    interp_v3_v3v3(inner_ring[i], outer_ring[i], center, 2.0f * inset);
+    float offset[3];
+    sub_v3_v3v3(offset, center, outer_ring[i]);
+    madd_v3_v3v3fl(bottom[i], bounds.vec[i], offset, inset);
+    madd_v3_v3v3fl(top[i], bounds.vec[i + 4], offset, inset);
+  }
+  draw_circle_in_quad(UNPACK4(outer_ring), 48, color);
+  draw_circle_in_quad(UNPACK4(inner_ring), 48, color);
+  draw_circle_in_quad(UNPACK4(top), 48, color);
+  draw_circle_in_quad(UNPACK4(bottom), 48, color);
+}
+
 static void draw_primitive_view_impl(const bContext *C,
                                      InteractivePlaceData *ipd,
                                      const float color[4],
@@ -612,10 +690,16 @@ static void draw_primitive_view_impl(const bContext *C,
     }
   }
 
-  draw_line_bounds(&bounds, color);
+  if (ipd->shape == AX_SHAPE_TORUS) {
+    draw_placement_torus(bounds, ipd, color);
+    return;
+  }
+  if (!placement_radial(ipd)) {
+    draw_line_bounds(&bounds, color);
+  }
 
   if (ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE) {
-    if (ipd->planar == PLANAR_CIRCLE) {
+    if (ipd->shape == AX_SHAPE_CIRCLE) {
       draw_circle_in_quad(UNPACK4(bounds.vec), 32, color);
     }
   }
@@ -687,7 +771,7 @@ static void draw_primitive_view(const bContext *C, ARegion * /*region*/, void *a
   }
 
   /* Show a flattened projection if the current step is aligned to the view. */
-  if (ipd->step[ipd->step_index].is_degenerate_view_align) {
+  if (!placement_radial(ipd) && ipd->step[ipd->step_index].is_degenerate_view_align) {
     const RegionView3D *rv3d = static_cast<const RegionView3D *>(ipd->region->regiondata);
     if (!rv3d->is_persp) {
       draw_primitive_view_impl(C, ipd, color, ipd->step_index);
@@ -931,17 +1015,32 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
 {
   InteractivePlaceData *ipd = static_cast<InteractivePlaceData *>(op->customdata);
   WorkspaceStatus status(C);
-  status.item(ipd->step_index == STEP_BASE ? IFACE_("Define Base") : IFACE_("Define Depth"),
-              ICON_MOUSE_MOVE);
+  const char *action;
+  if (ipd->step_index == STEP_DEPTH) {
+    action = ipd->shape == AX_SHAPE_TORUS ? IFACE_("Drag Section Radius") :
+             ipd->shape == AX_SHAPE_STANDARD ? IFACE_("Drag Height") :
+                                               IFACE_("Define Depth");
+  }
+  else if (placement_radial(ipd)) {
+    action = ipd->shape == AX_SHAPE_TORUS && ipd->nurbs == NURBS_DISABLED ?
+                 IFACE_("Drag Major Radius") :
+                 IFACE_("Drag Radius");
+  }
+  else {
+    action = IFACE_("Define Base");
+  }
+  status.item(action, ipd->shape == AX_SHAPE_NONE ? ICON_MOUSE_MOVE : ICON_MOUSE_LMB_DRAG);
   status.item(IFACE_("Cancel"), ICON_EVENT_ESC);
-  status.opmodal(IFACE_("Fixed Aspect"),
-                 op->type,
-                 PLACE_MODAL_FIXED_ASPECT_ON,
-                 ipd->step[ipd->step_index].is_fixed_aspect);
-  status.opmodal(IFACE_("Center Pivot"),
-                 op->type,
-                 PLACE_MODAL_PIVOT_CENTER_ON,
-                 ipd->step[ipd->step_index].is_centered);
+  if (!placement_radial(ipd)) {
+    status.opmodal(IFACE_("Fixed Aspect"),
+                   op->type,
+                   PLACE_MODAL_FIXED_ASPECT_ON,
+                   ipd->step[ipd->step_index].is_fixed_aspect);
+    status.opmodal(IFACE_("Center Pivot"),
+                   op->type,
+                   PLACE_MODAL_PIVOT_CENTER_ON,
+                   ipd->step[ipd->step_index].is_centered);
+  }
   status.opmodal(IFACE_("Snap"), op->type, PLACE_MODAL_SNAP_ON, ipd->use_snap);
 }
 
@@ -973,7 +1072,12 @@ static bool placement_supports_handoff(bContext *C, wmOperator *op, InteractiveP
 static bool placement_has_dimensions(InteractivePlaceData *ipd, const bool depth)
 {
   BoundBox bounds;
-  const bool require_depth = depth && ipd->planar == PLANAR_NONE;
+  const bool require_depth = depth && !placement_one_drag(ipd);
+  if (ipd->shape == AX_SHAPE_TORUS && ipd->nurbs == NURBS_DISABLED &&
+      len_v3v3(ipd->co_src, ipd->step[STEP_BASE].co_dst) > 10000.0f)
+  {
+    return false;
+  }
   if (ipd->wait_for_input || (require_depth && ipd->step_index != STEP_DEPTH) ||
       !calc_bbox(ipd, &bounds))
   {
@@ -1025,20 +1129,24 @@ static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
   ipd->v3d = CTX_wm_view3d(C);
   ipd->maya_handoff = placement_supports_handoff(C, op, ipd);
   ipd->nurbs = NurbsPlacement(RNA_enum_get(op->ptr, "axismeld_nurbs"));
-  ipd->planar = PlanarPlacement(RNA_enum_get(op->ptr, "axismeld_planar"));
-  if (ipd->nurbs != NURBS_DISABLED || ipd->planar != PLANAR_NONE) {
+  ipd->shape = PlacementShape(RNA_enum_get(op->ptr, "axismeld_shape"));
+  const bool repeat_mesh = RNA_boolean_get(op->ptr, "axismeld_repeat");
+  if (ipd->nurbs != NURBS_DISABLED || ipd->shape != AX_SHAPE_NONE || repeat_mesh) {
     const Collection *collection = CTX_data_collection(C);
-    const bool mesh = ELEM(ipd->planar, PLANAR_MESH, PLANAR_MESH_REPEAT);
+    const int primitive = RNA_enum_get(op->ptr, "primitive_type");
     if (!ipd->maya_handoff || !wait_for_input || !collection ||
         !RNA_struct_property_is_set(op->ptr, "primitive_type") ||
-        (ipd->planar != PLANAR_NONE &&
-         (RNA_enum_get(op->ptr, "primitive_type") != PLACE_PRIMITIVE_TYPE_CUBE ||
-          mesh != (ipd->nurbs == NURBS_DISABLED))))
+        (repeat_mesh && (ipd->nurbs != NURBS_DISABLED || ipd->shape == AX_SHAPE_NONE)) ||
+        (placement_flat(ipd) && primitive != PLACE_PRIMITIVE_TYPE_CUBE) ||
+        (ipd->shape == AX_SHAPE_TORUS && primitive != PLACE_PRIMITIVE_TYPE_CYLINDER) ||
+        (ELEM(ipd->shape, AX_SHAPE_SQUARE, AX_SHAPE_CIRCLE) && ipd->nurbs == NURBS_DISABLED))
     {
       MEM_delete(ipd);
       op->customdata = nullptr;
       return OPERATOR_CANCELLED;
     }
+    ipd->repeat = repeat_mesh || ipd->nurbs == NURBS_REPEAT;
+    ipd->primitive_type = ePlace_PrimType(primitive);
     ipd->collection_uid = collection->id.session_uid;
   }
 
@@ -1101,49 +1209,91 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
            CTX_wm_region(C) == ipd->region && CTX_wm_view3d(C) == ipd->v3d &&
            placement_supports_handoff(C, op, ipd);
   };
-  const PlanarPlacement planar = ipd->planar;
+  const PlacementShape shape = ipd->shape;
   const NurbsPlacement nurbs = ipd->nurbs;
-  const bool mesh = ELEM(planar, PLANAR_MESH, PLANAR_MESH_REPEAT);
-  wmOperatorType *ot = WM_operatortype_find(
-      mesh ? "MESH_OT_primitive_plane_add" : "AXISMELD_OT_nurbs_primitive", true);
-  if (!ot || !current() || !WM_operator_poll(C, ot)) {
-    view3d_interactive_add_exit(C, op);
-    return OPERATOR_CANCELLED;
-  }
-  const char *kind = nullptr;
+  const bool mesh = nurbs == NURBS_DISABLED;
+  const bool repeat = ipd->repeat;
+  const char *kind;
+  const char *mesh_op;
   switch (ipd->primitive_type) {
     case PLACE_PRIMITIVE_TYPE_CUBE:
-      if (planar == PLANAR_NONE) {
-        kind = "CUBE";
-      }
-      else if (planar == PLANAR_CIRCLE) {
+      mesh_op = placement_flat(ipd) ? "MESH_OT_primitive_plane_add" : "MESH_OT_primitive_cube_add";
+      if (shape == AX_SHAPE_CIRCLE) {
         kind = "CIRCLE";
       }
+      else if (shape == AX_SHAPE_SQUARE) {
+        kind = "SQUARE";
+      }
       else {
-        kind = planar == PLANAR_SQUARE ? "SQUARE" : "PLANE";
+        kind = shape == AX_SHAPE_PLANE ? "PLANE" : "CUBE";
       }
       break;
     case PLACE_PRIMITIVE_TYPE_CYLINDER:
-      kind = "CYLINDER";
+      mesh_op = shape == AX_SHAPE_TORUS ? "MESH_OT_primitive_torus_add" :
+                                         "MESH_OT_primitive_cylinder_add";
+      kind = shape == AX_SHAPE_TORUS ? "TORUS" : "CYLINDER";
       break;
     case PLACE_PRIMITIVE_TYPE_CONE:
+      mesh_op = "MESH_OT_primitive_cone_add";
       kind = "CONE";
       break;
     case PLACE_PRIMITIVE_TYPE_SPHERE_UV:
+      mesh_op = "MESH_OT_primitive_uv_sphere_add";
       kind = "SPHERE";
       break;
     default:
       view3d_interactive_add_exit(C, op);
       return OPERATOR_CANCELLED;
   }
+  wmOperatorType *ot = WM_operatortype_find(
+      mesh ? mesh_op : "AXISMELD_OT_nurbs_primitive", true);
+  if (!ot || !current() || !WM_operator_poll(C, ot)) {
+    view3d_interactive_add_exit(C, op);
+    return OPERATOR_CANCELLED;
+  }
+
   PointerRNA props = WM_operator_properties_create_ptr(ot);
   if (mesh) {
+    RNA_enum_set_identifier(C, &props, "align", "WORLD");
     RNA_float_set_array(&props, "location", location);
     RNA_float_set_array(&props, "rotation", rotation);
-    RNA_float_set_array(&props, "scale", scale);
-    RNA_float_set(&props, "size", 2.0f);
-    RNA_boolean_set(&props, "axismeld_placement", true);
-    RNA_boolean_set(&props, "enter_editmode", false);
+    if (shape == AX_SHAPE_TORUS) {
+      const float major = scale[0] - scale[2];
+      const float section = scale[2];
+      if (major <= section || major > 10000.0f || section <= FLT_EPSILON ||
+          !RNA_struct_find_property(&props, "major_radius") ||
+          !RNA_struct_find_property(&props, "minor_radius"))
+      {
+        WM_operator_properties_free(&props);
+        view3d_interactive_add_exit(C, op);
+        return OPERATOR_CANCELLED;
+      }
+      RNA_enum_set_identifier(C, &props, "mode", "MAJOR_MINOR");
+      RNA_float_set(&props, "major_radius", major);
+      RNA_float_set(&props, "minor_radius", section);
+    }
+    else {
+      RNA_float_set_array(&props, "scale", scale);
+      RNA_boolean_set(&props, "enter_editmode", false);
+      if (ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE) {
+        RNA_float_set(&props, "size", 2.0f);
+        if (shape == AX_SHAPE_PLANE) {
+          RNA_boolean_set(&props, "axismeld_placement", true);
+        }
+      }
+      else {
+        if (ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CONE) {
+          RNA_float_set(&props, "radius1", 1.0f);
+          RNA_float_set(&props, "radius2", 0.0f);
+        }
+        else {
+          RNA_float_set(&props, "radius", 1.0f);
+        }
+        if (ipd->primitive_type != PLACE_PRIMITIVE_TYPE_SPHERE_UV) {
+          RNA_float_set(&props, "depth", 2.0f);
+        }
+      }
+    }
   }
   else {
     PropertyRNA *kind_prop = RNA_struct_find_property(&props, "kind");
@@ -1166,8 +1316,7 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
   const wmOperatorStatus result = WM_operator_name_call_ptr(
       C, ot, wm::OpCallContext::ExecDefault, &props, nullptr);
   WM_operator_properties_free(&props);
-  const bool again = (result & OPERATOR_FINISHED) && !tool_switch &&
-                     (nurbs == NURBS_REPEAT || planar == PLANAR_MESH_REPEAT) && current();
+  const bool again = (result & OPERATOR_FINISHED) && !tool_switch && repeat && current();
   const unsigned int collection_uid = ipd->collection_uid;
   view3d_interactive_add_exit(C, op);
   if (!again) {
@@ -1181,7 +1330,9 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
   next->v3d = CTX_wm_view3d(C);
   next->maya_handoff = true;
   next->nurbs = nurbs;
-  next->planar = planar;
+  next->primitive_type = ePlace_PrimType(RNA_enum_get(op->ptr, "primitive_type"));
+  next->shape = shape;
+  next->repeat = repeat;
   next->collection_uid = collection_uid;
   next->wait_for_input = true;
   view3d_interactive_add_status(op, C);
@@ -1223,6 +1374,31 @@ void viewplace_modal_keymap(wmKeyConfig *keyconf)
   keymap = WM_modalkeymap_ensure(keyconf, keymap_name, modal_items);
 
   WM_modalkeymap_assign(keymap, "VIEW3D_OT_interactive_add");
+}
+
+/* Measure the second drag from its own press, even when the pointer was moved between drags. */
+static bool placement_drag_point(InteractivePlaceData *ipd,
+                                 const StepIndex index,
+                                 const float mval[2],
+                                 float r_point[3])
+{
+  const auto &step = ipd->step[index];
+  if (ipd->is_snap_found) {
+    closest_to_plane_normalized_v3(r_point, step.plane, ipd->snap_co);
+    return true;
+  }
+  if (!view3d_win_to_3d_on_plane_maybe_fallback(ipd->region,
+                                               step.plane,
+                                               mval,
+                                               step.is_degenerate_view_align ? ipd->view_plane : nullptr,
+                                               r_point))
+  {
+    return false;
+  }
+  if (ipd->use_snap && (ipd->snap_to_restore & (SCE_SNAP_TO_GRID | SCE_SNAP_TO_INCREMENT))) {
+    idp_snap_calc_incremental(ipd->scene, ipd->v3d, ipd->region, ipd->co_src, r_point);
+  }
+  return true;
 }
 
 static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
@@ -1348,13 +1524,23 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
         }
         view3d_interactive_add_begin(C, op, event);
         ipd->wait_for_input = false;
+        view3d_interactive_add_status(op, C);
         return OPERATOR_RUNNING_MODAL;
       }
     }
     return OPERATOR_RUNNING_MODAL;
   }
 
-  if (ipd->step_index == STEP_BASE && ipd->planar == PLANAR_NONE) {
+  const bool gesture = ipd->shape != AX_SHAPE_NONE;
+  const bool second_press = gesture && ipd->step_index == STEP_DEPTH && !ipd->second_drag &&
+                            event->type == LEFTMOUSE && event->val == KM_PRESS;
+  if (second_press) {
+    if (BKE_area_find_region_xy(ipd->area, RGN_TYPE_ANY, event->xy) != region) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    do_cursor_update = true;
+  }
+  if (ipd->step_index == STEP_BASE && !placement_one_drag(ipd)) {
     if (ELEM(event->type, ipd->launch_event, LEFTMOUSE)) {
       if (event->val == KM_RELEASE) {
         if (ipd->maya_handoff && !placement_has_dimensions(ipd, false)) {
@@ -1362,7 +1548,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
           return OPERATOR_CANCELLED;
         }
         ED_view3d_cursor_snap_state_prevpoint_set(ipd->snap_state, ipd->co_src);
-        if (ipd->snap_to_restore & SCE_SNAP_TO_GRID) {
+        if (ipd->shape != AX_SHAPE_TORUS && (ipd->snap_to_restore & SCE_SNAP_TO_GRID)) {
           /* Don't snap to grid in #STEP_DEPTH. */
           *ipd->snap_to_ptr = ipd->snap_to_restore & ~SCE_SNAP_TO_GRID;
         }
@@ -1389,6 +1575,10 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
 
         copy_v3_v3(ipd->step[1].co_dst, ipd->step[0].co_dst);
         ipd->step_index = STEP_DEPTH;
+        if (gesture) {
+          do_redraw = true;
+          do_cursor_update = false;
+        }
 
         /* Use the toggle from the previous step. */
         if (ipd->step[0].is_centered != ipd->step[0].is_centered_init) {
@@ -1400,9 +1590,11 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
       }
     }
   }
-  else if (ipd->step_index == STEP_DEPTH || ipd->planar != PLANAR_NONE) {
+  else if (ipd->step_index == STEP_DEPTH || placement_one_drag(ipd)) {
     if (handoff_confirm || ELEM(event->type, ipd->launch_event, LEFTMOUSE)) {
-      const bool confirm = event->val == (ipd->planar == PLANAR_NONE ? KM_PRESS : KM_RELEASE);
+      const bool confirm = gesture ? event->val == KM_RELEASE &&
+                                         (ipd->step_index == STEP_BASE || ipd->second_drag) :
+                                     event->val == KM_PRESS;
       if (handoff_confirm || confirm) {
         if (ipd->maya_handoff && !placement_has_dimensions(ipd, true)) {
           view3d_interactive_add_cancel(C, op);
@@ -1447,10 +1639,14 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
           scale[i] /= 2.0f;
         }
 
-        if (ipd->planar != PLANAR_NONE) {
+        if (placement_flat(ipd)) {
           scale[2] = 1.0f;
         }
-        if (ipd->nurbs != NURBS_DISABLED || ipd->planar != PLANAR_NONE) {
+        else if (ipd->shape == AX_SHAPE_TORUS && ipd->nurbs != NURBS_DISABLED) {
+          /* The native rational patch already includes the cross-section thickness. */
+          scale[2] = scale[0];
+        }
+        if (ipd->nurbs != NURBS_DISABLED || ipd->shape != AX_SHAPE_NONE) {
           return placement_add_axismeld(C, op, location, rotation, scale, handoff_confirm);
         }
         wmOperatorType *ot = nullptr;
@@ -1530,13 +1726,16 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     BLI_assert(0);
   }
 
-  if (do_cursor_update) {
+  if (do_cursor_update && (!gesture || ipd->step_index == STEP_BASE || second_press ||
+                           ipd->second_drag))
+  {
     float mval_fl[2];
     WM_event_drag_start_mval_fl(event, region, mval_fl);
 
     /* Calculate the snap location on mouse-move or when toggling snap. */
-    if (ipd->maya_handoff && ipd->snap_state && event->type == EVT_MODAL_MAP &&
-        ELEM(event->val, PLACE_MODAL_SNAP_ON, PLACE_MODAL_SNAP_OFF))
+    if (ipd->maya_handoff && ipd->snap_state &&
+        (second_press ||
+         (event->type == EVT_MODAL_MAP && ELEM(event->val, PLACE_MODAL_SNAP_ON, PLACE_MODAL_SNAP_OFF))))
     {
       /* A modifier change can be followed by a tool switch without a mouse move. */
       int mval[2];
@@ -1550,59 +1749,33 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     }
 
     if (ipd->step_index == STEP_BASE) {
-      if (ipd->is_snap_found) {
-        closest_to_plane_normalized_v3(
-            ipd->step[STEP_BASE].co_dst, ipd->step[STEP_BASE].plane, ipd->snap_co);
-      }
-      else {
-        if (view3d_win_to_3d_on_plane_maybe_fallback(
-                region,
-                ipd->step[STEP_BASE].plane,
-                mval_fl,
-                ipd->step[STEP_BASE].is_degenerate_view_align ? ipd->view_plane : nullptr,
-                ipd->step[STEP_BASE].co_dst))
-        {
-          /* pass */
-        }
-
-        if (ipd->use_snap && (ipd->snap_to_restore & (SCE_SNAP_TO_GRID | SCE_SNAP_TO_INCREMENT))) {
-          if (idp_snap_calc_incremental(
-                  ipd->scene, ipd->v3d, ipd->region, ipd->co_src, ipd->step[STEP_BASE].co_dst))
-          {
-          }
-        }
-      }
+      placement_drag_point(ipd, STEP_BASE, mval_fl, ipd->step[STEP_BASE].co_dst);
     }
-    else if (ipd->step_index == STEP_DEPTH) {
-      if (ipd->is_snap_found) {
-        closest_to_plane_normalized_v3(
-            ipd->step[STEP_DEPTH].co_dst, ipd->step[STEP_DEPTH].plane, ipd->snap_co);
-      }
-      else {
-        if (view3d_win_to_3d_on_plane_maybe_fallback(
-                region,
-                ipd->step[STEP_DEPTH].plane,
-                mval_fl,
-                ipd->step[STEP_DEPTH].is_degenerate_view_align ? ipd->view_plane : nullptr,
-                ipd->step[STEP_DEPTH].co_dst))
-        {
-          /* pass */
+    else if (!gesture || second_press || ipd->second_drag) {
+      const bool torus = ipd->shape == AX_SHAPE_TORUS;
+      float point[3];
+      if (placement_drag_point(ipd, torus ? STEP_BASE : STEP_DEPTH, mval_fl, point)) {
+        if (second_press) {
+          copy_v3_v3(ipd->second_origin, point);
+          ipd->second_drag = true;
         }
-
-        if (ipd->use_snap && (ipd->snap_to_restore & (SCE_SNAP_TO_GRID | SCE_SNAP_TO_INCREMENT))) {
-          if (idp_snap_calc_incremental(
-                  ipd->scene, ipd->v3d, ipd->region, ipd->co_src, ipd->step[STEP_DEPTH].co_dst))
-          {
+        else if (torus) {
+          const float major = len_v3v3(ipd->co_src, ipd->step[STEP_BASE].co_dst);
+          const float radius = len_v3v3(point, ipd->second_origin);
+          ipd->section_radius = min_ff(radius, major * 0.999f);
+        }
+        else {
+          if (gesture && !ipd->is_snap_found) {
+            sub_v3_v3(point, ipd->second_origin);
+            add_v3_v3(point, ipd->step[STEP_BASE].co_dst);
           }
+          /* Keep the original height projection, including absolute snapped targets. */
+          float close[3], delta[3];
+          closest_to_plane_normalized_v3(close, ipd->step[STEP_BASE].plane, point);
+          sub_v3_v3v3(delta, close, ipd->step[STEP_BASE].co_dst);
+          sub_v3_v3v3(ipd->step[STEP_DEPTH].co_dst, point, delta);
         }
       }
-
-      /* Correct the point so it's aligned with the 'ipd->step[0].co_dst'. */
-      float close[3], delta[3];
-      closest_to_plane_normalized_v3(
-          close, ipd->step[STEP_BASE].plane, ipd->step[STEP_DEPTH].co_dst);
-      sub_v3_v3v3(delta, close, ipd->step[STEP_BASE].co_dst);
-      sub_v3_v3(ipd->step[STEP_DEPTH].co_dst, delta);
     }
     do_redraw = true;
   }
@@ -1659,16 +1832,18 @@ void VIEW3D_OT_interactive_add(wmOperatorType *ot)
       {0, nullptr, 0, nullptr, nullptr},
   };
 
-  static const EnumPropertyItem planar_output[] = {
-      {PLANAR_NONE, "NONE", 0, "Volume", ""},
-      {PLANAR_MESH, "MESH", 0, "Mesh Plane", ""},
-      {PLANAR_MESH_REPEAT, "MESH_REPEAT", 0, "Repeat Mesh Plane", ""},
-      {PLANAR_PATCH, "PLANE", 0, "NURBS Plane", ""},
-      {PLANAR_SQUARE, "SQUARE", 0, "NURBS Square", ""},
-      {PLANAR_CIRCLE, "CIRCLE", 0, "NURBS Circle", ""},
+  static const EnumPropertyItem placement_shapes[] = {
+      {AX_SHAPE_NONE, "NONE", 0, "Default", ""},
+      {AX_SHAPE_STANDARD, "STANDARD", 0, "Solid", ""},
+      {AX_SHAPE_PLANE, "PLANE", 0, "Plane", ""},
+      {AX_SHAPE_SQUARE, "SQUARE", 0, "NURBS Square", ""},
+      {AX_SHAPE_CIRCLE, "CIRCLE", 0, "NURBS Circle", ""},
+      {AX_SHAPE_TORUS, "TORUS", 0, "Torus", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
-  prop = RNA_def_enum(ot->srna, "axismeld_planar", planar_output, PLANAR_NONE, "Planar Shape", "");
+  prop = RNA_def_enum(ot->srna, "axismeld_shape", placement_shapes, AX_SHAPE_NONE, "Shape", "");
+  RNA_def_property_flag(prop, PropertyFlag(PROP_HIDDEN | PROP_SKIP_SAVE));
+  prop = RNA_def_boolean(ot->srna, "axismeld_repeat", false, "Repeat Mesh Placement", "");
   RNA_def_property_flag(prop, PropertyFlag(PROP_HIDDEN | PROP_SKIP_SAVE));
 
   static const EnumPropertyItem nurbs_output[] = {

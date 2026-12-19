@@ -503,8 +503,12 @@ def run(context, command, *, invoke=True):
             if not invoke:
                 return {'CANCELLED'}
             repeat = not nurbs_primitives.SETTINGS[nurbs_primitives.EXIT_AFTER]
-            placement = ({'primitive_type': 'CUBE', 'axismeld_planar': shape}
-                         if shape in nurbs_primitives.PLANAR else {'primitive_type': shape})
+            from .primitive_workflow import placement_args
+            placement = placement_args(shape)
+            if not placement:
+                if shape in nurbs_primitives.PLANAR | {'TORUS'}:
+                    return {'CANCELLED'}
+                placement = {'primitive_type': shape}
             return bpy.ops.view3d.interactive_add('INVOKE_DEFAULT', True, wait_for_input=True,
                                                    axismeld_nurbs='REPEAT' if repeat else 'ONCE',
                                                    **placement)

@@ -6,6 +6,12 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Drag Section Radius': '拖动设置截面半径',
+    'Drag Height': '拖动设置高度',
+    'Drag Major Radius': '拖动设置主半径',
+    'Drag Radius': '拖动设置半径',
+    'Unexpected native NURBS torus': '原生 NURBS 圆环的控制点结构不符合预期。',
+    'Unexpected native NURBS circle': '原生 NURBS 圆的控制点结构不符合预期。',
     'Edge Divisions': '边等分数',
     'Snap to the nearest interior division without adding extra cuts': '吸附到最近的内部等分点，不额外增加切割线',
     'Select Similar Objects': '选择相似物体',
@@ -2818,15 +2824,15 @@ ZH_HANS = {
  'Select one visible face with a material.': '请选择一个已赋材质的可见面。',
  'Select visible faces only.': '请只选择可见面。',
  'Selected faces already use this material.': '选中面已使用该材质。',
- 'Place a cube, cylinder, cone, sphere or supported plane interactively. Other shapes and Options use the 3D Cursor.':
-     '交互放置立方体、圆柱、圆锥、球体及受支持的平面。其他形状和参数选项仍在三维游标处创建。',
+ 'Drag to place a cube, plane, cylinder, cone, sphere or torus. Options and other shapes still use the 3D Cursor.':
+     '拖动放置立方体、平面、圆柱、圆锥、球体或圆环。其他形状和参数选项仍在三维游标处创建。',
  'End placement after one primitive. Otherwise continue placing primitives until you exit or switch tools.':
      '创建一个基本体后结束放置。关闭后可连续创建，直到退出或切换工具。',
  'Enable Interactive Creation first.': '请先开启交互式创建。',
  'Polygon Creation Workflow': '多边形创建方式',
  'NURBS Creation Workflow': 'NURBS 创建方式',
- 'Interactively place a NURBS plane, square, circle, cube, cylinder, cone or sphere. Options still use the 3D Cursor.':
-     '交互放置 NURBS 平面、方框、圆、立方体、圆柱、圆锥或球体。参数选项仍使用三维游标。',
+ 'Drag to place NURBS primitives. Options still use the 3D Cursor.':
+     '拖动放置 NURBS 基本体。参数选项仍使用三维游标。',
  'Exit after one NURBS primitive. Otherwise keep placing until Esc or a tool switch.':
      '创建一个 NURBS 基本体后退出。关闭后可连续放置，按 Esc 或切换工具结束。',
  'Average Normals: Custom': '平均法线：自定义',

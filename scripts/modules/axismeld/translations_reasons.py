@@ -7,7 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
-    'Plane placement requires visible selectable meshes and an editable visible collection': '放置平面需要网格可见且可选，并使用可编辑的可见集合。',
+    'Placement requires visible selectable meshes and an editable visible collection': '放置时需要网格可见且可选，并使用可编辑的可见集合。',
     'Add objects of the active type or choose a mesh component criterion.': '追加与活动物体同类型的物体，或选择网格组件的匹配条件。',
     'Add objects of the active type or choose a mesh component criterion': '追加与活动物体同类型的物体，或选择网格组件的匹配条件',
     'Choose a mesh criterion or add objects matching the active type, display color, data or material.': '选择网格组件匹配条件，或按活动物体的类型、显示色、数据或材质追加选择。',

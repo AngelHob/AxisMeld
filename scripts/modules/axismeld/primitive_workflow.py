@@ -5,7 +5,7 @@ import bpy
 from bpy.props import EnumProperty
 from bpy.types import Operator
 
-from .creation_hotbox import EXIT_AFTER, INTERACTIVE, PLACEMENT, PLANE
+from .creation_hotbox import EXIT_AFTER, INTERACTIVE, PLACEMENT, PLANE, TORUS
 
 
 SETTINGS = {INTERACTIVE: False, EXIT_AFTER: True}
@@ -16,26 +16,37 @@ def interactive(_context):
     return SETTINGS[INTERACTIVE]
 
 
-def _plane_output():
-    return 'MESH' if SETTINGS[EXIT_AFTER] else 'MESH_REPEAT'
+def placement_args(shape):
+    """Return explicit RNA properties only if this host understands the complete gesture."""
+    props = bpy.ops.view3d.interactive_add.get_rna_type().properties
+    mode = shape if shape in {'PLANE', 'CIRCLE', 'SQUARE', 'TORUS'} else 'STANDARD'
+    prop = props.get('axismeld_shape')
+    if prop is None or mode not in prop.enum_items_static or 'axismeld_repeat' not in props:
+        return None
+    args = {'primitive_type': ('CYLINDER' if mode == 'TORUS' else
+                               'CUBE' if mode != 'STANDARD' else shape),
+            'axismeld_shape': mode}
+    if shape in {'CYLINDER', 'CONE'}:
+        args.update(plane_origin_base='CENTER', plane_aspect_base='FIXED')
+    return args
+
+
+def _maya(context):
+    from bl_ui.space_axismeld_layout import is_maya
+    from .commands import PRESET_NAME
+
+    return bool(context.mode == 'OBJECT' and context.window and context.screen and
+                is_maya(context) and not context.screen.show_fullscreen and
+                getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME)
 
 
 def uses_placement(command, context=None, *, invoke=True):
     if not SETTINGS[INTERACTIVE] or command not in PLACEMENT:
         return False
-    if command != PLANE:
+    if command not in {PLANE, TORUS}:
         return True
-
-    from bl_ui.space_axismeld_layout import is_maya
-    from .commands import PRESET_NAME
-
     context = context if context is not None else bpy.context
-    if (not invoke or context.mode != 'OBJECT' or not is_maya(context) or context.screen.show_fullscreen or
-            getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
-        return False
-    # Older builds must keep primitive_plane_add. CUBE alone would create the wrong mesh.
-    prop = bpy.ops.view3d.interactive_add.get_rna_type().properties.get('axismeld_planar')
-    return prop is not None and _plane_output() in prop.enum_items_static
+    return bool(invoke and _maya(context) and placement_args(PLACEMENT[command][0]))
 
 
 def _view(context):
@@ -63,7 +74,9 @@ def _leave_owned_tool(context):
 def available(context, command):
     if (_view(context) and uses_placement(command, context) and
             all(op.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for op in context.window.modal_operators)):
-        if command == PLANE:
+        shape = PLACEMENT[command][0]
+        gesture = _maya(context) and placement_args(shape)
+        if gesture:
             from .set_management import writable
             view, col = context.space_data, context.collection
             if not (view.local_view is None and not view.use_local_collections and
@@ -71,8 +84,10 @@ def available(context, command):
                     writable(context.scene) and col and writable(col) and
                     not col.hide_select and not col.hide_viewport and
                     (col == context.scene.collection or context.layer_collection.is_visible)):
-                return False, 'Plane placement requires visible selectable meshes and an editable visible collection'
-        if command == PLANE or SETTINGS[EXIT_AFTER]:
+                return False, 'Placement requires visible selectable meshes and an editable visible collection'
+            if command == TORUS and not bpy.ops.mesh.primitive_torus_add.poll():
+                return False, 'Native primitive creation is unavailable in this context'
+        if gesture or SETTINGS[EXIT_AFTER]:
             if bpy.ops.view3d.interactive_add.poll():
                 return True, ''
         else:
@@ -87,11 +102,14 @@ def start(context, command):
     global _tool_owner
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    if command == PLANE:
-        return bpy.ops.view3d.interactive_add(
-            'INVOKE_DEFAULT', True, primitive_type='CUBE', wait_for_input=True,
-            axismeld_planar=_plane_output())
     primitive, name = PLACEMENT[command]
+    gesture = _maya(context) and placement_args(primitive)
+    if gesture:
+        return bpy.ops.view3d.interactive_add(
+            'INVOKE_DEFAULT', True, wait_for_input=True, axismeld_repeat=not SETTINGS[EXIT_AFTER], **gesture)
+    # Hosts predating the shape contract still provide the four native solid tools.
+    if not name:
+        return {'CANCELLED'}
     if SETTINGS[EXIT_AFTER]:
         return bpy.ops.view3d.interactive_add('INVOKE_DEFAULT', True, primitive_type=primitive,
                                                wait_for_input=True)

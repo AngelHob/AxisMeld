@@ -93,8 +93,7 @@ COMMANDS = MappingProxyType({command.id: command for command in (
               difference=PLACEMENT_HINT if 'mesh.create_' + name in PLACEMENT else (
                           'Creates a native Blender primitive at the 3D Cursor with Blender dimensions, '
                           'Z-up and topology; Maya interactive placement is not reproduced.' +
-                          (' Disc is a filled NGON circle.' if name == 'disc' else '') +
-                          (' Torus follows Blender\'s Enter Edit Mode preference.' if name == 'torus' else '')))
+                          (' Disc is a filled NGON circle.' if name == 'disc' else '')))
       for name, label, _direction, _operator, _properties in PRIMITIVES),
     Command('tool.empty_poly_build', 'Poly Build on New Mesh',
             difference='Start Blender Poly Build on a new empty mesh'),
