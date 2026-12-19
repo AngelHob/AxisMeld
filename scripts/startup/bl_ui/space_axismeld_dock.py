@@ -672,6 +672,9 @@ def _scrub_source(context):
             not context.scene.is_editable or context.screen.is_animation_playing or
             context.area.axismeld_channel_detached or _current(context.area) != _CHANNEL):
         return ''
+    from .space_axismeld_channel_controls import settings
+    if settings(context).mode == 'OFF':
+        return ''
     tool = context.workspace.tools.from_space_view3d_mode('OBJECT', create=False)
     if not tool or tool.idname not in {'builtin.select', 'builtin.select_box',
                                       'builtin.select_circle', 'builtin.select_lasso'}:
@@ -712,20 +715,36 @@ class AXISMELD_OT_channel_scrub(Operator):
     bl_label = 'Adjust Selected Channels'
     bl_options = {'INTERNAL', 'BLOCKING', 'UNDO'}
 
+    axis_slot: IntProperty(default=-1, min=-1, max=8, options={'HIDDEN', 'SKIP_SAVE'})
+    axis_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
     @classmethod
     def poll(cls, context):
         return bool(_scrub_source(context))
 
     def invoke(self, context, event):
-        if (event.type != 'MIDDLEMOUSE' or event.value != 'CLICK_DRAG' or
-                event.ctrl or event.alt or event.shift or event.oskey or
-                abs(event.mouse_x - event.mouse_prev_press_x) <= abs(event.mouse_y - event.mouse_prev_press_y)):
+        from . import space_axismeld_channel_controls as controls
+        self._axis = None
+        self._prefs = controls.settings(context)
+        if event.alt or event.oskey:
+            return {'PASS_THROUGH'}
+        if self.axis_slot >= 0:
+            if event.type != 'LEFTMOUSE' or event.value not in {'PRESS', 'CLICK_DRAG'}:
+                return {'PASS_THROUGH'}
+            point = ((event.mouse_prev_press_x, event.mouse_prev_press_y)
+                     if event.value == 'CLICK_DRAG' else (event.mouse_x, event.mouse_y))
+            axis = controls.begin(context, self.axis_slot, self.axis_source, point)
+            if not axis:
+                return {'CANCELLED'}
+            field, self._axis = axis
+        elif (event.type != 'MIDDLEMOUSE' or event.value != 'CLICK_DRAG' or event.ctrl or event.shift or
+              abs(event.mouse_x - event.mouse_prev_press_x) <= abs(event.mouse_y - event.mouse_prev_press_y)):
             return {'PASS_THROUGH'}
         self._token = _scrub_source(context)
         if not self._token or self._token in _scrub_preview:
             return {'PASS_THROUGH'}
         self._mask = _channel_selection[self._token][0]
-        self._fields = channel_actions.fields(context.active_object, self._mask)
+        self._fields = (field,) if self._axis else channel_actions.fields(context.active_object, self._mask)
         if any(path not in {'location', 'rotation_euler', 'scale'} for path, _ in self._fields):
             return {'PASS_THROUGH'}
         self._start = _scrub_snapshot(context, self._token, self._mask, self._fields)
@@ -743,9 +762,14 @@ class AXISMELD_OT_channel_scrub(Operator):
         from .space_axismeld_layout import _t
         # Integrate each segment separately so releasing a modifier never jumps the preview.
         speed = (1 if event.ctrl else 10) if event.shift else (1000 if event.ctrl else 100)
-        self._ticks += (event.mouse_x - self._last) * speed
-        self._last = event.mouse_x
-        step = self._ticks / (10000 * self._scale)
+        if self._axis:
+            self._ticks += self._axis.advance((event.mouse_x, event.mouse_y)) * speed
+            step = self._ticks / 100
+        else:
+            from .space_axismeld_channel_controls import response
+            self._ticks += (event.mouse_x - self._last) * speed
+            self._last = event.mouse_x
+            step = response(self._ticks / (10000 * self._scale), self._prefs)
         units = context.scene.unit_settings
         uid = context.active_object.session_uid
         self._offsets = {}
@@ -769,11 +793,12 @@ class AXISMELD_OT_channel_scrub(Operator):
             context.area.tag_redraw()
 
     def modal(self, context, event):
+        from .space_axismeld_channel_controls import settings
         if (event.type in {'ESC', 'RIGHTMOUSE', 'WINDOW_DEACTIVATE'} or event.alt or event.oskey or
-                _scrub_source(context) != self._token):
+                _scrub_source(context) != self._token or settings(context) != self._prefs):
             self.cancel(context)
             return {'CANCELLED'}
-        release = event.type == 'MIDDLEMOUSE' and event.value == 'RELEASE'
+        release = event.type == ('LEFTMOUSE' if self._axis else 'MIDDLEMOUSE') and event.value == 'RELEASE'
         if event.type == 'MOUSEMOVE' or release:
             self._move(context, event)
         if not release:
@@ -1098,8 +1123,11 @@ class VIEW3D_PT_axismeld_channel_bar(_DockPanel, Panel):
         width = context.region.width / context.preferences.system.ui_scale
         prefs = context.preferences.view
         minimum = 216 if prefs.use_translate_interface and prefs.language.startswith('zh') else 270
-        row = self.layout.row(align=True)
-        row.context_string_set('axismeld_sidebar', _CHANNEL)
+        from .space_axismeld_channel_controls import draw as draw_controls
+        column = self.layout.column(align=True)
+        column.context_string_set('axismeld_sidebar', _CHANNEL)
+        draw_controls(column, context)
+        row = column.row(align=True)
         _channel_titles(row, context, token, view, compact=width < minimum, details=width >= minimum + 40)
 
 
@@ -1359,6 +1387,7 @@ class VIEW3D_PT_axismeld_layer_bar(_DockPanel, Panel):
         row = bar.row(align=True)
         row.alignment = 'LEFT'
         animation = _attribute_view(context) in _anim_views
+        row.context_string_set('axismeld_layer_page', 'ANIM' if animation else 'DISPLAY')
         compact = context.region.width / context.preferences.system.ui_scale < 175
         for target, en, zh in ((False, 'Display', '显示'), (True, 'Anim', '动画')):
             icon = ('NLA' if target else 'RENDERLAYERS') if compact else 'NONE'
@@ -2509,7 +2538,9 @@ def _return_hooks():
 @bpy.app.handlers.persistent
 def _reset(_unused):
     from .space_axismeld_layer_bar import reset as reset_display
+    from .space_axismeld_channel_controls import reset as reset_controls
     reset_display()
+    reset_controls()
     _pending.clear()
     _panel_requests.clear()
     _attribute_tabs.clear()

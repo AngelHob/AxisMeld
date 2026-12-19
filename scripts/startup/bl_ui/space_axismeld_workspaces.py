@@ -11,7 +11,7 @@ from bpy.types import Menu, Operator
 from bpy.app.handlers import persistent
 
 from axismeld import workspace_config as config
-from axismeld.workflows.workspaces import (PRESETS, WORKSPACE_COMMANDS, WORKSPACE_FILES,
+from axismeld.workflows.workspaces import (PRESETS, REMOVE_CURRENT, WORKSPACE_COMMANDS, WORKSPACE_FILES,
                                               WORKSPACE_MENU, WORKSPACE_ROWS, preset)
 from . import space_axismeld_layout as general
 from . import space_axismeld_menubar as bar
@@ -518,7 +518,8 @@ def _apply(context, action, target, name):
             if existing:
                 choose(context, existing)
                 return
-        _restore(context, state['profiles'][target], target)
+        workspace = _restore(context, state['profiles'][target], target)
+        _bind_saved(context.window, workspace, state, target)
         return
     if action in {'SAVE', 'UPDATE'}:
         data = _capture(context, context.window)
@@ -527,6 +528,7 @@ def _apply(context, action, target, name):
         _write(state)
         _live[context.workspace.session_uid] = dict(data=data, profile=profile,
                                                     owner=context.window.as_pointer())
+        _bind_saved(context.window, context.workspace, state, profile)
     elif action in {'RENAME', 'DELETE'}:
         if action == 'DELETE':
             config.remove(state, target)
@@ -537,6 +539,8 @@ def _apply(context, action, target, name):
         for entry in _live.values():
             if entry['profile'] == target:
                 entry['profile'] = profile
+                if not profile:
+                    entry.pop('personal', None)
     else:
         raise config.WorkspaceError('Unknown workspace action')
     _load_error = ''
@@ -646,6 +650,114 @@ def _route_allowed(context, action):
             (action != 'RESET' or bool(_builtin(context.workspace) and not _current(context.workspace))))
 
 
+def _bind_saved(window, workspace, state, name):
+    # config.put stores a deep copy. Neither the live layout nor session is that record.
+    _live[workspace.session_uid]['personal'] = (
+        workspace.session_uid, window.as_pointer(), window.stereo_3d_display.as_pointer(),
+        _root(), state['profiles'][name])
+
+
+def _bound_record(context, *, disk=False):
+    from . import space_axismeld_workspace_exchange as exchange
+    window = context.window
+    if (not window or window.parent or window.screen.is_temporary or _load_error or
+            not _state or not _state.revision or not _route_allowed(context, 'DELETE') or
+            not context.workspace.is_editable or not context.screen.is_editable):
+        return None
+    uid = context.workspace.session_uid
+    entry = _live.get(uid, {})
+    saved = entry.get('personal')
+    name = entry.get('profile')
+    if (not saved or not name or entry.get('incomplete') or entry.get('owner') != window.as_pointer() or
+            saved[:3] != (uid, window.as_pointer(), window.stereo_3d_display.as_pointer()) or
+            saved[4] is not _state['profiles'].get(name) or
+            any(w != window and not w.parent and _current(w.workspace) == name
+                for w in context.window_manager.windows) or
+            any(ws.session_uid != uid and _current(ws) == name for ws in bpy.data.workspaces)):
+        return None
+    if disk:
+        root = _root()
+        if root != saved[3]:
+            return None
+        path = root / 'workspaces.json'
+        backup = root / 'workspaces.json.bak'
+        if (not path.stat().st_mode & 0o222 or
+                (backup.exists() and not backup.stat().st_mode & 0o222) or
+                config.load(root).revision != _state.revision):
+            return None
+    return saved, name, exchange._token(context, _state), context.scene.session_uid
+
+
+def _same_record(context, source):
+    if not source:
+        return False
+    current = _bound_record(context, disk=True)
+    return bool(current and current[0] is source[0] and current[1:] == source[1:])
+
+
+def _forget_current(context, source):
+    if not _same_record(context, source):
+        return False
+    _apply(context, 'DELETE', source[1], '')
+    return True
+
+
+_REMOVE_TITLE = ('Delete Current Saved Layout Record…', '删除当前已保存的布局记录…')
+_REMOVE_SCOPE = ('Keep the project, open windows and current layout. This cannot be undone.',
+                 '保留工程、打开的窗口和当前布局。删除记录后无法撤销。')
+_REMOVE_STALE = ('Saved layout unavailable, read-only or changed. Reopen the menu.',
+                 '已保存的布局不可用、只读或已改变，请重新打开菜单。')
+
+
+class AXISMELD_OT_forget_current_layout(Operator):
+    bl_idname = 'axismeld.forget_current_layout'
+    bl_label = 'Delete Current Saved Layout Record'
+    bl_options = {'INTERNAL'}
+
+    def invoke(self, context, event):
+        try:
+            self._source = _bound_record(context, disk=True)
+            if self._source:
+                return context.window_manager.invoke_props_dialog(
+                    self, width=520, title=_t(context, *_REMOVE_TITLE), translate=False,
+                    confirm_text=_t(context, 'Delete Saved Record', '删除已保存的记录'), cancel_default=True)
+        except _errors:
+            pass
+        self.report({'WARNING'}, _t(context, *_REMOVE_STALE))
+        return {'CANCELLED'}
+
+    def draw(self, context):
+        self.layout.label(text=self._source[1], translate=False, icon='WORKSPACE')
+        self.layout.label(text=_t(context, *_REMOVE_SCOPE), translate=False, icon='INFO')
+
+    def execute(self, context):
+        source = getattr(self, '_source', None)
+        self._source = None
+        try:
+            if _forget_current(context, source):
+                return {'FINISHED'}
+        except _errors:
+            pass
+        self.report({'WARNING'}, _t(context, *_REMOVE_STALE))
+        return {'CANCELLED'}
+
+
+def _remove_after_release(context):
+    from . import space_axismeld_dock
+    source = _bound_record(context)
+    if not source:
+        return {'CANCELLED'}
+
+    def launch(ctx, _area):
+        current = _bound_record(ctx)
+        if not current or current[0] is not source[0] or current[1:] != source[1:]:
+            return {'CANCELLED'}
+        return bpy.ops.axismeld.forget_current_layout('INVOKE_DEFAULT', False)
+
+    return space_axismeld_dock._after_hotbox_release(context, launch, defer=True)
+
+
+
 def _file_rows(nodes):
     # Preserve the Maya import row, and insert our single-file export only at runtime.
     source, target = (WORKSPACE_COMMANDS[key] for key in WORKSPACE_FILES)
@@ -702,6 +814,15 @@ def populate_hotbox(context, menu):
     actions = {node['id']: node for node in menu['children']}
     factory = []
     for command, identifier in WORKSPACE_COMMANDS.items():
+        if command == REMOVE_CURRENT:
+            if identifier in actions:
+                enabled = bool(_bound_record(context))
+                reason = _REMOVE_SCOPE if enabled else (
+                    'Save a personal layout or open a saved record in this window first.',
+                    '请先在此窗口保存个人布局或打开已保存的记录。')
+                actions[identifier].update(kind='command', command=command, enabled=enabled,
+                                           label=_t(context, *_REMOVE_TITLE), reason=_t(context, *reason))
+            continue
         action, target = WORKSPACE_ROWS[identifier]
         enabled = _route_allowed(context, action)
         if action == 'FILE':
@@ -740,6 +861,8 @@ def dispatch_hotbox(context, command):
     identifier = WORKSPACE_COMMANDS.get(command)
     if not identifier or getattr(context.area, 'type', '') != 'VIEW_3D' or getattr(context.region, 'type', '') != 'WINDOW':
         return {'CANCELLED'}
+    if command == REMOVE_CURRENT:
+        return _remove_after_release(context)
     action, target = WORKSPACE_ROWS[identifier]
     if not _route_allowed(context, action):
         return {'CANCELLED'}
@@ -805,4 +928,5 @@ def draw_menu(layout, context, *, extra=False):
     layout.separator()
 
 
-classes = (AXISMELD_OT_workspace_profile, *(_saved_menu(action) for action in ('OPEN', 'RENAME', 'DELETE')))
+classes = (AXISMELD_OT_workspace_profile, AXISMELD_OT_forget_current_layout,
+           *(_saved_menu(action) for action in ('OPEN', 'RENAME', 'DELETE')))

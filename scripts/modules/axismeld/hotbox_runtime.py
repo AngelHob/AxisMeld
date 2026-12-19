@@ -9,7 +9,7 @@ from threading import Lock
 from .commands import COMMANDS, PRESET_NAME
 from . import create_object_entries, edit_by_type, edit_keys, hotbox_files, pane_renderer, window_preview
 from .menubar_native import MEDIA_ROWS
-from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_FILES, WORKSPACE_MENU
+from .workflows.workspaces import REMOVE_CURRENT, WORKSPACE_COMMANDS, WORKSPACE_FILES, WORKSPACE_MENU
 from . import custom_axis, hotbox_sets, menubar_actions, symmetry, tool_actions, viewport_actions, viewport_hud, window_preferences
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          TRANSFORM_OPTIONS, OPTION_ROWS, TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
@@ -905,7 +905,8 @@ def validate_snapshot(value):
                           parent_command != viewport_actions.LOOK_THROUGH)) or
                         (node['command'] != viewport_actions.LOOK_THROUGH and children)):
                     raise ValueError('Invalid Panels row')
-            elif node['command'] in WORKSPACE_FILES or identifier in WORKSPACE_FILE_ROWS:
+            elif (node['command'] in WORKSPACE_FILES or identifier in WORKSPACE_FILE_ROWS or
+                  node['command'] == REMOVE_CURRENT or identifier == WORKSPACE_COMMANDS[REMOVE_CURRENT]):
                 if parent_id != WORKSPACE_MENU or children or WORKSPACE_COMMANDS.get(node['command']) != identifier:
                     raise ValueError('Invalid workspace file row')
             elif node['command'] in window_preview.ROWS or identifier in window_preview.ROWS.values():

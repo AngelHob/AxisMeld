@@ -583,7 +583,8 @@ class MenubarIsolationTests(unittest.TestCase):
         source = source[:source.index('};', source.index('std::unordered_set<std::string> commands ='))]
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
                                   space_data=SimpleNamespace(type='VIEW_3D'))
-        defaults = {'view.scene_lights': 'SEVEN', 'view.persportho': 'P', 'view.cycle_rig_display': 'A',
+        defaults = {'view.default_view': 'HOME', 'view.scene_lights': 'SEVEN',
+                    'view.persportho': 'P', 'view.cycle_rig_display': 'A',
                     'view.create_camera_from_view': 'C', 'view.use_default_material': 'FIVE',
                     'view.undo_view_change': 'LEFT_BRACKET', 'view.redo_view_change': 'RIGHT_BRACKET'}
         for key in commands:

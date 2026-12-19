@@ -9,13 +9,13 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1195,
+  "command_count": 1197,
   "category_commands": {
     "Select": 133,
     "Display": 174,
     "Modify": 152,
     "Edit": 38,
-    "Create": 100,
+    "Create": 102,
     "Mesh": 96,
     "Edit Mesh": 96,
     "Mesh Tools": 79,
@@ -39520,6 +39520,86 @@
       "source": "scripts/modules/axismeld/surface_bevel.py",
       "maya": [
         "BevelPlusOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.sweep_copy",
+      "label": "Sweep Tube (Curve Copy)",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.sweep_curve",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve Tools"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sweep a round profile on an independent copy of one static 3D curve. The result stays editable as a curve and does not follow the source.",
+      "source": "scripts/modules/axismeld/sweep_curve.py",
+      "maya": [
+        "CreateSweepMesh"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.sweep_copy.options",
+      "label": "Sweep Tube (Curve Copy) Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.sweep_curve",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve Tools"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sweep a round profile on an independent copy of one static 3D curve. The result stays editable as a curve and does not follow the source.",
+      "source": "scripts/modules/axismeld/sweep_curve.py",
+      "maya": [
+        "CreateSweepMeshOptions"
       ],
       "key": null,
       "ctrl": false,

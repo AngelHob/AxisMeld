@@ -108,6 +108,8 @@ def _modify_option(reference, command):
 
 
 def _primitive_option(reference, command):
+    if command == 'curve.sweep_copy' and _fixed_pair(reference, 'maya.common.create.sweep_mesh', '', ''):
+        return command + '.options'
     entry = create_object_entries.resolve(reference, command) or curve_create_option(reference, command)
     if entry:
         return entry
@@ -307,6 +309,7 @@ _RESOLVERS = {
     'modeling.mesh_display': _mesh_display_option,
 }
 DIALOGS = frozenset({
+    'curve.sweep_copy.options',
     *create_object_entries.OPTIONS, *CURVE_CREATE_OPTIONS,
     'transform.proportional.options', 'display.attribute_samples.options',
     'mesh.make_hole_copy.options',

@@ -51,16 +51,24 @@ def _state(context):
 
 
 def _create(op, context, hard):
+    def prepare(data):
+        # RNA rebuilds the endpoint-clamped knot vector on this data-block only.
+        data.splines[0].use_bezier_u = hard
+
+    return publish_copy(op, context, 'Hard Center CV' if hard else 'Simple Interior Knots', prepare)
+
+
+def publish_copy(op, context, name, prepare, *, copy_render_visibility=False):
     source = context.active_object
     layer = context.view_layer
     data = result = None
     try:
         data = source.data.copy()
         data.use_fake_user = False
-        # RNA rebuilds the endpoint-clamped knot vector on this data-block only.
-        data.splines[0].use_bezier_u = hard
-        name = 'Hard Center CV' if hard else 'Simple Interior Knots'
+        prepare(data)
         result = bpy.data.objects.new(name, data)
+        if copy_render_visibility:
+            result.hide_render = source.hide_render
         result.rotation_mode = source.rotation_mode
         result.matrix_world = source.matrix_world
         context.collection.objects.link(result)

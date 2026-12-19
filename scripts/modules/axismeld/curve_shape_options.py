@@ -21,7 +21,7 @@ _TITLES = {
 }
 
 
-def _geometry(context, sweep):
+def _geometry(context, sweep, *, tube=False):
     obj, view = context.active_object, context.space_data
     if (context.mode != 'OBJECT' or not obj or getattr(view, 'type', '') != 'VIEW_3D' or view.local_view or
             obj not in context.selected_objects or len(context.selected_objects) != (2 if sweep else 1)):
@@ -41,7 +41,7 @@ def _geometry(context, sweep):
     if path.users != 1 or len(obj.users_scene) != 1:
         return None
     if not sweep:
-        return sources if path.dimensions == '2D' and not path.bevel_object else None
+        return sources if path.dimensions == ('3D' if tube else '2D') and not path.bevel_object else None
     profile = sources[1].data
     if (path.dimensions != '3D' or path.bevel_object not in (None, sources[1]) or profile.bevel_object or
             path.splines[0].use_cyclic_u or not profile.splines[0].use_cyclic_u or
@@ -69,7 +69,7 @@ def _inputs(context, action):
         return (source,) if source else None
     if action in {'CUT', 'MARK'}:
         return curve_intersections._sources(context, action == 'CUT')
-    return _geometry(context, action == 'SWEEP')
+    return _geometry(context, action == 'SWEEP', tube=action == 'TUBE')
 
 
 def _stamp(context, action):

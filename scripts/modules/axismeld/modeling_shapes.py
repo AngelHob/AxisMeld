@@ -156,6 +156,16 @@ for _key, _label, _identity, _capped, _hint in (
                          replayable=False, difference=_hint, source='scripts/modules/axismeld/surface_bevel.py'))
 
 
+for _options in (False, True):
+    _specs.append(op('curve.sweep_copy' + ('.options' if _options else ''),
+                     'Sweep Tube (Curve Copy)' + (' Options' if _options else ''),
+                     'Create', 'axismeld.sweep_curve', kwargs={'show_options': _options},
+                     section=('Curve Tools',), requires='object', invoke=_options, replayable=False,
+                     maya=('CreateSweepMesh' + ('Options' if _options else ''),),
+                     difference='Sweep a round profile on an independent copy of one static 3D curve. '
+                                'The result stays editable as a curve and does not follow the source.',
+                     source='scripts/modules/axismeld/sweep_curve.py'))
+
 CURVE_OPTIONS['curve.cv_hardness.options'] = ('curve.cv_hardness', 'maya.modeling.curves.cv_hardness', 'CVHardness')
 for _options in (False, True):
     _specs.append(op('curve.cv_hardness' + ('.options' if _options else ''),

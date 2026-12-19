@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 1195 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
+新增 1197 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -989,6 +989,8 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | surface.bevel.options / Surfaces > Construct | Bevel Options / adapted | OBJECT / axismeld.surface_bevel INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Create an open polygon wall with bevels at both ends from one convex local XY curve. |
 | surface.bevel_plus / Surfaces > Construct | Bevel Plus / adapted | OBJECT / axismeld.surface_bevel EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Create a capped polygon solid with bevels at both ends from one convex local XY curve. |
 | surface.bevel_plus.options / Surfaces > Construct | Bevel Plus Options / adapted | OBJECT / axismeld.surface_bevel INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Create a capped polygon solid with bevels at both ends from one convex local XY curve. |
+| curve.sweep_copy / Create > Curve Tools | Sweep Tube (Curve Copy) / adapted | OBJECT / axismeld.sweep_curve EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Sweep a round profile on an independent copy of one static 3D curve. The result stays editable as a curve and does not follow the source. |
+| curve.sweep_copy.options / Create > Curve Tools | Sweep Tube (Curve Copy) Options / adapted | OBJECT / axismeld.sweep_curve INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Sweep a round profile on an independent copy of one static 3D curve. The result stays editable as a curve and does not follow the source. |
 | curve.cv_hardness / Curves > Edit | Harden Center CV (Reshape Copy) / adapted | OBJECT / axismeld.cv_hardness EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Reshape a copy by changing knot multiplicity. Keep the open clamped NURBS original. Center CV only. Five quadratic or seven cubic controls. Use Options to restore simple knots. |
 | curve.cv_hardness.options / Curves > Edit | Center CV Hardness (Reshape Copy)… / adapted | OBJECT / axismeld.cv_hardness INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Reshape a copy by changing knot multiplicity. Keep the open clamped NURBS original. Center CV only. Five quadratic or seven cubic controls. Use Options to restore simple knots. |
 | curve.align / Curves > Edit | Align Curve Copy / adapted | OBJECT / axismeld.align_curve_copy EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Align a new copy to the start of the active curve. Use two open Bézier or clamped NURBS curves. Both originals are kept. No curvature matching or attachment. |

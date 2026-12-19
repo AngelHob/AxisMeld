@@ -19,7 +19,7 @@ from axismeld import (attribute_spreadsheet, file_path_editor, menubar_actions, 
                        window_layers, window_light_linking, window_lights, window_node_choice,
                        window_playblast, window_render_properties)
 from axismeld import edit_by_type_ui, edit_keys_ui, file_format_options, file_reference_options, file_save_options
-from axismeld import recent_projects, scene_archive
+from axismeld import recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
 from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
@@ -1401,7 +1401,7 @@ classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_l
             *window_playblast.classes, *window_node_choice.classes,
             *edit_by_type_ui.classes, *edit_keys_ui.classes, *file_format_options.classes, *file_reference_options.classes,
             *file_save_options.classes,
-            *recent_projects.classes, *scene_archive.classes,
+            *recent_projects.classes, *scene_archive.classes, *selection_relationships.classes,
             AXISMELD_MT_export_selection,
             AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
             AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_pies, AXISMELD_MT_view_more,

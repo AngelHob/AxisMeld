@@ -57,6 +57,10 @@ PANEL_ROWS = {
 RENDER_TABS = {'properties.render': 'RENDER', 'window.render_layers': 'VIEW_LAYER',
                'window.shading_group': 'MATERIAL'}
 WINDOW_ADAPTERS = {
+    'window.collection_membership': ('maya.common.windows.relationship_editors.display_layers',
+                                     'LayerRelationshipEditor'),
+    'window.partition_membership': ('maya.common.windows.relationship_editors.partitions',
+                                    'PartitionEditor'),
     'window.animation_layers': ('maya.common.windows.relationship_editors.animation_layers',
                                 'AnimLayerRelationshipEditor'),
     'editor.trax': ('maya.common.windows.animation_editors.trax_editor', 'CharacterAnimationEditor'),
@@ -84,6 +88,10 @@ WINDOW_ADAPTERS = {
 }
 LEGACY_EDITORS = ('editor.text', 'editor.console', 'editor.nla', 'editor.shader')
 for _key, _label, _icon, _hint in (
+        ('window.collection_membership', 'Collection Membership (Selection)', 'OUTLINER_COLLECTION',
+         'Review and edit direct collection links of selected objects in this view layer'),
+        ('window.partition_membership', 'Partitioned Object Sets (Selection)', 'GROUP',
+         'Review and edit selected objects in mutually exclusive local quick sets'),
         ('window.animation_layers', 'Animation Layers (Object NLA Tracks)', 'NLA_PUSHDOWN',
          'Show NLA tracks for the selected active object without changing the sidebar'),
         ('editor.trax', 'Trax · Nonlinear Animation (New Window)', 'NLA',
@@ -240,10 +248,14 @@ def _live_window(context):
 
 _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
-OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | {'window.channel_control', 'window.animation_layers'}
+_MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
+OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {'window.channel_control', 'window.animation_layers'}
 
 
 def _object_editor(key):
+    if key in _MEMBERSHIP:
+        from . import selection_relationships
+        return selection_relationships
     if key == 'window.animation_layers':
         from . import window_layers
         return window_layers

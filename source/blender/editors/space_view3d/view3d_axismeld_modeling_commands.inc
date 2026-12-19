@@ -101,6 +101,8 @@
 "curve.straighten.options",
 "curve.subdivide",
 "curve.subdivide.options",
+"curve.sweep_copy",
+"curve.sweep_copy.options",
 "curve.three_point_arc",
 "curve.three_point_arc.options",
 "curve.tilt",

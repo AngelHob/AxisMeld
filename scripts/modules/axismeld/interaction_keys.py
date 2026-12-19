@@ -6,6 +6,7 @@ from . import cycle_background, cycle_rig, file_references, hotbox_rows_key, man
 from . import mask_menu, pixel_move_entries, select_bones_entries, viewport_time
 
 CREATE_CAMERA = 'view.create_camera_from_view'
+VIEW_HOME = 'view.default_view'
 DEFAULT_MATERIAL = 'view.use_default_material'
 RECENT_TOOL = 'tool.recent'
 ISOLATE_SELECTED = 'display.isolate_selected'
@@ -23,10 +24,12 @@ WALK = {'selection.walk_' + direction.lower(): direction for direction in ('UP',
 VIEW_TIME = frozenset((*viewport_time.ACTIONS, *viewport_time.PIES))
 REPEAT = viewport_time.REPEAT | frozenset(WALK)
 OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK})
-VIEW = menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS | {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | SIZE_KEYS | VIEW_TIME
+VIEW = (menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS |
+        {DEFAULT_MATERIAL, CYCLE_BACKGROUND, VIEW_HOME} | SIZE_KEYS | VIEW_TIME)
 KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED, VIRTUAL_TIME}
-ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS, {VIRTUAL_TIME})
+ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS, {VIRTUAL_TIME, VIEW_HOME})
 ALIASES = {
+    'GoToDefaultView': VIEW_HOME,
     'TimeDraggerToolActivate': VIRTUAL_TIME,
     'TimeDraggerToolDeactivate': VIRTUAL_TIME,
     **{rtc: key for key, rtc, *_ in viewport_time.BINDINGS},

@@ -189,6 +189,10 @@ def _walk(nodes):
 
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
+    if (root_id == 'common.create' and reference.get('id') == 'maya.common.create.sweep_mesh' and
+            reference.get('kind') == 'item' and reference.get('maya_command') == '' and
+            tuple(reference.get('path', ())) == ('Create', 'Sweep Mesh')):
+        return 'curve.sweep_copy', SPECS['curve.sweep_copy'].difference
     selection_set = hotbox_sets.BINDINGS.get((root_id, reference.get('id'), identity))
     if selection_set:
         return selection_set
@@ -256,6 +260,16 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if reference.get('id') == 'common.create' and not any(
+            row['id'] == 'maya.common.create.sweep_mesh' for row in children):
+        # The hotbox capture omits this row. Reuse the menubar entry including its option box.
+        from .menubar_reference import REFERENCE_MENUS as menubar
+        sweep = next((row for root in menubar if root['id'] == 'common.create'
+                      for row in root['children'] if row['id'] == 'maya.common.create.sweep_mesh'), None)
+        if sweep:
+            index = next((i for i, row in enumerate(children)
+                          if row['id'] == 'maya.common.create.polygon_type'), len(children))
+            return (*children[:index], sweep, *children[index:])
     if reference.get('id') in {'maya.common.display.hide', 'maya.common.display.show'}:
         verb = reference['id'].rsplit('.', 1)[-1]
         command = verb.title() + 'SubdivSurfaces'
@@ -291,6 +305,7 @@ ADAPTED_LABELS = frozenset({
     'selection.rigid_constraints', 'selection.cloth_objects',
     *BRUSH_LABELS, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
     'sculpt.smooth_target', 'sculpt.mask_target',
+    'curve.sweep_copy',
     *FACE_MATERIAL_COMMANDS,
     'snap.live_target', 'display.surface_hulls', 'display.surface_cvs', 'display.lattice_points',
     'display.transform_center', 'selection.hook_targets', 'mesh.crease_set_weight',

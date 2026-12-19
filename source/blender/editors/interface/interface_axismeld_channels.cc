@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <utility>
 
 #include "MEM_guardedalloc.h"
 
@@ -52,6 +53,8 @@ struct ChannelStack {
   /* Region-local pixels, upper edges exclusive. No cached Panel, Button or RNA pointers. */
   std::array<rcti, SectionCount> bounds{};
   std::array<int, 2> scroll{};
+  int other_layer_scroll = 0;
+  bool animation_page = false;
   std::array<int, 2> limit{};
   rcti grip{};
   float layer_fraction = 0.34f;
@@ -161,6 +164,18 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
     storage = std::make_shared<ChannelStack>();
   }
   ChannelStack &s = *storage;
+  /* Switch before clamping to the new content height. An empty NLA page must not
+   * reset the collection list. The marker also works with icon-only tabs. */
+  for (const Button &button : parts[LayerBar]->runtime->block->buttons()) {
+    if (const auto page = button_context_string_get(&button, "axismeld_layer_page")) {
+      const bool animation = *page == "ANIM";
+      if (animation != s.animation_page) {
+        std::swap(s.scroll[1], s.other_layer_scroll);
+        s.animation_page = animation;
+      }
+      break;
+    }
+  }
   s.active = true;
   View2D &v2d = region->v2d;
   const int height = region->winy;
@@ -314,6 +329,7 @@ struct ChannelDrag {
   int start_y;
   int start_offset;
   float initial_fraction;
+  bool animation_page;
 };
 
 static void drag_remove(bContext *C, void *userdata)
@@ -330,7 +346,8 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
   ARegion *region = CTX_wm_region(C);
   ChannelDrag &drag = *static_cast<ChannelDrag *>(userdata);
   const auto stack = drag.stack.lock();
-  const bool valid = region && stack && stack->active && region->runtime->channel_stack == stack;
+  const bool valid = region && stack && stack->active && region->runtime->channel_stack == stack &&
+                     (drag.pane != 1 || drag.animation_page == stack->animation_page);
   const bool cancel = ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE, WINDEACTIVATE);
   const bool finish = event->type == LEFTMOUSE && event->val == KM_RELEASE;
   if (valid && (cancel || finish || event->type == MOUSEMOVE)) {
@@ -407,6 +424,7 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
     ChannelDrag *drag = MEM_new<ChannelDrag>(__func__);
     drag->stack = stack;
     drag->pane = pane;
+    drag->animation_page = stack->animation_page;
     drag->start_y = event->xy[1];
     drag->initial_fraction = stack->layer_fraction;
     drag->start_offset = pane == -1 ? BLI_rcti_cent_y(&grip) : stack->scroll[pane];

@@ -145,7 +145,8 @@ def validate_global_bindings(base, bindings):
     # dispatch e.g. object.delete in place of the requested menu set.
     defaults = baseline_bindings()
     remaps = [(command, event) for command, event in bindings.items()
-              if (command in MENU_SET_COMMANDS or command in VIEW_STEP_KEYS or command == interaction_keys.VIRTUAL_TIME)
+              if (command in MENU_SET_COMMANDS or command in VIEW_STEP_KEYS or
+                  command in {interaction_keys.VIRTUAL_TIME, interaction_keys.VIEW_HOME})
               and event and event != defaults[command]]
     if not remaps:
         return
@@ -174,7 +175,7 @@ def validate_global_bindings(base, bindings):
                     if (name not in (*command_targets(command), 'Object Non-modal', '3D View Generic', '3D View')
                             or operator == HELD_GESTURES[command]):
                         continue
-                elif command in VIEW_STEP_KEYS:
+                elif command in VIEW_STEP_KEYS or command == interaction_keys.VIEW_HOME:
                     if name not in {'Object Mode', 'Mesh', 'Object Non-modal', '3D View Generic', '3D View'}:
                         continue
                     if operator == 'axismeld.command' and data and ('command', command) in data.get('properties', ()):
@@ -549,14 +550,18 @@ def interaction_key_free(context, command, event):
         if scope not in _map_modes(km):
             continue
         for item in km.keymap_items:
-            if not item.active or item.type != event.type or item.value not in {'ANY', 'PRESS'}:
+            if not item.active or item.type != event.type:
+                continue
+            # Home is a fallback even for a stock binding or a release-only shortcut.
+            if command != interaction_keys.VIEW_HOME and item.value not in {'ANY', 'PRESS'}:
                 continue
             if (item.idname in {'axismeld.command', 'axismeld.bone_command'} and
                     getattr(item.properties, 'command', '') == command):
                 continue
             if command == interaction_keys.VIRTUAL_TIME and item.idname == HELD_GESTURES[command]:
                 continue
-            if not (item.is_user_defined or item.is_user_modified or item.id <= 0):
+            if command != interaction_keys.VIEW_HOME and not (
+                    item.is_user_defined or item.is_user_modified or item.id <= 0):
                 continue
             if item.key_modifier != 'NONE':
                 continue
@@ -567,6 +572,8 @@ def interaction_key_free(context, command, event):
 
 
 def _command_modes(command, *, pose_space=False):
+    if command == interaction_keys.VIEW_HOME:
+        return frozenset({'Object Mode', 'Mesh'})
     if command in interaction_keys.VIEW_TIME:
         return _MODEL_MODES.union({'Pose'})
     if command in interaction_keys.VIEW:

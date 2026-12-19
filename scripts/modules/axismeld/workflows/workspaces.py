@@ -30,6 +30,9 @@ WORKSPACE_ROWS = {
     WORKSPACE_MENU + '.disable_docking_undocking': ('LOCK', ''),
 }
 WORKSPACE_COMMANDS = {'workspace.' + row.rsplit('.', 1)[-1]: row for row in WORKSPACE_ROWS}
+# The top bar already has its own deletion submenu for arbitrary personal layouts.
+REMOVE_CURRENT = 'workspace.delete_current_workspace'
+WORKSPACE_COMMANDS[REMOVE_CURRENT] = WORKSPACE_MENU + '.delete_current_workspace'
 
 
 # Stable menu, shelf, 3D sidebar and companion editor IDs. Labels never serve as IDs.

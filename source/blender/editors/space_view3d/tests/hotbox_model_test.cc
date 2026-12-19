@@ -154,13 +154,14 @@ TEST(hotbox_model, WorkspaceCommandsBelongToOneRowAndCloseBeforeDispatch)
                                    "reset_current_workspace_to_factory_default",
                                    "import_workspace_files",
                                    "export_workspace_file",
-                                   "save_current_workspace_as"}) {
+                                   "save_current_workspace_as",
+                                   "delete_current_workspace"}) {
     ASSERT_TRUE(parse_menu_snapshot(workspace(leaf(name, name)), out, error)) << name << error;
     EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf(name, name)), out, error));
     EXPECT_TRUE(hotbox_command_closes("workspace." + name));
     EXPECT_FALSE(parse_menu_snapshot(workspace(leaf("other", name)), out, error));
   }
-  EXPECT_FALSE(parse_menu_snapshot(workspace(leaf("delete_current_workspace", "delete_current_workspace")),
+  EXPECT_FALSE(parse_menu_snapshot(workspace(leaf("delete_current_workspace", "general")),
                                    out,
                                    error));
 }

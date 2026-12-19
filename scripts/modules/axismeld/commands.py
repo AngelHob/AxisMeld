@@ -19,7 +19,8 @@ MENU_SET_COMMANDS = MappingProxyType({'view.menu_set_' + key.lower(): key for ke
 PANEL_DISPLAY_COMMANDS = frozenset({'view.maximize_panel', 'view.focus_panel'})
 SHADING_KEYS = MappingProxyType({'view.material_preview': 'SIX', SCENE_LIGHTS: 'SEVEN'})
 VIEW_STEP_KEYS = MappingProxyType({VIEW_BACK: 'LEFT_BRACKET', VIEW_FORWARD: 'RIGHT_BRACKET'})
-VIEW_MODE_KEYS = MappingProxyType({**SHADING_KEYS, **VIEW_STEP_KEYS, PERSP_ORTHO: 'P'})
+VIEW_MODE_KEYS = MappingProxyType({**SHADING_KEYS, **VIEW_STEP_KEYS, PERSP_ORTHO: 'P',
+                                   interaction_keys.VIEW_HOME: 'HOME'})
 SOURCE_URL = ('https://help.autodesk.com/cloudhelp/2026/ENU/Maya-KeyboardShortcuts/files/'
               'GUID-30CACC9D-8FBE-4B85-8A8F-C5ADF32DDD4E.htm')
 
