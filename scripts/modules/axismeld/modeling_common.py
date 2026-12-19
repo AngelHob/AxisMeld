@@ -676,7 +676,7 @@ for _suffix, _label, _rtc in (
     _specs.append(op('object.texture_to_geometry' + _suffix, _label, 'Modify',
                      'axismeld.texture_to_geometry', modes=O, invoke=True, section=('Convert',),
                      maya=(_rtc,), kwargs={'show_options': bool(_suffix)}, replayable=False,
-                     difference='Trace one image mask into a new mesh at the origin or on the selected UV surface. No color segmentation.',
+                     difference='Create a new mesh from contours or flat colors, at the origin or on the selected UV surface.',
                      source='scripts/modules/axismeld/texture_to_geometry.py'))
 for _key, _label, _action, _rtc in (
         ('object.convert_mesh.options', 'NURBS to Polygons Options', 'SURFACE', 'NURBSToPolygonsOptions'),

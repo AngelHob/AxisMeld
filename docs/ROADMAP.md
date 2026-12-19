@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R152 · 纹理平面分色（开发中）
+
+- [平面分色输出](development/2026-12-20-texture-colors.md) 对图标、标牌和像素画增加边界与颜色输出，保留原图和材质。
+
 ## 2026-12-20 · R149–R151 · 滑动边、层区间和工具选项（开发中）
 
 - [滑动边设置](development/2026-12-20-weldops.md)、[显示层追加区间](development/2026-12-20-layer-extend-range.md)和[变换工具选项快捷键](development/2026-12-20-toolops.md)进入待验清单。

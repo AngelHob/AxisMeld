@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Create a new mesh from contours or flat colors, at the origin or on the selected UV surface.': '从轮廓或平面色块生成新网格，放在原点或贴合选中物体的 UV 表面。',
+    'Use at most 64 colors or reduce the color levels': '最多支持 64 组颜色，请降低色阶或简化图像',
+    'Use fewer color boundaries or a smaller image': '颜色边界过多，请简化色块或减小图像',
     'Trace one image mask into a new mesh at the origin or on the selected UV surface. No color segmentation.': '将单张图像的前景转为新网格，放在原点或贴合选中网格的 UV 表面。暂不自动分色。',
     'This build does not include native texture tracing': '此构建未包含原生纹理描摹功能',
     'Choose a single still image': '请选择一张静态图像',

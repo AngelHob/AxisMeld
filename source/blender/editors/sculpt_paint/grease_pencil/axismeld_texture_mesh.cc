@@ -14,12 +14,16 @@
 #  include <climits>
 #  include <cstdint>
 
+#  include "BKE_attribute.h"
 #  include "BKE_attribute.hh"
 #  include "BKE_context.hh"
 #  include "BKE_curves.hh"
 #  include "BKE_image.hh"
 #  include "BKE_lib_id.hh"
+#  include "BKE_material.hh"
 #  include "BKE_mesh.hh"
+#  include "BKE_node.hh"
+#  include "BKE_node_runtime.hh"
 #  include "BKE_object.hh"
 #  include "BKE_report.hh"
 
@@ -27,17 +31,23 @@
 #  include "BLI_map.hh"
 #  include "BLI_math_matrix.hh"
 #  include "BLI_math_vector.hh"
+#  include "BLI_math_vector_c.hh"
 #  include "BLI_vector.hh"
 
 #  include "DEG_depsgraph.hh"
+#  include "DEG_depsgraph_build.hh"
 #  include "DEG_depsgraph_query.hh"
 #  include "DNA_image_types.h"
+#  include "DNA_material_types.h"
 #  include "DNA_mesh_types.h"
+#  include "DNA_node_types.h"
 #  include "DNA_object_types.h"
 #  include "DNA_view3d_types.h"
 #  include "ED_object.hh"
 #  include "ED_screen.hh"
+#  include "IMB_colormanagement.hh"
 #  include "IMB_imbuf_types.hh"
+#  include "NOD_defaults.hh"
 #  include "RNA_access.hh"
 #  include "RNA_define.hh"
 #  include "WM_api.hh"
@@ -48,7 +58,7 @@
 namespace blender::ed::sculpt_paint::greasepencil {
 namespace texture_mesh {
 
-enum class Foreground { Alpha, Dark, Light, Automatic };
+enum class Foreground { Alpha, Dark, Light, Automatic, Palette };
 
 static Foreground default_mask(const ImBuf &image)
 {
@@ -105,6 +115,7 @@ static double area2(const double2 a, const double2 b, const double2 c)
 
 struct Constraints {
   Vector<double2> points;
+  Vector<int2> edges;
   Vector<int> corners;
   Vector<int> offsets = {0};
   /* Faces before this index are contours. Remaining faces are source triangles. */
@@ -179,11 +190,204 @@ struct Constraints {
   {
     meshintersect::CDT_input<double> input;
     input.vert = points.as_span();
+    input.edge = edges.as_span();
     input.face_offsets = OffsetIndices<int>(offsets.as_span());
     input.face_vert_indices = corners.as_span();
     input.needed_ids = CDT_ORIG_FACES;
     input.epsilon = 1.0e-8;
     return meshintersect::delaunay_2d_calc(input, CDT_FULL);
+  }
+};
+
+/* Color regions use one arrangement for all colors. Tracing each color separately
+ * would fit two different splines along what should have been a shared edge. */
+struct ColorRegions {
+  struct Swatch {
+    double3 sum = double3(0);
+    int count = 0;
+    int slot = -1;
+  };
+  static constexpr int max_colors = 64;
+  static constexpr int max_lines = 100000;
+  int width = 0;
+  int height = 0;
+  Array<int8_t> pixels;
+  Vector<Swatch> swatches;
+  Vector<float3> used;
+  bool materials = false;
+
+  bool read_pixels(const ImBuf &image, const int levels, const float threshold)
+  {
+    width = image.x;
+    height = image.y;
+    const float *pixels_float = image.float_data();
+    const uchar *pixels_byte = image.byte_data();
+    pixels.reinitialize(width * height);
+    Map<int3, int> groups;
+    Array<float> row(width * 3);
+    for (const int y : IndexRange(height)) {
+      /* Use the image's color space for the output. Group byte images by their stored
+       * RGB so that exact palette entries remain distinguishable at 256 levels. */
+      if (!pixels_float) {
+        for (const int x : IndexRange(width)) {
+          const uchar *rgb = pixels_byte + 4 * (y * width + x);
+          for (int c = 0; c < 3; c++) {
+            row[x * 3 + c] = rgb[c] / 255.0f;
+          }
+        }
+        IMB_colormanagement_colorspace_to_scene_linear(
+            row.data(), width, 1, 3, &image.byte_colorspace(), false);
+      }
+      for (const int x : IndexRange(width)) {
+        const int index = y * width + x;
+        const float alpha = pixels_float ? pixels_float[index * 4 + 3] :
+                                           pixels_byte[index * 4 + 3] / 255.0f;
+        if (!(alpha > 0.0f && alpha >= threshold)) {
+          pixels[index] = -1;
+          continue;
+        }
+        int3 key;
+        float3 rgb;
+        for (int c = 0; c < 3; c++) {
+          rgb[c] = pixels_float ? pixels_float[index * 4 + c] / alpha : row[x * 3 + c];
+          if (!std::isfinite(rgb[c])) {
+            return false;
+          }
+          const float sample = pixels_float ? rgb[c] : pixels_byte[index * 4 + c] / 255.0f;
+          key[c] = int(std::clamp(sample, 0.0f, 1.0f) * (levels - 1) + 0.5f);
+        }
+        const int id = groups.lookup_or_add_cb(key, [&]() -> int {
+          swatches.append(Swatch{});
+          return swatches.size() - 1;
+        });
+        if (id >= max_colors) {
+          return false;
+        }
+        pixels[index] = int8_t(id);
+        swatches[id].count++;
+        swatches[id].sum += double3(rgb);
+      }
+    }
+    return true;
+  }
+
+  int at(const int x, const int y) const
+  {
+    return (x >= 0 && x < width && y >= 0 && y < height) ? pixels[y * width + x] : -1;
+  }
+
+  bool add_boundaries(Constraints &input) const
+  {
+    /* Count junctions as well as runs. A checkerboard can have few long
+     * boundaries but quadratic intersections in the triangulation. */
+    int junctions = 0;
+    for (int y = 1; y < height; ++y) {
+      for (int x = 1; x < width; ++x) {
+        const int a = at(x - 1, y - 1), b = at(x, y - 1);
+        const int c = at(x - 1, y), d = at(x, y);
+        if ((a != b || c != d) && (a != c || b != d) && ++junctions > max_lines) {
+          return false;
+        }
+      }
+    }
+    Map<int2, int> indices;
+    auto vertex = [&](const int2 p) -> int {
+      return indices.lookup_or_add_cb(p, [&]() -> int {
+        input.points.append(double2(double(p.x) / width, double(p.y) / height));
+        return input.points.size() - 1;
+      });
+    };
+    for (const bool vertical : {false, true}) {
+      const int lines = vertical ? width : height;
+      const int length = vertical ? height : width;
+      for (int line = 0; line <= lines; ++line) {
+        int start = -1;
+        for (int step = 0; step <= length; ++step) {
+          const int x = vertical ? line : step;
+          const int y = vertical ? step : line;
+          const bool boundary = step < length &&
+                                at(x, y) != at(x - int(vertical), y - int(!vertical));
+          if (boundary && start < 0) {
+            start = step;
+          }
+          else if (!boundary && start >= 0) {
+            if (input.edges.size() >= max_lines) {
+              return false;
+            }
+            const int first = vertex(vertical ? int2(x, start) : int2(start, y));
+            const int last = vertex(int2(x, y));
+            input.edges.append(int2(first, last));
+            start = -1;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  int sample(const Span<int> face, const Span<double2> coords) const
+  {
+    const double2 p = (coords[face[0]] + coords[face[1]] + coords[face[2]]) / 3.0;
+    if (!(p.x >= 0.0 && p.x < 1.0 && p.y >= 0.0 && p.y < 1.0)) {
+      return -1;
+    }
+    return at(int(p.x * width), int(p.y * height));
+  }
+
+  int use(const int group)
+  {
+    Swatch &swatch = swatches[group];
+    if (swatch.slot < 0) {
+      swatch.slot = used.size();
+      used.append(float3(swatch.sum / double(swatch.count)));
+    }
+    return swatch.slot;
+  }
+
+  void assign(Mesh &mesh, const Span<int> slots) const
+  {
+    bke::MutableAttributeAccessor attributes = mesh.attributes_for_write();
+    bke::SpanAttributeWriter<ColorGeometry4f> colors =
+        attributes.lookup_or_add_for_write_only_span<ColorGeometry4f>("Color", bke::AttrDomain::Corner);
+    for (const int i : slots.index_range()) {
+      const float3 rgb = used[slots[i]];
+      colors.span.slice(i * 3, 3).fill(ColorGeometry4f(rgb.x, rgb.y, rgb.z, 1.0f));
+    }
+    colors.finish();
+    BKE_id_attributes_active_color_set(&mesh.id, StringRef("Color"));
+    BKE_id_attributes_default_color_set(&mesh.id, StringRef("Color"));
+    if (materials) {
+      bke::SpanAttributeWriter<int> indices = attributes.lookup_or_add_for_write_only_span<int>(
+          "material_index", bke::AttrDomain::Face);
+      indices.span.copy_from(slots);
+      indices.finish();
+    }
+  }
+
+  void add_materials(bContext *C, Main *bmain, Object *object) const
+  {
+    if (!materials) {
+      return;
+    }
+    for (const int slot : used.index_range()) {
+      Material *mat = BKE_material_add(bmain, "TextureColor");
+      const float3 color = used[slot];
+      mat->r = color.x;
+      mat->g = color.y;
+      mat->b = color.z;
+      nodes::node_tree_shader_default(C, bmain, &mat->id);
+      mat->nodetree->ensure_topology_cache();
+      for (bNode *node : mat->nodetree->nodes_by_type("ShaderNodeBsdfPrincipled"_ustr)) {
+        bNodeSocket *socket = bke::node_find_socket(*node, SOCK_IN, "Base Color"_ustr);
+        if (socket && socket->default_value) {
+          bNodeSocketValueRGBA *value = static_cast<bNodeSocketValueRGBA *>(socket->default_value);
+          copy_v3_v3(value->value, color);
+        }
+      }
+      id_us_min(&mat->id);
+      BKE_object_material_assign_single_obdata(bmain, object, mat, short(slot + 1));
+    }
+    DEG_relations_tag_update(bmain);
   }
 };
 
@@ -341,44 +545,73 @@ static wmOperatorStatus execute(bContext *C, wmOperator *op)
     return OPERATOR_CANCELLED;
   }
   Foreground mode = Foreground(RNA_enum_get(op->ptr, "foreground"));
-  if (mode == Foreground::Automatic) {
-    mode = default_mask(*ibuf);
-  }
-  image_trace::Bitmap *mask = make_mask(*ibuf, mode, RNA_float_get(op->ptr, "threshold"));
-  BKE_image_release_ibuf(image, ibuf, lock);
-  image_trace::TraceParams params;
-  params.size_threshold = RNA_int_get(op->ptr, "filter_size");
-  image_trace::Trace *trace = image_trace::trace_bitmap(params, *mask);
-  image_trace::free_bitmap(mask);
-  if (!trace) {
-    BKE_report(op->reports, RPT_ERROR, "Could not trace the image mask");
-    return OPERATOR_CANCELLED;
-  }
-  bke::CurvesGeometry curves = image_trace::trace_to_curves(
-      *trace, [&](const int2 &pixel) { return float3(pixel.x / pixels.x, pixel.y / pixels.y, 0); });
-  image_trace::free_trace(trace);
-  if (curves.points_num() == 0) {
-    BKE_report(op->reports, RPT_ERROR, "No foreground found at this threshold");
-    return OPERATOR_CANCELLED;
-  }
-  const int samples = RNA_int_get(op->ptr, "samples");
-  if (int64_t(curves.points_num()) * samples > 300000 ||
-      (surface && surface->corner_tris().size() > 150000)) {
+  Constraints input;
+  ColorRegions regions;
+  const bool use_colors = mode == Foreground::Palette;
+  if (surface && surface->corner_tris().size() > 150000) {
+    BKE_image_release_ibuf(image, ibuf, lock);
     BKE_report(op->reports, RPT_ERROR, "Reduce mask detail or simplify the target mesh");
     return OPERATOR_CANCELLED;
   }
-  curves.resolution_for_write().fill(samples);
-  Constraints input;
-  input.add_contours(curves);
-  if (!input.rings) {
-    BKE_report(op->reports, RPT_ERROR, "No foreground found at this threshold");
-    return OPERATOR_CANCELLED;
+  if (use_colors) {
+    regions.materials = RNA_boolean_get(op->ptr, "materials");
+    const bool ok = regions.read_pixels(
+        *ibuf, RNA_int_get(op->ptr, "levels"), RNA_float_get(op->ptr, "threshold"));
+    BKE_image_release_ibuf(image, ibuf, lock);
+    if (!ok) {
+      BKE_report(op->reports, RPT_ERROR, "Use at most 64 colors or reduce the color levels");
+      return OPERATOR_CANCELLED;
+    }
+    if (regions.swatches.is_empty()) {
+      BKE_report(op->reports, RPT_ERROR, "No foreground found at this threshold");
+      return OPERATOR_CANCELLED;
+    }
+    if (!regions.add_boundaries(input)) {
+      BKE_report(op->reports, RPT_ERROR, "Use fewer color boundaries or a smaller image");
+      return OPERATOR_CANCELLED;
+    }
+  }
+  else {
+    if (mode == Foreground::Automatic) {
+      mode = default_mask(*ibuf);
+    }
+    image_trace::Bitmap *mask = make_mask(*ibuf, mode, RNA_float_get(op->ptr, "threshold"));
+    BKE_image_release_ibuf(image, ibuf, lock);
+    image_trace::TraceParams params;
+    params.size_threshold = RNA_int_get(op->ptr, "filter_size");
+    image_trace::Trace *trace = image_trace::trace_bitmap(params, *mask);
+    image_trace::free_bitmap(mask);
+    if (!trace) {
+      BKE_report(op->reports, RPT_ERROR, "Could not trace the image mask");
+      return OPERATOR_CANCELLED;
+    }
+    bke::CurvesGeometry curves = image_trace::trace_to_curves(
+        *trace, [&](const int2 &pixel) { return float3(pixel.x / pixels.x, pixel.y / pixels.y, 0); });
+    image_trace::free_trace(trace);
+    if (curves.points_num() == 0) {
+      BKE_report(op->reports, RPT_ERROR, "No foreground found at this threshold");
+      return OPERATOR_CANCELLED;
+    }
+    const int samples = RNA_int_get(op->ptr, "samples");
+    if (int64_t(curves.points_num()) * samples > 300000) {
+      BKE_report(op->reports, RPT_ERROR, "Reduce mask detail or simplify the target mesh");
+      return OPERATOR_CANCELLED;
+    }
+    curves.resolution_for_write().fill(samples);
+    input.add_contours(curves);
+    if (!input.rings) {
+      BKE_report(op->reports, RPT_ERROR, "No foreground found at this threshold");
+      return OPERATOR_CANCELLED;
+    }
   }
   if (surface) {
     input.add_surface(*surface, uvs);
   }
 
   int64_t stride = 1;
+  while (stride < input.edges.size()) {
+    stride *= 10;
+  }
   for (const int i : IndexRange(input.rings)) {
     const int n = input.offsets[i + 1] - input.offsets[i];
     while (stride < n) {
@@ -397,12 +630,15 @@ static wmOperatorStatus execute(bContext *C, wmOperator *op)
   const float3x3 normal_matrix = target ? math::transpose(float3x3(target->world_to_object())) :
                                          float3x3::identity();
   Result result;
+  Vector<int> slots;
   for (const int i : cdt.face.index_range()) {
     if (cdt.face[i].size() != 3) {
       continue;
     }
-    const Span<uint32_t> ids = cdt.face_orig[i];
-    bool in_mask = false;
+    const Span<uint32_t> ids = cdt.face_orig.is_empty() ? Span<uint32_t>() :
+                                                        cdt.face_orig[i].as_span();
+    const int group = use_colors ? regions.sample(cdt.face[i], cdt.vert) : -1;
+    bool in_mask = group >= 0;
     for (const uint32_t id : ids) {
       if (id < uint32_t(input.rings)) {
         in_mask = !in_mask;
@@ -413,6 +649,9 @@ static wmOperatorStatus execute(bContext *C, wmOperator *op)
     }
     if (!surface) {
       result.flat_triangle(cdt.face[i], cdt.vert, size);
+      if (use_colors) {
+        slots.append(regions.use(group));
+      }
       continue;
     }
     for (const uint32_t id : ids) {
@@ -429,6 +668,9 @@ static wmOperatorStatus execute(bContext *C, wmOperator *op)
                               world,
                               normal_matrix,
                               offset);
+      if (use_colors && slots.size() < result.triangles.size()) {
+        slots.append(regions.use(group));
+      }
     }
   }
   if (result.triangles.is_empty()) {
@@ -437,12 +679,18 @@ static wmOperatorStatus execute(bContext *C, wmOperator *op)
   }
 
   Mesh *mesh = result.make_mesh();
+  if (use_colors) {
+    regions.assign(*mesh, slots);
+  }
   const View3D *view = CTX_wm_view3d(C);
   const ushort local_bits = (view && view->localvd) ? view->local_view_uid : 0;
   const float3 zero(0.0f);
   Object *object = ed::object::add_type(
       C, OB_MESH, "TextureMesh", zero, zero, false, local_bits);
   BKE_mesh_nomain_to_mesh(mesh, id_cast<Mesh *>(object->data), object);
+  if (use_colors) {
+    regions.add_materials(C, bmain, object);
+  }
   DEG_id_tag_update(object->data, ID_RECALC_GEOMETRY);
   WM_event_add_notifier(C, NC_OBJECT | ND_DRAW, object);
   return OPERATOR_FINISHED;
@@ -458,6 +706,7 @@ void AXISMELD_OT_texture_mask_mesh(wmOperatorType *ot)
       {int(Foreground::Alpha), "ALPHA", 0, "Alpha", ""},
       {int(Foreground::Dark), "DARK", 0, "Dark", ""},
       {int(Foreground::Light), "LIGHT", 0, "Light", ""},
+      {int(Foreground::Palette), "PALETTE", 0, "Flat Colors", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
   ot->name = "Texture to Geometry";
@@ -472,6 +721,8 @@ void AXISMELD_OT_texture_mask_mesh(wmOperatorType *ot)
   RNA_def_enum(ot->srna, "foreground", foreground, int(Foreground::Automatic), "Foreground", "");
   RNA_def_float_factor(ot->srna, "threshold", 0.5f, 0.0f, 1.0f, "Threshold", "", 0.0f, 1.0f);
   RNA_def_int(ot->srna, "filter_size", 2, 0, 4096, "Filter Small Regions", "", 0, 128);
+  RNA_def_int(ot->srna, "levels", 8, 2, 256, "Color Levels", "", 2, 32);
+  RNA_def_boolean(ot->srna, "materials", true, "Assign Materials", "");
   RNA_def_int(ot->srna, "samples", 4, 1, 24, "Curve Resolution", "", 1, 12);
   RNA_def_float(ot->srna, "size", 2.0f, 1.0e-6f, 1.0e6f, "Size", "", 0.01f, 100.0f);
   RNA_def_float(ot->srna, "offset", 0.001f, -1.0e6f, 1.0e6f, "Offset", "", -1.0f, 1.0f);

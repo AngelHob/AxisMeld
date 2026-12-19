@@ -10,7 +10,7 @@ from .free_image_plane import _local_still
 
 
 _ERRORS = (AttributeError, OSError, OverflowError, ReferenceError, RuntimeError, TypeError, ValueError)
-_ARGS = ('foreground', 'threshold', 'filter_size', 'samples', 'fit', 'offset', 'size')
+_ARGS = ('foreground', 'threshold', 'filter_size', 'samples', 'fit', 'offset', 'size', 'levels', 'materials')
 
 
 def _available():
@@ -93,7 +93,8 @@ def _convert(op, context, image):
         return bpy.ops.axismeld.texture_mask_mesh(
             'EXEC_DEFAULT', True, image_uid=image.session_uid, target_uid=target.session_uid if target else 0,
             foreground=op.foreground, threshold=op.threshold, filter_size=op.filter_size,
-            samples=op.samples, size=op.size, offset=op.offset)
+            samples=op.samples, size=op.size, offset=op.offset,
+            levels=op.levels, materials=op.materials)
     except RuntimeError as exc:
         op.report({'WARNING'}, str(exc))
         return {'CANCELLED'}
@@ -108,10 +109,13 @@ def _changed(op, context):
 class _MaskOptions:
     foreground: EnumProperty(items=(
         ('AUTO', 'Automatic', 'Use transparency when present, otherwise dark pixels'),
-        ('ALPHA', 'Alpha', ''), ('DARK', 'Dark Pixels', ''), ('LIGHT', 'Light Pixels', '')),
+        ('ALPHA', 'Alpha', ''), ('DARK', 'Dark Pixels', ''), ('LIGHT', 'Light Pixels', ''),
+        ('PALETTE', 'Flat Colors', 'Group pixels by RGB and use alpha for the background')),
         default='AUTO', options={'SKIP_SAVE'})
     threshold: FloatProperty(min=0.0, max=1.0, default=0.5, subtype='FACTOR', options={'SKIP_SAVE'})
     filter_size: IntProperty(min=0, max=4096, soft_max=128, default=2, options={'SKIP_SAVE'})
+    levels: IntProperty(min=2, max=256, soft_max=32, default=8, options={'SKIP_SAVE'})
+    materials: BoolProperty(default=True, options={'SKIP_SAVE'})
     samples: IntProperty(min=1, max=24, default=4, options={'SKIP_SAVE'})
     fit: BoolProperty(options={'SKIP_SAVE'})
     offset: FloatProperty(subtype='DISTANCE', min=-1.0e6, max=1.0e6, default=0.001, options={'SKIP_SAVE'})
@@ -120,11 +124,17 @@ class _MaskOptions:
     def draw_mask(self, context):
         layout = self.layout
         layout.use_property_split = True
-        for name, en, zh in (
-                ('foreground', 'Foreground', '前景'), ('threshold', 'Threshold', '阈值'),
-                ('filter_size', 'Ignore Islands Up To (px²)', '忽略小块上限（像素²）'),
-                ('samples', 'Curve Resolution', '曲线分辨率')):
-            layout.prop(self, name, text=text(context, en, zh), translate=False)
+        colors = self.foreground == 'PALETTE'
+        layout.prop(self, 'foreground', text=text(context, 'Segmentation', '分段方式'), translate=False)
+        if colors:
+            layout.prop(self, 'threshold', text=text(context, 'Alpha Threshold', '透明度阈值'), translate=False)
+            layout.prop(self, 'levels', text=text(context, 'Levels per Channel', '每通道色阶'), translate=False)
+            layout.prop(self, 'materials', text=text(context, 'Assign Materials', '分配材质'), translate=False)
+        else:
+            layout.prop(self, 'threshold', text=text(context, 'Threshold', '阈值'), translate=False)
+            layout.prop(self, 'filter_size', text=text(context, 'Ignore Islands Up To (px²)', '忽略小块上限（像素²）'),
+                        translate=False)
+            layout.prop(self, 'samples', text=text(context, 'Curve Resolution', '曲线分辨率'), translate=False)
         row = layout.row()
         row.enabled = bool(self._stamp[-1])
         row.prop(self, 'fit', text=text(context, 'Fit to Selection', '贴合选中物体'), translate=False)
@@ -132,8 +142,10 @@ class _MaskOptions:
             layout.prop(self, 'offset', text=text(context, 'Surface Offset', '表面偏移'), translate=False)
         else:
             layout.prop(self, 'size', text=text(context, 'Longest Side', '长边尺寸'), translate=False)
-        layout.label(text=text(context, 'One mask, with holes. No color materials.',
-                               '按前景轮廓生成网格，保留孔洞，不生成分色材质。'), translate=False, icon='INFO')
+        note = (text(context, 'Up to 64 groups. Colors are stored on face corners.', '最多 64 组，颜色保存在面角上。')
+                if colors else text(context, 'One mask, with holes. No color materials.',
+                                    '按前景轮廓生成网格，保留孔洞，不生成分色材质。'))
+        layout.label(text=note, translate=False, icon='INFO')
 
 
 class AXISMELD_OT_texture_to_geometry_file(_MaskOptions, bpy.types.Operator):
