@@ -97,6 +97,7 @@ WINDOW_ADAPTERS = {
     'window.display_layers': (_PANEL_PREFIX + 'display_layer_editor', 'DisplayLayerEditorWindow'),
     'window.connection_editor': (_PANEL_PREFIX + 'connection_editor', 'ConnectionEditor'),
     'window.namespace_editor': (_PANEL_PREFIX + 'namespace_editor', 'NamespaceEditor'),
+    'window.asset_editor': (_PANEL_PREFIX + 'asset_editor', 'AssetEditor'),
     'window.component_editor': (_PANEL_PREFIX + 'component_editor', 'ComponentEditor'),
     'editor.viewport': ('maya.common.windows.general_editors.viewport', 'DisplayViewport'),
     'window.attribute_spreadsheet': ('maya.common.windows.general_editors.attribute_spread_sheet', 'SpreadSheetEditor'),
@@ -150,6 +151,8 @@ for _key, _label, _icon, _hint in (
          'Choose parents, children or both and start from the active object or list for this opening.'),
         ('window.hypergraph_connections.options', 'Object Connection Options', 'PREFERENCES',
          'Choose inputs, outputs or both and start from the active object or list for this opening.'),
+        ('window.asset_editor', 'Asset Editor', 'OUTLINER_OB_GROUP_INSTANCE',
+         'Browse object and collection assets in this file, select available members or edit local metadata'),
         ('window.namespace_editor', 'Namespace Editor', 'SORTALPHA',
          'Browse object namespaces, select members or preview exact object names before applying'),
         ('window.connection_editor', 'Connection Editor (Transform Drivers)', 'DRIVER',
@@ -287,7 +290,7 @@ _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
 _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
 OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
-    *GRAPH_WINDOWS, *GRAPH_OPTIONS,
+    *GRAPH_WINDOWS, *GRAPH_OPTIONS, 'window.asset_editor',
     'window.channel_control', 'window.animation_layers', 'window.connection_editor', 'window.namespace_editor',
 }
 
@@ -296,6 +299,9 @@ def _object_editor(key):
     if key in GRAPH_WINDOWS or key in GRAPH_OPTIONS:
         from . import object_graph
         return object_graph
+    if key == 'window.asset_editor':
+        from . import asset_editor
+        return asset_editor
     if key == 'window.namespace_editor':
         from . import namespace_editor
         return namespace_editor

@@ -1189,6 +1189,20 @@ for _options in (False, True):
                      source='source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_border.py',
                      difference=('Choose the first and last U and V borders. Periodic directions have no border.'
                                  if _options else 'Select visible border control points of one open NURBS patch.')))
+for _transform, _identifier, _label, _rtc, _hint in (
+        (False, 'object.create_asset', 'Create Asset', 'CreateContainer',
+         'Link selected objects into a collection asset without changing the scene hierarchy'),
+        (True, 'object.create_asset_with_transform', 'Create Asset with Transform', 'CreateDagContainer',
+         'Parent complete static hierarchies to an asset Empty and store all members in a collection asset')):
+    for _options in (False, True):
+        _specs.append(op(_identifier + ('.options' if _options else ''),
+                         _label + (' Options' if _options else ''), 'Create',
+                         'axismeld.create_asset', modes=O, section=('Asset',),
+                         kwargs={'transform': _transform, 'advanced': _options},
+                         invoke=True, replayable=False, requires='selection',
+                         maya=(_rtc + ('Options' if _options else ''),),
+                         difference=_hint, source='scripts/modules/axismeld/create_asset.py'))
+
 for _options in (False, True):
     _specs.append(op('selection.object_partition' + ('.options' if _options else ''),
                      'Object Set Partitions' + (' Options' if _options else '…'), 'Create',

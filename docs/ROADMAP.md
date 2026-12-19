@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R44 · 原生资产创建与编辑入口（开发中）
+
+- [原生资产](development/2026-12-19-native-assets.md) 包含[集合](development/2026-12-19-asset-collection.md)、[可变换根](development/2026-12-19-asset-root.md)和[编辑器](development/2026-12-19-asset-editor.md)。
+
 ## 2026-12-19 · R43 · 物体命名空间编辑器（开发中）
 
 - [命名空间编辑器](development/2026-12-19-object-namespaces.md) 复用原生名称和撤销，分离[改名计划](development/2026-12-19-namespace-plan.md)和[选择及写入](development/2026-12-19-namespace-io.md)。

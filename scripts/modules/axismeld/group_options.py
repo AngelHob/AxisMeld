@@ -118,7 +118,7 @@ def _select(context, old, new, active):
         raise RuntimeError
 
 
-def _apply(context, operator, selected, parents):
+def _apply(context, operator, selected, parents, *, on_group_created=None):
     from .modeling_common_ops import _matrix_has_shear
     ungroup = operator.ungroup
     name = operator.group_name
@@ -173,6 +173,8 @@ def _apply(context, operator, selected, parents):
         if any(ob.parent != parent or not _close(ob.matrix_world, before[ob][3])
                for ob, parent in parents.items()):
             raise RuntimeError
+        if not ungroup and on_group_created is not None:
+            on_group_created(group)
         if ungroup:
             # Only selected Empty parents remain in the removal set.
             deleting = True

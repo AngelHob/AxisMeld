@@ -113,6 +113,12 @@ def _primitive_option(reference, command):
     entry = create_object_entries.resolve(reference, command) or curve_create_option(reference, command)
     if entry:
         return entry
+    if command == 'object.create_asset' and _fixed_pair(
+            reference, 'maya.common.create.asset.create_asset', 'CreateContainer'):
+        return command + '.options'
+    if command == 'object.create_asset_with_transform' and _fixed_pair(
+            reference, 'maya.common.create.asset.create_asset_with_transform', 'CreateDagContainer'):
+        return command + '.options'
     if command == 'selection.object_partition' and _fixed_pair(
             reference, 'maya.common.create.sets.partition', 'CreatePartition'):
         return command + '.options'
@@ -342,7 +348,7 @@ DIALOGS = frozenset({
     *(body + '.options' for body in modeling_tool_entries.ENTRIES),
     'surface.from_subdiv.options',
     'selection.similar.options',
-    'selection.object_partition.options',
+    'selection.object_partition.options', 'object.create_asset.options', 'object.create_asset_with_transform.options',
     'selection.contiguous_edges.options', 'mesh.subdiv_hole_copy.options',
     'mesh.create_construction_plane.options', 'display.custom_polygon.options', 'selection.surface_border.options',
     *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options',

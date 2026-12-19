@@ -300,6 +300,10 @@ _SELECTION_HINTS = {
     'selection.isoparm': 'Select one static open NURBS surface with overlays in Object Mode',
     'selection.vertex_face_pick': 'Use a single visible local edit mesh with overlays and no shape keys or edit modifiers',
     'selection.vertex_face_convert': 'Select components of a single visible edit mesh with overlays enabled',
+    'object.create_asset': 'Select editable local objects to create a collection asset',
+    'object.create_asset.options': 'Select editable local objects to create a collection asset',
+    'object.create_asset_with_transform': 'Select complete local static hierarchies with no parent above their roots',
+    'object.create_asset_with_transform.options': 'Select complete local static hierarchies with no parent above their roots',
     'selection.object_partition': 'Create two local object quick sets or open an existing partition in Object Mode',
     'selection.object_partition.options': 'Create two local object quick sets or open an existing partition in Object Mode',
     'selection.contiguous_edges': 'Select an open edge chain on one fully visible edit mesh',
@@ -466,7 +470,9 @@ def run(context, command, *, invoke=True):
         return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
     if not invoke and command in CAMERA_CLEAR:
         return {'CANCELLED'}
-    if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
+    if not invoke and command in {'object.create_asset', 'object.create_asset.options',
+                                  'object.create_asset_with_transform', 'object.create_asset_with_transform.options',
+                                  'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
         return {'CANCELLED'}
     if not invoke and command in sculpt_targets.VERTEX_ROWS:
         return {'CANCELLED'}
