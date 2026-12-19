@@ -828,6 +828,7 @@ COMMAND_POLLS.update({
     'deform.shape_mask_groups': shape_mask_groups.AXISMELD_OT_shape_mask_groups.poll,
     'deform.tension_copy': tension_copy.AXISMELD_OT_tension_copy.poll,
     'deform.tension_copy.options': tension_copy.AXISMELD_OT_tension_copy.poll,
+    'deform.rigid_translation_copy.options': rigid_translation.AXISMELD_OT_rigid_translation_copy.poll,
     'deform.rigid_translation_copy': rigid_translation.AXISMELD_OT_rigid_translation_copy.poll,
     'deform.display_input_wire': lambda c: intermediate_source.available(c, True),
     'deform.hide_input_wire': lambda c: intermediate_source.available(c, False),

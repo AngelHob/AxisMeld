@@ -7,7 +7,7 @@ from hashlib import blake2b
 from math import fsum, isfinite
 
 import bpy
-from bpy.props import FloatProperty
+from bpy.props import BoolProperty, FloatProperty
 
 from . import menubar_runtime
 from .cleanup_selection import _text
@@ -86,7 +86,7 @@ def _capture(context):
     return obj, stamp, mask, rest, moved
 
 
-def _graph(tree, name):
+def _graph(tree, name, strength=None):
     def node(kind, x, y):
         item = tree.nodes.new(kind)
         item.location = x, y
@@ -116,15 +116,28 @@ def _graph(tree, name):
     link(geometry, mean.inputs['Geometry'])
     link(valid.outputs[0], mean.inputs['Selection'])
     link(delta.outputs[0], mean.inputs['Attribute'])
-    adjust = node('GeometryNodeSetPosition', 0, 300)
+    x = 420 if strength is not None else 0
+    adjust = node('GeometryNodeSetPosition', x, 300)
     link(geometry, adjust.inputs['Geometry'])
     link(valid.outputs[0], adjust.inputs['Selection'])
-    link(rest.outputs['Attribute'], adjust.inputs['Position'])
-    link(mean.outputs['Mean'], adjust.inputs['Offset'])
-    link(adjust.outputs[0], node('NodeGroupOutput', 240, 300).inputs[0])
+    if strength is None:
+        link(rest.outputs['Attribute'], adjust.inputs['Position'])
+        link(mean.outputs['Mean'], adjust.inputs['Offset'])
+    else:
+        # Offset the evaluated position by a fraction of the correction to mean translation.
+        correction = node('ShaderNodeVectorMath', -70, 0)
+        correction.operation = 'SUBTRACT'
+        link(mean.outputs['Mean'], correction.inputs[0])
+        link(delta.outputs[0], correction.inputs[1])
+        blend = node('ShaderNodeVectorMath', 160, 0)
+        blend.operation = 'SCALE'
+        blend.inputs['Scale'].default_value = strength
+        link(correction.outputs[0], blend.inputs[0])
+        link(blend.outputs[0], adjust.inputs['Offset'])
+    link(adjust.outputs[0], node('NodeGroupOutput', x + 240, 300).inputs[0])
 
 
-def _matches(obj, graph, mask, rest, moved):
+def _matches(obj, graph, mask, rest, moved, strength=None):
     result = _array(obj.evaluated_get(graph).data.vertices)
     if len(result) != len(rest):
         return False
@@ -133,12 +146,14 @@ def _matches(obj, graph, mask, rest, moved):
                   for i, inside in enumerate(mask) if inside) / count for axis in range(3)]
     for i, value in enumerate(result):
         expected = rest[i] + shift[i % 3] if mask[i // 3] else moved[i]
+        if strength is not None and mask[i // 3]:
+            expected = moved[i] + strength * (expected - moved[i])
         if abs(value - expected) > 2e-5 * max(1.0, abs(expected), abs(rest[i])):
             return False
     return True
 
 
-def _create(context, obj, mask, rest, moved, offset):
+def _create(context, obj, mask, rest, moved, offset, strength=None):
     label = _text(context, 'Rigid Translation Copy', '单组保形平移副本')
     mesh = copy = tree = None
     try:
@@ -158,14 +173,14 @@ def _create(context, obj, mask, rest, moved, offset):
         if copy.vertex_groups.get(name) is None:
             raise ValueError
         tree = bpy.data.node_groups.new(label, 'GeometryNodeTree')
-        _graph(tree, name)
+        _graph(tree, name, strength)
         nodes = copy.modifiers.new(label, 'NODES')
         nodes.node_group = tree
         nodes.show_in_editmode = False
         context.scene.collection.objects.link(copy)
         context.view_layer.update()
         if (not copy.visible_get(view_layer=context.view_layer, viewport=context.space_data) or
-                not _matches(copy, context.evaluated_depsgraph_get(), mask, rest, moved)):
+                not _matches(copy, context.evaluated_depsgraph_get(), mask, rest, moved, strength)):
             raise ValueError
     except Exception:
         if copy is not None:
@@ -182,6 +197,9 @@ class AXISMELD_OT_rigid_translation_copy(bpy.types.Operator):
     bl_label = 'Rigid Group Copy (Translation Only, No Rotation)'
     bl_options = {'INTERNAL', 'UNDO'}
 
+    show_options: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    strength: FloatProperty(name='Strength', subtype='FACTOR', default=1.0, min=0.0, max=1.0,
+                            options={'SKIP_SAVE'})
     offset: FloatProperty(subtype='DISTANCE', unit='LENGTH', options={'SKIP_SAVE'})
 
     @classmethod
@@ -207,22 +225,29 @@ class AXISMELD_OT_rigid_translation_copy(bpy.types.Operator):
         layout = self.layout
         layout.label(text=self._stamp[2], translate=False, icon='MESH_DATA')
         layout.label(text=f'{self._stamp[4]}  ({self._count})', translate=False, icon='GROUP_VERTEX')
-        layout.label(text=_text(context, 'All members follow one mean displacement. No rotation or scaling.',
-                                '整个组跟随同一平均位移，不跟随旋转和缩放。'), translate=False)
+        if self.show_options:
+            layout.prop(self, 'strength', slider=True, translate=False,
+                        text=_text(context, 'Rigid Strength', '保形强度'))
+            layout.label(text=_text(context, '0 keeps deformation. 1 follows mean translation only.',
+                                    '0 保留原变形，1 仅跟随组内平均平移。'), translate=False)
+        else:
+            layout.label(text=_text(context, 'All members follow one mean displacement. No rotation or scaling.',
+                                    '整个组跟随同一平均位移，不跟随旋转和缩放。'), translate=False)
         layout.label(text=_text(context, 'Independent copy in the scene root. Hidden from rendering.',
                                 '独立副本位于场景根集合，不参与渲染。'), translate=False)
         layout.prop(self, 'offset', text=_text(context, 'World X Offset', '世界 X 偏移'), translate=False)
 
     def execute(self, context):
         source = menubar_runtime._from_token(context, getattr(self, '_token', ''), True)
-        if not source or not isfinite(self.offset):
+        strength = self.strength if self.show_options else None
+        if not source or not isfinite(self.offset) or (strength is not None and not 0 <= strength <= 1):
             return {'CANCELLED'}
         with menubar_runtime._override(source):
             try:
                 obj, current, mask, rest, moved = _capture(context)
                 if current != self._stamp:
                     raise ValueError
-                _create(context, obj, mask, rest, moved, self.offset)
+                _create(context, obj, mask, rest, moved, self.offset, strength)
             except Exception:
                 self.report({'WARNING'}, _text(context, 'The target changed or rigid translation could not be evaluated.',
                                                '目标已变动，或无法求得可靠的单组保形平移结果。'))

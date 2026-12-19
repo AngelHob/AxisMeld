@@ -195,6 +195,11 @@ def _binding(reference, root_id, candidates):
             reference.get('kind') == 'item' and reference.get('maya_command') == '' and
             tuple(reference.get('path', ())) == ('Create', 'Sweep Mesh')):
         return 'curve.sweep_copy', SPECS['curve.sweep_copy'].difference
+    if (root_id == 'common.display' and reference.get('kind') == 'item' and
+            reference.get('id') == 'maya.common.display.rendering.camera_light_manipulator.select_camera_or_light' and
+            reference.get('maya_command') == '' and tuple(reference.get('path', ())) ==
+            ('Display', 'Rendering', 'Camera/Light Manipulator', 'Select Camera or Light')):
+        return 'display.camera_light_controls', SPECS['display.camera_light_controls'].difference
     selection_set = hotbox_sets.BINDINGS.get((root_id, reference.get('id'), identity))
     if selection_set:
         return selection_set
@@ -294,6 +299,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'display.camera_light_controls',
     'selection.visible_bones', 'selection.ik_targets', 'display.bone_names',
     'object.volume_sphere', 'object.volume_cube', 'object.volume_cone',
     'display.hide_fluid_domains', 'display.show_fluid_domains',

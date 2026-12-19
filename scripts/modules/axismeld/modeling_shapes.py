@@ -598,6 +598,13 @@ _specs.append(op('deform.rigid_translation_copy', 'Rigid Group Copy (Translation
                  difference='Keep one binary group rigid on a non-rendering Simple Deform copy. '
                             'Follow mean displacement only, without following rotation or separate islands.',
                  source='scripts/modules/axismeld/rigid_translation.py'))
+CURVE_OPTIONS['deform.rigid_translation_copy.options'] = (
+    'deform.rigid_translation_copy', 'maya.modeling.deform.solidify', 'Solidify')
+_specs.append(op('deform.rigid_translation_copy.options', 'Rigid Group Copy Strength...', 'Deform',
+                 'axismeld.rigid_translation_copy', requires='mesh', section=('Nonlinear and Smooth',),
+                 kwargs={'show_options': True}, maya=('SolidifyOptions',), invoke=True, replayable=False,
+                 difference='Blend the Simple Deform result with the group mean translation on an independent copy.',
+                 source='scripts/modules/axismeld/rigid_translation.py'))
 _specs.append(op('deform.add_tweak', 'Add Relative Tweak Shape Key...', 'Deform',
                  'axismeld.add_tweak', requires='mesh', section=('Shape Keys',),
                  maya=('AddTweak',), invoke=True, replayable=False,

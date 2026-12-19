@@ -9,10 +9,10 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1198,
+  "command_count": 1200,
   "category_commands": {
     "Select": 133,
-    "Display": 174,
+    "Display": 175,
     "Modify": 152,
     "Edit": 38,
     "Create": 102,
@@ -22,7 +22,7 @@
     "Mesh Display": 71,
     "Curves": 75,
     "Surfaces": 82,
-    "Deform": 99
+    "Deform": 100
   },
   "native_commands": [
     {
@@ -22410,6 +22410,39 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.camera_light_controls",
+      "label": "Camera or Light Handles...",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.camera_light_controls",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport Settings"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose camera or light handles for this viewport. Keep the master gizmo switches unchanged.",
+      "source": "scripts/modules/axismeld/display_gizmos.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.hide_fluid_domains",
       "label": "Hide Fluid Domains",
       "category": "Display",
@@ -44509,6 +44542,46 @@
       "source": "scripts/modules/axismeld/rigid_translation.py",
       "maya": [
         "Solidify"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.rigid_translation_copy.options",
+      "label": "Rigid Group Copy Strength...",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.rigid_translation_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Blend the Simple Deform result with the group mean translation on an independent copy.",
+      "source": "scripts/modules/axismeld/rigid_translation.py",
+      "maya": [
+        "SolidifyOptions"
       ],
       "key": null,
       "ctrl": false,

@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    "Search menu commands in the current 3D viewport.": "搜索当前三维视图中的菜单命令。",
     "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.":
         "在所有视图中调整本次会话已有的一项预览。不新增修改器，不影响渲染，也不创建旧式细分曲面。",
     "Adjust target edge length and iterations before creating a separate wire mesh.":

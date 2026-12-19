@@ -1115,7 +1115,8 @@ def _draw_item(layout, context, node):
     row = layout.row(align=True)
     if node.get('id') in WORKSPACE_ROWS and enabled(context):
         from . import space_axismeld_workspaces
-        space_axismeld_workspaces.draw_window_item(row, context, node)
+        if space_axismeld_workspaces.draw_window_item(row, context, node):
+            return  # Workspace provided its own option cell.
     elif kind == 'menu':
         # Missing scene/plug-in providers remain visible placeholders. Creating
         # even a disabled native submenu would still allow an empty preview.

@@ -236,6 +236,7 @@ _SELECTION_HINTS = {
     'curve.bezier_to_nurbs': 'Select every anchor and handle of one open Bézier spline',
     'mesh.transfer_attributes': 'Select two meshes with matching color attributes. The active mesh is the source',
     'tool.mesh_target_weld': 'Use a single local unshared mesh without X-Ray, Local View or shape keys',
+    'display.camera_light_controls': 'Select a perspective or orthographic camera or a light in this viewport',
     'mesh.merge_border_edges.options': 'Choose two disjoint, consistently oriented boundary edges',
     'mesh.merge_border_edges': 'Choose two disjoint, consistently oriented boundary edges',
     'normals.set_vector.options': 'Select vertices of a single mesh with all adjacent faces visible',

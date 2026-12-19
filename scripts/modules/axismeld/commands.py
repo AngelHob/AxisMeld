@@ -52,6 +52,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(key, 'Pick Walk ' + direction.title(), direction + '_ARROW',
               difference='Walk visible, selectable parents, children or siblings in view layer order.')
       for key, direction in interaction_keys.WALK.items()),
+    Command(interaction_keys.SEARCH, 'Menu Search...', 'F', ctrl=True,
+            difference='Search menu commands in the current 3D viewport.'),
     Command('file.create_reference', 'Create Reference (Link)...', 'R', ctrl=True,
             difference='Open the Blender library selector in Object Mode.'),
     Command('window.main_menubar', 'Show Main Menubar', 'M', ctrl=True,

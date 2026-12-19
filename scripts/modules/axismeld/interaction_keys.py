@@ -7,6 +7,8 @@ from . import mask_menu, pixel_move_entries, select_bones_entries, viewport_time
 
 CREATE_CAMERA = 'view.create_camera_from_view'
 VIEW_HOME = 'view.default_view'
+SEARCH = 'view.search_commands'
+VIEW_FALLBACKS = frozenset({VIEW_HOME, SEARCH})
 DEFAULT_MATERIAL = 'view.use_default_material'
 RECENT_TOOL = 'tool.recent'
 ISOLATE_SELECTED = 'display.isolate_selected'
@@ -25,10 +27,11 @@ VIEW_TIME = frozenset((*viewport_time.ACTIONS, *viewport_time.PIES))
 REPEAT = viewport_time.REPEAT | frozenset(WALK)
 OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK})
 VIEW = (menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS |
-        {DEFAULT_MATERIAL, CYCLE_BACKGROUND, VIEW_HOME} | SIZE_KEYS | VIEW_TIME)
+        {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | VIEW_FALLBACKS | SIZE_KEYS | VIEW_TIME)
 KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED, VIRTUAL_TIME}
 ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS, {VIRTUAL_TIME, VIEW_HOME})
 ALIASES = {
+    'SearchEngine': SEARCH,
     'GoToDefaultView': VIEW_HOME,
     'TimeDraggerToolActivate': VIRTUAL_TIME,
     'TimeDraggerToolDeactivate': VIRTUAL_TIME,
@@ -84,6 +87,13 @@ def backend(key):
 def available(context, key):
     from bl_ui.space_axismeld_layout import is_maya_panel
     from . import modeling_adapter
+    if key == SEARCH:
+        import bpy
+        if (context.mode in {'OBJECT', 'EDIT_MESH'} and modeling_adapter.menu_context(context) and
+                is_maya_panel(context) and context.area.spaces.active == context.space_data and
+                bpy.ops.wm.search_menu.poll()):
+            return True, ''
+        return False, 'Requires a supported Maya viewport'
     module = backend(key)
     pose_time = (key in VIEW_TIME and context.mode == 'POSE' and
                  getattr(context.area, 'type', None) == 'VIEW_3D' and getattr(context.region, 'type', None) == 'WINDOW')
@@ -97,4 +107,7 @@ def available(context, key):
 def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
+    if key == SEARCH:
+        import bpy
+        return bpy.ops.wm.search_menu('INVOKE_DEFAULT', False)
     return backend(key).run(context, key)

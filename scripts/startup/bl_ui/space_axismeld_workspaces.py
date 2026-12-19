@@ -15,6 +15,7 @@ from axismeld.workflows.workspaces import (PRESETS, REMOVE_CURRENT, WORKSPACE_CO
                                               WORKSPACE_MENU, WORKSPACE_ROWS, preset)
 from . import space_axismeld_layout as general
 from . import space_axismeld_menubar as bar
+from . import space_axismeld_workspace_options as menu_options
 
 _t = general._t
 _state = None
@@ -252,11 +253,16 @@ def _complete_switch():
             continue
         try:
             with context.temp_override(window=window):
+                if incoming is None:
+                    # Existing project workspace with no captured layout. No screens to restore.
+                    _switch_controls(context, data)
+                    continue
                 _finish(context, window, data, _live[uid].get('screens', ()), incoming)
         except _errors as error:
             # A small monitor can force a usable single-view fallback. Do not
             # auto-save that incomplete screen over the last restorable layout.
-            _live[uid]['incomplete'] = True
+            if incoming is not None:
+                _live[uid]['incomplete'] = True
             print('AxisMeld: workspace switch:', error)
         else:
             if _state is not None and data is _state['session']:
@@ -266,7 +272,7 @@ def _complete_switch():
     return .05 if _pending else None
 
 
-def _schedule(window, workspace, data, profile, screens=()):
+def _schedule(window, workspace, data, profile, screens=(), *, menu=''):
     uid = workspace.session_uid
     # Reset keeps the previous project workspace, but the personal name must
     # resolve only to the newly restored copy, even after another switch.
@@ -282,6 +288,10 @@ def _schedule(window, workspace, data, profile, screens=()):
     _live.setdefault(uid, {}).update(data=data, profile=profile, screens=screens,
                                      owner=window.as_pointer(), incomplete=False)
     incoming = {_child_key(w) for w in _children(bpy.context, window)}
+    _queue_switch(window, uid, dict(data, menu=menu) if menu else data, incoming)
+
+
+def _queue_switch(window, uid, data, incoming):
     _pending[window.as_pointer()] = uid, data, 0, window.stereo_3d_display.as_pointer(), incoming
     if not bpy.app.timers.is_registered(_complete_switch):
         bpy.app.timers.register(_complete_switch, first_interval=.02)
@@ -303,7 +313,7 @@ def _remember(context):
                      owner=context.window.as_pointer())
 
 
-def choose(context, workspace):
+def choose(context, workspace, *, menu=''):
     if context.workspace == workspace:
         return
     if bpy.ops.workspace.axismeld_layout(
@@ -313,7 +323,9 @@ def choose(context, workspace):
     entry = _live.get(workspace.session_uid)
     context.window.workspace = workspace
     if entry:
-        _schedule(context.window, workspace, entry['data'], entry['profile'], entry.get('screens', ()))
+        _schedule(context.window, workspace, entry['data'], entry['profile'], entry.get('screens', ()), menu=menu)
+    elif menu:
+        _queue_switch(context.window, workspace.session_uid, {'menu': menu}, None)
 
 
 class _LayoutRejected(config.WorkspaceError):
@@ -401,6 +413,7 @@ def save_session(context):
 @persistent
 def _leaving(_filepath):
     save_session(bpy.context)
+    menu_options.clear()
     _pending.clear()
     # Loading without the UI preserves the actual workspace objects while
     # assigning fresh session IDs. Never retain RNA references across a load.
@@ -458,6 +471,7 @@ def unregister_props():
     _live.clear()
     _presets.clear()
     _carry.clear()
+    menu_options.clear()
     del bpy.types.WindowManager.axismeld_layout_buffer
 
 
@@ -488,10 +502,14 @@ def _apply(context, action, target, name):
     global _load_error
     if action == 'PRESET':
         existing = _instance(target, context.window)
+        menu = menu_options.linked(context.window, target)
         if existing:
-            choose(context, existing)
+            choose(context, existing, menu=menu)
         else:
-            _restore(context, _preset(context, target))
+            layout = _preset(context, target)
+            if menu:
+                layout['menu'] = menu
+            _restore(context, layout)
         return
     if action == 'RESET' and not target:
         _restore(context, _preset(context, _builtin(context.workspace) or 'GENERAL'))
@@ -799,6 +817,8 @@ def draw_window_item(row, context, node):
         state = row.row(align=True)
         state.label(text='', icon='RADIOBUT_ON' if _checked_preset(context) == target else 'RADIOBUT_OFF')
         _button(row.row(align=True), context, action, target, _t(context, *PRESETS[target]), bar._icon(node))
+        if node.get('options') and target in menu_options.TARGETS:
+            return menu_options.draw_option(row.row(align=True), context, target)
     else:
         _button(row, context, action, label=bar.iface(node['label'], bar._caption_context(node)),
                 icon='FILE_NEW' if action == 'SAVE' else 'LOOP_BACK')
@@ -884,8 +904,12 @@ def draw_menu(layout, context, *, extra=False):
     for identifier, labels in PRESETS.items():
         if extra and ('PRESET', identifier) in WORKSPACE_ROWS.values():
             continue
-        _button(layout, context, 'PRESET', identifier, _t(context, *labels),
+        linked = identifier in menu_options.TARGETS
+        row = layout.row(align=True) if linked else layout
+        _button(row, context, 'PRESET', identifier, _t(context, *labels),
                 'CHECKMARK' if identifier == key else 'NONE')
+        if linked:
+            menu_options.draw_option(row.row(align=True), context, identifier)
     # Keep project copies, including the layout that was active before a reset.
     defaults = {w for k in PRESETS if (w := _instance(k, context.window))}
     copies = []
@@ -928,5 +952,5 @@ def draw_menu(layout, context, *, extra=False):
     layout.separator()
 
 
-classes = (AXISMELD_OT_workspace_profile, AXISMELD_OT_forget_current_layout,
+classes = (AXISMELD_OT_workspace_profile, AXISMELD_OT_forget_current_layout, *menu_options.classes,
            *(_saved_menu(action) for action in ('OPEN', 'RENAME', 'DELETE')))

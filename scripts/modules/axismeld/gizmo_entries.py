@@ -18,4 +18,10 @@ SPECS = tuple(
     for verb in ('Hide', 'Show')
     for kind, controls in (('Light', 'light size and look-at controls'),
                            ('Camera', 'camera lens and focus distance controls'))
+) + (
+    op('display.camera_light_controls', 'Camera or Light Handles...', 'Display',
+       'axismeld.camera_light_controls', invoke=True, undo=False, replayable=False,
+       section=('Viewport Settings',),
+       difference='Choose camera or light handles for this viewport. Keep the master gizmo switches unchanged.',
+       source='scripts/modules/axismeld/display_gizmos.py'),
 )
