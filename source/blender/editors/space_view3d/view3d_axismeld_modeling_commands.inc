@@ -826,6 +826,7 @@
 "object.create_text",
 "object.displacement_to_polygons",
 "object.displacement_to_polygons_with_history",
+"object.fluid_to_polygons",
 "object.generate_lods",
 "object.generate_lods.options",
 "object.geometry_to_bounds",

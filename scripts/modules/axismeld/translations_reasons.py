@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Copy the visible baked liquid surface at the current frame. Requires a non-triangulated domain and no other geometry modifiers. Keep the source and exclude the static copy from renders.': '复制当前帧可见且已烘焙的液体表面。要求原始域含非三角面且没有其他几何修改器。保留原件，静态副本不参与渲染。',
     'Follow the normal color settings for this shading mode': '跟随当前着色模式的默认色彩设置',
     'Toggle between zero and the last exposure': '在零和上次调整的曝光值之间切换',
     'Toggle between one and the last gamma': '在 1 与上次调整的伽马值之间切换',

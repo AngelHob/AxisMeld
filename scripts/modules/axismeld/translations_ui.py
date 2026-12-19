@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Liquid Surface to Mesh Copy': '液体表面转网格副本',
     'Viewport Default': '视窗默认',
     'Preview Exposure': '预览曝光',
     'Preview Gamma': '预览伽马',

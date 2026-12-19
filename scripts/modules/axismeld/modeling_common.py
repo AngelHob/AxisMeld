@@ -659,6 +659,13 @@ _specs.append(op('object.convert_curve.options', 'Polygon Edges to Curve Options
                  section=('Convert',), maya=('CreateCurveFromPolyOptions',),
                  difference='Choose an exact polyline or a NURBS curve from selected non-branching edge chains.',
                  source='scripts/modules/axismeld/edges_to_curve.py'))
+_specs.append(op('object.fluid_to_polygons', 'Liquid Surface to Mesh Copy', 'Modify',
+                 'axismeld.liquid_mesh', modes=O, invoke=True, requires='object', section=('Convert',),
+                 maya=('FluidsToPolygons',), replayable=False,
+                 difference='Copy the visible baked liquid surface at the current frame. '
+                            'Requires a non-triangulated domain and no other geometry modifiers. '
+                            'Keep the source and exclude the static copy from renders.',
+                 source='scripts/modules/axismeld/liquid_mesh.py'))
 for _key, _label, _action, _rtc, _scope in (
         ('object.type_to_curves', 'Text to Outline Curve', 'TEXT', 'ConvertTypeCapsToCurves',
          'Copy the closed outlines of a single text object to a curve.'),

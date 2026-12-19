@@ -1046,6 +1046,22 @@ def _status_live_menu(layout, context):
         layout.operator('axismeld.status_live', text=text, translate=False).identity = identity
 
 
+def _status_render_menu(layout, context):
+    """Use the same captured window commands as Windows > Rendering Editors."""
+    from axismeld import menubar_actions
+    if not is_maya(context):
+        return
+    first = True
+    for key in ('properties.render', 'window.render_layers', 'window.light_editor'):
+        node = bar._NODES.get(menubar_actions.HOTBOX_WINDOWS.get(key))
+        if not node or node.get('kind') != 'action' or node.get('action_key') != key:
+            continue
+        if first:
+            layout.separator()
+            first = False
+        bar._draw_item(layout, context, node)
+
+
 def _status_options(layout, context, index):
     hidden = _status_hidden(context.workspace)
     for key, en, zh in _STATUS_BUTTONS[index]:
@@ -1053,6 +1069,8 @@ def _status_options(layout, context, index):
                         icon='CHECKBOX_DEHLT' if key in hidden else 'CHECKBOX_HLT').key = key
     if index == 3:
         _status_live_menu(layout, context)
+    elif index == 5:
+        _status_render_menu(layout, context)
 
 
 def _status_menu(index):
@@ -1126,6 +1144,8 @@ def _status_context(self, context):
         op.key, op.source = key, token
     if getattr(context, 'axismeld_status_live', None) == '1':
         _status_live_menu(self.layout, context)
+    if getattr(context, 'axismeld_status_render', None) == '1':
+        _status_render_menu(self.layout, context)
     group = getattr(context, 'axismeld_status_group', None)
     if group is not None and is_maya(context):
         for index, (en, zh) in enumerate(_STATUS_GROUPS):
@@ -1302,12 +1322,15 @@ def _status(layout, context):
         if 'shader' not in hidden:
             row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['shader']))
             _editor(row, context, 'ShaderNodeTree', icon_only=True)
+        row.context_string_set('axismeld_status_render', '1')
+        hint = _t(context, ' · Right-click for render settings and lights', ' · 右键打开渲染设置和灯光菜单')
         if 'view_render' not in hidden:
-            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['view_render']))
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['view_render']) + hint)
             row.operator('render.view_show', text='', icon='RENDER_RESULT')
         if 'render' not in hidden:
-            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['render']))
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['render']) + hint)
             row.operator('render.render', text='', icon='RENDER_STILL')
+        row.context_string_set('axismeld_status_render', '')
     if _status_group(row, context, 6, visible):
         quick.draw(row, context)
     else:
