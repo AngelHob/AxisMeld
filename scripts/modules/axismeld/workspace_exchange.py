@@ -8,7 +8,7 @@ import os
 from pathlib import Path, PureWindowsPath
 import stat
 
-from . import shelf_config, workspace_config as config
+from . import panel_icon_bar, shelf_config, workspace_config as config
 from .workflows.workspaces import PRESETS
 
 
@@ -99,7 +99,7 @@ def _validate(layout, *, packed, menus, shelves, status_keys, bar_mask):
     _require('shelf' not in layout or layout['shelf'] in shelves)
     settings = layout['settings']
     masks = {'axismeld_layout_locked': 1, 'axismeld_hidden_bars': bar_mask,
-             'axismeld_status_collapsed': 0x7fffffff, 'axismeld_quick_mode': 3}
+             'axismeld_status_collapsed': 0x7fffffff, 'axismeld_quick_mode': 3, **panel_icon_bar.MASKS}
     _fields(settings, set(), set(masks) | {'axismeld_status_hidden'})
     for key, mask in masks.items():
         value = settings.get(key, 0)

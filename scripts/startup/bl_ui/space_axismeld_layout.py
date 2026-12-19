@@ -1132,6 +1132,10 @@ class AXISMELD_OT_toolbox_settings(Operator):
 
 
 def _status_context(self, context):
+    panel_group = getattr(context, 'axismeld_panel_group', None)
+    if panel_group is not None:
+        from . import space_axismeld_panel_bar
+        space_axismeld_panel_bar.context_menu(self.layout, context, panel_group)
     key = getattr(context, 'axismeld_toolbox_settings', '')
     if key in _toolbox_primary and is_maya(context):
         token = _toolbox_settings(context, key)

@@ -15,6 +15,7 @@ from axismeld.modeling_common import ADAPTED_VIEWPORT_FILTERS, ISOLATE_ACTIONS, 
 from axismeld.translations_maya import MENU_CONTEXT
 from axismeld.modeling_common_ops import viewport_filter_checked, viewport_grid_property
 from .space_axismeld_layout import is_maya_panel, _source, _t
+from . import space_axismeld_panel_bar as panel_bar
 
 
 def compact(context):
@@ -1330,17 +1331,18 @@ def _xray_button(context, shading_type):
     return enabled, _t(context, 'X-Ray', 'X 射线显示')
 
 
-def _preview_colors(layout, context):
+def _preview_colors(layout, context, slots):
     """Compare the viewport display without changing the scene or render output."""
     view = context.space_data
-    if not hasattr(view, 'axismeld_preview_transform'):
+    if not slots or not hasattr(view, 'axismeld_preview_transform'):
         return
-    layout.separator(type='LINE', factor=1.6)
     bar = layout.row(align=True)
     enable = view.axismeld_preview_managed
     for field, icon, en, zh in (
             ('exposure', 'MOD_BRIGHTNESS_CONTRAST', 'Exposure', '曝光'),
             ('gamma', 'SMOOTHCURVE', 'Gamma', '伽马')):
+        if field not in slots:
+            continue
         group = bar.row(align=True)
         group.enabled = enable
         group.context_string_set('axismeld_help', _t(context, en, zh))
@@ -1351,7 +1353,10 @@ def _preview_colors(layout, context):
             context, 'Preview only. Ctrl + drag with left, middle or right for fine, normal or coarse steps',
             '仅当前视窗预览。按 Ctrl 横拖，左键微调、中键常规、右键粗调'))
         number.prop(view, 'axismeld_preview_' + field, text='')
-    bar.separator(factor=0.35)
+    if 'transform' not in slots:
+        return
+    if 'exposure' in slots or 'gamma' in slots:
+        bar.separator(factor=0.35)
     toggle = bar.row(align=True)
     toggle.enabled = view.axismeld_preview_has_raw
     toggle.context_string_set('axismeld_help', _t(context, 'Compare with Raw', '对照原始颜色'))
@@ -1370,48 +1375,66 @@ def draw_buttons(layout, context):
     shading = view.shading
     row = layout.row(align=True)
     row.operator_context = 'INVOKE_REGION_WIN'
-    row.context_string_set('axismeld_help', _t(context, 'Camera View', '相机视图'))
-    row.operator('view3d.view_camera', text='', icon='VIEW_CAMERA',
-                 depress=view.region_3d.view_perspective == 'CAMERA')
-    # Match the Camera Settings row and Alt+P without changing the native camera toggle.
-    from axismeld import menubar_runtime
-    from axismeld.translations import iface
-    key = viewport_actions.PERSP_ORTHO
-    token = menubar_runtime.source_token(context)
-    source = menubar_runtime.shortcut_source(context, 'command', key, token)
-    projection = row.row(align=True)
-    projection.enabled = bool(source and source.area == context.area and
-                              menubar_runtime.available(context, 'command', key, token)[0])
-    hint = viewport_actions.COMMANDS[key][2]
-    projection.context_string_set('axismeld_help', iface(hint))
-    op = projection.operator('axismeld.menubar_execute', text='', icon='VIEW_ORTHO',
-                             depress=not view.region_quadviews and view.region_3d.view_perspective == 'ORTHO')
-    op.kind, op.key, op.token, op.reason = 'command', key, token, hint
-    row.separator(type='LINE', factor=1.6)
-    row.context_string_set('axismeld_help', _t(context, 'Grid', '栅格'))
-    row.prop(overlay, viewport_grid_property(view), text='', icon='GRID')
-    row.context_string_set('axismeld_help', _t(context, 'Overlays', '叠加层'))
-    row.prop(overlay, 'show_overlays', text='', icon='OVERLAY')
-    row.context_string_set('axismeld_help', _t(context, 'Show Manipulators', '显示操纵器'))
-    row.prop(view, 'show_gizmo', text='', icon='GIZMO')
-    row.separator(type='LINE', factor=1.6)
-    row.context_string_set('axismeld_help', _t(context, 'Viewport Shading', '视图着色'))
-    row.prop(shading, 'type', text='', expand=True)
-    xray = row.row(align=True)
-    xray.active, hint = _xray_button(context, shading.type)
-    xray.context_string_set('axismeld_help', hint)
-    _toggle_xray_operator(xray, context, text='')
-    wire = row.row(align=True)
-    blocked = viewport_actions.shading_block(context, 'display.wire_overlay')
-    wire.enabled = not blocked
-    hint = _t(context, 'Wireframe on Shaded', '着色时显示线框')
-    if blocked:
-        hint = iface(blocked)
-    wire.context_string_set('axismeld_help', hint)
-    wire.prop(overlay, 'show_wireframes', text='', icon='MOD_WIREFRAME')
-    row.separator(type='LINE', factor=1.6)
-    row.context_string_set('axismeld_help', _t(context, 'Isolate Select', '独立显示'))
-    isolate(row, context, icon_only=True)
+    bar = panel_bar.PanelBar(context)
+    slots = bar.group(row, 0)
+    if 'camera' in slots:
+        bar.button(row, 'camera').operator('view3d.view_camera', text='', icon='VIEW_CAMERA',
+                                           depress=view.region_3d.view_perspective == 'CAMERA')
+    bar.command(row, slots, 'projection', viewport_actions.PERSP_ORTHO, 'VIEW_ORTHO')
+    bar.command(row, slots, 'select_camera', viewport_actions.SELECT_CAMERA, 'OUTLINER_OB_CAMERA')
+    bar.camera(row, slots)
+    if 'views' in slots:
+        bar.button(row, 'views').menu('VIEW3D_MT_axismeld_view_bookmarks', text='', icon='BOOKMARKS')
+    bar.command(row, slots, 'pan_zoom', viewport_actions.PAN_ZOOM, 'VIEW_PAN')
+
+    slots = bar.group(row, 1)
+    if 'grid' in slots:
+        bar.button(row, 'grid').prop(overlay, viewport_grid_property(view), text='', icon='GRID')
+    if 'overlays' in slots:
+        bar.button(row, 'overlays').prop(overlay, 'show_overlays', text='', icon='OVERLAY')
+    if 'gizmos' in slots:
+        bar.button(row, 'gizmos').prop(view, 'show_gizmo', text='', icon='GIZMO')
+    bar.command(row, slots, 'film', viewport_actions.FILM_GATE, 'CAMERA_STEREO')
+    bar.command(row, slots, 'resolution', viewport_actions.RESOLUTION_GATE, 'RESTRICT_RENDER_OFF',
+                off=viewport_actions.NO_GATE)
+    bar.command(row, slots, 'mask', viewport_actions.GATE_MASK, 'MOD_MASK')
+    bar.command(row, slots, 'thirds', viewport_actions.THIRDS, 'MESH_GRID')
+    bar.command(row, slots, 'center', viewport_actions.FRAME_CENTER, 'SNAP_FACE_CENTER')
+    bar.command(row, slots, 'safe', viewport_actions.SAFE_AREAS, 'FULLSCREEN_EXIT')
+
+    slots = bar.group(row, 2)
+    if 'shading' in slots:
+        bar.button(row, 'shading').prop(shading, 'type', text='', expand=True)
+    bar.command(row, slots, 'default_material', viewport_actions.DEFAULT_MATERIAL, 'MATERIAL')
+    if 'wire' in slots:
+        wire = bar.button(row, 'wire')
+        blocked = viewport_actions.shading_block(context, 'display.wire_overlay')
+        wire.enabled = not blocked
+        if blocked:
+            from axismeld.translations import iface
+            wire.context_string_set('axismeld_help', iface(blocked))
+        wire.prop(overlay, 'show_wireframes', text='', icon='MOD_WIREFRAME')
+    bar.command(row, slots, 'textures', viewport_actions.TEXTURES, 'TEXTURE')
+    bar.command(row, slots, 'lights', viewport_actions.SCENE_LIGHTS, 'LIGHT_DATA',
+                off=viewport_actions.NO_SCENE_LIGHTS)
+    bar.command(row, slots, 'shadows', 'view.shadows', 'LIGHT_SUN')
+
+    slots = bar.group(row, 3)
+    if 'cavity' in slots:
+        cavity = bar.button(row, 'cavity')
+        cavity.enabled = shading.type == 'SOLID' and not (shading.show_xray and shading.xray_alpha != 1.0)
+        cavity.prop(shading, 'show_cavity', text='', icon='MOD_SMOOTH')
+    bar.command(row, slots, 'dof', viewport_actions.DEPTH_OF_FIELD, 'VIEWZOOM')
+
+    if 'isolate' in bar.group(row, 4):
+        isolate(bar.button(row, 'isolate'), context, icon_only=True)
+    slots = bar.group(row, 5)
+    if 'xray' in slots:
+        xray = row.row(align=True)
+        xray.active, hint = _xray_button(context, shading.type)
+        xray.context_string_set('axismeld_help', hint)
+        _toggle_xray_operator(xray, context, text='')
+    bar.command(row, slots, 'components', viewport_actions.XRAY_COMPONENTS, 'RESTRICT_SELECT_OFF')
     row.separator(type='LINE', factor=1.6)
     obj = context.active_object
     mode = obj.mode if obj else 'OBJECT'
@@ -1424,7 +1447,8 @@ def draw_buttons(layout, context):
     # Use the header's own layout so orientation names, mixed snapping and falloff
     # retain their native widths, popovers and mode-specific availability.
     VIEW3D_HT_header.draw_xform_template(layout, context)
-    _preview_colors(layout, context)
+    colors = layout.row(align=True)
+    _preview_colors(colors, context, bar.group(colors, 6))
     layout.separator(type='LINE', factor=1.6)
     layout.template_header()
 
@@ -1474,7 +1498,7 @@ class VIEW3D_PT_axismeld_mesh_mirror(bpy.types.Panel):
         symmetry.draw_options(context, self.layout)
 
 
-classes = (VIEW3D_PT_axismeld_smooth_wire, VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
+classes = (*panel_bar.classes, VIEW3D_PT_axismeld_smooth_wire, VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
            AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_find_view_bookmark,
            AXISMELD_UL_view_bookmark_order, AXISMELD_OT_order_view_bookmarks,
            AXISMELD_OT_view_bookmark,

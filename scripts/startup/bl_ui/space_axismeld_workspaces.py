@@ -10,7 +10,7 @@ from bpy.props import StringProperty
 from bpy.types import Menu, Operator
 from bpy.app.handlers import persistent
 
-from axismeld import workspace_config as config
+from axismeld import panel_icon_bar, workspace_config as config
 from axismeld.workflows.workspaces import (PRESETS, REMOVE_CURRENT, WORKSPACE_COMMANDS, WORKSPACE_FILES,
                                               WORKSPACE_MENU, WORKSPACE_ROWS, preset)
 from . import space_axismeld_layout as general
@@ -128,6 +128,7 @@ def _capture(context, window):
     windows = [dict(x=w.x, y=w.y, width=w.width, height=w.height, screen=_capture_screen(context, w))
                for w in children]
     settings = {k: workspace.get(k, 0) for k in _flags if type(workspace.get(k, 0)) is int}
+    settings.update(panel_icon_bar.capture(workspace))
     settings['axismeld_status_hidden'] = ' '.join(sorted(general._status_hidden(workspace)))
     return dict(main=_capture_screen(context, window), windows=windows, settings=settings,
                 menu=manager.axismeld_viewport_menus, shelf=manager.axismeld_shelf,
@@ -153,6 +154,7 @@ def _geometry(item):
 
 
 def _settings(workspace, settings):
+    panel_icon_bar.restore(workspace, settings)
     for key, mask in zip(_flags, (1, sum(BAR_BITS.values()), 0x7fffffff, 3)):
         value = settings.get(key)
         if type(value) is int:
