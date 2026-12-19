@@ -20,7 +20,7 @@ from .context_hotbox import (COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COM
                              target_provider, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS)
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
 from .history_hotbox import HISTORY_LINKS, HISTORY_ROOT
-from . import context_face_mapping
+from . import context_face_mapping, hotbox_uv
 from .context_modeling_hotbox import (modeling_root, MODEL_ROOTS, MODEL_COMPANION_MAP,
                                      MODEL_COMPANION_ROOTS, MODEL_MENU_COMMANDS, requires_explicit_selection)
 from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
@@ -80,7 +80,7 @@ _session_document = {'schema_version': 1, 'settings': {}}
 # selectors, preferences pages and workspace routes are callable from Window and File.
 SUPPORTED_COMMANDS = frozenset({
     *hotbox_edit.PARENTS,
-    *viewport_hud.COMMANDS, *context_face_mapping.COMMANDS,
+    *viewport_hud.COMMANDS, *context_face_mapping.COMMANDS, *hotbox_uv.COMMANDS,
     *viewport_actions.COMMANDS,
     *viewport_actions.LISTS,
     *viewport_actions.POPOVERS,
@@ -183,6 +183,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
             return hotbox_zones.run(context, command)
         if command.startswith(hotbox_workflow.PREFIX):
             return hotbox_workflow.run(context, command, _settings)
+        if command in hotbox_uv.COMMANDS:
+            return {'CANCELLED'} if polygon_row else hotbox_uv.run(context, command)
         if command in context_face_mapping.COMMANDS:
             return {'CANCELLED'} if polygon_row else context_face_mapping.run(context, command)
         if command in TARGET_COMMANDS:
@@ -816,6 +818,15 @@ def validate_snapshot(value):
                 if children or not hotbox_zones.command_allowed(
                         identifier, parent_id, node.get('direction'), node['command']):
                     raise ValueError('Invalid hotbox zone action')
+            elif identifier in hotbox_uv.ROWS or node['command'] in hotbox_uv.COMMANDS:
+                key = node['command']
+                option = key.endswith('.options')
+                if (hotbox_uv.ROWS.get(identifier) != key or
+                        (option and (parent_id != identifier.removesuffix('.options') or
+                                     parent_command != key.removesuffix('.options') or children)) or
+                        (not option and (parent_id != 'modeling.uv' or parent_command or
+                                         bool(children) != (identifier + '.options' in hotbox_uv.ROWS)))):
+                    raise ValueError('Invalid UV hotbox row')
             elif identifier in context_face_mapping.ROWS or node['command'] in context_face_mapping.COMMANDS:
                 key = node['command']
                 if (context_face_mapping.ROWS.get(identifier) != key or
@@ -1294,6 +1305,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             enabled = (context.mode == 'OBJECT' and (scope != 'ALL' or not context.selected_objects) and
                        polygon_display.allowed(context, node['command'], scope))
             reason = '' if enabled else polygon_display.unavailable_reason(context, node['command'], scope)
+        elif node['command'] in hotbox_uv.COMMANDS:
+            enabled, reason = hotbox_uv.available(context, node['command'], cache=capability_cache)
         elif node['command'] in context_face_mapping.COMMANDS:
             enabled, reason = context_face_mapping.available(context, node['command'], cache=capability_cache)
         elif node['command'] in MODELING_SPECS:
@@ -1373,7 +1386,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
         node['enabled'] = bool(enabled)
         node['reason'] = (node['reason'] if identifier.startswith((OBJECT_MENU + '.', OBJECT_ROOT + '.',
                                                                   CREATE_MENU + '.', CREATE_ROOT + '.',
-                                                                  COMPONENT_MENU + '.',
+                                                                  COMPONENT_MENU + '.', 'maya.modeling.uv.',
                                                                   CONVERSION_MENU + '.', CONVERSION_ROOT + '.',
                                                                   HISTORY_ROOT + '.',
                                                                   *(root + '.' for root in (*MODEL_ROOTS, *MODEL_COMPANION_ROOTS))))

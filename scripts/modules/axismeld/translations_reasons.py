@@ -7,6 +7,17 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Unknown UV viewport command': '未识别的 3D 视图 UV 操作',
+    'Use the original Maya 3D viewport': '请在原 Maya 布局的 3D 视图中操作',
+    'UV options unavailable': '当前 UV 选项不可用',
+    'Choose a mesh with an active UV map in Object or Edit Mode': '请在物体或编辑模式选择带活动 UV 集的网格',
+    'Choose an editable mesh in Object or Edit Mode': '请在物体或编辑模式选择可编辑网格',
+    'Edit a single mesh with an active UV map': '请编辑一个具有活动 UV 集的网格',
+    'Set the scene camera first': '请先设置场景相机',
+    'Edit meshes with active UV maps': '请编辑带活动 UV 集的网格',
+    'Select faces on editable meshes with active UV maps': '请在带活动 UV 集的可编辑网格上选择面',
+    'Change UV tool settings without applying': '只调整 UV 工具参数，不执行操作',
+    'Open the UV Editor in a new window': '在新窗口中打开 UV 编辑器',
     'Use the original 3D viewport in Edit Mesh face mode': '请在原 3D 视图中进入网格编辑的面选择模式',
     'Select visible faces first. Pointer preselection is not supported': '请先选中可见面，不能直接使用悬停预选',
     'Edit one visible, local, single-user mesh': '请编辑一个可见、本地且未共享的网格',

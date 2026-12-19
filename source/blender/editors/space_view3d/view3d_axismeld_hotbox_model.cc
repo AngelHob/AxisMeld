@@ -614,6 +614,67 @@ bool mask_slot_matches(const MenuNode &node,
   return false;
 }
 
+/* Only direct 3D hotbox UV rows, never global or marking-menu commands. */
+bool uv_menu_binding(const MenuNode &node,
+                     const std::string_view parent_id,
+                     const std::string_view parent_command,
+                     const int depth,
+                     const int64_t child_count)
+{
+  struct Entry {
+    std::string_view suffix;
+    bool options;
+  };
+  static constexpr Entry entries[] = {
+      {"uv_editor", false},
+      {"uv_set_editor", false},
+      {"assign_checker_shader", false},
+      {"automatic", true},
+      {"best_plane", false},
+      {"camera_based", true},
+      {"contour_stretch", true},
+      {"normal_based", true},
+      {"cylindrical", true},
+      {"planar", true},
+      {"spherical", true},
+      {"auto_seams", true},
+      {"cut_uv_edges", false},
+      {"sew_uv_edges", false},
+      {"split_uvs", false},
+      {"delete_uvs", false},
+      {"merge_uvs", true},
+      {"3d_cut_and_sew_uv_tool", true},
+      {"3d_grab_uv_tool", true},
+  };
+  constexpr std::string_view row_prefix = "maya.modeling.uv.";
+  constexpr std::string_view key_prefix = "hotbox_uv.";
+  constexpr std::string_view option = ".options";
+  const std::string_view row = node.id, key = node.command;
+  if (!row.starts_with(row_prefix) || !key.starts_with(key_prefix) ||
+      row.substr(row_prefix.size()) != key.substr(key_prefix.size()))
+  {
+    return false;
+  }
+  std::string_view suffix = key.substr(key_prefix.size());
+  const bool is_option = suffix.ends_with(option);
+  if (is_option) {
+    suffix.remove_suffix(option.size());
+  }
+  for (const Entry &entry : entries) {
+    if (suffix != entry.suffix) {
+      continue;
+    }
+    if (is_option) {
+      return entry.options && depth == 4 && child_count == 0 &&
+             parent_id == row.substr(0, row.size() - option.size()) &&
+             parent_command == key.substr(0, key.size() - option.size());
+    }
+    return depth == 3 && parent_id == "modeling.uv" && parent_command.empty() &&
+           child_count == int(entry.options);
+  }
+  return false;
+}
+
 struct Parser {
   std::unordered_set<std::string> ids, menu_ids;
   size_t base_nodes = 0;
@@ -703,6 +764,21 @@ struct Parser {
       {
         return false;
       }
+    }
+    if (out.id == "modeling.uv" &&
+        (depth != 2 || parent_id != "modeling" || kind != "menu" || out.presentation != "list"))
+    {
+      return false;
+    }
+    const bool uv_menu = out.command.starts_with("hotbox_uv.") ||
+                         parent_command.starts_with("hotbox_uv.") ||
+                         ((kind == "command" || kind == "setting") &&
+                          (parent_id == "modeling.uv" || out.id.starts_with("maya.modeling.uv.")));
+    if (uv_menu &&
+        (kind != "command" ||
+         !uv_menu_binding(out, parent_id, parent_command, depth, children->elements().size())))
+    {
+      return false;
     }
     const std::string_view uv_parent = preserve_uv_parent(out.id);
     if ((!uv_parent.empty() || out.command == "transform.preserve_uv") &&
@@ -1274,7 +1350,7 @@ struct Parser {
           return false;
         }
         if ((!face_mapping && !mask && !playblast && !file_action && !edit_popup && !zone && !workflow && !companion && !history_link &&
-             !bars && create_option.empty() && !drag_action &&
+             !bars && !uv_menu && create_option.empty() && !drag_action &&
              out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&

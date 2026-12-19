@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R55 · 空格热盒的 UV 菜单（开发中）
+
+- [热盒 UV 菜单](development/2026-12-19-hotbox-uv.md) 复用已有工具，限定原菜单位置和选项父行，不进入最近命令重放。
+
 ## 2026-12-19 · R54 · 面菜单调用原有映射（开发中）
 
 - [面映射](development/2026-12-19-context-face-mapping.md) 配合[受限派发](development/2026-12-19-mapping-dispatch.md) ，让正文与参数分离，保留物体域原有限制。

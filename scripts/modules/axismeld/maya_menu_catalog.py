@@ -7,6 +7,7 @@ No command text from Maya or from a user profile is evaluated here.
 """
 from hashlib import sha256
 
+from . import hotbox_uv
 from .context_hotbox import COMPONENT_ROOT
 from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
@@ -499,7 +500,11 @@ def rebuild_maya_menus(roots, node):
             if root_id in {'common.windows', 'common.create'}:
                 bindings = PANEL_BINDINGS if root_id == 'common.windows' else CREATE_BINDINGS
                 action = bindings.get((identifier, reference.get('maya_command')))
-            if root_id == 'pane.panels' and identifier in panel_commands:
+            if root_id == 'modeling.uv' and identifier in hotbox_uv.ROWS:
+                command = hotbox_uv.ROWS[identifier]
+                label = hotbox_uv.LABELS.get(command, label)
+                unavailable = ('Open the UV Editor in a new window' if command == hotbox_uv.EDITOR else '')
+            elif root_id == 'pane.panels' and identifier in panel_commands:
                 command = panel_commands[identifier]
                 if command in PANEL_RELATIONSHIPS:
                     if (parent_id != identifier.rpartition('.')[0] or kind != 'item' or
@@ -641,7 +646,11 @@ def rebuild_maya_menus(roots, node):
                 MAYA_ROW_INDICATORS[identifier] = indicator
             options = reference.get('options')
             resolved = maya_options.resolve(root_id, reference, command)
-            if graph_key := graph_option(reference, action):
+            if command in hotbox_uv.COMMANDS and options and identifier + '.options' in hotbox_uv.ROWS:
+                result['children'] = [node(identifier + '.options', 'command', 'Options',
+                                           command=hotbox_uv.ROWS[identifier + '.options'],
+                                           reason='Change UV tool settings without applying')]
+            elif graph_key := graph_option(reference, action):
                 result['children'] = [node(identifier + '.options', 'command', 'Options', command=graph_key,
                                            enabled=True, reason=ACTIONS[graph_key]['reason'])]
                 MAYA_ADAPTATION_REASONS[identifier + '.options'] = ACTIONS[graph_key]['reason']
