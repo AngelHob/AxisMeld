@@ -1,5 +1,10 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R18 · 上下常驻区和建模右键菜单（开发中）
+
+- [上下分区](development/2026-12-19-layer-list-contrast.md)、[对象选项](development/2026-12-19-object-menu-options.md)、[组件选项](development/2026-12-19-component-option-routing.md)、[回中](development/2026-12-19-list-center-return.md)、[反馈](development/2026-12-19-viewport-feedback-wrap.md)、[面岛](development/2026-12-19-bevel-islands.md)已经写入开发分支。
+- 依照[开发顺序](development/2026-12-19-interaction-worklist.md)继续完成主界面、热盒和建模。逐条验证和整包长测已分阶段后移。
+
 ## 2026-12-19 · R17 · 当前集合、命令行草稿与关键帧粘贴
 
 - [当前集合](development/2026-12-19-layer-current.md)、[命令行](development/2026-12-19-status-draft.md)、[软选择反馈](development/2026-12-19-soft-feedback-hints.md)及[曲线粘贴](development/2026-12-19-paste-keys.md)已接入。
