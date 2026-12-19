@@ -202,6 +202,12 @@ def _stroke(api, name, points, *, start=None, **mods):
     put('LEFTMOUSE', 'RELEASE', end, **mods)
     yield from wait(3)
     put('Q', 'RELEASE', end, **mods)
+    # Release the simulated modifiers too. A subsequent operator invoked by a timer
+    # receives the window's last keyboard modifier state, not a new mouse event.
+    held = dict(mods)
+    for key, flag in (('LEFT_SHIFT', 'shift'), ('LEFT_ALT', 'alt'), ('LEFT_CTRL', 'ctrl')):
+        if held.pop(flag, False):
+            put(key, 'RELEASE', end, **held)
     yield from wait(6)
     assert not api['win'].modal_operators
 

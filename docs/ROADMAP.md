@@ -1,5 +1,10 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R16 · 侧栏旁的子环定位与通道筛选
+
+- [临边子环](development/2026-12-19-radial-window-edge.md)、[隐藏高亮行](development/2026-12-19-channel-hide-rows.md)、[球形投射控制物体](development/2026-12-19-sphere-cast-targets.md)已接入。
+- 接下来处理原生关键帧粘贴的目标范围、底部输入与工具标记菜单，优先确认不会误改其他通道或工程。
+
 ## 2026-12-19 · R15 · 显示层列表前移和通道数值复制
 
 - [层编辑器布局](development/2026-12-19-layer-options.md)、[通道盒](development/2026-12-19-channel-visibility.md)、[关键帧网格](development/2026-12-19-snap-key-options.md)、[形态键位置](development/2026-12-19-target-shapes.md)已接入。下一步继续收紧临边子环定位和通道行的显示范围。

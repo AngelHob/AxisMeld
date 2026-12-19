@@ -1,0 +1,21 @@
+{
+  "versions": [
+    "aace4505f11",
+    "03de8afbb5c"
+  ],
+  "roots": [
+    ["common", "675359304231fe0199b19df2511ad6827d0116689d042e4efe1b3a23b8666b76"]
+  ],
+  "prior_tree": "4d2f0a0b5188865d32a21191159d47cc6bcacbab92081f3962eee60057581e99",
+  "new_commands": [
+    "selection.sphere_cast_targets"
+  ],
+  "new_rows": [
+    "m3.selection.sphere_cast_targets"
+  ],
+  "moves": [],
+  "previous_rows": [
+    ["maya.common.select.all_by_type", 5, {"id": "maya.common.select.all_by_type.sculpt_objects", "kind": "disabled", "label": "Sculpt Objects", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}]
+  ],
+  "restore": []
+}

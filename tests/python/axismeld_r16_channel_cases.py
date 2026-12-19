@@ -41,8 +41,10 @@ def _hide(api):
             assert show('SELECTED') == {'FINISHED'}
             stale = repr(view())
             assert pick(1) == {'FINISHED'}
+            assert view() == ('SELECTED', 7, 2, 1), view()
             assert show(stamp=stale) == {'CANCELLED'}
-            assert show() == {'FINISHED'} and view() == ('HIDE', 5, 0, -1)
+            assert show() == {'FINISHED'}
+            assert view() == ('HIDE', 5, 0, -1), view()
             assert token not in dock._scrub_targets and pick(1) == {'CANCELLED'}
             assert bpy.ops.axismeld.channel_action(token=token, display=repr(view()), operation='KEY',
                                                   mask=2, targets=dock._channel_targets(ctx)) == {'CANCELLED'}
