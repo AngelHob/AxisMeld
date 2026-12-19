@@ -23,6 +23,8 @@ FAMILIES = {
                      'Empty targets of bone transform constraints and IK pole targets.'),
     'IK_TARGET': ('ik_targets', 'IK Target Objects', 'IKHandles',
                   'Direct object targets of active bone IK constraints. Exclude pole targets and bone subtargets.'),
+    'COLLISION': ('collision_meshes', 'Collision Meshes', 'NRigids',
+                  'Only meshes with Collision enabled in the viewport for cloth or soft bodies.'),
 }
 
 SPECS = tuple(

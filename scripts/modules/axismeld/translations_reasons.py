@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select visible, selectable meshes with Collision enabled in the viewport for cloth or soft bodies.': '选择视窗中启用了布料或软体碰撞且可见、可选的网格。',
+    'Current view layer only. Only meshes with Collision enabled in the viewport for cloth or soft bodies.': '仅影响当前视图层中已在视窗启用布料或软体碰撞的网格。',
+    'Current view layer only. Only meshes with Collision enabled in the viewport for cloth or soft bodies. Confirm the list, including manually hidden objects.': '仅影响当前视图层内已启用布料或软体碰撞的网格。请确认列表，其中包含手动隐藏的物体。',
     'Select one baked liquid domain with a visible surface at this frame': '请选择在当前帧已有可见表面的单个已烘焙液体域',
     'Use Object Mode and an independent editable collection in a 3D Viewport': '请在三维视窗的物体模式中使用独立可编辑集合',
     'Use Object Mode, a visible writable collection and native image tracing': '需要物体模式、可见且可写的集合和原生图像描摹功能',

@@ -13,10 +13,12 @@ from .visibility_family_entries import FAMILIES
 
 _ZH = {'FLUID_DOMAIN': '流体域', 'CLOTH': '布料物体', 'HAIR': '毛发曲线物体',
        'STROKES': '蜡笔物体', 'IK_TARGET': 'IK 目标物体',
+       'COLLISION': '碰撞网格',
        'KINEMATICS': '骨架与 IK 目标物体', 'SPHERE_CAST': '球形投射控制物体',
        'SKIN_RIG': '蒙皮骨架物体', 'BONE_CONTROL': '骨骼控制空物体'}
 _RELATIONS = frozenset({'IK_TARGET', 'KINEMATICS', 'SPHERE_CAST', 'SKIN_RIG', 'BONE_CONTROL'})
 _KINDS = {'HAIR': 'CURVES', 'STROKES': 'GREASEPENCIL', 'CLOTH': 'MESH', 'FLUID_DOMAIN': 'MESH',
+          'COLLISION': 'MESH',
           'SKIN_RIG': 'ARMATURE', 'BONE_CONTROL': 'EMPTY'}
 _SUFFIX = {'GREASEPENCIL': 'grease_pencil', 'SURFACE': 'surf'}
 

@@ -575,6 +575,7 @@ def run(context, command, *, invoke=True):
                                   'display.show_hook_controls', 'display.show_nonlinear_controls',
                                   'display.show_deformer_controls',
                                   'display.show_fluid_domains', 'display.show_cloth_objects', 'display.show_hair_curves',
+                                  'display.show_collision_meshes',
                                   'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.
         return {'CANCELLED'}

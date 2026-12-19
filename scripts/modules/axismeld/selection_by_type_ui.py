@@ -29,6 +29,10 @@ def _matches(obj, action):
                    for system in obj.particle_systems)
     if action == 'CLOTH':
         return any(mod.type == 'CLOTH' for mod in obj.modifiers)
+    if action == 'COLLISION':
+        # Disabling deflection can leave the Collision modifier on the object.
+        return (obj.type == 'MESH' and obj.collision is not None and obj.collision.use and
+                any(mod.type == 'COLLISION' and mod.show_viewport for mod in obj.modifiers))
     return False
 
 

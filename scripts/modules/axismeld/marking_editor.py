@@ -24,6 +24,12 @@ _BUILTINS = {
     'views': ('Views', '视图'),
 }
 _COMPASS = (('NW', 'N', 'NE'), ('W', None, 'E'), ('SW', 'S', 'SE'))
+_ASSIGN_TOOLS = (
+    ('undo_assign', 'Undo', '撤回'),
+    ('redo_assign', 'Redo', '重做'),
+    ('revert_assign', 'As Opened', '恢复打开时分配'),
+    ('default_assign', 'Factory Assignments', '恢复出厂分配'),
+)
 _ORGANIZE = ('rotate_left', 'rotate_right', 'defaults', 'undo_ring',
              *(f'copy_from_{i}' for i in range(1, len(CUSTOM) + 1)))
 _DIRECTION_NAMES = dict(zip(('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'),
@@ -72,13 +78,17 @@ def _search(kind):
     return search
 
 
-def _fields(settings):
+def _assignment_fields(settings):
     for zone in _ZONES:
         center = zone == 'center'
         values = settings['center_buttons' if center else 'zone_buttons']
         for button in _BUTTONS:
             key = button if center else zone + '.' + button
             yield zone + '_' + button, 'center' if center else 'zone', values, key
+
+
+def _fields(settings):
+    yield from _assignment_fields(settings)
     for i, menu in enumerate(CUSTOM, 1):
         actions = settings['marking_menus'][menu]['actions']
         for direction in DIRECTIONS:
@@ -127,12 +137,45 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                                          'Unknown existing binding. Settings left unchanged.'))
                 return {'CANCELLED'}
             setattr(self, prop, names[values[key]])
+        # Preserve masked assignments as well as the priority switch itself.
+        defaults = hotbox_runtime.DEFAULT_SETTINGS
+        self._assignment_props = tuple(prop for prop, *_ in _assignment_fields(defaults)) + ('rmb_popups',)
+        self._factory = tuple(_choices(kind, zh)[0][values[key]]
+                              for _, kind, values, key in _assignment_fields(defaults)) + (
+                                  defaults['center_rmb_popups'],)
+        self._initial = self._assignment_snapshot()
+        self._past, self._future = [self._initial], []
+        for prop, _, _ in _ASSIGN_TOOLS:
+            setattr(self, prop, False)
         self._history = {i: [self._snapshot(i)] for i in range(1, len(CUSTOM) + 1)}
         for action in _ORGANIZE:
             setattr(self, action, False)
         return context.window_manager.invoke_props_dialog(
             self, width=600, title='标记菜单编辑器' if zh else 'Marking Menu Editor',
             confirm_text='应用' if zh else 'Apply', translate=False)
+
+    def _assignment_snapshot(self):
+        return tuple(getattr(self, prop) for prop in self._assignment_props)
+
+    def _remember_assignments(self, values):
+        if self._past[-1] != values:
+            self._past.append(values)
+            del self._past[:-17]
+            self._future.clear()
+
+    def _edit_assignments(self, prop):
+        if prop == 'undo_assign':
+            if len(self._past) < 2:
+                return
+            self._future.append(self._past.pop())
+        elif prop == 'redo_assign':
+            if not self._future:
+                return
+            self._past.append(self._future.pop())
+        elif prop in {'revert_assign', 'default_assign'}:
+            self._remember_assignments(self._initial if prop == 'revert_assign' else self._factory)
+        for field, value in zip(self._assignment_props, self._past[-1]):
+            setattr(self, field, value)
 
     def _snapshot(self, i):
         return (getattr(self, f'label_{i}'),
@@ -173,6 +216,12 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         if not hasattr(self, '_history'):
             return True
         # The popup check also runs after text/search edits and page changes.
+        self._remember_assignments(self._assignment_snapshot())
+        for prop, _, _ in _ASSIGN_TOOLS:
+            if getattr(self, prop):
+                setattr(self, prop, False)
+                if self.page == 'ASSIGN':
+                    self._edit_assignments(prop)
         for i in self._history:
             self._remember(i)
         for action in _ORGANIZE:
@@ -212,6 +261,13 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         layout.prop(self, 'rmb_popups', text=('中心右键优先弹出菜单集，保留原分配' if zh else
                                             'Center RMB popups override the saved right-button assignment'),
                     translate=False)
+        tools = layout.row(align=True)
+        active = (len(self._past) > 1, bool(self._future),
+                  self._past[-1] != self._initial, self._past[-1] != self._factory)
+        for (prop, en, cn), enabled in zip(_ASSIGN_TOOLS, active):
+            cell = tools.row(align=True)
+            cell.enabled = enabled
+            cell.prop(self, prop, text=cn if zh else en, translate=False, toggle=True)
         legend = layout.grid_flow(columns=2, even_columns=True)
         for i in range(1, len(CUSTOM) + 1):
             legend.label(text=f'{i}    ' + getattr(self, f'label_{i}'), translate=False)
@@ -302,6 +358,8 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
 
 # Distinct RNA fields keep all five pages intact while the dialog is open.
 _props = AXISMELD_OT_marking_editor.__annotations__
+for _action, _, _ in _ASSIGN_TOOLS:
+    _props[_action] = BoolProperty(options={'SKIP_SAVE'})
 for _action in _ORGANIZE:
     _props[_action] = BoolProperty(options={'SKIP_SAVE'})
 for _zone in _ZONES:

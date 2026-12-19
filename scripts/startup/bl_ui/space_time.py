@@ -900,6 +900,8 @@ def maya_timeline_context_menu(layout, context):
     _playback_speed_menu(layout, context)
     layout.menu("TIME_MT_axismeld_loop", text=_t(context, "Playback Looping", "循环播放"), translate=False)
     layout.menu("TIME_MT_axismeld_range", text=_t(context, "Set Range To", "将范围设为"), translate=False)
+    layout.prop(context.space_data, "show_seconds",
+                text=_t(context, "Use Timecode on Ruler", "标尺使用时间码"), translate=False)
     layout.separator()
 
 

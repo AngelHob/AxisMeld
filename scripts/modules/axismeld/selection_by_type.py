@@ -22,4 +22,7 @@ TYPES = {
     'STROKES': (
         'selection.grease_pencil_objects', 'Grease Pencil Objects', 'SelectAllStrokes',
         'Select visible, selectable Grease Pencil objects, not individual strokes or annotations.'),
+    'COLLISION': (
+        'selection.collision_meshes', 'Collision Meshes', 'SelectAllNRigids',
+        'Select visible, selectable meshes with Collision enabled in the viewport for cloth or soft bodies.'),
 }

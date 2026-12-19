@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Collision Meshes': '碰撞网格',
+    'Hide Collision Meshes': '隐藏碰撞网格',
+    'Show Collision Meshes': '显示碰撞网格',
     'Liquid Surface to Mesh Copy': '液体表面转网格副本',
     'Viewport Default': '视窗默认',
     'Preview Exposure': '预览曝光',

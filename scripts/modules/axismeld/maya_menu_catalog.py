@@ -362,6 +362,7 @@ ADAPTED_LABELS = frozenset({
     'object.volume_sphere', 'object.volume_cube', 'object.volume_cone',
     'display.hide_fluid_domains', 'display.show_fluid_domains',
     'display.hide_cloth_objects', 'display.show_cloth_objects',
+    'selection.collision_meshes', 'display.hide_collision_meshes', 'display.show_collision_meshes',
     'display.hide_hair_curves', 'display.show_hair_curves',
     'selection.grease_pencil_objects', 'display.hide_grease_pencil_objects', 'display.show_grease_pencil_objects',
     'display.hide_ik_targets', 'display.show_ik_targets',

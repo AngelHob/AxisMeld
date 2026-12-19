@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R165–R167 · 标记菜单分配历史、时间码与碰撞网格（开发中）
+
+- [碰撞网格](development/2026-12-20-colliders.md)、[标记菜单分配历史](development/2026-12-20-markeditor.md)、[时间标尺](development/2026-12-20-lowerbar.md)待验。
+
 ## 2026-12-20 · R164 · 图像与网格转换入口（开发中）
 
 - [转换与导入交互范围](development/2026-12-20-texture-to-geometry.md) 约束正文及选项的非交互调用。
