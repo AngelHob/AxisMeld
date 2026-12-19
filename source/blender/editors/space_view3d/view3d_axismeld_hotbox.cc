@@ -118,6 +118,8 @@ struct HotboxData : HotboxVisual {
   bool reported_menu_space = false;
   bool menu_entered_on_press = false;
   bool mouse_moved_since_press = false;
+  /* An explicit click on a command in an already posted Space zone. */
+  std::string zone_click_id;
   int menu_press_xy[2] = {};
   bool tool_shown = false;
   bool component_session = false;
@@ -3288,6 +3290,25 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   if (!blocked && !hover && data.active_mouse && !returned && !radial_origin) {
     hover = radial_hover(data, x, y);
   }
+  /* Releasing on a directory can leave the zone posted. A subsequent click starts
+   * on the button, so its own press dead zone would otherwise swallow the release.
+   * Never infer such a click from a direction extension or a newly opened ring. */
+  if (data.active_mouse && !data.zone_click_id.empty() &&
+      (ISMOUSE_MOTION(event->type) ||
+       (event->type == data.active_mouse && event->val == KM_RELEASE)))
+  {
+    const MenuRect *button = !blocked && !returned && radial_origin && data.in_outer_zone() ?
+                                 hit_menu_rect(data.menu_layout, x, y) :
+                                 nullptr;
+    if (button && button->interactive && button->direction_label &&
+        button->id == data.zone_click_id)
+    {
+      hover = button;
+    }
+    else {
+      data.zone_click_id.clear();
+    }
+  }
   // Copy before open_menu/scroll can rebuild the owning rect vector.
   const MenuRect rect = hover ? *hover : MenuRect{};
   data.hover_id = hover ? rect.id : "";
@@ -3310,6 +3331,12 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     data.press_position[0] = x;
     data.press_position[1] = y;
     data.pending_leaf.clear();
+    data.zone_click_id.clear();
+    if (data.in_outer_zone() && active_radial_menu(data) && rect.direction_label && node &&
+        node->enabled && node->kind == MenuKind::Command)
+    {
+      data.zone_click_id = item;
+    }
     // Real menu rectangles (including disabled/separators) occlude the center-only fallback.
     const bool blank_center = data.menu_layout.supported && data.open_path.empty() &&
                               data.snapshot.style == "center" && !hover &&
