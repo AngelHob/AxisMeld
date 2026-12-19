@@ -416,6 +416,7 @@ enum eV3DSnapCursor {
   /* Temporary targets live on the placing operator's cursor, never in ToolSettings. */
   V3D_SNAPCURSOR_AXISMELD_PLACEMENT = 1 << 8,
   V3D_SNAPCURSOR_AXISMELD_HEIGHT = 1 << 9,
+  V3D_SNAPCURSOR_AXISMELD_CENTER_CTRL = 1 << 10,
   V3D_SNAPCURSOR_AXISMELD_GRID = 1 << 5,
   V3D_SNAPCURSOR_AXISMELD_VERTEX = 1 << 6,
   V3D_SNAPCURSOR_AXISMELD_CURVE = 1 << 7,

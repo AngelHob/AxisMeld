@@ -496,6 +496,17 @@ void ED_view3d_cursor_snap_draw_util(RegionView3D *rv3d,
 /** \name Event State
  * \{ */
 
+/* The modal keymap and the cursor must agree, including when Ctrl was held before the press. */
+static uint8_t placement_snap_modifiers(const V3DSnapCursorState *state, uint8_t modifiers)
+{
+  if ((state->flag & V3D_SNAPCURSOR_AXISMELD_CENTER_CTRL) &&
+      bool(modifiers & KM_CTRL) != bool(modifiers & KM_ALT))
+  {
+    modifiers ^= KM_CTRL | KM_ALT;
+  }
+  return modifiers;
+}
+
 /* Checks if the current event is different from the one captured in the last update. */
 static bool v3d_cursor_eventstate_has_changed(SnapCursorDataIntern *data_intern,
                                               V3DSnapCursorState *state,
@@ -516,7 +527,7 @@ static bool v3d_cursor_eventstate_has_changed(SnapCursorDataIntern *data_intern,
 
 #ifdef USE_SNAP_DETECT_FROM_KEYMAP_HACK
   if (!(state && (state->flag & V3D_SNAPCURSOR_TOGGLE_ALWAYS_TRUE))) {
-    if (event_modifier != data_intern->last_eventstate.modifier) {
+    if (placement_snap_modifiers(state, event_modifier) != data_intern->last_eventstate.modifier) {
       return true;
     }
   }
@@ -624,6 +635,7 @@ static void v3d_cursor_snap_update(V3DSnapCursorState *state,
   V3DSnapCursorData *snap_data = &data_intern->snap_data;
   ToolSettings *tool_settings = scene->toolsettings;
 
+  event_modifier = placement_snap_modifiers(state, event_modifier);
   const int temporary = state->flag & V3D_SNAPCURSOR_AXISMELD_TARGETS;
   data_intern->last_eventstate.placement_target = temporary |
                                                  (state->flag & V3D_SNAPCURSOR_AXISMELD_HEIGHT);
@@ -1050,7 +1062,8 @@ void ED_view3d_cursor_snap_state_default_set(V3DSnapCursorState *state)
    * So reset to null. */
   g_data_intern.state_default.flag &= ~(V3D_SNAPCURSOR_AXISMELD_TARGETS |
                                        V3D_SNAPCURSOR_AXISMELD_PLACEMENT |
-                                       V3D_SNAPCURSOR_AXISMELD_HEIGHT);
+                                       V3D_SNAPCURSOR_AXISMELD_HEIGHT |
+                                       V3D_SNAPCURSOR_AXISMELD_CENTER_CTRL);
   g_data_intern.state_default.prevpoint = nullptr;
   g_data_intern.state_default.draw_plane = false;
   g_data_intern.state_default.draw_box = false;

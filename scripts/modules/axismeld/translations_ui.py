@@ -635,7 +635,7 @@ ZH_HANS = {
  'Find Perspective Camera...': '查找透视摄影机…',
  'Find Orthographic Camera...': '查找正交摄影机…',
  'Find a visible camera by name in one unlocked viewport. Keep selection and the render camera.': '在单个未锁定的视区中按名称查找可见摄影机，保留选区和渲染摄影机。',
- 'Complete is available while setting a valid height for interactive creation.': '交互式创建已有有效高度时，可向上划完成工具。',
+ 'Complete is available when the active creation preview has valid dimensions.': '交互创建已有有效尺寸时，可向上划完成工具。',
  'Surface Union as Mesh': '曲面并集（网格副本）',
  'Surface Difference as Mesh': '曲面差集（网格副本）',
  'Surface Intersection as Mesh': '曲面交集（网格副本）',

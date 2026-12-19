@@ -12,7 +12,7 @@ def empty_menu(node):
         node(EMPTY_ROOT + '.select_all', 'command', 'Select All',
              command='selection.select_all', direction='S'),
         node(EMPTY_ROOT + '.complete_tool', 'disabled', 'Complete Tool', enabled=False,
-             reason='Complete is available while setting a valid height for interactive creation.', direction='N'),
+             reason='Complete is available when the active creation preview has valid dimensions.', direction='N'),
     ))
 
 

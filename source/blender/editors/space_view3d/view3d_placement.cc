@@ -36,6 +36,7 @@
 #include "RNA_define.hh"
 
 #include "WM_api.hh"
+#include "WM_keymap.hh"
 #include "WM_tool_handoff.hh"
 #include "WM_toolsystem.hh"
 
@@ -201,6 +202,8 @@ struct InteractivePlaceData {
   bool dragged;
   bool click_default;
   AxisMeldSnapKeys snap_keys;
+  bool default_modifiers;
+  bool center_ctrl;
   unsigned int collection_uid;
 
   /* WORKAROUND: We need to remove #SCE_SNAP_TO_GRID temporarily. */
@@ -868,6 +871,9 @@ static void placement_target_update(InteractivePlaceData *ipd)
   }
   auto &flags = ipd->snap_state->flag;
   flags |= V3D_SNAPCURSOR_AXISMELD_PLACEMENT;
+  if (ipd->center_ctrl) {
+    flags |= V3D_SNAPCURSOR_AXISMELD_CENTER_CTRL;
+  }
   flags &= ~V3D_SNAPCURSOR_AXISMELD_TARGETS;
   switch (ipd->snap_keys.active()) {
     case AxisMeldSnapKey::Grid:
@@ -970,6 +976,15 @@ static void view3d_interactive_add_begin(bContext *C, wmOperator *op, const wmEv
   }
 
   ipd->step_index = STEP_BASE;
+  if (ipd->default_modifiers) {
+    auto &base = ipd->step[STEP_BASE];
+    if (event->modifier & (ipd->center_ctrl ? KM_CTRL : KM_ALT)) {
+      base.is_centered = !base.is_centered;
+    }
+    if (event->modifier & KM_SHIFT) {
+      base.is_fixed_aspect = !base.is_fixed_aspect;
+    }
+  }
 
   ipd->snap_to_ptr = &tool_settings->snap_mode_tools;
   if (*ipd->snap_to_ptr == SCE_SNAP_TO_NONE) {
@@ -1097,6 +1112,52 @@ enum {
   PLACE_MODAL_PIVOT_CENTER_OFF,
 };
 
+static void placement_modifier_setup(bContext *C, wmOperator *op, InteractivePlaceData *ipd)
+{
+  if (ipd->shape == AX_SHAPE_NONE || !op->type->modalkeymap) {
+    return;
+  }
+  wmWindowManager *wm = CTX_wm_manager(C);
+  const wmKeyMap *map = WM_keymap_active(wm, op->type->modalkeymap);
+  if (!map || (map->flag & KEYMAP_USER_MODIFIED)) {
+    return;
+  }
+  const wmKeyMapItem *snap = WM_modalkeymap_find_propvalue(map, PLACE_MODAL_SNAP_ON);
+  const wmKeyMapItem *center = WM_modalkeymap_find_propvalue(map, PLACE_MODAL_PIVOT_CENTER_ON);
+  const wmKeyMapItem *aspect = WM_modalkeymap_find_propvalue(map, PLACE_MODAL_FIXED_ASPECT_ON);
+  if (!snap || !center || !aspect ||
+      !ELEM(snap->type, EVT_LEFTCTRLKEY, EVT_RIGHTCTRLKEY) ||
+      !ELEM(center->type, EVT_LEFTALTKEY, EVT_RIGHTALTKEY) ||
+      !ELEM(aspect->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY))
+  {
+    return;
+  }
+  ipd->default_modifiers = true;
+  if (ipd->nurbs == NURBS_DISABLED && ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE) {
+    const wmKeyMap *cursor_map = WM_keymap_find_all(
+        wm, "Generic Gizmo Tweak Modal Map", SPACE_EMPTY, RGN_TYPE_WINDOW);
+    ipd->center_ctrl = cursor_map && !(cursor_map->flag & KEYMAP_USER_MODIFIED);
+  }
+}
+
+/* A swap is its own inverse. Use the same mapping for the event and the status hint. */
+static int placement_action(const InteractivePlaceData *ipd, const int action)
+{
+  if (ipd->center_ctrl) {
+    switch (action) {
+      case PLACE_MODAL_SNAP_ON:
+        return PLACE_MODAL_PIVOT_CENTER_ON;
+      case PLACE_MODAL_SNAP_OFF:
+        return PLACE_MODAL_PIVOT_CENTER_OFF;
+      case PLACE_MODAL_PIVOT_CENTER_ON:
+        return PLACE_MODAL_SNAP_ON;
+      case PLACE_MODAL_PIVOT_CENTER_OFF:
+        return PLACE_MODAL_SNAP_OFF;
+    }
+  }
+  return action;
+}
+
 static void view3d_interactive_add_status(wmOperator *op, bContext *C)
 {
   InteractivePlaceData *ipd = static_cast<InteractivePlaceData *>(op->customdata);
@@ -1129,7 +1190,7 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
                    ipd->step[ipd->step_index].is_fixed_aspect);
     status.opmodal(IFACE_("Center Pivot"),
                    op->type,
-                   PLACE_MODAL_PIVOT_CENTER_ON,
+                   placement_action(ipd, PLACE_MODAL_PIVOT_CENTER_ON),
                    ipd->step[ipd->step_index].is_centered);
   }
   switch (ipd->snap_keys.active()) {
@@ -1143,7 +1204,7 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
       status.item(IFACE_("Snap to Curves"), ICON_EVENT_C);
       break;
     default:
-      status.opmodal(IFACE_("Snap"), op->type, PLACE_MODAL_SNAP_ON, ipd->use_snap);
+      status.opmodal(IFACE_("Snap"), op->type, placement_action(ipd, PLACE_MODAL_SNAP_ON), ipd->use_snap);
       break;
   }
 }
@@ -1251,6 +1312,7 @@ static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
     }
     ipd->repeat = repeat_mesh || ipd->nurbs == NURBS_REPEAT;
     ipd->primitive_type = ePlace_PrimType(primitive);
+    placement_modifier_setup(C, op, ipd);
     ipd->collection_uid = collection->id.session_uid;
   }
 
@@ -1439,6 +1501,7 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
   next->shape = shape;
   next->repeat = repeat;
   next->snap_keys = held;
+  placement_modifier_setup(C, op, next);
   next->collection_uid = collection_uid;
   next->wait_for_input = true;
   view3d_interactive_add_status(op, C);
@@ -1583,7 +1646,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
   }
   else if (event->type == EVT_MODAL_MAP) {
     bool is_fallthrough = false;
-    switch (event->val) {
+    switch (placement_action(ipd, event->val)) {
       case PLACE_MODAL_FIXED_ASPECT_ON: {
         is_fallthrough = true;
         ATTR_FALLTHROUGH;
