@@ -6,7 +6,9 @@
  * \ingroup edinterface
  */
 
+#include <cstdint>
 #include <cstring>
+#include <string>
 
 #include <fmt/format.h>
 
@@ -54,10 +56,12 @@
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
+#include "RNA_enum_types.hh"
 #include "RNA_path.hh"
 #include "RNA_prototypes.hh"
 
 #include "UI_abstract_view.hh"
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_tree_view.hh"
@@ -3296,6 +3300,130 @@ static void UI_OT_drop_material(wmOperatorType *ot)
  *
  * \{ */
 
+/* The property filter searches inside panels. This picker changes the category instead.
+ * Use the live tab list, including add-ons that poll true in this view. */
+static ARegion *axismeld_sidebar_region(bContext *C)
+{
+  ScrArea *area = C ? CTX_wm_area(C) : nullptr;
+  wmWindow *win = C ? CTX_wm_window(C) : nullptr;
+  if (!win || !area || area->spacetype != SPACE_VIEW3D || !screen_maya_layout(win)) {
+    return nullptr;
+  }
+  ARegion *region = BKE_area_find_region_type(area, RGN_TYPE_UI);
+  if (!region || !region->runtime || !region->runtime->visible ||
+      !panel_category_tabs_is_visible(region) ||
+      (screen_maya_layout_locked(win) && region_panels_fits_only_categories(region)))
+  {
+    return nullptr;
+  }
+  return region;
+}
+
+static bool axismeld_sidebar_tab_poll(bContext *C)
+{
+  return axismeld_sidebar_region(C) != nullptr;
+}
+
+static std::string sidebar_tab_source(bContext *C, ARegion *region)
+{
+  /* The enum callback returns an ordinal. Never reuse it after a plugin or context change. */
+  std::string key = fmt::format("{}/{}/{}/{}/",
+                                uintptr_t(CTX_wm_window(C)),
+                                CTX_wm_screen(C)->id.session_uid,
+                                uintptr_t(CTX_wm_area(C)),
+                                uintptr_t(region));
+  auto append = [&](const char *name) {
+    key += fmt::format("{}:{}", strlen(name), name);
+  };
+  const char *active = panel_category_active_get(region, false);
+  append(active ? active : "");
+  for (const PanelCategoryDyn &category : region->runtime->panels_category) {
+    append(category.idname);
+  }
+  return key;
+}
+
+static const EnumPropertyItem *sidebar_tab_items(bContext *C,
+                                                  PointerRNA *ptr,
+                                                  PropertyRNA * /*prop*/,
+                                                  bool *r_free)
+{
+  ARegion *region = axismeld_sidebar_region(C);
+  if (!region || !ptr || RNA_string_get(ptr, "source") != sidebar_tab_source(C, region)) {
+    *r_free = false;
+    return rna_enum_dummy_NULL_items;
+  }
+  EnumPropertyItem *items = nullptr;
+  int count = 0;
+  const char *active = panel_category_active_get(region, false);
+  for (auto [index, tab] : region->runtime->panels_category.enumerate()) {
+    EnumPropertyItem item = {0, "", 0, "", ""};
+    item.value = int(index) + 1;
+    item.identifier = tab.idname;
+    item.name = STREQ(tab.idname, "Channel Box") ?
+                    CTX_IFACE_("AxisMeld Maya Workspace", "Channel Box / Layer Editor") :
+                    IFACE_(tab.idname);
+    item.icon = active && STREQ(active, tab.idname) ? ICON_CHECKMARK : tab.icon;
+    RNA_enum_item_add(&items, &count, &item);
+  }
+  RNA_enum_item_end(&items, &count);
+  *r_free = true;
+  return items;
+}
+
+static wmOperatorStatus sidebar_tab_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  ARegion *region = axismeld_sidebar_region(C);
+  if (!region) {
+    return OPERATOR_CANCELLED;
+  }
+  RNA_string_set(op->ptr, "source", sidebar_tab_source(C, region).c_str());
+  return WM_enum_search_invoke(C, op, event);
+}
+
+static wmOperatorStatus sidebar_tab_exec(bContext *C, wmOperator *op)
+{
+  ARegion *region = axismeld_sidebar_region(C);
+  if (!region || RNA_string_get(op->ptr, "source") != sidebar_tab_source(C, region)) {
+    return OPERATOR_CANCELLED;
+  }
+  const int slot = RNA_enum_get(op->ptr, "tab");
+  for (auto [index, tab] : region->runtime->panels_category.enumerate()) {
+    if (index + 1 != slot) {
+      continue;
+    }
+    /* Reselecting an already open tab must never minimize the sidebar. */
+    if (region_panels_fits_only_categories(region)) {
+      dock_select_category(C, region, tab.idname);
+    }
+    else {
+      panel_category_active_set(region, tab.idname);
+    }
+    panel_category_show_tab(*C, region, tab.idname);
+    ED_region_tag_redraw(region);
+    return OPERATOR_FINISHED;
+  }
+  return OPERATOR_CANCELLED;
+}
+
+static void UI_OT_axismeld_sidebar_tab(wmOperatorType *ot)
+{
+  ot->name = "Jump to Sidebar Tab";
+  ot->description = "Find a visible sidebar tab in this 3D View";
+  ot->idname = "UI_OT_axismeld_sidebar_tab";
+  ot->flag = OPTYPE_INTERNAL;
+  ot->poll = axismeld_sidebar_tab_poll;
+  ot->invoke = sidebar_tab_invoke;
+  ot->exec = sidebar_tab_exec;
+
+  PropertyRNA *prop = RNA_def_string(ot->srna, "source", nullptr, 0, "Source", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_enum(ot->srna, "tab", rna_enum_dummy_NULL_items, 0, "Tab", "");
+  RNA_def_enum_funcs(prop, sidebar_tab_items);
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  ot->prop = prop;
+}
+
 static wmOperatorStatus region_start_filter_exec(bContext *C, wmOperator * /*op*/)
 {
   ARegion *region = CTX_wm_region(C);
@@ -3413,6 +3541,7 @@ void operatortypes_ui()
   WM_operatortype_append(UI_OT_eyedropper_driver);
   WM_operatortype_append(UI_OT_eyedropper_bone);
   WM_operatortype_append(UI_OT_eyedropper_grease_pencil_color);
+  WM_operatortype_append(UI_OT_axismeld_sidebar_tab);
   WM_operatortype_append(UI_OT_region_start_filter);
   WM_operatortype_append(UI_OT_region_clear_filter);
 

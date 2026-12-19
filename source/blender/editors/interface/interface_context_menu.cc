@@ -36,6 +36,7 @@
 #include "ED_screen.hh"
 
 #include "UI_abstract_view.hh"
+#include "UI_axismeld_dock.hh"
 #include "UI_interface_layout.hh"
 
 #include "interface_intern.hh"
@@ -1438,6 +1439,17 @@ int popup_context_menu_for_panel(bContext *C, ARegion *region, Panel *panel)
 
   PopupMenu *pup = popup_menu_begin(C, IFACE_("Sidebar"), ICON_NONE);
   Layout &layout = *popup_menu_layout(pup);
+
+  if (region->regiontype == RGN_TYPE_UI && CTX_wm_area(C) &&
+      CTX_wm_area(C)->spacetype == SPACE_VIEW3D && CTX_wm_window(C) &&
+      screen_maya_layout(CTX_wm_window(C)))
+  {
+    layout.op("UI_OT_axismeld_sidebar_tab",
+              CTX_IFACE_("AxisMeld Maya Workspace", "Jump to Sidebar Tab…"),
+              ICON_MENU_PANEL,
+              wm::OpCallContext::InvokeDefault,
+              UI_ITEM_NONE);
+  }
 
   if (BKE_regiontype_uses_panel_categories_search(region->runtime->type)) {
     layout.op("UI_OT_region_start_filter",

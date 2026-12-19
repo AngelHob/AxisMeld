@@ -9,6 +9,7 @@
 #include "BLI_vector.hh"
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
+#include "UI_axismeld_dock.hh"
 
 namespace blender {
 
@@ -20,7 +21,6 @@ void SCREEN_OT_axismeld_panel_editor(wmOperatorType *ot);
 std::string screen_dock_tab_title(const ScrArea *area, SpaceLink *sl);
 void SCREEN_OT_axismeld_time_slider(wmOperatorType *ot);
 bool screen_dock_timeline_folded(const wmWindow *win, const ScrArea *area);
-bool screen_maya_layout_locked(const wmWindow *win);
 enum class DockSide { Top, Left, Right };
 
 /* The two low bits belong to temporary/full-screen spaces. Zero rank is ordinary
