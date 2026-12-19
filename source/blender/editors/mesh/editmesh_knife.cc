@@ -63,6 +63,7 @@
 #include "ED_axismeld_snap_keys.hh"
 #include "ED_gizmo_utils.hh"
 #include "ED_mesh.hh"
+#include "ED_mesh_loopcut_isolate.hh"
 #include "ED_numinput.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
@@ -7130,110 +7131,6 @@ struct KnifeLoopPath {
   Vector<float3> fitted_cage;
 };
 
-/* Across the quad strip use the unique continuation which does not turn
- * into either incident face. A boundary may have no outer support. */
-static bool knife_loop_support(BMEdge *input, BMVert *v, BMVert *&outer)
-{
-  outer = nullptr;
-  if (BM_elem_flag_test(v, BM_ELEM_HIDDEN) || !BM_vert_is_manifold(v)) {
-    return false;
-  }
-  const bool boundary = BM_vert_is_boundary(v);
-  const int edges = BM_vert_edge_count(v);
-  const bool corner = boundary && edges == 2 && BM_vert_face_count(v) == 1;
-  if (!corner && (edges != (boundary ? 3 : 4) || BM_vert_face_count(v) != (boundary ? 2 : 4))) {
-    return false;
-  }
-  BMIter iter;
-  BMFace *face;
-  BM_ITER_ELEM (face, &iter, v, BM_FACES_OF_VERT) {
-    if (face->len != 4 || BM_elem_flag_test(face, BM_ELEM_HIDDEN)) {
-      return false;
-    }
-  }
-  BMEdge *edge;
-  BM_ITER_ELEM (edge, &iter, v, BM_EDGES_OF_VERT) {
-    if (BM_elem_flag_test(edge, BM_ELEM_HIDDEN) ||
-        !(BM_edge_is_boundary(edge) || BM_edge_is_contiguous(edge)))
-    {
-      return false;
-    }
-    if (edge != input && !BM_edge_share_face_check(input, edge)) {
-      if (outer) {
-        return false;
-      }
-      outer = BM_edge_other_vert(edge, v);
-      if (BM_elem_flag_test(outer, BM_ELEM_HIDDEN)) {
-        return false;
-      }
-    }
-  }
-  return outer || boundary;
-}
-
-/* Use the same projected cubic section as Edit Edge Flow, evaluated directly
- * on the uncut mesh. Keep the actual split factor for all mesh attributes. */
-static bool knife_loop_fitted_point(const KnifeLoopPath::Point &point,
-                                    const float strength,
-                                    float3 &result)
-{
-  BMEdge *edge = point.hit.kfe->e;
-  BMVert *before, *after;
-  if (!knife_loop_support(edge, edge->v1, before) ||
-      !knife_loop_support(edge, edge->v2, after) || before == after)
-  {
-    return false;
-  }
-  const float3 a(edge->v1->co), b(edge->v2->co);
-  const float3 chord = b - a;
-  const float length = math::length(chord);
-  if (!(length > 0.0f) || !std::isfinite(length)) {
-    return false;
-  }
-  const float3 axis = chord / length;
-  auto handle = [&](const float3 &side, const float3 &direction, BMVert *outer, float3 &target) {
-    const float3 tangent = outer ? side - float3(outer->co) : direction;
-    const float forward = math::dot(tangent, direction);
-    if (!(forward > 0.35f * math::length(tangent)) || !std::isfinite(forward)) {
-      return false;
-    }
-    target = side + tangent * (length / (3.0f * forward));
-    return true;
-  };
-  float3 p, q;
-  if (!handle(a, axis, before, p) || !handle(b, -axis, after, q)) {
-    return false;
-  }
-  const float t = point.factor;
-  const float3 mid = math::interpolate(p, q, t);
-  const float3 first = math::interpolate(math::interpolate(a, p, t), mid, t);
-  const float3 last = math::interpolate(mid, math::interpolate(q, b, t), t);
-  const float3 base(point.hit.hit);
-  result = math::interpolate(base, math::interpolate(first, last, t), strength);
-  if (math::length_squared(result - base) <= 1.0e-12f * length * length) {
-    result = base;
-  }
-  return is_finite_v3(result);
-}
-
-static bool knife_loop_quad_safe(const float3 &normal,
-                                 const float3 &a,
-                                 const float3 &b,
-                                 const float3 &c,
-                                 const float3 &d)
-{
-  const float3 corners[] = {a, b, c, d};
-  for (int i = 0; i < 4; i++) {
-    const float3 next = corners[(i + 1) % 4] - corners[i];
-    const float3 prev = corners[(i + 3) % 4] - corners[i];
-    const float area = math::dot(math::cross(next, prev), normal);
-    if (!std::isfinite(area) || !(area > 1.0e-6f * math::length(next) * math::length(prev))) {
-      return false;
-    }
-  }
-  return true;
-}
-
 static void knife_loop_fit(const KnifeTool_OpData &data,
                            const Map<BMFace *, BMEdge *> &crossed,
                            KnifeLoopPath &path)
@@ -7261,24 +7158,16 @@ static void knife_loop_fit(const KnifeTool_OpData &data,
       }
     }
     float3 target;
-    if (!knife_loop_fitted_point(point, data.axismeld_loop_flow, target)) {
+    if (!ed::mesh::isolate::loopcut::flow_point(
+            point.hit.kfe->e, point.factor, float3(point.hit.hit), data.axismeld_loop_flow, target))
+    {
       return;
     }
     targets.append(target);
   }
   for (const KnifeLoopPath::Segment &segment : path.segments) {
     BMLoop *loop = BM_face_edge_share_loop(segment.face, path.points[segment.from].hit.kfe->e);
-    float3 normal;
-    if (!loop || !(BM_face_calc_normal(segment.face, normal) > 0.0f)) {
-      return;
-    }
-    const float3 a(loop->v->co), b(loop->next->v->co);
-    const float3 c(loop->next->next->v->co), d(loop->prev->v->co);
-    const float3 &p = targets[segment.from], &q = targets[segment.to];
-    if (!knife_loop_quad_safe(normal, a, b, c, d) ||
-        !knife_loop_quad_safe(normal, a, p, q, d) ||
-        !knife_loop_quad_safe(normal, p, b, c, q))
-    {
+    if (!ed::mesh::isolate::loopcut::flow_quad(loop, targets[segment.from], targets[segment.to])) {
       return;
     }
   }

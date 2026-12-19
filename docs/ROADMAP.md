@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R334–R340 · 插入循环边按下定位，拖动预览，松开插入（开发中）
+
+- [插入循环边](development/2026-12-20-loop-placement.md) 的[定位](development/2026-12-20-ringpath.md)、[悬停](development/2026-12-20-ringhover.md)、[工具设置](development/2026-12-20-ringtool.md)、[边流](development/2026-12-20-ringflow.md)、[当前工具菜单](development/2026-12-20-ringmark.md)与[键图](development/2026-12-20-ringinput.md)已接入源码。
+
 ## 2026-12-20 · R330–R333 · 恢复区域图和移轴光轴参考（开发中）
 
 - [相机菜单](development/2026-12-20-camera-gate-guides.md)贯通[作用域](development/2026-12-20-guideactions.md)、[视区标记](development/2026-12-20-guideflags.md)和[相机框绘制](development/2026-12-20-filmchart.md)。

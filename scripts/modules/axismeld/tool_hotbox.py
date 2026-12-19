@@ -39,9 +39,9 @@ TOOL_SETTINGS_ITEMS = {
 def current_tool_root(context):
     """Read the existing workspace tool; opening its menu must never select a tool."""
     tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
-    if (tool and tool.idname == 'builtin.knife' and context.mode == 'EDIT_MESH' and
+    if (tool and tool.idname in {'builtin.knife', 'builtin.loop_cut'} and context.mode == 'EDIT_MESH' and
             not context.preferences.view.use_axismeld_blender_ui):
-        return 'tools.knife'
+        return 'tools.knife' if tool.idname == 'builtin.knife' else 'tools.loopcut'
     return {'builtin.select_box': 'tools.select', 'builtin.select_lasso': 'tools.select',
             'builtin.select_circle': 'tools.select', 'builtin.select': 'tools.select',
             'builtin.move': 'tools.move', 'builtin.rotate': 'tools.rotate',

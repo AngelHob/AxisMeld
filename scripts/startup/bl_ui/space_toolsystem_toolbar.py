@@ -1212,25 +1212,58 @@ class _defs_edit_mesh:
         def draw_settings(_context, layout, tool):
             props = tool.operator_properties("mesh.loopcut_slide")
             cut = props.MESH_OT_loopcut
-            layout.prop(cut, "number_cuts")
             props_macro = props.TRANSFORM_OT_edge_slide
-            if (_context and _context.mode == 'EDIT_MESH' and _context.region.type == 'UI' and
+            maya = False
+            if (_context and _context.mode == 'EDIT_MESH' and _context.region and
+                    _context.region.type in {'UI', 'HEADER', 'TOOL_HEADER'} and
                     _context.space_data.type == 'VIEW_3D'):
                 from axismeld.commands import PRESET_NAME
                 from .space_axismeld_layout import _t, is_maya_panel
-                if (_context.window_manager.keyconfigs.active.name == PRESET_NAME and
-                        is_maya_panel(_context)):
-                    layout.prop(cut, "smoothness", text=_t(_context, "Smoothness", "平滑度"), translate=False)
-                    if cut.smoothness != 0.0:
-                        layout.prop(cut, "falloff", text=_t(_context, "Falloff", "衰减"), translate=False)
-                        layout.label(text=_t(_context, "Linear Preview Only", "仅线性预览，切割时平滑"),
+                maya = (_context.window_manager.keyconfigs.active.name == PRESET_NAME and
+                        is_maya_panel(_context))
+            sidebar = maya and _context.region.type == 'UI'
+            if maya and hasattr(cut, "axismeld_position"):
+                mode = cut.axismeld_position
+                layout.prop(cut, "axismeld_position", translate=False,
+                            text=_t(_context, "Placement", "放置") if sidebar else "")
+                layout.prop(cut, "number_cuts", text=_t(_context, "Cuts", "环数"), translate=False)
+                if mode != 'SLIDE':
+                    if cut.number_cuts > 500:  # Native modal SUBD_CUTS_MAX.
+                        layout.label(text=_t(_context, "Use ≤500 Cuts or Slide", "减至 500 环或用原生滑移"),
+                                     icon='ERROR', translate=False)
+                        return
+                    if mode == 'EQUAL' and cut.number_cuts == 1:
+                        layout.prop(props_macro, "flipped", translate=False,
+                                    text=_t(_context, "Flip Reference Side", "翻转参考侧") if sidebar else
+                                    _t(_context, "Flip", "翻转"))
+                    elif sidebar and mode == 'MULTIPLE' and cut.number_cuts == 1:
+                        layout.label(text=_t(_context, "One Cut at Midpoint", "单环固定在中点"),
                                      icon='INFO', translate=False)
-                    layout.prop(props_macro, "use_even", text=_t(_context, "Even Slide", "等距滑移"),
-                                translate=False)
-                    row = layout.row()
-                    row.enabled = props_macro.use_even
-                    row.prop(props_macro, "flipped", text=_t(_context, "Flip Reference Side", "翻转参考侧"),
-                             translate=False)
+                    elif sidebar and mode != 'MULTIPLE' and cut.number_cuts > 1:
+                        layout.label(text=_t(_context, "Multiple Cuts Are Evenly Spaced", "多环自动均分"),
+                                     icon='INFO', translate=False)
+                    if (sidebar and mode in {'RELATIVE', 'EQUAL'} and cut.number_cuts == 1 and
+                            hasattr(cut, "axismeld_edge_flow") and hasattr(cut, "axismeld_flow_strength")):
+                        layout.prop(cut, "axismeld_edge_flow", text=_t(_context, "Edge Flow", "边流"),
+                                    translate=False)
+                        # Also used by a temporary Shift placement when the persistent toggle is off.
+                        layout.prop(cut, "axismeld_flow_strength", text=_t(_context, "Flow Strength", "边流强度"),
+                                    slider=True, translate=False)
+                    return
+            else:
+                layout.prop(cut, "number_cuts")
+            if sidebar:
+                layout.prop(cut, "smoothness", text=_t(_context, "Smoothness", "平滑度"), translate=False)
+                if cut.smoothness != 0.0:
+                    layout.prop(cut, "falloff", text=_t(_context, "Falloff", "衰减"), translate=False)
+                    layout.label(text=_t(_context, "Linear Preview Only", "仅线性预览，切割时平滑"),
+                                 icon='INFO', translate=False)
+                layout.prop(props_macro, "use_even", text=_t(_context, "Even Slide", "等距滑移"),
+                            translate=False)
+                row = layout.row()
+                row.enabled = props_macro.use_even
+                row.prop(props_macro, "flipped", text=_t(_context, "Flip Reference Side", "翻转参考侧"),
+                         translate=False)
             layout.prop(props_macro, "correct_uv")
 
         return dict(

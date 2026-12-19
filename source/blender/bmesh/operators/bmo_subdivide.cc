@@ -1343,7 +1343,9 @@ void BM_mesh_esubdivide(BMesh *bm,
                         const short use_grid_fill,
                         const short use_only_quads,
                         const int seed,
-                        const Span<BMFace *> boundary_only_faces)
+                        const Span<BMFace *> boundary_only_faces,
+                        const Span<BMEdge *> factor_edges,
+                        const Span<float> edge_factors)
 {
   BMOperator op;
 
@@ -1372,6 +1374,14 @@ void BM_mesh_esubdivide(BMesh *bm,
                use_only_quads,
                seed);
 
+  /* The single-cut path already supports per-edge interpolation in subdivide_edges. */
+  BLI_assert(edge_factors.is_empty() || edge_factors.size() == factor_edges.size());
+  if (numcuts == 1 && !edge_factors.is_empty() && edge_factors.size() == factor_edges.size()) {
+    BMOpSlot *slot = BMO_slot_get(op.slots_in, "edge_percents");
+    for (const int64_t i : edge_factors.index_range()) {
+      BMO_slot_map_float_insert(&op, slot, factor_edges[i], edge_factors[i]);
+    }
+  }
   if (!boundary_only_faces.is_empty()) {
     BMOpSlot *patterns_slot = BMO_slot_get(op.slots_in, "custom_patterns");
     for (const BMFace *face : boundary_only_faces) {

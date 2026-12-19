@@ -6,10 +6,18 @@
  * \ingroup edmesh
  */
 
+#include <algorithm>
+#include <climits>
+#include <cmath>
+
 #include "MEM_guardedalloc.h"
 
 #include "DNA_userdef_types.h"
 
+#include "BKE_customdata.hh"
+
+#include "BLI_map.hh"
+#include "BLI_math_vector.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_set.hh"
 #include "BLI_stack_c.hh"
@@ -348,6 +356,457 @@ static void view3d_preselect_mesh_edgering_update_edges_from_edge(
 }
 
 namespace ed::mesh::isolate::loopcut {
+
+/* Also filter the fallback step of BMW_EDGERING: a visible opposite edge alone
+ * does not permit stepping through a hidden face. */
+static bool visible_edge(const void *data, const BMEdge *edge)
+{
+  const auto *scope = static_cast<const BMWalkFilter *>(data);
+  return !BM_elem_flag_test(edge, BM_ELEM_HIDDEN) &&
+         !BM_elem_flag_test(edge->v1, BM_ELEM_HIDDEN) &&
+         !BM_elem_flag_test(edge->v2, BM_ELEM_HIDDEN) &&
+         (!scope || scope->edge(scope->data, edge));
+}
+
+static bool visible_face(const void *data, const BMFace *face)
+{
+  const auto *scope = static_cast<const BMWalkFilter *>(data);
+  return !BM_elem_flag_test(face, BM_ELEM_HIDDEN) && (!scope || scope->face(scope->data, face));
+}
+
+static bool gather_strip(BMesh *bm, BMEdge *seed, const BMWalkFilter &filter, Ring &ring)
+{
+  if (!visible_edge(filter.data, seed)) {
+    return false;
+  }
+
+  Map<BMEdge *, int> indices;
+  Set<BMVert *> vertices;
+  BMWalker walker;
+  BMW_init(&walker,
+           bm,
+           BMW_EDGERING,
+           BMW_MASK_NOP,
+           BMW_MASK_NOP,
+           BMW_MASK_NOP,
+           BMW_FLAG_TEST_HIDDEN,
+           BMW_NIL_LAY,
+           BMW_DELIMIT_EDGE_RING_NGONS);
+  walker.loop_filter = &filter;
+  bool simple = true;
+  for (BMEdge *edge = static_cast<BMEdge *>(BMW_begin(&walker, seed)); edge;
+       edge = static_cast<BMEdge *>(BMW_step(&walker)))
+  {
+    if (!indices.add(edge, int(ring.edges.size()))) {
+      continue;
+    }
+    if ((!BM_edge_is_wire(edge) && !BM_edge_is_boundary(edge) && !BM_edge_is_manifold(edge)) ||
+        !vertices.add(edge->v1) || !vertices.add(edge->v2))
+    {
+      simple = false;
+      break;
+    }
+    ring.edges.append(edge);
+  }
+  BMW_end(&walker);
+  const int start = indices.lookup_default(seed, -1);
+  if (!simple || start < 0) {
+    return false;
+  }
+
+  /* Use actual quad corners, never walker order or the face normal. Assign a
+   * unique reference endpoint even when the seed is in the middle of an open strip. */
+  Vector<BMVert *> origins(ring.edges.size(), nullptr);
+  Vector<int> pending;
+  pending.append(start);
+  origins[start] = seed->v1;
+  Set<BMFace *> exterior;
+  Set<BMFace *> ends;
+  while (!pending.is_empty()) {
+    const int i = pending.pop_last();
+    BMEdge *edge = ring.edges[i];
+    BMIter iter;
+    BMLoop *l;
+    BM_ITER_ELEM (l, &iter, edge, BM_LOOPS_OF_EDGE) {
+      if (!visible_face(filter.data, l->f)) {
+        if (exterior.add(l->f)) {
+          ring.boundary_only_faces.append(l->f);
+        }
+        continue;
+      }
+      if (l->f->len != 4) {
+        /* Two ends on the same admitted n-gon could be connected by subdivision. */
+        if (!ends.add(l->f)) {
+          return false;
+        }
+        continue;
+      }
+      BMEdge *opposite = l->next->next->e;
+      if (!visible_edge(filter.data, opposite)) {
+        if (exterior.add(l->f)) {
+          ring.boundary_only_faces.append(l->f);
+        }
+        continue;
+      }
+      const int j = indices.lookup_default(opposite, -1);
+      if (j < 0 || j == i) {
+        return false;
+      }
+      BMVert *origin = origins[i] == l->v ? l->prev->v : l->next->next->v;
+      if (!origins[j]) {
+        origins[j] = origin;
+        pending.append(j);
+      }
+      else if (origins[j] != origin) {
+        return false;
+      }
+      if (i < j) {
+        ring.pairs.append(l);
+        ring.pair_indices.append(int2(i, j));
+      }
+    }
+  }
+  for (const int64_t i : ring.edges.index_range()) {
+    if (!origins[i]) {
+      return false;
+    }
+    ring.reversed.append(origins[i] != ring.edges[i]->v1);
+  }
+  ring.seed = seed;
+  return true;
+}
+
+Result gather(BMesh *bm, BMEdge *seed, const Mask *mask, Ring &ring)
+{
+  ring = Ring{};
+  if (!bm || !seed || (mask && (bm->totedge != mask->edges.size() ||
+                               bm->totface != mask->faces.size())))
+  {
+    return Result::Invalid;
+  }
+  BMWalkFilter scope{};
+  if (mask) {
+    BM_mesh_elem_index_ensure(bm, BM_EDGE | BM_FACE);
+    scope = walk_filter(mask);
+  }
+  const BMWalkFilter filter{mask ? &scope : nullptr, visible_edge, visible_face};
+  if (!gather_strip(bm, seed, filter, ring)) {
+    ring = Ring{};
+    return Result::Invalid;
+  }
+  if (!mask && !CustomData_has_layer(&bm->vdata, CD_SHAPEKEY)) {
+    ring.original_vert_count = bm->totvert;
+  }
+  return Result::Ready;
+}
+
+Result position(BMEdge *seed, float factor, const bool equal, const bool flipped, Ring &ring)
+{
+  ring.fitted.clear();
+  ring.endpoints.clear();
+  ring.factors.clear();
+  if (!seed || seed != ring.seed || !std::isfinite(factor) ||
+      ring.reversed.size() != ring.edges.size())
+  {
+    return Result::Invalid;
+  }
+  constexpr float margin = 0.0001f;
+  factor = std::clamp(factor, margin, 1.0f - margin);
+  const bool from_end = equal && ((factor > 0.5f) != flipped);
+  const float distance = (from_end ? 1.0f - factor : factor) * len_v3v3(seed->v1->co, seed->v2->co);
+  ring.factors.reserve(ring.edges.size());
+  for (const int64_t i : ring.edges.index_range()) {
+    BMEdge *edge = ring.edges[i];
+    const float length = len_v3v3(edge->v1->co, edge->v2->co);
+    if (!(length > 0.0f) || !std::isfinite(length)) {
+      ring.factors.clear();
+      return Result::Invalid;
+    }
+    float local = factor;
+    if (equal && edge != seed) {
+      const float amount = std::clamp(distance / length, margin, 1.0f - margin);
+      local = from_end ? 1.0f - amount : amount;
+    }
+    ring.factors.append(std::clamp(ring.reversed[i] ? 1.0f - local : local, margin, 1.0f - margin));
+  }
+  return Result::Ready;
+}
+
+/* Across the quad strip use the unique continuation which does not turn
+ * into either incident face. A boundary may have no outer support. */
+static bool flow_support(BMEdge *input, BMVert *v, BMVert *&outer)
+{
+  outer = nullptr;
+  if (BM_elem_flag_test(v, BM_ELEM_HIDDEN) || !BM_vert_is_manifold(v)) {
+    return false;
+  }
+  const bool boundary = BM_vert_is_boundary(v);
+  const int edges = BM_vert_edge_count(v);
+  const bool corner = boundary && edges == 2 && BM_vert_face_count(v) == 1;
+  if (!corner && (edges != (boundary ? 3 : 4) || BM_vert_face_count(v) != (boundary ? 2 : 4))) {
+    return false;
+  }
+  BMIter iter;
+  BMFace *face;
+  BM_ITER_ELEM (face, &iter, v, BM_FACES_OF_VERT) {
+    if (face->len != 4 || BM_elem_flag_test(face, BM_ELEM_HIDDEN)) {
+      return false;
+    }
+  }
+  BMEdge *edge;
+  BM_ITER_ELEM (edge, &iter, v, BM_EDGES_OF_VERT) {
+    if (BM_elem_flag_test(edge, BM_ELEM_HIDDEN) ||
+        !(BM_edge_is_boundary(edge) || BM_edge_is_contiguous(edge)))
+    {
+      return false;
+    }
+    if (edge != input && !BM_edge_share_face_check(input, edge)) {
+      if (outer) {
+        return false;
+      }
+      outer = BM_edge_other_vert(edge, v);
+      if (BM_elem_flag_test(outer, BM_ELEM_HIDDEN)) {
+        return false;
+      }
+    }
+  }
+  return outer || boundary;
+}
+
+/* Use the same projected cubic section as Edit Edge Flow, evaluated directly
+ * on the uncut mesh. Keep the actual split factor for all mesh attributes. */
+bool flow_point(BMEdge *edge,
+                const float t,
+                const float3 &base,
+                const float strength,
+                float3 &result)
+{
+  BMVert *before, *after;
+  if (!flow_support(edge, edge->v1, before) ||
+      !flow_support(edge, edge->v2, after) || before == after)
+  {
+    return false;
+  }
+  const float3 a(edge->v1->co), b(edge->v2->co);
+  const float3 chord = b - a;
+  const float length = math::length(chord);
+  if (!(length > 0.0f) || !std::isfinite(length)) {
+    return false;
+  }
+  const float3 axis = chord / length;
+  auto handle = [&](const float3 &side, const float3 &direction, BMVert *outer, float3 &target) {
+    const float3 tangent = outer ? side - float3(outer->co) : direction;
+    const float forward = math::dot(tangent, direction);
+    if (!(forward > 0.35f * math::length(tangent)) || !std::isfinite(forward)) {
+      return false;
+    }
+    target = side + tangent * (length / (3.0f * forward));
+    return true;
+  };
+  float3 p, q;
+  if (!handle(a, axis, before, p) || !handle(b, -axis, after, q)) {
+    return false;
+  }
+  const float3 mid = math::interpolate(p, q, t);
+  const float3 first = math::interpolate(math::interpolate(a, p, t), mid, t);
+  const float3 last = math::interpolate(mid, math::interpolate(q, b, t), t);
+  result = math::interpolate(base, math::interpolate(first, last, t), strength);
+  if (math::length_squared(result - base) <= 1.0e-12f * length * length) {
+    result = base;
+  }
+  return is_finite_v3(result);
+}
+
+static bool flow_quad_safe(const float3 &normal,
+                                 const float3 &a,
+                                 const float3 &b,
+                                 const float3 &c,
+                                 const float3 &d)
+{
+  const float3 corners[] = {a, b, c, d};
+  for (int i = 0; i < 4; i++) {
+    const float3 next = corners[(i + 1) % 4] - corners[i];
+    const float3 prev = corners[(i + 3) % 4] - corners[i];
+    const float area = math::dot(math::cross(next, prev), normal);
+    if (!std::isfinite(area) || !(area > 1.0e-6f * math::length(next) * math::length(prev))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool flow_quad(BMLoop *loop, const float3 &p, const float3 &q)
+{
+  float3 normal;
+  if (!loop || !(BM_face_calc_normal(loop->f, normal) > 0.0f)) {
+    return false;
+  }
+  const float3 a(loop->v->co), b(loop->next->v->co);
+  const float3 c(loop->next->next->v->co), d(loop->prev->v->co);
+  return flow_quad_safe(normal, a, b, c, d) && flow_quad_safe(normal, a, p, q, d) &&
+         flow_quad_safe(normal, p, b, c, q);
+}
+
+bool fit_flow(Ring &ring, const float strength)
+{
+  ring.fitted.clear();
+  ring.endpoints.clear();
+  if (!(strength > 0.0f && strength <= 1.0f) || ring.original_vert_count <= 0 ||
+      ring.pairs.is_empty() || ring.pairs.size() != ring.pair_indices.size() ||
+      !ring.boundary_only_faces.is_empty() ||
+      (!ring.factors.is_empty() && ring.factors.size() != ring.edges.size()))
+  {
+    return false;
+  }
+
+  Vector<float3> targets;
+  targets.reserve(ring.edges.size());
+  for (const int64_t i : ring.edges.index_range()) {
+    BMEdge *edge = ring.edges[i];
+    const float t = ring.factors.is_empty() ? 0.5f : ring.factors[i];
+    if (!(t > 0.0f && t < 1.0f)) {
+      return false;
+    }
+    float3 base, target;
+    interp_v3_v3v3(base, edge->v1->co, edge->v2->co, t);
+    if (!is_finite_v3(base) || equals_v3v3(base, edge->v1->co) ||
+        equals_v3v3(base, edge->v2->co) || !flow_point(edge, t, base, strength, target))
+    {
+      return false;
+    }
+    targets.append(target);
+  }
+  for (const int64_t i : ring.pairs.index_range()) {
+    const int2 pair = ring.pair_indices[i];
+    if (!flow_quad(ring.pairs[i], targets[pair.x], targets[pair.y])) {
+      return false;
+    }
+  }
+
+  ring.endpoints.reserve(ring.edges.size());
+  for (BMEdge *edge : ring.edges) {
+    ring.endpoints.append(Ring::Endpoints{edge->v1, edge->v2});
+  }
+  ring.fitted = std::move(targets);
+  return true;
+}
+
+bool apply_flow(BMesh *bm, const Ring &ring)
+{
+  const int64_t count = ring.edges.size();
+  if (!bm || !count || ring.original_vert_count <= 0 ||
+      bm->totvert != ring.original_vert_count + count ||
+      ring.fitted.size() != count || ring.endpoints.size() != count ||
+      CustomData_has_layer(&bm->vdata, CD_SHAPEKEY))
+  {
+    return false;
+  }
+
+  /* BM_edge_split(edge, edge->v1, ...) keeps the original edge on the v2 side.
+   * Resolve by topology, not selection flags, mesh ordinals or proximity. */
+  Vector<BMVert *> splits;
+  splits.reserve(count);
+  Set<BMVert *> seen;
+  for (const int64_t i : ring.edges.index_range()) {
+    const Ring::Endpoints &ends = ring.endpoints[i];
+    BMVert *split = nullptr;
+    BMIter iter;
+    BMEdge *edge;
+    BM_ITER_ELEM (edge, &iter, ends.second, BM_EDGES_OF_VERT) {
+      if (edge == ring.edges[i]) {
+        split = BM_edge_other_vert(edge, ends.second);
+        break;
+      }
+    }
+    if (!split || split == ends.first || !seen.add(split) ||
+        BM_elem_flag_test(split, BM_ELEM_HIDDEN) || !BM_edge_exists(ends.first, split) ||
+        BM_edge_exists(ends.first, ends.second) || !is_finite_v3(ring.fitted[i]))
+    {
+      return false;
+    }
+    splits.append(split);
+  }
+  for (const int2 pair : ring.pair_indices) {
+    BMEdge *cross = BM_edge_exists(splits[pair.x], splits[pair.y]);
+    if (!cross || !BM_edge_is_manifold(cross) || cross->l->f->len != 4 ||
+        cross->l->radial_next->f->len != 4)
+    {
+      return false;
+    }
+  }
+
+  for (const int64_t i : splits.index_range()) {
+    copy_v3_v3(splits[i]->co, ring.fitted[i]);
+  }
+  BM_mesh_normals_update(bm);
+  return true;
+}
+
+Result preview_position(EditMesh_PreSelEdgeRing *psel,
+                        BMesh *bm,
+                        const Ring &ring,
+                        const int cuts,
+                        const Span<float3> vert_positions)
+{
+  if (!psel) {
+    return Result::Invalid;
+  }
+  EDBM_preselect_edgering_clear(psel);
+  if (!bm || cuts <= 0 || cuts >= INT_MAX || ring.edges.is_empty() ||
+      ring.reversed.size() != ring.edges.size() ||
+      (!ring.factors.is_empty() && ring.factors.size() != ring.edges.size()) ||
+      (ring.edges.size() > 1 && ring.pair_indices.is_empty()) ||
+      ring.pair_indices.size() > INT_MAX / 2 / cuts)
+  {
+    return Result::Invalid;
+  }
+  if (!vert_positions.is_empty()) {
+    if (vert_positions.size() < bm->totvert) {
+      return Result::Invalid;
+    }
+    BM_mesh_elem_index_ensure(bm, BM_VERT);
+  }
+
+  auto point = [&](const int edge_index, const int cut, float r_co[3]) {
+    if (cuts == 1 && vert_positions.is_empty() && ring.fitted.size() == ring.edges.size()) {
+      copy_v3_v3(r_co, ring.fitted[edge_index]);
+      return;
+    }
+    const BMEdge *edge = ring.edges[edge_index];
+    BMVert *ends[2] = {edge->v1, edge->v2};
+    float coords[2][3];
+    edgering_vcos_get_pair(ends, coords, vert_positions);
+    float t = 0.5f;
+    if (cuts > 1) {
+      const int step = ring.reversed[edge_index] ? cuts - cut : cut + 1;
+      t = float(step) / (float(cuts) + 1.0f);
+    }
+    else if (!ring.factors.is_empty()) {
+      t = ring.factors[edge_index];
+    }
+    interp_v3_v3v3(r_co, coords[0], coords[1], t);
+  };
+
+  if (ring.edges.size() == 1) {
+    psel->verts = MEM_new_array_uninitialized<float[3]>(cuts, __func__);
+    for (int i = 0; i < cuts; i++) {
+      point(0, i, psel->verts[i]);
+    }
+    psel->verts_len = cuts;
+  }
+  else {
+    psel->edges = MEM_new_array_uninitialized<float[2][3]>(ring.pair_indices.size() * cuts,
+                                                           __func__);
+    for (const int2 pair : ring.pair_indices) {
+      for (int i = 0; i < cuts; i++) {
+        auto &line = psel->edges[psel->edges_len++];
+        point(pair.x, i, line[0]);
+        point(pair.y, i, line[1]);
+      }
+    }
+  }
+  return Result::Ready;
+}
 
 Result gather(BMesh *bm, BMEdge *seed, const Mask &mask, Ring &ring)
 {

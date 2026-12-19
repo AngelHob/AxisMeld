@@ -7,6 +7,15 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Follow the same proportion along the edge ring': '沿整个边环保持相同分割比例',
+    'Measure from the reference side in local mesh units': '按网格局部长度从参考侧测量',
+    'Space the loops evenly between the original edges': '在原有边之间均匀插入循环边',
+    'Use the native loop cut followed by edge slide': '使用原生环切，随后滑移边',
+    'Position from the first endpoint of the picked edge': '从拾取边的第一端点起算位置',
+    'Match the curvature of the surrounding quads': '匹配周围四边面的曲率',
+    'The loop was inserted without edge flow': '已插入循环边，此处未套用边流',
+    'Reduce the loop count or use Loop Cut and Slide': '请减少环数或使用环切并滑移',
+    'Choose a simple edge ring or use Loop Cut and Slide': '请选取方向明确的边环或使用环切并滑移',
     'Show 12 proportional fields in this viewport. Field 12 matches the output resolution gate.': '在当前视区显示 12 档等比例区域图。第 12 档与输出分辨率框重合。',
     'Mark the optical axis in this viewport, accounting for camera lens shift.': '在当前视区标出光轴参考点，计入镜头移轴。',
     'Use a perspective or orthographic camera view in a Maya layout': '需要在 Maya 布局中使用透视或正交摄影机视图',

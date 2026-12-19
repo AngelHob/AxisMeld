@@ -14,6 +14,7 @@
 
 #include "DNA_mesh_types.h"
 #include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
 
 #include "BKE_context.hh"
 #include "BKE_editmesh.hh"
@@ -22,10 +23,13 @@
 #include "BKE_mesh.hh"
 #include "BKE_mesh_wrapper.hh"
 #include "BKE_object.hh"
+#include "BKE_wm_runtime.hh"
 
+#include "BLI_listbase.hh"
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_string.hh"
 
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
@@ -36,6 +40,7 @@
 #include "WM_api.hh"
 #include "WM_toolsystem.hh"
 #include "WM_types.hh"
+#include "wm_event_system.hh"
 
 #include "bmesh.hh"
 
@@ -466,8 +471,34 @@ struct MeshEdgeRingGizmo3D {
   int edge_index;
   int isolate_session;
   int preview_cuts;
+  int placement_mode;
+  bool placement_flipped;
+  float placement_flow;
+  uint64_t placement_update;
   EditMesh_PreSelEdgeRing *psel;
 };
+
+/** Only the invoking region hands off its preview to the modal draw callback. */
+static bool edgering_placement_modal(const bContext *C)
+{
+  const wmWindow *window = CTX_wm_window(C);
+  if (!window) {
+    return false;
+  }
+  for (const wmEventHandler &base : window->runtime->modalhandlers) {
+    if (base.type != WM_HANDLER_TYPE_OP || (base.flag & WM_HANDLER_DO_FREE)) {
+      continue;
+    }
+    const auto &handler = reinterpret_cast<const wmEventHandler_Op &>(base);
+    const wmOperator *op = handler.op;
+    if (handler.context.region == CTX_wm_region(C) && op && op->type && op->ptr &&
+        STREQ(op->type->idname, "MESH_OT_loopcut") && RNA_boolean_get(op->ptr, "axismeld_place"))
+    {
+      return true;
+    }
+  }
+  return false;
+}
 
 static void gizmo_preselect_edgering_draw(const bContext *C, wmGizmo *gz)
 {
@@ -479,6 +510,17 @@ static void gizmo_preselect_edgering_draw(const bContext *C, wmGizmo *gz)
   if (gz_ring->base_index != -1 &&
       gz_ring->isolate_session == ed::mesh::isolate::active_session(CTX_wm_view3d(C)))
   {
+    if (gz_ring->placement_mode) {
+      const auto settings = ed::mesh::isolate::loopcut::placement_settings(C);
+      if (settings.mode != gz_ring->placement_mode || settings.cuts != gz_ring->preview_cuts ||
+          settings.flipped != gz_ring->placement_flipped ||
+          settings.flow != gz_ring->placement_flow || edgering_placement_modal(C) ||
+          gz_ring->placement_update != DEG_get_update_count(CTX_data_expect_evaluated_depsgraph(C)))
+      {
+        ED_view3d_gizmo_mesh_preselect_clear(gz);
+        return;
+      }
+    }
     Object *ob = gz_ring->bases[gz_ring->base_index]->object;
     EDBM_preselect_edgering_draw(gz_ring->psel, ob->object_to_world().ptr());
   }
@@ -511,11 +553,75 @@ static int loopcut_tool_preview_cuts_from_toolsettings(const bContext *C)
   return RNA_int_get(&loopcut_ptr, "number_cuts");
 }
 
+static bool edgering_placement_preview(const ViewContext &vc,
+                                       MeshEdgeRingGizmo3D &ring_gizmo,
+                                       Object *ob,
+                                       BMesh *bm,
+                                       BMEdge *seed,
+                                       const int mval[2],
+                                       const ed::mesh::isolate::loopcut::Placement &settings,
+                                       const int session)
+{
+  namespace ring_api = ed::mesh::isolate::loopcut;
+  if (settings.cuts > 500) {
+    return false;
+  }
+  Object *ob_eval = DEG_get_evaluated(vc.depsgraph, ob);
+  const ed::mesh::isolate::Mask *mask = nullptr;
+  if (session) {
+    if (ob != vc.obedit || ring_gizmo.bases.size() != 1) {
+      return false;
+    }
+    mask = ed::mesh::isolate::drawing_mask(vc.v3d, ob_eval, vc.depsgraph);
+    if (!mask) {
+      return false;
+    }
+  }
+  ring_api::Ring ring;
+  if (ring_api::gather(bm, seed, mask, ring) != ring_api::Result::Ready) {
+    return false;
+  }
+
+  /* Do not retain edit mesh elements or evaluated coordinates between mouse events. */
+  Array<float3> storage;
+  const Span<float3> coords = BKE_editmesh_vert_coords_when_deformed(
+      vc.depsgraph, DEG_get_evaluated(vc.depsgraph, vc.scene), ob_eval, storage);
+  if (!coords.is_empty()) {
+    if (coords.size() != bm->totvert) {
+      return false;
+    }
+    BM_mesh_elem_index_ensure(bm, BM_VERT);
+  }
+  if (ELEM(settings.mode, 1, 2)) {
+    float factor;
+    if (!ring_api::placement_factor(vc.region, ob, seed, coords, mval, factor) ||
+        ring_api::position(seed, factor, settings.mode == 2, settings.flipped, ring) !=
+            ring_api::Result::Ready)
+    {
+      return false;
+    }
+  }
+  else if (settings.mode != 3) {
+    return false;
+  }
+  if (settings.flow > 0.0f && ring_api::placement_supports_flow(ob, session, coords)) {
+    ring_api::fit_flow(ring, settings.flow);
+  }
+  return ring_api::preview_position(ring_gizmo.psel, bm, ring, settings.cuts, coords) ==
+         ring_api::Result::Ready;
+}
+
 static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const int mval[2])
 {
   MeshEdgeRingGizmo3D *gz_ring = reinterpret_cast<MeshEdgeRingGizmo3D *>(gz);
+  const auto settings = ed::mesh::isolate::loopcut::placement_settings(C);
+  if (settings.mode && edgering_placement_modal(C)) {
+    ED_view3d_gizmo_mesh_preselect_clear(gz);
+    return -1;
+  }
   const int session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
-  const bool scope_changed = session != gz_ring->isolate_session;
+  const bool scope_changed = session != gz_ring->isolate_session ||
+                             settings.mode != gz_ring->placement_mode;
   if (scope_changed) {
     gz_ring->bases.clear();
   }
@@ -534,6 +640,15 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
   prev.base_index = gz_ring->base_index;
   prev.edge_index = gz_ring->edge_index;
 
+  ViewContext vc{};
+  uint64_t update = 0;
+  if (settings.mode) {
+    vc = em_setup_viewcontext(C);
+    update = DEG_get_update_count(vc.depsgraph);
+    if (update != gz_ring->placement_update) {
+      gz_ring->bases.clear();
+    }
+  }
   {
     const Main *bmain = CTX_data_main(C);
     const Scene *scene = CTX_data_scene(C);
@@ -548,7 +663,9 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
     }
   }
 
-  ViewContext vc = em_setup_viewcontext(C);
+  if (!settings.mode) {
+    vc = em_setup_viewcontext(C);
+  }
   copy_v2_v2_int(vc.mval, mval);
 
   uint base_index;
@@ -574,14 +691,24 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
   }
 
   /* The tool settings may change without moving the pointer to another edge. */
-  const int preview_cuts = best.eed ? loopcut_tool_preview_cuts_from_toolsettings(C) : 0;
-  if (!scope_changed && prev.base_index == gz_ring->base_index &&
+  const int preview_cuts = !best.eed ? 0 :
+                           settings.mode ? settings.cuts :
+                                           loopcut_tool_preview_cuts_from_toolsettings(C);
+  /* A cursor change on the same seed can change every point of the cut. */
+  if (!(settings.mode && best.eed) && !scope_changed && prev.base_index == gz_ring->base_index &&
       prev.edge_index == gz_ring->edge_index && preview_cuts == gz_ring->preview_cuts)
   {
     /* pass (only recalculate on change) */
   }
   else {
-    if (session && best.eed) {
+    if (settings.mode && best.eed) {
+      if (!edgering_placement_preview(vc, *gz_ring, best.ob, bm, best.eed, mval, settings, session)) {
+        EDBM_preselect_edgering_clear(gz_ring->psel);
+        gz_ring->base_index = gz_ring->edge_index = -1;
+        best.eed = nullptr;
+      }
+    }
+    else if (session && best.eed) {
       namespace scoped_ring = ed::mesh::isolate::loopcut;
       const auto *mask = best.ob == vc.obedit && gz_ring->bases.size() == 1 ?
                              ed::mesh::isolate::drawing_mask(
@@ -612,6 +739,10 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
       EDBM_preselect_edgering_clear(gz_ring->psel);
     }
 
+    gz_ring->placement_mode = settings.mode;
+    gz_ring->placement_flipped = settings.flipped;
+    gz_ring->placement_flow = settings.flow;
+    gz_ring->placement_update = update;
     gz_ring->preview_cuts = best.eed ? preview_cuts : 0;
     gz_ring->isolate_session = session;
     RNA_int_set(gz->ptr, "isolate_session", session);
@@ -636,6 +767,11 @@ static void gizmo_preselect_edgering_setup(wmGizmo *gz)
     gz_ring->psel = EDBM_preselect_edgering_create();
   }
   gz_ring->base_index = -1;
+  gz_ring->edge_index = -1;
+  gz_ring->placement_mode = 0;
+  gz_ring->placement_flipped = false;
+  gz_ring->placement_flow = 0.0f;
+  gz_ring->placement_update = 0;
   gz_ring->isolate_session = 0;
   gz_ring->preview_cuts = 0;
   new (&gz_ring->bases) Vector<Base *>();
@@ -779,6 +915,11 @@ void ED_view3d_gizmo_mesh_preselect_clear(wmGizmo *gz)
   }
   else if (STREQ(gz->type->idname, "GIZMO_GT_mesh_preselect_edgering_3d")) {
     MeshEdgeRingGizmo3D *gz_ele = reinterpret_cast<MeshEdgeRingGizmo3D *>(gz);
+    if (gz_ele->placement_mode) {
+      EDBM_preselect_edgering_clear(gz_ele->psel);
+      gz_ele->preview_cuts = 0;
+      gz_ele->bases.clear();
+    }
     gz_ele->base_index = -1;
     gz_ele->edge_index = -1;
   }

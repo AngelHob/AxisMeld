@@ -224,7 +224,8 @@ extern const int bmo_opdefines_total;
 /*------specific operator helper functions-------*/
 
 /* Faces in boundary_only_faces still receive split edge vertices, but no internal cuts.
- * Pass unique faces of bm. The span is borrowed only for the duration of this operation. */
+ * For a single cut the optional factors are paired with factor_edges, measured from edge->v1.
+ * All spans borrow elements of bm only for the duration of this operation. */
 void BM_mesh_esubdivide(BMesh *bm,
                         char edge_hflag,
                         float smooth,
@@ -239,7 +240,9 @@ void BM_mesh_esubdivide(BMesh *bm,
                         short use_grid_fill,
                         short use_only_quads,
                         int seed,
-                        Span<BMFace *> boundary_only_faces = {});
+                        Span<BMFace *> boundary_only_faces = {},
+                        Span<BMEdge *> factor_edges = {},
+                        Span<float> edge_factors = {});
 
 /**
  * Fills first available UV-map with grid-like UVs for all faces with `oflag` set.

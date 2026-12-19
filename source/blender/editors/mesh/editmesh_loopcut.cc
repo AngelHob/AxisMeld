@@ -6,14 +6,23 @@
  * \ingroup edmesh
  */
 
+#include <algorithm>
+#include <cmath>
 #include <optional>
 
 #include "DNA_mesh_types.h"
+#include "DNA_modifier_types.h"
 #include "DNA_object_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
 
 #include "MEM_guardedalloc.h"
 
+#include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_string.hh"
 #include "BLI_string_utf8.hh"
 
 #include "BLT_translation.hh"
@@ -25,6 +34,7 @@
 #include "BKE_report.hh"
 #include "BKE_screen.hh"
 #include "BKE_unit.hh"
+#include "BKE_wm_runtime.hh"
 
 #include "UI_interface.hh"
 
@@ -42,6 +52,7 @@
 
 #include "WM_api.hh"
 #include "WM_tool_handoff.hh"
+#include "WM_toolsystem.hh"
 #include "WM_types.hh"
 
 #include "DEG_depsgraph.hh"
@@ -55,6 +66,150 @@ namespace scoped_ring = ed::mesh::isolate::loopcut;
 
 #define SUBD_SMOOTH_MAX 4.0f
 #define SUBD_CUTS_MAX 500
+
+namespace ed::mesh::isolate::loopcut {
+
+Placement placement_settings(const bContext *C, const wmEvent *event)
+{
+  if (!ED_view3d_axismeld_maya_panel(C) || !CTX_wm_region_view3d(C) ||
+      CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH)
+  {
+    return {};
+  }
+  bToolRef *ref = WM_toolsystem_ref_from_context(C);
+  wmOperatorType *macro = WM_operatortype_find("MESH_OT_loopcut_slide", true);
+  if (!ref || !STREQ(ref->idname, "builtin.loop_cut") || !macro) {
+    return {};
+  }
+  /* A keymap override must affect hover as well as the actual mouse press. */
+  const wmKeyMap *map = WM_keymap_find_all(
+      CTX_wm_manager(C), "3D View Tool: Edit Mesh, Loop Cut", SPACE_VIEW3D, RGN_TYPE_WINDOW);
+  const wmEvent *state = event ? event : CTX_wm_window(C)->runtime->eventstate;
+  if (!map || !state) {
+    return {};
+  }
+  wmEvent press = *state;
+  press.type = LEFTMOUSE;
+  press.val = KM_PRESS;
+  bool bound = false;
+  for (const wmKeyMapItem &item : map->items) {
+    if (!(item.flag & KMI_INACTIVE) && WM_event_match(&press, &item)) {
+      bound = item.ptr && STREQ(item.idname, "MESH_OT_loopcut") &&
+              RNA_boolean_get(item.ptr, "axismeld_place");
+      break;
+    }
+  }
+  if (!bound) {
+    return {};
+  }
+
+  Placement settings;
+  settings.mode = 1;
+  const bool shift = (press.modifier & KM_SHIFT) != 0;
+  settings.flow = shift ? 1.0f : 0.0f;
+  PointerRNA props;
+  if (WM_toolsystem_ref_properties_get_from_operator(ref, macro, &props)) {
+    /* Looking up a preview must not create operator groups on the user's workspace. */
+    auto child = [&](const char *name) {
+      PropertyRNA *property = RNA_struct_find_property(&props, name);
+      return property ? RNA_property_pointer_get_never_create(&props, property) : PointerRNA{};
+    };
+    PointerRNA cut = child("MESH_OT_loopcut");
+    PointerRNA slide = child("TRANSFORM_OT_edge_slide");
+    if (cut) {
+      settings.mode = RNA_enum_get(&cut, "axismeld_position");
+      settings.cuts = RNA_int_get(&cut, "number_cuts");
+      if (settings.mode == 0) {
+        return {};
+      }
+      if (settings.cuts > 1) {
+        settings.mode = 3;
+      }
+      if (settings.mode == 2 && slide) {
+        settings.flipped = RNA_boolean_get(&slide, "flipped");
+      }
+      if (settings.mode == 3) {
+        settings.flow = 0.0f;
+      }
+      else if (shift || RNA_boolean_get(&cut, "axismeld_edge_flow")) {
+        settings.flow = RNA_float_get(&cut, "axismeld_flow_strength");
+      }
+    }
+  }
+  return settings;
+}
+
+bool placement_supports_flow(const Object *ob,
+                             const int session,
+                             const Span<float3> vert_positions)
+{
+  if (session || !vert_positions.is_empty() || !ob || !ob->data || ob->data->us != 1 ||
+      id_cast<const Mesh *>(ob->data)->key)
+  {
+    return false;
+  }
+  for (const ModifierData &md : ob->modifiers) {
+    if ((md.mode & eModifierMode_Realtime) && (md.mode & eModifierMode_Editmode)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool placement_factor(const ARegion *region,
+                      const Object *ob,
+                      BMEdge *seed,
+                      const Span<float3> vert_positions,
+                      const int mval[2],
+                      float &factor)
+{
+  const RegionView3D *rv3d = region ? static_cast<const RegionView3D *>(region->regiondata) : nullptr;
+  if (!rv3d || !ob || !seed) {
+    return false;
+  }
+  float screen[2][2], depth[2];
+  BMVert *ends[2] = {seed->v1, seed->v2};
+  for (int i = 0; i < 2; ++i) {
+    const float *co = ends[i]->co;
+    if (!vert_positions.is_empty()) {
+      const int index = BM_elem_index_get(ends[i]);
+      if (index < 0 || index >= vert_positions.size()) {
+        return false;
+      }
+      co = vert_positions[index];
+    }
+    float world[3];
+    mul_v3_m4v3(world, ob->object_to_world().ptr(), co);
+    if (ED_view3d_project_float_global(region, world, screen[i], V3D_PROJ_TEST_CLIP_NEAR) !=
+        V3D_PROJ_RET_OK)
+    {
+      return false;
+    }
+    depth[i] = ED_view3d_calc_zfac(rv3d, world);
+  }
+
+  /* First find the nearest point in pixels. Undo the perspective divide before splitting
+   * in local space, so the new vertex appears exactly where the pointer was pressed. */
+  const double dx = double(screen[1][0]) - screen[0][0];
+  const double dy = double(screen[1][1]) - screen[0][1];
+  const double length_squared = dx * dx + dy * dy;
+  if (!(length_squared > 1.0e-8) || !std::isfinite(length_squared)) {
+    return false;
+  }
+  const double t = std::clamp(((double(mval[0]) - screen[0][0]) * dx +
+                               (double(mval[1]) - screen[0][1]) * dy) /
+                                  length_squared,
+                              0.0,
+                              1.0);
+  const double denom = (1.0 - t) * depth[1] + t * depth[0];
+  if (!(denom > 0.0) || !std::isfinite(denom)) {
+    return false;
+  }
+  factor = std::clamp(float(t * depth[0] / denom), 0.0001f, 0.9999f);
+  return std::isfinite(factor);
+}
+
+}  // namespace ed::mesh::isolate::loopcut
 
 /* ringsel operator */
 
@@ -81,6 +236,13 @@ struct RingSelOpData {
 
   int session = 0;
   uint64_t validated_update = 0;
+
+  scoped_ring::Placement placement;
+  scoped_ring::Ring strip;
+  BMesh *placement_mesh = nullptr;
+  int3 placement_size = int3(0);
+  int placement_seed = -1;
+  uint64_t placement_update = 0;
   std::optional<ed::mesh::isolate::Mask> scope;
 
   /* These values switch objects based on the object under the cursor. */
@@ -104,6 +266,12 @@ static void ringsel_draw(const bContext *C, ARegion *region, void *arg)
   RingSelOpData *lcd = static_cast<RingSelOpData *>(arg);
   if (lcd->session != ed::mesh::isolate::active_session(CTX_wm_view3d(C)) ||
       (lcd->session && lcd->region != region))
+  {
+    return;
+  }
+  if (lcd->placement.mode && (lcd->region != region ||
+                              lcd->depsgraph != CTX_data_expect_evaluated_depsgraph(C) ||
+                              lcd->placement_update != DEG_get_update_count(lcd->depsgraph)))
   {
     return;
   }
@@ -159,7 +327,7 @@ static void edgering_select(RingSelOpData *lcd, const scoped_ring::Ring &ring)
   }
 
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(lcd->ob);
-  if (lcd->session) {
+  if (lcd->session || lcd->placement.mode) {
     for (BMEdge *edge : ring.edges) {
       BM_edge_select_set(bm, edge, true);
     }
@@ -236,7 +404,31 @@ static bool ringsel_finish(bContext *C, wmOperator *op)
     BMVert *v_eed_orig[2] = {lcd->eed->v1, lcd->eed->v2};
 
     scoped_ring::Ring ring;
-    if (lcd->scope) {
+    if (lcd->placement.mode) {
+      const auto &place = lcd->placement;
+      if (cuts > SUBD_CUTS_MAX || cuts < 1 ||
+          scoped_ring::gather(bm, lcd->eed, lcd->scope ? &*lcd->scope : nullptr, ring) !=
+              scoped_ring::Result::Ready)
+      {
+        return false;
+      }
+      if (cuts == 1 && place.mode != 3) {
+        if (scoped_ring::position(lcd->eed,
+                                  RNA_float_get(op->ptr, "axismeld_factor"),
+                                  place.mode == 2,
+                                  place.flipped,
+                                  ring) != scoped_ring::Result::Ready)
+        {
+          return false;
+        }
+        if (place.flow > 0.0f && RNA_boolean_get(op->ptr, "axismeld_edge_flow") &&
+            scoped_ring::placement_supports_flow(lcd->ob, lcd->session, {}))
+        {
+          scoped_ring::fit_flow(ring, place.flow);
+        }
+      }
+    }
+    else if (lcd->scope) {
       const auto result = scoped_ring::gather(bm, lcd->eed, *lcd->scope, ring);
       if (result != scoped_ring::Result::Ready) {
         return false;
@@ -248,7 +440,7 @@ static bool ringsel_finish(bContext *C, wmOperator *op)
       const bool is_macro = (op->opm != nullptr);
       /* a single edge (rare, but better support) */
       const bool is_edge_wire = BM_edge_is_wire(lcd->eed);
-      const bool is_single = lcd->scope ? ring.edges.size() == 1 :
+      const bool is_single = (lcd->scope || lcd->placement.mode) ? ring.edges.size() == 1 :
                                          is_edge_wire || !BM_edge_is_any_face_len_test(lcd->eed, 4);
       const int seltype = is_edge_wire ? SUBDIV_SELECT_INNER :
                           is_single    ? SUBDIV_SELECT_NONE :
@@ -259,7 +451,7 @@ static bool ringsel_finish(bContext *C, wmOperator *op)
        * See #31939. */
       BM_mesh_esubdivide(bm,
                          BM_ELEM_SELECT,
-                         smoothness,
+                         lcd->placement.mode ? 0.0f : smoothness,
                          smooth_falloff,
                          true,
                          0.0f,
@@ -271,7 +463,13 @@ static bool ringsel_finish(bContext *C, wmOperator *op)
                          true,
                          use_only_quads,
                          0,
-                         ring.boundary_only_faces);
+                         ring.boundary_only_faces,
+                         ring.edges,
+                         ring.factors);
+
+      if (!ring.fitted.is_empty() && !scoped_ring::apply_flow(bm, ring)) {
+        BKE_report(op->reports, RPT_INFO, "The loop was inserted without edge flow");
+      }
 
       /* When used in a macro the tessellation will be recalculated anyway,
        * this is needed here because modifiers depend on updated tessellation, see #45920 */
@@ -403,7 +601,9 @@ static void loopcut_update_edge(RingSelOpData *lcd,
     lcd->ob = lcd->vc.obedit;
     lcd->base_index = base_index;
     lcd->em = lcd->vc.em;
-    ringsel_find_edge(lcd, previewlines);
+    if (!lcd->placement.mode) {
+      ringsel_find_edge(lcd, previewlines);
+    }
   }
   else if (e == nullptr) {
     lcd->ob = nullptr;
@@ -437,6 +637,91 @@ static void loopcut_mouse_move(RingSelOpData *lcd, const int previewlines)
   }
 
   loopcut_update_edge(lcd, best.base_index, best.eed, previewlines);
+}
+
+/* Keep the preview on one edit cage for the entire press/drag/release sequence.
+ * No selection or topology change is made before loopcut_finish. */
+static bool placement_begin(RingSelOpData &data)
+{
+  if (!data.eed || !data.ob || data.base_index >= data.bases.size()) {
+    return false;
+  }
+  Object *ob = data.ob;
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
+  if (!bm || scoped_ring::gather(bm, data.eed, data.scope ? &*data.scope : nullptr, data.strip) !=
+                 scoped_ring::Result::Ready)
+  {
+    return false;
+  }
+  BM_mesh_elem_index_ensure(bm, BM_EDGE | BM_VERT);
+  data.placement_mesh = bm;
+  data.placement_size = int3(bm->totvert, bm->totedge, bm->totface);
+  data.placement_seed = BM_elem_index_get(data.eed);
+  data.placement_update = DEG_get_update_count(data.depsgraph);
+  auto &cache = data.geom_cache[data.base_index];
+  Scene *scene = DEG_get_evaluated(data.depsgraph, data.vc.scene);
+  Object *evaluated = DEG_get_evaluated(data.depsgraph, ob);
+  cache.vert_positions = BKE_editmesh_vert_coords_when_deformed(
+      data.depsgraph, scene, evaluated, cache.allocated_vert_positions);
+  if (!cache.vert_positions.is_empty() && cache.vert_positions.size() != bm->totvert) {
+    return false;
+  }
+  cache.is_init = true;
+  if (!scoped_ring::placement_supports_flow(ob, data.session, cache.vert_positions)) {
+    data.placement.flow = 0.0f;
+  }
+  return true;
+}
+
+static bool placement_valid(bContext *C, RingSelOpData &data)
+{
+  if (data.region != CTX_wm_region(C) || data.vc.v3d != CTX_wm_view3d(C) ||
+      data.depsgraph != CTX_data_expect_evaluated_depsgraph(C) ||
+      data.placement_update != DEG_get_update_count(data.depsgraph) ||
+      !ringsel_scope_valid(&data, false))
+  {
+    return false;
+  }
+  const BMesh *bm = BKE_editmesh_bmesh_get(data.ob);
+  return bm && bm == data.placement_mesh &&
+         data.placement_size == int3(bm->totvert, bm->totedge, bm->totface) &&
+         !(bm->elem_index_dirty & BM_EDGE) && BM_elem_index_get(data.eed) == data.placement_seed;
+}
+
+static bool placement_preview(bContext *C, RingSelOpData &data, wmOperator *op, const int mval[2])
+{
+  const auto &place = data.placement;
+  const Span<float3> coords = data.geom_cache[data.base_index].vert_positions;
+  float factor = 0.5f;
+  if (place.mode != 3) {
+    if (!scoped_ring::placement_factor(data.region, data.ob, data.eed, coords, mval, factor) ||
+        scoped_ring::position(data.eed, factor, place.mode == 2, place.flipped, data.strip) !=
+            scoped_ring::Result::Ready)
+    {
+      return false;
+    }
+  }
+  const bool fitted = place.flow > 0.0f && scoped_ring::fit_flow(data.strip, place.flow);
+  if (scoped_ring::preview_position(
+          data.presel_edgering, data.placement_mesh, data.strip, place.cuts, coords) !=
+      scoped_ring::Result::Ready)
+  {
+    return false;
+  }
+  RNA_float_set(op->ptr, "axismeld_factor", factor);
+  RNA_boolean_set(op->ptr, "axismeld_edge_flow", fitted);
+  char label[UI_MAX_DRAW_STR];
+  if (place.mode == 3) {
+    SNPRINTF_UTF8(label, IFACE_("Evenly Spaced Loops: %d"), place.cuts);
+  }
+  else {
+    SNPRINTF_UTF8(label,
+                  fitted ? IFACE_("Edge Flow: %.2f%%") : IFACE_("Insert Edge Loop: %.2f%%"),
+                  factor * 100.0f);
+  }
+  ED_area_status_text(CTX_wm_area(C), label);
+  ED_region_tag_redraw(data.region);
+  return true;
 }
 
 /* called by both init() and exec() */
@@ -500,6 +785,19 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
   }
 
   RingSelOpData *lcd = static_cast<RingSelOpData *>(op->customdata);
+  if (RNA_boolean_get(op->ptr, "axismeld_place")) {
+    lcd->placement.mode = RNA_enum_get(op->ptr, "axismeld_position");
+    lcd->placement.cuts = RNA_int_get(op->ptr, "number_cuts");
+    lcd->placement.flipped = RNA_boolean_get(op->ptr, "axismeld_flip");
+    if (RNA_boolean_get(op->ptr, "axismeld_edge_flow")) {
+      lcd->placement.flow = RNA_float_get(op->ptr, "axismeld_flow_strength");
+    }
+    if (!lcd->placement.mode || lcd->placement.cuts > SUBD_CUTS_MAX) {
+      BKE_report(op->reports, RPT_WARNING, "Reduce the loop count or use Loop Cut and Slide");
+      ringsel_exit(C, op);
+      return OPERATOR_CANCELLED;
+    }
+  }
   lcd->bases = std::move(bases);
   lcd->session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
   /* Undo may have replaced the BMesh and invalidated the component session. Never
@@ -513,23 +811,38 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
   }
   RNA_int_set(op->ptr, "isolate_session", lcd->session);
 
-  /* add a modal handler for this operator - handles loop selection */
-  if (is_interactive) {
-    op->flag |= OP_IS_MODAL_CURSOR_REGION;
-    WM_modal_tool_handoff_set(
-        WM_event_add_modal_handler(C, op), [](wmOperator *step, int) {
-          /* Selecting a ring has not inserted any edges. Do not start the slide macro. */
-          const auto &data = *static_cast<const RingSelOpData *>(step->customdata);
-          return ED_numinput_is_editing_expression(data.num) ? wmToolHandoff::Keep :
-                                                               wmToolHandoff::Discard;
-        });
-  }
-
   lcd->geom_cache.reinitialize(lcd->bases.size());
 
   if (is_interactive) {
     copy_v2_v2_int(lcd->vc.mval, event->mval);
-    loopcut_mouse_move(lcd, is_interactive ? 1 : 0);
+    loopcut_mouse_move(lcd, 1);
+    if (lcd->placement.mode) {
+      if (!placement_begin(*lcd) || !placement_preview(C, *lcd, op, event->mval)) {
+        if (lcd->eed) {
+          BKE_report(op->reports, RPT_INFO, "Choose a simple edge ring or use Loop Cut and Slide");
+        }
+        ringsel_exit(C, op);
+        return OPERATOR_CANCELLED;
+      }
+      if (wmGizmoMap *map = lcd->region->runtime->gizmo_map) {
+        if (wmGizmoGroup *group = WM_gizmomap_group_find(map, "VIEW3D_GGT_mesh_preselect_edgering")) {
+          if (group->gizmos.first_) {
+            ED_view3d_gizmo_mesh_preselect_clear(group->gizmos.first());
+          }
+        }
+      }
+    }
+    op->flag |= OP_IS_MODAL_CURSOR_REGION;
+    WM_modal_tool_handoff_set(
+        WM_event_add_modal_handler(C, op), [](wmOperator *step, int) {
+          const auto &data = *static_cast<const RingSelOpData *>(step->customdata);
+          if (data.placement.mode) {
+            return wmToolHandoff::Confirm;
+          }
+          /* Selecting a ring has not inserted any edges. Do not start the slide macro. */
+          return ED_numinput_is_editing_expression(data.num) ? wmToolHandoff::Keep :
+                                                               wmToolHandoff::Discard;
+        });
   }
   else {
 
@@ -558,6 +871,12 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
   }
 #endif
 
+  if (is_interactive && lcd->placement.mode) {
+    WorkspaceStatus status(C);
+    status.item(IFACE_("Release to Insert"), ICON_MOUSE_LMB);
+    status.item(IFACE_("Cancel"), ICON_MOUSE_RMB);
+    return OPERATOR_RUNNING_MODAL;
+  }
   if (is_interactive) {
     char buf[UI_MAX_DRAW_STR];
     char str_rep[NUM_STR_REP_LEN * 2];
@@ -588,6 +907,21 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
 
 static wmOperatorStatus ringcut_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
+  if (RNA_boolean_get(op->ptr, "axismeld_place")) {
+    const auto settings = scoped_ring::placement_settings(C, event);
+    if (settings.mode == 0 || event->type != LEFTMOUSE || event->val != KM_PRESS || op->opm) {
+      return OPERATOR_PASS_THROUGH;
+    }
+    /* Copy only once. A later settings change must not redirect a drag or a redo. */
+    RNA_enum_set(op->ptr, "axismeld_position", settings.mode);
+    RNA_boolean_set(op->ptr, "axismeld_flip", settings.flipped);
+    RNA_boolean_set(op->ptr, "axismeld_edge_flow", settings.flow > 0.0f);
+    RNA_float_set(op->ptr, "axismeld_flow_strength", settings.flow);
+    RNA_int_set(op->ptr, "number_cuts", settings.cuts);
+    RNA_float_set(op->ptr, "smoothness", 0.0f);
+    return loopcut_init(C, op, event);
+  }
+
   /* When accessed as a tool, get the active edge from the pre-selection gizmo. */
   {
     ARegion *region = CTX_wm_region(C);
@@ -645,8 +979,35 @@ static wmOperatorStatus loopcut_finish(RingSelOpData *lcd, bContext *C, wmOperat
   return OPERATOR_CANCELLED;
 }
 
+static wmOperatorStatus placement_modal(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  auto &data = *static_cast<RingSelOpData *>(op->customdata);
+  const bool accept = (event->type == EVT_MODAL_MAP && event->val == WM_TOOL_CONFIRM) ||
+                      (ELEM(event->type, EVT_RETKEY, EVT_PADENTER) && event->val == KM_PRESS);
+  const bool release = event->type == LEFTMOUSE && event->val == KM_RELEASE;
+  const bool cancel = (event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) ||
+                      event->type == WINDEACTIVATE ||
+                      (ELEM(event->type, RIGHTMOUSE, EVT_ESCKEY) && event->val == KM_PRESS);
+  if (cancel || !placement_valid(C, data) ||
+      ((release || ELEM(event->type, MOUSEMOVE, INBETWEEN_MOUSEMOVE)) &&
+       !placement_preview(C, data, op, event->mval)))
+  {
+    ED_workspace_status_text(C, nullptr);
+    ED_area_status_text(CTX_wm_area(C), nullptr);
+    ringcut_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  if (accept || release) {
+    return loopcut_finish(&data, C, op);
+  }
+  return OPERATOR_RUNNING_MODAL;
+}
+
 static wmOperatorStatus loopcut_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
+  if (static_cast<const RingSelOpData *>(op->customdata)->placement.mode) {
+    return placement_modal(C, op, event);
+  }
   if (event->type == NDOF_MOTION) {
     return OPERATOR_PASS_THROUGH;
   }
@@ -824,6 +1185,27 @@ static wmOperatorStatus loopcut_modal(bContext *C, wmOperator *op, const wmEvent
   return OPERATOR_RUNNING_MODAL;
 }
 
+static bool loopcut_property_poll(const bContext * /*C*/, wmOperator *op, const PropertyRNA *prop)
+{
+  const char *name = RNA_property_identifier(prop);
+  const bool placed = RNA_boolean_get(op->ptr, "axismeld_place");
+  if (STR_ELEM(name, "smoothness", "falloff")) {
+    return !placed;
+  }
+  if (STR_ELEM(name, "axismeld_factor", "axismeld_flip", "axismeld_flow_strength")) {
+    const int mode = RNA_enum_get(op->ptr, "axismeld_position");
+    if (!placed || mode == 3 || RNA_int_get(op->ptr, "number_cuts") != 1) {
+      return false;
+    }
+    if (STREQ(name, "axismeld_flip")) {
+      return mode == 2;
+    }
+    return !STREQ(name, "axismeld_flow_strength") ||
+           RNA_boolean_get(op->ptr, "axismeld_edge_flow");
+  }
+  return true;
+}
+
 void MESH_OT_loopcut(wmOperatorType *ot)
 {
   PropertyRNA *prop;
@@ -840,6 +1222,7 @@ void MESH_OT_loopcut(wmOperatorType *ot)
   ot->cancel = ringcut_cancel;
   /* Note the #RegionView3D is needed for interactive use, the operator must check this. */
   ot->poll = ED_operator_editmesh;
+  ot->poll_property = loopcut_property_poll;
 
   /* flags */
   ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO | OPTYPE_BLOCKING;
@@ -869,6 +1252,42 @@ void MESH_OT_loopcut(wmOperatorType *ot)
   RNA_def_property_ui_text(prop, "Falloff", "Falloff type of the feather");
   RNA_def_property_translation_context(prop,
                                        BLT_I18NCONTEXT_ID_CURVE_LEGACY); /* Abusing id_curve :/ */
+
+  static const EnumPropertyItem position_items[] = {
+      {1, "RELATIVE", 0, "Relative Distance", "Follow the same proportion along the edge ring"},
+      {2, "EQUAL", 0, "Equal Distance", "Measure from the reference side in local mesh units"},
+      {3, "MULTIPLE", 0, "Multiple Edge Loops", "Space the loops evenly between the original edges"},
+      {0, "SLIDE", 0, "Loop Cut and Slide", "Use the native loop cut followed by edge slide"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_boolean(ot->srna, "axismeld_place", false, "Place on Press", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_enum(ot->srna, "axismeld_position", position_items, 1, "Maintain Position", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "axismeld_flip", false, "Flip Reference Side", "");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  prop = RNA_def_float_factor(ot->srna,
+                              "axismeld_factor",
+                              0.5f,
+                              0.0001f,
+                              0.9999f,
+                              "Edge Position",
+                              "Position from the first endpoint of the picked edge",
+                              0.0001f,
+                              0.9999f);
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "axismeld_edge_flow", false, "Insert with Edge Flow", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_float_factor(ot->srna,
+                              "axismeld_flow_strength",
+                              1.0f,
+                              0.0f,
+                              1.0f,
+                              "Adjust Edge Flow",
+                              "Match the curvature of the surrounding quads",
+                              0.0f,
+                              1.0f);
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
 
   /* For redo only. */
   prop = RNA_def_int(ot->srna, "isolate_session", 0, 0, INT_MAX, "", "", 0, INT_MAX);

@@ -1736,8 +1736,8 @@ std::optional<MenuBounds> tool_ring_marker(const MenuLayout &layout,
   };
   if (id != open_path.back() ||
       !(belongs_to("tools.select") || belongs_to("tools.move") || belongs_to("tools.rotate") ||
-        belongs_to("tools.scale") || belongs_to("tools.knife") || belongs_to("tools.component_mask") ||
-        belongs_to("tools.polygon_mask")))
+        belongs_to("tools.scale") || belongs_to("tools.knife") || belongs_to("tools.loopcut") ||
+        belongs_to("tools.component_mask") || belongs_to("tools.polygon_mask")))
   {
     return std::nullopt;
   }

@@ -6,6 +6,20 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Relative Distance': '相对距离',
+    'Equal Distance': '等距',
+    'Multiple Edge Loops': '多条循环边',
+    'Maintain Position': '保持位置',
+    'Flip Reference Side': '翻转参考侧',
+    'Insert with Edge Flow': '插入时跟随边流',
+    'Adjust Edge Flow': '调整边流',
+    'Edge Position': '边上位置',
+    'Loop Cut and Slide': '环切并滑移',
+    'Release to Insert': '松开插入',
+    'Evenly Spaced Loops: %d': '均分循环边数：%d',
+    'Edge Flow: %.2f%%': '跟随边流：%.2f%%',
+    'Insert Edge Loop: %.2f%%': '插入循环边：%.2f%%',
+    'Place on Press': '按下定位',
     'Field Chart (12 Fields)': '区域图（12 档）',
     'Film Origin (Optical Axis)': '胶片原点（光轴）',
     'Select Channel Values': '选择通道数值框',

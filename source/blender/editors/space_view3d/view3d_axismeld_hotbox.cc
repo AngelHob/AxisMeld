@@ -98,6 +98,14 @@ struct HotboxPlayback {
   }
 };
 
+struct RingMenuState {
+  unsigned int workspace_uid = 0, object_uid = 0, mesh_uid = 0;
+  int session = 0, mode = 0, cuts = 1;
+  bool flipped = false, flow = false;
+  float strength = 1.0f;
+  bool operator==(const RingMenuState &) const = default;
+};
+
 struct HotboxData : HotboxVisual {
   HotboxState state;
   RadialDwell dwell;
@@ -144,6 +152,7 @@ struct HotboxData : HotboxVisual {
   bool projection_only = false;
   bool direct_context_session = false;
   KnifeMenuState knife_state{};
+  RingMenuState ring_state{};
   bool conversion_session = false;
   bool history_session = false;
   HistoryHoldState history;
@@ -2077,6 +2086,176 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
 
 /* Generated directly from the live tool. These actions never enter the generic
  * command dispatcher and no external snapshot supplies their meaning. */
+static constexpr char loopcut_root[] = "tools.loopcut";
+enum class RingSetting { Slide = 0, Relative = 1, Equal = 2, Multiple = 3, Flip, Flow, More, Less };
+struct RingChoice {
+  const char *id, *direction, *en, *zh;
+  RingSetting setting;
+};
+
+static constexpr RingChoice ring_choices[] = {
+    {"tools.loopcut.relative", "N", "Relative", "按比例", RingSetting::Relative},
+    {"tools.loopcut.equal", "E", "Equal Distance", "等距", RingSetting::Equal},
+    {"tools.loopcut.multiple", "S", "Multiple", "多环", RingSetting::Multiple},
+    {"tools.loopcut.slide", "W", "Native Slide", "原生滑移", RingSetting::Slide},
+    {"tools.loopcut.flip", "NE", "Flip Side", "翻转参考侧", RingSetting::Flip},
+    {"tools.loopcut.flow", "NW", "Edge Flow", "插入边流", RingSetting::Flow},
+    {"tools.loopcut.more", "SE", "More Cuts", "增环", RingSetting::More},
+    {"tools.loopcut.less", "SW", "Fewer Cuts", "减环", RingSetting::Less},
+};
+
+static bool ring_menu_state(bContext *C, RingMenuState &state)
+{
+  const Object *object = CTX_data_edit_object(C);
+  const WorkSpace *workspace = CTX_wm_workspace(C);
+  if (!workspace || !object || object->type != OB_MESH || !object->data ||
+      CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH || !modeling_menu_poll(C) ||
+      !ED_view3d_axismeld_maya_panel(C))
+  {
+    return false;
+  }
+  bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  wmOperatorType *macro = WM_operatortype_find("MESH_OT_loopcut_slide", true);
+  wmOperatorType *cut_ot = WM_operatortype_find("MESH_OT_loopcut", true);
+  wmOperatorType *slide_ot = WM_operatortype_find("TRANSFORM_OT_edge_slide", true);
+  if (!tool || !STREQ(tool->idname, "builtin.loop_cut") || !macro || !cut_ot || !slide_ot ||
+      WM_operator_find_modal_by_type(CTX_wm_window(C), cut_ot) ||
+      WM_operator_find_modal_by_type(CTX_wm_window(C), macro))
+  {
+    return false;
+  }
+
+  /* RNA_pointer_get creates an absent macro sub-group. Do not use it until commit. */
+  PointerRNA props;
+  const bool stored = WM_toolsystem_ref_properties_get_from_operator(tool, macro, &props);
+  const auto child = [&](wmOperatorType *ot, const char *id) {
+    if (stored) {
+      if (PropertyRNA *property = RNA_struct_find_property(&props, id)) {
+        PointerRNA existing = RNA_property_pointer_get_never_create(&props, property);
+        if (existing) {
+          return existing;
+        }
+      }
+    }
+    return WM_operator_properties_create_ptr(ot);
+  };
+  PointerRNA cut = child(cut_ot, "MESH_OT_loopcut");
+  PointerRNA slide = child(slide_ot, "TRANSFORM_OT_edge_slide");
+  state.workspace_uid = workspace->id.session_uid;
+  state.object_uid = object->id.session_uid;
+  state.mesh_uid = static_cast<const ID *>(object->data)->session_uid;
+  state.session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
+  state.mode = RNA_enum_get(&cut, "axismeld_position");
+  state.cuts = RNA_int_get(&cut, "number_cuts");
+  state.flipped = RNA_boolean_get(&slide, "flipped");
+  state.flow = RNA_boolean_get(&cut, "axismeld_edge_flow");
+  state.strength = RNA_float_get(&cut, "axismeld_flow_strength");
+  return state.mode >= 0 && state.mode <= 3 && state.cuts > 0 && state.strength >= 0.0f &&
+         state.strength <= 1.0f;
+}
+
+static bool ring_choice_enabled(const RingMenuState &state, const RingSetting setting)
+{
+  switch (setting) {
+    case RingSetting::Flip:
+      return state.mode == 2 && state.cuts == 1;
+    case RingSetting::Flow:
+      return ELEM(state.mode, 1, 2) && state.cuts == 1;
+    case RingSetting::More:
+      return state.cuts < 500; /* SUBD_CUTS_MAX, without clamping larger saved values. */
+    case RingSetting::Less:
+      return state.cuts > 1;
+    default:
+      return true;
+  }
+}
+
+static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
+{
+  const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+  MenuNode root{};
+  root.id = loopcut_root;
+  root.kind = MenuKind::Menu;
+  root.presentation = "radial";
+  root.enabled = true;
+  const int mode = state.mode != 0 && state.cuts > 1 ? 3 : state.mode;
+  for (const RingChoice &choice : ring_choices) {
+    const RingSetting setting = choice.setting;
+    MenuNode item{};
+    item.id = choice.id;
+    item.direction = choice.direction;
+    item.label = zh ? choice.zh : choice.en;
+    item.enabled = ring_choice_enabled(state, setting);
+    item.kind = item.enabled ? MenuKind::Command : MenuKind::Disabled;
+    if (item.enabled) {
+      item.command = item.id;
+    }
+    if (setting <= RingSetting::Multiple) {
+      item.indicator = "radio";
+      item.checked = mode == int(setting);
+      if (item.checked && ELEM(setting, RingSetting::Multiple, RingSetting::Slide)) {
+        item.label += " " + std::to_string(state.cuts);
+      }
+    }
+    else if (ELEM(setting, RingSetting::Flip, RingSetting::Flow)) {
+      const bool flip = setting == RingSetting::Flip;
+      item.indicator = "checkbox";
+      item.checked = item.enabled && (flip ? state.flipped : state.flow);
+      if (!item.enabled) {
+        item.reason = flip ? (zh ? "需要等距单环" : "Requires one equal-distance loop") :
+                             (zh ? "需要按比例或等距单环" : "Requires one relative or equal-distance loop");
+      }
+      else if (!flip && state.flow) {
+        item.label += " " + std::to_string(int(std::round(state.strength * 100))) + "%";
+      }
+    }
+    else if (!item.enabled) {
+      item.reason = setting == RingSetting::More ? (zh ? "最多增至 500 环" : "Increase up to 500 loops") :
+                                                 (zh ? "至少保留一环" : "Minimum one loop");
+    }
+    root.children.push_back(std::move(item));
+  }
+  snapshot.menus.push_back(std::move(root));
+}
+
+static bool ring_menu_apply(bContext *C, const RingMenuState &expected, const RingSetting setting)
+{
+  RingMenuState state;
+  if (!ring_menu_state(C, state) || state != expected || !ring_choice_enabled(state, setting)) {
+    return false;
+  }
+  wmOperatorType *macro = WM_operatortype_find("MESH_OT_loopcut_slide", false);
+  PointerRNA props;
+  WM_toolsystem_ref_properties_ensure_from_operator(WM_toolsystem_ref_from_context(C), macro, &props);
+  if (setting == RingSetting::Flip) {
+    PointerRNA slide = RNA_pointer_get(&props, "TRANSFORM_OT_edge_slide");
+    if (!slide) {
+      return false;
+    }
+    RNA_boolean_set(&slide, "flipped", !state.flipped);
+  }
+  else {
+    PointerRNA cut = RNA_pointer_get(&props, "MESH_OT_loopcut");
+    if (!cut) {
+      return false;
+    }
+    if (setting == RingSetting::Flow) {
+      RNA_boolean_set(&cut, "axismeld_edge_flow", !state.flow);
+    }
+    else if (ELEM(setting, RingSetting::More, RingSetting::Less)) {
+      RNA_int_set(&cut, "number_cuts", state.cuts + (setting == RingSetting::More ? 1 : -1));
+    }
+    else {
+      RNA_enum_set(&cut, "axismeld_position", int(setting));
+      if (setting != RingSetting::Slide) {
+        RNA_int_set(&cut, "number_cuts", setting == RingSetting::Multiple ? std::max(2, state.cuts) : 1);
+      }
+    }
+  }
+  ED_area_tag_redraw(CTX_wm_area(C));
+  return true;
+}
+
 static constexpr char knife_root[] = "tools.knife";
 struct KnifeChoice {
   const char *id;
@@ -2181,6 +2360,26 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
     {
       return close_guard(C, op, true);
     }
+  }
+  if (data.tool_root == loopcut_root) {
+    if (data.direct_context_session && leaf.enabled && leaf.kind == MenuKind::Command &&
+        leaf.command == leaf.id && source_context(C, data) &&
+        CTX_data_view_layer(C) == data.component_view_layer &&
+        hotbox_find_node(data.snapshot.menus, leaf.id) == &leaf)
+    {
+      for (const RingChoice &choice : ring_choices) {
+        if (leaf.id == choice.id && leaf.direction == choice.direction &&
+            ring_choice_enabled(data.ring_state, choice.setting))
+        {
+          const RingMenuState expected = data.ring_state;
+          cleanup(C, op);
+          return ring_menu_apply(C, expected, choice.setting) ? OPERATOR_FINISHED :
+                                                               OPERATOR_CANCELLED;
+        }
+      }
+    }
+    cleanup(C, op);
+    return OPERATOR_CANCELLED;
   }
   if (data.tool_root == knife_root) {
     if (data.direct_context_session && leaf.enabled && leaf.kind == MenuKind::Command &&
@@ -2769,10 +2968,11 @@ static wmOperatorStatus start_hotbox(bContext *C,
   const bool history = tool_root == history_root;
   const bool mask = mask_tool_root(tool_root);
   const bool knife = tool_root == knife_root;
+  const bool loopcut = tool_root == loopcut_root;
   const bool personal = personal_marking_root(tool_root);
-  const bool tool = key_mark || personal || mask || knife || tool_root == "tools.select" ||
-                    tool_root == "tools.move" || tool_root == "tools.rotate" ||
-                    tool_root == "tools.scale";
+  const bool tool = key_mark || personal || mask || knife || loopcut ||
+                    tool_root == "tools.select" || tool_root == "tools.move" ||
+                    tool_root == "tools.rotate" || tool_root == "tools.scale";
   const bool direct_context = !key_mark && RNA_boolean_get(op->ptr, "direct_context");
   const bool from_key = key_mark || RNA_boolean_get(op->ptr, "use_trigger_event");
   if (personal &&
@@ -2921,6 +3121,10 @@ static wmOperatorStatus start_hotbox(bContext *C,
   /* Keyboard tools already refresh on every stroke. Avoid building and measuring a
    * duplicate catalog on key-down, including for a tap that never opens a menu. */
   const bool explicit_menu = !key_mark && RNA_struct_property_is_set(op->ptr, "menu_json");
+  RingMenuState ring_state;
+  if (loopcut && (!direct_context || explicit_menu || from_key || !ring_menu_state(C, ring_state))) {
+    return OPERATOR_PASS_THROUGH;
+  }
   KnifeMenuState knife_state;
   if (knife && (!direct_context || explicit_menu || from_key ||
                 !EDBM_knife_menu_state(C, knife_state)))
@@ -2960,12 +3164,15 @@ static wmOperatorStatus start_hotbox(bContext *C,
       return OPERATOR_PASS_THROUGH;
     }
   }
-  else if (!deferred && !knife) {
+  else if (!deferred && !knife && !loopcut) {
     json = playback_space ? axismeld_hotbox_refresh(C) : RNA_string_get(op->ptr, "menu_json");
   }
   MenuSnapshot snapshot{};
   std::string error;
-  if (knife) {
+  if (loopcut) {
+    ring_menu_build(snapshot, ring_state);
+  }
+  else if (knife) {
     knife_menu_build(snapshot, knife_state);
   }
   else if (!deferred && !parse_menu_snapshot(json, snapshot, error)) {
@@ -3267,6 +3474,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
   data->projection_only = projection_only;
   data->direct_context_session = direct_context;
   data->knife_state = knife_state;
+  data->ring_state = ring_state;
   data->conversion_session = conversion;
   data->history_session = history;
   data->edit_target = edit_target;

@@ -392,14 +392,16 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
     if command in {CONVERSION_HOTBOX, CURRENT_TOOL_HOTBOX}:
         if not invoke:
             raise ValueError('Context hotbox requires an invoke event')
-        if command == CURRENT_TOOL_HOTBOX and current_tool_root(context) == 'tools.knife':
+        root = CONVERSION_ROOT if command == CONVERSION_HOTBOX else current_tool_root(context)
+        if not root:
+            return {'CANCELLED'}
+        if root in {'tools.knife', 'tools.loopcut'}:
             return bpy.ops.view3d.axismeld_hotbox(
-                'INVOKE_DEFAULT', tool_menu='tools.knife', direct_context=True)
+                'INVOKE_DEFAULT', tool_menu=root, direct_context=True)
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False),
-            tool_menu=CONVERSION_ROOT if command == CONVERSION_HOTBOX else current_tool_root(context),
-            direct_context=True)
+            tool_menu=root, direct_context=True)
     if command in OBJECT_TOOLS:
         # Explicit outer undo: bpy calls otherwise suppress this transaction's undo push.
         return bpy.ops.axismeld.object_modeling_tool('EXEC_DEFAULT', True, command=command)
