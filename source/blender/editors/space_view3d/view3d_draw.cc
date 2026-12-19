@@ -9,8 +9,6 @@
 #include <cmath>
 #include <fmt/format.h>
 
-#include <cmath>
-
 #include "BLI_listbase.hh"
 #include "BLI_math_color_c.hh"
 #include "BLI_math_geom_c.hh"
@@ -1771,7 +1769,90 @@ static std::string axismeld_point_cache_label(const bContext *C, Scene &scene)
   return text;
 }
 
+/* Match BKE_scene_camera_switch_find, but keep the marker and both cut boundaries.
+ * This is display-only: never switch cameras or sort the scene's markers here. */
+static void axismeld_append_camera_cut(const Scene &scene,
+                                       const int start,
+                                       const int end,
+                                       const int width,
+                                       std::string &text)
+{
+  const RenderData &r = scene.r;
+  if ((r.mode & R_NO_CAMERA_SWITCH) || r.cfra < start || r.cfra > end ||
+      !(r.framelen > 0.0f) || !std::isfinite(r.framelen) || !std::isfinite(r.subframe))
+  {
+    return;
+  }
+
+  const int time = int(BKE_scene_ctime_get(&scene));
+  const TimeMarker *current = nullptr, *next = nullptr;
+  for (const TimeMarker &marker : scene.markers) {
+    if (!marker.camera || marker.camera->type != OB_CAMERA ||
+        (marker.camera->visibility_flag & OB_HIDE_RENDER))
+    {
+      continue;
+    }
+    /* Strict comparisons retain the first binding in list order for a given frame. */
+    if (marker.frame <= time) {
+      if (!current || marker.frame > current->frame) {
+        current = &marker;
+      }
+    }
+    else if (!next || marker.frame < next->frame) {
+      next = &marker;
+    }
+  }
+  /* Like the timeline list, only label explicitly marked segments. */
+  if (!current || current->camera != scene.camera) {
+    return;
+  }
+
+  /* The switch uses truncated scene time. Search only the displayed playback interval,
+   * including subframe offset and time remapping, without walking markers again. */
+  const auto first_frame = [&](const int cut) {
+    int low = start, high = end + 1;
+    while (low < high) {
+      const int mid = low + (high - low) / 2;
+      if (int(BKE_scene_frame_to_ctime(&scene, mid)) < cut) {
+        low = mid + 1;
+      }
+      else {
+        high = mid;
+      }
+    }
+    return low;
+  };
+  const int from = first_frame(current->frame);
+  const int to = next ? first_frame(next->frame) - 1 : end;
+  const int font = BLF_default();
+  const std::string range = fmt::format("  [{} – {}]", from, to);
+  const size_t original = text.size();
+  text += range;
+  if (BLF_width(font, text.c_str(), text.size()) > width) {
+    text.resize(original);
+    return;
+  }
+  if (!current->name[0]) {
+    return;
+  }
+  const size_t prefix = text.size();
+  text += " ";
+  text += current->name;
+  if (BLF_width(font, text.c_str(), text.size()) > width) {
+    const float available = width - BLF_width(font, "…", sizeof("…") - 1);
+    const size_t len = BLF_width_to_strlen(font, text.c_str(), text.size(), available, nullptr);
+    if (len > prefix + 1) {
+      text.resize(len);
+      text += "…";
+    }
+    else {
+      text.resize(prefix);
+    }
+  }
+}
+
 static void draw_axismeld_readouts(const bContext *C,
+                                   const ARegion *region,
                                    View3D *v3d,
                                    const RegionView3D *rv3d,
                                    const int flags,
@@ -1797,11 +1878,16 @@ static void draw_axismeld_readouts(const bContext *C,
   const double fps = r.frs_sec_base > 0.0f ? r.frs_sec / double(r.frs_sec_base) : 0.0;
   if (flags & HUD_PLAYBACK) {
     const bool preview = r.flag & SCER_PRV_RANGE;
-    line(fmt::format("{} {} – {}  {:.5g} fps",
-                     IFACE_("Playback Range"),
-                     preview ? r.psfra : r.sfra,
-                     preview ? r.pefra : r.efra,
-                     fps));
+    const int start = preview ? r.psfra : r.sfra;
+    const int end = preview ? r.pefra : r.efra;
+    std::string text = fmt::format("{} {} – {}  {:.5g} fps", IFACE_("Playback Range"), start, end, fps);
+    if (region->alignment != RGN_ALIGN_QSPLIT && rv3d->persp == RV3D_CAMOB && v3d->scenelock &&
+        scene->camera && scene->camera->type == OB_CAMERA && scene->camera == v3d->camera &&
+        ED_view3d_axismeld_maya_panel(C))
+    {
+      axismeld_append_camera_cut(*scene, start, end, width, text);
+    }
+    line(text);
   }
   if (flags & HUD_LENS) {
     float lens = rv3d->persp == RV3D_PERSP ? v3d->lens : 0.0f;
@@ -2364,7 +2450,7 @@ void view3d_draw_region_info(const bContext *C, ARegion *region, const int camer
                                        !(U.flag & USER_AXISMELD_BLENDER_UI)))
       {
         BLF_color4fv(font_id, text_color);
-        draw_axismeld_readouts(C, v3d, rv3d, flags, xoffset, yoffset, *rect);
+        draw_axismeld_readouts(C, region, v3d, rv3d, flags, xoffset, yoffset, *rect);
       }
     }
 

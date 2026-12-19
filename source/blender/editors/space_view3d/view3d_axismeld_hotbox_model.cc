@@ -521,6 +521,9 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.redo_view_change",
                                                   "view.default_view",
                                                   "view.sequence_time",
+                                                  "view.previous_camera_cut",
+                                                  "view.next_camera_cut",
+                                                  "view.find_camera_cut",
                                                   "view.viewport_hud",
                                                   "view.clip_range",
                                                   "view.undoable_movement",
@@ -1189,6 +1192,11 @@ struct Parser {
     }
     if (kind == "menu") {
       out.kind = MenuKind::Menu;
+      if (out.id == "panel.view.camera_cuts" &&
+          (parent_id != "pane.view" || out.presentation != "list" || children->elements().size() != 3))
+      {
+        return false;
+      }
       if (out.id.starts_with("zone.") &&
           (out.presentation != "radial" ||
            (out.id == "zone.east.attributes" ? parent_id != "zone.east" :
@@ -1421,6 +1429,12 @@ struct Parser {
             !panel_matches("view.sequence_time", "maya.pane.view.view_sequence_time") ||
             (out.command == "view.sequence_time" &&
              (parent_id != "pane.view" || out.indicator != "checkbox")) ||
+            !panel_matches("view.previous_camera_cut", "panel.view.previous_camera_cut") ||
+            !panel_matches("view.next_camera_cut", "panel.view.next_camera_cut") ||
+            !panel_matches("view.find_camera_cut", "panel.view.find_camera_cut") ||
+            ((out.command == "view.previous_camera_cut" || out.command == "view.next_camera_cut" ||
+              out.command == "view.find_camera_cut") &&
+             (parent_id != "panel.view.camera_cuts" || !out.indicator.empty())) ||
             !panel_matches("view.find_perspective_camera", "panel.find.perspective") ||
             (out.command == "view.find_perspective_camera" &&
              parent_id != "maya.pane.panels.perspective") ||

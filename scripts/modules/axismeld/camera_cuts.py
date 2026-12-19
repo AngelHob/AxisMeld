@@ -3,12 +3,13 @@
 """Session-only controls for navigating existing scene camera markers."""
 
 import bpy
-from bpy.props import EnumProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 
-from . import popup_choices
+from . import popup_choices, sequence_view
 from .custom_axis import text
 
 KEY = 'display.cut_slider'
+VIEW_STEPS = {key: row[0] for key, row in sequence_view.CUTS.items()}
 _visible = set()
 
 
@@ -63,7 +64,7 @@ class AXISMELD_OT_cut_slider(bpy.types.Operator):
         return {'FINISHED'}
 
 
-def _segments(scene):
+def _segments(scene, viewport=None):
     start, end = ((scene.frame_preview_start, scene.frame_preview_end) if scene.use_preview_range
                   else (scene.frame_start, scene.frame_end))
     cameras = {}
@@ -71,24 +72,69 @@ def _segments(scene):
         camera = marker.camera
         if camera and camera.type == 'CAMERA' and not camera.hide_render and marker.frame <= end:
             # Match BKE_scene_camera_switch_find: first usable marker wins an exact tie.
-            cameras.setdefault(marker.frame, (marker.as_pointer(), camera.session_uid, camera.name))
+            token = marker.as_pointer()
+            if viewport is not None:
+                # Keep an unavailable cut as a boundary, never extend an earlier camera over it.
+                token = (token, camera.data.session_uid) if sequence_view._camera(viewport, camera) else None
+            name = camera.name
+            if marker.name and marker.name != name:
+                name = f'{marker.name}  ·  {name}'
+            cameras.setdefault(marker.frame, (token, camera.session_uid, name))
     frames = sorted(cameras)
     return tuple((max(start, frame), stop - 1, *cameras[frame])
                  for frame, stop in zip(frames, frames[1:] + [end + 1]) if stop > start)
 
 
-def _can_jump(context):
+def _idle(context):
     scene = context.scene
-    return (checked(context) and context.area is not None and context.area == _timeline(context) and
-            scene is not None and scene.is_editable and
+    return (scene is not None and scene.is_editable and
             scene.render.frame_map_old == scene.render.frame_map_new and
             not context.screen.is_animation_playing and not context.window_manager.is_interface_locked and
             not bpy.app.is_job_running('RENDER'))
 
 
-def _origin(context):
-    return (_key(context), context.area.as_pointer(), context.space_data.as_pointer(),
-            context.scene.session_uid, context.view_layer.as_pointer())
+def _can_jump(context):
+    return (checked(context) and context.area is not None and context.area == _timeline(context) and
+            _idle(context))
+
+
+def view_available(context, command):
+    if command not in VIEW_STEPS or not sequence_view.checked(context):
+        return False, 'Follow the scene camera in this viewport first'
+    ok, reason = sequence_view.available(context)
+    if not ok:
+        return False, reason
+    if not _idle(context):
+        return False, 'Use an idle editable scene without time remapping'
+    return True, ''
+
+
+def view_execute(context, command):
+    if not view_available(context, command)[0]:
+        return {'CANCELLED'}
+    return bpy.ops.axismeld.camera_cut_jump('INVOKE_DEFAULT', from_view=True, step=VIEW_STEPS[command])
+
+
+def _ready(context, from_view):
+    if from_view:
+        return view_available(context, 'view.find_camera_cut')[0]
+    return _can_jump(context)
+
+
+def _origin(context, from_view):
+    origin = (_key(context), context.area.as_pointer(), context.space_data.as_pointer(),
+              context.scene.session_uid, context.view_layer.as_pointer())
+    if not from_view:
+        return origin
+    return (*origin, sequence_view._origin(context), sequence_view._identity(context.scene.camera),
+            context.scene.frame_current, context.scene.frame_subframe)
+
+
+def _shots(context, from_view, step):
+    cuts = _segments(context.scene, context if from_view else None)
+    if from_view and not step:
+        return tuple(cut for cut in cuts if cut[2] is not None)
+    return cuts
 
 
 class AXISMELD_OT_camera_cut_jump(bpy.types.Operator):
@@ -97,6 +143,7 @@ class AXISMELD_OT_camera_cut_jump(bpy.types.Operator):
     bl_options = {'INTERNAL'}
     bl_property = 'shot'
 
+    from_view: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     step: IntProperty(default=0, min=-1, max=1, options={'SKIP_SAVE'})
     choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     shot: EnumProperty(items=popup_choices.items('shot'), options={'SKIP_SAVE'},
@@ -113,12 +160,18 @@ class AXISMELD_OT_camera_cut_jump(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return _can_jump(context)
+        return _ready(context, getattr(context.area, 'type', None) == 'VIEW_3D')
 
     def invoke(self, context, event):
-        self._origin = _origin(context)
-        self._shots = _segments(context.scene)
+        if not _ready(context, self.from_view):
+            return {'CANCELLED'}
+        self._origin = _origin(context, self.from_view)
+        self._shots = _shots(context, self.from_view, self.step)
         if not self._shots:
+            if self.from_view:
+                self.report({'INFO'}, text(context, 'No visible camera cuts in the playback range.',
+                                          '播放范围内没有可见的摄影机切镜区段。'))
+                return {'CANCELLED'}
             self.report({'INFO'}, text(context, 'No camera cuts in the playback range.',
                                       '播放范围内没有摄影机切镜区段。'))
             return {'CANCELLED'}
@@ -132,6 +185,10 @@ class AXISMELD_OT_camera_cut_jump(bpy.types.Operator):
                 self.report({'INFO'}, text(context, 'No further camera cuts in this direction.',
                                           '此方向没有更多切镜区段。'))
                 return {'CANCELLED'}
+            if match[2] is None:
+                self.report({'INFO'}, text(context, 'The adjacent camera is not visible in this viewport.',
+                                          '相邻区段的摄影机在此视区不可见。'))
+                return {'CANCELLED'}
             context.scene.frame_set(match[0])
             return {'FINISHED'}
         labels = []
@@ -143,8 +200,9 @@ class AXISMELD_OT_camera_cut_jump(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
     def execute(self, context):
-        if (not self.step and _can_jump(context) and getattr(self, '_origin', None) == _origin(context)
-                and self._shots == _segments(context.scene) and self.shot.isdecimal()):
+        if (not self.step and _ready(context, self.from_view) and
+                getattr(self, '_origin', None) == _origin(context, self.from_view) and
+                self._shots == _shots(context, self.from_view, self.step) and self.shot.isdecimal()):
             index = int(self.shot)
             if 0 <= index < len(self._shots):
                 context.scene.frame_set(self._shots[index][0])

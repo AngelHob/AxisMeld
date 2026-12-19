@@ -823,6 +823,11 @@ def validate_snapshot(value):
         children = node['children']
         if not isinstance(children, list):
             raise ValueError('node children must be an array')
+        if identifier == viewport_actions.sequence_view.CUT_MENU:
+            if (kind != 'menu' or parent_id != 'pane.view' or node.get('presentation') != 'list' or
+                    tuple(child.get('command') if isinstance(child, dict) else None for child in children)
+                    != tuple(viewport_actions.sequence_view.CUTS)):
+                raise ValueError('Invalid camera cuts menu')
         if 'tear_off' in node and not hotbox_tear.valid_flag(node, menu_path):
             raise ValueError('Invalid tear-off menu')
         gestures = tool_actions.transform_gestures
@@ -966,6 +971,7 @@ def validate_snapshot(value):
                         (node['command'] in {viewport_actions.SCENE_WORLD, viewport_actions.SEQUENCE_TIME} and
                          node.get('indicator') != 'checkbox') or
                         (node['command'] == viewport_actions.ISOLATION_PREVIOUS and 'indicator' in node) or
+                        (node['command'] in viewport_actions.sequence_view.CUTS and 'indicator' in node) or
                         (node['command'] == viewport_actions.PAN_ZOOM and
                          (len(children) != 1 or children[0].get('command') != viewport_actions.PAN_ZOOM_VALUES)) or
                         (node['command'] != viewport_actions.PAN_ZOOM and children)):
@@ -1595,7 +1601,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                     node['enabled'] = False
                     node['reason'] = 'Maya state adapter not implemented; current state is unavailable'
             if node['enabled']:
-                if (node['command'] in viewport_actions.FILM_FITS or
+                if (node['command'] in viewport_actions.sequence_view.CUTS or
+                        node['command'] in viewport_actions.FILM_FITS or
                         node['command'] in viewport_actions.FRAME_CHOICES or
                         node['command'] in viewport_actions.COMPOSITION_GUIDES):
                     node['reason'] = viewport_actions.COMMANDS[node['command']][2]

@@ -145,6 +145,7 @@ VIEW_CONTROL_ROWS = MappingProxyType({
     **{key: ('panel.find.' + row[1], 'maya.pane.panels.' + row[1]) for key, row in CAMERA_SEARCH.items()},
     VIEW_HOME: ('maya.pane.view.default_view', 'pane.view'),
     SEQUENCE_TIME: ('maya.pane.view.view_sequence_time', 'pane.view'),
+    **{key: ('panel.' + key, sequence_view.CUT_MENU) for key in sequence_view.CUTS},
     VIEWPORT_HUD: ('maya.pane.show.viewport.hud', 'maya.pane.show.viewport'),
     UNDOABLE_MOVEMENT: ('maya.pane.view.camera_settings.undoable_movement', 'maya.pane.view.camera_settings'),
     VIEW_CLIP: ('panel.view.clip_range', 'maya.pane.view.camera_settings'),
@@ -333,6 +334,8 @@ COMMANDS = MappingProxyType({
                    'Go forward one step in this free view without redoing scene edits.'),
     VIEWPORT_HUD: (VIEWPORT_HUD, ('Show', 'Viewport', 'HUD'),
                    'Toggle viewport text, statistics, performance and AxisMeld readouts. Keep individual settings.'),
+    **{key: (key, ('View', 'Camera Cuts', row[1]), sequence_view.CUT_HINT)
+       for key, row in sequence_view.CUTS.items()},
     SEQUENCE_TIME: (SEQUENCE_TIME, ('View', 'Follow Scene Camera (Sequence Time)'),
                     'Follow camera cuts in this viewport. Turn off to restore the previous view or keep the current camera here.'),
     VIEW_HOME: (VIEW_HOME, ('View', 'Default View'),
@@ -515,11 +518,15 @@ def insert_lists(context, menus):
             menu['children'].append(dict(id='panel.' + key, kind='command', command=key,
                                          label=zh if chinese else en, enabled=True, reason='', children=[]))
     sequence = parents.get(VIEW_CONTROL_ROWS[SEQUENCE_TIME][0])
-    if sequence and not sequence[0]['children'] and (
-            sequence[0]['kind'] == 'disabled' or sequence[0].get('command') == SEQUENCE_TIME):
-        sequence[0].update(kind='command', command=SEQUENCE_TIME, enabled=True, reason='',
-                           label='跟随场景摄影机（序列时间）' if chinese else COMMANDS[SEQUENCE_TIME][1][-1],
-                           indicator='checkbox', checked=False)
+    if (sequence and sequence[0].get('command') == SEQUENCE_TIME and
+            sequence_view.CUT_MENU not in parents and sequence_view.checked(context)):
+        rows = [dict(id=VIEW_CONTROL_ROWS[key][0], kind='command', command=key, label=zh if chinese else en,
+                     enabled=True, reason=sequence_view.CUT_HINT, children=[])
+                for key, (_, en, zh) in sequence_view.CUTS.items()]
+        row, items = sequence
+        items.insert(items.index(row) + 1, dict(
+            id=sequence_view.CUT_MENU, kind='menu', command='', label='切镜' if chinese else 'Camera Cuts',
+            presentation='list', enabled=True, reason='', children=rows))
     pan = parents.get('maya.pane.view.camera_tools.2d_pan_zoom_tool')
     if pan and pan[0].get('command') == PAN_ZOOM:
         pan[0]['label'] = '二维平移/缩放工具' if chinese else PAN_ZOOM_LABEL
@@ -1062,6 +1069,9 @@ _VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, *SELECTION_LABELS, LOCK_CAMER
 def available(context, command):
     if command == SEQUENCE_TIME:
         return sequence_view.available(context)
+    if command in sequence_view.CUTS:
+        from . import camera_cuts
+        return camera_cuts.view_available(context, command)
     if command in _EXTRA_ROWS:
         return _extra_available(context, command)
     if command in playblast_display.ROWS:
@@ -1234,6 +1244,9 @@ def available(context, command):
 def run(context, command):
     if command == SEQUENCE_TIME:
         return sequence_view.execute(context)
+    if command in sequence_view.CUTS:
+        from . import camera_cuts
+        return camera_cuts.view_execute(context, command)
     if command in _EXTRA_ROWS:
         return _run_extra(context, command)
     if command in playblast_display.ROWS:

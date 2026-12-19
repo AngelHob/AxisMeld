@@ -216,6 +216,29 @@ def _view_command(layout, context, key, token, *, checked=False, label=None):
     op.kind, op.key, op.token, op.reason = 'command', key, token, reason or hint
 
 
+def _view_sequence(layout, context, token):
+    from axismeld import sequence_view
+    _view_command(layout, context, sequence_view.KEY, token, checked=True)
+    state = menubar_runtime.state(context, 'command', sequence_view.KEY, token)
+    if state and state[1]:
+        layout.menu('AXISMELD_MT_camera_cuts', text=iface('Camera Cuts', MENU_CONTEXT), translate=False)
+
+
+class AXISMELD_MT_camera_cuts(Menu):
+    bl_label = 'Camera Cuts'
+
+    def draw(self, context):
+        from axismeld import sequence_view
+        source = menubar_runtime.resolve_source(context)
+        if not source or source.area != context.area:
+            return
+        token = menubar_runtime.source_token(context)
+        state = menubar_runtime.state(context, 'command', sequence_view.KEY, token)
+        if state and state[1]:
+            for key in sequence_view.CUTS:
+                _view_command(self.layout, context, key, token)
+
+
 def _view_camera_editors(layout, context, source):
     from axismeld import viewport_actions
     if context.mode == 'OBJECT':
@@ -359,7 +382,7 @@ def draw_compact_view(layout, context):
     layout.separator()
     layout.menu('VIEW3D_MT_view_cameras', text=iface('Camera Settings', MENU_CONTEXT), translate=False)
     _view_camera_editors(layout, context, source)
-    _view_command(layout, context, actions.SEQUENCE_TIME, token, checked=True)
+    _view_sequence(layout, context, token)
     layout.separator()
     _view_pies(layout)
     layout.menu('AXISMELD_MT_view_more', text=iface('More View Options'), translate=False)
@@ -381,7 +404,7 @@ def draw_viewport_menu_choice(layout, context, *, additional=False):
             token = menubar_runtime.source_token(context)
             layout.separator()
             _view_camera_editors(layout, context, source)
-            _view_command(layout, context, actions.SEQUENCE_TIME, token, checked=True)
+            _view_sequence(layout, context, token)
             layout.menu('AXISMELD_MT_view_along_axis', text=iface('View Along Axis'), translate=False)
             for key in (actions.CREATE_CAMERA, actions.CYCLE_CAMERAS, *actions.VIEW_STEPS, actions.VIEW_HOME,
                         actions.LOOK_AT_SELECTION, actions.ALIGN_TO_FACE):
@@ -1559,7 +1582,7 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *project_folder.classes, *recent_projects.classes, *scene_archive.classes, *selection_relationships.classes,
             AXISMELD_MT_export_selection,
             AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
-            AXISMELD_MT_film_fit_preview,
+            AXISMELD_MT_film_fit_preview, AXISMELD_MT_camera_cuts,
             AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_pies, AXISMELD_MT_view_more,
             AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
             AXISMELD_OT_quick_set, *space_axismeld_partitions.classes, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,

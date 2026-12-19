@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R364–R366 · 跟随视区可按时间轴标记切镜（开发中）
+
+- [切镜子菜单](development/2026-12-20-shot-menu.md) 与 [时间轴查找](development/2026-12-20-cutview.md) 共用操作器，搭配 [HUD 当前区段](development/2026-12-20-cuthud.md)。
+
 ## 2026-12-20 · R362–R363 · 视区可独立跟随场景摄影机（开发中）
 
 - [视图菜单与序列摄影机](development/2026-12-20-sequence-panel.md) 通过 [视区返回位置](development/2026-12-20-sequenceview.md) 恢复原视角，区分按面板跟随与实际跳帧。

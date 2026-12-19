@@ -5,6 +5,13 @@
 from . import camera_views, view_bookmarks
 
 KEY = 'view.sequence_time'
+CUT_MENU = 'panel.view.camera_cuts'
+CUTS = {
+    'view.previous_camera_cut': (-1, 'Previous Camera Cut', '上一切镜'),
+    'view.next_camera_cut': (1, 'Next Camera Cut', '下一切镜'),
+    'view.find_camera_cut': (0, 'Find Camera Cut...', '查找切镜…'),
+}
+CUT_HINT = 'Jump to a camera segment in the playback range. This changes the scene frame and can switch the render camera.'
 _saved = {}
 _ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError)
 

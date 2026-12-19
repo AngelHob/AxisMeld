@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Jump to a camera segment in the playback range. This changes the scene frame and can switch the render camera.': '跳到播放范围内一个镜头的起点。此操作会改变当前帧，可能切换场景渲染摄影机。',
+    'Follow the scene camera in this viewport first': '先让当前视区跟随场景摄影机',
+    'Use an idle editable scene without time remapping': '请先停止播放或渲染，并使用未开启时间重映射的可编辑场景',
     'Follow camera cuts in this viewport. Turn off to restore the previous view or keep the current camera here.': '此视区跟随场景摄影机切镜。关闭后返回原视角，无法恢复时固定当前摄影机。',
     'Use a single unlocked 3D viewport in Object Mode with the Maya layout and keymap': '请在 Maya 布局和键位的物体模式下使用未锁定的单个 3D 视区',
     'Use a scene camera visible in this viewport': '请选择在此视区可见的场景摄影机',

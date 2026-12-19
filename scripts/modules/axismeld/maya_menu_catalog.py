@@ -23,7 +23,7 @@ from .viewport_actions import (CAMERA_ROWS, THIRDS, FRAME_CENTER, COMMANDS as PA
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
                                PANE_ACTIONS, PANEL_LAYOUTS, PANEL_OBJECT_DIALOGS, PANEL_ROWS,
                                PANEL_STEREO, CYCLE_RIG, FLAT_MESH, FLAT_MESH_LABEL,
-                               SELECTION_LABELS, VIEWPORT_HUD, VIEWPORT_HUD_LABEL,
+                               SELECTION_LABELS, SEQUENCE_TIME, VIEWPORT_HUD, VIEWPORT_HUD_LABEL,
                                SMOOTH_WIRE, SMOOTH_WIRE_LABEL, UNDOABLE_MOVEMENT, NO_SCENE_LIGHTS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .sculpt_brushes import BRUSH_LABELS, STROKES
@@ -91,6 +91,8 @@ CORE_BINDINGS = {
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
 PATH_BINDINGS = {
+    ('pane.view', ('View', 'View Sequence Time')):
+        (SEQUENCE_TIME, PANEL_ACTIONS[SEQUENCE_TIME][2]),
     ('pane.view', ('View', 'Camera Settings', 'Undoable Movement')):
         (UNDOABLE_MOVEMENT, PANEL_ACTIONS[UNDOABLE_MOVEMENT][2]),
     **{('pane.view', ('View', 'Camera Tools', label)):
@@ -148,6 +150,7 @@ LIVE_INDICATORS = {
     'color.display_active': 'checkbox',
     **{key: 'radio' for key in color_preview.CHOICES},
     VIEWPORT_HUD: 'checkbox',
+    SEQUENCE_TIME: 'checkbox',
     'display.origins': 'checkbox',
     'display.handle_visibility': 'checkbox',
     **{'display.viewport_' + key.lower(): 'checkbox' for key in ADAPTED_VIEWPORT_FILTERS},
@@ -668,7 +671,7 @@ def rebuild_maya_menus(roots, node):
                 label = file_workflows.LABELS.get(command, label)
             if command == CYCLE_RIG:
                 label = 'Cycle Bone Display'
-            if command in {UNDOABLE_MOVEMENT, NO_SCENE_LIGHTS}:
+            if command in {UNDOABLE_MOVEMENT, NO_SCENE_LIGHTS, SEQUENCE_TIME}:
                 label = PANEL_ACTIONS[command][1][-1]
             if command in SELECTION_LABELS:
                 label = SELECTION_LABELS[command]
