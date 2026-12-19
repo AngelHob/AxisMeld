@@ -359,6 +359,10 @@ def available(context, command, *, cache=None, panel_preview=False):
         if ok:
             return True, ''
         return False, polygon_display.unavailable_reason(context, command)
+    if call.operator == 'axismeld.curve_length_lock':
+        from . import curve_length_lock
+        return _cached(cache, ('curve_length_lock', command),
+                       lambda: curve_length_lock.available(context, dict(call.kwargs)['action']))
     if call.operator == 'axismeld.object_cleanup':
         from .object_cleanup import can_start
         if _cached(cache, ('predicate', can_start), lambda: can_start(context)):

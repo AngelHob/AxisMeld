@@ -5355,6 +5355,17 @@ void wm_event_do_handlers(bContext *C)
 
       wm_region_mouse_co(C, event);
 
+      /* A running transform has already latched its own constraint. Do not consume the event. */
+      auto &hull_hold = win.runtime->axismeld_hull_hold;
+      if (hull_hold.region &&
+          (event->type == WINDEACTIVATE ||
+           (event->type == EVT_LKEY && !(event->flag & WM_EVENT_IS_REPEAT)) ||
+           (event->val == KM_PRESS && ELEM(event->type, EVT_ESCKEY, EVT_TABKEY)) ||
+           (event->type == MOUSEMOVE && CTX_wm_region(C) != hull_hold.region)))
+      {
+        hull_hold = {};
+      }
+
       /* Middle-drag may have started a native modal operation since the press.
        * Clear the temporary UI bit even if that handler consumes the key release. */
       if (win.runtime->axismeld_tweak_held &&

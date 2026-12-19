@@ -204,6 +204,8 @@ struct BannersState {
 using onReloadFnData = void *;
 using onReloadFn = void (*)(SpaceFile *space_data, onReloadFnData custom_data);
 struct SpaceFile_Runtime {
+  /* Preserve the selector's scope until WM closes it after sfile->op is detached. */
+  bool axismeld_session_folder;
   /* Called once after the file browser has reloaded. Reset to NULL after calling.
    * Use file_on_reload_callback_register() to register a callback. */
   onReloadFn on_reload;

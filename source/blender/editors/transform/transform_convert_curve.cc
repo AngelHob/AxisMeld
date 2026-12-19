@@ -19,6 +19,7 @@
 #include "ED_object.hh"
 
 #include "transform.hh"
+#include "transform_axismeld_hull_lock.hh"
 #include "transform_snap.hh"
 
 /* Own include. */
@@ -58,7 +59,7 @@ static int bezt_select_to_transform_triple_flag(const BezTriple *bezt,
   return flag;
 }
 
-static void createTransCurveVerts(bContext * /*C*/, TransInfo *t)
+static void createTransCurveVerts(bContext *C, TransInfo *t)
 {
 
 #define SEL_F1 (1 << 0)
@@ -395,6 +396,7 @@ static void createTransCurveVerts(bContext * /*C*/, TransInfo *t)
         BKE_nurb_handles_test(&nu, handle_mode, use_around_origins_for_handles_test);
       }
     }
+    axismeld_curve_length_begin(C, *t, *tc, *cu);
   }
 #undef SEL_F1
 #undef SEL_F2
@@ -415,6 +417,7 @@ static void recalcData_curve(TransInfo *t)
     DEG_id_tag_update(tc->obedit->data, ID_RECALC_GEOMETRY);
 
     if (t->state == TRANS_CANCEL) {
+      axismeld_curve_length_update(*t, *tc, nu);
       while (nu) {
         /* Can't do testhandlesNurb here, it messes up the h1 and h2 flags. */
         BKE_nurb_handles_calc(nu);
@@ -443,6 +446,7 @@ static void recalcData_curve(TransInfo *t)
 
       /* Normal updating. */
       BKE_curve_dimension_update(cu);
+      axismeld_curve_length_update(*t, *tc, nu);
     }
   }
 }

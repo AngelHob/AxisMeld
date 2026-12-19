@@ -124,6 +124,16 @@ for _options in (False, True):
                                 'Only evaluated samples are projected. Missed samples stay in place.',
                      source='scripts/modules/axismeld/project_curve.py; source/blender/modifiers/intern/MOD_shrinkwrap.cc'))
 
+for _id, _label, _action, _rtc, _hint in (
+        ('curve.lock_length', 'Lock Control Polygon Length (Transform)', 'LOCK', 'LockCurveLength',
+         'Keep the total local control polygon length during Edit Mode W/E/R. Unselected points may move. '
+         'The first point stays fixed unless selected. Object and parent scale are ignored. Hidden points pause the lock.'),
+        ('curve.unlock_length', 'Unlock Control Polygon Length (Transform)', 'UNLOCK', 'UnlockCurveLength',
+         'Remove the saved transform lock from this curve without moving any control points.')):
+    _specs.append(op(_id, _label, 'Curves', 'axismeld.curve_length_lock',
+                     modes=('OBJECT', 'EDIT_CURVE'), kwargs={'action': _action}, replayable=False,
+                     maya=(_rtc,), difference=_hint, source='scripts/modules/axismeld/curve_length_lock.py'))
+
 for _id, _label, _action, _maya, _difference in (
         ('curve.bend', 'Bend', 'BEND', 'BendCurves',
          'Bend one open 3D Poly or NURBS control span through the last point. Preserve segment lengths.'),

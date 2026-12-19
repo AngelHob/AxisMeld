@@ -1024,6 +1024,10 @@ struct TransInfo {
  * \see #saveTransform which writes these values back.
  */
 bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *event, int mode);
+
+/** Sample once during interactive curve transform setup. */
+bool axismeld_hull_length_held(bContext *C);
+
 /**
  * \see #initTransform which reads values from the operator.
  */

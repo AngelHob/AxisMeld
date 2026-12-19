@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R28 · NURBS 控制折线锁长和项目快捷目录（开发中）
+
+- [锁长规则](development/2026-12-19-curve-hull-lock.md)、[菜单](development/2026-12-19-curve-lock-menu.md)、[临时 L](development/2026-12-19-curve-lock-hold.md)以及[快捷目录](development/2026-12-19-project-folder.md) 均已写入源码。曲线仅支持单个本地单用户、静态、开放且无隐藏控制点的传统 NURBS。
+
 ## 2026-12-19 · R27 · 参数点混选、变形权重和曲面雕刻副本（开发中）
 
 - [所有参数点](development/2026-12-19-all-parameter-points.md)、[修改器权重绘制](development/2026-12-19-deform-paint-membership.md)和[曲面雕刻副本](development/2026-12-19-surface-sculpt-tool.md) 复用已有采样器、绘制会话及原生模式。

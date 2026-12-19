@@ -1130,7 +1130,8 @@ static wmOperatorStatus bookmark_select_exec(bContext *C, wmOperator *op)
   if (params == nullptr) [[unlikely]] {
     return OPERATOR_CANCELLED;
   }
-  char entry[256];
+  /* Use the same path capacity as the directory property, including UTF-8 project paths. */
+  char entry[FILE_MAXDIR];
 
   RNA_property_string_get(op->ptr, prop, entry);
   STRNCPY(params->dir, entry);
@@ -1582,13 +1583,20 @@ static bool file_operator_poll(bContext *C)
   return poll;
 }
 
+static void file_detach_selector(SpaceFile *sfile)
+{
+  sfile->runtime->axismeld_session_folder = STREQ(sfile->op->type->idname,
+                                                  "AXISMELD_OT_set_project_folder");
+  sfile->op = nullptr;
+}
+
 static wmOperatorStatus file_cancel_exec(bContext *C, wmOperator * /*unused*/)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
   SpaceFile *sfile = CTX_wm_space_file(C);
   wmOperator *op = sfile->op;
 
-  sfile->op = nullptr;
+  file_detach_selector(sfile);
 
   WM_event_fileselect_event(wm, op, EVT_FILESELECT_CANCEL);
 
@@ -2162,9 +2170,14 @@ static bool file_execute(bContext *C, SpaceFile *sfile)
     wmOperator *op = sfile->op;
     char filepath[FILE_MAX];
 
-    sfile->op = nullptr;
+    file_detach_selector(sfile);
 
     file_sfile_to_operator_ex(C, bmain, op, sfile, filepath);
+    if (sfile->runtime->axismeld_session_folder) {
+      /* The temporary shortcut must not reorder recent directories or write bookmarks. */
+      WM_event_fileselect_event(CTX_wm_manager(C), op, EVT_FILESELECT_EXEC);
+      return true;
+    }
 
     if (BLI_exists(params->dir)) {
       fsmenu_insert_entry(fsmenu,

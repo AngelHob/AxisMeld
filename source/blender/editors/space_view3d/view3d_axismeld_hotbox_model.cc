@@ -735,6 +735,7 @@ struct Parser {
           {"file.create_reference", "maya.common.file.create_reference", Option::Active},
           {"file.reference_editor", "maya.common.file.reference_editor", Option::None},
           {"file.project_window", "maya.common.file.project_window", Option::None},
+          {"file.set_project", "maya.common.file.set_project", Option::None},
           {"file.recent", "maya.common.file.recent_files", Option::None},
           {"file.recent_increments", "maya.common.file.recent_increments", Option::None},
           {"file.recent_projects", "maya.common.file.recent_projects", Option::None},

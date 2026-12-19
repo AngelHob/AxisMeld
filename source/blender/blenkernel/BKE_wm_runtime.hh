@@ -161,6 +161,15 @@ struct WindowRuntime {
   /** Temporary request from the AxisMeld backtick binding. Clear even during modal transforms. */
   bool axismeld_tweak_held = false;
 
+  /** Identity tokens only, never dereference. Cleared before modal handlers on key-up. */
+  struct HullLengthHold {
+    const void *region = nullptr;
+    const void *view = nullptr;
+    const void *edit = nullptr;
+    uint32_t object_uid = 0;
+    uint32_t curve_uid = 0;
+  } axismeld_hull_hold;
+
   /** Only until this window's queued file-load workspace switch has been applied. */
   Vector<std::pair<eReportType, std::string>, 0> pending_file_reports;
 

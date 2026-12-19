@@ -6,15 +6,13 @@ WINDOW = 'file.project_window'
 SET_PROJECT = 'file.set_project'
 HINT = 'Open Blender Project Settings for the current file'
 SET_REASON = (
-    'The file location determines the project. To switch projects, '
-    'use Project Tools > Blender Project > Open File...'
+    'Add a folder shortcut to File Browser bookmarks for this session only. '
+    'Does not switch Blender projects or change default paths.'
 )
 
 
 def available(context, command):
-    if command == SET_PROJECT:
-        return False, SET_REASON
-    if command != WINDOW:
+    if command not in {WINDOW, SET_PROJECT}:
         return False, 'Unknown project command'
     from . import menubar_runtime
 
@@ -25,6 +23,10 @@ def available(context, command):
         if context.window_manager.is_interface_locked:
             return False, 'Interface is locked'
         import bpy
+        if command == SET_PROJECT:
+            if bpy.app.background or bpy.context.window != source.window or source.screen.is_temporary:
+                return False, 'Source window is unavailable'
+            return True, ''
         if bpy.context.window == source.window and bpy.ops.screen.project_settings_show.poll():
             return True, ''
     except (AttributeError, ReferenceError, RuntimeError):
@@ -36,4 +38,6 @@ def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
     import bpy
+    if command == SET_PROJECT:
+        return bpy.ops.axismeld.set_project_folder('INVOKE_DEFAULT', False)
     return bpy.ops.screen.project_settings_show('EXEC_DEFAULT', False)

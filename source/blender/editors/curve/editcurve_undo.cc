@@ -22,6 +22,7 @@
 #include "BKE_context.hh"
 #include "BKE_curve.hh"
 #include "BKE_fcurve.hh"
+#include "BKE_idprop.hh"
 #include "BKE_layer.hh"
 #include "BKE_main.hh"
 #include "BKE_object.hh"
@@ -48,7 +49,46 @@ static CLG_LogRef LOG = {"undo.curve"};
 
 namespace {
 
+/* An edit-curve undo step normally leaves ID properties alone. Only own the opt-in
+ * Boolean so undoing the menu switch never replaces another add-on's properties. */
+enum class HullLockState : uint8_t { Absent, Disabled, Enabled, Unmanaged };
+
+static HullLockState hull_lock_state(const Curve &cu)
+{
+  const IDProperty *prop = IDP_GetPropertyFromGroup_null(cu.id.properties, AXISMELD_LOCK_HULL_LENGTH);
+  if (!prop) {
+    return HullLockState::Absent;
+  }
+  if (prop->type != IDP_BOOLEAN) {
+    return HullLockState::Unmanaged;
+  }
+  return IDP_bool_get(prop) ? HullLockState::Enabled : HullLockState::Disabled;
+}
+
+static void restore_hull_lock(Curve &cu, const HullLockState state)
+{
+  const HullLockState current = hull_lock_state(cu);
+  if (current == state || current == HullLockState::Unmanaged || state == HullLockState::Unmanaged)
+  {
+    return;
+  }
+  IDProperty *prop = IDP_GetPropertyFromGroup_null(cu.id.properties, AXISMELD_LOCK_HULL_LENGTH);
+  if (state == HullLockState::Absent) {
+    IDP_FreeFromGroup(cu.id.properties, prop);
+    return;
+  }
+  const bool enabled = state == HullLockState::Enabled;
+  if (prop) {
+    IDP_bool_set(prop, enabled);
+  }
+  else {
+    auto value = bke::idprop::create_bool(AXISMELD_LOCK_HULL_LENGTH, enabled);
+    IDP_AddToGroup(IDP_EnsureProperties(&cu.id), value.release());
+  }
+}
+
 struct UndoCurve {
+  HullLockState hull_lock;
   ListBaseT<Nurb> nubase;
   int actvert;
   CVKeyIndexMap *undoIndex;
@@ -109,6 +149,7 @@ static void undocurve_to_editcurve(Main *bmain, UndoCurve *ucu, Curve *cu, short
   cu->actvert = ucu->actvert;
   cu->actnu = ucu->actnu;
   cu->flag = ucu->flag;
+  restore_hull_lock(*cu, ucu->hull_lock);
   *r_shapenr = ucu->obedit.shapenr;
   ED_curve_updateAnimPaths(bmain, cu);
 }
@@ -151,6 +192,7 @@ static void undocurve_from_editcurve(UndoCurve *ucu, Curve *cu, const short shap
   ucu->actvert = cu->actvert;
   ucu->actnu = cu->actnu;
   ucu->flag = cu->flag;
+  ucu->hull_lock = hull_lock_state(*cu);
 
   ucu->obedit.shapenr = shapenr;
 }

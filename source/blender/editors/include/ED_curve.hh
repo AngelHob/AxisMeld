@@ -38,6 +38,9 @@ void ED_operatortypes_curve();
 void ED_operatormacros_curve();
 void ED_keymap_curve(wmKeyConfig *keyconf);
 
+/** Opt-in ID property on a legacy curve. Shared by transform and edit-mode undo. */
+inline constexpr char AXISMELD_LOCK_HULL_LENGTH[] = "_axismeld_lock_hull_length";
+
 /* `editcurve.cc` */
 
 ListBaseT<Nurb> *object_editcurve_get(Object *ob);

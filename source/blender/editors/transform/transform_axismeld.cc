@@ -10,6 +10,7 @@
 #include "MEM_guardedalloc.h"
 #include "BKE_bvhutils.hh"
 #include "BKE_context.hh"
+#include "BKE_curve.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
@@ -28,6 +29,7 @@
 #include "BLI_vector.hh"
 #include "BLT_lang.hh"
 #include "BLT_translation.hh"
+#include "DNA_curve_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DNA_userdef_types.h"
@@ -43,6 +45,7 @@
 #include "RNA_access.hh"
 #include "UI_axismeld_dock.hh"
 #include "WM_api.hh"
+#include "WM_keymap.hh"
 #include "WM_types.hh"
 #include "transform.hh"
 #include "transform_gizmo.hh"
@@ -701,8 +704,121 @@ static void AXISMELD_OT_tweak_move(wmOperatorType *ot)
   ot->flag = OPTYPE_INTERNAL;
 }
 
+static const Curve *hull_hold_curve(bContext *C)
+{
+  const wmWindow *win = CTX_wm_window(C);
+  const Object *ob = CTX_data_edit_object(C);
+  if (!win || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_layout(win) ||
+      !CTX_wm_view3d(C) || !CTX_wm_region_view3d(C) || !ob || ob != CTX_data_active_object(C) ||
+      ob->type != OB_CURVES_LEGACY || !ob->data || !(ob->mode & OB_MODE_EDIT))
+  {
+    return nullptr;
+  }
+  const Curve *cu = id_cast<const Curve *>(ob->data);
+  const ListBaseT<Nurb> *splines = cu->editnurb ? BKE_curve_editNurbs_get_for_read(cu) : nullptr;
+  const Nurb *nu = splines && splines->is_single() ? splines->first() : nullptr;
+  if (!nu || nu->type != CU_NURBS || !nu->bp || nu->hide || nu->pntsv != 1 || nu->pntsu < 2 ||
+      (nu->flagu & CU_NURB_CYCLIC) || CTX_data_collection_get(C, "objects_in_mode").size() != 1)
+  {
+    return nullptr;
+  }
+  return cu;
+}
+
+bool axismeld_hull_length_held(bContext *C)
+{
+  wmWindow *win = CTX_wm_window(C);
+  if (!win || !win->runtime->axismeld_hull_hold.region) {
+    return false;
+  }
+  auto &hold = win->runtime->axismeld_hull_hold;
+  const Curve *cu = hull_hold_curve(C);
+  if (!cu || hold.region != CTX_wm_region(C) || hold.view != CTX_wm_view3d(C) ||
+      hold.edit != cu->editnurb || hold.object_uid != CTX_data_edit_object(C)->id.session_uid ||
+      hold.curve_uid != cu->id.session_uid)
+  {
+    hold = {};
+    return false;
+  }
+  return true;
+}
+
+/* The Curve map runs before some viewport maps. Yield to live user and add-on bindings,
+ * including release and click actions that need an unconsumed press. */
+static bool hull_hold_conflict(bContext *C)
+{
+  wmWindowManager *wm = CTX_wm_manager(C);
+  if (!wm->runtime->userconf) {
+    return true;
+  }
+  auto conflicts = [&](const char *name) {
+    wmKeyMap *km = WM_keymap_find_all_spaceid_or_empty(wm, name, SPACE_VIEW3D, RGN_TYPE_WINDOW);
+    if (km && WM_keymap_poll(C, km)) {
+      for (const wmKeyMapItem &key : km->items) {
+        if (key.flag & KMI_INACTIVE) {
+          continue;
+        }
+        if (key.keymodifier == EVT_LKEY) {
+          return true;
+        }
+        if (key.type == EVT_LKEY && !key.keymodifier &&
+            key.shift != KM_MOD_HELD && key.ctrl != KM_MOD_HELD && key.alt != KM_MOD_HELD &&
+            key.oskey != KM_MOD_HELD && key.hyper != KM_MOD_HELD &&
+            !STREQ(key.idname, "AXISMELD_OT_hold_hull_length"))
+        {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+  for (const char *name : {"Curve", "Object Non-modal", "3D View", "3D View Generic",
+                           "AxisMeld Hotbox", "Frames", "Screen", "Window"})
+  {
+    if (conflicts(name)) {
+      return true;
+    }
+  }
+  const bToolRef *tool = CTX_wm_area(C)->runtime.tool;
+  return tool && tool->runtime &&
+         ((tool->runtime->keymap[0] && conflicts(tool->runtime->keymap)) ||
+          (tool->runtime->keymap_fallback[0] && conflicts(tool->runtime->keymap_fallback)));
+}
+
+static wmOperatorStatus hull_hold_invoke(bContext *C, wmOperator *, const wmEvent *event)
+{
+  wmWindow *win = CTX_wm_window(C);
+  if (!win || !event || event->type != EVT_LKEY || event->val != KM_PRESS || event->modifier ||
+      event->keymodifier || (event->flag & WM_EVENT_IS_REPEAT) || G.moving ||
+      !CTX_wm_area(C) || !CTX_wm_manager(C)->runtime->drags.is_empty() ||
+      ED_area_find_region_xy_visual(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) != CTX_wm_region(C))
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
+  const Curve *cu = hull_hold_curve(C);
+  if (!cu || hull_hold_conflict(C)) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  win->runtime->axismeld_hull_hold = {CTX_wm_region(C),
+                                      CTX_wm_view3d(C),
+                                      cu->editnurb,
+                                      CTX_data_edit_object(C)->id.session_uid,
+                                      cu->id.session_uid};
+  return OPERATOR_FINISHED;
+}
+
+static void AXISMELD_OT_hold_hull_length(wmOperatorType *ot)
+{
+  ot->name = "Hold Curve Hull Length";
+  ot->idname = "AXISMELD_OT_hold_hull_length";
+  ot->description = "Keep the control polygon length for transforms started while holding L";
+  ot->invoke = hull_hold_invoke;
+  ot->flag = OPTYPE_INTERNAL;
+}
+
 void axismeld_transform_operatortypes()
 {
+  WM_operatortype_append(AXISMELD_OT_hold_hull_length);
   WM_operatortype_append(AXISMELD_OT_tweak_hold);
   WM_operatortype_append(AXISMELD_OT_tweak_move);
   WM_operatortype_append(AXISMELD_OT_axis_select);

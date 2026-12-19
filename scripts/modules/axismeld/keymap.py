@@ -389,6 +389,13 @@ def generate_keymaps(base, bindings):
                     content['items'].insert(0, item)
                 else:
                     content['items'].append(item)
+        if (name == 'Curve' and not args.get('modal') and args.get('space_type', 'EMPTY') == 'EMPTY' and
+                args.get('region_type', 'WINDOW') == 'WINDOW'):
+            # Ctrl+L keeps Select Linked. Defer to custom profile bindings even in later maps.
+            gesture = {'type': 'L', 'value': 'PRESS'}
+            if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(
+                    event and overlaps(event, gesture) for _, event in binding_events(bindings)):
+                content['items'].append(('axismeld.hold_hull_length', gesture, None))
         if mode_map and name == 'Mesh':
             for key in ('RET', 'NUMPAD_ENTER'):
                 gesture = {'type': key, 'value': 'PRESS'}

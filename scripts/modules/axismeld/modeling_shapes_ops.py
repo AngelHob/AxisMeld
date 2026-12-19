@@ -20,7 +20,7 @@ from . import shape_bake, shape_mask_groups, shape_swap, surface_boundary, surfa
 from . import curve_direction_options, curve_edit_options, curve_endpoint_options, curve_shape_options
 from . import target_choice_options
 from . import sweep_curve, curve_warp
-from . import curve_join_options
+from . import curve_join_options, curve_length_lock
 from . import curve_hardness, curve_align, curve_fillet, curve_intersections, curve_smoothing, point_on_curve, project_curve, surface_bevel, surface_loft, surface_planar
 
 
@@ -929,7 +929,7 @@ classes = (*curve_value_options.classes, *nurbs_point_weight.classes, *wrap_infl
            *curve_edit_options.classes, *curve_shape_options.classes,
            *curve_direction_options.classes, *curve_endpoint_options.classes, *target_choice_options.classes,
            *sweep_curve.classes, *curve_warp.classes,
-           *curve_join_options.classes, *surface_sculpt.classes,
+           *curve_join_options.classes, *curve_length_lock.classes, *surface_sculpt.classes,
            *subdiv_copy.classes, *surface_fillet.classes, *surface_blend.classes, *surface_round.classes, *surface_section.classes, *surface_project.classes,
            *surface_curve_edit.classes, *surface_trim.classes, *surface_handles.classes, *surface_solid.classes, *surface_seams.classes, *subdiv_surface.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,

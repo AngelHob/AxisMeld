@@ -16,10 +16,11 @@ BINDINGS = {
     ('maya.common.file.reference_editor', 'ReferenceEditor'): (
         file_references.EDITOR, 'Manage linked Blender libraries in a separate Outliner'),
     ('maya.common.file.project_window', 'ProjectWindow'): (file_projects.WINDOW, file_projects.HINT),
-    ('maya.common.file.set_project', 'SetProject'): ('', file_projects.SET_REASON),
+    ('maya.common.file.set_project', 'SetProject'): (file_projects.SET_PROJECT, file_projects.SET_REASON),
 }
 NATIVE = {file_references.CREATE: 'file.link', _CLEANUP: 'file.cleanup'}
 LABELS = {
+    file_projects.SET_PROJECT: 'Set Project Shortcut (This Session)...',
     'file.recent_projects': 'Recent Projects (This Session)',
     'file.recent_increments': 'Recent Increments (By Filename)',
     _CLEANUP: 'Optimize Scene Size (Unused Data)',
@@ -32,6 +33,7 @@ ICONS = {
     file_references.CREATE: 'LIBRARY_DATA_DIRECT',
     file_references.EDITOR: 'OUTLINER',
     file_projects.WINDOW: 'PROJECT',
+    file_projects.SET_PROJECT: 'FILE_FOLDER',
 }
 
 RECENT = {
@@ -111,7 +113,7 @@ def available(context, command):
     if command == file_references.CREATE + '.options':
         from . import file_reference_options
         return file_reference_options.available(context)
-    if command == file_projects.WINDOW:
+    if command in {file_projects.WINDOW, file_projects.SET_PROJECT}:
         return file_projects.available(context, command)
     if command in {_ARCHIVE, _ARCHIVE + '.options'}:
         from . import scene_archive
@@ -159,7 +161,7 @@ def run(context, command):
     if command == file_references.CREATE + '.options':
         from . import file_reference_options
         return file_reference_options.run(context)
-    if command == file_projects.WINDOW:
+    if command in {file_projects.WINDOW, file_projects.SET_PROJECT}:
         return file_projects.run(context, command)
     if command in {_ARCHIVE, _ARCHIVE + '.options'}:
         from . import scene_archive

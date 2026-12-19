@@ -196,6 +196,13 @@ def _walk(nodes):
 
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
+    if identity in {'LockCurveLength', 'UnlockCurveLength'}:
+        suffix = 'lock_length' if identity == 'LockCurveLength' else 'unlock_length'
+        if (root_id != 'modeling.curves' or reference.get('kind') != 'item' or
+                reference.get('id') != 'maya.modeling.curves.' + suffix):
+            return '', 'Maya command adapter not implemented'
+        command = 'curve.' + suffix
+        return command, SPECS[command].difference
     if (root_id == 'common.create' and reference.get('id') == 'maya.common.create.sweep_mesh' and
             reference.get('kind') == 'item' and reference.get('maya_command') == '' and
             tuple(reference.get('path', ())) == ('Create', 'Sweep Mesh')):
@@ -314,6 +321,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'curve.lock_length', 'curve.unlock_length',
     'display.camera_light_controls',
     'selection.visible_bones', 'selection.ik_targets', 'display.bone_names',
     'object.volume_sphere', 'object.volume_cube', 'object.volume_cone',
