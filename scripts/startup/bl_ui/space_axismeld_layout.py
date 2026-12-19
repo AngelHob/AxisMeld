@@ -543,6 +543,34 @@ def _op(key):
     return getattr(getattr(bpy.ops, namespace), name)
 
 
+# Only built-in pages with equivalent Create menu rows. The native surface
+# patch is not a plane, and a mesh circle is not a filled disc.
+_SHELF_PLACEMENT = {
+    **{key: ('Poly Modeling', 'mesh.create_' + key)
+       for key in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane')},
+    'nurbs_circle': ('Curves', 'curve.create_nurbs_circle'),
+    'surface_sphere': ('Surfaces', 'surface.create_sphere'),
+    'surface_cylinder': ('Surfaces', 'surface.create_cylinder'),
+}
+
+
+def _placement_command(context, key, index):
+    if index < 0 or key not in _SHELF_PLACEMENT or context.mode != 'OBJECT' or not is_maya(context):
+        return ''
+    from . import space_axismeld_shelf as shelf
+    from axismeld import nurbs_primitives, primitive_workflow
+
+    page, command = _SHELF_PLACEMENT[key]
+    if shelf.active(context) != page:
+        return ''
+    node = bar._NODES.get(shelf._OPTION_ROWS.get(key))
+    if not node or node.get('kind') != 'command' or node.get('command') != command:
+        return ''
+    if command.startswith('mesh.'):
+        return command if primitive_workflow.uses_placement(command, context) else ''
+    return command if nurbs_primitives.placement(context, command) else ''
+
+
 _toolbox_primary = frozenset(TOOLBOX.split('|', 1)[0].split())
 _toolbox_fixed = frozenset('builtin.' + key for key in TOOLBOX.split() if key in _TOOLS)
 _recent_tools = {}
@@ -600,6 +628,7 @@ class AXISMELD_OT_shelf_action(Operator):
     axismeld_handoff_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_toolbox_button: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_tool: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_placement_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     recent: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_tool_target: BoolProperty(
@@ -635,6 +664,29 @@ class AXISMELD_OT_shelf_action(Operator):
         if not source or not is_maya(context):
             return {'CANCELLED'}
         key = self.key
+        if self.axismeld_placement_source:
+            from . import space_axismeld_shelf as shelf
+            from axismeld import shelf_config
+            token = self.axismeld_placement_source
+            source = menubar_runtime._from_token(context, token, True)
+            tab = shelf.active(context)
+            items = shelf.pages().get(tab, ())
+            index = self.axismeld_shelf_index
+            if (not source or self.axismeld_shelf_revision != shelf._drag_token(tab) or
+                    not 0 <= index < len(items) or self.axismeld_shelf_key != key or
+                    shelf_config.action(items[index]) != key):
+                return {'CANCELLED'}
+            with _view(source):
+                command = _placement_command(bpy.context, key, index)
+            if not command:
+                return {'CANCELLED'}
+            try:
+                result = menubar_runtime.run(context, 'command', command, token)
+            except (ValueError, RuntimeError) as error:
+                self.report({'WARNING'}, str(error))
+                return {'CANCELLED'}
+            # The nested placement operator owns its modal handler and undo.
+            return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         if self.axismeld_show_settings and self.axismeld_shelf_tool:
             from . import space_axismeld_shelf as shelf
             from axismeld import shelf_config
@@ -698,6 +750,7 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     # A nested row collapses an isolated icon to 20 px even in a wide toolbox.
     cell = layout.column(align=True) if context.region.type == 'TOOLS' else layout.row(align=True)
     depressed = False
+    placement_token = ''
     if key in _TOOLS:
         item = _tool_item(source, key, index)
         cell.enabled = item is not None
@@ -722,7 +775,14 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         cell.enabled = source is not None
         if source and key != 'toggle':
             with _view(source):
-                cell.enabled = _op(key).poll()
+                placement = _placement_command(bpy.context, key, index)
+                if placement:
+                    placement_token = menubar_runtime.source_token(bpy.context)
+                else:
+                    cell.enabled = _op(key).poll()
+            if placement:
+                cell.enabled = bool(placement_token and menubar_runtime.available(
+                    context, 'command', placement, placement_token)[0])
         icon = {'icon': _PRIMITIVES[key][2]}
     primary = context.region.type == 'TOOLS' and key in _toolbox_primary
     if primary and index < 0:
@@ -743,6 +803,10 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     op = cell.operator('axismeld.shelf_action', text=caption, translate=False, depress=depressed, **icon)
     op.key, op.axismeld_shelf_key, op.axismeld_shelf_index = key, key, index
     op.axismeld_toolbox_button = primary
+    if placement_token:
+        from . import space_axismeld_shelf as shelf
+        op.axismeld_placement_source = placement_token
+        op.axismeld_shelf_revision = shelf._drag_token(shelf.active(context))
     if index >= 0 and key in _TOOLS:
         from . import space_axismeld_shelf as shelf
         op.axismeld_shelf_tool = True
