@@ -1197,14 +1197,22 @@ def _channel_lead_menu(layout, context, attribute_page=''):
         return
     layout.separator()
     layout.label(text=_t(context, 'Active Object · Keep Selection', '活动物体 · 保留多选'), translate=False)
-    layout.label(text=choices[0].name_full, icon='CHECKMARK', translate=False)
+    from .space_axismeld_channel_controls import display_name, settings
+    labels = {}
+    if not attribute_page and not settings(context).show_namespace:
+        from collections import Counter
+        short = [display_name(context, obj.name_full) for obj in choices]
+        counts = Counter(short)
+        labels = {obj: label for obj, label in zip(choices, short) if counts[label] == 1}
+    layout.label(text=labels.get(choices[0], choices[0].name_full), icon='CHECKMARK', translate=False)
     if len(choices) > 10:
         text = _t(context, 'Search All Eligible Objects', '搜索全部可切换物体')
         op = layout.operator('axismeld.channel_lead', text=f'{text} ({len(choices) - 1})',
                              icon='VIEWZOOM', translate=False)
         op.source, op.attribute_page = stamp, attribute_page
     for obj in choices[1:10]:
-        op = layout.operator('axismeld.channel_lead', text=obj.name_full, icon='OBJECT_DATA', translate=False)
+        op = layout.operator('axismeld.channel_lead', text=labels.get(obj, obj.name_full),
+                             icon='OBJECT_DATA', translate=False)
         op.source, op.target_uid = stamp, str(obj.session_uid)
         op.attribute_page = attribute_page
 
@@ -1555,6 +1563,10 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             if (numbers := counts(token)) is not None:
                 heading = layout.row(align=True)
                 heading.label(text=f'{numbers[0]}/{numbers[1]}', icon='SHADING_WIRE', translate=False)
+        from .space_axismeld_channel_controls import display_name
+        if display_name(context, target.name) != target.name:
+            heading = heading.row(align=True)
+            heading.context_string_set('axismeld_channel_short_name', target.name)
         heading.prop(target, 'name', text='', icon='BONE_DATA' if target != context.active_object else 'OBJECT_DATA')
         if context.mode == 'EDIT_MESH':
             op = layout.operator('axismeld.dock_page', text='Component Transform', icon='EDITMODE_HLT')

@@ -87,7 +87,8 @@ class VIEW3D_PT_axismeld_channel_attributes(Panel):
             return
         layout = self.layout
         bone = context.mode == 'POSE'
-        layout.label(text=target.name, icon='BONE_DATA' if bone else 'OBJECT_DATA', translate=False)
+        layout.label(text=controls.display_name(context, target.name),
+                     icon='BONE_DATA' if bone else 'OBJECT_DATA', translate=False)
         member, kind = (('active_pose_bone', bpy.types.PoseBone) if bone else
                         ('active_object', bpy.types.Object))
         draw_properties(layout, context, member, kind, use_edit=target.id_data.is_editable)

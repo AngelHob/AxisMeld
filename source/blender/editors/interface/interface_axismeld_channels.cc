@@ -25,9 +25,13 @@
 
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
+#include "DNA_userdef_types.h"
 
 #include "BKE_context.hh"
 #include "BKE_screen.hh"
+#include "BKE_wm_runtime.hh"
+
+#include "BLT_translation.hh"
 
 #include "ED_screen.hh"
 
@@ -584,6 +588,38 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
              WM_UI_HANDLER_CONTINUE;
 }
 
+static ARegion *channel_divider_tip(
+    bContext *C, ARegion *region, int * /*pass*/, double * /*delay*/, bool *r_exit_on_event)
+{
+  *r_exit_on_event = true;
+  const wmEvent *event = CTX_wm_window(C)->runtime->eventstate;
+  const auto &stack = region->runtime->channel_stack;
+  if (!(U.flag & USER_TOOLTIPS) || !stack || !stack->active ||
+      stack->hover != ChannelHover::Divider || !event || event->modifier ||
+      CTX_wm_manager(C)->runtime->drags.first_)
+  {
+    return nullptr;
+  }
+  /* The divider may have moved in a resize while the tooltip was pending. */
+  const int x = event->xy[0] - region->winrct.xmin;
+  const int y = event->xy[1] - region->winrct.ymin;
+  const rcti &grip = stack->grip;
+  if (x < grip.xmin || x >= grip.xmax || y < grip.ymin || y >= grip.ymax) {
+    return nullptr;
+  }
+  const float position[2] = {float(event->xy[0]), float(event->xy[1])};
+  return tooltip_create_from_func(
+      C,
+      [](TooltipData &data) {
+        tooltip_text_field_add(data,
+                               TIP_("Drag to resize. Double-click to restore the default split"),
+                               {},
+                               TIP_STYLE_NORMAL,
+                               TIP_LC_MAIN);
+      },
+      position);
+}
+
 int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
 {
   const auto &stack = region->runtime->channel_stack;
@@ -614,6 +650,17 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
       else if (stack->hover != ChannelHover::None && win->cursor == WM_CURSOR_Y_MOVE) {
         ED_region_cursor_set(win, CTX_wm_area(C), region);
       }
+    }
+    const wmTooltipState *tip = CTX_wm_screen(C)->tool_tip;
+    if (hover == ChannelHover::Divider && (U.flag & USER_TOOLTIPS) &&
+        !CTX_wm_manager(C)->runtime->drags.first_)
+    {
+      if (!tip) {
+        WM_tooltip_timer_init(C, win, CTX_wm_area(C), region, channel_divider_tip);
+      }
+    }
+    else if (tip && tip->init == channel_divider_tip && tip->region_from == region) {
+      WM_tooltip_clear(C, win);
     }
     if (hover != stack->hover) {
       stack->hover = hover;

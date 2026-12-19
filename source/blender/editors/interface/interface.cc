@@ -4541,7 +4541,19 @@ static void but_update_ex(Button *but, const bool validate)
       if (!but->editstr) {
         char str[UI_MAX_DRAW_STR];
         button_string_get(but, str, UI_MAX_DRAW_STR);
-        but->drawstr = fmt::format("{}{}", but->str, str);
+        const char *display = str;
+        /* Channel Box title only. Editing, copy and tooltips still read the full RNA value. */
+        if (but->type == ButtonType::Text && but->context && but->rnaprop &&
+            STREQ(RNA_property_identifier(but->rnaprop), "name"))
+        {
+          if (const char *colon = std::strrchr(str, ':'); colon && colon[1]) {
+            const auto full_name = button_context_string_get(but, "axismeld_channel_short_name");
+            if (full_name && STREQ(full_name->c_str(), str)) {
+              display = colon + 1;
+            }
+          }
+        }
+        but->drawstr = fmt::format("{}{}", but->str, display);
       }
       break;
 

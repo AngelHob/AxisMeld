@@ -67,8 +67,8 @@ def _object_target(context, obj, kind, path, shared=False):
     if (any(obj.delta_location) or any(obj.delta_rotation_euler) or
             tuple(obj.delta_rotation_quaternion) != (1, 0, 0, 0) or tuple(obj.delta_scale) != (1, 1, 1)):
         raise ValueError(_t(context, 'Delta transforms are not supported', '暂不支持增量变换'))
-    if kind == 'ROTATE' and obj.rotation_mode != 'XYZ':
-        raise ValueError(_t(context, 'Rotation requires XYZ Euler mode', '旋转需要 XYZ 欧拉模式'))
+    if kind == 'ROTATE' and obj.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
+        raise ValueError(_t(context, 'Rotation requires an Euler rotation mode', '旋转需要使用欧拉旋转模式'))
     locks = tuple(getattr(obj, channel_actions.lock_field(path, 0)[0]))
     if obj.is_property_readonly(path) or all(locks):
         raise ValueError(_t(context, 'Transform channels are locked or read-only', '变换通道已锁定或只读'))
@@ -111,7 +111,8 @@ def _targets(context, mode):
     # The draft must expire on changes to secondary selections or intermediate parents.
     cursor = tuple(context.scene.cursor.location) if shared and pivot == 'CURSOR' else None
     prevent = kind == 'SCALE' and getattr(context.space_data, 'axismeld_prevent_negative_scale', False)
-    identity = (pivot, cursor, prevent, tuple(obj.session_uid for obj in selected),
+    orders = tuple(obj.rotation_mode for obj in selected) if kind == 'ROTATE' else None
+    identity = (pivot, cursor, prevent, orders, tuple(obj.session_uid for obj in selected),
                 tuple((child.session_uid, child.parent.session_uid) for child in ancestors))
     return kind, path, targets, identity
 
@@ -187,7 +188,7 @@ def _orient(context, obj, mode, kind, fields, before):
         if not any(delta):
             return before
         current = obj.rotation_euler.copy()
-        return (Euler(delta, 'XYZ').to_matrix() @ current.to_matrix()).to_euler('XYZ', current)
+        return (Euler(delta, 'XYZ').to_matrix() @ current.to_matrix()).to_euler(current.order, current)
     for index, value in fields.items():
         if kind == 'ROTATE':
             value = math.radians(value)
@@ -256,7 +257,7 @@ def _shared_change(context, obj, kind, pivot, delta, factors):
         if (any(abs(gram[i][j] - (i == j)) > 1.0e-5 for i in range(3) for j in range(3)) or
                 abs(rotation.determinant() - 1.0) > 1.0e-5):
             raise ValueError(issue)
-        result = rotation.to_euler('XYZ', current)
+        result = rotation.to_euler(current.order, current)
     else:
         result = _shared_scale(obj, basis, factors, issue)
     offset = obj.matrix_world.translation - pivot

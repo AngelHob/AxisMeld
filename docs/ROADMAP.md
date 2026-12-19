@@ -2,6 +2,11 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R265–R269 · 通道盒名称显示、参考面放置和数值输入（开发中）
+
+- [通道名称](development/2026-12-20-channelnames.md)、[分隔条](development/2026-12-20-resetdivider.md)与[欧拉顺序](development/2026-12-20-numeric-euler.md)保留原生属性。
+- [参考表面](development/2026-12-20-liveplace.md)、[重复圆环](development/2026-12-20-repeat-ring.md)复用原生投射和创建器。
+
 ## 2026-12-20 · R261–R264 · 浮窗页签回停、通道盒插入选项和各自原点（开发中）
 
 - [页签回停](development/2026-12-20-retab.md)和[关键帧数值](development/2026-12-20-pasteconnect.md)复用原入口。

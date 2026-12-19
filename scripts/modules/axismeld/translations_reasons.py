@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Turn off Enter Edit Mode on Add to repeat a torus at the pointer': '请关闭“新建物体时进入编辑模式”后再在指针处重复圆环',
     'Use a Maya 3D View in Object Mode with playback stopped': '请在 Maya 界面三维视区中切到物体模式并停止播放',
     'Open one Graph Editor or Dope Sheet in this window': '请在当前窗口打开一个曲线编辑器或摄影表',
     'Use one selected object with an unshared editable action, no NLA tracks and Global Undo': '请只选择一个使用独立可编辑动作的物体，不含 NLA 轨道，并启用全局撤销',

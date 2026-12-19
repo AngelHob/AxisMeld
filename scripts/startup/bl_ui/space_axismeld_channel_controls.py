@@ -22,6 +22,7 @@ class Settings(NamedTuple):
     names: str = 'AUTO'
     custom: bool = True
     precision: int = 4
+    show_namespace: bool = True
 
 
 _DEFAULT = Settings()
@@ -88,6 +89,13 @@ _NAMES = (
 )
 
 
+def display_name(context, name):
+    if ':' not in name or settings(context).show_namespace:
+        return name
+    from axismeld.namespace_plan import scope
+    return name.rpartition(':')[2] if scope(name) else name
+
+
 def row_label(mode, name, axis, compact):
     """Return a display label and whether to translate it. RNA paths stay unchanged."""
     if mode == 'SHORT':
@@ -104,14 +112,19 @@ class AXISMELD_OT_channel_names(Operator):
     bl_label = 'Channel Names'
     bl_options = {'INTERNAL'}
 
-    mode: EnumProperty(items=tuple((key, en, '') for key, en, _ in _NAMES), options={'HIDDEN', 'SKIP_SAVE'})
+    mode: EnumProperty(items=tuple((key, en, '') for key, en, _ in _NAMES) +
+                       (('NAMESPACE', 'Show Namespace', ''),), options={'HIDDEN', 'SKIP_SAVE'})
     source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
         if (not context.area or context.area.type != 'VIEW_3D' or not is_maya_panel(context) or
                 not self.source or (self.source != _token(context) and self.source != empty_display_source(context))):
             return {'CANCELLED'}
-        save(context, settings(context)._replace(names=self.mode))
+        prefs = settings(context)
+        if self.mode == 'NAMESPACE':
+            save(context, prefs._replace(show_namespace=not prefs.show_namespace))
+        else:
+            save(context, prefs._replace(names=self.mode))
         return {'FINISHED'}
 
 
@@ -131,6 +144,10 @@ def draw_names(layout, context, source):
         op = layout.operator('axismeld.channel_names', text=_t(context, en, zh), translate=False,
                              icon='RADIOBUT_ON' if mode == key else 'RADIOBUT_OFF')
         op.mode, op.source = key, source
+    layout.separator()
+    op = layout.operator('axismeld.channel_names', text=_t(context, 'Show Namespace', '显示命名空间'),
+                         translate=False, icon='CHECKBOX_HLT' if settings(context).show_namespace else 'CHECKBOX_DEHLT')
+    op.mode, op.source = 'NAMESPACE', source
 
 
 class AXISMELD_OT_channel_controls(Operator):

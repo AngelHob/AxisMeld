@@ -13,6 +13,11 @@ _MISS = 'Point at the live mesh or at the grid in the viewport'
 _PRIMITIVES = {'MESH_OT_primitive_' + shape + '_add': 'primitive_' + shape + '_add'
                for shape in ('cube', 'plane', 'circle', 'cylinder', 'cone', 'grid', 'monkey',
                              'uv_sphere', 'ico_sphere', 'quad_sphere')}
+_TORUS = 'MESH_OT_primitive_torus_add'
+_PRIMITIVES[_TORUS] = 'primitive_torus_add'
+_TORUS_SCALARS = ('mode', 'major_segments', 'minor_segments', 'major_radius', 'minor_radius',
+                  'abso_major_rad', 'abso_minor_rad', 'generate_uvs')
+_TORUS_MODE = 'Turn off Enter Edit Mode on Add to repeat a torus at the pointer'
 _SCALARS = ('size', 'radius', 'radius1', 'radius2', 'depth', 'vertices', 'segments', 'ring_count',
             'x_subdivisions', 'y_subdivisions', 'subdivisions', 'method', 'fill_type', 'end_fill_type',
             'calc_uvs', 'axismeld_placement')
@@ -37,16 +42,32 @@ def _command(context):
         return None, _UNAVAILABLE
 
     last = context.active_operator
-    method = _PRIMITIVES.get(last.bl_idname) if last else None
-    if not method:
+    props = last.properties if last else None
+    identifier = props.bl_rna.identifier if props else ''
+    method = _PRIMITIVES.get(identifier)
+    if not method or not props.is_property_set('location'):
         return None, _NO_SOURCE
     operator = getattr(bpy.ops.mesh, method)
-    props = last.properties
-    if (not operator.poll() or not props or not props.is_property_set('location') or
-            props.bl_rna.identifier != last.bl_idname or operator.get_rna_type().identifier != last.bl_idname):
+    if not operator.poll() or operator.get_rna_type().identifier != identifier:
         return None, _NO_SOURCE
-    args = {'align': 'WORLD', 'enter_editmode': False}
-    for prop in _SCALARS:
+    args = {'align': 'WORLD'}
+    if identifier == _TORUS:
+        # Blender's bundled Python primitive uses AddObjectHelper, with no enter_editmode option.
+        from bl_operators.add_mesh_torus import AddTorus
+        if type(last) is not AddTorus:
+            return None, _NO_SOURCE
+        if context.preferences.edit.use_enter_edit_mode:
+            return None, _TORUS_MODE
+        scalars = _TORUS_SCALARS
+        if not all(map(isfinite, props.rotation)):
+            return None, _NO_SOURCE
+        args['rotation'] = tuple(props.rotation)
+    else:
+        if last.bl_idname != identifier:
+            return None, _NO_SOURCE
+        args['enter_editmode'] = False
+        scalars = _SCALARS
+    for prop in scalars:
         if prop in props.bl_rna.properties:
             value = getattr(props, prop)
             if isinstance(value, float) and not isfinite(value):

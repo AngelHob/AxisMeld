@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Drag to resize. Double-click to restore the default split': '拖动调整高度，双击恢复默认比例',
+    'Show Namespace': '显示命名空间',
     'Previous Camera Cut': '上一切镜区段',
     'Next Camera Cut': '下一切镜区段',
     'Original Sidebar': '原侧栏',

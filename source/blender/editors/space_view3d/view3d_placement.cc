@@ -28,6 +28,7 @@
 #include "BKE_paint.hh"
 #include "BKE_screen.hh"
 #include "DNA_collection_types.h"
+#include "DNA_object_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_windowmanager_types.h"
 
@@ -45,6 +46,7 @@
 #include "ED_gizmo_utils.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
+#include "ED_transform_snap_object_context.hh"
 #include "ED_view3d.hh"
 
 #include "UI_axismeld_dock.hh"
@@ -184,6 +186,7 @@ struct InteractivePlaceData {
 
   V3DSnapCursorState *snap_state;
   bool use_snap, is_snap_found, is_snap_invert;
+  bool live_base;
   float snap_co[3];
 
   /** Can index into #InteractivePlaceData.step. */
@@ -1087,6 +1090,22 @@ static void draw_primitive_view(const bContext *C, ARegion * /*region*/, void *a
     draw_primitive_view_impl(C, ipd, color, -1);
   }
 
+  /* Mark the actual Live anchor even before the base has any area. */
+  if (ipd->live_base && ipd->step_index == STEP_BASE) {
+    const auto *rv3d = static_cast<const RegionView3D *>(ipd->region->regiondata);
+    const float radius = 7.0f * U.pixelsize * ED_view3d_pixel_size(rv3d, ipd->co_src);
+    float from[3][3], to[3][3], marker[4];
+    ui::theme::get_color_3fv(TH_VERTEX_SELECT, marker);
+    marker[3] = 1.0f;
+    for (int i = 0; i < 3; i++) {
+      const bool normal = i == ipd->orient_axis;
+      const float *axis = ipd->matrix_orient[i];
+      madd_v3_v3v3fl(from[i], ipd->co_src, axis, normal ? 0.0f : -radius);
+      madd_v3_v3v3fl(to[i], ipd->co_src, axis, normal ? 2.5f * radius : radius);
+    }
+    draw_line_pairs(from, to, 3, marker);
+  }
+
   /* Show a flattened projection if the current step is aligned to the view. */
   if (!placement_radial(ipd) && ipd->step[ipd->step_index].is_degenerate_view_align) {
     const RegionView3D *rv3d = static_cast<const RegionView3D *>(ipd->region->regiondata);
@@ -1229,6 +1248,90 @@ static bool placement_target_event(InteractivePlaceData *ipd, const wmEvent *eve
   return false;
 }
 
+/* Resolve once per first press. Keep native cursor data and later snap targets independent. */
+static bool placement_live_base(bContext *C,
+                                InteractivePlaceData *ipd,
+                                const wmEvent *event,
+                                const int axis)
+{
+  using namespace ed::transform;
+  if (!ipd->maya_handoff || !ipd->wait_for_input || ipd->shape == AX_SHAPE_NONE ||
+      ipd->snap_keys.size || placement_snap_key(event->keymodifier) != AxisMeldSnapKey::None ||
+      CTX_wm_region(C) != ipd->region || CTX_wm_view3d(C) != ipd->v3d ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT)
+  {
+    return false;
+  }
+  const auto *rv3d = static_cast<const RegionView3D *>(ipd->region->regiondata);
+  if (!rv3d || rv3d->persp != RV3D_PERSP || !rv3d->is_persp) {
+    return false;
+  }
+  const Object *live = ED_view3d_axismeld_live_reference(C, false);
+  if (!live || live != ED_view3d_axismeld_live_object(C)) {
+    return false;
+  }
+
+  SnapObjectParams params{};
+  params.snap_target_select = SCE_SNAP_TARGET_ALL;
+  params.axismeld_live_target = live->id.session_uid;
+  float mouse[2], point[3], normal[3], matrix[4][4];
+  WM_event_drag_start_mval_fl(event, ipd->region, mouse);
+  Depsgraph *graph = CTX_data_ensure_evaluated_depsgraph(C);
+  SnapObjectContext *snap = snap_object_context_create();
+  const eSnapMode hit = snap_object_project_view3d_ex(snap,
+                                                       graph,
+                                                       ipd->region,
+                                                       ipd->v3d,
+                                                       SCE_SNAP_TO_FACE,
+                                                       &params,
+                                                       nullptr,
+                                                       mouse,
+                                                       nullptr,
+                                                       nullptr,
+                                                       point,
+                                                       normal,
+                                                       nullptr,
+                                                       nullptr,
+                                                       matrix,
+                                                       nullptr);
+  snap_object_context_destroy(snap);
+  if (hit != SCE_SNAP_TO_FACE || !is_finite_v3(point) || !is_finite_v3(normal) ||
+      !(normalize_v3(normal) > 0.0f))
+  {
+    return false;
+  }
+
+  float eye[3];
+  sub_v3_v3v3(eye, rv3d->viewinv[3], point);
+  normalize_v3(eye);
+  const float facing = dot_v3v3(normal, eye);
+  if (!(fabsf(facing) >= eps_view_align) ||
+      !(fabsf(dot_v3v3(normal, rv3d->viewinv[2])) >= eps_view_align))
+  {
+    return false;
+  }
+  if (facing < 0.0f) {
+    negate_v3(normal);
+  }
+
+  /* Prefer the Live object's corresponding in-plane axis, even with non-uniform scale. */
+  float basis[3][3];
+  const int x = (axis + 1) % 3, y = (axis + 2) % 3;
+  copy_v3_v3(basis[axis], normal);
+  for (int i = 0; i < 3; i++) {
+    float tangent[3];
+    normalize_v3_v3(tangent, matrix[(x + i) % 3]);
+    cross_v3_v3v3(basis[y], normal, tangent);
+    if (normalize_v3(basis[y]) > eps_view_align && is_finite_v3(basis[y])) {
+      cross_v3_v3v3(basis[x], basis[y], normal);
+      copy_m3_m3(ipd->matrix_orient, basis);
+      copy_v3_v3(ipd->co_src, point);
+      return true;
+    }
+  }
+  return false;
+}
+
 static void view3d_interactive_add_begin(bContext *C, wmOperator *op, const wmEvent *event)
 {
   V3DSnapCursorState *snap_state = ED_view3d_cursor_snap_state_active_get();
@@ -1281,6 +1384,7 @@ static void view3d_interactive_add_begin(bContext *C, wmOperator *op, const wmEv
       view3d_interactive_add_calc_snap(
           C, event, ipd->co_src, ipd->matrix_orient, &ipd->use_snap, &ipd->is_snap_invert) != 0;
 
+  ipd->live_base = placement_live_base(C, ipd, event, plane_axis);
   snap_state->draw_plane = false;
   ED_view3d_cursor_snap_state_prevpoint_set(snap_state, ipd->co_src);
 
