@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R248–R249 · 创建多边形角点与长菜单防误触（开发中）
+
+- [点选轮廓角点](development/2026-12-20-polygonhandle.md)和[子菜单重排保护](development/2026-12-20-hotboxenabled.md)待实窗验收。
+
 ## 2026-12-20 · R245–R247 · 通道盒的整段关键帧（开发中）
 
 - [通道关键帧](development/2026-12-20-channel-key-editor.md)复用[控制点记录](development/2026-12-20-keyrecords.md)和[插入规则](development/2026-12-20-keyinsert.md)，核对各入口及多目标事务的待验场景。

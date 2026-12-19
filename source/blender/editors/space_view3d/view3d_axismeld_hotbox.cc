@@ -2527,7 +2527,28 @@ static bool open_menu(bContext *C, HotboxData &data, const MenuRect &rect)
   }
   std::vector<std::string> next(data.open_path.begin(), data.open_path.begin() + index);
   next.push_back(rect.id);
-  return try_menu_path(C, data, std::move(next), data.companion_path, data.marking);
+  const bool main_list = data.tool_root.empty() && !prefix && !data.marking &&
+                         ISKEYBOARD(data.trigger) && rect.native_menu &&
+                         !rect.native_menu_standalone && !rect.direction_label &&
+                         !rect.owner.empty();
+  const bool opened = try_menu_path(C, data, std::move(next), data.companion_path, data.marking);
+  if (opened && main_list) {
+    /* A long cascade can switch from region to window bounds. Its parent is
+     * protected at the NEW position only. Do not accept a newly exposed row
+     * at the previous position until the gesture actually continues. */
+    const float x = data.pointer_position[0], y = data.pointer_position[1];
+    const MenuRect *hit = hit_menu_rect(data.menu_layout, x, y);
+    if (hit && hit->native_menu && !hit->companion && hit->interactive) {
+      const MenuNode *leaf = hotbox_find_node(data.snapshot.menus, hit->id);
+      if (leaf && leaf->enabled && ELEM(leaf->kind, MenuKind::Command, MenuKind::Setting)) {
+        data.dwell.park(x, y);
+        data.hover_id.clear();
+        data.hover_depth = -1;
+        data.pending_leaf.clear();
+      }
+    }
+  }
+  return opened;
 }
 
 /* Like native popup menus, allow a diagonal stroke to cross sibling rows on its
@@ -3792,10 +3813,10 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
                            return r.depth == 0 && r.id == data.open_path.front() && x >= r.x &&
                                   x < r.x + r.width && y >= r.y && y < r.y + r.height;
                          });
-      /* A parked zone click is still opening its directory. Once the pointer
-       * leaves the existing child guard, normal drag and release rules resume. */
-      const bool parked_zone = blocked && data.in_outer_zone() && active_radial_menu(data);
-      data.mouse_moved_since_press = !click && !parked_zone;
+      /* Small jitter inside a newly posted child's guard is still a click. */
+      const bool parked = blocked && ((data.in_outer_zone() && active_radial_menu(data)) ||
+                                      !data.pressed_directory.id.empty());
+      data.mouse_moved_since_press = !click && !parked;
     }
   }
   if (event->type == data.active_mouse && event->val == KM_RELEASE && data.menu_entered_on_press &&

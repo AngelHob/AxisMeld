@@ -28,13 +28,16 @@
 #include "BKE_mesh.h"
 #include "BKE_paint.hh"
 #include "BKE_report.hh"
+#include "BKE_screen.hh"
 
 #include "DNA_collection_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_theme_types.h"
 #include "DNA_userdef_types.h"
+#include "DNA_windowmanager_types.h"
 #include "DNA_view3d_types.h"
 
 #include "DEG_depsgraph.hh"
@@ -42,17 +45,22 @@
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_screen.hh"
+#include "ED_space_api.hh"
 #include "ED_sculpt.hh"
 #include "ED_transform_snap_object_context.hh"
 #include "ED_view3d.hh"
 
 #include "GEO_join_geometries.hh"
 
+#include "GPU_immediate.hh"
+#include "GPU_immediate_util.hh"
+
 #include "RNA_access.hh"
 #include "RNA_define.hh"
 
 #include "WM_api.hh"
 #include "WM_event_types.hh"
+#include "WM_keymap.hh"
 #include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
@@ -505,11 +513,118 @@ static wmOperatorStatus axismeld_polygon_invoke(bContext *C, wmOperator *op, con
 
 /* The polyline may reallocate its points during navigation. Only keep the index. */
 struct PolygonCornerDrag {
+  ARegion *region = nullptr;
+  ARegionType *region_type = nullptr;
+  void *handle = nullptr;
+  int active = -1;
+  bool left_button = false;
   int index = -1;
   int press_xy[2];
   int2 original;
   bool moved = false;
 };
+
+static void polygon_handle_draw(const bContext * /*C*/, ARegion *region, void *arg)
+{
+  const auto &gesture = *static_cast<const wmGesture *>(arg);
+  const auto &drag = *static_cast<const PolygonCornerDrag *>(gesture.user_data.data);
+  if (drag.region != region || drag.active < 0 || drag.active >= gesture.points ||
+      !BLI_rcti_compare(&gesture.winrct, &region->winrct))
+  {
+    return;
+  }
+  const auto *xy = static_cast<const short (*)[2]>(gesture.customdata);
+  const uint pos = GPU_vertformat_attr_add(
+      immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+  for (int i = 0; i <= gesture.points; i++) {
+    const bool active = i == gesture.points;
+    if (!active && i == drag.active) {
+      continue;
+    }
+    const auto &corner = xy[active ? drag.active : i];
+    const float radius = (active ? 7.0f : 4.0f) * UI_SCALE_FAC;
+    immUniformColor3ub(20, 20, 20);
+    imm_draw_circle_fill_2d(pos, corner[0], corner[1], radius, 16);
+    if (active) {
+      immUniformColor3ub(255, 162, 32);
+    }
+    else {
+      immUniformColor3ub(240, 240, 240);
+    }
+    imm_draw_circle_fill_2d(pos, corner[0], corner[1], radius - UI_SCALE_FAC, 16);
+  }
+  immUnbindProgram();
+}
+
+static PolygonCornerDrag *polygon_drag_ensure(wmGesture &gesture)
+{
+  if (!gesture.user_data.data) {
+    gesture.user_data.data = MEM_new<PolygonCornerDrag>(__func__);
+    gesture.user_data.free_fn = [](void *data) {
+      auto *drag = static_cast<PolygonCornerDrag *>(data);
+      if (drag->handle) {
+        ED_region_draw_cb_exit(drag->region_type, drag->handle);
+      }
+      MEM_delete(drag);
+    };
+  }
+  return static_cast<PolygonCornerDrag *>(gesture.user_data.data);
+}
+
+static void polygon_handle_toggle(bContext *C, wmGesture &gesture, const wmEvent &event)
+{
+  ARegion *region = CTX_wm_region(C);
+  PolygonCornerDrag *drag = polygon_drag_ensure(gesture);
+  if (drag->active >= 0) {
+    ED_region_draw_cb_exit(drag->region_type, drag->handle);
+    drag->handle = nullptr;
+    drag->active = -1;
+    if (BLI_rcti_isect_pt_v(&gesture.winrct, event.xy)) {
+      gesture.mval = int2(event.xy[0] - gesture.winrct.xmin, event.xy[1] - gesture.winrct.ymin);
+    }
+  }
+  else if (region->runtime->type && gesture.points > 0) {
+    drag->region = region;
+    drag->region_type = region->runtime->type;
+    drag->handle = ED_region_draw_cb_activate(
+        drag->region_type, polygon_handle_draw, &gesture, REGION_DRAW_POST_PIXEL);
+    if (drag->handle) {
+      drag->active = gesture.points - 1;
+      const auto *xy = static_cast<const short (*)[2]>(gesture.customdata);
+      gesture.mval = int2(xy[drag->active][0], xy[drag->active][1]);
+    }
+  }
+  ED_region_tag_redraw(region);
+  CTX_wm_screen(C)->do_draw_gesture = true;
+}
+
+/* WM normalizes double clicks to PRESS before the modal callback. Only reinterpret
+ * Blender's stock left double-click confirm, never a custom confirm shortcut. */
+static bool polygon_stock_double_click(bContext *C, wmOperator *op, const wmEvent &event)
+{
+  if (event.type != EVT_MODAL_MAP || event.val != GESTURE_MODAL_CONFIRM ||
+      event.prev_type != LEFTMOUSE || event.modifier || event.keymodifier != EVENT_NONE)
+  {
+    return false;
+  }
+  const wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);
+  if (!map) {
+    return false;
+  }
+  bool stock = false;
+  for (const wmKeyMapItem &item : map->items) {
+    if (item.type == LEFTMOUSE && item.propvalue == GESTURE_MODAL_CONFIRM &&
+        !(item.flag & KMI_INACTIVE))
+    {
+      if (item.val != KM_DBL_CLICK || item.id < 0 || (item.flag & KMI_USER_MODIFIED)) {
+        return false;
+      }
+      stock = true;
+    }
+  }
+  return stock;
+}
 
 static bool axismeld_polygon_adjust(bContext *C,
                                     wmOperator *op,
@@ -521,21 +636,36 @@ static bool axismeld_polygon_adjust(bContext *C,
   const bool middle = event.type == MIDDLEMOUSE;
   const bool inside = BLI_rcti_isect_pt_v(&gesture.winrct, event.xy);
   auto *xy = static_cast<short (*)[2]>(gesture.customdata);
+  const bool editing = drag && drag->active >= 0;
+  const bool toggle = ELEM(event.type, EVT_HOMEKEY, EVT_INSERTKEY) && event.val == KM_PRESS &&
+                      !event.modifier && event.keymodifier == EVENT_NONE && !gesture.move &&
+                      !(event.flag & WM_EVENT_IS_REPEAT);
+  const bool deactivate = editing && event.type == WINDEACTIVATE;
+  const bool select = editing && event.type == EVT_MODAL_MAP && event.val == GESTURE_MODAL_SELECT;
+  const bool left = editing && ((select && event.prev_type == LEFTMOUSE && event.prev_val == KM_PRESS) ||
+                                polygon_stock_double_click(C, op, event));
+  if (editing && (select || left) &&
+      (!left || event.modifier || event.keymodifier != EVENT_NONE || gesture.move || !inside))
+  {
+    return true;
+  }
   if (!drag || drag->index < 0) {
-    if (!middle || event.val != KM_PRESS || event.modifier || event.keymodifier != EVENT_NONE ||
-        gesture.move || !inside || gesture.points < 1)
+    if (toggle || deactivate) {
+      polygon_handle_toggle(C, gesture, event);
+      return true;
+    }
+    if (editing && !gesture.move && ISMOUSE_MOTION(event.type)) {
+      /* Do not preview another corner while picking an existing one. */
+      return true;
+    }
+    if (!left && (!middle || event.val != KM_PRESS || event.modifier ||
+                  event.keymodifier != EVENT_NONE || gesture.move || !inside || gesture.points < 1))
     {
       return false;
     }
-    if (!drag) {
-      drag = MEM_new<PolygonCornerDrag>(__func__);
-      gesture.user_data.data = drag;
-      gesture.user_data.free_fn = [](void *data) {
-        MEM_delete(static_cast<PolygonCornerDrag *>(data));
-      };
-    }
+    drag = polygon_drag_ensure(gesture);
     const int2 mouse(event.xy[0] - gesture.winrct.xmin, event.xy[1] - gesture.winrct.ymin);
-    drag->index = gesture.points - 1;
+    drag->index = left ? -1 : gesture.points - 1;
     float best = 10.0f * UI_SCALE_FAC;
     best *= best;
     for (int i = gesture.points - 1; i >= 0; i--) {
@@ -546,6 +676,14 @@ static bool axismeld_polygon_adjust(bContext *C,
         best = distance;
       }
     }
+    if (drag->index < 0) {
+      return true; /* An empty click in handle mode must not append or close. */
+    }
+    if (editing) {
+      drag->active = drag->index;
+      ED_region_tag_redraw(CTX_wm_region(C));
+    }
+    drag->left_button = left;
     drag->original = int2(xy[drag->index][0], xy[drag->index][1]);
     drag->press_xy[0] = event.xy[0];
     drag->press_xy[1] = event.xy[1];
@@ -553,8 +691,9 @@ static bool axismeld_polygon_adjust(bContext *C,
     return true;
   }
 
-  const bool release = middle && event.val == KM_RELEASE;
-  const bool interrupt = undo_point || ELEM(event.type, EVT_MODAL_MAP, WINDEACTIVATE) ||
+  const bool release = (drag->left_button ? event.type == LEFTMOUSE : middle) &&
+                       event.val == KM_RELEASE;
+  const bool interrupt = toggle || undo_point || ELEM(event.type, EVT_MODAL_MAP, WINDEACTIVATE) ||
                          (middle && event.val == KM_PRESS);
   if (!interrupt && !release && !ISMOUSE_MOTION(event.type)) {
     return false;
@@ -592,18 +731,25 @@ static bool axismeld_polygon_adjust(bContext *C,
   }
   /* Keep the trailing preview on the last committed corner until ordinary motion resumes. */
   gesture.mval = int2(xy[gesture.points - 1][0], xy[gesture.points - 1][1]);
-  if (!interrupt && gesture.points == 1) {
+  if (!editing && !interrupt && gesture.points == 1) {
     /* A single moving corner needs a stationary endpoint for the dashed preview. */
     gesture.mval = drag->original;
   }
-  if (release && inside) {
+  if (!editing && release && inside) {
     gesture.mval = int2(event.xy[0] - gesture.winrct.xmin, event.xy[1] - gesture.winrct.ymin);
   }
   CTX_wm_screen(C)->do_draw_gesture = true;
   if (release || interrupt) {
     drag->index = -1;
   }
-  return !interrupt;
+  if (toggle || deactivate) {
+    polygon_handle_toggle(C, gesture, event);
+    return true;
+  }
+  if (editing) {
+    ED_region_tag_redraw(CTX_wm_region(C));
+  }
+  return !interrupt || (editing && (select || left));
 }
 
 static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, const wmEvent *event)
@@ -635,6 +781,16 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
     }
     else {
       gesture->points--;
+      auto *drag = static_cast<PolygonCornerDrag *>(gesture->user_data.data);
+      if (drag && drag->active >= 0) {
+        const int last = gesture->points - 1;
+        if (drag->active > last) {
+          drag->active = last;
+        }
+        const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
+        gesture->mval = int2(xy[last][0], xy[last][1]);
+        ED_region_tag_redraw(CTX_wm_region(C));
+      }
       CTX_wm_screen(C)->do_draw_gesture = true;
     }
     return OPERATOR_RUNNING_MODAL;
@@ -701,8 +857,9 @@ void MESH_OT_axismeld_create_polygon(wmOperatorType *ot)
 {
   ot->name = "Create Polygon";
   ot->idname = "MESH_OT_axismeld_create_polygon";
-  ot->description = "Click corners, middle-drag a nearby corner or drag elsewhere to adjust the last "
-                    "corner, Backspace/Delete or Ctrl-Z to undo a corner, Enter to create, Esc to cancel";
+  ot->description = "Click corners, Home or Insert to toggle left-drag corner editing, middle-drag "
+                    "a nearby corner or drag elsewhere to adjust the last corner, Backspace/Delete "
+                    "or Ctrl-Z to undo a corner, Enter to create, Esc to cancel";
   ot->poll = axismeld_polygon_poll;
   ot->invoke = axismeld_polygon_invoke;
   ot->modal = axismeld_polygon_modal;
