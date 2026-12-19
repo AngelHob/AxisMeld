@@ -333,7 +333,7 @@ COMMANDS = MappingProxyType({
     GATE_MASK: (GATE_MASK, ('View', 'Camera Settings', 'Gate Mask'),
                 'Requires camera view with camera Passepartout enabled and opacity above 0.000001. Only this viewport changes.'),
     **{key: (key, ('View', 'Camera Settings', label),
-             'Preview the cyan frame against the sensor in this viewport. Choose again to hide. Camera and output stay unchanged.')
+             'Choose the checked guide again to turn off the preview in this viewport, even when hidden. Camera and output stay unchanged.')
        for key, (_, _, label) in FILM_FITS.items()},
     THIRDS: (THIRDS, ('View', 'Camera Settings', 'Rule of Thirds (Shared Camera)'),
              'Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
@@ -1011,9 +1011,14 @@ def available(context, command):
         from .commands import PRESET_NAME
         view = getattr(context, 'space_data', None)
         if (not _viewport_context(context) or context.area.spaces.active != view or
-                not hasattr(view, 'axismeld_film_fit_preview') or not _camera_display(context, NO_GATE) or
-                view.camera.data.type != 'PERSP' or not is_maya(context) or context.screen.show_fullscreen or
+                not hasattr(view, 'axismeld_film_fit_preview') or not is_maya(context) or
+                context.screen.show_fullscreen or
                 getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
+            return False, 'Use a perspective camera view in a Maya layout'
+        # The current choice only clears the viewport flag, even if drawing is suspended.
+        if view.axismeld_film_fit_preview == FILM_FITS[command][0]:
+            return True, ''
+        if not _camera_display(context, NO_GATE) or view.camera.data.type != 'PERSP':
             return False, 'Use a perspective camera view in a Maya layout'
         if not (view.overlay.show_overlays and view.overlay.show_camera_guides):
             return False, 'Enable overlays and the resolution frame with camera guides'

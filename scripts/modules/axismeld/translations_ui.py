@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Choose the checked guide again to turn off the preview in this viewport, even when hidden. Camera and output stay unchanged.': '再次选择已勾选的参考框即可关闭本视图预览，隐藏时也可关闭。摄影机和输出保持不变。',
     'Snap to Grid': '吸附到网格线',
     'Snap to Vertices': '吸附到顶点',
     'Snap to Curves': '吸附到曲线',

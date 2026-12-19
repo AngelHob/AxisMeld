@@ -263,6 +263,9 @@ def draw_camera_display(layout, context):
     _shortcut_context(projection, source)
     projection.operator("view3d.view_persportho", text="Perspective/Orthographic")
     _view_command(layout, context, actions.VIEW_CLIP, token)
+    frame = menubar_runtime.state(context, 'command', actions.RESOLUTION_GATE, token)
+    if frame is not None:
+        _view_command(layout, context, actions.NO_GATE if frame[1] else actions.RESOLUTION_GATE, token)
     for key in (actions.UNDOABLE_MOVEMENT, actions.IGNORE_PAN_ZOOM, actions.FILM_GATE,
                 actions.GATE_MASK, actions.SAFE_AREAS, *actions.COMPOSITION_GUIDES):
         _view_command(layout, context, key, token, checked=True)
