@@ -11,14 +11,14 @@
 新环境按 CONTRIBUTING.md 操作。在个人主题分支工作，合并请求以 axismeld/phase-2a 为目标，不自动合并到默认分支、重置工作区或升级 Blender 上游。
 
 先读 AGENTS.md、CONTRIBUTING.md、docs/ROADMAP.md、docs/CURRENT_ISSUES.md、docs/HANDOFF.md 和相关源码与测试。
-先执行 python -B tools/axismeld/quickcheck.py，失败时单独复测对应步骤。准备编译时按 docs/BUILD_AND_DELIVERY.md 获取根仓库 LFS、固定子模块与工具链。使用完整 Git 历史和全新的源码外构建目录。
+当前主线见 docs/development/2026-12-20-interaction-map.md。先完成功能再逐项验证，开发阶段不启动 quickcheck、自动回放、编译、试运行和打包。保留 docs/development/2026-12-19-interaction-worklist.md 中原编号和待验边界。
 Controls 预览的源码、校验值、已测内容及限制见 docs/compatibility/2026-12-15-controls-acceptance.md。手头的开发提交可能更晚，先查 docs/CHANGELOG.md 与 tools/testing_site/config.json。
 
-当前优先验证 BAR 和 DOCK 的原生入口、个人配置、跨窗与多屏恢复。已具备页签组、浮窗回并、范围滑块和两行视图栏。勿把旧的排期当成缺失功能。
+当前优先补齐主页面、快捷键和热盒，再补建模。通道盒和层编辑器为上下两个常驻区，保留浮窗回并和原生控件。先读实现在何处共用，旧排期不代表当前仍缺。
 简化 UI 时原有能力必须仍可访问。核对旧命令、编辑器、灰项、插件回调和鼠标修饰键，保留原生视图栏回退以及普通键位和其他编辑器行为。
 修改热盒前阅读 docs/development/2026-09-14-hotbox-reference-contract.md。保留按键释放、取消、中心区、父子返回及四视图标杆。工具切换要检查几何结果和撤销，操纵器按住时不强制确认。
-专业分工见 docs/development/2026-12-15-team-modules.md。保持新增建模、骨骼、蒙皮和 UV 算法暂停，3ds Max 搁置。独立显示仍按对象生效。Maya 交换仅使用可信样例、本机授权程序和 FBX。
-先更新对应设计再实现。记录复现条件、当前提交、失败用例、验证结果及未测范围。C++ 修改需重新编译，用新安装件运行针对性的事件测试。保留场景原件。
+专业分工见 docs/development/2026-12-15-team-modules.md。UV 另线维护，保留对象和组件独立显示。Maya、3ds Max 格式与跨软件兼容最后统一处理，保留已有入口和 FBX 备用。建模灰项先查 Blender 现有能力，其次核对 GitHub 可最小集成的实现，最后才自行开发。
+先更新设计再实现。进入逐项验收后按 docs/BUILD_AND_DELIVERY.md 使用匹配当前源码的独立程序和工程副本，记录提交、复现条件、失败、结果及未测范围。首个可用版本再做整包长测。Maya 布局存盘会清理有 UV 的本地可写网格接缝，勿使用场景原件。
 维护 docs/CHANGELOG.md。人工目录以 tools/testing_site/catalog.json 为准，沿用编号、顺序及已有记录。不要用旧导出器覆盖目录或让自动化替人勾选。
 按当前协作者的权限提交到相应分支，推送后核对远端 SHA。发布由维护者处理。不要提交私人配置、客户场景、认证信息或 Autodesk 程序。
 ```

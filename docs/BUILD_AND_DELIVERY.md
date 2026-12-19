@@ -1,6 +1,6 @@
 # Windows 构建、验证与交付
 
-开发期间只验证当前改动。[整包长测清单](compatibility/2026-12-18-deferred-package.md)留到首个可用版本集中执行，以下发布步骤不随日常开发触发。
+本轮先完成[主界面与建模功能](development/2026-12-20-interaction-map.md)，开发阶段仅记录待验路径。功能完成后再按改动范围逐项验证。[整包长测清单](compatibility/2026-12-18-deferred-package.md)留到首个可用版本集中执行，以下发布步骤不随日常开发触发。
 
 ## 当前入口 · 2026-12-16
 

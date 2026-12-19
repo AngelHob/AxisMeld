@@ -1,12 +1,16 @@
 # 新机器接续开发
 
+## 2026-12-20 · 当前交互开发线
+
+从[操作与实现索引](development/2026-12-20-interaction-map.md)进入。当前按主页面、键位与热盒、建模的顺序补齐功能。先改设计和代码，待验边界写到[逐项记录](development/2026-12-19-interaction-worklist.md)。已有的窗口回放、编译、安装与整包流程留待相应阶段，下方按日期保留当时的操作和证据。
+
 ## 2026-12-18 · 从默认 Maya 界面继续工作
 
 **[贡献者指南](../CONTRIBUTING.md)** 提供克隆、独立检查、源码与测试对照、个人分支和提交步骤。无需原开发者的聊天、私人配置或旧安装目录。先读[开发顺序](ROADMAP.md)选一个任务，再核对[限制](CURRENT_ISSUES.md)与[专业分工](development/2026-12-15-team-modules.md)。
 
 | 要做什么 | 从哪里开始 |
 | --- | --- |
-| 修改现有实现 | 从 `origin/axismeld/phase-2a` 新建个人分支，先运行 `python -B tools/axismeld/quickcheck.py`。合并请求的目标选 `axismeld/phase-2a` |
+| 修改现有实现 | 从团队约定的开发提交新建个人分支，确认当前处于开发或验收阶段。合并请求的目标选 `axismeld/phase-2a` |
 | 复现公开预览 | [本轮源码与 SHA-256](compatibility/2026-12-18-selection-acceptance.md)对应 [axismeld-2026.12.18-selection-preview](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-selection-preview)，绑定 `1842dd792f393fab45f0528762fa4c67974da763`。后续文档提交不改变包身份 |
 | 还原旧行为 | [试用步骤](development/2026-12-15-windows-pilot.md)和[键位表](compatibility/current-input-audit.md)。从“偏好设置 → 界面 → 显示”切换兼容界面，核对原生设置与扩展 |
 | 验证改动 | [Windows 依赖](BUILD_AND_DELIVERY.md#dependencies)、[干净构建](development/2026-12-15-reproducible-windows.md)、[验收目录](compatibility/2026-10-12-tests-by-entry.md) |
