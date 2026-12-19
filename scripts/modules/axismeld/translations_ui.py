@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Unlock Selection in Transform Tools': '变换时解除选择锁定',
     'Create at Default Size': '按默认尺寸创建',
     'Use Default': '使用默认值',
     'Vertex Paint Color Attribute and Show Brush Settings': '顶点绘制颜色属性并显示笔刷设置',

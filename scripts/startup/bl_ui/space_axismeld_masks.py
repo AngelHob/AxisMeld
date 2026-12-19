@@ -201,9 +201,11 @@ def draw(layout, context, source, hidden):
     if 'selection_lock' not in hidden and context.mode in {'OBJECT', 'EDIT_MESH'}:
         wm = context.window_manager
         cell = layout.row(align=True)
-        cell.context_string_set('axismeld_help', tip('Lock Selection in Transform Tools'))
+        locked = wm.axismeld_transform_selection_lock
+        hint = 'Unlock Selection in Transform Tools' if locked else 'Lock Selection in Transform Tools'
+        cell.context_string_set('axismeld_help', tip(hint))
         cell.prop(wm, 'axismeld_transform_selection_lock', text='', toggle=True,
-                  icon='RESTRICT_SELECT_ON' if wm.axismeld_transform_selection_lock else 'RESTRICT_SELECT_OFF')
+                  icon='RESTRICT_SELECT_ON' if locked else 'RESTRICT_SELECT_OFF')
 
 
 classes = (AXISMELD_OT_reset_pick_mask, AXISMELD_MT_pick_types, AXISMELD_MT_pick_mask)

@@ -1390,7 +1390,19 @@ def _active_tool_help(context):
     if key not in _TOOLS:
         return ''
     title = _t(context, *_TOOLS[key][:2])
-    if context.region.width < 900 * context.preferences.system.ui_scale:
+    compact = context.region.width < 900 * context.preferences.system.ui_scale
+    # Match wm_axismeld_transform_selection_locked. The fallback drag is blocked
+    # even when no object or component is selected and there is no handle.
+    if (tool.idname in {'builtin.move', 'builtin.rotate', 'builtin.scale'} and
+            context.mode in {'OBJECT', 'EDIT_MESH'} and
+            context.window_manager.axismeld_transform_selection_lock):
+        from axismeld.commands import PRESET_NAME
+        if getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME:
+            if compact:
+                return title + _t(context, ' · LMB selection locked', ' · 左键选择已锁定')
+            return title + _t(context, ' · LMB selection locked · Switch to the Select tool',
+                              ' · 左键选择已锁定，请切换到选择工具')
+    if compact:
         return title
     if key == 'select_box':
         return _t(context, 'Select · Drag to box select', '选择 · 拖动框选')
