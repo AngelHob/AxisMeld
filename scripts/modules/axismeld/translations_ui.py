@@ -2087,6 +2087,7 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Browse parent links and supported modifier, constraint and driver dependencies without editing nodes.': '浏览物体父子关系及支持的修改器、约束和驱动依赖，不编辑节点。',
  'Choose parents, children or both and start from the active object or list for this opening.': '本次打开可选父级、子级或双向，并从活动物体或列表开始。',
  'Choose inputs, outputs or both and start from the active object or list for this opening.': '本次打开可选输入、输出或双向，并从活动物体或列表开始。',
+ 'Browse object namespaces, select members or preview exact object names before applying': '浏览命名空间、选择成员，或在应用前预览物体新名称',
  'Connection Editor (Transform Drivers)': '连接编辑器（变换驱动）',
  'Connect one local transform channel between two selected objects without replacing animation':
  '连接两个选中物体的一个局部变换通道，保留已有动画',

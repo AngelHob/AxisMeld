@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R43 · 物体命名空间编辑器（开发中）
+
+- [命名空间编辑器](development/2026-12-19-object-namespaces.md) 复用原生名称和撤销，分离[改名计划](development/2026-12-19-namespace-plan.md)和[选择及写入](development/2026-12-19-namespace-io.md)。
+
 ## 2026-12-19 · R42 · 固定组件枢轴（开发中）
 
 - [固定组件枢轴](development/2026-12-19-pin-selection-pivot.md) 关联[同一网格内的改选](development/2026-12-19-pivot-pin.md)与[工具选项](development/2026-12-19-pivot-panel.md)。
