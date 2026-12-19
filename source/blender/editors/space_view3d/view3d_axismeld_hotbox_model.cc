@@ -767,6 +767,10 @@ struct Parser {
         (kind != "command" || out.id != "custom.quick_favorites")) {
       return false;
     }
+    const bool personal_button = out.id.starts_with("center.controls.personal.");
+    if (personal_button && kind != "setting") {
+      return false;
+    }
     const bool restore_rows = out.id == "center.controls.restore_sets";
     if (restore_rows && (parent_id != "center.controls" || kind != "setting")) {
       return false;
@@ -1538,8 +1542,23 @@ struct Parser {
         }
         if (!setting_value(out.command, out.value))
           return false;
-        if (out.command.starts_with("center."))
+        /* A personal slot may not yet be bound. Authorize only its assignment
+         * row here. Actual bindings below still require a resolved menu. */
+        if (personal_button || (out.command.starts_with("center.") && personal_marking_root(out.value))) {
+          const bool button_matches =
+              (out.command == "center.LEFTMOUSE" && parent_id == "center.controls.buttons.leftmouse") ||
+              (out.command == "center.MIDDLEMOUSE" && parent_id == "center.controls.buttons.middlemouse") ||
+              (out.command == "center.RIGHTMOUSE" && parent_id == "center.controls.buttons.rightmouse");
+          if (!button_matches || !personal_marking_root(out.value) ||
+              out.id != "center.controls.personal." + out.command.substr(7) + "." + out.value ||
+              !children->elements().is_empty())
+          {
+            return false;
+          }
+        }
+        else if (out.command.starts_with("center.")) {
           center_settings.emplace_back(out.command, out.value);
+        }
       }
       else {
         if (out.enabled || !out.command.empty() || !out.value.empty())

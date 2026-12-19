@@ -54,12 +54,12 @@ namespace blender::ed::transform {
 
 static bool axis_select_poll(bContext *C)
 {
-  return axismeld_gizmo_highlight_axis(C) != -1;
+  return axismeld_gizmo_highlight_axis(C, true) != -1;
 }
 
 static bool axis_selected_poll(bContext *C)
 {
-  return axismeld_gizmo_selected_axis(C) != -1;
+  return axismeld_gizmo_selected_axis(C, true) != -1;
 }
 
 static wmOperatorStatus axis_select_invoke(bContext *C, wmOperator *, const wmEvent *)

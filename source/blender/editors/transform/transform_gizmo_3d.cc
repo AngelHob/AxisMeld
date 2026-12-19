@@ -446,7 +446,7 @@ struct GizmoGroup {
 };
 
 /* AxisMeld: only the opt-in preset and the three built-in modeling tools own axis state. */
-static int axismeld_tool(const bContext *C)
+static int axismeld_tool(const bContext *C, const bool object_handles = false)
 {
   const ScrArea *area = CTX_wm_area(C);
   if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !area || area->spacetype != SPACE_VIEW3D ||
@@ -455,12 +455,36 @@ static int axismeld_tool(const bContext *C)
     return 0;
   }
   const Object *object = CTX_data_active_object(C);
-  if (!object || object->type != OB_MESH || !(object->base_flag & BASE_SELECTED) ||
+  if (!object || !(object->base_flag & BASE_SELECTED) ||
       !ELEM(object->mode, OB_MODE_OBJECT, OB_MODE_EDIT) ||
-      !BKE_id_is_editable(CTX_data_main(C), &object->id) ||
-      !BKE_id_is_editable(CTX_data_main(C), static_cast<const ID *>(object->data)))
+      !BKE_id_is_editable(CTX_data_main(C), &object->id))
   {
     return 0;
+  }
+  if (object->type == OB_MESH) {
+    if (!BKE_id_is_editable(CTX_data_main(C), static_cast<const ID *>(object->data))) {
+      return 0;
+    }
+  }
+  else {
+    /* Only plain axis gestures opt in. Object transforms do not edit the data ID,
+     * which is normally null for an Empty. */
+    const View3D *view = CTX_wm_view3d(C);
+    if (!object_handles || object->mode != OB_MODE_OBJECT ||
+        !ELEM(object->type, OB_EMPTY, OB_CURVES_LEGACY, OB_SURF, OB_FONT, OB_LATTICE) ||
+        (object->type == OB_EMPTY && object->empty_drawtype == OB_EMPTY_IMAGE) ||
+        !view || (view->gizmo_flag & (V3D_GIZMO_HIDE | V3D_GIZMO_HIDE_TOOL)) ||
+        !CTX_wm_window(C) || !screen_maya_layout(CTX_wm_window(C)) ||
+        CTX_data_mode_enum(C) != CTX_MODE_OBJECT)
+    {
+      return 0;
+    }
+    const Base *base = CTX_data_active_base(C);
+    if (!base || !BASE_SELECTED_EDITABLE(view, base) || !BASE_SELECTABLE(view, base) ||
+        ED_view3d_axismeld_camera_hidden(C, object))
+    {
+      return 0;
+    }
   }
   const bToolRef *tool = area->runtime.tool;
   if (tool) {
@@ -477,12 +501,13 @@ static int axismeld_tool(const bContext *C)
   return 0;
 }
 
-static void axismeld_axis_update(const bContext *C, GizmoGroup *ggd)
+static int axismeld_axis_update(const bContext *C, GizmoGroup *ggd)
 {
-  const int tool = axismeld_tool(C);
+  const int tool = axismeld_tool(C, true);
   const Object *object = tool ? CTX_data_active_object(C) : nullptr;
   ggd->axismeld_axis.update_context(object ? object->id.session_uid : 0,
                                    object ? object->mode : 0, tool);
+  return tool;
 }
 
 static bool axismeld_tweak_active(const bContext *C)
@@ -493,7 +518,7 @@ static bool axismeld_tweak_active(const bContext *C)
          axismeld_tool(C) != 0;
 }
 
-static wmGizmoGroup *axismeld_group(const bContext *C)
+static wmGizmoGroup *axismeld_group(const bContext *C, const bool object_handles = false)
 {
   ARegion *region = CTX_wm_region(C);
   if (!region || region->regiontype != RGN_TYPE_WINDOW || !region->runtime->gizmo_map ||
@@ -503,8 +528,10 @@ static wmGizmoGroup *axismeld_group(const bContext *C)
   }
   wmGizmoGroup *group = WM_gizmomap_group_find_ptr(region->runtime->gizmo_map, g_GGT_xform_gizmo);
   if (group && group->customdata) {
-    axismeld_axis_update(C, static_cast<GizmoGroup *>(group->customdata));
-    return axismeld_tool(C) ? group : nullptr;
+    const int tool = axismeld_axis_update(C, static_cast<GizmoGroup *>(group->customdata));
+    if (tool && (object_handles || CTX_data_active_object(C)->type == OB_MESH)) {
+      return group;
+    }
   }
   return nullptr;
 }
@@ -515,15 +542,16 @@ static int axismeld_axis_index(const int tool, const int axis)
                  tool == MAN_AXES_ROTATE ? MAN_AXIS_ROT_X : MAN_AXIS_SCALE_X);
 }
 
-int axismeld_gizmo_highlight_axis(const bContext *C)
+int axismeld_gizmo_highlight_axis(const bContext *C, const bool object_handles)
 {
-  wmGizmoGroup *group = axismeld_group(C);
+  wmGizmoGroup *group = axismeld_group(C, object_handles);
   if (!group) {
     return -1;
   }
   const auto *ggd = static_cast<GizmoGroup *>(group->customdata);
+  const int tool = axismeld_tool(C, object_handles);
   for (int axis = 0; axis < 3; axis++) {
-    const wmGizmo *gz = ggd->gizmos[axismeld_axis_index(axismeld_tool(C), axis)];
+    const wmGizmo *gz = ggd->gizmos[axismeld_axis_index(tool, axis)];
     if (!(gz->flag & WM_GIZMO_HIDDEN) && (gz->state & WM_GIZMO_STATE_HIGHLIGHT)) {
       return axis;
     }
@@ -531,19 +559,19 @@ int axismeld_gizmo_highlight_axis(const bContext *C)
   return -1;
 }
 
-int axismeld_gizmo_selected_axis(const bContext *C)
+int axismeld_gizmo_selected_axis(const bContext *C, const bool object_handles)
 {
-  wmGizmoGroup *group = axismeld_group(C);
+  wmGizmoGroup *group = axismeld_group(C, object_handles);
   return group ? static_cast<GizmoGroup *>(group->customdata)->axismeld_axis.axis() : -1;
 }
 
 bool axismeld_gizmo_select_axis(const bContext *C)
 {
-  const int axis = axismeld_gizmo_highlight_axis(C);
+  const int axis = axismeld_gizmo_highlight_axis(C, true);
   if (axis == -1) {
     return false;
   }
-  auto *ggd = static_cast<GizmoGroup *>(axismeld_group(C)->customdata);
+  auto *ggd = static_cast<GizmoGroup *>(axismeld_group(C, true)->customdata);
   ggd->axismeld_axis.select(axis);
   ED_region_tag_redraw(CTX_wm_region(C));
   return true;
@@ -551,7 +579,7 @@ bool axismeld_gizmo_select_axis(const bContext *C)
 
 void axismeld_gizmo_clear_axis(const bContext *C)
 {
-  if (wmGizmoGroup *group = axismeld_group(C)) {
+  if (wmGizmoGroup *group = axismeld_group(C, true)) {
     static_cast<GizmoGroup *>(group->customdata)->axismeld_axis.clear();
     ED_region_tag_redraw(CTX_wm_region(C));
   }
@@ -2559,7 +2587,7 @@ static float axismeld_manipulator_size(const bContext *C)
 static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgroup)
 {
   GizmoGroup *ggd = static_cast<GizmoGroup *>(gzgroup->customdata);
-  axismeld_axis_update(C, ggd);
+  const int axis_tool = axismeld_axis_update(C, ggd);
   // ScrArea *area = CTX_wm_area(C);
   ARegion *region = CTX_wm_region(C);
   // View3D *v3d =static_cast< View3D *> (area->spacedata.first);
@@ -2676,7 +2704,7 @@ static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgr
     float color[4], color_hi[4];
     gizmo_get_axis_color(axis_idx, idot, color, color_hi);
     if (ggd->axismeld_axis.axis() != -1 &&
-        axis_idx == axismeld_axis_index(axismeld_tool(C), ggd->axismeld_axis.axis()))
+        axis_idx == axismeld_axis_index(axis_tool, ggd->axismeld_axis.axis()))
     {
       color[0] = color_hi[0] = 1.0f;
       color[1] = color_hi[1] = 0.8f;
@@ -2764,8 +2792,7 @@ static void WIDGETGROUP_gizmo_invoke_prepare(const bContext *C,
   GizmoGroup *ggd = static_cast<GizmoGroup *>(gzgroup->customdata);
   const int axis_idx = BLI_array_findindex(ggd->gizmos, ARRAY_SIZE(ggd->gizmos), &gz);
 
-  axismeld_axis_update(C, ggd);
-  if (const int tool = axismeld_tool(C)) {
+  if (const int tool = axismeld_axis_update(C, ggd)) {
     const int selected_axis = axis_idx - axismeld_axis_index(tool, 0);
     ggd->axismeld_axis.select(event->modifier == 0 ? selected_axis : -1);
   }
@@ -2859,13 +2886,13 @@ static void WIDGETGROUP_gizmo_invoke_prepare(const bContext *C,
 
 bool axismeld_gizmo_drag_axis(bContext *C, const wmEvent *event)
 {
-  const int selected_axis = axismeld_gizmo_selected_axis(C);
-  wmGizmoGroup *group = axismeld_group(C);
+  const int selected_axis = axismeld_gizmo_selected_axis(C, true);
+  wmGizmoGroup *group = axismeld_group(C, true);
   if (selected_axis == -1 || !group || event->type != MIDDLEMOUSE || event->modifier != 0) {
     return false;
   }
   auto *ggd = static_cast<GizmoGroup *>(group->customdata);
-  wmGizmo *gz = ggd->gizmos[axismeld_axis_index(axismeld_tool(C), selected_axis)];
+  wmGizmo *gz = ggd->gizmos[axismeld_axis_index(axismeld_tool(C, true), selected_axis)];
   wmGizmoOpElem *gzop = WM_gizmo_operator_get(gz, 0);
   if (!gzop || !gzop->type || !WM_operator_poll(C, gzop->type)) {
     return false;

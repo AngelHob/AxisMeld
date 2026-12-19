@@ -69,6 +69,8 @@ _removed = {}
 _edited = {}
 # One cross-page operation (or an explicit copy), separate from scene undo.
 _last_transfer = None
+# The latest successful shelf deletion or reset, only for this loaded configuration.
+_last_page = None
 
 
 def path():
@@ -85,7 +87,7 @@ def _reload():
     except (OSError, ValueError):
         # Keep the last usable style. A bad display file never locks the pages.
         _view_revision = ''
-    global _pages, _revision, _problem, _generation, _last_transfer
+    global _pages, _revision, _problem, _generation, _last_transfer, _last_page
     try:
         _pages, _revision = shelf_config.load_snapshot(path(), _DEFAULTS, _ALLOWED)
     except (OSError, ValueError) as error:
@@ -100,6 +102,7 @@ def _reload():
     _removed.clear()
     _edited.clear()
     _last_transfer = None
+    _last_page = None
 
 
 def pages():
@@ -132,7 +135,7 @@ def _redraw(context):
 
 
 def _save(op, context, value, tab):
-    global _pages, _revision, _generation, _last_transfer
+    global _pages, _revision, _generation, _last_transfer, _last_page
     try:
         if _problem:
             raise ValueError(_problem)
@@ -158,9 +161,46 @@ def _save(op, context, value, tab):
                 del records[name]
     if _last_transfer and any(value.get(name) != items for name, items in _last_transfer['after'].items()):
         _last_transfer = None
+    if _last_page and not _page_matches(value, _last_page):
+        _last_page = None
     context.window_manager.axismeld_shelf = tab
     _redraw(context)
     return {'FINISHED'}
+
+
+def _page_matches(value, record):
+    return tuple(value) == record['order'] and value.get(record['name']) == record['after']
+
+
+def _replace_page(op, context, value, tab):
+    from copy import deepcopy
+    global _last_page
+    index = tuple(value).index(tab)
+    before = value[tab]
+    destination = tab
+    if tab in _DEFAULTS:
+        value[tab] = _DEFAULTS[tab].copy()
+    else:
+        del value[tab]
+        destination = tuple(value)[max(0, index - 1)]
+    result = _save(op, context, value, destination)
+    if result == {'FINISHED'} and before != value.get(tab):
+        _last_page = dict(name=tab, index=index, order=tuple(value),
+                          before=deepcopy(before), after=deepcopy(value.get(tab)))
+    return result
+
+
+def _restore_page(op, context, value):
+    record = _last_page
+    if (not record or not op.revision or op.expected != record['name'] or
+            not _page_matches(value, record)):
+        return {'CANCELLED'}
+    tab = record['name']
+    value[tab] = record['before']
+    if record['after'] is None:
+        value = shelf_config.position_tab(value, tab, record['index'])
+    # A successful save invalidates the post-operation snapshot. Failed writes keep it.
+    return _save(op, context, value, tab)
 
 
 def _remove_item(op, context, value, tab, index):
@@ -664,12 +704,11 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
             if not 0 <= destination < len(value):
                 return {'CANCELLED'}
             value = shelf_config.position_tab(value, tab, destination)
-        elif self.action == 'delete' and tab not in _DEFAULTS:
-            index = tuple(value).index(tab)
-            del value[tab]
-            tab = tuple(value)[max(0, index - 1)]
-        elif self.action == 'reset' and tab in _DEFAULTS:
-            value[tab] = _DEFAULTS[tab].copy()
+        elif ((self.action == 'delete' and tab not in _DEFAULTS) or
+              (self.action == 'reset' and tab in _DEFAULTS)):
+            return _replace_page(self, context, value, tab)
+        elif self.action == 'restore_page':
+            return _restore_page(self, context, value)
         elif self.action == 'save':
             return _save(self, context, value, tab)
         elif self.action == 'separator':
@@ -1335,6 +1374,15 @@ class AXISMELD_MT_shelf(Menu):
         layout.menu('AXISMELD_MT_shelf_view', text=_t(context, 'Button Display', '按钮显示'), translate=False)
         layout.menu('AXISMELD_MT_shelf_items', text=_t(context, 'Shelf Editor…', '工具架编辑器…'), icon='PREFERENCES')
         _restore_option(layout, context, tab)
+        if not _problem and _last_page:
+            name = _last_page['name']
+            label = (_t(context, 'Restore Deleted Shelf', '恢复已删除的工具架')
+                     if _last_page['after'] is None else
+                     _t(context, 'Undo Shelf Reset', '撤回工具架重置'))
+            op = layout.operator('axismeld.shelf_edit', text=label + ' · ' + _title(context, name),
+                                 translate=False, icon='LOOP_BACK')
+            op.action, op.tab, op.expected = 'restore_page', tab, name
+            op.revision = _revision_token()
         layout.menu('AXISMELD_MT_shelf_navigation', text=_t(context, 'Navigate Shelves', '导航工具架'))
         layout.separator()
         option('new', 'New Shelf…', '新建工具架…', 'ADD')

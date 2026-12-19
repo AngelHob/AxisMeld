@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R173–R175 · 热盒中心键、工具架恢复和非网格物体单轴拖动（开发中）
+
+- [热盒个人菜单](development/2026-12-20-boxmotion.md)、[工具架恢复](development/2026-12-20-shelfmanage.md)、[物体单轴续拖](development/2026-12-20-axisinteraction.md) 已完成本地实现。
+
 ## 2026-12-20 · R172 · 多切割通过两次单击定义切片（开发中）
 
 - [多切割两点切片](development/2026-12-20-knife-click-slice.md) 复用原生刀具的点击、交点与可调切片，无新增几何库。

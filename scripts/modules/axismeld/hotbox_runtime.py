@@ -400,7 +400,8 @@ def apply_setting(context, setting, value):
         raise ValueError('No previous menu rows')
     before = _professional_rows(_settings)
     candidate = _settings_with_change(_settings, setting, value)
-    _commit_settings(context, candidate, [setting], previous=_settings if restoring else None)
+    personal = setting.startswith('center.') and value in marking_profile.CUSTOM
+    _commit_settings(context, candidate, [setting], previous=_settings if restoring or personal else None)
     after = _professional_rows(_settings)
     if restoring or after != _professional_rows(candidate):
         _row_checkpoint = None
@@ -483,6 +484,12 @@ def _commit_settings(context, candidate, changed, *, previous=None):
                 before = previous[group]
                 if (active[key] if key else active) != (before[key] if key else before):
                     raise ValueError('Marking menu assignments changed. Reopen the editor.')
+                if group == 'center_buttons':
+                    slot = candidate[group][key]
+                    if slot in marking_profile.CUSTOM:
+                        original = previous.get('marking_menus', DEFAULT_SETTINGS['marking_menus'])
+                        if current['settings']['marking_menus'][slot] != original[slot]:
+                            raise ValueError('Marking menu assignments changed. Reopen the editor.')
         for setting in changed:
             if setting.startswith(('center.', 'appearance.', 'zone_buttons.', 'marking_menus.')):
                 group, key = setting.split('.', 1)
@@ -806,6 +813,11 @@ def validate_snapshot(value):
                     children[0].get('kind') not in {'command', 'disabled'} or children[0].get('children') or
                     'direction' in children[0] or 'presentation' in children[0]):
                 raise ValueError('only menu nodes or a single strict options cell can have children')
+        personal = (kind == 'setting' and node['command'].startswith('center.') and
+                    item_value in marking_profile.CUSTOM)
+        if identifier.startswith(_PERSONAL_PREFIX) or personal:
+            if not personal or _PERSONAL_ROWS.get(identifier) != (parent_id, node['command'], item_value):
+                raise ValueError('Invalid personal center assignment')
         restore = kind == 'setting' and node['command'] == 'row.sets' and item_value == 'restore'
         if (restore != (identifier == 'center.controls.restore_sets') or
                 (restore and (parent_id != 'center.controls' or children))):
@@ -1075,7 +1087,8 @@ def validate_snapshot(value):
                 raise ValueError('Menu set rows cannot change hotbox settings')
             if node['command'] not in SETTING_VALUES or item_value not in SETTING_VALUES[node['command']]:
                 raise ValueError('unknown setting ID or option')
-            if node['command'].startswith('center.') and item_value != 'none':
+            # Unassigned personal rings are resolved after applying the setting.
+            if node['command'].startswith('center.') and item_value != 'none' and not personal:
                 center_setting_menu_ids.add(item_value)
         else:
             if node['command'] or item_value:
@@ -1130,6 +1143,7 @@ def make_snapshot(*, generation, settings=None, menus=None):
     if menus is None:
         menus = list(_catalog_with_recent())
         active = DEFAULT_SETTINGS if settings is None else settings
+        _insert_personal_buttons(menus, active, False)
         hotbox_zones.attach(None, menus, active)
         menus.extend(hotbox_workflow.groups(None, active))
     value = {
@@ -1159,6 +1173,30 @@ def serialize_snapshot(value):
     if len(payload.encode('utf-8')) > limit:
         raise ValueError('snapshot exceeds the active hotbox menu budget')
     return payload
+
+
+_PERSONAL_PREFIX = 'center.controls.personal.'
+_PERSONAL_ROWS = {
+    _PERSONAL_PREFIX + button + '.' + slot:
+        ('center.controls.buttons.' + button.lower(), 'center.' + button, slot)
+    for button in MOUSE_BUTTONS for slot in marking_profile.CUSTOM
+}
+
+
+def _insert_personal_buttons(menus, settings, chinese):
+    from .hotbox_catalog import _setting
+
+    center = next(node for node in menus if node['id'] == 'center')
+    controls = next(node for node in center['children'] if node['id'] == 'center.controls')
+    buttons = next(node for node in controls['children'] if node['id'] == 'center.controls.buttons')
+    targets = {node['id']: node['children'] for node in buttons['children']}
+    personal = settings.get('marking_menus', DEFAULT_SETTINGS['marking_menus'])
+    for identifier, (parent, command, slot) in _PERSONAL_ROWS.items():
+        name = personal[slot]['label']
+        short = name if len(name) <= 14 else name[:13] + '…'
+        fallback = command == 'center.RIGHTMOUSE' and settings.get('center_rmb_popups')
+        label = ('备用 ' if chinese else 'Fallback ') if fallback else ('个人 ' if chinese else 'Personal ')
+        targets[parent].append(_setting(identifier, f'{label}{slot[-1]} · {short}', command, slot))
 
 
 def _catalog_with_recent(*, include_empty_rmb=False):
@@ -1537,6 +1575,9 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
     settings = _settings
     if include_workflows and not preselection and not include_empty_rmb:
         hotbox_edit.insert(context, menus)
+        view = getattr(getattr(context, 'preferences', None), 'view', None)
+        chinese = getattr(view, 'use_translate_interface', False) and view.language.startswith('zh')
+        _insert_personal_buttons(menus, settings, chinese)
         if (settings['style'] != 'center' or
                 any(key in marking_profile.MENU_LABELS for key in settings['center_buttons'].values())):
             hotbox_zones.attach(context, menus, settings)
