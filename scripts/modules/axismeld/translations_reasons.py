@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Fit one selected edge chain to adjacent curvature on a regular quad strip. Use the options for native relaxation along the loop.': '根据规则四边面带的邻接曲率调整一条选中边链。原生沿环松弛可从选项进入。',
     'Select visible, selectable meshes with Collision enabled in the viewport for cloth or soft bodies.': '选择视窗中启用了布料或软体碰撞且可见、可选的网格。',
     'Current view layer only. Only meshes with Collision enabled in the viewport for cloth or soft bodies.': '仅影响当前视图层中已在视窗启用布料或软体碰撞的网格。',
     'Current view layer only. Only meshes with Collision enabled in the viewport for cloth or soft bodies. Confirm the list, including manually hidden objects.': '仅影响当前视图层内已启用布料或软体碰撞的网格。请确认列表，其中包含手动隐藏的物体。',

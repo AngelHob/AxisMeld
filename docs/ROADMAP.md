@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R181、R183 · 编辑边流和显示层行选择（开发中）
+
+- [编辑边流](development/2026-12-20-edgeflow.md) 和 [显示层行选择](development/2026-12-20-layerquick.md) 复用现有入口和数据。
+
 ## 2026-12-20 · R180 · 多切割新边细分（开发中）
 
 - [多切割新边细分](development/2026-12-20-cut-edge-divisions.md) 把吸附位置与新边分段独立配置。

@@ -6,6 +6,7 @@ from math import pi, radians
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
+from . import edge_flow
 from .mesh_parameter_entries import ALIASES, ENTRIES
 from .normal_options import selection_signature
 from .translations import iface
@@ -67,9 +68,14 @@ def _border_snapshot(context):
 
 def _snapshot(context, body):
     from . import modeling_adapter
-    if (body not in ENTRIES or not modeling_adapter.available(context, body)[0] or
+    # The options can also run Blender's original Relax even when the strip fit is unavailable.
+    gate = body + '.options' if body == 'mesh.edge_flow' else body
+    if (body not in ENTRIES or not modeling_adapter.available(context, gate)[0] or
             (context.space_data.local_view is not None and context.space_data.axismeld_isolate_counts())):
         return None
+    if body == 'mesh.edge_flow':
+        selection = selection_signature(context, body)
+        return (selection, edge_flow.source_stamp(context)) if selection else None
     if body == 'mesh.merge_border_edges':
         border = _border_snapshot(context)
         return (selection_signature(context, body), border) if border is not None else None
@@ -98,6 +104,11 @@ class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
         ('BOUNDS', 'Bounds', '')), options={'SKIP_SAVE'})
     offset: _float('Poke Offset', 0.0, -1000.0, 1000.0, 'DISTANCE')
     use_relative_offset: _switch('Relative Offset')
+    flow_method: EnumProperty(name='Method', items=(
+        ('FIT', 'Edit Edge Flow', 'Fit across a regular quad strip'),
+        ('RELAX', 'Relax Edge Loops', 'Smooth along the selected loops with Blender')),
+        default='FIT', options={'SKIP_SAVE'})
+    flow_strength: _float('Flow Strength', 1.0, 0.0, 1.0, 'FACTOR')
     iterations: _integer('Iterations', 1, 1, 25)
     even_spacing: _switch('Space Evenly', True)
     average_factor: _float('Smoothing', 0.5, 0.0001, 1.0, 'FACTOR')
@@ -146,6 +157,18 @@ class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
     def draw(self, context):
         layout = self.layout
         layout.use_property_split = True
+        if self.body == 'mesh.edge_flow':
+            layout.prop(self, 'flow_method')
+            if self.flow_method == 'RELAX':
+                layout.prop(self, 'iterations')
+                layout.prop(self, 'even_spacing')
+                return
+            if not bpy.ops.mesh.axismeld_edge_flow.poll():
+                layout.label(text=iface('Use edge mode on one unshared mesh without shape keys'), icon='INFO',
+                             translate=False)
+            else:
+                layout.label(text=iface('Select one continuous edge loop in a visible regular quad strip'),
+                             translate=False, icon='INFO')
         for field in ENTRIES[self.body].fields:
             if field == 'custom_radius' and not self.use_custom_radius:
                 continue
@@ -170,6 +193,11 @@ class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
             if _snapshot(bpy.context, self.body) != self._selection:
                 self.report({'WARNING'}, iface('Selection changed. Reopen the options.'))
                 return {'CANCELLED'}
+            if self.body == 'mesh.edge_flow' and self.flow_method == 'RELAX':
+                if not bpy.ops.mesh.relax_edge_loops.poll():
+                    return {'CANCELLED'}
+                return bpy.ops.mesh.relax_edge_loops('EXEC_DEFAULT', False, iterations=self.iterations,
+                                                     even_spacing=self.even_spacing)
             entry = ENTRIES[self.body]
             operation = getattr(bpy.ops.mesh, entry.operator)
             if not operation.poll():
@@ -189,4 +217,4 @@ class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
             return operation('EXEC_DEFAULT', False, **values)
 
 
-classes = (AXISMELD_OT_mesh_parameters,)
+classes = (edge_flow.MESH_OT_axismeld_edge_flow, AXISMELD_OT_mesh_parameters)

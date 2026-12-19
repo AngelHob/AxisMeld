@@ -69,12 +69,16 @@ class _Display:
         rows = dict(_listed(context, self, empty_only=True))
         if not rows:
             return 0
-        self.row = next(iter(rows))
+        self.select_rows(rows)
+        return len(rows)
+
+    def select_rows(self, rows, focus=''):
+        # The row setter resets both range anchors, including on deselect.
+        self.row = focus if focus in rows else next(iter(rows), '')
         if len(rows) > 1:
             self.selected = frozenset(rows)
             self.same_parent = len(set(rows.values())) == 1
             self.revision = str(next(_revisions))
-        return len(rows)
 
     def ordered(self, parent, entries):
         if self.alphabetical:
@@ -162,6 +166,24 @@ def _move(state, parent, step):
     return True
 
 
+_ROW_SELECTION = {
+    'ROWS_ALL': ('Select All Listed Collection Rows', '选中全部所列集合行', 'RESTRICT_SELECT_OFF'),
+    'ROWS_CLEAR': ('Deselect Collection Rows', '取消选择集合行', 'SELECT_SUBTRACT'),
+    'ROWS_INVERT': ('Invert Listed Collection Row Selection', '反选所列集合行', 'SELECT_DIFFERENCE'),
+}
+
+
+def _row_selection(context, state):
+    from hashlib import sha256
+
+    rows = dict(_listed(context, state))
+    selected = len(state.selected.intersection(rows))
+    enabled = {'ROWS_ALL': selected < len(rows), 'ROWS_CLEAR': bool(state.selected),
+               'ROWS_INVERT': 0 < selected < len(rows)}
+    signature = (context.workspace.session_uid, _menu_row(state), tuple(rows.items()))
+    return rows, enabled, sha256(repr(signature).encode()).hexdigest()
+
+
 _ACTIONS = {
     'FOCUS': ('Choose rows only. Shift selects a range, Ctrl toggles a row, Ctrl+Shift adds a range',
               '仅选行。Shift 选择区间，Ctrl 增减单行，Ctrl＋Shift 追加区间'),
@@ -177,6 +199,7 @@ _ACTIONS = {
                     '本次会话从这里新建集合时，默认将其设为当前集合'),
     'SELECT_EMPTY': ('Select listed rows with no objects or child collections. Nothing is deleted',
                      '选择没有物体和子集合的列表行，不删除任何内容'),
+    **{key: labels[:2] for key, labels in _ROW_SELECTION.items()},
 }
 
 
@@ -344,7 +367,17 @@ class AXISMELD_OT_layer_row(Operator):
         if self.source != repr(_source(context)):
             return {'CANCELLED'}
         state = _display(context, write=True)
-        if self.action == 'SELECT_EMPTY':
+        if self.action in _ROW_SELECTION:
+            rows, enabled, revision = _row_selection(context, state)
+            if self.revision != revision or not enabled[self.action]:
+                return {'CANCELLED'}
+            if self.action == 'ROWS_CLEAR':
+                state.row = ''
+            elif self.action == 'ROWS_INVERT':
+                state.select_rows({key: parent for key, parent in rows.items() if key not in state.selected})
+            else:
+                state.select_rows(rows, state.row)
+        elif self.action == 'SELECT_EMPTY':
             if self.token != _menu_row(state):
                 return {'CANCELLED'}
             count_rows = state.select_empty(context)
@@ -907,7 +940,14 @@ class VIEW3D_MT_axismeld_layers(Menu):
             _tools(layout, context, state, labels=True)
             layout.separator()
         _draw_current(layout, context, context.view_layer.layer_collection, root=True)
-        _button(layout, repr(_source(context)), 'SELECT_EMPTY', _menu_row(state),
+        source = repr(_source(context))
+        _, enabled, revision = _row_selection(context, state)
+        for action, (en, zh, icon) in _ROW_SELECTION.items():
+            row = layout.row()
+            row.enabled = enabled[action]
+            op = _button(row, source, action, text=_t(context, en, zh), icon=icon)
+            op.revision = revision
+        _button(layout, source, 'SELECT_EMPTY', _menu_row(state),
                 text=_t(context, 'Select Empty Collection Rows', '选择空集合行'), icon='OUTLINER_COLLECTION')
         _draw_branches(layout, context, state, include_all=True)
         layout.separator()

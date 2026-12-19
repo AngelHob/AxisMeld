@@ -466,7 +466,6 @@ for name, value in (('center', 'CENTER'), ('cursor', 'CURSOR'), ('first', 'FIRST
 for name, label, operator, requires, props, identity in (
         ('average_vertices', 'Smooth Vertices', 'mesh.vertices_smooth', 'vertices', {'factor': .5}, 'AverageVertex'),
         ('average_laplacian', 'Laplacian Smooth Vertices', 'mesh.vertices_smooth_laplacian', 'vertices', {}, ''),
-        ('edge_flow', 'Relax Edge Loops', 'mesh.relax_edge_loops', 'two_edges', {}, 'PolyEditEdgeFlow'),
         ('space_loops', 'Space Edge Loops Evenly', 'mesh.space_edge_loops_evenly', 'two_edges', {}, ''),
         ('flatten', 'Flatten', 'mesh.flatten', 'two_vertices', {}, ''),
         ('poke_faces', 'Poke Faces', 'mesh.poke', 'faces', {}, 'PokePolygon'),
@@ -484,6 +483,10 @@ for name, label, operator, requires, props, identity in (
         ('delete_edge_loop', 'Delete Edge Loop', 'mesh.delete_edgeloop', 'edges', {}, 'DeletePolyElements')):
     _edit('mesh.' + name, label, operator, section=('Topology',), requires=requires,
           kwargs=props, maya=(identity,) if identity else ())
+_edit('mesh.edge_flow', 'Edit Edge Flow', 'mesh.axismeld_edge_flow', section=('Topology',),
+      requires='two_edges', maya=('PolyEditEdgeFlow',), source='scripts/modules/axismeld/edge_flow.py',
+      difference='Fit one selected edge chain to adjacent curvature on a regular quad strip. '
+                 'Use the options for native relaxation along the loop.')
 for name, ccw, identity, key in (('cw', False, 'PolySpinEdgeForward', 'RIGHT_ARROW'),
                                 ('ccw', True, 'PolySpinEdgeBackward', 'LEFT_ARROW')):
     _edit('mesh.edge_rotate_' + name, 'Rotate Edge ' + name.upper(), 'mesh.edge_rotate',

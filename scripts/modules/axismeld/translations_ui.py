@@ -6,6 +6,16 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Edit Edge Flow Options': '编辑边流选项',
+    'Flow Strength': '边流强度',
+    'Fit across a regular quad strip': '按规则四边面带的横向曲率拟合',
+    'Smooth along the selected loops with Blender': '用 Blender 沿所选循环边松弛',
+    'Select one continuous edge loop in a visible regular quad strip': '请在可见的规则四边面带上选择一条连续边线',
+    'Edge Flow needs an unambiguous continuation on at least one side of every cross-section': '每个横截面至少需一侧有明确的延伸方向',
+    'Edge Flow would fold or collapse a face, or the source strip is degenerate': '原面带有退化，或调整边流会翻转或压扁面',
+    'No edge flow adjustment needed': '当前边流无需调整',
+    'Use edge mode on one unshared mesh without shape keys': '请在不共享且无形态键的网格上使用边模式',
+    'Fit selected edges to the curvature across a regular quad strip': '沿规则四边面带的横截面曲率调整选中边',
     'New Edge Segments': '新边段数',
     'Divide each new Multi-Cut or inserted loop edge into equal segments': '等分本次多切割或插环生成的新边',
     'Cut Line': '刀线',
