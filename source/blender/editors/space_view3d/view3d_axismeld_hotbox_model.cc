@@ -315,6 +315,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.render_view",
                                                   "panel.hypershade",
                                                   "panel.node_editor",
+                                                  "panel.create_node",
                                                   "panel.script_editor",
                                                   "panel.shape_editor",
                                                   "panel.camera_sequencer",
@@ -1487,6 +1488,7 @@ struct Parser {
             !panel_matches("panel.render_view", "maya.pane.panels.panel.render_view") ||
             !panel_matches("panel.hypershade", "maya.pane.panels.panel.hypershade") ||
             !panel_matches("panel.node_editor", "maya.pane.panels.panel.node_editor") ||
+            !panel_matches("panel.create_node", "maya.pane.panels.panel.create_node") ||
             !panel_matches("panel.script_editor", "maya.pane.panels.panel.script_editor") ||
             !panel_matches("panel.shape_editor", "maya.pane.panels.panel.shape_editor") ||
             !panel_matches("panel.camera_sequencer", "maya.pane.panels.panel.camera_sequencer") ||
@@ -1509,7 +1511,7 @@ struct Parser {
             !panel_matches("panel.reference_editor", "maya.pane.panels.panel.reference_editor") ||
             !panel_matches("panel.edit_layouts", "maya.pane.panels.saved_layouts.edit_layouts") ||
             ((out.command == "panel.camera_sequencer" || out.command == "panel.time_editor" ||
-              out.command == "panel.reference_editor" ||
+              out.command == "panel.reference_editor" || out.command == "panel.create_node" ||
               out.command == "panel.trax_editor" || out.command == "panel.uv_editor") &&
              (parent_id != "maya.pane.panels.panel" || !children->elements().is_empty())) ||
             (out.command == "panel.edit_layouts" &&

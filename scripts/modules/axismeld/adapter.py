@@ -213,9 +213,13 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
                 return False, reason
         elif not any(active == root for root, _ in TOOL_SETTINGS_ITEMS.values()):
             return False, 'Activate Move, Rotate or Scale first'
-        # Toggle only the local Tool page. Windows > Tool Settings owns detached pages.
+        # Only the three validated options rows can request explicit window navigation.
+        # Direct commands still cannot toggle an empty local page.
         if getattr(context.area, 'axismeld_tool_settings_detached', False):
-            return False, 'This page is already in a separate dock or window'
+            if source_id is None:
+                return False, 'This page is already in a separate dock or window'
+            from . import property_navigation
+            return property_navigation.menu_panel(context, 'TOOL', windows=True, hotbox=True)
     if command in OBJECT_TOOLS:
         return (True, '') if snapshot_targets(context, cache) else (False, 'Requires selected editable Mesh Objects')
     if command in OBJECT_ACTION_COMMANDS:

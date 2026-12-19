@@ -178,6 +178,7 @@ constexpr IconMatch exact_icons[] = {
     {"panel.relationship_editor", ICON_GROUP},
     {"panel.modifier_profiler", ICON_MOD_TIME},
     {"panel.pose_assets", ICON_POSE_HLT},
+    {"panel.create_node", ICON_NODE_INSERT_ON},
     {"panel.uv_editor", ICON_UV},
     {"panel.camera_sequencer", ICON_SEQUENCE},
     {"panel.time_editor", ICON_NLA},

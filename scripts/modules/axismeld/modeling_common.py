@@ -1113,6 +1113,7 @@ VIEWPORT_FILTERS = {
     'LIGHTING': ('Cameras, Lights and Light Probes', None),
     'IMAGE_PLANES': ('Image Empties', 'axismeld_show_image_empties'),
     **{key: (role[3], None) for key, role in VIEWPORT_ROLES.items()},
+    'DIMENSIONS': ('Mesh Measurements (Edit Mode)', None),
 }
 # Show > Viewport identities, distinct from the same names under Playblast Display.
 # Reuse the original Display settings and their mode checks, including in the compact menu.
@@ -1124,6 +1125,9 @@ VIEWPORT_SETTINGS = {
 }
 _GROUP_HINT = 'Hide these three object types if all are enabled. Otherwise show all three in this viewport.'
 ADAPTED_VIEWPORT_FILTERS = {
+    'DIMENSIONS': ('dimensions', 'Dimensions', '网格测量值（编辑模式）',
+                   'Hide or restore mesh measurements. Start with edge length and face area. '
+                   'Requires overlays and text in Edit Mode outside face isolation.'),
     **{key: (key.lower(), original, zh,
              ('Object Mode with Polygons visible. ' if mesh_only else 'Object Mode. ') +
              'Filter this viewport only. Other filters still apply. Simulation and rendering stay unchanged.')
@@ -1158,7 +1162,8 @@ for action, (identifier, label) in ISOLATE_ACTIONS.items():
 for action, (label, _attribute) in VIEWPORT_FILTERS.items():
     panel_key = {'CURVE': 'ONE', 'MESH': 'TWO'}.get(action)
     _specs.append(op('display.viewport_' + action.lower(), label, 'Display', 'axismeld.viewport_filter',
-                     modes=O if action in VIEWPORT_ROLES else ALL, kwargs={'action': action},
+                     modes=M if action == 'DIMENSIONS' else O if action in VIEWPORT_ROLES else ALL,
+                     kwargs={'action': action},
                      section=('Viewport',), undo=False, replayable=False,
                      key=panel_key, alt=panel_key is not None,
                      source='scripts/modules/axismeld/modeling_common_ops.py',

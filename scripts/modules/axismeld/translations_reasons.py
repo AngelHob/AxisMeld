@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Hide or restore mesh measurements. Start with edge length and face area. Requires overlays and text in Edit Mode outside face isolation.': '隐藏或恢复网格测量值，首次显示边长和面面积。请在网格编辑模式下退出面独显，开启叠加层及文字。',
+    'Choose an editable material, Geometry Nodes modifier or compositor effect. Keep pinned editors.': '需要可编辑的材质、几何节点修改器或合成效果。保留已固定的编辑器。',
+    'Choose an existing node tree and open its Add menu in this panel.': '选择已有节点树并在当前面板打开它的添加菜单。',
     'Open the Blender Pose Library in Pose Mode. Click to apply a pose or right-click for editing options': '在姿态模式打开 Blender 姿态库，单击应用姿态，右键查看编辑选项',
     'Use an active armature in Pose Mode in a 3D Viewport': '请在 3D 视区将活动骨架置于姿态模式',
     'The Blender Pose Library asset shelf is not enabled': '尚未启用 Blender 姿态库资产架',

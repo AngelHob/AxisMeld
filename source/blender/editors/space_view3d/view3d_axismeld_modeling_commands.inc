@@ -448,6 +448,7 @@
 "display.viewport_camera",
 "display.viewport_construction_planes",
 "display.viewport_curve",
+"display.viewport_dimensions",
 "display.viewport_dynamic_constraints",
 "display.viewport_dynamics",
 "display.viewport_empty",

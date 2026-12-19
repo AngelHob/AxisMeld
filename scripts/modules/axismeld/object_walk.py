@@ -5,12 +5,13 @@
 import bpy
 from bpy.props import EnumProperty
 
+from . import context_view
 from .interaction_keys import WALK as DIRECTIONS
 
 _ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError)
 
 
-def _source(context):
+def _source(context, *, preflight=False):
     window = context.window
     if (not window or context.mode != 'OBJECT' or not context.area or context.area.type != 'VIEW_3D' or
             not context.region or context.region.type != 'WINDOW' or context.space_data != context.area.spaces.active or
@@ -20,8 +21,27 @@ def _source(context):
     if active and active == context.active_object and active.select_get(view_layer=context.view_layer):
         # screen_ctx_selectable_objects returns the view layer's Base order, filtered by BASE_SELECTABLE.
         ordered = context.selectable_objects
-        if active in ordered:
+        if active not in ordered:
+            return None
+        view = context.space_data
+        skip_images = (not getattr(view, 'axismeld_show_image_empties', True) or
+                       not getattr(view, 'axismeld_pick_image_empties', True))
+        hidden = context_view._camera_filter(context)
+        if not skip_images and not hidden:
             return active, ordered
+
+        def allowed(obj):
+            if skip_images and obj.type == 'EMPTY' and obj.empty_display_type == 'IMAGE':
+                return False
+            return not (hidden and hidden(obj))
+
+        # Poll only the source. At execution keep Base order for siblings and first child,
+        # and exclude protected selections from the replacement delta as well.
+        if not allowed(active):
+            return None
+        if not preflight:
+            ordered = [obj for obj in ordered if allowed(obj)]
+        return active, ordered
     return None
 
 
@@ -29,7 +49,7 @@ def available(context, key):
     if key not in DIRECTIONS:
         return False, 'Native operation is unavailable'
     try:
-        if _source(context):
+        if _source(context, preflight=True):
             return True, ''
     except _ERRORS:
         pass

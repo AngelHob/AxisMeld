@@ -880,6 +880,10 @@ def _filter_item(layout, context, action):
         from axismeld.modeling_common_ops import image_filter_available
         layout = layout.row()
         layout.enabled = image_filter_available(context)
+    elif action == 'DIMENSIONS':
+        from axismeld.modeling_common_ops import measurement_filter_available
+        layout = layout.row()
+        layout.enabled = measurement_filter_available(context)
     elif action in VIEWPORT_ROLES:
         from axismeld.modeling_common_ops import role_filter_available
         layout = layout.row()
@@ -908,7 +912,7 @@ class VIEW3D_MT_axismeld_viewport(Menu):
             ('FX', 'HAIR', 'DYNAMICS', 'DYNAMIC_CONSTRAINTS', 'FLUIDS', 'NCLOTHS', 'NRIGIDS'),
             ('RIGGING', 'LATTICES', 'JOINTS', 'EMPTY', 'IMAGE_PLANES', 'MOTION_TRAILS', 'pivots', 'handles'),
             ('LIGHTING', 'CAMERA', 'LIGHT', 'HOLD_OUTS'),
-            ('STROKES', 'GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION'),
+            ('STROKES', 'GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION', 'DIMENSIONS'),
         )
         for index, group in enumerate(groups):
             if index:

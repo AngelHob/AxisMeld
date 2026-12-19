@@ -4,7 +4,7 @@
 import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
-from axismeld import channel_actions, channel_mute, menubar_runtime, popup_choices
+from axismeld import channel_actions, channel_mute, menubar_runtime, panel_node_create, popup_choices
 from . import space_axismeld_channel_attributes as channel_attributes
 from . import space_axismeld_channel_editors as channel_editors
 from . import space_axismeld_channel_links as channel_links
@@ -2447,6 +2447,7 @@ def hotbox_open_editor(context, command):
 
 
 _PANEL_CHOICES = {
+    panel_node_create.CHOICE: ('Create Node', panel_node_create.TYPES),
     'NODE_CHOICES': ('Node Editor', ('GeometryNodeTree', 'CompositorNodeTree')),
     'SCRIPT_CHOICES': ('Script Editor', ('TEXT_EDITOR', 'CONSOLE')),
 }
@@ -2454,6 +2455,8 @@ _PANEL_CHOICES = {
 
 def panel_target_id(context, editor):
     """Do not redirect another editor in this area's native history."""
+    if editor == panel_node_create.CHOICE:
+        return panel_node_create.targets(context)
     if editor in _PANEL_CHOICES:
         if not any(panel_target_id(context, key) is not None for key in _PANEL_CHOICES[editor][1]):
             return None
@@ -2502,6 +2505,30 @@ def _choice_origin(context):
     return f'{context.workspace.session_uid}:{menubar_runtime.source_token(context)}'
 
 
+def _draw_node_targets(layout, context, token, origin):
+    from .space_axismeld_layout import _TARGETS, _t
+    layout.operator_context = 'EXEC_REGION_WIN'
+    for key in panel_node_create.TYPES:
+        en, zh, icon = _TARGETS[key]
+        target = panel_node_create.target(context, key)
+        label = _t(context, en, zh)
+        row = layout.row()
+        row.enabled = bool(target)
+        if target:
+            label += '  ·  ' + target[2]
+        op = row.operator('axismeld.change_panel', text=label, translate=False, icon=icon)
+        op.editor, op.token, op.choice_origin = key, token, origin
+        op.node_target = repr(target)
+
+
+class VIEW3D_MT_axismeld_create_node(Menu):
+    bl_label = 'Create Node'
+
+    def draw(self, context):
+        if _panel_enabled(context) and context.area.type == 'VIEW_3D':
+            _draw_node_targets(self.layout, context, _panel_token(context, context.area), _choice_origin(context))
+
+
 def _choose_panel(context, token, editor):
     from .space_axismeld_layout import _TARGETS, _t
     title, choices = _PANEL_CHOICES[editor]
@@ -2511,6 +2538,9 @@ def _choose_panel(context, token, editor):
         if (not _panel_enabled(ctx) or getattr(ctx.area, 'type', '') != 'VIEW_3D' or
                 _panel_token(ctx, ctx.area) != token or
                 _choice_origin(ctx) != origin):
+            return
+        if editor == panel_node_create.CHOICE:
+            _draw_node_targets(menu.layout, ctx, token, origin)
             return
         menu.layout.operator_context = 'EXEC_REGION_WIN'
         for key in choices:
@@ -3013,6 +3043,7 @@ class AXISMELD_OT_change_panel(Operator):
     editor: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     choice_origin: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    node_target: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
@@ -3041,9 +3072,14 @@ class AXISMELD_OT_change_panel(Operator):
         elif area.type != 'VIEW_3D' or area != context.area:
             return {'CANCELLED'}
         target = _PANEL_SUBTYPES.get(self.editor, self.editor)
+        node = panel_node_create.target(context, target) if self.node_target else None
+        if self.node_target and (not self.choice_origin or not node or repr(node) != self.node_target):
+            return {'CANCELLED'}
         try:
             area.ui_type = target
             if area.ui_type == target:
+                if node:
+                    panel_node_create.show_after_switch(context, area, target, node)
                 return {'FINISHED'}
         except (TypeError, ValueError, RuntimeError) as error:
             self.report({'WARNING'}, str(error))
@@ -3159,6 +3195,10 @@ class VIEW3D_MT_axismeld_panels(Menu):
         from axismeld import menubar_actions, viewport_actions
         view.separator()
         token = menubar_runtime.source_token(context)
+        add = view.row()
+        add.enabled = _panel_enabled(context) and bool(panel_node_create.targets(context))
+        add.menu('VIEW3D_MT_axismeld_create_node', text=_t(context, 'Create Node', '创建节点'),
+                 translate=False, icon='NODE_INSERT_ON')
         for key in viewport_actions.PANEL_OBJECT_DIALOGS.values():
             action = menubar_actions.ACTIONS[key]
             possible, reason = menubar_runtime.available(context, 'action', key, token)
@@ -3316,6 +3356,7 @@ classes = (
     VIEW3D_MT_axismeld_panel_cameras,
     AXISMELD_OT_look_through_selected,
     *_panel_groups(),
+    VIEW3D_MT_axismeld_create_node,
     VIEW3D_MT_axismeld_panel_layouts,
     VIEW3D_MT_axismeld_panels,
     AXISMELD_OT_dock_page,

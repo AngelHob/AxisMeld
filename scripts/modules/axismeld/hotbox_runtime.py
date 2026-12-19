@@ -160,6 +160,32 @@ def _camera_clear_source(context, command):
     return None
 
 
+def _focus_detached_tool(context):
+    from bl_ui import space_axismeld_dock as dock
+    from . import adapter
+    from .tool_hotbox import current_tool_root
+
+    # Native dispatch already checked the leaf against the live tool. Carry
+    # only its owner and numeric identities across the key-release guard.
+    root = current_tool_root(context)
+    row = next((key for key, (owner, _) in TOOL_SETTINGS_ITEMS.items() if owner == root), None)
+    if not row or not adapter.available(context, TOOL_SETTINGS, source_id=row)[0]:
+        return {'CANCELLED'}
+    mode = context.mode
+    active = getattr(context.view_layer.objects.active, 'session_uid', None)
+
+    def focus(ctx, _token):
+        if (ctx.mode != mode or getattr(ctx.view_layer.objects.active, 'session_uid', None) != active or
+                not getattr(ctx.area, 'axismeld_tool_settings_detached', False) or
+                not adapter.available(ctx, TOOL_SETTINGS, source_id=row)[0]):
+            return {'CANCELLED'}
+        # The native panel editor resolves the unique matching workspace tab
+        # and checks its lock. Never fall back to a local sidebar toggle.
+        return {'FINISHED'} if dock._focus_existing(ctx.window, ctx.area, 'Tool') else {'CANCELLED'}
+
+    return dock._after_hotbox_release(context, focus, defer=True)
+
+
 def dispatch(context, command, *, file_release_token=0, polygon_row='', control_uid=''):
     """Recheck live availability and record only synchronous successful menu commands."""
     # Native release-only rows are never generic dispatch or replay targets.
@@ -349,6 +375,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row='', control_
             return viewport_actions.run(context, command)
         if viewport_actions.shading_block(context, command):
             return {'CANCELLED'}
+        if command == TOOL_SETTINGS and getattr(context.area, 'axismeld_tool_settings_detached', False):
+            return {'CANCELLED'} if polygon_row else _focus_detached_tool(context)
         available, _reason = adapter.available(context, command)
         if not available:
             return {'CANCELLED'}

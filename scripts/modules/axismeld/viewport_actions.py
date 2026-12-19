@@ -47,6 +47,7 @@ PANEL_EDITORS = MappingProxyType({
     'panel.render_view': 'RENDER_RESULT',
     'panel.hypershade': 'ShaderNodeTree',
     'panel.node_editor': 'NODE_CHOICES',
+    'panel.create_node': 'CREATE_NODE_CHOICES',
     'panel.script_editor': 'SCRIPT_CHOICES',
     'panel.shape_editor': 'SHAPEKEY',
     'panel.time_editor': 'NLA_EDITOR',
@@ -59,6 +60,7 @@ PANEL_EDITOR_LABELS = MappingProxyType({
     'panel.render_view': 'Render Result',
     'panel.hypershade': 'Material Shader',
     'panel.node_editor': 'Geometry / Compositing…',
+    'panel.create_node': '',
     'panel.script_editor': 'Text / Python Console…',
     'panel.shape_editor': 'Shape Key Editor',
     'panel.time_editor': 'Nonlinear Animation',
@@ -1167,6 +1169,7 @@ def available(context, command):
                     'panel.hypershade': 'Requires an active material and a free material editor in this panel.',
                     'panel.shape_editor': 'Requires existing shape keys and no other Dope Sheet mode in this panel.',
                     'panel.node_editor': 'Keep the existing node editor in this panel.',
+                    'panel.create_node': 'Choose an editable material, Geometry Nodes modifier or compositor effect. Keep pinned editors.',
                 }.get(command, 'Requires an unlocked panel outside modal editing')
         return (True, '') if dock.hotbox_panel_available(context) else (
             False, 'Requires an unlocked panel outside modal editing')

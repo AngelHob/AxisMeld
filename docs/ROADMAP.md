@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R233–R236 · 节点添加、测量值、层级选择及找回工具设置（开发中）
+
+- [创建节点](development/2026-12-20-create-node-panel.md)、[网格测量](development/2026-12-20-measureoverlay.md)、[方向键与视区过滤](development/2026-12-20-shortcutlayers.md)和[定位工具设置](development/2026-12-20-toolsettingsfocus.md)进入源码。
+
 ## 2026-12-20 · R229–R232 · 面板工具、工具架快捷键和分离设置页（开发中）
 
 - [面板共用物体工具](development/2026-12-20-panel-object-dialogs.md)、[骨架姿态库](development/2026-12-20-panelpose.md)、[查找已有快捷键](development/2026-12-20-shelfkeypick.md)和[分离工具设置](development/2026-12-20-movetoolcross.md)已接入。

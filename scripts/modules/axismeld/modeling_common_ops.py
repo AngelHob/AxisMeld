@@ -711,7 +711,52 @@ def role_filter_available(context, action):
             _role_parent_visible(context.space_data, action))
 
 
+# Keep the four native Measurement switches authoritative, including manual edits.
+_MEASUREMENTS = ('show_extra_edge_length', 'show_extra_edge_angle',
+                 'show_extra_face_area', 'show_extra_face_angle')
+_measurement_masks = {}
+
+
+def measurement_filter_available(context):
+    view = context.space_data
+    return bool(context.mode == 'EDIT_MESH' and view and view.type == 'VIEW_3D' and
+                view.overlay.show_overlays and view.overlay.show_text and
+                (view.local_view is None or
+                 (hasattr(view, 'axismeld_isolate_counts') and not view.axismeld_isolate_counts())))
+
+
+def _toggle_measurements(view):
+    overlay = view.overlay
+    key = (view.id_data.session_uid, view.as_pointer())
+    before = tuple(getattr(overlay, prop) for prop in _MEASUREMENTS)
+    hide = any(before)
+    after = (False,) * 4 if hide else _measurement_masks.get(key, (True, False, True, False))
+    try:
+        for prop, old, new in zip(_MEASUREMENTS, before, after):
+            if old != new:
+                setattr(overlay, prop, new)
+    except (AttributeError, RuntimeError, TypeError):
+        for prop, old in zip(_MEASUREMENTS, before):
+            if getattr(overlay, prop) != old:
+                setattr(overlay, prop, old)
+        return {'CANCELLED'}
+    if hide:
+        # Drop closed screens and areas only on an explicit toggle, never while drawing menus.
+        if len(_measurement_masks) >= 128:
+            live = {(screen.session_uid, space.as_pointer()) for screen in bpy.data.screens
+                    for area in screen.areas for space in area.spaces if space.type == 'VIEW_3D'}
+            for stale in _measurement_masks.keys() - live:
+                del _measurement_masks[stale]
+        _measurement_masks[key] = before
+    else:
+        _measurement_masks.pop(key, None)
+    return {'FINISHED'}
+
+
+
 def viewport_filter_checked(view, action):
+    if action == 'DIMENSIONS':
+        return any(getattr(view.overlay, prop) for prop in _MEASUREMENTS)
     if action in VIEWPORT_ROLES:
         return (_role_parent_visible(view, action) and
                 not (getattr(view, 'axismeld_hidden_roles', -1) & VIEWPORT_ROLES[action][0]))
@@ -739,6 +784,10 @@ class AXISMELD_OT_viewport_filter(Operator):
 
     def execute(self, context):
         view = context.space_data
+        if self.action == 'DIMENSIONS':
+            if not measurement_filter_available(context):
+                return {'CANCELLED'}
+            return _toggle_measurements(view)
         if self.action in VIEWPORT_ROLES:
             if not role_filter_available(context, self.action):
                 return {'CANCELLED'}
@@ -2064,6 +2113,7 @@ COMMAND_POLLS = {
     **euler_order.COMMAND_POLLS,
     'selection.component_boundary': _component_boundary_poll,
     'display.viewport_image_planes': image_filter_available,
+    'display.viewport_dimensions': measurement_filter_available,
     **{'display.viewport_' + action.lower(): lambda context, action=action: role_filter_available(context, action)
        for action in VIEWPORT_ROLES},
     'object.group_lods': manual_lods.can_create,

@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Mesh Measurements (Edit Mode)': '网格测量值（编辑模式）',
     'Armature Pose Assets...': '骨架姿态资产…',
     'Edit Command Shortcuts': '编辑命令快捷键',
     'Frame Timeline': '适配显示',

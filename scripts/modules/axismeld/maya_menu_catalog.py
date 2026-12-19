@@ -549,13 +549,14 @@ def rebuild_maya_menus(roots, node):
                         raise ValueError('Invalid new panel camera action')
                     unavailable = PANEL_CAMERA_HINTS.get(command, ACTIONS[STEREO]['reason'])
                 elif command in {'panel.camera_sequencer', 'panel.time_editor', 'panel.trax_editor', 'panel.uv_editor',
-                                 'panel.reference_editor', 'panel.edit_layouts'}:
+                                 'panel.reference_editor', 'panel.edit_layouts', 'panel.create_node'}:
                     if (parent_id != identifier.rpartition('.')[0] or reference.get('maya_command') or
                             reference.get('children') or reference.get('options') or kind != 'item'):
                         raise ValueError('Invalid fixed panel action')
                     if command == 'panel.camera_sequencer':
                         label = 'Video Sequencer'
                     unavailable = {
+                        'panel.create_node': 'Choose an existing node tree and open its Add menu in this panel.',
                         'panel.camera_sequencer': 'Show the Blender Video Sequencer in this panel. Keep existing shots and strips.',
                         'panel.time_editor': 'Show Nonlinear Animation in this panel.',
                         'panel.trax_editor': 'Show Nonlinear Animation in this panel.',
