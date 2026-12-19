@@ -976,6 +976,22 @@ class _defs_edit_mesh:
 
     @ToolDef.from_fn
     def edge_slide():
+        def has_middle_drag(context):
+            config = context.window_manager.keyconfigs.user
+            km = config.keymaps.get("3D View Tool: Edit Mesh, Edge Slide") if config else None
+            if not km or km.space_type != 'VIEW_3D' or km.region_type != 'WINDOW':
+                return False
+            # Hint only the unmodified Industry MMB entry, never a rebind or a competing action.
+            matches = [item for item in km.keymap_items
+                       if item.active and item.type == 'MIDDLEMOUSE' and item.key_modifier == 'NONE' and
+                       (item.any or not (item.shift or item.ctrl or item.alt or item.oskey or item.hyper))]
+            if len(matches) != 1:
+                return False
+            item = matches[0]
+            return (item.idname == 'transform.edge_slide' and item.value == 'PRESS' and not item.any and
+                    not item.is_user_modified and not item.is_user_defined and item.id > 0 and
+                    item.properties.release_confirm)
+
         def draw_settings(_context, layout, tool):
             props = tool.operator_properties("transform.edge_slide")
             if (_context and _context.mode == 'EDIT_MESH' and _context.region.type == 'UI' and
@@ -992,6 +1008,10 @@ class _defs_edit_mesh:
                              translate=False)
                     layout.prop(props, "use_clamp", text=_t(_context, "Clamp Drag Range", "限制拖动范围"),
                                 translate=False)
+                    if hasattr(props, "axismeld_slide_drag") and has_middle_drag(_context):
+                        hint = (_t(_context, "MMB drag · Ctrl unclamps", "中键拖动 · Ctrl 临时解限")
+                                if props.use_clamp else _t(_context, "MMB drag to slide", "中键拖动滑移"))
+                        layout.label(text=hint, translate=False)
             layout.prop(props, "correct_uv")
 
         return dict(

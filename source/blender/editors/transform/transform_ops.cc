@@ -64,6 +64,7 @@
 #include "transform.hh"
 #include "transform_convert.hh"
 #include "transform_gizmo.hh"
+#include "transform_mode.hh"
 #include "transform_orientations.hh"
 
 namespace blender {
@@ -717,6 +718,26 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
 
     /* Store data. */
     if (retval) {
+      if (t->mode == TFM_EDGE_SLIDE && !op->opm && STREQ(op->type->idname, OP_EDGE_SLIDE) &&
+          RNA_boolean_get(op->ptr, "axismeld_slide_drag") &&
+          !RNA_boolean_get(op->ptr, "single_side") && CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH &&
+          CTX_wm_region_view3d(C) && ED_view3d_axismeld_maya_panel(C))
+      {
+        const bToolRef *tool = WM_toolsystem_ref_from_context(C);
+        if (tool && STREQ(tool->idname, "builtin.edge_slide")) {
+          if (event && event->type == MIDDLEMOUSE && WM_event_is_mouse_drag_or_press(event) &&
+              (t->flag & T_RELEASE_CONFIRM))
+          {
+            axismeld_slide_drag_begin(t, (event->modifier & KM_CTRL) != 0, -1);
+          }
+          else if (!event && (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST))) {
+            const int side = RNA_int_get(op->ptr, "axismeld_slide_side");
+            if (side >= 0) {
+              axismeld_slide_drag_begin(t, (side & 2) != 0, side & 1);
+            }
+          }
+        }
+      }
       if (t->mode == TFM_TRANSLATION && (t->options & CTX_OBMODE_XFORM_OBDATA)) {
         axismeld_pivot_begin(C, op, t->axismeld_pivot);
       }
@@ -751,7 +772,13 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
   /* XXX insert keys are called here, and require context. */
   t->context = C;
 
-  exit_code = transformEvent(t, op, event);
+  if (t->mode == TFM_EDGE_SLIDE && axismeld_slide_drag_event(t, event)) {
+    WM_window_status_area_tag_redraw(CTX_wm_window(C));
+    exit_code = wmOperatorStatus(0);
+  }
+  else {
+    exit_code = transformEvent(t, op, event);
+  }
   t->context = nullptr;
 
   /* Allow navigation while transforming. */
@@ -815,6 +842,9 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
                    "组件枢轴或选区已改变，已取消变换" :
                    "Component pivot or selection changed. Transform cancelled");
     t->state = TRANS_CANCEL;
+  }
+  if (t->mode == TFM_EDGE_SLIDE && t->state == TRANS_CONFIRM) {
+    axismeld_slide_drag_save(t, op);
   }
   exit_code |= transformEnd(C, t);
 
@@ -1635,6 +1665,11 @@ static void TRANSFORM_OT_edge_slide(wmOperatorType *ot)
   ot->poll_property = transform_poll_property;
 
   RNA_def_float_factor(ot->srna, "value", 0, -10.0f, 10.0f, "Factor", "", -1.0f, 1.0f);
+
+  prop = RNA_def_boolean(ot->srna, "axismeld_slide_drag", false, "Slide Tool Drag", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_int(ot->srna, "axismeld_slide_side", -1, -1, 3, "Slide Reference", "", -1, 3);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 
   prop = RNA_def_boolean(ot->srna, "single_side", false, "Single Side", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);

@@ -4,6 +4,7 @@
 
 #include "BKE_context.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_global.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_library.hh"
@@ -105,6 +106,7 @@ struct RingMenuState {
   float strength = 1.0f;
   bool offset = false, smoothing = false;
   float factor = 0.5f;
+  bool edge_slide = false, clamp = true, correct_uv = true;
   bool operator==(const RingMenuState &) const = default;
 };
 
@@ -2090,9 +2092,16 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
  * command dispatcher and no external snapshot supplies their meaning. */
 static constexpr char loopcut_root[] = "tools.loopcut";
 static constexpr char offset_root[] = "tools.offset_loop";
+static constexpr char edge_slide_root[] = "tools.edge_slide";
+
+static const char *ring_menu_root(const RingMenuState &state)
+{
+  return state.edge_slide ? edge_slide_root : (state.offset ? offset_root : loopcut_root);
+}
+
 enum class RingSetting {
   Slide = 0, Relative = 1, Equal = 2, Multiple = 3, Flip, Flow, More, Less, Auto,
-  Smoothing, Half, Percent,
+  Smoothing, Half, Percent, Clamp, CorrectUV,
 };
 struct RingChoice {
   const char *id, *direction, *en, *zh;
@@ -2127,8 +2136,19 @@ static constexpr RingChoice offset_choices[] = {
     {"tools.offset_loop.amount.ninety", "E", "90%", "90%", RingSetting::Percent, 90},
 };
 
+static constexpr RingChoice edge_slide_choices[] = {
+    {"tools.edge_slide.relative", "N", "Relative", "按比例", RingSetting::Relative},
+    {"tools.edge_slide.equal", "E", "Even Slide", "等距", RingSetting::Equal},
+    {"tools.edge_slide.flip", "NE", "Flip Side", "翻转参考侧", RingSetting::Flip},
+    {"tools.edge_slide.clamp", "W", "Clamp", "限制范围", RingSetting::Clamp},
+    {"tools.edge_slide.correct_uv", "S", "Correct UVs", "校正 UV", RingSetting::CorrectUV},
+};
+
 static Span<RingChoice> ring_menu_choices(const RingMenuState &state)
 {
+  if (state.edge_slide) {
+    return Span<RingChoice>(edge_slide_choices);
+  }
   return state.offset ? Span<RingChoice>(offset_choices) : Span<RingChoice>(ring_choices);
 }
 
@@ -2142,7 +2162,7 @@ static const char *ring_cut_id(const bool offset)
   return offset ? "MESH_OT_offset_edge_loops" : "MESH_OT_loopcut";
 }
 
-static bool ring_menu_state(bContext *C, const bool offset, RingMenuState &state)
+static bool ring_menu_state(bContext *C, const std::string_view root, RingMenuState &state)
 {
   const Object *object = CTX_data_edit_object(C);
   const WorkSpace *workspace = CTX_wm_workspace(C);
@@ -2153,6 +2173,35 @@ static bool ring_menu_state(bContext *C, const bool offset, RingMenuState &state
     return false;
   }
   bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  state.workspace_uid = workspace->id.session_uid;
+  state.object_uid = object->id.session_uid;
+  state.mesh_uid = static_cast<const ID *>(object->data)->session_uid;
+  state.session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
+  if (root == edge_slide_root) {
+    wmOperatorType *ot = WM_operatortype_find("TRANSFORM_OT_edge_slide", true);
+    if (!tool || !STREQ(tool->idname, "builtin.edge_slide") || !ot || G.moving ||
+        WM_operator_find_modal_by_type(CTX_wm_window(C), ot))
+    {
+      return false;
+    }
+    PointerRNA props;
+    if (!WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props)) {
+      props = WM_operator_properties_create_ptr(ot);
+    }
+    for (const char *field : {"use_even", "flipped", "use_clamp", "correct_uv"}) {
+      PropertyRNA *prop = RNA_struct_find_property(&props, field);
+      if (!prop || RNA_property_type(prop) != PROP_BOOLEAN) {
+        return false;
+      }
+    }
+    state.edge_slide = true;
+    state.mode = RNA_boolean_get(&props, "use_even") ? 2 : 1;
+    state.flipped = RNA_boolean_get(&props, "flipped");
+    state.clamp = RNA_boolean_get(&props, "use_clamp");
+    state.correct_uv = RNA_boolean_get(&props, "correct_uv");
+    return true;
+  }
+  const bool offset = root == offset_root;
   wmOperatorType *macro = WM_operatortype_find(ring_macro_id(offset), true);
   wmOperatorType *cut_ot = WM_operatortype_find(ring_cut_id(offset), true);
   wmOperatorType *slide_ot = offset ? nullptr : WM_operatortype_find("TRANSFORM_OT_edge_slide", true);
@@ -2203,10 +2252,6 @@ static bool ring_menu_state(bContext *C, const bool offset, RingMenuState &state
     state.cuts = RNA_int_get(&cut, "number_cuts");
     state.flipped = RNA_boolean_get(&slide, "flipped");
   }
-  state.workspace_uid = workspace->id.session_uid;
-  state.object_uid = object->id.session_uid;
-  state.mesh_uid = static_cast<const ID *>(object->data)->session_uid;
-  state.session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
   state.mode = RNA_enum_get(&cut, "axismeld_position");
   if (offset && state.mode == 3) {
     return false;
@@ -2244,7 +2289,7 @@ static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
 {
   const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
   MenuNode root{};
-  root.id = state.offset ? offset_root : loopcut_root;
+  root.id = ring_menu_root(state);
   root.kind = MenuKind::Menu;
   root.presentation = "radial";
   root.enabled = true;
@@ -2276,6 +2321,18 @@ static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
       item.checked = mode == int(setting);
       if (!state.offset && item.checked && ELEM(setting, RingSetting::Multiple, RingSetting::Slide)) {
         item.label += " " + std::to_string(state.cuts);
+      }
+    }
+    else if (state.edge_slide) {
+      item.indicator = "checkbox";
+      if (setting == RingSetting::Flip) {
+        item.checked = item.enabled && state.flipped;
+        if (!item.enabled) {
+          item.reason = zh ? "需要等距滑移" : "Requires Even Slide";
+        }
+      }
+      else {
+        item.checked = setting == RingSetting::Clamp ? state.clamp : state.correct_uv;
       }
     }
     else if (state.offset && !item.enabled) {
@@ -2321,7 +2378,9 @@ static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
       root.children.push_back(std::move(item));
     }
   }
-  root.children.push_back(std::move(count));
+  if (!state.edge_slide) {
+    root.children.push_back(std::move(count));
+  }
   snapshot.menus.push_back(std::move(root));
 }
 
@@ -2329,10 +2388,44 @@ static bool ring_menu_apply(bContext *C, const RingMenuState &expected, const Ri
 {
   const RingSetting setting = choice.setting;
   RingMenuState state;
-  if (!ring_menu_state(C, expected.offset, state) || state != expected ||
+  if (!ring_menu_state(C, ring_menu_root(expected), state) || state != expected ||
       !ring_choice_enabled(state, setting))
   {
     return false;
+  }
+  if (state.edge_slide) {
+    const char *field;
+    bool value;
+    switch (setting) {
+      case RingSetting::Relative:
+      case RingSetting::Equal:
+        field = "use_even";
+        value = setting == RingSetting::Equal;
+        if (state.mode == int(setting)) {
+          return true;
+        }
+        break;
+      case RingSetting::Flip:
+        field = "flipped";
+        value = !state.flipped;
+        break;
+      case RingSetting::Clamp:
+        field = "use_clamp";
+        value = !state.clamp;
+        break;
+      case RingSetting::CorrectUV:
+        field = "correct_uv";
+        value = !state.correct_uv;
+        break;
+      default:
+        return false;
+    }
+    wmOperatorType *ot = WM_operatortype_find("TRANSFORM_OT_edge_slide", false);
+    PointerRNA props;
+    WM_toolsystem_ref_properties_ensure_from_operator(WM_toolsystem_ref_from_context(C), ot, &props);
+    RNA_boolean_set(&props, field, value);
+    ED_area_tag_redraw(CTX_wm_area(C));
+    return true;
   }
   wmOperatorType *macro = WM_operatortype_find(ring_macro_id(state.offset), false);
   PointerRNA props;
@@ -2480,8 +2573,10 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
       return close_guard(C, op, true);
     }
   }
-  if (data.tool_root == loopcut_root || data.tool_root == offset_root) {
-    if (data.ring_state.offset == (data.tool_root == offset_root) &&
+  if (data.tool_root == loopcut_root || data.tool_root == offset_root ||
+      data.tool_root == edge_slide_root)
+  {
+    if (data.tool_root == ring_menu_root(data.ring_state) &&
         data.direct_context_session && leaf.enabled && leaf.kind == MenuKind::Command &&
         leaf.command == leaf.id && source_context(C, data) &&
         CTX_data_view_layer(C) == data.component_view_layer &&
@@ -3087,7 +3182,8 @@ static wmOperatorStatus start_hotbox(bContext *C,
   const bool history = tool_root == history_root;
   const bool mask = mask_tool_root(tool_root);
   const bool knife = tool_root == knife_root;
-  const bool loopcut = tool_root == loopcut_root || tool_root == offset_root;
+  const bool loopcut = tool_root == loopcut_root || tool_root == offset_root ||
+                       tool_root == edge_slide_root;
   const bool personal = personal_marking_root(tool_root);
   const bool tool = key_mark || personal || mask || knife || loopcut ||
                     tool_root == "tools.select" || tool_root == "tools.move" ||
@@ -3202,7 +3298,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
     if (handler.flag & WM_HANDLER_DO_FREE) {
       continue;
     }
-    if (!paint_space && handler.type == WM_HANDLER_TYPE_OP &&
+    if (!paint_space && tool_root != edge_slide_root && handler.type == WM_HANDLER_TYPE_OP &&
         (tool_root.empty() || (modeling && !object_modeling) || (direct_context && !conversion)) &&
         WM_modal_tool_browse(C, reinterpret_cast<const wmEventHandler_Op *>(&handler), event))
     {
@@ -3242,7 +3338,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
   const bool explicit_menu = !key_mark && RNA_struct_property_is_set(op->ptr, "menu_json");
   RingMenuState ring_state;
   if (loopcut && (!direct_context || explicit_menu || from_key ||
-                  !ring_menu_state(C, tool_root == offset_root, ring_state)))
+                  !ring_menu_state(C, tool_root, ring_state)))
   {
     return OPERATOR_PASS_THROUGH;
   }

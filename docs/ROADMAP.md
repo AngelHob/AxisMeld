@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R353–R357 · 滑动边中键临时越界与独立工具菜单（开发中）
+
+- [滑动边](development/2026-12-20-edgeslide.md) 的[操作提示](development/2026-12-20-slideinput.md)、[当前工具菜单](development/2026-12-20-slidemark.md)和[输入来源](development/2026-12-20-slide-source.md)已接入。[R251–352 接手索引](development/2026-12-20-interaction-index.md)按操作跳转。
+
 ## 2026-12-20 · R348–R352 · 偏移循环边沿中心边双侧定位（开发中）
 
 - [双侧偏移](development/2026-12-20-offset-drag.md) 的[中心边](development/2026-12-20-ringoffset.md)、[拖动](development/2026-12-20-ringdistance.md)、[工具设置](development/2026-12-20-ringoffsetui.md)和[标记菜单](development/2026-12-20-offsetmark.md)已接入源码。

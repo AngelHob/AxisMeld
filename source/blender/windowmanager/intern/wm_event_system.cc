@@ -3240,6 +3240,46 @@ static void wm_handler_operator_insert(wmWindow *win, wmEventHandler_Op *handler
   BLI_addhead(&win->runtime->modalhandlers, handler);
 }
 
+/* Industry Compatible already supplies the middle-button binding. Tag only the merged
+ * tool property copy, leaving the original item and user keymap diffs byte-for-byte intact. */
+static bool wm_axismeld_edge_slide_drag(const bContext *C,
+                                         const bToolRef &tool,
+                                         const wmKeyMapItem &item,
+                                         const wmEvent &event)
+{
+  if (event.type != MIDDLEMOUSE || event.val != KM_PRESS || event.modifier ||
+      event.keymodifier || item.type != MIDDLEMOUSE || item.val != KM_PRESS ||
+      item.keymodifier || item.id <= 0 || (item.flag & (KMI_INACTIVE | KMI_USER_MODIFIED)) ||
+      !STREQ(tool.idname, "builtin.edge_slide") || !STREQ(item.idname, "TRANSFORM_OT_edge_slide") ||
+      !item.ptr || !RNA_boolean_get(item.ptr, "release_confirm") ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_view3d(C) || !CTX_wm_region(C) ||
+      CTX_wm_region(C)->regiontype != RGN_TYPE_WINDOW || CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH ||
+      !ED_view3d_axismeld_maya_panel(C))
+  {
+    return false;
+  }
+  constexpr const char *name = "3D View Tool: Edit Mesh, Edge Slide";
+  wmWindowManager *wm = CTX_wm_manager(C);
+  wmKeyMap *active = WM_keymap_find_all(wm, name, SPACE_VIEW3D, RGN_TYPE_WINDOW);
+  if (!active || WM_keymap_item_find_id(active, item.id) != &item) {
+    return false;
+  }
+  for (const wmKeyMapItem &other : active->items) {
+    if (&other != &item && !(other.flag & KMI_INACTIVE) && WM_event_match(&event, &other)) {
+      return false;
+    }
+  }
+  for (wmKeyConfig &preset : wm->runtime->keyconfigs) {
+    if (STREQ(preset.idname, U.keyconfigstr)) {
+      wmKeyMap *km = WM_keymap_list_find(&preset.keymaps, name, SPACE_VIEW3D, RGN_TYPE_WINDOW);
+      wmKeyMapItem *original = km ? WM_keymap_item_find_id(km, item.id) : nullptr;
+      return original && original->ptr && STREQ(original->idname, item.idname) &&
+             WM_keymap_item_compare(original, &item);
+    }
+  }
+  return false;
+}
+
 /**
  * \warning this function removes a modal handler, when finished.
  */
@@ -3249,7 +3289,8 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
                                                    wmEvent *event,
                                                    PointerRNA *properties,
                                                    const char *kmi_idname,
-                                                   bool *r_completed = nullptr)
+                                                   bool *r_completed = nullptr,
+                                                   const wmKeyMapItem *source_kmi = nullptr)
 {
   wmOperatorStatus retval = OPERATOR_PASS_THROUGH;
 
@@ -3430,6 +3471,11 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
       if (use_tool_properties) {
         WM_toolsystem_ref_properties_init_for_keymap(
             keymap_tool, &tool_properties, properties, ot);
+        if (source_kmi && event && event->type == MIDDLEMOUSE &&
+            wm_axismeld_edge_slide_drag(C, *keymap_tool, *source_kmi, *event))
+        {
+          RNA_boolean_set(&tool_properties, "axismeld_slide_drag", true);
+        }
         properties = &tool_properties;
         use_last_properties = false;
       }
@@ -4132,8 +4178,14 @@ static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
             if (STR_ELEM(keymap->idname, "Pose", "Armature")) {
               bone_tool = wm_axismeld_bone_tool_properties(C, kmi, *event);
             }
-            action |= wm_handler_operator_call(
-                C, handlers, &handler->head, event, bone_tool.data ? &bone_tool : kmi.ptr, kmi.idname);
+            action |= wm_handler_operator_call(C,
+                                                handlers,
+                                                &handler->head,
+                                                event,
+                                                bone_tool.data ? &bone_tool : kmi.ptr,
+                                                kmi.idname,
+                                                nullptr,
+                                                &kmi);
             if (bone_tool.data) {
               WM_operator_properties_free(&bone_tool);
             }

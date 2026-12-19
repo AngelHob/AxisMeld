@@ -102,6 +102,11 @@ struct EdgeSlideParams {
   bool use_even;
   bool flipped;
   bool update_status_bar;
+
+  /* Only the explicit Maya tool drag borrows Ctrl. Never toggle the underlying clamp. */
+  bool slide_drag;
+  bool ctrl_extend;
+  float shortest;
 };
 
 /**
@@ -416,6 +421,82 @@ static void freeEdgeSlideVerts(TransInfo * /*t*/,
   custom_data->data = nullptr;
 }
 
+static bool edge_slide_clamped(const TransInfo *t, const EdgeSlideParams *slp)
+{
+  return !(t->flag & T_ALT_TRANSFORM) && !slp->ctrl_extend;
+}
+
+void axismeld_slide_drag_begin(TransInfo *t, const bool ctrl, const int replay_side)
+{
+  if (t->mode_info != &TransMode_edgeslide || !t->custom.mode.data) {
+    return;
+  }
+  auto *slp = static_cast<EdgeSlideParams *>(t->custom.mode.data);
+  slp->slide_drag = true;
+  slp->ctrl_extend = ctrl;
+  slp->shortest = FLT_MAX;
+  if (replay_side >= 0) {
+    slp->curr_side_unclamp = replay_side;
+  }
+  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+    const auto *sld = static_cast<const EdgeSlideData *>(tc->custom.mode.data);
+    if (sld) {
+      for (const TransDataEdgeSlideVert &sv : sld->sv) {
+        if (sv.edge_len > FLT_EPSILON) {
+          slp->shortest = std::min(slp->shortest, sv.edge_len);
+        }
+      }
+    }
+  }
+}
+
+bool axismeld_slide_drag_event(TransInfo *t, const wmEvent *event)
+{
+  if (t->mode_info != &TransMode_edgeslide || !t->custom.mode.data) {
+    return false;
+  }
+  auto *slp = static_cast<EdgeSlideParams *>(t->custom.mode.data);
+  if (!slp->slide_drag) {
+    return false;
+  }
+
+  /* Only the physical Ctrl mapping is borrowed. A user-mapped snap-invert
+   * on another key and the scene's normal snap setting remain native. */
+  const bool mapped = event->type == EVT_MODAL_MAP;
+  const bool ctrl_key = ELEM(mapped ? event->prev_type : event->type,
+                             EVT_LEFTCTRLKEY,
+                             EVT_RIGHTCTRLKEY);
+  const bool consume = ctrl_key && (!mapped || ELEM(event->val,
+                                                   TFM_MODAL_SNAP_INV_ON,
+                                                   TFM_MODAL_SNAP_INV_OFF));
+  if (consume || event->type == MOUSEMOVE || event->type == MIDDLEMOUSE) {
+    const bool held = (event->modifier & KM_CTRL) != 0;
+    if (slp->ctrl_extend != held) {
+      slp->ctrl_extend = held;
+      slp->update_status_bar = true;
+      t->redraw |= TREDRAW_HARD;
+    }
+  }
+  return consume;
+}
+
+void axismeld_slide_drag_save(TransInfo *t, wmOperator *op)
+{
+  if (t->mode_info != &TransMode_edgeslide || !t->custom.mode.data) {
+    return;
+  }
+  const auto *slp = static_cast<const EdgeSlideParams *>(t->custom.mode.data);
+  if (slp->slide_drag) {
+    /* Redo stores the resulting extension separately from the C-key preference. */
+    RNA_boolean_set(op->ptr, "use_clamp", !(t->flag & T_ALT_TRANSFORM));
+    RNA_boolean_set(op->ptr, "use_even", slp->use_even);
+    RNA_boolean_set(op->ptr, "flipped", slp->flipped);
+    RNA_int_set(op->ptr,
+                "axismeld_slide_side",
+                slp->curr_side_unclamp | (slp->ctrl_extend ? 2 : 0));
+  }
+}
+
 static eRedrawFlag handleEventEdgeSlide(TransInfo *t, const wmEvent *event)
 {
   EdgeSlideParams *slp = static_cast<EdgeSlideParams *>(t->custom.mode.data);
@@ -467,7 +548,7 @@ static void drawEdgeSlide(TransInfo *t)
   }
 
   const EdgeSlideParams *slp = static_cast<const EdgeSlideParams *>(t->custom.mode.data);
-  const bool is_clamp = !(t->flag & T_ALT_TRANSFORM);
+  const bool is_clamp = edge_slide_clamped(t, slp);
 
   const float line_size = ui::theme::get_value_f(TH_OUTLINE_WIDTH) + 0.5f;
 
@@ -690,6 +771,7 @@ static void edge_slide_apply_elem(const TransDataEdgeSlideVert &sv,
                                   const bool use_clamp,
                                   const bool use_even,
                                   const bool use_flip,
+                                  const bool extend_even,
                                   float r_co[3])
 {
   copy_v3_v3(r_co, sv.v_co_orig());
@@ -722,7 +804,8 @@ static void edge_slide_apply_elem(const TransDataEdgeSlideVert &sv,
      */
     if (sv.edge_len > FLT_EPSILON) {
       float co_a[3], co_b[3];
-      const float fac_final = min_ff(sv.edge_len, curr_length_fac) / sv.edge_len;
+      const float distance = extend_even ? curr_length_fac : min_ff(sv.edge_len, curr_length_fac);
+      const float fac_final = distance / sv.edge_len;
 
       add_v3_v3v3(co_a, r_co, sv.dir_side[0]);
       add_v3_v3v3(co_b, r_co, sv.dir_side[1]);
@@ -745,6 +828,8 @@ static void doEdgeSlide(TransInfo *t, float perc)
   slp->perc = perc;
 
   const bool use_clamp = !(t->flag & T_ALT_TRANSFORM);
+  const bool extend_even = slp->slide_drag && !edge_slide_clamped(t, slp) &&
+                           !hasNumInput(&t->num);
   const bool use_even = slp->use_even;
   const bool use_flip = slp->flipped;
 
@@ -766,8 +851,15 @@ static void doEdgeSlide(TransInfo *t, float perc)
     }
 
     for (TransDataEdgeSlideVert &sv : sld->sv) {
-      edge_slide_apply_elem(
-          sv, perc, curr_length_fac, curr_side_unclamp, use_clamp, use_even, use_flip, sv.td->loc);
+      edge_slide_apply_elem(sv,
+                            perc,
+                            curr_length_fac,
+                            curr_side_unclamp,
+                            use_clamp,
+                            use_even,
+                            use_flip,
+                            extend_even,
+                            sv.td->loc);
     }
   }
 }
@@ -777,8 +869,8 @@ static void applyEdgeSlide(TransInfo *t)
   char str[UI_MAX_DRAW_STR];
   size_t ofs = 0;
   float final;
-  const bool is_clamp = !(t->flag & T_ALT_TRANSFORM);
-  const bool is_constrained = !(is_clamp == false || hasNumInput(&t->num));
+  const auto *slp = static_cast<const EdgeSlideParams *>(t->custom.mode.data);
+  const bool is_constrained = edge_slide_clamped(t, slp) && !hasNumInput(&t->num);
 
   final = t->values[0] + t->values_modal_offset[0];
 
@@ -790,6 +882,16 @@ static void applyEdgeSlide(TransInfo *t)
   /* Only do this so out of range values are not displayed. */
   if (is_constrained) {
     CLAMP(final, -1.0f, 1.0f);
+    if (slp->slide_drag && slp->use_even) {
+      /* Invert doEdgeSlide's mapping from factor to distance from the reference
+       * end. Stop all vertices together, instead of clipping each separately. */
+      const EdgeSlideData *active = edgeSlideFirstGet(t);
+      const float length = active->sv[active->curr_sv_index].edge_len;
+      if (length > slp->shortest) {
+        const float limit = 2.0f * (slp->shortest / length) - 1.0f;
+        final = slp->flipped ? std::min(final, limit) : std::max(final, -limit);
+      }
+    }
   }
 
   applyNumInput(&t->num, &final);
@@ -831,7 +933,7 @@ static void edge_slide_status(TransInfo *t)
 
   const bool flipped = slp->flipped;
   const bool use_even = slp->use_even;
-  const bool is_clamp = !(t->flag & T_ALT_TRANSFORM);
+  const bool is_clamp = edge_slide_clamped(t, slp);
   const bool is_precision = t->modifiers & MOD_PRECISION;
   const bool is_snap = t->modifiers & MOD_SNAP;
   const bool is_snap_invert = t->modifiers & MOD_SNAP_INVERT;
@@ -840,7 +942,12 @@ static void edge_slide_status(TransInfo *t)
   status.modal_keymap(IFACE_("Confirm"), keymap, TFM_MODAL_CONFIRM);
   status.modal_keymap(IFACE_("Cancel"), keymap, TFM_MODAL_CANCEL);
   status.modal_keymap(IFACE_("Snap"), keymap, TFM_MODAL_SNAP_TOGGLE, is_snap);
-  status.modal_keymap(IFACE_("Snap Invert"), keymap, TFM_MODAL_SNAP_INV_ON, is_snap_invert);
+  if (slp->slide_drag) {
+    status.item_bool(IFACE_("Extend Slide"), slp->ctrl_extend, ICON_EVENT_CTRL);
+  }
+  else {
+    status.modal_keymap(IFACE_("Snap Invert"), keymap, TFM_MODAL_SNAP_INV_ON, is_snap_invert);
+  }
   status.modal_keymap(IFACE_("Set Snap Base"), keymap, TFM_MODAL_EDIT_SNAP_SOURCE_ON);
   status.modal_keymap(IFACE_("Move"), keymap, TFM_MODAL_TRANSLATE);
   status.modal_keymap(IFACE_("Rotate"), keymap, TFM_MODAL_ROTATE);
@@ -877,6 +984,7 @@ static void edge_slide_transform_matrix_fn(TransInfo *t, float mat_xform[4][4])
                         !(t->flag & T_ALT_TRANSFORM),
                         slp->use_even,
                         slp->flipped,
+                        slp->slide_drag && !edge_slide_clamped(t, slp) && !hasNumInput(&t->num),
                         final_co);
 
   if (tc->use_local_mat) {

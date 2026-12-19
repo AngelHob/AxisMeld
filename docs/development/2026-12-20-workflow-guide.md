@@ -8,6 +8,8 @@
 | R18，9514d0a3f35 | 修正参数格目录、返回中心、层列表、反馈和倒角保护。已有的一次编译结束 | 修复后的菜单是否可用，窗口是否正常 |
 | R19 起的功能开发 | [更改日志](../CHANGELOG.md)与[按条目记录的待验场景](2026-12-19-interaction-worklist.md) | 还没有针对这些功能的宿主验证或生产结论 |
 
+[R251–352 接手索引](2026-12-20-interaction-index.md)覆盖浮窗、菜单撕离、中键重复、通道多选、走选、视区、插入及偏移循环边。后续独立滑动边沿用原生中键与释放确认，调用路径见[中键来源](2026-12-20-slide-source.md)。
+
 ## 按工作入口拆分
 
 下表的 Python 模块位于 [axismeld](../../scripts/modules/axismeld) 或 [bl_ui](../../scripts/startup/bl_ui)。原生文件位于 [editors](../../source/blender/editors) 和 [windowmanager](../../source/blender/windowmanager)。相同菜单命令、调用参数与执行回调尽量只有一份。

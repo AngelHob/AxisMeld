@@ -159,6 +159,9 @@ wmOperator *transform_mode_edge_seq_slide_operator_get(const TransInfo *t);
 
 extern TransModeInfo TransMode_edgeslide;
 void transform_mode_edge_slide_reproject_input(TransInfo *t);
+void axismeld_slide_drag_begin(TransInfo *t, bool ctrl, int replay_side);
+bool axismeld_slide_drag_event(TransInfo *t, const wmEvent *event);
+void axismeld_slide_drag_save(TransInfo *t, wmOperator *op);
 
 /* `transform_mode_gpopacity.cc` */
 
