@@ -200,7 +200,7 @@ def validate_global_bindings(base, bindings):
                             or operator == HELD_GESTURES[command]):
                         continue
                 elif command in VIEW_STEP_KEYS or command in interaction_keys.STRICT_FALLBACKS:
-                    if command in interaction_keys.ARRANGEMENTS and name == 'Mesh':
+                    if command in interaction_keys.OPTIONAL_OBJECT_KEYS and name == 'Mesh':
                         continue
                     if name not in {'Object Mode', 'Mesh', 'Object Non-modal', '3D View Generic', '3D View'}:
                         continue
@@ -425,6 +425,11 @@ def generate_keymaps(base, bindings):
                     content['items'].append(('axismeld.command',
                                              {'type': bracket, 'value': 'PRESS', 'shift': True},
                                              {'active': False, 'properties': [('command', command)]}))
+            # No Maya default for these menu actions. Keep the keyboard recorder blank.
+            for command in interaction_keys.CAMERA_ACTIONS:
+                if command not in bindings:
+                    content['items'].append(('axismeld.command', {'type': 'NONE', 'value': 'PRESS'},
+                                             {'active': False, 'properties': [('command', command)]}))
         if (name == 'Curve' and not args.get('modal') and args.get('space_type', 'EMPTY') == 'EMPTY' and
                 args.get('region_type', 'WINDOW') == 'WINDOW'):
             # Ctrl+L keeps Select Linked. Defer to custom profile bindings even in later maps.
@@ -614,7 +619,7 @@ def smooth_key_free(keyconfigs, mode, command):
 
 def interaction_key_free(context, command, event):
     """Keep an effective custom binding ahead of an implicit Maya chord."""
-    if command in interaction_keys.ARRANGEMENTS and (
+    if command in interaction_keys.OPTIONAL_OBJECT_KEYS and (
             event.type not in KEY_TYPES or event.type.endswith('MOUSE')):
         return False
     configs = context.window_manager.keyconfigs

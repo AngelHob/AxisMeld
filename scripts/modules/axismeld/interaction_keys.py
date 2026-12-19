@@ -14,7 +14,10 @@ ARRANGEMENTS = {
     'panel.previous_arrangement': ('LEFT_BRACKET', 'Previous Arrangement', 'PreviousViewArrangement'),
     'panel.next_arrangement': ('RIGHT_BRACKET', 'Next Arrangement', 'NextViewArrangement'),
 }
-STRICT_FALLBACKS = VIEW_FALLBACKS | ARRANGEMENTS.keys()
+# These viewport commands already have menu handlers. Expose editable, unassigned keys only.
+CAMERA_ACTIONS = ('view.cycle_through_cameras', 'view.select_camera')
+OPTIONAL_OBJECT_KEYS = frozenset((*ARRANGEMENTS, *CAMERA_ACTIONS))
+STRICT_FALLBACKS = VIEW_FALLBACKS | OPTIONAL_OBJECT_KEYS
 DEFAULT_MATERIAL = 'view.use_default_material'
 RECENT_TOOL = 'tool.recent'
 ISOLATE_SELECTED = 'display.isolate_selected'
@@ -31,14 +34,16 @@ PANEL_CHORDS = {CREATE_CAMERA: 'C', DEFAULT_MATERIAL: 'FIVE'}
 WALK = {'selection.walk_' + direction.lower(): direction for direction in ('UP', 'DOWN', 'LEFT', 'RIGHT')}
 VIEW_TIME = frozenset((*viewport_time.ACTIONS, *viewport_time.PIES))
 REPEAT = viewport_time.REPEAT | frozenset(WALK)
-OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK, *ARRANGEMENTS})
+OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK, *OPTIONAL_OBJECT_KEYS})
 VIEW = (menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS |
         {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | VIEW_FALLBACKS | SIZE_KEYS | VIEW_TIME)
 KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED, VIRTUAL_TIME}
-ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS, {VIRTUAL_TIME, VIEW_HOME})
+ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS, CAMERA_ACTIONS,
+                         {VIRTUAL_TIME, VIEW_HOME})
 ALIASES = {
     'SearchEngine': SEARCH,
     'GoToDefaultView': VIEW_HOME,
+    'CycleThroughCameras': 'view.cycle_through_cameras',
     **{rtc: key for key, (_, _, rtc) in ARRANGEMENTS.items()},
     'TimeDraggerToolActivate': VIRTUAL_TIME,
     'TimeDraggerToolDeactivate': VIRTUAL_TIME,
