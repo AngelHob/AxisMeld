@@ -1350,7 +1350,7 @@ class _defs_edit_mesh:
                 if (getattr(bpy.context.window_manager.keyconfigs.active, "name", "") == "AxisMeld_Maya_2026" and
                         not bpy.context.preferences.view.use_axismeld_blender_ui):
                     from axismeld.smooth_display import draw_knife_preview
-                    from .space_axismeld_layout import _t
+                    from .space_axismeld_layout import _t, is_maya_panel
                     draw_knife_preview(bpy.context, layout, tool)
                     label = _t(bpy.context, "Edge Snap Step", "边吸附步长")
                     keymap = bpy.context.window_manager.keyconfigs.user.keymaps.get("Knife Tool Modal Map")
@@ -1373,6 +1373,9 @@ class _defs_edit_mesh:
                         title = _t(bpy.context, "Edge Divisions", "边等分数")
                         layout.prop(props, "axismeld_snap_divisions",
                                     text=f"{title} ({step}%)", translate=False)
+                    if is_maya_panel(bpy.context):
+                        layout.prop(props, "axismeld_loop_flow", slider=True,
+                                    text=_t(bpy.context, "Loop Edge Flow", "插环边流"), translate=False)
                     layout.prop(props, "axismeld_cut_segments",
                                 text=_t(bpy.context, "New Edge Segments", "新边段数"), translate=False)
                     layout.prop(props, "axismeld_set_cut_smoothing",
@@ -1380,7 +1383,6 @@ class _defs_edit_mesh:
                     if props.axismeld_set_cut_smoothing:
                         layout.prop(props, "axismeld_smoothing_angle",
                                     text=_t(bpy.context, "Smoothing Angle", "平滑角度"), translate=False)
-                    from .space_axismeld_layout import is_maya_panel
                     if is_maya_panel(bpy.context) and hasattr(props, "axismeld_line_color"):
                         palette = layout.row(align=True)
                         palette.use_property_split = False

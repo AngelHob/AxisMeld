@@ -454,6 +454,12 @@ struct KnifeTool_OpData : KnifeStroke {
   bool axismeld_snap_first = false;
   float axismeld_smoothing_angle = -1.0f;
   int axismeld_cut_segments = 1;
+  float axismeld_loop_flow = 0.0f;
+  struct LoopTarget {
+    KnifeVert *point;
+    float3 co;
+  };
+  Vector<LoopTarget> loop_targets;
   bool ignore_edge_snapping;
   bool ignore_vert_snapping;
 
@@ -2896,6 +2902,17 @@ static void knife_make_cuts(KnifeTool_OpData *kcd, int ob_index)
   const bool collect = set_smoothing || segments > 1 || kcd->slice.output_ready;
   for (auto [f, list] : fhash.items()) {
     knife_make_face_cuts(kcd, bm, f, list, collect ? &cut_edges : nullptr);
+  }
+  if (!kcd->loop_targets.is_empty()) {
+    const bool complete = std::all_of(
+        kcd->loop_targets.begin(), kcd->loop_targets.end(), [](const auto &target) {
+          return target.point->v && !target.point->is_invalid;
+        });
+    if (complete) {
+      for (const auto &target : kcd->loop_targets) {
+        copy_v3_v3(target.point->v->co, target.co);
+      }
+    }
   }
   if (set_smoothing && !cut_edges.is_empty()) {
     knife_set_cut_smoothing(cut_edges.as_span(), kcd->axismeld_smoothing_angle);
@@ -7030,7 +7047,177 @@ struct KnifeLoopPath {
   };
   Vector<Point> points;
   Vector<Segment> segments;
+  Vector<float3> fitted;
+  Vector<float3> fitted_cage;
 };
+
+/* Across the quad strip use the unique continuation which does not turn
+ * into either incident face. A boundary may have no outer support. */
+static bool knife_loop_support(BMEdge *input, BMVert *v, BMVert *&outer)
+{
+  outer = nullptr;
+  if (BM_elem_flag_test(v, BM_ELEM_HIDDEN) || !BM_vert_is_manifold(v)) {
+    return false;
+  }
+  const bool boundary = BM_vert_is_boundary(v);
+  const int edges = BM_vert_edge_count(v);
+  const bool corner = boundary && edges == 2 && BM_vert_face_count(v) == 1;
+  if (!corner && (edges != (boundary ? 3 : 4) || BM_vert_face_count(v) != (boundary ? 2 : 4))) {
+    return false;
+  }
+  BMIter iter;
+  BMFace *face;
+  BM_ITER_ELEM (face, &iter, v, BM_FACES_OF_VERT) {
+    if (face->len != 4 || BM_elem_flag_test(face, BM_ELEM_HIDDEN)) {
+      return false;
+    }
+  }
+  BMEdge *edge;
+  BM_ITER_ELEM (edge, &iter, v, BM_EDGES_OF_VERT) {
+    if (BM_elem_flag_test(edge, BM_ELEM_HIDDEN) ||
+        !(BM_edge_is_boundary(edge) || BM_edge_is_contiguous(edge)))
+    {
+      return false;
+    }
+    if (edge != input && !BM_edge_share_face_check(input, edge)) {
+      if (outer) {
+        return false;
+      }
+      outer = BM_edge_other_vert(edge, v);
+      if (BM_elem_flag_test(outer, BM_ELEM_HIDDEN)) {
+        return false;
+      }
+    }
+  }
+  return outer || boundary;
+}
+
+/* Use the same projected cubic section as Edit Edge Flow, evaluated directly
+ * on the uncut mesh. Keep the actual split factor for all mesh attributes. */
+static bool knife_loop_fitted_point(const KnifeLoopPath::Point &point,
+                                    const float strength,
+                                    float3 &result)
+{
+  BMEdge *edge = point.hit.kfe->e;
+  BMVert *before, *after;
+  if (!knife_loop_support(edge, edge->v1, before) ||
+      !knife_loop_support(edge, edge->v2, after) || before == after)
+  {
+    return false;
+  }
+  const float3 a(edge->v1->co), b(edge->v2->co);
+  const float3 chord = b - a;
+  const float length = math::length(chord);
+  if (!(length > 0.0f) || !std::isfinite(length)) {
+    return false;
+  }
+  const float3 axis = chord / length;
+  auto handle = [&](const float3 &side, const float3 &direction, BMVert *outer, float3 &target) {
+    const float3 tangent = outer ? side - float3(outer->co) : direction;
+    const float forward = math::dot(tangent, direction);
+    if (!(forward > 0.35f * math::length(tangent)) || !std::isfinite(forward)) {
+      return false;
+    }
+    target = side + tangent * (length / (3.0f * forward));
+    return true;
+  };
+  float3 p, q;
+  if (!handle(a, axis, before, p) || !handle(b, -axis, after, q)) {
+    return false;
+  }
+  const float t = point.factor;
+  const float3 mid = math::interpolate(p, q, t);
+  const float3 first = math::interpolate(math::interpolate(a, p, t), mid, t);
+  const float3 last = math::interpolate(mid, math::interpolate(q, b, t), t);
+  const float3 base(point.hit.hit);
+  result = math::interpolate(base, math::interpolate(first, last, t), strength);
+  if (math::length_squared(result - base) <= 1.0e-12f * length * length) {
+    result = base;
+  }
+  return is_finite_v3(result);
+}
+
+static bool knife_loop_quad_safe(const float3 &normal,
+                                 const float3 &a,
+                                 const float3 &b,
+                                 const float3 &c,
+                                 const float3 &d)
+{
+  const float3 corners[] = {a, b, c, d};
+  for (int i = 0; i < 4; i++) {
+    const float3 next = corners[(i + 1) % 4] - corners[i];
+    const float3 prev = corners[(i + 3) % 4] - corners[i];
+    const float area = math::dot(math::cross(next, prev), normal);
+    if (!std::isfinite(area) || !(area > 1.0e-6f * math::length(next) * math::length(prev))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static void knife_loop_fit(const KnifeTool_OpData &data,
+                           const Map<BMFace *, BMEdge *> &crossed,
+                           KnifeLoopPath &path)
+{
+  if (!(data.axismeld_loop_flow > 0.0f) || data.isolation.session || path.segments.is_empty()) {
+    return;
+  }
+  Object *object = data.objects[path.points.first().hit.ob_index];
+  if (!object || !object->data || object->data->us != 1 || id_cast<Mesh *>(object->data)->key) {
+    return;
+  }
+  for (const ModifierData &md : object->modifiers) {
+    if ((md.mode & eModifierMode_Realtime) && (md.mode & eModifierMode_Editmode)) {
+      return;
+    }
+  }
+  Vector<float3> targets;
+  targets.reserve(path.points.size());
+  for (const KnifeLoopPath::Point &point : path.points) {
+    BMIter iter;
+    BMFace *face;
+    BM_ITER_ELEM (face, &iter, point.hit.kfe->e, BM_FACES_OF_EDGE) {
+      if (!crossed.contains(face)) {
+        return;
+      }
+    }
+    float3 target;
+    if (!knife_loop_fitted_point(point, data.axismeld_loop_flow, target)) {
+      return;
+    }
+    targets.append(target);
+  }
+  for (const KnifeLoopPath::Segment &segment : path.segments) {
+    BMLoop *loop = BM_face_edge_share_loop(segment.face, path.points[segment.from].hit.kfe->e);
+    float3 normal;
+    if (!loop || !(BM_face_calc_normal(segment.face, normal) > 0.0f)) {
+      return;
+    }
+    const float3 a(loop->v->co), b(loop->next->v->co);
+    const float3 c(loop->next->next->v->co), d(loop->prev->v->co);
+    const float3 &p = targets[segment.from], &q = targets[segment.to];
+    if (!knife_loop_quad_safe(normal, a, b, c, d) ||
+        !knife_loop_quad_safe(normal, a, p, q, d) ||
+        !knife_loop_quad_safe(normal, p, b, c, q))
+    {
+      return;
+    }
+  }
+
+  /* Accept the entire strip together, including both ends of an open loop. */
+  Vector<float3> cage;
+  cage.reserve(targets.size());
+  for (const float3 &target : targets) {
+    float3 world;
+    mul_v3_m4v3(world, object->object_to_world().ptr(), target);
+    if (!is_finite_v3(world)) {
+      return;
+    }
+    cage.append(world);
+  }
+  path.fitted = std::move(targets);
+  path.fitted_cage = std::move(cage);
+}
 
 static int knife_loop_hover_mode(bContext *C, const wmEvent &event)
 {
@@ -7158,6 +7345,7 @@ static bool knife_loop_path(KnifeTool_OpData &data,
       path.segments.append({face, from, to});
     }
   }
+  knife_loop_fit(data, crossed, path);
   return !path.segments.is_empty();
 }
 
@@ -7170,15 +7358,19 @@ static void knife_loop_draw(const KnifeTool_OpData &data,
   /* The paint cursor is already scissored to the active region. */
   const auto clip = eV3DProjTest(V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR);
   for (const KnifeLoopPath::Segment &segment : path.segments) {
-    const float *a = path.points[segment.from].hit.cagehit;
-    const float *b = path.points[segment.to].hit.cagehit;
+    const float3 a = path.fitted_cage.is_empty() ?
+                         float3(path.points[segment.from].hit.cagehit) :
+                         path.fitted_cage[segment.from];
+    const float3 b = path.fitted_cage.is_empty() ?
+                         float3(path.points[segment.to].hit.cagehit) :
+                         path.fitted_cage[segment.to];
     float2 start, end;
     if (ED_view3d_project_float_global(data.region, a, start, clip) == V3D_PROJ_RET_OK &&
         ED_view3d_project_float_global(data.region, b, end, clip) == V3D_PROJ_RET_OK)
     {
       lines.append(start + offset);
       lines.append(end + offset);
-      knife_division_markers(markers, float3(a), float3(b), data.axismeld_cut_segments);
+      knife_division_markers(markers, a, b, data.axismeld_cut_segments);
     }
   }
   if (lines.is_empty()) {
@@ -7238,6 +7430,14 @@ static bool knife_loop_insert(KnifeTool_OpData &data, const float2 &mval, const 
       return false; /* Only the temporary knife graph exists so far. */
     }
   }
+  for (const int i : path.fitted.index_range()) {
+    KnifeVert *point = path.points[i].hit.v;
+    if (!point || point->v || point->is_invalid || !point->is_splitting) {
+      data.loop_targets.clear();
+      break;
+    }
+    data.loop_targets.append({point, path.fitted[i]});
+  }
   const int index = data.curr.ob_index;
   knifetool_finish_single_pre(&data, index);
   knifetool_finish_single_post(&data, data.objects[index]);
@@ -7289,6 +7489,7 @@ static void knife_preview_draw(bContext *C,
     knife_marker_colors(data.colors, has_props ? &props : nullptr);
     if (has_props) {
       data.axismeld_cut_segments = RNA_int_get(&props, "axismeld_cut_segments");
+      data.axismeld_loop_flow = RNA_float_get(&props, "axismeld_loop_flow");
     }
   }
   knife_pos_data_clear(&data.prev);
@@ -7507,6 +7708,7 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
   if ((first_click || loop) && kcd->axismeld_edge_snap && ED_view3d_axismeld_maya_panel(C)) {
     knife_marker_colors(kcd->colors, op->ptr);
     kcd->axismeld_cut_segments = RNA_int_get(op->ptr, "axismeld_cut_segments");
+    kcd->axismeld_loop_flow = RNA_float_get(op->ptr, "axismeld_loop_flow");
   }
   if ((first_click || loop) && !quick_slice && kcd->axismeld_edge_snap &&
       !(U.flag & USER_AXISMELD_BLENDER_UI) &&
@@ -7757,6 +7959,17 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
                          true,
                          "Maya Cut Modifiers",
                          "After the first point, use Shift for edge steps and Ctrl to ignore snapping");
+  RNA_def_property_flag(prop, PROP_HIDDEN);
+  prop = RNA_def_float(ot->srna,
+                       "axismeld_loop_flow",
+                       0.0f,
+                       0.0f,
+                       1.0f,
+                       "Loop Edge Flow",
+                       "Fit a new loop to neighboring curvature. Unsupported strips stay straight",
+                       0.0f,
+                       1.0f);
+  RNA_def_property_subtype(prop, PROP_FACTOR);
   RNA_def_property_flag(prop, PROP_HIDDEN);
   prop = RNA_def_int(ot->srna,
                      "axismeld_cut_segments",

@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Loop Edge Flow': '插环边流',
+    'Fit a new loop to neighboring curvature. Unsupported strips stay straight': '沿邻面曲率调整新插环。支撑不足时整圈保持直线插环。',
     'Potential conflict': '潜在冲突',
     'This conflict is no longer reported': '当前已无此冲突提示',
     'Show only bindings involved in this potential conflict. No shortcuts are changed.': '只显示此次潜在冲突涉及的绑定，不更改快捷键。',
