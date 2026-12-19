@@ -5,6 +5,7 @@
 from . import viewport_actions as view
 from .modeling_common import VIEWPORT_FILTERS, VIEWPORT_ROLES, VIEWPORT_SETTINGS
 
+VIEW = 'panel.view'
 SHADING = 'panel.shading'
 LIGHTING = 'panel.lighting'
 SHOW = 'panel.show'
@@ -23,7 +24,13 @@ _COMMANDS = frozenset({
 _OVERLAYS = {'show_text', 'show_stats', 'show_relationship_lines'}
 _PREVIEW = {'use_scene_lights', 'use_scene_world', 'use_scene_lights_render', 'use_scene_world_render'}
 _FLAT = {'axismeld_flat_triangles', 'axismeld_shade_selected'}
+_FRAME = frozenset({'view.focus_selected', 'view.frame_all'})
+_CAMERA = frozenset({view.GATE_MASK, *view.FRAME_CHOICES, *view.FILM_FITS})
+_FREE = _FRAME | frozenset({view.PERSP_ORTHO, view.VIEW_HOME, *view.AXIS_VIEWS,
+                           *view.VIEW_STEPS, view.LOOK_AT_SELECTION, view.CENTER_SELECTED,
+                           view.FRAME_CHILDREN})
 ACTIONS = {
+    VIEW: _CAMERA | _FREE,
     SHADING: _COMMANDS | _FLAT | {'shading.type.' + key for key in _TYPES},
     LIGHTING: frozenset({'view.shadows', *_PREVIEW, *('light.' + key for key in _LIGHTS),
                          *(mode + '.' + key for mode in _MODES for key in _LAMPS)}),
@@ -52,6 +59,42 @@ def mark(layout, context, menu, action, source=None):
         layout.context_string_set('axismeld_repeat_token', source)
 
 
+def view_title(context):
+    from bl_ui.space_axismeld_menubar import _compact_view_source
+    return not context.space_data.region_quadviews and _compact_view_source(context) is not None
+
+
+def _view_scope(context, action):
+    from . import view_bookmarks
+    space = context.space_data
+    pane = space.region_3d
+    if not pane or space.region_quadviews or getattr(space, 'mirror_xr_session', False):
+        return False
+    if action in _CAMERA:
+        return pane.view_perspective == 'CAMERA'
+    return (action in _FREE and pane.view_perspective in {'PERSP', 'ORTHO'} and
+            view_bookmarks.available(space))
+
+
+def mark_view(layout, context, action, source):
+    if source and action in ACTIONS[VIEW] and _view_scope(context, action) and view_title(context):
+        mark(layout, context, VIEW, action, source)
+
+
+def _view_target(context, action, source):
+    from . import menubar_runtime as runtime
+    if (context.region_data != context.space_data.region_3d or not _view_scope(context, action) or
+            not view_title(context)):
+        return None
+    if action in view.FRAME_CHOICES:
+        # The row changes identity with its checked state. Never bypass camera warnings.
+        action = view.NO_GATE if context.space_data.overlay.show_camera_guides else view.RESOLUTION_GATE
+    if action in {'view.focus_selected', view.LOOK_AT_SELECTION, view.CENTER_SELECTED, view.FRAME_CHILDREN}:
+        if not view.frame_available(context):
+            return None
+    return action if runtime.available(context, 'command', action, source)[0] else None
+
+
 def _reverse(context, menu, action):
     from bl_ui.space_axismeld_layout import is_maya_panel
     from . import menubar_runtime as runtime
@@ -62,6 +105,8 @@ def _reverse(context, menu, action):
     source = token(context)
     if not source:
         return None
+    if menu == VIEW:
+        return action if _view_target(context, action, source) else None
     space = context.space_data
     shading = space.shading
     if menu == SHOW:
@@ -137,6 +182,14 @@ def run(context, menu, action):
     try:
         space = context.space_data
         shading = space.shading
+        if menu == VIEW:
+            if action == 'view.frame_all':
+                return bpy.ops.view3d.view_all('EXEC_DEFAULT', False, center=False, use_all_regions=False)
+            if action == 'view.focus_selected':
+                return bpy.ops.view3d.view_selected('EXEC_DEFAULT', False, use_all_regions=False)
+            if action in view.FRAME_CHOICES:
+                action = view.NO_GATE if space.overlay.show_camera_guides else view.RESOLUTION_GATE
+            return runtime.run(context, 'command', action, token(context))
         if menu == SHOW and action in _FILTERS:
             return bpy.ops.axismeld.viewport_filter('EXEC_DEFAULT', False, action=action)
         if menu == SHOW and action in _SETTINGS:

@@ -438,6 +438,7 @@ struct MenuRepeatPress {
   std::string identifier;
   std::string source;
   bool cancelled = false;
+  bool left_title = false;
 };
 
 struct HandleButtonData {
@@ -11802,6 +11803,45 @@ static std::optional<MenuRepeatPress> menu_repeat_target(const Button *but)
   return MenuRepeatPress{name->c_str(), id->c_str(), token->c_str()};
 }
 
+static void menu_repeat_scroll(bContext *C,
+                               PopupBlockHandle *menu,
+                               const wmEvent *event,
+                               int start_y,
+                               bool release);
+
+static void menu_repeat_pan_header(bContext *C,
+                                   const wmEvent *event,
+                                   const int start[2],
+                                   const bool release)
+{
+  wmOperatorType *ot = WM_operatortype_find("VIEW2D_OT_pan", true);
+  if (!ot || !WM_operator_poll(C, ot)) {
+    return;
+  }
+
+  /* Include the threshold movement even on a short drag with no further motion. */
+  if (start[0] != event->xy[0]) {
+    PointerRNA props = WM_operator_properties_create_ptr(ot);
+    RNA_int_set(&props, "deltax", start[0] - event->xy[0]);
+    RNA_int_set(&props, "deltay", 0);
+    const wmOperatorStatus result = WM_operator_name_call_ptr(
+        C, ot, wm::OpCallContext::ExecDefault, &props, nullptr);
+    WM_operator_properties_free(&props);
+    if (!(result & OPERATOR_FINISHED)) {
+      return;
+    }
+  }
+  if (!release) {
+    /* view_pan_invoke records the invoking button as its release event. Start
+     * at the current position because the first delta was already consumed.
+     * This is an argument to a synchronous call, never an event queue entry. */
+    wmEvent trigger = *event;
+    trigger.type = MIDDLEMOUSE;
+    trigger.val = KM_PRESS;
+    WM_operator_name_call_ptr(C, ot, wm::OpCallContext::InvokeDefault, nullptr, &trigger);
+  }
+}
+
 /* Native menus start panning on press, before a synthetic click can arrive.
  * Hold only a marked title, with state owned by the active button. */
 static bool menu_repeat_event(bContext *C,
@@ -11860,19 +11900,44 @@ static bool menu_repeat_event(bContext *C,
   const bool abort = ELEM(event->type, WINDEACTIVATE, EVT_BUT_CANCEL, EVT_ESCKEY, RIGHTMOUSE);
   const int start[2] = {data->dragstartx, data->dragstarty};
   if (!scope || data->cancel || data->window != win || data->region != region || event->modifier ||
-      event->keymodifier || ISKEYBOARD(event->type) ||
-      (ISMOUSE_BUTTON(event->type) && !release) ||
-      ((ISMOUSE_MOTION(event->type) || release) &&
-       (WM_event_drag_test(event, start) || !button_contains_point_px(active, region, event->xy))))
+      event->keymodifier || ISKEYBOARD(event->type) || (ISMOUSE_BUTTON(event->type) && !release))
   {
     pending->cancelled = true;
+  }
+  if (!abort && !pending->cancelled && (ISMOUSE_MOTION(event->type) || release)) {
+    pending->left_title |= !button_contains_point_px(active, region, event->xy);
+    if (WM_event_drag_test(event, start)) {
+      pending->cancelled = true;
+      const std::optional<MenuRepeatPress> target = menu_repeat_target(active);
+      const bool same = target && target->name == pending->name &&
+                        target->identifier == pending->identifier &&
+                        target->source == pending->source && active->block->handle == menu &&
+                        button_contains_point_px(active, region, start);
+      const bool scroll = menu && active->block == region->runtime->uiblocks.first() &&
+                          (active->block->flag & (BLOCK_CLIPTOP | BLOCK_CLIPBOTTOM));
+      const bool pan = header && data->area == area && CTX_wm_region(C) == region &&
+                       !(region->v2d.keepofs & V2D_LOCKOFS_X);
+      if (same && (scroll || pan)) {
+        /* Closing the pressed button can also free an open child menu. Only
+         * the parent popup or the header owns the rest of this gesture. */
+        data->cancel = true;
+        button_activate_exit(C, active, data, false, false);
+        if (scroll) {
+          menu_repeat_scroll(C, menu, event, start[1], release);
+        }
+        else if (CTX_wm_window(C) == win && CTX_wm_area(C) == area && CTX_wm_region(C) == region) {
+          menu_repeat_pan_header(C, event, start, release);
+        }
+        return true;
+      }
+    }
   }
   if (!release && !abort) {
     return true;
   }
 
   bool queued = false;
-  if (release && !pending->cancelled && active->block->handle == menu &&
+  if (release && !pending->cancelled && !pending->left_title && active->block->handle == menu &&
       screen_region_find_mouse_over(CTX_wm_screen(C), event) == (menu ? region : nullptr) &&
       button_contains_point_px(active, region, start) && but_find_mouse_over(region, event) == active)
   {
@@ -12969,6 +13034,53 @@ static int handle_menu_letter_press_search(PopupBlockHandle *menu, const wmEvent
   return WM_UI_HANDLER_CONTINUE;
 }
 
+static void menu_mmb_grab(bContext *C, PopupBlockHandle *menu, Block *block, const wmEvent *event)
+{
+  wmWindow *win = CTX_wm_window(C);
+  rctf rectf;
+  block_to_window_rctf(menu->region, block, &rectf, &block->rect);
+  rcti bounds;
+  BLI_rcti_rctf_copy(&bounds, &rectf);
+  WM_cursor_set(win, WM_CURSOR_NS_SCROLL);
+  if (U.uiflag & USER_CONTINUOUS_MOUSE && !WM_event_is_tablet(event)) {
+    WM_cursor_grab_enable(CTX_wm_window(C), WM_CURSOR_WRAP_XY, &bounds, false);
+  }
+}
+
+static void menu_mmb_step(PopupBlockHandle *menu, Block *block, const wmEvent *event)
+{
+  ARegion *region = menu->region;
+  const int delta = (menu->mmb_panning_last_y - event->xy[1]) *
+                    (event->flag & WM_EVENT_SCROLL_INVERT ? 1 : -1);
+  if (delta) {
+    menu_scroll_apply_offset_y(region, block, delta);
+    menu->mmb_panning_last_y = event->xy[1];
+  }
+}
+
+static void menu_repeat_scroll(bContext *C,
+                               PopupBlockHandle *menu,
+                               const wmEvent *event,
+                               const int start_y,
+                               const bool release)
+{
+  Block *block = menu->region->runtime->uiblocks.first();
+  if (!block || block->handle != menu) {
+    return;
+  }
+  if (menu->keep_open_timer) {
+    WM_event_timer_remove(CTX_wm_manager(C), CTX_wm_window(C), menu->keep_open_timer);
+    menu->keep_open_timer = nullptr;
+  }
+  menu->retvalue = 0;
+  menu->mmb_panning_last_y = start_y;
+  menu_mmb_step(menu, block, event);
+  if (!release) {
+    menu->mmb_panning = true;
+    menu_mmb_grab(C, menu, block, event);
+  }
+}
+
 static int handle_menu_mmb_event(bContext *C,
                                  const wmEvent *event,
                                  PopupBlockHandle *menu,
@@ -13015,12 +13127,7 @@ static int handle_menu_mmb_event(bContext *C,
   }
   /* Handle middle mouse panning. */
   else if (menu->mmb_panning && event->type == MOUSEMOVE) {
-    const int delta = (menu->mmb_panning_last_y - event->xy[1]) *
-                      (event->flag & WM_EVENT_SCROLL_INVERT ? 1 : -1);
-    if (delta) {
-      menu_scroll_apply_offset_y(region, block, delta);
-      menu->mmb_panning_last_y = event->xy[1];
-    }
+    menu_mmb_step(menu, block, event);
     retval = WM_UI_HANDLER_BREAK;
   }
   else if (event->type == MOUSEMOVE && !inside && menu->keep_open_timer) {
@@ -13047,14 +13154,7 @@ static int handle_menu_mmb_event(bContext *C,
     menu->mmb_panning_last_y = event->xy[1];
     menu->retvalue = 0;
     if (menu->mmb_panning) {
-      rctf rectf;
-      block_to_window_rctf(menu->region, block, &rectf, &block->rect);
-      rcti bounds;
-      BLI_rcti_rctf_copy(&bounds, &rectf);
-      WM_cursor_set(win, WM_CURSOR_NS_SCROLL);
-      if (U.uiflag & USER_CONTINUOUS_MOUSE && !WM_event_is_tablet(event)) {
-        WM_cursor_grab_enable(CTX_wm_window(C), WM_CURSOR_WRAP_XY, &bounds, false);
-      }
+      menu_mmb_grab(C, menu, block, event);
     }
     retval = WM_UI_HANDLER_BREAK;
   }

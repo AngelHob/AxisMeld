@@ -1374,7 +1374,8 @@ def draw_menus(layout, context):
         name = 'VIEW3D_MT_' + menu
         identifier = 'panel.' + menu.removeprefix('axismeld_')
         title = row
-        if source and identifier in repeat.ACTIONS:
+        if (source and identifier in repeat.ACTIONS and
+                (identifier != repeat.VIEW or repeat.view_title(context))):
             title = row.row(align=True)
             title.context_string_set('axismeld_repeat_menu', identifier)
             title.context_string_set('axismeld_repeat_token', source)

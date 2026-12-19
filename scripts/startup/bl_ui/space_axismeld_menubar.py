@@ -183,8 +183,10 @@ class AXISMELD_MT_view_along_axis(Menu):
         if not source or source.area != context.area:
             return
         token = menubar_runtime.source_token(context)
+        from axismeld import panel_repeat
         for key, (label, _, _) in viewport_actions.AXIS_VIEWS.items():
             row = self.layout.row()
+            panel_repeat.mark_view(row, context, key, token)
             row.enabled, reason = menubar_runtime.available(context, 'command', key, token)
             op = row.operator(AXISMELD_OT_menubar_execute.bl_idname, text=label, translate=False)
             op.kind, op.key, op.token = 'command', key, token
@@ -199,9 +201,10 @@ def _shortcut_context(row, source):
 
 
 def _view_command(layout, context, key, token, *, checked=False, label=None):
-    from axismeld import viewport_actions
+    from axismeld import panel_repeat, viewport_actions
     _, path, hint = viewport_actions.COMMANDS[key]
     row = layout.row()
+    panel_repeat.mark_view(row, context, key, token)
     row.enabled, reason = menubar_runtime.available(context, 'command', key, token)
     kwargs = {}
     if checked:
@@ -336,10 +339,15 @@ def draw_compact_view(layout, context):
     layout.separator()
     for key in (actions.LOOK_AT_SELECTION, actions.CENTER_SELECTED):
         _view_command(layout, context, key, token)
+    from axismeld import panel_repeat
     frame = layout.column()
     _shortcut_context(frame, source)
-    frame.operator("view3d.view_all", text=iface('Frame All', MENU_CONTEXT), translate=False).center = False
-    frame.operator("view3d.view_selected", text=iface('Frame Selection', MENU_CONTEXT), translate=False)
+    all_row = frame.row()
+    panel_repeat.mark_view(all_row, context, 'view.frame_all', token)
+    all_row.operator("view3d.view_all", text=iface('Frame All', MENU_CONTEXT), translate=False).center = False
+    selected = frame.row()
+    panel_repeat.mark_view(selected, context, 'view.focus_selected', token)
+    selected.operator("view3d.view_selected", text=iface('Frame Selection', MENU_CONTEXT), translate=False)
     if context.space_data.region_quadviews:
         layout.operator("view3d.view_selected", text="Frame Selected (Quad View)").use_all_regions = True
     _view_command(layout, context, actions.FRAME_CHILDREN, token)

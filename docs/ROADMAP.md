@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R323–R324 · 视图标题重复与中键拖动分开（开发中）
+
+- [视图菜单](development/2026-12-20-viewrepeat.md)共用既有可用性检查。[标题拖动](development/2026-12-20-menupan.md)越过阈值后交回原生平移。
+
 ## 2026-12-20 · R318–R322 · 从空格热盒分离菜单（开发中）
 
 - [目录对应](development/2026-12-20-hotboxtarget.md)、[快照](development/2026-12-20-tearsnapshot.md)、[列顶留白](development/2026-12-20-tearline.md)与[绘制](development/2026-12-20-teardraw.md)供[热盒分离](development/2026-12-20-tear-click.md)使用。
