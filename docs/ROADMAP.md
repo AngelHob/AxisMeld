@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R119 · 着色时显示线框的按钮与菜单同步（开发中）
+
+- [视窗菜单和按钮](development/2026-12-20-view-menu.md)统一线框叠加的状态。
+
 ## 2026-12-20 · R118 · 悬停切换显示时保留空选择（开发中）
 
 - [预选与显示](development/2026-12-20-pick-menu.md)按命令需要决定是否接纳悬停元素。

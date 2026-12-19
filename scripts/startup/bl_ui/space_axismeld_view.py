@@ -1351,8 +1351,15 @@ def draw_buttons(layout, context):
     xray.active, hint = _xray_button(context, shading.type)
     xray.context_string_set('axismeld_help', hint)
     _toggle_xray_operator(xray, context, text='')
-    row.context_string_set('axismeld_help', _t(context, 'Wireframe on Shaded', '着色时显示线框'))
-    row.prop(overlay, 'show_wireframes', text='', icon='MOD_WIREFRAME')
+    wire = row.row(align=True)
+    blocked = viewport_actions.shading_block(context, 'display.wire_overlay')
+    wire.enabled = not blocked
+    hint = _t(context, 'Wireframe on Shaded', '着色时显示线框')
+    if blocked:
+        from axismeld.translations import iface
+        hint = iface(blocked)
+    wire.context_string_set('axismeld_help', hint)
+    wire.prop(overlay, 'show_wireframes', text='', icon='MOD_WIREFRAME')
     row.separator(type='LINE', factor=1.6)
     row.context_string_set('axismeld_help', _t(context, 'Isolate Select', '独立显示'))
     isolate(row, context, icon_only=True)
