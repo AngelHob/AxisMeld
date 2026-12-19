@@ -12,6 +12,7 @@
 #include "DNA_object_types.h"
 #include "DEG_depsgraph.hh"
 #include "ED_object.hh"
+#include "ED_axismeld_isolate.hh"
 #include "ED_mesh.hh"
 #include "ED_outliner.hh"
 #include "ED_undo.hh"
@@ -129,6 +130,7 @@ struct HotboxData : HotboxVisual {
   bool creation_session = false;
   bool modeling_session = false;
   bool object_modeling_session = false;
+  uint64_t edit_selection_stamp = 0;
   bool projection_only = false;
   bool direct_context_session = false;
   bool conversion_session = false;
@@ -417,7 +419,11 @@ static bool modeling_menu_poll(bContext *C)
           (pencil_space_mode(CTX_data_mode_enum(C)) && pencil_hotbox_ready(C)));
 }
 
-static bool selected_modeling_context(bContext *C, const std::string_view root)
+/* Only the two ends of a selected-component gesture need the full signature.
+ * Do not retain element pointers or request indices from the live edit meshes. */
+static bool selected_modeling_context(bContext *C,
+                                      const std::string_view root,
+                                      uint64_t *r_stamp = nullptr)
 {
   const int domain = modeling_root_domain(root);
   Scene *scene = CTX_data_scene(C);
@@ -432,34 +438,95 @@ static bool selected_modeling_context(bContext *C, const std::string_view root)
   }
   ViewLayer *view_layer = CTX_data_view_layer(C);
   BKE_view_layer_synced_ensure(*CTX_data_main(C), scene, view_layer);
+  View3D *view = CTX_wm_view3d(C);
   const auto eligible = [&](const Base *base) {
     return base && base->object->type == OB_MESH && (base->object->mode & OB_MODE_EDIT) &&
-           BASE_VISIBLE(CTX_wm_view3d(C), base) && ID_IS_EDITABLE(base->object) &&
+           BASE_VISIBLE(view, base) && ID_IS_EDITABLE(base->object) &&
            base->object->data && ID_IS_EDITABLE(base->object->data);
   };
-  if (!eligible(CTX_data_active_base(C))) {
+  const Base *active = CTX_data_active_base(C);
+  if (!view || !CTX_wm_workspace(C) || !eligible(active)) {
     return false;
   }
+  uint64_t hash = 14695981039346656037ULL;
+  const auto add = [&](const uint64_t value) { hash = (hash ^ value) * 1099511628211ULL; };
+  const auto identity = [&](const void *item) { add(reinterpret_cast<uintptr_t>(item)); };
+  if (r_stamp) {
+    add(CTX_wm_workspace(C)->id.session_uid);
+    add(active->object->id.session_uid);
+    add(view->local_view_uid);
+    add(ed::mesh::isolate::active_session(view));
+    add(domain);
+  }
   constexpr BMIterType domains[] = {BM_VERTS_OF_MESH, BM_EDGES_OF_MESH, BM_FACES_OF_MESH};
-  // This is an existence query over the editing set, not a sum across Mesh data.
-  // Repeated shared Mesh data has the same answer; do not mutate ID tags to deduplicate it.
+  std::unordered_map<BMesh *, bool> seen;
+  bool visible_selection = false;
   for (const Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-    if (!eligible(&base)) {
+    Object *ob = base.object;
+    if (ob->type != OB_MESH || !(ob->mode & OB_MODE_EDIT) || !ob->data) {
       continue;
     }
-    BMEditMesh *em = BKE_editmesh_from_object(base.object);
+    const bool visible = eligible(&base);
+    if (!r_stamp && !visible) {
+      continue;
+    }
+    BMEditMesh *em = BKE_editmesh_from_object(ob);
     if (!em || !em->bm) {
       continue;
     }
-    BMIter iter;
-    BMElem *element;
-    BM_ITER_MESH (element, &iter, em->bm, domains[domain]) {
-      if (BM_elem_flag_test(element, BM_ELEM_SELECT) && !BM_elem_flag_test(element, BM_ELEM_HIDDEN)) {
+    BMesh *bm = em->bm;
+    const int counts[] = {bm->totvertsel, bm->totedgesel, bm->totfacesel};
+    if (!r_stamp) {
+      if (counts[domain]) {
         return true;
       }
+      continue;
     }
+    add(ob->id.session_uid);
+    add(ob->data->session_uid);
+    add(visible);
+    identity(bm);
+    const auto [it, inserted] = seen.try_emplace(bm, false);
+    if (!inserted) {
+      visible_selection |= visible && it->second;
+      continue;
+    }
+    add(bm->totvert);
+    add(bm->totedge);
+    add(bm->totface);
+    add(bm->totloop);
+    add(bm->selectmode);
+    identity(bm->act_face);
+    for (const BMEditSelection &step : bm->selected) {
+      add(step.htype);
+      identity(step.ele);
+    }
+    for (int i = 0; i < 3; i++) {
+      add(counts[i]);
+      if (!counts[i]) {
+        continue;
+      }
+      int remaining = counts[i];
+      BMIter iter;
+      BMElem *element;
+      BM_ITER_MESH (element, &iter, bm, domains[i]) {
+        if (BM_elem_flag_test(element, BM_ELEM_SELECT)) {
+          const bool hidden = BM_elem_flag_test(element, BM_ELEM_HIDDEN);
+          identity(element);
+          add(hidden);
+          it->second |= i == domain && !hidden;
+          if (--remaining == 0) {
+            break;
+          }
+        }
+      }
+    }
+    visible_selection |= visible && it->second;
   }
-  return false;
+  if (r_stamp && visible_selection) {
+    *r_stamp = hash ? hash : 1;
+  }
+  return visible_selection;
 }
 
 static bool edit_target_valid(bContext *C, const EditPreselection &target)
@@ -1972,6 +2039,15 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
 static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf)
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
+  if (data.edit_selection_stamp) {
+    uint64_t current = 0;
+    if (!selected_modeling_context(C, data.tool_root, &current) ||
+        current != data.edit_selection_stamp)
+    {
+      cleanup(C, op);
+      return OPERATOR_CANCELLED;
+    }
+  }
   // Strings must outlive cleanup and Python rebuilding its catalog/context.
   const std::string command = leaf.command, value = leaf.value;
   const bool setting = leaf.kind == MenuKind::Setting;
@@ -2716,11 +2792,16 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     }
   }
   EditPreselection edit_target;
-  if (modeling && (object_modeling || !selected_modeling_context(C, tool_root)) &&
-      !WM_modal_tool_dispatch(C, nullptr, nullptr)) {
+  uint64_t edit_selection_stamp = 0;
+  if (modeling &&
+      (object_modeling || !selected_modeling_context(C, tool_root, &edit_selection_stamp)) &&
+      !WM_modal_tool_dispatch(C, nullptr, nullptr))
+  {
     return OPERATOR_CANCELLED;
   }
-  if (modeling && !object_modeling && !selected_modeling_context(C, tool_root)) {
+  if (modeling && !object_modeling && !edit_selection_stamp &&
+      !selected_modeling_context(C, tool_root, &edit_selection_stamp))
+  {
     if (!ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE) ||
         !capture_edit_target(C, event, modeling_root_domain(tool_root), edit_target) ||
         edit_target_call(C, edit_target, "") != OPERATOR_FINISHED) {
@@ -2946,6 +3027,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   data->conversion_session = conversion;
   data->history_session = history;
   data->edit_target = edit_target;
+  data->edit_selection_stamp = edit_selection_stamp;
   if (const auto companion = companion_root(tool_root); !companion.empty()) {
     data->companion_path = {std::string(companion)};
   }

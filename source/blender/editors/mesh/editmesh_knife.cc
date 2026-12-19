@@ -59,6 +59,7 @@
 #include "GPU_state.hh"
 
 #include "ED_axismeld_isolate.hh"
+#include "ED_axismeld_snap_keys.hh"
 #include "ED_gizmo_utils.hh"
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
@@ -354,6 +355,9 @@ struct KnifePointDrag {
 /* Slice handles are in the invoking region. Never reproject them through a different view
  * or reuse their hit list after a view change. */
 struct KnifeSlice {
+  ed::transform::AxisMeldSnapKeys snap_keys{};
+  float2 mouse{};
+  bool snapped = false;
   float2 ends[2]{};
   float2 original[2]{};
   float2 press{};
@@ -1092,6 +1096,14 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
 
   if (kcd->slice.active) {
     immUniformColor3ub(255, 153, 45);
+    if (kcd->slice.snapped && kcd->slice.button && kcd->slice.handle >= 0) {
+      immUniformColor3ubv(kcd->colors.point);
+      immUniform1f("size", 15 * UI_SCALE_FAC);
+      immBegin(GPU_PRIM_POINTS, 1);
+      immVertex3fv(pos, kcd->slice.handle == 0 ? kcd->prev.cage : kcd->curr.cage);
+      immEnd();
+      immUniformColor3ub(255, 153, 45);
+    }
     immUniform1f("size", 9 * UI_SCALE_FAC);
     immBegin(GPU_PRIM_POINTS, 2);
     immVertex3fv(pos, kcd->prev.cage);
@@ -1339,6 +1351,10 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
       status.opmodal(IFACE_("Confirm"), op->type, KNF_MODAL_CONFIRM);
       status.opmodal(IFACE_("Confirm"), op->type, KNF_MODAL_NEW_CUT);
     }
+    using ed::transform::AxisMeldSnapKey;
+    const AxisMeldSnapKey key = kcd->slice.snap_keys.active();
+    status.item_bool(IFACE_("Snap to Grid"), key == AxisMeldSnapKey::Grid, ICON_EVENT_X);
+    status.item_bool(IFACE_("Snap to Vertices"), key == AxisMeldSnapKey::Vertex, ICON_EVENT_V);
     status.opmodal(IFACE_("Cancel"), op->type, KNF_MODAL_CANCEL);
     return;
   }
@@ -5284,11 +5300,84 @@ static bool knife_point_event(KnifeTool_OpData &data,
   return true;
 }
 
+static bool knife_slice_snap(KnifeTool_OpData &data, const float2 &mouse, float2 &r_screen)
+{
+  using ed::transform::AxisMeldSnapKey;
+  const AxisMeldSnapKey key = data.slice.snap_keys.active();
+  const auto clip = eV3DProjTest(V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR |
+                                 V3D_PROJ_TEST_CLIP_WIN);
+  if (key == AxisMeldSnapKey::Grid) {
+    const float spacing = ED_view3d_grid_view_scale(data.scene, data.vc.v3d, data.region, nullptr);
+    const RegionView3D &view = *data.vc.rv3d;
+    const int normal = !data.is_ortho ? 2 :
+                       ELEM(view.view, RV3D_VIEW_LEFT, RV3D_VIEW_RIGHT) ? 0 :
+                       ELEM(view.view, RV3D_VIEW_FRONT, RV3D_VIEW_BACK) ? 1 :
+                                                                         2;
+    float plane[4] = {};
+    plane[normal] = 1.0f;
+    float3 world;
+    if (!(spacing > 0) || !std::isfinite(spacing) ||
+        !ED_view3d_win_to_3d_on_plane(data.region, plane, mouse, true, world))
+    {
+      return false;
+    }
+    for (int i = 0; i < 3; i++) {
+      world[i] = std::round(world[i] / spacing) * spacing;
+    }
+    return is_finite_v3(world) &&
+           ED_view3d_project_float_global(data.region, world, r_screen, clip) == V3D_PROJ_RET_OK;
+  }
+  if (key != AxisMeldSnapKey::Vertex) {
+    return false;
+  }
+
+  /* Use the same boundary probes as ordinary Knife. A through-slice must not allow a
+   * control point to pick through an occluder. Never retain a temporary hit as an end. */
+  const KnifePosData saved = data.curr;
+  const bool through = data.cut_through;
+  data.cut_through = false;
+  float3 origin, direction;
+  ED_view3d_win_to_ray_clipped(
+      data.vc.depsgraph, data.region, data.vc.v3d, mouse, origin, direction, false);
+  knife_snap_curr(&data, mouse, origin, direction, nullptr, nullptr);
+  KnifeVert *vert = data.curr.vert;
+  const bool hit = vert && vert->v && !BM_elem_flag_test(vert->v, BM_ELEM_HIDDEN) &&
+                   ED_view3d_project_float_global(data.region, vert->cageco, r_screen, clip) ==
+                       V3D_PROJ_RET_OK &&
+                   point_is_visible(
+                       &data, vert->cageco, r_screen, reinterpret_cast<BMElem *>(vert->v));
+  data.cut_through = through;
+  data.curr = saved;
+  return hit;
+}
+
+static bool knife_slice_snap_event(KnifeSlice &slice, const wmEvent &event)
+{
+  using ed::transform::AxisMeldSnapKey;
+  const int type = event.type == EVT_MODAL_MAP ? event.prev_type : event.type;
+  const int value = event.type == EVT_MODAL_MAP ? event.prev_val : event.val;
+  const AxisMeldSnapKey key = type == EVT_XKEY ? AxisMeldSnapKey::Grid :
+                              type == EVT_VKEY ? AxisMeldSnapKey::Vertex :
+                                                 AxisMeldSnapKey::None;
+  if (value == KM_RELEASE) {
+    return slice.snap_keys.release(key);
+  }
+  return value == KM_PRESS && !event.modifier && !(event.flag & WM_EVENT_IS_REPEAT) &&
+         slice.snap_keys.press(key);
+}
+
 static void knife_slice_update(KnifeTool_OpData &data)
 {
   KnifeSlice &slice = data.slice;
   data.linehits.clear();
   slice.valid = false;
+  slice.snapped = false;
+  if (slice.button && slice.handle >= 0) {
+    const float2 free_end = slice.original[slice.handle] + (slice.mouse - slice.press);
+    float2 candidate;
+    slice.snapped = knife_slice_snap(data, free_end, candidate);
+    slice.ends[slice.handle] = slice.snapped ? candidate : free_end;
+  }
   /* A common depth plane gives both handles stable, finite world positions. */
   const RegionView3D &view = *data.vc.rv3d;
   const float3 ref = float3(view.viewinv[3]) -
@@ -5323,7 +5412,7 @@ static void knife_slice_begin(KnifeTool_OpData &data,
   slice.handle = 1;
   slice.ends[0] = slice.original[0] = start;
   slice.ends[1] = slice.original[1] = end;
-  slice.press = end;
+  slice.mouse = slice.press = end;
 
   data.reposition.anchors.clear();
   data.reposition.hover = -1;
@@ -5356,6 +5445,12 @@ static int knife_slice_action(KnifeTool_OpData &data,
   if (action == KNF_MODAL_DUPLICATE_OBJECT) {
     return action;
   }
+  if (knife_slice_snap_event(slice, event)) {
+    if (slice.button && slice.handle >= 0) {
+      knife_slice_update(data);
+    }
+    return -1;
+  }
   if (action == KNF_MODAL_CONFIRM || action == KNF_MODAL_NEW_CUT) {
     return slice.valid ? KNF_MODAL_CONFIRM : KNF_MODAL_CANCEL;
   }
@@ -5363,7 +5458,7 @@ static int knife_slice_action(KnifeTool_OpData &data,
   const bool middle = event.type == MIDDLEMOUSE;
   const bool inside = BLI_rcti_isect_pt_v(&data.region->winrct, event.xy);
   if (!slice.button) {
-    if (!event.modifier && event.keymodifier == EVENT_NONE && inside &&
+    if (!event.modifier && ELEM(event.keymodifier, EVENT_NONE, EVT_XKEY, EVT_VKEY) && inside &&
         ((left && event.prev_val == KM_PRESS) || (middle && event.val == KM_PRESS)))
     {
       const float a = math::length_squared(mval - slice.ends[0]);
@@ -5371,11 +5466,14 @@ static int knife_slice_action(KnifeTool_OpData &data,
       if (left && std::min(a, b) > 64.0f * UI_SCALE_FAC * UI_SCALE_FAC) {
         return -1;
       }
-      slice.press = mval;
+      slice.mouse = slice.press = mval;
       slice.original[0] = slice.ends[0];
       slice.original[1] = slice.ends[1];
       slice.button = left ? LEFTMOUSE : MIDDLEMOUSE;
       slice.handle = left ? (a < b ? 0 : 1) : -1;
+      if (left) {
+        knife_slice_update(data);
+      }
     }
     return -1;
   }
@@ -5386,8 +5484,9 @@ static int knife_slice_action(KnifeTool_OpData &data,
     return -1;
   }
   if (inside) {
-    for (int i = 0; i < 2; i++) {
-      if (slice.handle == -1 || slice.handle == i) {
+    slice.mouse = mval;
+    if (slice.handle == -1) {
+      for (int i = 0; i < 2; i++) {
         slice.ends[i] = slice.original[i] + (mval - slice.press);
       }
     }
@@ -5481,10 +5580,15 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   int action = event->type == EVT_MODAL_MAP ? int(event->val) :
                                               knife_axismeld_step_transition(C, op, *kcd, *event);
   if (kcd->slice.active) {
+    const auto snap_key = kcd->slice.snap_keys.active();
+    const int button = kcd->slice.button;
     action = knife_slice_action(*kcd, *event, mval, action);
     if (action == -1) {
-      if (ISMOUSE_MOTION(event->type) || event->val == KM_RELEASE ||
-          (event->type == EVT_MODAL_MAP && event->prev_val == KM_RELEASE))
+      if (snap_key != kcd->slice.snap_keys.active()) {
+        knife_update_header(C, op, kcd);
+      }
+      if (snap_key != kcd->slice.snap_keys.active() || button != kcd->slice.button ||
+          (button && ISMOUSE_MOTION(event->type)))
       {
         ED_region_tag_redraw(kcd->region);
       }

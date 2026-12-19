@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R141–R142 · 建模菜单选区保护与切片临时吸附（开发中）
+
+- [建模划选的来源保护](development/2026-12-20-modelring.md)和[切片端点吸附](development/2026-12-20-knife-slice-input.md)保持交互指向按下时的目标。
+
 ## 2026-12-20 · R139–R140 · 组件工具选项与通道区间选择（开发中）
 
 - [组件工具选项](development/2026-12-20-polyops.md)和[通道区间](development/2026-12-20-channelops.md)沿用已有参数对话框与通道选择。
