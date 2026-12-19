@@ -3,6 +3,10 @@
 """Keep the toolbox slot current while the Outliner tools region is hidden."""
 
 import bpy
+from .modeling_tool_entries import ENTRIES
+
+_WELD_COMMAND = 'tool.mesh_target_weld'
+WELD_TOOL = ENTRIES[_WELD_COMMAND].tool
 
 _OWNER = object()
 
@@ -18,6 +22,24 @@ def held(context, name):
                     getattr(op.properties, 'space_type', 'EMPTY') in {'EMPTY', 'VIEW_3D'}):
                 return True
     return False
+
+
+def weld_available(context):
+    from . import modeling_adapter
+    if context.mode != 'EDIT_MESH':
+        return False, 'No recent tool available in this viewport and mode'
+    return modeling_adapter.available(context, _WELD_COMMAND)
+
+
+def recall_weld(context):
+    # A recent tool remembers only its ID. Resolve the current selection domain afresh.
+    from . import modeling_adapter
+    if context.mode != 'EDIT_MESH':
+        return {'CANCELLED'}
+    try:
+        return modeling_adapter.run(context, _WELD_COMMAND)
+    except (ValueError, RuntimeError):
+        return {'CANCELLED'}
 
 
 def _candidate(context):
@@ -37,7 +59,10 @@ def _candidate(context):
 
 def available(context, key):
     from .interaction_keys import RECENT_TOOL
-    if key == RECENT_TOOL and _candidate(context):
+    name = _candidate(context) if key == RECENT_TOOL else None
+    if name == WELD_TOOL:
+        return weld_available(context)
+    if name:
         return True, ''
     return False, 'No recent tool available in this viewport and mode'
 
@@ -47,6 +72,8 @@ def run(context, key):
     name = _candidate(context) if key == RECENT_TOOL else None
     if not name:
         return {'CANCELLED'}
+    if name == WELD_TOOL:
+        return recall_weld(context)
     return bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', False, name=name, cycle=False, space_type='VIEW_3D')
 
 

@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Find and Copy Shelf Button': '查找并复制工具架按钮',
+    'Pin Attribute in New Window': '在新窗口固定属性',
     'AxisMeld Construction Planes': 'AxisMeld 构建平面',
     'Subdivision Modifier Meshes': '细分曲面网格',
     'Rigid Body Objects': '刚体物体',

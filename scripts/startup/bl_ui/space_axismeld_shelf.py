@@ -1189,15 +1189,106 @@ class AXISMELD_MT_shelf_items(Menu):
             self.layout.label(text=_t(context, 'Empty shelf', '此工具架为空'))
 
 
+def _copy_sources(context, origin=''):
+    destination = active(context)
+    for number, (tab, items) in enumerate(pages().items(), 1):
+        if tab == destination or (origin and tab != origin):
+            continue
+        slots = [(i, item) for i, item in enumerate(items) if shelf_config.action(item) != '|']
+        if slots:
+            yield number, tab, slots
+
+
+# As for shelf_jump, keep enum strings alive while WM owns copied properties.
+_copy_requests = {}
+
+
+class AXISMELD_OT_shelf_find_copy(_Shelf, Operator):
+    bl_idname = 'axismeld.shelf_find_copy'
+    bl_label = 'Find and Copy Shelf Button'
+    bl_property = 'choice'
+
+    stamp: StringProperty(options=_hidden)
+    origin: StringProperty(options=_hidden)
+    choice_request: StringProperty(options=_hidden)
+    choice: bpy.props.EnumProperty(items=popup_choices.items('choice'), options={'SKIP_SAVE'},
+                                   translation_context='AXISMELD_SHELF_NAME')
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Find a button by shelf, label or command and copy it to the end of this shelf',
+                  '按页名、按钮名或命令查找，连同外观和右键命令复制到本页末尾')
+
+    def invoke(self, context, event):
+        tab = active(context)
+        if (_problem or self.stamp != _drag_token(tab) or len(pages()[tab]) >= shelf_config.MAX_ITEMS):
+            return {'CANCELLED'}
+        choices, slots = [], {}
+        for number, source, items in _copy_sources(context, self.origin):
+            title = _title(context, source)
+            for index, item in items:
+                key = shelf_config.action(item)
+                label = _label(item, context)
+                node = _COMMANDS.get(key, {})
+                names = dict.fromkeys((label, title, source, _label(key, context),
+                                       node.get('label'), node.get('command') or node.get('action_key'), key))
+                text = f'{number:02d}/{index + 1:03d}  ' + ' · '.join(n for n in names if n)
+                token = str(len(choices))
+                choices.append((token, text, '', len(choices)))
+                slots[token] = (source, index, key)
+        if not choices:
+            return {'CANCELLED'}
+        popup_choices.bind(self, choice=choices)
+        window = context.window.as_pointer()
+        _copy_requests.pop(window, None)
+        if len(_copy_requests) >= 8:
+            del _copy_requests[next(iter(_copy_requests))]
+        _copy_requests[window] = (self.choice_request, self.stamp, slots, self._popup_choices)
+        context.window_manager.invoke_search_popup(self)
+        return {'INTERFACE'}
+
+    def execute(self, context):
+        window = context.window.as_pointer()
+        request = _copy_requests.get(window)
+        if not request or request[0] != self.choice_request:
+            return {'CANCELLED'}
+        del _copy_requests[window]
+        tab = active(context)
+        if (_problem or request[1] != _drag_token(tab) or len(pages()[tab]) >= shelf_config.MAX_ITEMS or
+                not self.properties.is_property_set('choice')):
+            return {'CANCELLED'}
+        slot = request[2].get(self.choice)
+        if not slot:
+            return {'CANCELLED'}
+        source, index, key = slot
+        return bpy.ops.axismeld.shelf_drop('EXEC_DEFAULT', False, origin=source, copy_index=index,
+                                           key=key, drag_token=request[1])
+
+
 class AXISMELD_MT_shelf_copy(Menu):
     bl_label = 'Copy from Shelf'
 
     def draw(self, context):
-        for tab, items in pages().items():
-            if tab == active(context):
-                continue
-            keys = [(i, k) for i, k in enumerate(items) if k != '|']
-            if not keys:
+        tab = active(context)
+        sources = tuple(_copy_sources(context))
+        if not sources:
+            self.layout.label(text=_t(context, 'No buttons on other shelves', '其他页没有按钮'), translate=False)
+            return
+        self.layout.enabled = not _problem and len(pages()[tab]) < shelf_config.MAX_ITEMS
+        stamp = _drag_token(tab)
+
+        def search(text, origin=''):
+            row = self.layout.row()
+            row.operator_context = 'INVOKE_DEFAULT'
+            op = row.operator('axismeld.shelf_find_copy', text=text, icon='VIEWZOOM', translate=False)
+            op.origin, op.stamp = origin, stamp
+
+        search(_t(context, 'Search Other Shelves…', '搜索其他页按钮…'))
+        self.layout.separator()
+        compact = sum(len(keys) + 1 for _, _, keys in sources) > 40
+        for number, tab, keys in sources:
+            if compact:
+                search(f'{number:02d}  {_title(context, tab)}  ({len(keys)})…', tab)
                 continue
             self.layout.label(text=_title(context, tab), translate=False)
             for index, item in keys:
@@ -1547,6 +1638,7 @@ def draw_items(layout, context, source):
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,
            AXISMELD_OT_shelf_appearance, AXISMELD_OT_shelf_popup_command,
            AXISMELD_OT_shelf_position, AXISMELD_OT_shelf_targets, AXISMELD_OT_shelf_jump,
+           AXISMELD_OT_shelf_find_copy,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
            AXISMELD_MT_shelf_navigation, AXISMELD_OT_shelf_view, AXISMELD_MT_shelf_view, AXISMELD_MT_shelf)

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R209–R212 · 固定属性页、跨架复制和热盒级联（开发中）
+
+- [固定属性页](development/2026-12-20-attrpin.md)、[跨页复制按钮](development/2026-12-20-shelfworkflow.md)、[恢复目标焊接](development/2026-12-20-modellingtoggle.md)和[热盒子菜单避让](development/2026-12-20-hotbox-cascade-space.md)已进入本地源码，待逐项验证。
+
 ## 2026-12-20 · R205–R208 · 按物体分类显示、保存视口预设和独立拍屏过滤（开发中）
 
 - [视口物体分类](development/2026-12-20-role-visibility.md)同时接[菜单](development/2026-12-20-rolemenus.md)、[拍屏](development/2026-12-20-roleplayblast.md)和[个人预设](development/2026-12-20-rolepresets.md)。保留原生类型和独立视区，未开始验收。

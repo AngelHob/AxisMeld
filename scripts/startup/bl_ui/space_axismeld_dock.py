@@ -1346,6 +1346,8 @@ def _channel_context(self, context):
         column = self.layout.column()
         column.operator_context = 'INVOKE_REGION_WIN'
         _channel_lead_menu(column, context, page)
+        if button is not None:
+            _draw_attribute_pin(column, context, page, button.page)
         return
     if getattr(context, 'axismeld_control_action', None):
         from .space_axismeld_channel_controls import draw_button_menu
@@ -2058,6 +2060,95 @@ def _remember_attribute_page(context, obj, page):
     _attribute_tabs[key] = (obj.session_uid, context.mode, page)
 
 
+def _attribute_pin(context, page):
+    if (context.mode != 'OBJECT' or not context.window or not _channel_token(context) or
+            context.screen != context.window.screen or context.scene != context.window.scene or
+            context.view_layer != context.window.view_layer or context.active_object != context.view_layer.objects.active or
+            context.area.spaces.active != context.space_data or _current(context.area) != _ATTRIBUTE or
+            context.workspace.get('axismeld_layout_locked') or context.screen.is_temporary or
+            context.screen.show_fullscreen or not bpy.ops.wm.window_new.poll()):
+        return None
+    pages = _attribute_pages(context)
+    if page not in pages:
+        return None
+    obj = context.active_object
+    if page == 'OBJECT':
+        block = obj
+    elif page == 'MATERIAL':
+        block = obj.active_material
+    elif page in {'SHAPE', 'DATA'} and obj.type in {
+            'MESH', 'CURVE', 'SURFACE', 'FONT', 'ARMATURE', 'META', 'LATTICE', 'CAMERA', 'LIGHT',
+            'SPEAKER', 'LIGHT_PROBE', 'GREASEPENCIL', 'CURVES', 'POINTCLOUD', 'VOLUME'}:
+        block = obj.data
+    else:
+        return None
+    if not block:
+        return None
+    current = _attribute_page(context, pages)
+    source = (_channel_token(context), context.workspace.session_uid, context.space_data.as_pointer(),
+              current, page, block.session_uid)
+    return repr(source), current, block
+
+
+def _draw_attribute_pin(layout, context, current, page):
+    from .space_axismeld_layout import _t
+    target = _attribute_pin(context, page)
+    if not target or target[1] != current:
+        return
+    en, zh, _ = _ATTRIBUTE_LABELS[page]
+    text = _t(context, f'Pin {en} in New Window', f'在新窗口固定{zh}页')
+    op = layout.operator('axismeld.pin_attribute', text=text, icon='PINNED', translate=False)
+    op.page, op.source = page, target[0]
+
+
+class AXISMELD_OT_pin_attribute(Operator):
+    bl_idname = 'axismeld.pin_attribute'
+    bl_label = 'Pin Attribute Tab in New Window'
+    bl_options = {'INTERNAL'}
+
+    page: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        return _t(context, 'Keep this data-block visible when selection changes. Edits affect all its users',
+                  '切换选择时保留此数据块。编辑会影响所有共享用户')
+
+    def execute(self, context):
+        target = _attribute_pin(context, self.page)
+        if not target or self.source != target[0]:
+            return {'CANCELLED'}
+        manager = context.window_manager
+        before = {win.as_pointer() for win in manager.windows}
+        screens = {win.screen.session_uid for win in manager.windows}
+        if 'FINISHED' not in bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor='PROPERTIES'):
+            return {'CANCELLED'}
+        opened = [win for win in manager.windows if win.as_pointer() not in before]
+        if len(opened) != 1:
+            return {'CANCELLED'}
+        win = opened[0]
+        if win.screen.session_uid in screens or len(win.screen.areas) != 1:
+            return {'CANCELLED'}
+        area = win.screen.areas[0]
+        if area.type != 'PROPERTIES':
+            return {'CANCELLED'}
+        space = area.spaces.active
+        try:
+            # The dynamic context enum is not populated until the first Properties draw.
+            # Its native path resolver selects the tab from the pinned ID.
+            space.pin_id = target[2]
+            space.use_pin_id = True
+            if space.pin_id == target[2] and space.use_pin_id:
+                area.tag_redraw()
+                return {'FINISHED'}
+        except (AttributeError, ReferenceError, TypeError, RuntimeError, ValueError):
+            pass
+        with context.temp_override(window=win):
+            bpy.ops.wm.window_close('EXEC_DEFAULT', False)
+        return {'CANCELLED'}
+
+
 class AXISMELD_OT_attribute_tab(Operator):
     bl_idname = 'axismeld.attribute_tab'
     bl_label = 'Attribute Editor'
@@ -2077,8 +2168,8 @@ class AXISMELD_OT_attribute_tab(Operator):
         en, zh, _ = _ATTRIBUTE_LABELS.get(properties.page, ('Attribute Editor', '属性编辑器', ''))
         label = _t(context, en, zh)
         if context.mode == 'OBJECT' and not properties.channel_source:
-            label += _t(context, '\nRight-click to switch the active object in a multi-selection',
-                        '\n多选时右键切换活动物体')
+            label += _t(context, '\nRight-click to pin a tab in a new window or switch the active object',
+                        '\n右键在新窗口固定页签或切换活动物体')
         return label
 
     def execute(self, context):
@@ -3166,6 +3257,7 @@ classes = (
     VIEW3D_MT_axismeld_panels,
     AXISMELD_OT_dock_page,
     AXISMELD_OT_properties_window,
+    AXISMELD_OT_pin_attribute,
     AXISMELD_OT_attribute_tab,
     AXISMELD_OT_channel_input,
     AXISMELD_OT_layer_members,

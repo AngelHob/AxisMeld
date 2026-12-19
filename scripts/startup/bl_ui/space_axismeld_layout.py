@@ -607,16 +607,22 @@ def _recent_title(context, item):
     return _t(context, 'Recent Tool', '最近工具') + ' · ' + label
 
 
-def _target(key, recent='', index=-1):
+def _target(key, recent='', index=-1, *, preflight=False):
     if recent:
-        item = _recent_item(_source(bpy.context))
-        return item is not None and item.idname == recent
+        source = _source(bpy.context)
+        item = _recent_item(source)
+        if not item or item.idname != recent:
+            return False
+        if preflight and recent == toolbox_recent.WELD_TOOL:
+            with _view(source):
+                return toolbox_recent.weld_available(bpy.context)[0]
+        return True
     return key in _TOOLS and _tool_item(_source(bpy.context), key, index) is not None
 
 
 def _shelf_target(props):
     if not props.axismeld_placement_source:
-        return _target(props.key, props.recent, props.axismeld_shelf_index)
+        return _target(props.key, props.recent, props.axismeld_shelf_index, preflight=True)
     context = bpy.context
     token = menubar_runtime.shelf_handoff_origin(props)
     if not token or token != (props.axismeld_handoff_source or props.axismeld_placement_source):
@@ -735,6 +741,8 @@ class AXISMELD_OT_shelf_action(Operator):
                     active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
                     if active and active.idname == name:
                         return bpy.ops.view3d.axismeld_show_tool_settings('EXEC_DEFAULT', False)
+                if self.recent == toolbox_recent.WELD_TOOL:
+                    return toolbox_recent.recall_weld(bpy.context)
                 return bpy.ops.wm.tool_set_by_id(name=name, cycle=False)
             if key == 'toggle':
                 space = source.area.spaces.active

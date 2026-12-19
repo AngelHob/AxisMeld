@@ -287,7 +287,8 @@ class LayoutBuilder {
   };
 
   NativeColumns native_columns(const MenuNode &owner, const float room,
-                               const float scale = 1.0f) const
+                               const float scale = 1.0f,
+                               const bool narrowest = false) const
   {
     NativeColumns result;
     result.scale = scale;
@@ -340,12 +341,16 @@ class LayoutBuilder {
         result.height = std::max(result.height, used);
         first = end;
       }
-      if (result.width <= available) { return result; }
+      if (result.width <= available &&
+          (!narrowest || result.columns.size() == 1 || count > 192)) {
+        return result;
+      }
+      if (narrowest && count <= 192) { break; }
     }
 
     /* Two wide rows on opposite sides of a greedy break can fit in one column.
-     * Only retry small overflowing lists. Each prefix stores its narrowest legal
-     * partition, with the heading and its first action always in the same column. */
+     * Retry small lists only for overflow or cascade clearance. Store the narrowest legal
+     * partition of each prefix, keeping a heading and its first action together. */
     if (count > 192) { return {}; }
     struct Prefix {
       float total = 0;
@@ -469,13 +474,11 @@ class LayoutBuilder {
       const MenuRect *anchor_ptr = rect(companion_path[index]);
       if (!child || child->kind != MenuKind::Menu || !interactive(*child) || !anchor_ptr) { break; }
       const MenuRect anchor = *anchor_ptr;
-      const auto child_columns = native_columns(*child, height - 2 * margin, companion_menu_scale);
+      float child_x, child_y;
+      const auto child_columns = cascade_columns(
+          *child, anchor, companion_menu_scale, true, child_x, child_y);
       if (child_columns.columns.empty()) { result.supported = false; return; }
       const float h = child_columns.height;
-      float child_x, child_y;
-      if (!native_popup_position(anchor, child_columns.width, h, true, child_x, child_y)) {
-        result.supported = false; return;
-      }
       const float child_w = child_columns.width;
       native_rows(*child, child_x, child_y + h, child_columns,
                   base_depth + int(index), true);
@@ -848,12 +851,12 @@ class LayoutBuilder {
     return true;
   }
 
-  bool native_popup_position(const MenuRect &anchor,
-                             const float desired_width,
-                             const float desired_height,
-                             const bool exclude_origin,
-                             float &x,
-                             float &y) const
+  NativeColumns cascade_columns(const MenuNode &owner,
+                                const MenuRect &anchor,
+                                const float scale,
+                                const bool exclude_origin,
+                                float &x,
+                                float &y) const
   {
     MenuRect parent = anchor;
     for (const MenuRect &column : result.native_columns) {
@@ -866,58 +869,76 @@ class LayoutBuilder {
         parent.height = top - parent.y;
       }
     }
-    const auto clear = [&](const float px, const float py) {
-      for (const MenuRect &column : result.native_columns) {
-        if (column.owner != anchor.owner || anchor.owner.empty()) { continue; }
-        if (px < column.x + column.width && px + desired_width > column.x &&
-            py < column.y + column.height && py + desired_height > column.y) {
-          return false;
-        }
-      }
-      return true;
-    };
-    x = parent.x + parent.width;
-    y = std::clamp(anchor.y + anchor.height - desired_height, margin, height - margin - desired_height);
-    if (x + desired_width <= width - margin && clear(x, y)) { return true; }
-    x = parent.x - desired_width;
-    if (x >= margin && clear(x, y)) { return true; }
-
     const float origin_x = popup_origin ? (*popup_origin)[0] : center_x;
     const float origin_y = popup_origin ? (*popup_origin)[1] : center_y;
-    for (const float candidate_y : {parent.y + parent.height, parent.y - desired_height}) {
-      if (candidate_y < margin || candidate_y + desired_height > height - margin) {
-        continue;
-      }
-      for (const float candidate_x : {std::clamp(anchor.x, margin, width - margin - desired_width),
-                                      margin,
-                                      width - margin - desired_width})
-      {
-        const float dx = origin_x - std::clamp(origin_x, candidate_x, candidate_x + desired_width);
-        const float dy = origin_y -
-                         std::clamp(origin_y, candidate_y, candidate_y + desired_height);
-        if (!clear(candidate_x, candidate_y) || (exclude_origin && dx * dx + dy * dy <= 12 * 12)) {
-          continue;
+    const float full = height - 2 * margin;
+    const auto position = [&](const NativeColumns &columns, const bool allow_cover) {
+      const float w = columns.width, h = columns.height;
+      const float right = width - margin - w, top = height - margin - h;
+      if (right < margin || top < margin) { return false; }
+      const float aligned_x = std::clamp(anchor.x, margin, right);
+      const float aligned_y = std::clamp(anchor.y + anchor.height - h, margin, top);
+      const auto place = [&](const float px, const float py) {
+        if (px < margin || py < margin || px > right || py > top) { return false; }
+        if (exclude_origin) {
+          const float dx = origin_x - std::clamp(origin_x, px, px + w);
+          const float dy = origin_y - std::clamp(origin_y, py, py + h);
+          if (dx * dx + dy * dy <= 12 * 12) { return false; }
         }
-        x = candidate_x;
-        y = candidate_y;
+        x = px;
+        y = py;
         return true;
+      };
+
+      /* Preserve the whole parent first. If only the immediate row can remain
+       * exposed, attach to that row before considering a remote corner. */
+      const MenuRect &obstacle = allow_cover ? anchor : parent;
+      for (const float px : {obstacle.x + obstacle.width, obstacle.x - w}) {
+        for (const float py : {aligned_y, margin, top}) {
+          if (place(px, py)) { return true; }
+        }
       }
-    }
-    // Last resort: retain every row while covering lower-level ancestor content.
-    // The direct anchor and actual Views press-origin remain unobscured.
-    for (const float py : {margin, height - margin - desired_height}) {
-      for (const float px : {margin, width - margin - desired_width}) {
-        const bool covers_anchor = px < anchor.x + anchor.width && px + desired_width > anchor.x &&
-                                   py < anchor.y + anchor.height && py + desired_height > anchor.y;
-        const float dx = origin_x - std::clamp(origin_x, px, px + desired_width);
-        const float dy = origin_y - std::clamp(origin_y, py, py + desired_height);
-        if ((!covers_anchor || anchor.depth == 0) &&
-            (!exclude_origin || dx * dx + dy * dy > 12 * 12)) {
-          x = px; y = py; return true;
+      for (const float py : {obstacle.y + obstacle.height, obstacle.y - h}) {
+        for (const float px : {aligned_x, margin, right}) {
+          if (place(px, py)) { return true; }
+        }
+      }
+      if (!allow_cover) { return false; }
+      for (const float py : {margin, top}) {
+        for (const float px : {margin, right}) {
+          const bool covers = px < anchor.x + anchor.width && px + w > anchor.x &&
+                              py < anchor.y + anchor.height && py + h > anchor.y;
+          if ((!covers || anchor.depth == 0) && place(px, py)) { return true; }
+        }
+      }
+      return false;
+    };
+
+    /* A shorter list can clear the parent above or below. Try the actual
+     * clearances, including the origin guard, instead of guessing every 6 px.
+     * Keep the original height choice first and never reorder the rows. */
+    for (const bool allow_cover : {false, true}) {
+      const MenuRect &obstacle = allow_cover ? anchor : parent;
+      std::array<float, 5> rooms = {full,
+                                    height - margin - (obstacle.y + obstacle.height),
+                                    obstacle.y - margin,
+                                    exclude_origin ? origin_y - margin - 13.0f : 0.0f,
+                                    exclude_origin ? height - margin - origin_y - 13.0f : 0.0f};
+      std::sort(rooms.rbegin(), rooms.rend());
+      float previous = -1;
+      for (const float room : rooms) {
+        if (room > full || room == previous || room < secondary_height * scale) { continue; }
+        previous = room;
+        auto columns = native_columns(owner, room, scale);
+        if (columns.columns.empty()) { continue; }
+        if (position(columns, allow_cover)) { return columns; }
+        if (columns.columns.size() > 1 && owner.children.size() <= 192) {
+          auto compact = native_columns(owner, room, scale, true);
+          if (!compact.columns.empty() && position(compact, allow_cover)) { return compact; }
         }
       }
     }
-    return false;
+    return {};
   }
 
   void popup(const MenuNode &owner,
@@ -1068,15 +1089,11 @@ class LayoutBuilder {
       }
       return;
     }
-    for (float room = height - 2 * margin; room >= secondary_height; room -= 6) {
-      const auto columns = native_columns(owner, room);
-      if (columns.columns.empty()) { continue; }
-      float x, y;
-      if (native_popup_position(anchor, columns.width, columns.height,
-                                owner.id == "views.style", x, y)) {
-        native_rows(owner, x, y + columns.height, columns, depth, false);
-        return;
-      }
+    float x, y;
+    const auto columns = cascade_columns(owner, anchor, 1.0f, owner.id == "views.style", x, y);
+    if (!columns.columns.empty()) {
+      native_rows(owner, x, y + columns.height, columns, depth, false);
+      return;
     }
     result.supported = false;
   }
