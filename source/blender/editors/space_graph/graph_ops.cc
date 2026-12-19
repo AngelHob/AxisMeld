@@ -503,6 +503,7 @@ void graphedit_operatortypes()
 
   WM_operatortype_append(GRAPH_OT_keyframe_insert);
   WM_operatortype_append(GRAPH_OT_click_insert);
+  WM_operatortype_append(GRAPH_OT_axismeld_insert_preserve);
 
   /* F-Curve Modifiers */
   WM_operatortype_append(GRAPH_OT_fmodifier_add);

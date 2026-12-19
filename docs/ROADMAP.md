@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R299–R302 · 曲线上按指针时间插键，动画编辑器中拖浏览（开发中）
+
+- [插键](development/2026-12-20-graphinsert.md)与[时间提示](development/2026-12-20-graph-gesture.md)、[图表虚拟时间](development/2026-12-20-editorscrub.md)共用[输入优先级](development/2026-12-20-editor-input.md)。
+
 ## 2026-12-20 · R298 · Alt＋3 位移修改器预览（开发中）
 
 - [位移预览](development/2026-12-20-displacement.md)作为物体模式快捷键，保留原生修改器数据和个人改键。

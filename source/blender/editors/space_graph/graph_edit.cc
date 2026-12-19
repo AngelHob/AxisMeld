@@ -24,10 +24,13 @@
 #include "BLI_listbase.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_utildefines.hh"
+#include "BLI_vector.hh"
 
 #include "DNA_anim_types.h"
+#include "DNA_curve_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
@@ -298,6 +301,161 @@ void GRAPH_OT_keyframe_insert(wmOperatorType *ot)
 /* -------------------------------------------------------------------- */
 /** \name Click-Insert Keyframes Operator
  * \{ */
+
+/* Split only the segment at the pointer. Unlike ordinary keying this must never
+ * replace a key or regenerate auto handles elsewhere on the curve. */
+struct AxisMeldGraphSplit {
+  bAnimListElem *channel;
+  int index;
+  BezTriple left, key, right;
+};
+
+static bool axismeld_split_finite(const BezTriple &key)
+{
+  for (const auto &point : key.vec) {
+    if (!std::isfinite(point[0]) || !std::isfinite(point[1])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool axismeld_split_plan(bAnimListElem &ale,
+                                 const float frame,
+                                 const eBezTriple_KeyframeType type,
+                                 Vector<AxisMeldGraphSplit> &plan)
+{
+  using namespace blender::animrig;
+  const FCurve *fcu = static_cast<const FCurve *>(ale.data);
+  if (ale.type != ANIMTYPE_FCURVE || !ale.id || ID_IS_LINKED(ale.id) ||
+      ID_IS_OVERRIDE_LIBRARY(ale.id) || !ale.adt || !ale.adt->nla_tracks.is_empty() ||
+      (ale.adt->flag & ADT_NLA_EDIT_ON) || !ale.fcurve_owner_id ||
+      GS(ale.fcurve_owner_id->name) != ID_AC || ID_REAL_USERS(ale.fcurve_owner_id) != 1 ||
+      ID_IS_LINKED(ale.fcurve_owner_id) || ID_IS_OVERRIDE_LIBRARY(ale.fcurve_owner_id) ||
+      !fcu || fcu->driver || fcu->fpt || !fcu->modifiers.is_empty() ||
+      (fcu->flag & (FCURVE_DISABLED | FCURVE_PROTECTED | FCURVE_MUTED | FCURVE_INT_VALUES |
+                    FCURVE_DISCRETE_VALUES)))
+  {
+    return false;
+  }
+  if (!fcu->bezt || fcu->totvert < 2) {
+    return true;
+  }
+  const BezTriple *keys = fcu->bezt;
+  for (int i = 0; i < fcu->totvert; i++) {
+    if (!std::isfinite(keys[i].vec[1][0]) ||
+        (i > 0 && keys[i - 1].vec[1][0] >= keys[i].vec[1][0]))
+    {
+      return false;
+    }
+  }
+  bool replace = false;
+  const int index = BKE_fcurve_bezt_binarysearch_index(keys, frame, fcu->totvert, &replace);
+  if (replace || index == 0 || index == fcu->totvert) {
+    return true;
+  }
+  AxisMeldGraphSplit split{&ale, index, keys[index - 1], {}, keys[index]};
+  BezTriple &a = split.left, &b = split.right, &key = split.key;
+  if (!axismeld_split_finite(a) || !axismeld_split_finite(b) ||
+      !ELEM(a.ipo, BEZT_IPO_BEZ, BEZT_IPO_LIN, BEZT_IPO_CONST))
+  {
+    return false;
+  }
+
+  KeyframeSettings settings = get_keyframe_settings(false);
+  settings.keyframe_type = type;
+  settings.interpolation = eBezTriple_Interpolation(a.ipo);
+  settings.handle = HD_ALIGN;
+  const float value = evaluate_fcurve_unmodified(fcu, frame);
+  if (!std::isfinite(value)) {
+    return false;
+  }
+  initialize_bezt(&key, {frame, value}, settings, eFCurve_Flags(fcu->flag));
+  if (a.ipo == BEZT_IPO_BEZ) {
+    float delta;
+    if (!BKE_fcurve_bezt_subdivide_handles(&key, &a, &b, &delta) ||
+        !axismeld_split_finite(a) || !axismeld_split_finite(b) || !axismeld_split_finite(key) ||
+        !std::isfinite(delta) || std::abs(delta) > 32 * FLT_EPSILON * (1.0f + std::abs(value)))
+    {
+      return false;
+    }
+    /* Refuse sub-curves whose handles would be clipped again at evaluation. */
+    const auto in_range = [](const BezTriple &p, const BezTriple &q) {
+      return p.vec[1][0] <= p.vec[2][0] && p.vec[2][0] <= q.vec[1][0] &&
+             p.vec[1][0] <= q.vec[0][0] && q.vec[0][0] <= q.vec[1][0];
+    };
+    if (!in_range(a, key) || !in_range(key, b)) {
+      return false;
+    }
+    if (ELEM(a.h2, HD_AUTO, HD_AUTO_ANIM, HD_VECT)) {
+      a.h2 = HD_FREE;
+    }
+    if (ELEM(b.h1, HD_AUTO, HD_AUTO_ANIM, HD_VECT)) {
+      b.h1 = HD_FREE;
+    }
+  }
+  plan.append(split);
+  return true;
+}
+
+static wmOperatorStatus axismeld_graph_insert_exec(bContext *C, wmOperator *op)
+{
+  bAnimContext ac{};
+  const float frame = RNA_float_get(op->ptr, "frame");
+  if (!RNA_struct_property_is_set(op->ptr, "frame") || !std::isfinite(frame) ||
+      !ANIM_animdata_get_context(C, &ac) || ac.spacetype != SPACE_GRAPH || !ac.region ||
+      ac.region->regiontype != RGN_TYPE_WINDOW || !ac.sl ||
+      reinterpret_cast<SpaceGraph *>(ac.sl)->mode != SIPO_MODE_ANIMATION)
+  {
+    return OPERATOR_CANCELLED;
+  }
+  ListBaseT<bAnimListElem> channels = {nullptr, nullptr};
+  const eAnimFilter_Flags filter = ANIMFILTER_DATA_VISIBLE | ANIMFILTER_CURVE_VISIBLE |
+                                   ANIMFILTER_FCURVESONLY | ANIMFILTER_NODUPLIS |
+                                   ANIMFILTER_SEL | ANIMFILTER_FOREDIT;
+  ANIM_animdata_filter(&ac, &channels, filter, ac.data, eAnimCont_Types(ac.datatype));
+  Vector<AxisMeldGraphSplit> plan;
+  const auto type = eBezTriple_KeyframeType(ac.scene->toolsettings->keyframe_type);
+  for (bAnimListElem &ale : channels) {
+    if (!axismeld_split_plan(ale, frame, type, plan)) {
+      ANIM_animdata_freelist(&channels);
+      BKE_report(op->reports, RPT_WARNING, "Cannot safely split the selected curves");
+      return OPERATOR_CANCELLED;
+    }
+  }
+  if (plan.is_empty()) {
+    ANIM_animdata_freelist(&channels);
+    return OPERATOR_CANCELLED;
+  }
+  for (const AxisMeldGraphSplit &split : plan) {
+    FCurve &curve = *static_cast<FCurve *>(split.channel->data);
+    const int index = split.index;
+    const int count = curve.totvert;
+    BKE_fcurve_bezt_resize(curve, count + 1);
+    memmove(curve.bezt + index + 1, curve.bezt + index, sizeof(BezTriple) * (count - index));
+    curve.bezt[index - 1] = split.left;
+    curve.bezt[index] = split.key;
+    curve.bezt[index + 1] = split.right;
+    BKE_fcurve_active_keyframe_set(&curve, &curve.bezt[index]);
+    split.channel->update |= ANIM_UPDATE_DEPS;
+  }
+  ANIM_animdata_update(&ac, &channels);
+  ANIM_animdata_freelist(&channels);
+  WM_event_add_notifier(C, NC_ANIMATION | ND_KEYFRAME | NA_ADDED, nullptr);
+  return OPERATOR_FINISHED;
+}
+
+void GRAPH_OT_axismeld_insert_preserve(wmOperatorType *ot)
+{
+  ot->name = "Insert Keyframes on Curves";
+  ot->idname = "GRAPH_OT_axismeld_insert_preserve";
+  ot->poll = graphop_editable_keyframes_poll;
+  ot->exec = axismeld_graph_insert_exec;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+  PropertyRNA *prop = RNA_def_float(
+      ot->srna, "frame", 0.0f, MINAFRAMEF, MAXFRAMEF, "Frame", "", MINAFRAMEF, MAXFRAMEF);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+}
 
 static wmOperatorStatus graphkeys_click_insert_exec(bContext *C, wmOperator *op)
 {

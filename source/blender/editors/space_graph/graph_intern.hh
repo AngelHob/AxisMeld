@@ -116,6 +116,7 @@ void GRAPH_OT_view_frame(wmOperatorType *ot);
 void GRAPH_OT_local_view(wmOperatorType *ot);
 
 void GRAPH_OT_click_insert(wmOperatorType *ot);
+void GRAPH_OT_axismeld_insert_preserve(wmOperatorType *ot);
 void GRAPH_OT_keyframe_insert(wmOperatorType *ot);
 
 void GRAPH_OT_copy(wmOperatorType *ot);

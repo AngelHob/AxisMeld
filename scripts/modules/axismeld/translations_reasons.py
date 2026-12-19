@@ -7,6 +7,8 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Cannot safely split the selected curves': '无法在保持曲线形状的情况下插入关键帧。',
+    'Hold and middle-click to split selected curves at the pointer time without moving the playhead': '按住快捷键并单击中键，在指针时间处为所选曲线保形插键，保持播放头位置。',
     'Use a Maya 3D View in Object Mode with playback stopped and Global Undo enabled': '在 Maya 布局的物体模式下停止播放，并启用全局撤销。',
     'Select a visible mesh with a Displace modifier': '请选择带有位移修改器的可见网格。',
     'Use local editable meshes in one scene without animated Displace visibility or NLA tracks': '请选择仅在当前场景中使用的本地可编辑网格。位移显示不能受动画或驱动控制，物体不能含非线性动画轨道。',

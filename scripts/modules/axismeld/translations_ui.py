@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Insert Keyframes on Curves': '在曲线上插入关键帧',
+    'Virtual Time Slider in Animation Editors': '动画编辑器虚拟时间滑块',
     'Toggle Displace Modifiers in Viewports': '切换位移修改器预览',
     'Walk Mesh Components': '沿网格移动选择',
     'Walk Selected Vertices': '沿网格移动顶点选择',
