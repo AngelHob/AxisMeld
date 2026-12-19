@@ -787,6 +787,18 @@ _specs.append(op('surface.evaluate_stitch', 'Stitch Shape Keys on Selected Copie
                             'render. No dynamic link to the original surfaces.',
                  source='scripts/modules/axismeld/stitch_evaluation.py'))
 
+for _suffix, _row, _rtc, _action, _label in (
+        ('parent', 'parent_base_wire', 'ParentBaseWire', 'GROUP', 'Choose Wire Pair to Group…'),
+        ('detach', 'remove', 'RemoveWire', 'REMOVE', 'Choose Wire Binding to Detach…'),
+        ('reset', 'reset', 'ResetWire', 'RESET', 'Choose Wire Binding to Reset on a Copy…')):
+    _body = 'deform.wire_' + _suffix
+    CURVE_OPTIONS[_body + '.options'] = (_body, 'maya.modeling.deform.wire_10bc1ffd33_1.' + _row, _rtc)
+    _specs.append(op(_body + '.options', _label, 'Deform', 'axismeld.wire_choice',
+                     kwargs={'action': _action}, requires='mesh', invoke=True, replayable=False,
+                     maya=(_rtc + 'Options',), section=('Wire',),
+                     difference='Choose one registered Curve modifier from selected meshes in this session.',
+                     source='scripts/modules/axismeld/wire_choice.py'))
+
 CURVE_OPTIONS['deform.wire_holder.options'] = (
     'deform.wire_holder', 'maya.modeling.deform.wire_10bc1ffd33_1.add_holder', 'AddHolder')
 for _options in (False, True):

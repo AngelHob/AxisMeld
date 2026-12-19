@@ -36,6 +36,7 @@ COPY_PANEL = 'panel.tear_off_copy'
 REFERENCE_PANEL = 'panel.reference_editor'
 EDIT_LAYOUTS = 'panel.edit_layouts'
 PANEL_EDITORS = MappingProxyType({
+    'panel.camera_sequencer': 'SEQUENCE_EDITOR',
     'panel.outliner': 'OUTLINER',
     'panel.graph_editor': 'GRAPH_EDITOR',
     'panel.dope_sheet': 'DOPESHEET_EDITOR',
@@ -50,6 +51,7 @@ PANEL_EDITORS = MappingProxyType({
     'panel.uv_editor': 'UV',
 })
 PANEL_EDITOR_LABELS = MappingProxyType({
+    'panel.camera_sequencer': '',  # Use the exact Blender editor name on the captured row.
     'panel.content_browser': 'Asset Browser',
     'panel.render_view': 'Render Result',
     'panel.hypershade': 'Material Shader',

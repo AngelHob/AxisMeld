@@ -459,6 +459,7 @@ class AXISMELD_OT_select_channel(Operator):
     display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'SKIP_SAVE'})
     row: IntProperty(min=-3, max=9, options={'SKIP_SAVE'})
+    range_end: IntProperty(default=-1, min=-1, max=9, options={'HIDDEN', 'SKIP_SAVE'})
     full_label: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     group: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     expected_mask: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
@@ -471,11 +472,11 @@ class AXISMELD_OT_select_channel(Operator):
         prefix = iface(properties.full_label, 'AxisMeld') + '\n' if properties.full_label else ''
         if context.mode == 'OBJECT':
             return prefix + _t(
-                context, 'Ctrl toggles, Shift selects a range, right-click edits. With Select active, '
+                context, 'Drag labels or Shift-click for a range, Ctrl toggles, right-click edits. With Select active, '
                 'middle-drag horizontally in this view to offset channels. Shift for fine, Ctrl for fast',
-                'Ctrl 增减，Shift 连选，右键编辑。使用选择工具时在本视区中键横拖调值，Shift 微调，Ctrl 加速')
-        return prefix + _t(context, 'Select channel. Ctrl toggles, Shift selects a range. Right-click to edit',
-                           '单击选择通道，Ctrl 增减，Shift 连选，右键编辑')
+                '拖过通道名或 Shift 连选，Ctrl 增减，右键编辑。使用选择工具时在本视区中键横拖调值，Shift 微调，Ctrl 加速')
+        return prefix + _t(context, 'Drag labels or Shift-click for a range. Ctrl toggles. Right-click to edit',
+                           '拖过通道名或 Shift 连选，Ctrl 增减，右键编辑')
 
     def invoke(self, context, event):
         if not self.token or self.token != _channel_token(context):
@@ -485,7 +486,12 @@ class AXISMELD_OT_select_channel(Operator):
         if ((self.display and self.display != repr(view)) or
                 (self.row >= 0 and not shown & (1 << self.row))):
             return {'CANCELLED'}
-        if self.row == -3:
+        if self.range_end >= 0:
+            if self.row < 0 or not self.display or not shown & (1 << self.range_end):
+                return {'CANCELLED'}
+            bits, anchor = channel_actions.select(0, self.row, self.range_end, shift=True)
+            selection = bits & shown, anchor
+        elif self.row == -3:
             if mask != self.expected_mask:
                 return {'CANCELLED'}
             new = next((bits for key, _, _, bits in _channel_groups(_target(context), mask, shown)
@@ -753,6 +759,7 @@ class AXISMELD_OT_channel_scrub(Operator):
         self._start = _scrub_snapshot(context, self._token, self._mask, self._fields)
         if self._start is None:
             return {'PASS_THROUGH'}
+        controls.preview.start(context, self._token, self._start[0])
         self._last = event.mouse_prev_press_x
         self._ticks = 0
         self._scale = context.preferences.system.ui_scale
@@ -787,10 +794,14 @@ class AXISMELD_OT_channel_scrub(Operator):
                 sign = ' + ' if delta >= 0 else ' − '
                 labels[path, index] = (_scrub_number(units, path, value) + sign +
                                        _scrub_number(units, path, abs(delta)))
+        from . import space_axismeld_channel_preview as preview
+        preview.update(self._token, self._offsets)
         _scrub_preview[self._token] = labels
         context.area.tag_redraw()
 
     def cancel(self, context):
+        from . import space_axismeld_channel_preview as preview
+        preview.remove(self._token)
         _scrub_preview.pop(self._token, None)
         if context.area:
             context.area.tag_redraw()

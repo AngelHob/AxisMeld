@@ -112,6 +112,7 @@ constexpr IconMatch exact_icons[] = {
     {"workspace.delete_current_workspace", ICON_TRASH},
     {"curve.sweep_copy", ICON_CURVE_DATA},
     {"panel.uv_editor", ICON_UV},
+    {"panel.camera_sequencer", ICON_SEQUENCE},
     {"panel.time_editor", ICON_NLA},
     {"panel.trax_editor", ICON_NLA},
     {"editor.trax", ICON_NLA},

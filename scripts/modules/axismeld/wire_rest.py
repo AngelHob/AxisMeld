@@ -103,8 +103,9 @@ def remember(context, obj, mod):
         return
 
 
-def _eligible(context):
-    obj = context.active_object
+def _eligible(context, obj=None):
+    if obj is None:
+        obj = context.active_object
     view = context.space_data
     if (context.mode != 'OBJECT' or not obj or obj.type != 'MESH' or
             obj.session_uid not in _records or not _static(obj) or obj.data.users != 1 or
@@ -116,15 +117,18 @@ def _eligible(context):
             _binding(context, obj, mod) == _records[obj.session_uid].binding)
 
 
-def _snapshot(context):
-    if not _eligible(context):
+def _snapshot(context, obj=None):
+    if obj is None:
+        obj = context.active_object
+        if obj != context.view_layer.objects.active:
+            return None
+    if not _eligible(context, obj):
         return None
-    obj = context.active_object
     mod = obj.modifiers[0]
     target = mod.object
     rest = _records[obj.session_uid]
     layer = context.view_layer
-    if (layer.objects.active != obj or not obj.select_get(view_layer=layer) or
+    if (not obj.select_get(view_layer=layer) or
             not _local(context.collection) or
             any(item.users_scene != (context.scene,) or
                 not item.visible_get(view_layer=layer, viewport=context.space_data)
@@ -148,8 +152,9 @@ def _reference(obj, parent_uid=0):
     return (obj.name, obj.session_uid, obj.data.session_uid, _curve(obj, parent_uid))
 
 
-def _apply(context, action, state):
-    obj = context.active_object
+def _apply(context, action, state, *, obj=None):
+    if obj is None:
+        obj = context.active_object
     mod = obj.modifiers[0]
     old = mod.object
     rest = state[0]

@@ -448,6 +448,9 @@ struct HandleButtonData {
   bool changed_cursor = false;
   bool changed_wokspace_status = false;
   bool axismeld_toolbox_double_click = false;
+  int axismeld_channel_start = -1;
+  int axismeld_channel_end = -1;
+  std::string axismeld_channel_stamp;
   std::string axismeld_quick_token;
   bool axismeld_search_capture = false;
   const void *axismeld_search_pressed = nullptr;
@@ -1032,12 +1035,16 @@ static void apply_but_func(bContext *C, Button *but)
   if (!but->operator_never_call) {
     after->optype = but->optype;
     after->opcontext = but->opcontext;
-    if (axismeld_toolbox_button(but) || axismeld_shelf_tool_button(but)) {
+    const bool channel_range = but->active && but->active->axismeld_channel_end >= 0;
+    if (channel_range || axismeld_toolbox_button(but) || axismeld_shelf_tool_button(but)) {
       /* Both clicks can arrive before the next redraw. Keep this button live and put
        * the one-shot settings request only on the deferred operator. */
       after->opptr = MEM_new<PointerRNA>(__func__, *but->opptr);
       after->opptr->data = IDP_CopyProperty(static_cast<IDProperty *>(but->opptr->data));
-      if (but->active && but->active->axismeld_toolbox_double_click) {
+      if (channel_range) {
+        RNA_int_set(after->opptr, "range_end", but->active->axismeld_channel_end);
+      }
+      else if (but->active && but->active->axismeld_toolbox_double_click) {
         RNA_boolean_set(after->opptr, "axismeld_show_settings", true);
       }
     }
@@ -5571,6 +5578,58 @@ static bool do_but_ANY_drag_toggle(
 }
 #endif /* USE_DRAG_TOGGLE */
 
+/* Only transform labels in the Channel Box opt in. The adjacent values, locks,
+ * menus and ordinary operator buttons retain their existing handlers. */
+static int axismeld_channel_label(const Button *but)
+{
+  if (!but || !but->optype || !STREQ(but->optype->idname, "AXISMELD_OT_select_channel") ||
+      !but->opptr || (but->flag & BUT_DISABLED) ||
+      !button_context_string_get(but, "axismeld_channel_row") ||
+      !RNA_struct_find_property(but->opptr, "range_end"))
+  {
+    return -1;
+  }
+  return RNA_int_get(but->opptr, "row");
+}
+
+static std::string axismeld_channel_stamp(const Button *but)
+{
+  const auto token = button_context_string_get(but, "axismeld_channel_token");
+  const auto view = button_context_string_get(but, "axismeld_channel_view");
+  return token && view ? std::string(token->c_str()) + '\n' + view->c_str() : std::string();
+}
+
+static bool axismeld_channel_release(Button *but, HandleButtonData *data, const wmEvent *event)
+{
+  const int origin[2] = {data->dragstartx, data->dragstarty};
+  if (axismeld_channel_label(but) != data->axismeld_channel_start ||
+      data->axismeld_channel_stamp.empty() ||
+      data->axismeld_channel_stamp != axismeld_channel_stamp(but) ||
+      !button_contains_point_px(but, data->region, origin))
+  {
+    return false;
+  }
+  if (button_contains_point_px(but, data->region, event->xy)) {
+    return (but->flag & UI_SELECT) && !data->cancel;
+  }
+  if (event->modifier || event->keymodifier ||
+      std::abs(event->xy[1] - origin[1]) <= WM_event_drag_threshold(event))
+  {
+    return false;
+  }
+  /* Native hit testing also clips the independently scrolled upper/lower panels. */
+  Button *end = button_find_mouse_over_ex(
+      data->region, event->xy, false, false, nullptr, nullptr);
+  const int row = axismeld_channel_label(end);
+  if (row < 0 || row == data->axismeld_channel_start || end->block != but->block ||
+      data->axismeld_channel_stamp != axismeld_channel_stamp(end))
+  {
+    return false;
+  }
+  data->axismeld_channel_end = row;
+  return true;
+}
+
 static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
 {
 #ifdef USE_DRAG_TOGGLE
@@ -5605,6 +5664,16 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
         button_contains_point_px(but, data->region, event->prev_press_xy);
     if ((event->type == LEFTMOUSE && event->val == KM_PRESS) || data->axismeld_toolbox_double_click)
     {
+      if (event->val == KM_PRESS && !event->modifier && !event->keymodifier && data->area &&
+          data->area->spacetype == SPACE_VIEW3D && data->region->regiontype == RGN_TYPE_UI)
+      {
+        data->axismeld_channel_start = axismeld_channel_label(but);
+        if (data->axismeld_channel_start >= 0) {
+          data->axismeld_channel_stamp = axismeld_channel_stamp(but);
+          data->dragstartx = event->xy[0];
+          data->dragstarty = event->xy[1];
+        }
+      }
       button_activate_state(C, but, BUTTON_STATE_WAIT_RELEASE);
       return WM_UI_HANDLER_BREAK;
     }
@@ -5622,7 +5691,19 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
     }
   }
   else if (data->state == BUTTON_STATE_WAIT_RELEASE) {
+    if (data->axismeld_channel_start >= 0 && ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE) &&
+        event->val == KM_PRESS)
+    {
+      data->cancel = true;
+      button_activate_state(C, but, BUTTON_STATE_EXIT);
+      return WM_UI_HANDLER_BREAK;
+    }
     if (event->type == LEFTMOUSE && event->val == KM_RELEASE) {
+      if (data->axismeld_channel_start >= 0) {
+        data->cancel = !axismeld_channel_release(but, data, event);
+        button_activate_state(C, but, BUTTON_STATE_EXIT);
+        return WM_UI_HANDLER_BREAK;
+      }
       /* A sidebar redraw can move the pressed row without any MOUSEMOVE event. */
       if (!(but->flag & UI_SELECT) ||
           (data->region->regiontype == RGN_TYPE_UI && button_is_axismeld_set_action(but) &&

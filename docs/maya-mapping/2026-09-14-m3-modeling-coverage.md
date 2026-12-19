@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 1200 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
+新增 1203 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -1208,6 +1208,9 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | deform.shrinkwrap_inner_clear / Deform > ShrinkWrap | Disable Inner Projection… / adapted | OBJECT / axismeld.inner_shrinkwrap INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Disable the modifier on this session’s projection copy. Nodes and object links stay intact. Re-enable in the modifier panel. |
 | deform.wire_parent / Deform > Wire | Group Control Curve and Reference Copy… / adapted | OBJECT / axismeld.wire_controls INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Use Show Curve Deform Reference Copy first. Group the two independent curves under a new Empty. Only the control curve drives the original mesh. |
 | surface.evaluate_stitch / Modify > Nodes > Evaluate Nodes | Stitch Shape Keys on Selected Copies / adapted | OBJECT / axismeld.stitch_evaluation INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Toggle a stored stitch shape on selected batch copies. Affects viewport and render. No dynamic link to the original surfaces. |
+| deform.wire_parent.options / Deform > Wire | Choose Wire Pair to Group… / adapted | OBJECT / axismeld.wire_choice INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Choose one registered Curve modifier from selected meshes in this session. |
+| deform.wire_detach.options / Deform > Wire | Choose Wire Binding to Detach… / adapted | OBJECT / axismeld.wire_choice INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Choose one registered Curve modifier from selected meshes in this session. |
+| deform.wire_reset.options / Deform > Wire | Choose Wire Binding to Reset on a Copy… / adapted | OBJECT / axismeld.wire_choice INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Choose one registered Curve modifier from selected meshes in this session. |
 | deform.wire_holder / Deform > Wire | Bake Static Curve Protection Mask… / adapted | OBJECT / axismeld.wire_holder INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Use a separate curve and an active bound mesh. Bake relative distances to a new group once. Moving the holder curve does not update the mask. |
 | deform.wire_holder.options / Deform > Wire | Bake Static Curve Protection Mask Options… / adapted | OBJECT / axismeld.wire_holder INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Use a separate curve and an active bound mesh. Bake relative distances to a new group once. Moving the holder curve does not update the mask. |
 | deform.wire_falloff / Deform > Wire | Bake Axial Curve Falloff to New Vertex Group… / adapted | OBJECT / axismeld.wire_controls INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | This session only. Bake a static mask for an unmasked Curve modifier using deformation bounds. Up to 200000 visible vertices. No live locator. |

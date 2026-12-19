@@ -11,6 +11,7 @@ from bpy.types import GizmoGroup, Operator
 from mathutils import Matrix, Vector
 
 from axismeld import channel_actions
+from . import space_axismeld_channel_preview as preview
 from .space_axismeld_layout import _t, is_maya_panel
 
 
@@ -29,6 +30,7 @@ _VIEWS = {}
 
 def reset():
     _VIEWS.clear()
+    preview.reset()
 
 
 def _key(context):
@@ -253,9 +255,15 @@ class AXISMELD_GGT_channel_axes(GizmoGroup):
 
     @classmethod
     def poll(cls, context):
-        return bool(_VIEWS and _selected(context)[1])
+        return preview.current(context) is not None or bool(_VIEWS and _selected(context)[1])
 
     def setup(self, context):
+        self.preview = self.gizmos.new(preview.AXISMELD_GT_channel_preview.bl_idname)
+        self.preview.hide_select = True
+        self.preview.use_draw_modal = True
+        self.preview.use_draw_scale = False
+        self.preview.color = (0.24, 0.82, 1.0)
+        self.preview.alpha = 0.9
         self.handles = {}
         for slot in range(9):
             path, i = _TYPES[slot // 3], slot % 3
@@ -274,6 +282,7 @@ class AXISMELD_GGT_channel_axes(GizmoGroup):
             self.handles[path, i] = (gz, props)
 
     def draw_prepare(self, context):
+        self.preview.hide = preview.current(context) is None
         token, selected = _selected(context)
         theme = context.preferences.themes[0].user_interface
         for field, (gz, props) in self.handles.items():
@@ -293,12 +302,15 @@ class AXISMELD_GGT_channel_axes(GizmoGroup):
 # Blender's bl_ui class loop expects is_registered, which GizmoGroup doesn't expose.
 # Keep the group lifetime inside that of its target operator, including Reload Scripts.
 def register_props():
+    bpy.utils.register_class(preview.AXISMELD_GT_channel_preview)
     bpy.utils.register_class(AXISMELD_GGT_channel_axes)
 
 
 def unregister_props():
     if 'bl_rna' in AXISMELD_GGT_channel_axes.__dict__:
         bpy.utils.unregister_class(AXISMELD_GGT_channel_axes)
+    if 'bl_rna' in preview.AXISMELD_GT_channel_preview.__dict__:
+        bpy.utils.unregister_class(preview.AXISMELD_GT_channel_preview)
     reset()
 
 

@@ -152,6 +152,8 @@ ZH_HANS = {
         "保留此面板已有的图像编辑器模式。",
     "Show the UV Editor in this panel.":
         "在当前面板中显示 UV 编辑器。",
+    "Show the Blender Video Sequencer in this panel. Keep existing shots and strips.":
+        "在当前面板显示 Blender 视频序列编辑器，保留现有镜头与片段。",
     "Show Nonlinear Animation in this panel.":
         "在当前面板中显示非线性动画编辑器。",
     "Show and select a non-rendering copy of the original control curve. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.":

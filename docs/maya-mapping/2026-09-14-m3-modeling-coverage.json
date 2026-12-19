@@ -9,7 +9,7 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1200,
+  "command_count": 1203,
   "category_commands": {
     "Select": 133,
     "Display": 175,
@@ -22,7 +22,7 @@
     "Mesh Display": 71,
     "Curves": 75,
     "Surfaces": 82,
-    "Deform": 100
+    "Deform": 103
   },
   "native_commands": [
     {
@@ -48215,6 +48215,126 @@
       "source": "scripts/modules/axismeld/stitch_evaluation.py",
       "maya": [
         "EnableGlobalStitch"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_parent.options",
+      "label": "Choose Wire Pair to Group…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_choice",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "GROUP"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose one registered Curve modifier from selected meshes in this session.",
+      "source": "scripts/modules/axismeld/wire_choice.py",
+      "maya": [
+        "ParentBaseWireOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_detach.options",
+      "label": "Choose Wire Binding to Detach…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_choice",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "REMOVE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose one registered Curve modifier from selected meshes in this session.",
+      "source": "scripts/modules/axismeld/wire_choice.py",
+      "maya": [
+        "RemoveWireOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_reset.options",
+      "label": "Choose Wire Binding to Reset on a Copy…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_choice",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "RESET"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose one registered Curve modifier from selected meshes in this session.",
+      "source": "scripts/modules/axismeld/wire_choice.py",
+      "maya": [
+        "ResetWireOptions"
       ],
       "key": null,
       "ctrl": false,

@@ -25,8 +25,9 @@ def _can(context, action):
             mod.object.data.use_deform_bounds and 1 < len(obj.data.vertices) <= 200000)
 
 
-def _pair(context, rest):
-    obj = context.active_object
+def _pair(context, rest, *, obj=None):
+    if obj is None:
+        obj = context.active_object
     target = obj.modifiers[0].object
     ref = context.view_layer.objects.get(rest.reference[0])
     if (not ref or ref == target or ref.type != 'CURVE' or not ref.hide_render or
@@ -69,9 +70,10 @@ def _snapshot(context, action):
     return (state, tuple(map(tuple, obj.matrix_world)), sha256(_coordinates(obj)).digest())
 
 
-def _group(context, rest):
-    obj = context.active_object
-    target, ref = _pair(context, rest)
+def _group(context, rest, *, obj=None):
+    if obj is None:
+        obj = context.active_object
+    target, ref = _pair(context, rest, obj=obj)
     layer = context.view_layer
     saved = tuple(item.matrix_world.copy() for item in (target, ref))
     parent = bpy.data.objects.new('Wire Controls', None)
