@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Auto Complete': '自动完成',
+    'Pick Path': '点选路径',
+    'Finish or Cancel': '完成或取消',
+    'Pick an opposite edge or a neighboring corner': '请选择对边或相邻的转角边',
+    'Pick an end edge or double-click for the full ring': '请选择终点边，或双击取整环',
     'Relative Distance': '相对距离',
     'Equal Distance': '等距',
     'Multiple Edge Loops': '多条循环边',

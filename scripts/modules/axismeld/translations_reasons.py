@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Set sharpness only on newly inserted loop edges': '仅调整本次新增循环边的软硬',
     'Follow the same proportion along the edge ring': '沿整个边环保持相同分割比例',
     'Measure from the reference side in local mesh units': '按网格局部长度从参考侧测量',
     'Space the loops evenly between the original edges': '在原有边之间均匀插入循环边',

@@ -12,6 +12,7 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "DNA_theme_types.h"
 #include "DNA_userdef_types.h"
 
 #include "BKE_customdata.hh"
@@ -137,6 +138,10 @@ struct EditMesh_PreSelEdgeRing {
 
   float (*verts)[3];
   int verts_len;
+
+  /* Zero for native pre-selection, -1 for positioned cuts without an extra point,
+   * otherwise the one-based endpoint in edges that intersects the picked edge. */
+  int placement;
 };
 
 EditMesh_PreSelEdgeRing *EDBM_preselect_edgering_create()
@@ -157,6 +162,7 @@ void EDBM_preselect_edgering_clear(EditMesh_PreSelEdgeRing *psel)
 
   MEM_SAFE_DELETE(psel->verts);
   psel->verts_len = 0;
+  psel->placement = 0;
 }
 
 void EDBM_preselect_edgering_draw(EditMesh_PreSelEdgeRing *psel, const float matrix[4][4])
@@ -165,6 +171,9 @@ void EDBM_preselect_edgering_draw(EditMesh_PreSelEdgeRing *psel, const float mat
     return;
   }
 
+  const bool positioned = psel->placement != 0;
+  const GPUDepthTest depth = positioned ? GPU_depth_test_get() : GPU_DEPTH_LESS_EQUAL;
+  const GPUBlend blend = positioned ? GPU_blend_get() : GPU_BLEND_NONE;
   GPU_depth_test(GPU_DEPTH_NONE);
   GPU_blend(GPU_BLEND_ALPHA);
 
@@ -177,10 +186,22 @@ void EDBM_preselect_edgering_draw(EditMesh_PreSelEdgeRing *psel, const float mat
     float viewport[4];
     GPU_viewport_size_get_f(viewport);
 
-    immBindBuiltinProgram(GPU_SHADER_3D_POLYLINE_UNIFORM_COLOR);
-    immUniform2fv("viewportSize", &viewport[2]);
-    immUniformThemeColor3(TH_GIZMO_PRIMARY);
-    immUniform1f("lineWidth", U.pixelsize);
+    const float width = positioned ? GPU_line_width_get() : 0.0f;
+    if (positioned) {
+      GPU_line_width(1.0f);
+      immBindBuiltinProgram(GPU_SHADER_3D_LINE_DASHED_UNIFORM_COLOR);
+      immUniform2fv("viewport_size", &viewport[2]);
+      immUniform1i("colors_len", 0);
+      immUniform1f("dash_width", std::max(5.0f, 8.0f * UI_SCALE_FAC));
+      immUniform1f("udash_factor", 0.62f);
+      immUniformColor3f(0.12f, 1.0f, 0.28f);
+    }
+    else {
+      immBindBuiltinProgram(GPU_SHADER_3D_POLYLINE_UNIFORM_COLOR);
+      immUniform2fv("viewportSize", &viewport[2]);
+      immUniformThemeColor3(TH_GIZMO_PRIMARY);
+      immUniform1f("lineWidth", U.pixelsize);
+    }
     immBegin(GPU_PRIM_LINES, psel->edges_len * 2);
 
     for (int i = 0; i < psel->edges_len; i++) {
@@ -190,19 +211,33 @@ void EDBM_preselect_edgering_draw(EditMesh_PreSelEdgeRing *psel, const float mat
 
     immEnd();
     immUnbindProgram();
+    if (positioned) {
+      /* The getter returns physical pixels, the setter applies pixel size. */
+      GPU_line_width(width / U.pixelsize);
+    }
   }
 
-  if (psel->verts_len > 0) {
+  const int point_count = psel->verts_len + int(psel->placement > 0);
+  if (point_count > 0) {
     GPU_program_point_size(true);
     immBindBuiltinProgram(GPU_SHADER_3D_POINT_UNIFORM_SIZE_UNIFORM_COLOR_AA);
-    immUniformThemeColor3(TH_GIZMO_PRIMARY);
+    if (positioned) {
+      immUniformColor3f(0.45f, 1.0f, 0.32f);
+      immUniform1f("size", std::max(3.0f, (point_count == 1 ? 7.0f : 4.0f) * UI_SCALE_FAC));
+    }
+    else {
+      immUniformThemeColor3(TH_GIZMO_PRIMARY);
+      /* Same size as an edit mode vertex */
+      immUniform1f("size",
+                   2.0 * U.pixelsize *
+                       max_ff(1.0f, ui::theme::get_value_f(TH_VERTEX_SIZE) * float(M_SQRT2) / 2.0f));
+    }
 
-    /* Same size as an edit mode vertex */
-    immUniform1f("size",
-                 2.0 * U.pixelsize *
-                     max_ff(1.0f, ui::theme::get_value_f(TH_VERTEX_SIZE) * float(M_SQRT2) / 2.0f));
-
-    immBegin(GPU_PRIM_POINTS, psel->verts_len);
+    immBegin(GPU_PRIM_POINTS, point_count);
+    if (psel->placement > 0) {
+      const int endpoint = psel->placement - 1;
+      immVertex3fv(pos, psel->edges[endpoint / 2][endpoint % 2]);
+    }
 
     for (int i = 0; i < psel->verts_len; i++) {
       immVertex3fv(pos, psel->verts[i]);
@@ -215,9 +250,8 @@ void EDBM_preselect_edgering_draw(EditMesh_PreSelEdgeRing *psel, const float mat
 
   GPU_matrix_pop();
 
-  /* Reset default */
-  GPU_depth_test(GPU_DEPTH_LESS_EQUAL);
-  GPU_blend(GPU_BLEND_NONE);
+  GPU_depth_test(depth);
+  GPU_blend(blend);
 }
 
 static void view3d_preselect_mesh_edgering_update_verts_from_edge(
@@ -513,7 +547,13 @@ Result position(BMEdge *seed, float factor, const bool equal, const bool flipped
   constexpr float margin = 0.0001f;
   factor = std::clamp(factor, margin, 1.0f - margin);
   const bool from_end = equal && ((factor > 0.5f) != flipped);
-  const float distance = (from_end ? 1.0f - factor : factor) * len_v3v3(seed->v1->co, seed->v2->co);
+  float distance = (from_end ? 1.0f - factor : factor) * len_v3v3(seed->v1->co, seed->v2->co);
+  if (equal) {
+    /* Clamp the common offset, never each transverse edge independently. */
+    for (const BMEdge *edge : ring.edges) {
+      distance = std::min(distance, (1.0f - margin) * len_v3v3(edge->v1->co, edge->v2->co));
+    }
+  }
   ring.factors.reserve(ring.edges.size());
   for (const int64_t i : ring.edges.index_range()) {
     BMEdge *edge = ring.edges[i];
@@ -523,7 +563,7 @@ Result position(BMEdge *seed, float factor, const bool equal, const bool flipped
       return Result::Invalid;
     }
     float local = factor;
-    if (equal && edge != seed) {
+    if (equal) {
       const float amount = std::clamp(distance / length, margin, 1.0f - margin);
       local = from_end ? 1.0f - amount : amount;
     }
@@ -755,7 +795,7 @@ Result preview_position(EditMesh_PreSelEdgeRing *psel,
   if (!bm || cuts <= 0 || cuts >= INT_MAX || ring.edges.is_empty() ||
       ring.reversed.size() != ring.edges.size() ||
       (!ring.factors.is_empty() && ring.factors.size() != ring.edges.size()) ||
-      (ring.edges.size() > 1 && ring.pair_indices.is_empty()) ||
+      ring.edges.size() > INT_MAX / 2 / cuts ||
       ring.pair_indices.size() > INT_MAX / 2 / cuts)
   {
     return Result::Invalid;
@@ -787,17 +827,39 @@ Result preview_position(EditMesh_PreSelEdgeRing *psel,
     interp_v3_v3v3(r_co, coords[0], coords[1], t);
   };
 
-  if (ring.edges.size() == 1) {
-    psel->verts = MEM_new_array_uninitialized<float[3]>(cuts, __func__);
-    for (int i = 0; i < cuts; i++) {
-      point(0, i, psel->verts[i]);
+  psel->placement = -1;
+  /* Ctrl-click can leave unconnected picked edges on either side of a gap. */
+  if (ring.pair_indices.size() + 1 < ring.edges.size() || ring.pair_indices.is_empty()) {
+    Vector<bool> paired(ring.edges.size(), false);
+    for (const int2 pair : ring.pair_indices) {
+      paired[pair.x] = paired[pair.y] = true;
     }
-    psel->verts_len = cuts;
+    const int64_t count = std::count(paired.begin(), paired.end(), false);
+    if (count) {
+      psel->verts = MEM_new_array_uninitialized<float[3]>(count * cuts, __func__);
+      for (const int64_t i : paired.index_range()) {
+        if (!paired[i]) {
+          for (int j = 0; j < cuts; ++j) {
+            point(int(i), j, psel->verts[psel->verts_len++]);
+          }
+        }
+      }
+    }
   }
-  else {
+  if (!ring.pair_indices.is_empty()) {
     psel->edges = MEM_new_array_uninitialized<float[2][3]>(ring.pair_indices.size() * cuts,
                                                            __func__);
     for (const int2 pair : ring.pair_indices) {
+      /* Reuse the final preview coordinates, including any cage or flow adjustment.
+       * A seed can belong to two adjacent quads. Mark its intersection only once. */
+      if (cuts == 1 && psel->placement < 0) {
+        if (ring.edges[pair.x] == ring.seed) {
+          psel->placement = 2 * psel->edges_len + 1;
+        }
+        else if (ring.edges[pair.y] == ring.seed) {
+          psel->placement = 2 * psel->edges_len + 2;
+        }
+      }
       for (int i = 0; i < cuts; i++) {
         auto &line = psel->edges[psel->edges_len++];
         point(pair.x, i, line[0]);

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R341–R347 · 插入循环边可分段选取和转向（开发中）
+
+- [待确认插环](development/2026-12-20-loop-auto.md) 覆盖[虚线](development/2026-12-20-ringstroke.md)、[平滑角](development/2026-12-20-ringsmooth.md)、[设置](development/2026-12-20-ringoptions.md)、[路径](development/2026-12-20-ringpartial.md)、[右键完成](development/2026-12-20-ringcomplete.md)和[工具包](development/2026-12-20-ringkit.md)。
+
 ## 2026-12-20 · R334–R340 · 插入循环边按下定位，拖动预览，松开插入（开发中）
 
 - [插入循环边](development/2026-12-20-loop-placement.md) 的[定位](development/2026-12-20-ringpath.md)、[悬停](development/2026-12-20-ringhover.md)、[工具设置](development/2026-12-20-ringtool.md)、[边流](development/2026-12-20-ringflow.md)、[当前工具菜单](development/2026-12-20-ringmark.md)与[键图](development/2026-12-20-ringinput.md)已接入源码。

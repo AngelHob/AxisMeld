@@ -139,11 +139,22 @@ _TOOLS = (
     ('tool.mesh_crease', 'Crease Tool', '折痕工具', 'ops.mesh.axismeld_crease'),
     ('mesh.connect_path', 'Connect Vtx', '连接顶点', 'SNAP_EDGE'),
     ('tool.mesh_poly_build', 'Poly Build', '多边形构建', 'ops.mesh.polybuild_hover'),
+    ('tool.mesh_loopcut', 'Insert Edge Loop', '插入循环边', None),
+    ('tool.mesh_offset_loop', 'Offset Edge Loop', '偏移循环边', None),
 )
 
-
+# Follow the registered edge slide tool without adding a third button to the grid.
+_FOLLOW = (('tool.mesh_edge_slide', 'Slide Edge', '滑移边', None),)
 _SETTINGS = {key: modeling_tool_entries.ENTRIES[key].tool
-             for key, *_ in _TOOLS if key in modeling_tool_entries.ENTRIES}
+             for key, *_ in (*_TOOLS, *_FOLLOW) if key in modeling_tool_entries.ENTRIES}
+
+
+@cache
+def _loop_icons():
+    # Resolve the edit tools even when drawing the toolkit in Object Mode.
+    from .space_toolsystem_toolbar import _defs_edit_mesh
+    return {item.idname: item.icon for item in (_defs_edit_mesh.loopcut_slide,
+                                               _defs_edit_mesh.offset_edge_loops_slide)}
 
 
 def _active_tool(context):
@@ -223,6 +234,8 @@ def _availability(context, token, groups):
         active_tool = _active_tool(bpy.context)
         for key, *_ in _DOMAINS:
             results[key] = adapter.available(bpy.context, key)[0]
+        if active_tool and any(_SETTINGS.get(item[0]) == active_tool for item in _FOLLOW):
+            groups = (*groups, _FOLLOW)
         for group in groups:
             for key, *_ in group:
                 ok, reason = modeling_adapter.available(bpy.context, key, cache=cache, panel_preview=True)
@@ -285,6 +298,10 @@ def _group(layout, context, status, token, columns, title, commands):
         row = grid.row(align=True)
         cell = row.row(align=True) if option else row
         cell.enabled = ok
+        if icon is None:
+            icon = _loop_icons()[_SETTINGS[key]]
+            if columns == 2:
+                english = 'Insert Loop' if key == 'tool.mesh_loopcut' else 'Offset Loop'
         if option and context.region.width < 144 * context.preferences.system.ui_scale:
             art = {}
         elif icon.startswith('ops.'):
@@ -323,7 +340,7 @@ def _current_settings(layout, context, status, token):
     from .space_axismeld_dock import _MODELING
     if context.region.type != 'UI' or context.region.active_panel_category != _MODELING:
         return  # Do not repeat settings on a different tab with the toolkit pinned.
-    active = next(((key, en, zh) for key, en, zh, _ in _TOOLS
+    active = next(((key, en, zh) for key, en, zh, _ in (*_TOOLS, *_FOLLOW)
                    if key in _SETTINGS and status.get(key, (False, '', False))[2]), None)
     if not active:
         return

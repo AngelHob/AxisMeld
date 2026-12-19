@@ -7,8 +7,10 @@
  */
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <optional>
+#include <string>
 
 #include "DNA_mesh_types.h"
 #include "DNA_modifier_types.h"
@@ -58,6 +60,8 @@
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
+#include "editmesh_axismeld_complete.hh"
+#include "editmesh_axismeld_loop_path.hh"
 #include "mesh_intern.hh" /* own include */
 
 namespace blender {
@@ -122,6 +126,9 @@ Placement placement_settings(const bContext *C, const wmEvent *event)
       if (settings.mode == 0) {
         return {};
       }
+      settings.auto_complete = RNA_boolean_get(&cut, "axismeld_auto_complete");
+      settings.set_smoothing = RNA_boolean_get(&cut, "axismeld_set_cut_smoothing");
+      settings.smoothing_angle = RNA_float_get(&cut, "axismeld_smoothing_angle");
       if (settings.cuts > 1) {
         settings.mode = 3;
       }
@@ -243,6 +250,13 @@ struct RingSelOpData {
   int3 placement_size = int3(0);
   int placement_seed = -1;
   uint64_t placement_update = 0;
+  scoped_ring::CompleteMenu complete_menu;
+  void *complete_handle = nullptr;
+  Vector<BMEdge *> path;
+  BMEdge *drag_edge = nullptr;
+  int press_xy[2] = {};
+  bool dragging = false;
+  bool reposition = false;
   std::optional<ed::mesh::isolate::Mask> scope;
 
   /* These values switch objects based on the object under the cursor. */
@@ -277,6 +291,14 @@ static void ringsel_draw(const bContext *C, ARegion *region, void *arg)
   }
   if (lcd->ob != nullptr) {
     EDBM_preselect_edgering_draw(lcd->presel_edgering, lcd->ob->object_to_world().ptr());
+  }
+}
+
+static void placement_menu_draw(const bContext * /*C*/, ARegion *region, void *arg)
+{
+  auto &data = *static_cast<RingSelOpData *>(arg);
+  if (data.region == region && data.complete_menu.active) {
+    scoped_ring::complete_draw(data.complete_menu, region);
   }
 }
 
@@ -386,6 +408,94 @@ static void ringsel_find_edge(RingSelOpData *lcd, const int previewlines)
   }
 }
 
+/* SUBDIV_SELECT_LOOPCUT clears the input selection and selects only edges in
+ * geom_inner.out. Consume it before any select-mode flush can add old edges. */
+/* The modal path contains only live elements. Redo stores indices, with -1 as an explicit
+ * break. An empty string represents an entire ring, never an invalid partial path. */
+static std::string placement_path_encode(const Span<BMEdge *> path)
+{
+  std::string result;
+  for (BMEdge *edge : path) {
+    result += std::to_string(edge ? BM_elem_index_get(edge) : -1);
+    result += ',';
+  }
+  return result;
+}
+
+static bool placement_path_decode(BMesh *bm, const std::string &encoded, Vector<BMEdge *> &path)
+{
+  if (encoded.empty()) {
+    return true;
+  }
+  BM_mesh_elem_table_ensure(bm, BM_EDGE);
+  const char *start = encoded.data(), *end = start + encoded.size();
+  while (start != end) {
+    int index;
+    const auto result = std::from_chars(start, end, index);
+    if (result.ec != std::errc() || result.ptr == end || *result.ptr != ',' || index < -1 ||
+        index >= bm->totedge || path.size() > 2LL * bm->totedge ||
+        (index < 0 && (path.is_empty() || !path.last())))
+    {
+      return false;
+    }
+    path.append(index < 0 ? nullptr : BM_edge_at_index(bm, index));
+    start = result.ptr + 1;
+  }
+  return !path.is_empty() && path.last();
+}
+
+static scoped_ring::Result placement_strip(RingSelOpData &data,
+                                           BMesh *bm,
+                                           BMEdge *seed,
+                                           const Span<BMEdge *> path,
+                                           scoped_ring::Ring &strip)
+{
+  const auto *mask = data.scope ? &*data.scope : nullptr;
+  if (path.is_empty()) {
+    return scoped_ring::gather(bm, seed, mask, strip);
+  }
+  if (path.first() != seed) {
+    return scoped_ring::Result::Invalid;
+  }
+  return scoped_ring::partial(bm, path, mask, strip);
+}
+
+static void smooth_inserted_loops(BMesh *bm,
+                                  const scoped_ring::Ring &ring,
+                                  const int original_verts,
+                                  const int cuts,
+                                  const float angle)
+{
+  const int64_t expected = ring.pair_indices.size() * cuts;
+  if (expected == 0 || bm->totedgesel != expected ||
+      bm->totvert - original_verts != ring.edges.size() * cuts || !std::isfinite(angle))
+  {
+    return;
+  }
+
+  Vector<BMEdge *> inserted;
+  inserted.reserve(expected);
+  BMIter iter;
+  BMEdge *edge;
+  BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
+    if (!BM_elem_flag_test(edge, BM_ELEM_SELECT)) {
+      continue;
+    }
+    BMFace *a, *b;
+    if (BM_elem_flag_test(edge, BM_ELEM_HIDDEN) || BM_elem_flag_test(edge->v1, BM_ELEM_HIDDEN) ||
+        BM_elem_flag_test(edge->v2, BM_ELEM_HIDDEN) || !BM_edge_face_pair(edge, &a, &b) ||
+        a == b || a->len < 3 || b->len < 3 || BM_elem_flag_test(a, BM_ELEM_HIDDEN) ||
+        BM_elem_flag_test(b, BM_ELEM_HIDDEN))
+    {
+      return;
+    }
+    inserted.append(edge);
+  }
+  if (inserted.size() == expected) {
+    scoped_ring::set_cut_smoothing(inserted.as_span(), angle);
+  }
+}
+
 static bool ringsel_finish(bContext *C, wmOperator *op)
 {
   RingSelOpData *lcd = static_cast<RingSelOpData *>(op->customdata);
@@ -406,9 +516,11 @@ static bool ringsel_finish(bContext *C, wmOperator *op)
     scoped_ring::Ring ring;
     if (lcd->placement.mode) {
       const auto &place = lcd->placement;
+      Vector<BMEdge *> path;
       if (cuts > SUBD_CUTS_MAX || cuts < 1 ||
-          scoped_ring::gather(bm, lcd->eed, lcd->scope ? &*lcd->scope : nullptr, ring) !=
-              scoped_ring::Result::Ready)
+          !placement_path_decode(bm, RNA_string_get(op->ptr, "axismeld_path"), path) ||
+          placement_strip(*lcd, bm, lcd->eed, path, ring) != scoped_ring::Result::Ready ||
+          (!place.auto_complete && ring.pairs.is_empty()))
       {
         return false;
       }
@@ -416,7 +528,7 @@ static bool ringsel_finish(bContext *C, wmOperator *op)
         if (scoped_ring::position(lcd->eed,
                                   RNA_float_get(op->ptr, "axismeld_factor"),
                                   place.mode == 2,
-                                  place.flipped,
+                                  RNA_boolean_get(op->ptr, "axismeld_flip"),
                                   ring) != scoped_ring::Result::Ready)
         {
           return false;
@@ -449,6 +561,7 @@ static bool ringsel_finish(bContext *C, wmOperator *op)
       /* Enable grid-fill, so that intersecting loop-cut works as one would expect.
        * Note though that it will break edge-slide in this specific case.
        * See #31939. */
+      const int original_verts = bm->totvert;
       BM_mesh_esubdivide(bm,
                          BM_ELEM_SELECT,
                          lcd->placement.mode ? 0.0f : smoothness,
@@ -458,7 +571,9 @@ static bool ringsel_finish(bContext *C, wmOperator *op)
                          0.0f,
                          cuts,
                          seltype,
-                         SUBD_CORNER_PATH,
+                         lcd->placement.mode && !lcd->placement.auto_complete ?
+                             SUBD_CORNER_STRAIGHT_CUT :
+                             SUBD_CORNER_PATH,
                          0,
                          true,
                          use_only_quads,
@@ -469,6 +584,9 @@ static bool ringsel_finish(bContext *C, wmOperator *op)
 
       if (!ring.fitted.is_empty() && !scoped_ring::apply_flow(bm, ring)) {
         BKE_report(op->reports, RPT_INFO, "The loop was inserted without edge flow");
+      }
+      if (lcd->placement.mode && lcd->placement.set_smoothing && seltype == SUBDIV_SELECT_LOOPCUT) {
+        smooth_inserted_loops(bm, ring, original_verts, cuts, lcd->placement.smoothing_angle);
       }
 
       /* When used in a macro the tessellation will be recalculated anyway,
@@ -534,6 +652,9 @@ static void ringsel_exit(bContext * /*C*/, wmOperator *op)
   if (lcd->region && lcd->region->runtime->type && lcd->draw_handle) {
     /* deactivate the extra drawing stuff in 3D-View */
     ED_region_draw_cb_exit(lcd->region->runtime->type, lcd->draw_handle);
+    if (lcd->complete_handle) {
+      ED_region_draw_cb_exit(lcd->region->runtime->type, lcd->complete_handle);
+    }
   }
 
   EDBM_preselect_edgering_destroy(lcd->presel_edgering);
@@ -648,12 +769,18 @@ static bool placement_begin(RingSelOpData &data)
   }
   Object *ob = data.ob;
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
-  if (!bm || scoped_ring::gather(bm, data.eed, data.scope ? &*data.scope : nullptr, data.strip) !=
+  if (!data.placement.auto_complete) {
+    data.path.append(data.eed);
+  }
+  if (!bm || placement_strip(data, bm, data.eed, data.path, data.strip) !=
                  scoped_ring::Result::Ready)
   {
     return false;
   }
   BM_mesh_elem_index_ensure(bm, BM_EDGE | BM_VERT);
+  data.dragging = true;
+  data.reposition = true;
+  data.drag_edge = data.eed;
   data.placement_mesh = bm;
   data.placement_size = int3(bm->totvert, bm->totedge, bm->totface);
   data.placement_seed = BM_elem_index_get(data.eed);
@@ -692,11 +819,42 @@ static bool placement_preview(bContext *C, RingSelOpData &data, wmOperator *op, 
 {
   const auto &place = data.placement;
   const Span<float3> coords = data.geom_cache[data.base_index].vert_positions;
-  float factor = 0.5f;
+  float factor = RNA_float_get(op->ptr, "axismeld_factor");
   if (place.mode != 3) {
-    if (!scoped_ring::placement_factor(data.region, data.ob, data.eed, coords, mval, factor) ||
-        scoped_ring::position(data.eed, factor, place.mode == 2, place.flipped, data.strip) !=
-            scoped_ring::Result::Ready)
+    if (mval) {
+      BMEdge *edge = data.drag_edge;
+      if (!edge || !scoped_ring::placement_factor(data.region, data.ob, edge, coords, mval, factor)) {
+        return false;
+      }
+      if (edge != data.eed) {
+        const int64_t index = data.strip.edges.as_span().first_index_try(edge);
+        if (index < 0) {
+          return false;
+        }
+        if (data.strip.reversed[index]) {
+          factor = 1.0f - factor;
+        }
+        if (place.mode == 2) {
+          const float seed_length = len_v3v3(data.eed->v1->co, data.eed->v2->co);
+          if (!(seed_length > 0.0f)) {
+            return false;
+          }
+          const bool end = (factor > 0.5f) != place.flipped;
+          const float scaled = (end ? 1.0f - factor : factor) *
+                               len_v3v3(edge->v1->co, edge->v2->co) / seed_length;
+          factor = std::clamp(end ? 1.0f - scaled : scaled, 0.0001f, 0.9999f);
+          RNA_boolean_set(op->ptr, "axismeld_flip", (factor > 0.5f) != end);
+        }
+      }
+      else {
+        RNA_boolean_set(op->ptr, "axismeld_flip", place.flipped);
+      }
+    }
+    if (scoped_ring::position(data.eed,
+                              factor,
+                              place.mode == 2,
+                              RNA_boolean_get(op->ptr, "axismeld_flip"),
+                              data.strip) != scoped_ring::Result::Ready)
     {
       return false;
     }
@@ -711,10 +869,19 @@ static bool placement_preview(bContext *C, RingSelOpData &data, wmOperator *op, 
   RNA_float_set(op->ptr, "axismeld_factor", factor);
   RNA_boolean_set(op->ptr, "axismeld_edge_flow", fitted);
   char label[UI_MAX_DRAW_STR];
-  if (place.mode == 3) {
+  if (!place.auto_complete && data.strip.pairs.is_empty()) {
+    SNPRINTF_UTF8(label, "%s", IFACE_("Pick an end edge or double-click for the full ring"));
+  }
+  else if (place.mode == 3) {
     SNPRINTF_UTF8(label, IFACE_("Evenly Spaced Loops: %d"), place.cuts);
   }
   else {
+    if (place.mode == 2) {
+      const int64_t index = data.strip.edges.as_span().first_index_try(data.eed);
+      if (index >= 0) {
+        factor = data.strip.factors[index];
+      }
+    }
     SNPRINTF_UTF8(label,
                   fitted ? IFACE_("Edge Flow: %.2f%%") : IFACE_("Insert Edge Loop: %.2f%%"),
                   factor * 100.0f);
@@ -789,6 +956,10 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
     lcd->placement.mode = RNA_enum_get(op->ptr, "axismeld_position");
     lcd->placement.cuts = RNA_int_get(op->ptr, "number_cuts");
     lcd->placement.flipped = RNA_boolean_get(op->ptr, "axismeld_flip");
+    lcd->placement.auto_complete = RNA_boolean_get(op->ptr, "axismeld_auto_complete");
+    lcd->placement.set_smoothing = RNA_boolean_get(op->ptr, "axismeld_set_cut_smoothing") &&
+                                   ED_view3d_axismeld_maya_panel(C);
+    lcd->placement.smoothing_angle = RNA_float_get(op->ptr, "axismeld_smoothing_angle");
     if (RNA_boolean_get(op->ptr, "axismeld_edge_flow")) {
       lcd->placement.flow = RNA_float_get(op->ptr, "axismeld_flow_strength");
     }
@@ -824,6 +995,11 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
         ringsel_exit(C, op);
         return OPERATOR_CANCELLED;
       }
+      copy_v2_v2_int(lcd->press_xy, event->xy);
+      if (!lcd->placement.auto_complete) {
+        lcd->complete_handle = ED_region_draw_cb_activate(
+            lcd->region->runtime->type, placement_menu_draw, lcd, REGION_DRAW_POST_PIXEL);
+      }
       if (wmGizmoMap *map = lcd->region->runtime->gizmo_map) {
         if (wmGizmoGroup *group = WM_gizmomap_group_find(map, "VIEW3D_GGT_mesh_preselect_edgering")) {
           if (group->gizmos.first_) {
@@ -837,7 +1013,12 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
         WM_event_add_modal_handler(C, op), [](wmOperator *step, int) {
           const auto &data = *static_cast<const RingSelOpData *>(step->customdata);
           if (data.placement.mode) {
-            return wmToolHandoff::Confirm;
+            if (data.complete_menu.active) {
+              return wmToolHandoff::Consume;
+            }
+            return !data.placement.auto_complete && data.strip.pairs.is_empty() ?
+                       wmToolHandoff::Discard :
+                       wmToolHandoff::Confirm;
           }
           /* Selecting a ring has not inserted any edges. Do not start the slide macro. */
           return ED_numinput_is_editing_expression(data.num) ? wmToolHandoff::Keep :
@@ -873,8 +1054,16 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
 
   if (is_interactive && lcd->placement.mode) {
     WorkspaceStatus status(C);
-    status.item(IFACE_("Release to Insert"), ICON_MOUSE_LMB);
-    status.item(IFACE_("Cancel"), ICON_MOUSE_RMB);
+    if (lcd->placement.auto_complete) {
+      status.item(IFACE_("Release to Insert"), ICON_MOUSE_LMB);
+      status.item(IFACE_("Cancel"), ICON_MOUSE_RMB);
+    }
+    else {
+      status.item(IFACE_("Pick Path"), ICON_MOUSE_LMB);
+      status.item(IFACE_("Complete Tool"), ICON_EVENT_RETURN);
+      status.item(IFACE_("Finish or Cancel"), ICON_MOUSE_RMB);
+      status.item(IFACE_("Cancel"), ICON_EVENT_ESC);
+    }
     return OPERATOR_RUNNING_MODAL;
   }
   if (is_interactive) {
@@ -917,6 +1106,9 @@ static wmOperatorStatus ringcut_invoke(bContext *C, wmOperator *op, const wmEven
     RNA_boolean_set(op->ptr, "axismeld_flip", settings.flipped);
     RNA_boolean_set(op->ptr, "axismeld_edge_flow", settings.flow > 0.0f);
     RNA_float_set(op->ptr, "axismeld_flow_strength", settings.flow);
+    RNA_boolean_set(op->ptr, "axismeld_auto_complete", settings.auto_complete);
+    RNA_boolean_set(op->ptr, "axismeld_set_cut_smoothing", settings.set_smoothing);
+    RNA_float_set(op->ptr, "axismeld_smoothing_angle", settings.smoothing_angle);
     RNA_int_set(op->ptr, "number_cuts", settings.cuts);
     RNA_float_set(op->ptr, "smoothness", 0.0f);
     return loopcut_init(C, op, event);
@@ -979,28 +1171,289 @@ static wmOperatorStatus loopcut_finish(RingSelOpData *lcd, bContext *C, wmOperat
   return OPERATOR_CANCELLED;
 }
 
+/* A closed full ring must be opened at the removed edge. For an open strip preserve
+ * the original end points and leave an explicit break at the missing member. */
+static bool placement_order(const scoped_ring::Ring &strip,
+                            BMEdge *omit,
+                            Vector<BMEdge *> &path)
+{
+  const int n = int(strip.edges.size());
+  if (!n) {
+    return false;
+  }
+  Vector<int2> adjacency(n, int2(-1));
+  for (const int2 pair : strip.pair_indices) {
+    auto add = [&](const int i, const int j) {
+      int2 &adj = adjacency[i];
+      if (adj.y >= 0) {
+        return false;
+      }
+      (adj.x < 0 ? adj.x : adj.y) = j;
+      return true;
+    };
+    if (!add(pair.x, pair.y) || !add(pair.y, pair.x)) {
+      return false;
+    }
+  }
+  int start = -1;
+  for (int i = 0; i < n; i++) {
+    if (adjacency[i].y < 0) {
+      start = i;
+      break;
+    }
+    if (strip.edges[i] == omit) {
+      start = i;
+    }
+  }
+  if (start < 0) {
+    return false;
+  }
+  int last = -1;
+  int i = start;
+  for (int count = 0; count < n; ++count) {
+    if (i < 0 || (count && i == start)) {
+      return false;
+    }
+    path.append(strip.edges[i]);
+    const int next = adjacency[i].x == last ? adjacency[i].y : adjacency[i].x;
+    last = i;
+    i = next;
+  }
+  return true;
+}
+
+static void placement_remove(Vector<BMEdge *> &path, BMEdge *edge)
+{
+  Vector<BMEdge *> filtered;
+  filtered.reserve(path.size());
+  for (BMEdge *candidate : path) {
+    if (candidate && candidate != edge) {
+      filtered.append(candidate);
+    }
+    else if (!filtered.is_empty() && filtered.last()) {
+      filtered.append(nullptr);
+    }
+  }
+  if (!filtered.is_empty() && !filtered.last()) {
+    filtered.remove_last();
+  }
+  path = std::move(filtered);
+}
+
+/* Only commit segments the user can see. An isolated green point is a candidate, not an
+ * instruction to split a wire or an unrelated face left after Ctrl-click. */
+static Vector<BMEdge *> placement_connected_path(const Span<BMEdge *> input)
+{
+  Vector<BMEdge *> connected;
+  for (int64_t i = 0; i < input.size(); ++i) {
+    if (input[i] && ((i && input[i - 1]) || (i + 1 < input.size() && input[i + 1]))) {
+      if (i && !input[i - 1] && !connected.is_empty()) {
+        connected.append(nullptr);
+      }
+      connected.append(input[i]);
+    }
+  }
+  return connected;
+}
+
+static bool placement_change_path(RingSelOpData &data,
+                                  wmOperator *op,
+                                  Vector<BMEdge *> path,
+                                  BMEdge *seed)
+{
+  if (!path.is_empty()) {
+    seed = path.first();
+  }
+  scoped_ring::Ring candidate;
+  if (!seed || placement_strip(data, data.placement_mesh, seed, path, candidate) !=
+                   scoped_ring::Result::Ready)
+  {
+    return false;
+  }
+  /* Re-anchor the existing placement when Ctrl-click removes the first edge. */
+  if (seed != data.eed && !data.strip.factors.is_empty()) {
+    const int64_t index = data.strip.edges.as_span().first_index_try(seed);
+    if (index >= 0) {
+      RNA_float_set(op->ptr, "axismeld_factor", data.strip.factors[index]);
+    }
+  }
+  data.strip = std::move(candidate);
+  data.path = std::move(path);
+  data.eed = seed;
+  data.placement_seed = BM_elem_index_get(seed);
+  return true;
+}
+
+enum class PickResult { Selected, Miss, Keep };
+
+static PickResult placement_pick(bContext *C,
+                                  RingSelOpData &data,
+                                  wmOperator *op,
+                                  const wmEvent &event)
+{
+  view3d_operator_needs_gpu(C);
+  ViewContext vc = em_setup_viewcontext(C);
+  copy_v2_v2_int(vc.mval, event.mval);
+  uint base = UINT_MAX;
+  float dist = ED_view3d_select_dist_px();
+  BMEdge *hit = EDBM_edge_find_nearest_ex(
+      &vc, &dist, nullptr, false, false, nullptr, data.bases, &base);
+  data.dragging = false;
+  if (!hit) {
+    return (event.modifier & KM_CTRL) ? PickResult::Keep : PickResult::Miss;
+  }
+  if (base != data.base_index) {
+    return PickResult::Keep;
+  }
+  const bool remove = (event.modifier & KM_CTRL) != 0;
+  const bool full = !remove && event.val == KM_DBL_CLICK;
+  const bool selected = data.strip.edges.contains(hit);
+  if (remove) {
+    if (!selected) {
+      return PickResult::Keep;
+    }
+    Vector<BMEdge *> path(data.path);
+    if (path.is_empty() && !placement_order(data.strip, hit, path)) {
+      return PickResult::Keep;
+    }
+    placement_remove(path, hit);
+    if (path.is_empty()) {
+      return PickResult::Miss;
+    }
+    return placement_change_path(data, op, std::move(path), nullptr) ? PickResult::Selected :
+                                                                      PickResult::Keep;
+  }
+
+  if (full) {
+    if (!placement_change_path(data, op, {}, hit)) {
+      return PickResult::Keep;
+    }
+  }
+  else if (!selected) {
+    Vector<BMEdge *> next(data.path);
+    const auto *mask = data.scope ? &*data.scope : nullptr;
+    if (next.is_empty() || !scoped_ring::extend_path(data.placement_mesh, hit, mask, next) ||
+        !placement_change_path(data, op, std::move(next), nullptr))
+    {
+      ED_area_status_text(CTX_wm_area(C), IFACE_("Pick an opposite edge or a neighboring corner"));
+      return PickResult::Keep;
+    }
+  }
+  data.dragging = true;
+  data.drag_edge = hit;
+  data.reposition = full;
+  copy_v2_v2_int(data.press_xy, event.xy);
+  return PickResult::Selected;
+}
+
 static wmOperatorStatus placement_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   auto &data = *static_cast<RingSelOpData *>(op->customdata);
-  const bool accept = (event->type == EVT_MODAL_MAP && event->val == WM_TOOL_CONFIRM) ||
-                      (ELEM(event->type, EVT_RETKEY, EVT_PADENTER) && event->val == KM_PRESS);
-  const bool release = event->type == LEFTMOUSE && event->val == KM_RELEASE;
-  const bool cancel = (event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) ||
-                      event->type == WINDEACTIVATE ||
-                      (ELEM(event->type, RIGHTMOUSE, EVT_ESCKEY) && event->val == KM_PRESS);
-  if (cancel || !placement_valid(C, data) ||
-      ((release || ELEM(event->type, MOUSEMOVE, INBETWEEN_MOUSEMOVE)) &&
-       !placement_preview(C, data, op, event->mval)))
-  {
+  auto cancel = [&]() {
     ED_workspace_status_text(C, nullptr);
     ED_area_status_text(CTX_wm_area(C), nullptr);
     ringcut_cancel(C, op);
     return OPERATOR_CANCELLED;
+  };
+  if (event->type == WINDEACTIVATE ||
+      (event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) || !placement_valid(C, data))
+  {
+    return cancel();
   }
-  if (accept || release) {
-    return loopcut_finish(&data, C, op);
+
+  const bool manual = !data.placement.auto_complete;
+  const bool press = ELEM(event->val, KM_PRESS, KM_DBL_CLICK);
+  const bool release = event->type == LEFTMOUSE && event->val == KM_RELEASE;
+  const bool move = ELEM(event->type, MOUSEMOVE, INBETWEEN_MOUSEMOVE);
+  bool accept = (event->type == EVT_MODAL_MAP && event->val == WM_TOOL_CONFIRM) ||
+                (ELEM(event->type, EVT_RETKEY, EVT_PADENTER) && press);
+  if (manual && !data.complete_menu.active && !data.dragging &&
+      (ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE, NDOF_MOTION) ||
+       ((event->modifier & KM_ALT) && ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE))))
+  {
+    return OPERATOR_PASS_THROUGH;
   }
-  return OPERATOR_RUNNING_MODAL;
+  if (manual && (data.complete_menu.active || event->type == RIGHTMOUSE)) {
+    const auto action = scoped_ring::complete_event(data.complete_menu, data.region, *event);
+    if (action == scoped_ring::CompleteAction::Wait) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    if (action == scoped_ring::CompleteAction::Cancel) {
+      return cancel();
+    }
+    accept = true;
+  }
+  else if (press && ELEM(event->type, RIGHTMOUSE, EVT_ESCKEY)) {
+    return cancel();
+  }
+  if (manual && press && event->type == EVT_BACKSPACEKEY) {
+    if (data.path.is_empty()) {
+      if (!placement_change_path(data, op, {data.eed}, data.eed)) {
+        return cancel();
+      }
+    }
+    else {
+      Vector<BMEdge *> next(data.path);
+      placement_remove(next, next.last());
+      if (next.is_empty()) {
+        return cancel();
+      }
+      if (!placement_change_path(data, op, std::move(next), nullptr)) {
+        return OPERATOR_RUNNING_MODAL;
+      }
+    }
+    data.dragging = false;
+    if (!placement_preview(C, data, op, nullptr)) {
+      return cancel();
+    }
+  }
+  if (manual && event->type == LEFTMOUSE && press) {
+    const auto result = placement_pick(C, data, op, *event);
+    if (result == PickResult::Miss) {
+      return cancel();
+    }
+    if (result == PickResult::Selected &&
+        !placement_preview(C, data, op, data.dragging && data.reposition ? event->mval : nullptr))
+    {
+      return cancel();
+    }
+    return OPERATOR_RUNNING_MODAL;
+  }
+  if (data.dragging && (release || move)) {
+    if (!data.reposition && WM_event_drag_test(event, data.press_xy)) {
+      data.reposition = true;
+    }
+    if (data.reposition && !placement_preview(C, data, op, event->mval)) {
+      return cancel();
+    }
+    if (release) {
+      data.dragging = false;
+      accept = !manual;
+    }
+  }
+  if (!accept) {
+    return OPERATOR_RUNNING_MODAL;
+  }
+  if (manual && data.strip.pairs.is_empty()) {
+    ED_area_status_text(CTX_wm_area(C), IFACE_("Pick an end edge or double-click for the full ring"));
+    return OPERATOR_RUNNING_MODAL;
+  }
+  if (manual && !data.path.is_empty()) {
+    const Vector<BMEdge *> path = placement_connected_path(data.path);
+    if (path.is_empty()) {
+      return cancel();
+    }
+    if (path.first() != data.eed && !data.strip.factors.is_empty()) {
+      const int64_t index = data.strip.edges.as_span().first_index_try(path.first());
+      if (index < 0) {
+        return cancel();
+      }
+      RNA_float_set(op->ptr, "axismeld_factor", data.strip.factors[index]);
+    }
+    data.eed = path.first();
+    RNA_string_set(op->ptr, "axismeld_path", placement_path_encode(path).c_str());
+  }
+  return loopcut_finish(&data, C, op);
 }
 
 static wmOperatorStatus loopcut_modal(bContext *C, wmOperator *op, const wmEvent *event)
@@ -1192,6 +1645,11 @@ static bool loopcut_property_poll(const bContext * /*C*/, wmOperator *op, const 
   if (STR_ELEM(name, "smoothness", "falloff")) {
     return !placed;
   }
+  if (STR_ELEM(name, "axismeld_set_cut_smoothing", "axismeld_smoothing_angle")) {
+    return placed && RNA_enum_get(op->ptr, "axismeld_position") != 0 &&
+           (STREQ(name, "axismeld_set_cut_smoothing") ||
+            RNA_boolean_get(op->ptr, "axismeld_set_cut_smoothing"));
+  }
   if (STR_ELEM(name, "axismeld_factor", "axismeld_flip", "axismeld_flow_strength")) {
     const int mode = RNA_enum_get(op->ptr, "axismeld_position");
     if (!placed || mode == 3 || RNA_int_get(op->ptr, "number_cuts") != 1) {
@@ -1264,6 +1722,10 @@ void MESH_OT_loopcut(wmOperatorType *ot)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_enum(ot->srna, "axismeld_position", position_items, 1, "Maintain Position", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "axismeld_auto_complete", true, "Auto Complete", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_string(ot->srna, "axismeld_path", "", 0, "Picked Edges", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "axismeld_flip", false, "Flip Reference Side", "");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
   prop = RNA_def_float_factor(ot->srna,
@@ -1287,6 +1749,25 @@ void MESH_OT_loopcut(wmOperatorType *ot)
                               "Match the curvature of the surrounding quads",
                               0.0f,
                               1.0f);
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_set_cut_smoothing",
+                         false,
+                         "Set New Edge Smoothing",
+                         "Set sharpness only on newly inserted loop edges");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  prop = RNA_def_float(ot->srna,
+                       "axismeld_smoothing_angle",
+                       DEG2RADF(180.0f),
+                       0.0f,
+                       DEG2RADF(180.0f),
+                       "Smoothing Angle",
+                       "Smooth new edges up to this face angle, with 0 degrees always sharp "
+                       "and 180 degrees always smooth. Face shading stays unchanged",
+                       0.0f,
+                       DEG2RADF(180.0f));
+  RNA_def_property_subtype(prop, PROP_ANGLE);
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
 
   /* For redo only. */

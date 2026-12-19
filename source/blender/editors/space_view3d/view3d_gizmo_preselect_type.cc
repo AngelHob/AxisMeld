@@ -473,6 +473,7 @@ struct MeshEdgeRingGizmo3D {
   int preview_cuts;
   int placement_mode;
   bool placement_flipped;
+  bool placement_auto;
   float placement_flow;
   uint64_t placement_update;
   EditMesh_PreSelEdgeRing *psel;
@@ -514,6 +515,7 @@ static void gizmo_preselect_edgering_draw(const bContext *C, wmGizmo *gz)
       const auto settings = ed::mesh::isolate::loopcut::placement_settings(C);
       if (settings.mode != gz_ring->placement_mode || settings.cuts != gz_ring->preview_cuts ||
           settings.flipped != gz_ring->placement_flipped ||
+          settings.auto_complete != gz_ring->placement_auto ||
           settings.flow != gz_ring->placement_flow || edgering_placement_modal(C) ||
           gz_ring->placement_update != DEG_get_update_count(CTX_data_expect_evaluated_depsgraph(C)))
       {
@@ -578,7 +580,10 @@ static bool edgering_placement_preview(const ViewContext &vc,
     }
   }
   ring_api::Ring ring;
-  if (ring_api::gather(bm, seed, mask, ring) != ring_api::Result::Ready) {
+  const auto result = settings.auto_complete ?
+                          ring_api::gather(bm, seed, mask, ring) :
+                          ring_api::partial(bm, Span<BMEdge *>(&seed, 1), mask, ring);
+  if (result != ring_api::Result::Ready) {
     return false;
   }
 
@@ -741,6 +746,7 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
 
     gz_ring->placement_mode = settings.mode;
     gz_ring->placement_flipped = settings.flipped;
+    gz_ring->placement_auto = settings.auto_complete;
     gz_ring->placement_flow = settings.flow;
     gz_ring->placement_update = update;
     gz_ring->preview_cuts = best.eed ? preview_cuts : 0;
@@ -770,6 +776,7 @@ static void gizmo_preselect_edgering_setup(wmGizmo *gz)
   gz_ring->edge_index = -1;
   gz_ring->placement_mode = 0;
   gz_ring->placement_flipped = false;
+  gz_ring->placement_auto = true;
   gz_ring->placement_flow = 0.0f;
   gz_ring->placement_update = 0;
   gz_ring->isolate_session = 0;

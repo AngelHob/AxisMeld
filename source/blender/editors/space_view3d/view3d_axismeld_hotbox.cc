@@ -101,7 +101,7 @@ struct HotboxPlayback {
 struct RingMenuState {
   unsigned int workspace_uid = 0, object_uid = 0, mesh_uid = 0;
   int session = 0, mode = 0, cuts = 1;
-  bool flipped = false, flow = false;
+  bool flipped = false, flow = false, auto_complete = true;
   float strength = 1.0f;
   bool operator==(const RingMenuState &) const = default;
 };
@@ -2087,7 +2087,7 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
 /* Generated directly from the live tool. These actions never enter the generic
  * command dispatcher and no external snapshot supplies their meaning. */
 static constexpr char loopcut_root[] = "tools.loopcut";
-enum class RingSetting { Slide = 0, Relative = 1, Equal = 2, Multiple = 3, Flip, Flow, More, Less };
+enum class RingSetting { Slide = 0, Relative = 1, Equal = 2, Multiple = 3, Flip, Flow, More, Less, Auto };
 struct RingChoice {
   const char *id, *direction, *en, *zh;
   RingSetting setting;
@@ -2100,8 +2100,9 @@ static constexpr RingChoice ring_choices[] = {
     {"tools.loopcut.slide", "W", "Native Slide", "原生滑移", RingSetting::Slide},
     {"tools.loopcut.flip", "NE", "Flip Side", "翻转参考侧", RingSetting::Flip},
     {"tools.loopcut.flow", "NW", "Edge Flow", "插入边流", RingSetting::Flow},
-    {"tools.loopcut.more", "SE", "More Cuts", "增环", RingSetting::More},
-    {"tools.loopcut.less", "SW", "Fewer Cuts", "减环", RingSetting::Less},
+    {"tools.loopcut.auto", "SW", "Auto Complete", "自动完成", RingSetting::Auto},
+    {"tools.loopcut.count.more", "E", "More Cuts", "增环", RingSetting::More},
+    {"tools.loopcut.count.less", "W", "Fewer Cuts", "减环", RingSetting::Less},
 };
 
 static bool ring_menu_state(bContext *C, RingMenuState &state)
@@ -2149,6 +2150,7 @@ static bool ring_menu_state(bContext *C, RingMenuState &state)
   state.cuts = RNA_int_get(&cut, "number_cuts");
   state.flipped = RNA_boolean_get(&slide, "flipped");
   state.flow = RNA_boolean_get(&cut, "axismeld_edge_flow");
+  state.auto_complete = RNA_boolean_get(&cut, "axismeld_auto_complete");
   state.strength = RNA_float_get(&cut, "axismeld_flow_strength");
   return state.mode >= 0 && state.mode <= 3 && state.cuts > 0 && state.strength >= 0.0f &&
          state.strength <= 1.0f;
@@ -2157,6 +2159,8 @@ static bool ring_menu_state(bContext *C, RingMenuState &state)
 static bool ring_choice_enabled(const RingMenuState &state, const RingSetting setting)
 {
   switch (setting) {
+    case RingSetting::Auto:
+      return state.mode != 0;
     case RingSetting::Flip:
       return state.mode == 2 && state.cuts == 1;
     case RingSetting::Flow:
@@ -2178,6 +2182,13 @@ static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
   root.kind = MenuKind::Menu;
   root.presentation = "radial";
   root.enabled = true;
+  MenuNode count{};
+  count.id = "tools.loopcut.count";
+  count.presentation = "radial";
+  count.direction = "SE";
+  count.label = (zh ? "环数 " : "Loops ") + std::to_string(state.cuts);
+  count.kind = MenuKind::Menu;
+  count.enabled = true;
   const int mode = state.mode != 0 && state.cuts > 1 ? 3 : state.mode;
   for (const RingChoice &choice : ring_choices) {
     const RingSetting setting = choice.setting;
@@ -2197,6 +2208,13 @@ static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
         item.label += " " + std::to_string(state.cuts);
       }
     }
+    else if (setting == RingSetting::Auto) {
+      item.indicator = "checkbox";
+      item.checked = item.enabled && state.auto_complete;
+      if (!item.enabled) {
+        item.reason = zh ? "原生滑移使用自身的确认方式" : "Native Slide uses its own confirmation";
+      }
+    }
     else if (ELEM(setting, RingSetting::Flip, RingSetting::Flow)) {
       const bool flip = setting == RingSetting::Flip;
       item.indicator = "checkbox";
@@ -2213,8 +2231,14 @@ static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
       item.reason = setting == RingSetting::More ? (zh ? "最多增至 500 环" : "Increase up to 500 loops") :
                                                  (zh ? "至少保留一环" : "Minimum one loop");
     }
-    root.children.push_back(std::move(item));
+    if (ELEM(setting, RingSetting::More, RingSetting::Less)) {
+      count.children.push_back(std::move(item));
+    }
+    else {
+      root.children.push_back(std::move(item));
+    }
   }
+  root.children.push_back(std::move(count));
   snapshot.menus.push_back(std::move(root));
 }
 
@@ -2241,6 +2265,9 @@ static bool ring_menu_apply(bContext *C, const RingMenuState &expected, const Ri
     }
     if (setting == RingSetting::Flow) {
       RNA_boolean_set(&cut, "axismeld_edge_flow", !state.flow);
+    }
+    else if (setting == RingSetting::Auto) {
+      RNA_boolean_set(&cut, "axismeld_auto_complete", !state.auto_complete);
     }
     else if (ELEM(setting, RingSetting::More, RingSetting::Less)) {
       RNA_int_set(&cut, "number_cuts", state.cuts + (setting == RingSetting::More ? 1 : -1));

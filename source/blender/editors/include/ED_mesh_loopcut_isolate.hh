@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "BLI_math_constants.hh"
 #include "BLI_math_vector_types.hh"
 #include "BLI_span.hh"
 #include "BLI_vector.hh"
@@ -30,6 +31,9 @@ struct Placement {
   int cuts = 1;
   bool flipped = false;
   float flow = 0.0f;
+  bool auto_complete = true;
+  bool set_smoothing = false;
+  float smoothing_angle = DEG2RADF(180.0f);
 };
 Placement placement_settings(const bContext *C, const wmEvent *event = nullptr);
 bool placement_factor(const ARegion *region,
@@ -69,6 +73,9 @@ Result gather(BMesh *bm, BMEdge *seed, const Mask &mask, Ring &ring);
 
 /** Gather an orientable quad strip for positioning. Null mask admits all visible geometry. */
 Result gather(BMesh *bm, BMEdge *seed, const Mask *mask, Ring &ring);
+/** Ordered path in one unchanged edit mesh. Interior nulls separate independent segments.
+ * Output indices address the compact Ring::edges array, never the null-separated input. */
+Result partial(BMesh *bm, Span<BMEdge *> path, const Mask *mask, Ring &ring);
 /** Factor on seed from v1 to v2. Flip switches distance origin only in equal-distance mode. */
 Result position(BMEdge *seed, float factor, bool equal, bool flipped, Ring &ring);
 
@@ -78,6 +85,9 @@ bool flow_quad(BMLoop *loop, const float3 &p, const float3 &q);
 /** False leaves an ordinary linear cut. Fit before subdivision and apply immediately after. */
 bool fit_flow(Ring &ring, float strength);
 bool apply_flow(BMesh *bm, const Ring &ring);
+
+/** Only pass new cut edges. Measures the final local face geometry, not cached normals. */
+void set_cut_smoothing(Span<BMEdge *> edges, float angle);
 
 /** One positioned cut or multiple uniform cuts. Optional coordinates indexed by BMVert. */
 Result preview_position(EditMesh_PreSelEdgeRing *psel,

@@ -2663,7 +2663,7 @@ static void knife_cut_face(KnifeTool_OpData *kcd, BMFace *f, ListBaseT<LinkData>
 
 /* Edgenet initially copies the original face normal onto its children. Use the final
  * local geometry without modifying normal caches or changing face shading. */
-static void knife_set_cut_smoothing(const Span<BMEdge *> edges, const float angle)
+void ed::mesh::isolate::loopcut::set_cut_smoothing(const Span<BMEdge *> edges, const float angle)
 {
   Map<BMFace *, float3> normals;
   auto face_normal = [&](BMFace *face) -> float3 {
@@ -2935,7 +2935,8 @@ static void knife_make_cuts(KnifeTool_OpData *kcd, int ob_index)
     }
   }
   if (set_smoothing && !cut_edges.is_empty()) {
-    knife_set_cut_smoothing(cut_edges.as_span(), kcd->axismeld_smoothing_angle);
+    ed::mesh::isolate::loopcut::set_cut_smoothing(cut_edges.as_span(),
+                                                 kcd->axismeld_smoothing_angle);
   }
   if (kcd->slice.output_ready && !cut_edges.is_empty()) {
     KnifeSlice &slice = kcd->slice;

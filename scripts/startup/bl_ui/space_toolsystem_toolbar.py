@@ -1249,6 +1249,27 @@ class _defs_edit_mesh:
                         # Also used by a temporary Shift placement when the persistent toggle is off.
                         layout.prop(cut, "axismeld_flow_strength", text=_t(_context, "Flow Strength", "边流强度"),
                                     slider=True, translate=False)
+                    if sidebar and hasattr(cut, "axismeld_auto_complete"):
+                        layout.prop(cut, "axismeld_auto_complete",
+                                    text=_t(_context, "Auto Complete", "自动完成"), translate=False)
+                        if not cut.axismeld_auto_complete:
+                            hint = layout.column(align=True)
+                            for en, zh in (
+                                    ("Click start and end", "单击起止点选局部"),
+                                    ("Double-click full loop", "双击选全环"),
+                                    ("Ctrl-click to remove", "Ctrl 单击移除"),
+                                    ("Enter / RMB ↑ to apply", "回车或右键上划确认"),
+                                    ("Switch tools to apply", "切换工具也会确认"),
+                                    ("Esc to cancel", "Esc 取消"),
+                            ):
+                                hint.label(text=_t(_context, en, zh), translate=False)
+                    if (sidebar and hasattr(cut, "axismeld_set_cut_smoothing") and
+                            hasattr(cut, "axismeld_smoothing_angle")):
+                        layout.prop(cut, "axismeld_set_cut_smoothing",
+                                    text=_t(_context, "Set New Edge Smoothing", "设置新边软硬"), translate=False)
+                        if cut.axismeld_set_cut_smoothing:
+                            layout.prop(cut, "axismeld_smoothing_angle",
+                                        text=_t(_context, "Smoothing Angle", "平滑角度"), translate=False)
                     return
             else:
                 layout.prop(cut, "number_cuts")
