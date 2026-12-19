@@ -141,7 +141,7 @@ def _workspace_dock(context):
     return space_axismeld_dock if space_axismeld_dock.is_maya(context) else None
 
 
-def menu_panel(context, destination, *, hotbox=False, show=False, windows=False):
+def menu_panel(context, destination, *, hotbox=False, show=False, windows=False, activating_tool=False):
     """Use a captured 3D source; preserve the original main-menu Properties fallback."""
     from .commands import PRESET_NAME
     try:
@@ -154,6 +154,8 @@ def menu_panel(context, destination, *, hotbox=False, show=False, windows=False)
             if dock.is_maya(context):
                 if windows:
                     return dock.windows_panel(context, destination, show=show, hotbox=hotbox)
+                if activating_tool:
+                    return dock.menu_panel(context, destination, show=show, activating_tool=True)
                 return dock.menu_panel(context, destination, show=show)
         if hotbox or destination == 'TOOL':
             return False, 'Requires a Maya workspace sidebar'

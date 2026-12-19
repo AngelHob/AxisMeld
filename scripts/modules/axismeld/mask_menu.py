@@ -36,7 +36,7 @@ _RINGS = {
         ('parameters', 'NE', 'Parameter Points'),
         ('lines', 'E', 'Lines'),
         ('faces', 'SE', 'Polygon Faces'),
-        ('hulls', 'S', 'Surface Hull (CV Row/Column)...'),
+        ('hulls', 'S', 'Hulls'),
         ('pivots', 'SW', 'Pivots'),
         ('handles', 'W', 'Selection Handles', 'No separate selection handle picking mask'),
         ('misc', 'NW', 'Miscellaneous'),

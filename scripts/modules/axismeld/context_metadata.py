@@ -5,8 +5,9 @@
 import math
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty, IntProperty
+from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 
+from . import popup_choices
 from .context_attributes import _target
 
 
@@ -58,11 +59,6 @@ def run(context, command):
     return bpy.ops.axismeld.inspect_attribute('INVOKE_DEFAULT', False, histogram=command == DISTRIBUTION)
 
 
-def _choices(self, context):
-    # Keep dynamic enum strings alive for the entire popup.
-    return getattr(self, '_choices', ())
-
-
 def _number(value):
     return str(value) if isinstance(value, int) else format(value, '.9g')
 
@@ -99,7 +95,8 @@ class AXISMELD_OT_inspect_attribute(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     histogram: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    layer: EnumProperty(items=_choices, options={'SKIP_SAVE'})
+    choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    layer: EnumProperty(items=popup_choices.items('layer'), options={'SKIP_SAVE'})
     component: EnumProperty(items=(('X', 'X', ''), ('Y', 'Y', ''), ('Z', 'Z', ''), ('W', 'W', '')),
                             options={'SKIP_SAVE'})
     start: IntProperty(min=0, options={'SKIP_SAVE'})
@@ -115,6 +112,7 @@ class AXISMELD_OT_inspect_attribute(bpy.types.Operator):
             return {'CANCELLED'}
         self._choices = tuple((str(i), name, f'{domain} · {kind}', i)
                               for i, (name, domain, kind, _) in enumerate(self._layers))
+        popup_choices.bind(self, layer=self._choices)
         self.layer = '0'
         title = (_t(context, 'Attribute Sample Distribution', '属性抽样分布') if self.histogram else
                  _t(context, 'Browse Attribute Values', '查看属性值'))

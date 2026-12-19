@@ -409,6 +409,44 @@ TEST(hotbox_model, CreationCommandsAreExplicitAndUnknownGeometryIsRejected)
   }
 }
 
+TEST(hotbox_model, PolygonMaskRequiresItsOwnRadialParentAndExactActions)
+{
+  const std::string prefix = "tools.polygon_mask";
+  const auto leaf = [&](const std::string &name, const std::string &direction) {
+    const bool uv = name == "uvs";
+    return "{\"id\":\"" + prefix + "." + name + "\",\"kind\":\"" +
+           (uv ? "disabled" : "command") + "\",\"label\":\"" + name + "\",\"direction\":\"" +
+           direction + "\",\"command\":\"" + (uv ? "" : "selection.mask_" + name) +
+           "\",\"enabled\":" + (uv ? "false" : "true") + ",\"reason\":\"" +
+           (uv ? "Unavailable" : "") + "\",\"children\":[]}";
+  };
+  const std::string top = leaf("vertices", "N");
+  const std::string right = leaf("edges", "E");
+  const std::string bottom = leaf("faces", "S");
+  const std::string left = leaf("uvs", "W");
+  const std::string items = top + "," + right + "," + bottom + "," + left;
+  const std::string ring = replace(
+      menu(prefix, items), "\"kind\":\"menu\"", "\"kind\":\"menu\",\"presentation\":\"radial\"");
+  const auto wrap = [](const std::string &child) {
+    return snapshot(menu("internal.marking", child));
+  };
+  MenuSnapshot out{};
+  std::string error;
+  ASSERT_TRUE(parse_menu_snapshot(wrap(ring), out, error)) << error;
+  for (const auto &bad : {snapshot(ring),
+                          snapshot(top),
+                          wrap(replace(ring, "\"radial\"", "\"list\"")),
+                          wrap(replace(ring, "," + left, "")),
+                          wrap(replace(ring, "selection.mask_edges", "selection.mask_faces")),
+                          wrap(replace(ring, "\"N\"", "\"NE\"")),
+                          wrap(replace(ring, "false", "true"))})
+  {
+    out.generation = 99;
+    EXPECT_FALSE(parse_menu_snapshot(bad, out, error));
+    EXPECT_EQ(out.generation, 99);
+  }
+}
+
 TEST(hotbox_model, DirectionMetadataIsOptionalStrictAndAtomic)
 {
   const std::string child = replace(

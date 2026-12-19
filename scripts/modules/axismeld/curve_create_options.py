@@ -20,7 +20,8 @@ _TITLES = {spec.id: spec.label for spec in SPECS}
 def _view(context):
     from bl_ui.space_axismeld_layout import is_maya_panel
     return bool(context.window and context.area and context.area.type == 'VIEW_3D' and
-                context.region and context.region.type == 'WINDOW' and context.region_data and
+                context.region and context.region.type == 'WINDOW' and
+                context.region_data and
                 context.window_manager.keyconfigs.active.name == PRESET_NAME and
                 not context.window_manager.is_interface_locked and is_maya_panel(context))
 
@@ -32,7 +33,8 @@ def _available(command, context):
     if not modeling_adapter.available(context, command.removesuffix('.options'))[0]:
         return False
     if command in _EDIT:
-        return property_navigation.menu_panel(context, 'TOOL', hotbox=True)[0]
+        # The selected tool will be activated before the actual panel request.
+        return property_navigation.menu_panel(context, 'TOOL', hotbox=True, activating_tool=True)[0]
     return all(op.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for op in context.window.modal_operators)
 
 

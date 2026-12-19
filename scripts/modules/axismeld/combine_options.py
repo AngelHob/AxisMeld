@@ -5,8 +5,9 @@
 from math import isfinite
 
 import bpy
-from bpy.props import EnumProperty
+from bpy.props import EnumProperty, StringProperty
 
+from . import popup_choices
 from .custom_axis import text
 
 
@@ -83,17 +84,13 @@ def _stamp(context):
     return token, context.active_object.session_uid, tuple(sorted(rows))
 
 
-def _items(operator, _context):
-    # The dialog owns the strings for the entire lifetime of the dynamic menu.
-    return getattr(operator, '_choices', ())
-
-
 class AXISMELD_OT_combine_options(bpy.types.Operator):
     bl_idname = 'axismeld.combine_options'
     bl_label = 'Combine Mesh Options'
     bl_options = {'INTERNAL', 'UNDO'}
 
-    target: EnumProperty(items=_items, options={'SKIP_SAVE'})
+    choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    target: EnumProperty(items=popup_choices.items('target'), options={'SKIP_SAVE'})
 
     def invoke(self, context, _event):
         self._stamp = _stamp(context)
@@ -109,6 +106,7 @@ class AXISMELD_OT_combine_options(bpy.types.Operator):
                                           '多个输入含有无法同时保留的自定义属性。'))
             return {'CANCELLED'}
         self._choices = tuple((str(row[0]), row[1], '') for row in rows if not protected or row[0] in protected)
+        popup_choices.bind(self, target=self._choices)
         self.target = str(protected[0] if protected else active)
         return context.window_manager.invoke_props_dialog(
             self, width=490, title=text(context, 'Combine Mesh Options', '合并网格选项'),

@@ -159,7 +159,7 @@ def windows_panel(context, destination, *, show, hotbox):
     return 'FINISHED' in result, ''
 
 
-def menu_panel(context, destination, *, show):
+def menu_panel(context, destination, *, show, activating_tool=False):
     """Windows and general hotbox entries show a page; never toggle or create a dock."""
     area, window = context.area, context.window
     page, detached = _MENU_PAGES[destination]
@@ -173,7 +173,11 @@ def menu_panel(context, destination, *, show):
         return False, 'Unlock the workspace to expand the sidebar'
     if destination == 'TOOL':
         tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
-        if not tool or not tool.idname or not bpy.ops.view3d.axismeld_show_tool_settings.poll():
+        # Preflight for Pen/Draw may precede tool initialization in a new mode.
+        # Every actual request still requires the tool to be active.
+        needs_tool = show or not activating_tool
+        if ((needs_tool and (not tool or not tool.idname)) or
+                not bpy.ops.view3d.axismeld_show_tool_settings.poll()):
             return False, 'No active tool in this view'
     if not show:
         return True, ''

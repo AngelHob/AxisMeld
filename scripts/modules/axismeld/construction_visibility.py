@@ -69,10 +69,13 @@ def _reachable(layer, targets):
         # path without transiently showing the object or any parent collection.
         wanted = set(targets)
         reachable = set()
-        pending = [layer.layer_collection]
+        # layer_collection_sync sets the visible runtime bit on children only.
+        # A fresh scene's master can report False even with visible direct members.
+        root = layer.layer_collection
+        pending = [root]
         while pending:
             branch = pending.pop()
-            if branch.exclude or not branch.visible_get():
+            if branch.exclude or (branch != root and not branch.visible_get()):
                 continue
             reachable.update(obj for obj in branch.collection.objects if obj in wanted)
             pending.extend(branch.children)

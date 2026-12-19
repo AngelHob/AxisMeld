@@ -1495,6 +1495,26 @@ TEST(axismeld_hotbox_menu, NestedListsReturnOnlyToTheInnermostVisibleRing)
   EXPECT_EQ(rect(layout, option.id), nullptr);
 }
 
+TEST(axismeld_hotbox_menu, SelectionMasksKeepDiagonalsAndDisabledButtonsSeparate)
+{
+  MenuLayout layout{};
+  layout.supported = true;
+  const std::string root = "tools.component_mask";
+  /* The same five-row layout as the 3D View, here centered at (200, 150). */
+  layout.return_regions.push_back({root, 147, 130, 106, 40, 1});
+  layout.rects.push_back({"hulls", 150, 83, 100, 22, 1, false, true});
+  layout.rects.push_back({"faces", 246, 111, 114, 22, 1, true, true});
+  layout.rects.push_back({"lines", 262, 139, 84, 22, 1, true, true});
+  layout.marking_gaps.push_back({"gap", 70, 111, 84, 22, 1, false, true});
+  const auto pick = [&](float x, float y) { return hit_marking_menu_rect(layout, root, x, y); };
+  EXPECT_EQ(pick(200, 150), nullptr);
+  EXPECT_EQ(pick(235, 94), &layout.rects[0]);
+  EXPECT_EQ(pick(265, 85), &layout.rects[1]);
+  EXPECT_EQ(pick(420, -70), &layout.rects[1]);
+  EXPECT_EQ(pick(392, 150), &layout.rects[2]);
+  EXPECT_EQ(pick(135, 85), &layout.marking_gaps[0]);
+}
+
 TEST(axismeld_hotbox_menu, MarkingRowsStayCompactWithLongLabels)
 {
   const auto snapshot = default_snapshot();

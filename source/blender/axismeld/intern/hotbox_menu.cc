@@ -1505,6 +1505,29 @@ static const MenuRect *nearest_marking_rect_impl(const MenuLayout &layout,
                          ((*gesture_origin)[1] > top && y > top))) {
     return nullptr;
   }
+  if (active_center && (active_center->id.starts_with("tools.component_mask") ||
+                        active_center->id == "tools.polygon_mask"))
+  {
+    /* Mask menus assign compass directions. Visible buttons and the cancel zone
+     * have already been checked. Empty space should not extend a long N/S label
+     * sideways over a diagonal. Include the placeholders for absent directions. */
+    const float cx = active_center->x + active_center->width / 2;
+    const float cy = active_center->y + active_center->height / 2;
+    constexpr float tangent = 0.41421356f; /* tan(pi / 8) */
+    const auto sector = [](const float value, const float threshold) {
+      return value > threshold ? 1 : value < -threshold ? -1 : 0;
+    };
+    const int dx = sector(x - cx, tangent * std::abs(y - cy));
+    const int dy = sector(y - cy, tangent * std::abs(x - cx));
+    for (const MenuRect *item : directions) {
+      if (sector(item->x + item->width / 2 - cx, 0.5f) == dx &&
+          sector(item->y + item->height / 2 - cy, 0.5f) == dy)
+      {
+        return item;
+      }
+    }
+    return nullptr;
+  }
   if (active_center) {
     // Content-sized radial labels have different outer edges. Continue an actual
     // row as soon as its edge is crossed, before the whole ring's bounding edge;

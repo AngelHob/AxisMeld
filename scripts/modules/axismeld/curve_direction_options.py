@@ -184,7 +184,15 @@ class AXISMELD_OT_curve_direction_options(bpy.types.Operator):
                     self.report({'WARNING'}, text(context, 'Cannot invert the object transform.',
                                                   '物体变换不可逆。'))
                     return {'CANCELLED'}
-            coords = [p.co + delta for p in row.points]
+            # RNA may include the rational weight in co. Translate XYZ only,
+            # preserving the native stride for the bulk write to the duplicate.
+            if len(row.points[0].co) not in (3, 4):
+                return {'CANCELLED'}
+            coords = [p.co.copy() for p in row.points]
+            for co in coords:
+                co.x += delta.x
+                co.y += delta.y
+                co.z += delta.z
             if any(not isfinite(n) for co in coords for n in co):
                 return {'CANCELLED'}
 

@@ -3,9 +3,9 @@
 """Native receiver collections and an explicit, direct-member reverse lookup."""
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 
-from . import menubar_runtime, window_lights
+from . import menubar_runtime, popup_choices, window_lights
 from .translations import iface
 
 LIGHT = 'window.light_centric'
@@ -92,17 +92,14 @@ def _links(layer, obj):
             yield light.name_full, _uid(light), _uid(light.data), uid, states[uid]
 
 
-def _items(self, _context):
-    return getattr(self, '_choices', ())
-
-
 class AXISMELD_OT_light_linking(bpy.types.Operator):
     bl_idname = 'axismeld.light_linking'
     bl_label = 'Light Linking'
     bl_options = {'INTERNAL'}
 
     reverse: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    receiver: EnumProperty(name='Explicit Links', items=_items, options={'SKIP_SAVE'})
+    choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    receiver: EnumProperty(name='Explicit Links', items=popup_choices.items('receiver'), options={'SKIP_SAVE'})
 
     def invoke(self, context, _event):
         self._key = OBJECT if self.reverse else LIGHT
@@ -112,10 +109,11 @@ class AXISMELD_OT_light_linking(bpy.types.Operator):
             return {'CANCELLED'}
         if self.reverse:
             self._links = {str(row[1]): row for row in sorted(_links(context.view_layer, context.object))}
-            self._choices = [('NONE', iface('Choose a linked light'), '', 0)]
+            choices = [('NONE', iface('Choose a linked light'), '', 0)]
             for index, (name, uid, _, _, state) in enumerate(self._links.values(), 1):
                 text = iface('Include' if state == 'INCLUDE' else 'Exclude')
-                self._choices.append((str(uid), f'{text} — {name}', '', index))
+                choices.append((str(uid), f'{text} — {name}', '', index))
+            popup_choices.bind(self, receiver=choices)
             self.receiver = 'NONE'
         scale = max(.5, context.preferences.system.ui_scale)
         return context.window_manager.invoke_popup(

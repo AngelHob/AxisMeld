@@ -7,7 +7,7 @@ from math import isfinite
 import bpy
 from bpy.props import EnumProperty, StringProperty
 
-from . import wire_rest
+from . import popup_choices, wire_rest
 from .context_history import _identity, _text
 from .shape_target_options import _digest
 from .target_choice_entries import OPTIONS, REMOVE, WIRE
@@ -165,8 +165,9 @@ class AXISMELD_OT_target_choice_options(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    target: EnumProperty(items=lambda self, ctx: getattr(self, '_choices', ()), options={'SKIP_SAVE'})
-    modifier: EnumProperty(items=lambda self, ctx: getattr(self, '_mods', ()), options={'SKIP_SAVE'})
+    choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    target: EnumProperty(items=popup_choices.items('target'), options={'SKIP_SAVE'})
+    modifier: EnumProperty(items=popup_choices.items('modifier'), options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
         from . import menubar_runtime
@@ -184,6 +185,8 @@ class AXISMELD_OT_target_choice_options(bpy.types.Operator):
         self._choices, self._mods = self._plan[-2:]
         if remove:
             self._choices = [('NONE', _text(context, 'Choose a key…', '请选择形态键…'), ''), *self._choices]
+        popup_choices.bind(self, target=self._choices, modifier=self._mods)
+        if remove:
             self.target = 'NONE'
         else:
             self.modifier = self._mods[0][0]
