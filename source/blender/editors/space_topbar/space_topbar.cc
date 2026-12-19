@@ -17,6 +17,7 @@
 #include "BLT_translation.hh"
 
 #include "BKE_context.hh"
+#include "BKE_main.hh"
 #include "BKE_screen.hh"
 #include "BKE_undo_system.hh"
 
@@ -211,6 +212,34 @@ static void recent_files_menu_draw(const bContext *C, Menu *menu)
   }
 }
 
+static void recent_increments_menu_draw(const bContext *C, Menu *menu)
+{
+  ui::Layout &layout = *menu->layout;
+  const char *filepath = BKE_main_blendfile_path_from_global();
+  if (!filepath[0]) {
+    layout.label(IFACE_("Save the current file first"), ICON_INFO);
+    return;
+  }
+
+  layout.operator_context_set(wm::OpCallContext::InvokeDefault);
+  const bool search = CTX_data_int_get(C, "is_menu_search").value_or(false);
+  if (!search) {
+    layout.label(IFACE_("Recent files matching the current filename pattern"), ICON_INFO);
+    layout.separator();
+  }
+  const int limit = search ? U.recent_files : std::min<int>(U.recent_files, 20);
+  const int count = template_recent_increments(&layout, filepath, limit);
+  if (count == 0) {
+    layout.label(IFACE_("No Matching Recent Increments"), ICON_NONE);
+  }
+  else if (!search && limit > 0 && count > limit && limit < U.recent_files) {
+    layout.separator();
+    PointerRNA search_props = layout.op(
+        "WM_OT_search_single_menu", IFACE_("More..."), ICON_VIEWZOOM);
+    RNA_string_set(&search_props, "menu_idname", "TOPBAR_MT_axismeld_recent_increments");
+  }
+}
+
 static void recent_files_menu_register()
 {
   MenuType *mt;
@@ -220,6 +249,13 @@ static void recent_files_menu_register()
   STRNCPY_UTF8(mt->label, N_("Open Recent"));
   STRNCPY_UTF8(mt->translation_context, BLT_I18NCONTEXT_DEFAULT_BPYRNA);
   mt->draw = recent_files_menu_draw;
+  WM_menutype_add(mt);
+
+  mt = MEM_new_zeroed<MenuType>("AxisMeld recent increments menu");
+  STRNCPY_UTF8(mt->idname, "TOPBAR_MT_axismeld_recent_increments");
+  STRNCPY_UTF8(mt->label, N_("Recent Increments"));
+  STRNCPY_UTF8(mt->translation_context, BLT_I18NCONTEXT_DEFAULT_BPYRNA);
+  mt->draw = recent_increments_menu_draw;
   WM_menutype_add(mt);
 }
 

@@ -52,7 +52,7 @@ def draw_settings(context, layout, tool):
     row.prop(box, 'mode', text='', expand=True, icon_only=True)
 
     cuts = 1
-    if domain == 'EDGE':
+    if domain in {'EDGE', 'FACE'}:
         props = tool.operator_properties('axismeld.connect_tool_commit')
         layout.prop(props, 'cuts', text=_text(context, 'Equal Cuts', '等分切线数'), translate=False)
         cuts = props.cuts
@@ -115,6 +115,7 @@ def _commit(context, domain, cuts):
         return bpy.ops.axismeld.connect_edges('EXEC_DEFAULT', False, cuts=cuts)
     else:
         op = bpy.ops.mesh.axismeld_connect_components
+        return op('EXEC_DEFAULT', False, cuts=cuts) if op.poll() else {'CANCELLED'}
     return op('EXEC_DEFAULT', False) if op.poll() else {'CANCELLED'}
 
 
@@ -144,7 +145,7 @@ class AXISMELD_OT_connect_tool_commit(bpy.types.Operator):
         self.target = _target(context)
         if not self.source or not self.target:
             return {'PASS_THROUGH'}
-        self.cuts = tool.operator_properties(self.bl_idname).cuts if _domain(context) == 'EDGE' else 1
+        self.cuts = tool.operator_properties(self.bl_idname).cuts if _domain(context) in {'EDGE', 'FACE'} else 1
         return self.execute(context)
 
     def execute(self, context):

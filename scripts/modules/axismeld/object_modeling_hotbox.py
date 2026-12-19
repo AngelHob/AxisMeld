@@ -62,6 +62,9 @@ OBJECT_MENU_COMMANDS = MappingProxyType({
 OBJECT_OPTION_COMMANDS = MappingProxyType({
     OBJECT_MENU + '.crease.options': 'tool.mesh_crease.options',
     OBJECT_MENU + '.connect.options': 'tool.mesh_connect.options',
+    OBJECT_MENU + '.subdiv_proxy.options': 'mesh.smooth_proxy.options',
+    **{OBJECT_MENU + '.booleans.' + suffix + '.options': 'mesh.boolean_' + suffix + '.options'
+       for suffix in ('union', 'difference', 'difference_reverse', 'intersection')},
     OBJECT_MENU + '.unsmooth.options': 'mesh.object_unsmooth.options',
     OBJECT_MENU + '.project_curve.options': 'curve.project_mesh.options',
     OBJECT_MENU + '.split_projected.options': 'mesh.split_projected_copy.options',

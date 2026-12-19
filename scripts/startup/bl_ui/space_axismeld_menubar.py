@@ -16,6 +16,7 @@ from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import viewport_hud, object_partitions
 from axismeld import attribute_spreadsheet, file_path_editor, menubar_actions, window_layers, window_node_choice, window_playblast
+from axismeld import edit_by_type_ui, file_reference_options, file_save_options, recent_projects, scene_archive
 from . import space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
 from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
@@ -1296,6 +1297,7 @@ def _set_menu_class(key):
 
 
 def register_props():
+    recent_projects.register()
     if clear_ignored_frames not in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.append(clear_ignored_frames)
     bpy.types.WindowManager.axismeld_viewport_menus = EnumProperty(
@@ -1323,6 +1325,7 @@ def register_props():
 
 
 def unregister_props():
+    recent_projects.unregister()
     if clear_ignored_frames in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(clear_ignored_frames)
     clear_ignored_frames()
@@ -1337,6 +1340,8 @@ def unregister_props():
 
 classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes,
             *window_playblast.classes, *window_node_choice.classes,
+            *edit_by_type_ui.classes, *file_reference_options.classes, *file_save_options.classes,
+            *recent_projects.classes, *scene_archive.classes,
             AXISMELD_MT_export_selection,
             AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
             AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_more,

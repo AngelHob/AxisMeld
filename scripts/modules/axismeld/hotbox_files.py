@@ -3,9 +3,10 @@
 
 """Fixed File rows in the Space hotbox. No filenames in snapshots or command history."""
 
-from . import export_selection, menubar_native
+from . import export_selection, file_workflows, menubar_native
 
 BINDINGS = {
+    **{pair: entry for pair, entry in file_workflows.BINDINGS.items() if entry[0]},
     ('maya.common.file.new_scene', 'NewScene'): (
         'file.new_scene', 'Confirm New Scene using Blender\'s startup file'),
     ('maya.common.file.save_scene', 'SaveScene'): (
@@ -20,13 +21,18 @@ BINDINGS = {
         'file.export', 'Choose a Blender exporter and check its selection settings'),
     ('maya.common.file.export_selection', 'ExportSelection'): (
         'file.export_selection', export_selection.HINT),
-    ('maya.common.file.recent_files', ''): (
-        'file.recent', 'Choose a recent file in Blender'),
+    **{(row, ''): entry for row, entry in file_workflows.RECENT.items()},
     ('maya.common.file.exit', 'Quit'): (
         'file.quit', 'Confirm Exit and keep Blender\'s unsaved file prompt'),
 }
 ROWS = {value[0]: row for (row, _), value in BINDINGS.items()}
-WITH_OPTIONS = frozenset({'file.new_scene', 'file.save', 'file.import', 'file.export', 'file.export_selection'})
+SELECTORS = file_workflows.SELECTORS
+ROWS.update(SELECTORS)
+ROWS.update(file_workflows.OPTIONS)
+WITH_OPTIONS = frozenset({
+    *(key.removesuffix('.options') for key in file_workflows.OPTIONS),
+    'file.import', 'file.export', 'file.export_selection',
+})
 _CONFIRM = {
     'file.new_scene': ('New Scene', 'FILE_NEW'),
     'file.save': ('Save Scene', 'FILE_TICK'),
@@ -36,9 +42,27 @@ _CONFIRM = {
 }
 
 
+def valid_row(identifier, command, parent_id, parent_command, children):
+    if ROWS.get(command) != identifier:
+        return False
+    if command in file_workflows.OPTIONS:
+        return (not children and parent_id == identifier.removesuffix('.options') and
+                parent_command == command.removesuffix('.options'))
+    if parent_id != 'common.file' or len(children) != int(command in WITH_OPTIONS):
+        return False
+    if not children:
+        return True
+    option = command + '.options'
+    if option in file_workflows.OPTIONS:
+        return children[0].get('kind') == 'command' and children[0].get('command') == option
+    return children[0].get('kind') == 'disabled'
+
+
 def available(context, command):
     if command not in ROWS or not getattr(context, 'window', None):
         return False, 'Source window is unavailable'
+    if command in file_workflows.COMMANDS:
+        return file_workflows.available(context, command)
     if command == 'file.export_selection' and not export_selection.available(context):
         return False, export_selection.NO_SELECTION
     if command == 'file.save_incremental' and not getattr(
@@ -69,6 +93,8 @@ def run(context, command):
             return {'CANCELLED'}
         if selection is not None and selection != export_selection.source(ctx):
             return {'CANCELLED'}
+        if command in file_workflows.COMMANDS:
+            return file_workflows.run(ctx, command)
         if command not in _CONFIRM:
             # Let extensions populate the live File menus. The user still picks
             # the format or file, with the native selector and native prompts.

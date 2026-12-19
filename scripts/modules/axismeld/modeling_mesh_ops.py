@@ -16,6 +16,7 @@ from . import nurbs_control
 from . import subdiv_components, subdiv_smoothness, subdiv_visibility
 from . import connect_tool, create_polygon_options, transform_components, wedge_face
 
+from . import boolean_options, connect_options, face_output_options, modifier_options
 from . import mesh_parameters, normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
 from . import color_link, face_material_clipboard
 from . import primitive_workflow
@@ -24,6 +25,7 @@ from .pick_walk import AXISMELD_OT_pick_walk_loop
 from .make_hole_copy import AXISMELD_OT_m3_make_hole_copy
 from . import crease_sets, crease_tool, reorder_vertices, subdiv_hole, transfer_vertex_order
 from . import mesh_conform, mesh_flip, paint_reduce_weights, paint_return, sculpt_entry, sculpt_options
+from . import transfer_weight_paint
 from . import cleanup_selection, connect_edges, explicit_normals, polygon_filter, transfer_attributes, vertex_normal
 
 
@@ -1099,12 +1101,14 @@ COMMAND_POLLS = {
     **mesh_conform.COMMAND_POLLS,
     **mesh_flip.COMMAND_POLLS,
     **paint_reduce_weights.COMMAND_POLLS,
+    **transfer_weight_paint.COMMAND_POLLS,
     **explicit_normals.COMMAND_POLLS,
     **smooth_display.COMMAND_POLLS,
     **subdiv_smoothness.COMMAND_POLLS,
     **subdiv_components.COMMAND_POLLS,
     **subdiv_visibility.COMMAND_POLLS,
-    **smooth_proxy.COMMAND_POLLS,
+    **connect_options.COMMAND_POLLS, **face_output_options.COMMAND_POLLS,
+    **smooth_proxy.COMMAND_POLLS, **boolean_options.COMMAND_POLLS, **modifier_options.COMMAND_POLLS,
     **{key: (lambda context: object_retopology.can_start(context))
        for key in ('mesh.retopologize_copy', 'mesh.retopologize_copy.options')},
     **{key: (lambda context: bpy.ops.mesh.axismeld_mirror_faces.poll())
@@ -1151,7 +1155,7 @@ COMMAND_POLLS = {
 }
 
 classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.classes,
-           *paint_return.classes, *sculpt_entry.classes, *sculpt_options.classes,
+           *paint_return.classes, *transfer_weight_paint.classes, *sculpt_entry.classes, *sculpt_options.classes,
            *create_polygon_options.classes, *crease_tool.classes, *empty_poly_build.classes, *split_projected_copy.classes,
            *transform_components.classes, *object_retopology.classes, *object_unsmooth.classes,
            *bridge_faces.classes,
@@ -1165,7 +1169,8 @@ classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.clas
            subdiv_smoothness.AXISMELD_OT_subdiv_smoothness,
            subdiv_components.AXISMELD_OT_subdiv_components,
            subdiv_visibility.AXISMELD_OT_subdiv_visibility,
-           smooth_proxy.AXISMELD_OT_smooth_proxy,
+           smooth_proxy.AXISMELD_OT_smooth_proxy, *boolean_options.classes,
+           *connect_options.classes, *face_output_options.classes,
            AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,
            AXISMELD_OT_m3_remesh_faces,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,

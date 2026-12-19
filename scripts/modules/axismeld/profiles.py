@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 
+from . import interaction_keys
 from .context_hotbox import COMPONENT_HOTBOX
 from .context_conversion_hotbox import CONVERSION_HOTBOX
 from .tool_hotbox import CURRENT_TOOL_HOTBOX
@@ -49,7 +50,7 @@ def event_signature(event):
 
 # Existing profiles may already own newly introduced panel keys. Only the
 # implicit defaults yield. Two explicitly assigned shortcuts must still fail.
-_PANEL_DEFAULTS = frozenset({*VIEW_STEP_KEYS, *SMOOTH_KEYS, 'display.viewport_curve', 'display.viewport_mesh',
+_PANEL_DEFAULTS = frozenset({*interaction_keys.KEYS, *VIEW_STEP_KEYS, *SMOOTH_KEYS, 'display.viewport_curve', 'display.viewport_mesh',
                             'display.wire_overlay', 'view.persportho', 'selection.soft', 'transform.edit_pivot'})
 
 
@@ -65,6 +66,8 @@ def _apply(bindings, document, implicit, follow_frame):
     for command, event in changes.items():
         candidate[command] = (normalize_event(event, keyboard_only=command == 'hotbox.open')
                               if event is not None else None)
+        if command in interaction_keys.KEYS and candidate[command] and candidate[command]['type'].endswith('MOUSE'):
+            raise ValueError('This command requires a keyboard event')
         if command in {'selection.soft', 'transform.edit_pivot'} and candidate[command] and candidate[command]['type'].endswith('MOUSE'):
             raise ValueError('The held gesture requires a keyboard shortcut')
         if command == COMPONENT_HOTBOX and candidate[command] and any(

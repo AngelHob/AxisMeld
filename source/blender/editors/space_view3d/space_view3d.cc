@@ -19,6 +19,8 @@
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
 
 #include "MEM_guardedalloc.h"
 
@@ -72,6 +74,7 @@
 
 #include "RNA_access.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 
 #include "BLO_read_write.hh"
@@ -82,6 +85,8 @@
 
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_build.hh"
+
+#include "../screen/screen_maya_bar.hh"
 
 #include "view3d_axismeld.hh"
 #include "view3d_intern.hh" /* own include */
@@ -1093,6 +1098,28 @@ static void view3d_main_region_cursor(wmWindow *win, ScrArea *area, ARegion *reg
 }
 
 /* add handlers, stuff you only do once or on area/region changes */
+/* Maya draws the menu in TOOL_HEADER. Poll only the button row, without changing either
+ * region's native visibility flags (the header RNA setter would hide both rows). */
+static bool view3d_header_region_poll(const RegionPollParams *params)
+{
+  const wmWindow *win = params->context ? CTX_wm_window(params->context) : nullptr;
+  if (!win || !win->workspace_hook || !params->screen || params->screen->temp ||
+      params->screen->state != SCREENNORMAL || WM_window_get_active_screen(win) != params->screen)
+  {
+    return true;
+  }
+  const wmWindow *owner = win->parent ? win->parent : win;
+  const WorkSpace *workspace = WM_window_get_active_workspace(win);
+  if (!workspace || !screen_maya_layout(owner) ||
+      WM_window_get_active_workspace(owner) != workspace)
+  {
+    return true;
+  }
+  const IDProperty *hidden = IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                          "axismeld_hidden_bars");
+  return !(hidden && hidden->type == IDP_INT && (IDP_int_get(hidden) & maya_bar_model_buttons));
+}
+
 static void view3d_header_region_init(wmWindowManager *wm, ARegion *region)
 {
   wmKeyMap *keymap = WM_keymap_ensure(
@@ -1853,6 +1880,7 @@ void ED_spacetype_view3d()
   /* regions: header */
   art = MEM_new_zeroed<ARegionType>("spacetype view3d header region");
   art->regionid = RGN_TYPE_HEADER;
+  art->poll = view3d_header_region_poll;
   art->prefsizey = HEADERY;
   art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_VIEW2D | ED_KEYMAP_FRAMES | ED_KEYMAP_HEADER;
   art->listener = view3d_header_region_listener;

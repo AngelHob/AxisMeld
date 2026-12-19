@@ -52,6 +52,11 @@ class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
     use_relative_offset: _switch('Relative Offset')
     iterations: _integer('Iterations', 1, 1, 25)
     even_spacing: _switch('Space Evenly', True)
+    average_factor: _float('Smoothing', 0.5, 0.0001, 1.0, 'FACTOR')
+    repeat: _integer('Repeat', 1, 1, 100)
+    xaxis: _switch('X-Axis', True)
+    yaxis: _switch('Y-Axis', True)
+    zaxis: _switch('Z-Axis', True)
     factor: _float('Factor', 1.0, 0.0, 1.0, 'FACTOR')
     angle: _float('Rotation', 0.0, -2 * pi, 2 * pi, 'ANGLE')
     fit_method: EnumProperty(name='Method', items=(
@@ -114,6 +119,9 @@ class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
             if not operation.poll():
                 return {'CANCELLED'}
             values = {ALIASES.get(field, field): getattr(self, field) for field in entry.fields}
+            if entry.operator == 'vertices_smooth' and not (self.xaxis or self.yaxis or self.zaxis):
+                self.report({'WARNING'}, iface('Choose at least one axis'))
+                return {'CANCELLED'}
             if entry.operator == 'bevel':
                 values['affect'] = 'VERTICES' if self.body == 'mesh.bevel_vertices' else 'EDGES'
             return operation('EXEC_DEFAULT', False, **values)

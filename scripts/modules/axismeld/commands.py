@@ -4,7 +4,7 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 from .tool_hotbox import CURRENT_TOOL_HOTBOX, ORIENTATIONS, TOOL_SETTINGS
-from . import soft_selection
+from . import interaction_keys, soft_selection
 from .context_conversion_hotbox import CONVERSION_HOTBOX
 from .creation_hotbox import CREATE_HOTBOX, PRIMITIVES, PLACEMENT, PLACEMENT_HINT
 from .context_modeling_hotbox import MODEL_HOTBOX
@@ -39,8 +39,20 @@ class Command:
 
 COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(key, label, difference=reason) for key, (_, label, reason) in HUD_COMMANDS.items()),
-    *(Command(key, path[-1], VIEW_MODE_KEYS.get(key), alt=key == PERSP_ORTHO, difference=reason)
+    *(Command(key, path[-1], 'C' if key == interaction_keys.CREATE_CAMERA else VIEW_MODE_KEYS.get(key),
+              ctrl=key == interaction_keys.CREATE_CAMERA, shift=key == interaction_keys.CREATE_CAMERA,
+              alt=key == PERSP_ORTHO, difference=reason)
       for key, (_, path, reason) in PANEL_ACTIONS.items()),
+    Command('file.create_reference', 'Create Reference (Link)...', 'R', ctrl=True,
+            difference='Open the Blender library selector in Object Mode.'),
+    Command('window.main_menubar', 'Show Main Menubar', 'M', ctrl=True,
+            difference='Toggle the main menu titles for the current Maya workspace.'),
+    Command('window.pane_menubars', 'Show Pane Menubars', 'M', shift=True,
+            difference='Toggle the menus above the viewport buttons in this window and its floating panels.'),
+    Command('window.model_bars', 'Show Model Editor Icon Bars', 'M', ctrl=True, shift=True,
+            difference='Toggle only the button row in the current workspace model views.'),
+    Command('hotbox.display_rows', 'Hotbox Zones and Menu Rows', 'M', alt=True,
+            difference='Show the existing menu rows without changing which rows are enabled.'),
     Command('file.import_svg', 'Import SVG…',
             difference='Use the registered SVG curve importer or Grease Pencil file selector'),
     Command('file.open', 'Open Scene',

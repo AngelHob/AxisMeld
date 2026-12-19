@@ -6,7 +6,11 @@ from .modeling_common import BAR_BITS
 
 MAIN = 'window.main_menubar'
 PANES = 'window.pane_menubars'
-COMMANDS = frozenset({MAIN, PANES})
+MODEL = 'window.model_bars'
+ROWS = {'center.controls.window.main': MAIN, 'center.controls.window.pane': PANES,
+        'center.controls.window.model': MODEL}
+COMMANDS = frozenset(ROWS.values())
+_WORKSPACE = {MAIN: 'MAIN_MENU', MODEL: 'MODEL'}
 _ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError)
 
 
@@ -33,13 +37,13 @@ def _query(context, command):
     if (owner.parent or workspace != context.workspace or owner.screen.is_temporary or
             owner.screen.show_fullscreen or context.screen.show_fullscreen):
         return False, 'Requires a regular Maya workspace window', False
-    if command == MAIN:
-        if ui._top_menu_set(context) == 'BLENDER':
+    if command in _WORKSPACE:
+        if command == MAIN and ui._top_menu_set(context) == 'BLENDER':
             return False, 'Switch to a Maya menu set first', False
         mask = workspace.get('axismeld_hidden_bars', 0)
         if type(mask) is not int or not workspace.is_editable or workspace.library or workspace.override_library:
             return False, 'Requires a writable local workspace', False
-        checked = not (mask & BAR_BITS['MAIN_MENU'])
+        checked = not (mask & BAR_BITS[_WORKSPACE[command]])
     else:
         panes = tuple(_panes(context, owner))
         if not panes:
@@ -87,9 +91,9 @@ def run(context, command):
         if not allowed:
             return {'CANCELLED'}
         owner = context.window.parent or context.window
-        if command == MAIN:
+        if command in _WORKSPACE:
             with context.temp_override(window=owner):
-                return bpy.ops.screen.axismeld_bar('EXEC_DEFAULT', False, element='MAIN_MENU')
+                return bpy.ops.screen.axismeld_bar('EXEC_DEFAULT', False, element=_WORKSPACE[command])
 
         for target in tuple(_panes(context, owner)):
             if target[3] == checked:

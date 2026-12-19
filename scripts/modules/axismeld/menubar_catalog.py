@@ -13,7 +13,7 @@ from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVA
 from .menubar_actions import ACTIONS, PANEL_BINDINGS, PANEL_ROWS, WINDOW_ADAPTERS
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
-from . import export_selection, maya_options
+from . import edit_by_type, export_selection, file_workflows, maya_options
 from .modeling_registry import SPECS
 
 CATEGORY_ROOTS = {
@@ -223,6 +223,7 @@ KEY_ICONS = {
     'file.save': 'FILE_TICK', 'file.save_as': 'FILE_TICK', 'file.save_copy': 'DUPLICATE',
     'file.import': 'IMPORT', 'file.export': 'EXPORT', 'file.export_selection': 'PACKAGE', 'file.quit': 'QUIT',
     'file.view_image': 'IMAGE_DATA', 'file.view_sequence': 'FILE_MOVIE',
+    'file.recent_increments': 'FILE_BACKUP', 'file.recent_projects': 'FILE_FOLDER',
     'window.playblast': 'RENDER_ANIMATION',
     'mesh.create_pipe': 'MOD_SOLIDIFY', 'mesh.create_helix': 'MOD_SCREW', 'mesh.create_gear': 'SETTINGS',
     'mesh.create_soccer_ball': 'MESH_ICOSPHERE', 'mesh.create_platonic': 'MESH_DATA',
@@ -352,6 +353,12 @@ def build_menubar():
         if reference['kind'] not in {'menu', 'separator'}:
             command, reason = _binding(reference, root_id, candidates)
             result.update(kind='command' if command else 'disabled', command=command, reason=reason)
+            if command in edit_by_type.COMMANDS:
+                result.update(icon=edit_by_type.ICONS[command], label=edit_by_type.LABELS[command])
+            if root_id == 'common.file' and command in file_workflows.ICONS:
+                result.update(icon=file_workflows.ICONS[command], label=file_workflows.LABELS.get(command, result['label']))
+                if command in file_workflows.NATIVE:
+                    result.update(kind='native', command='', native_key=file_workflows.NATIVE[command])
             if command in {'sets.quick_create', 'sets.editor'}:
                 result['icon'] = 'ADD' if command == 'sets.quick_create' else 'GROUP'
             if command in LIVE_INDICATORS:
@@ -393,9 +400,11 @@ def build_menubar():
                                          reason='Open independent parameters without modifying weights')
             if identity == 'ExportSelection':
                 result['reason'] = export_selection.HINT
-        elif root_id == 'common.file' and tuple(reference.get('path', ())) == ('File', 'Recent Files'):
-            result.update(kind='native', native_key='file.recent',
-                          reason='Current Blender recent-file history')
+        elif root_id == 'common.file' and (recent := file_workflows.recent(reference)):
+            key, hint = recent
+            result.update(kind='native', native_key=key,
+                          label=file_workflows.LABELS.get(key, result['label']),
+                          reason='Current Blender recent-file history' if key == 'file.recent' else hint)
         return result
 
     menus = [convert(dict(reference, kind='menu'), reference['id']) for reference in REFERENCE_MENUS]

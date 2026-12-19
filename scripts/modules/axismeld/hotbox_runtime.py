@@ -7,7 +7,7 @@ import logging
 from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
-from . import hotbox_files, window_preview
+from . import edit_by_type, hotbox_files, window_preview
 from .menubar_native import MEDIA_ROWS
 from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
 from . import custom_axis, hotbox_sets, menubar_actions, symmetry, tool_actions, viewport_actions, viewport_hud, window_preferences
@@ -90,7 +90,7 @@ SUPPORTED_COMMANDS = frozenset({
     *WORKSPACE_COMMANDS,
     *window_preferences.COMMANDS, *window_preview.ROWS,
     'file.open', 'file.save_as', 'file.import_svg', 'tool.empty_poly_build', 'tool.empty_poly_build.options',
-    *MEDIA_ROWS, *hotbox_files.ROWS,
+    *MEDIA_ROWS, *hotbox_files.ROWS, *edit_by_type.COMMANDS,
     *OBJECT_TOOLS,
     *OBJECT_ACTION_COMMANDS,
     *MODELING_SPECS,
@@ -183,7 +183,9 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
                         (scope == 'ALL' and context.selected_objects)):
                     return {'CANCELLED'}
                 return bpy.ops.axismeld.polygon_guides('EXEC_DEFAULT', False, command=command, scope=scope)
-        if command in hotbox_files.ROWS:
+        if command in edit_by_type.COMMANDS:
+            return {'CANCELLED'} if polygon_row else edit_by_type.hotbox(context, command)
+        if command in hotbox_files.ROWS and command not in hotbox_files.SELECTORS:
             return {'CANCELLED'} if polygon_row else hotbox_files.run(context, command)
         if command in MEDIA_ROWS:
             import bpy
@@ -698,16 +700,16 @@ def validate_snapshot(value):
                         identifier.rpartition('.')[0] != parent_id or
                         (children and identifier != COMPONENT_MENU + '.select_similar')):
                     raise ValueError('Invalid target command placement')
-            elif node['command'] in menubar_visibility.COMMANDS or identifier in {
-                    'center.controls.window.main', 'center.controls.window.pane'}:
-                wanted = {'center.controls.window.main': menubar_visibility.MAIN,
-                          'center.controls.window.pane': menubar_visibility.PANES}
-                if parent_id != 'center.controls.window' or wanted.get(identifier) != node['command'] or children:
+            elif node['command'] in menubar_visibility.COMMANDS or identifier in menubar_visibility.ROWS:
+                if (parent_id != 'center.controls.window' or children or
+                        menubar_visibility.ROWS.get(identifier) != node['command']):
                     raise ValueError('Invalid window controls row')
+            elif node['command'] in edit_by_type.ROWS or identifier in edit_by_type.ROWS.values():
+                if (parent_id != 'maya.common.edit.delete_by_type' or children or
+                        edit_by_type.ROWS.get(node['command']) != identifier):
+                    raise ValueError('Invalid Delete by Type row')
             elif node['command'] in hotbox_files.ROWS or identifier in hotbox_files.ROWS.values():
-                if (parent_id != 'common.file' or hotbox_files.ROWS.get(node['command']) != identifier or
-                        bool(children) != (node['command'] in hotbox_files.WITH_OPTIONS) or
-                        (children and children[0]['kind'] != 'disabled')):
+                if not hotbox_files.valid_row(identifier, node['command'], parent_id, parent_command, children):
                     raise ValueError('Invalid File row')
             elif node['command'] in MEDIA_ROWS or identifier in MEDIA_ROWS.values():
                 if parent_id != 'common.file' or children or MEDIA_ROWS.get(node['command']) != identifier:
@@ -1055,11 +1057,13 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             enabled, reason = menubar_actions.available(context, node['command'], hotbox=True)
         elif node['command'] in window_preview.ROWS:
             enabled, reason = window_preview.available(context, node['command'])
-        elif node['command'] in hotbox_files.ROWS:
+        elif node['command'] in hotbox_files.ROWS and node['command'] not in hotbox_files.SELECTORS:
             enabled, reason = hotbox_files.available(context, node['command'])
         elif node['command'] in MEDIA_ROWS:
             enabled = getattr(context, 'window', None) is not None
             reason = '' if enabled else 'Source window is unavailable'
+        elif node['command'] in edit_by_type.COMMANDS:
+            enabled, reason = edit_by_type.available(context, node['command'])
         elif node['command'] in hotbox_sets.COMMANDS:
             enabled, reason = hotbox_sets.available(context, node['command'])
         elif node['command'] in window_preferences.COMMANDS:

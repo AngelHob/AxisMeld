@@ -365,6 +365,7 @@ class AXISMELD_MT_ui_elements(Menu):
             self.layout.separator()
         if _top_menu_set(context) != 'BLENDER':
             _bar_switch(self.layout, context, 'MAIN_MENU', _t(context, 'Main Menubar', '主菜单栏'))
+        _bar_switch(self.layout, context, 'MODEL', _t(context, 'Model Editor Icon Bar', '模型视图按钮栏'))
         for key, en, zh in (('STATUS', 'Status Line', '状态行'), ('SHELF', 'Shelf', '工具架'),
                             ('TABS', 'Shelf Tabs', '工具架选项卡'), ('RANGE', 'Range Slider', '范围滑块'),
                             ('COMMAND', 'Command Line', '命令行'), ('HELP', 'Help Line', '帮助行')):
@@ -488,12 +489,40 @@ class AXISMELD_OT_choose_workspace(Operator):
         return {'FINISHED'}
 
 
-def _tool_item(source, key):
-    from bl_ui.space_toolsystem_common import item_from_id
+_SHELF_EDIT_TOOLS = {
+    'loop_cut': 'tool.mesh_loopcut',
+    'knife': 'tool.mesh_knife',
+    'poly_build': 'tool.mesh_poly_build',
+}
+
+
+def _tool_route(source, key, index):
+    """Return the current tool first, or an explicit Object-to-Edit shelf route."""
+    from bl_ui.space_toolsystem_common import ToolSelectPanelHelper, item_from_id
     if source is not None:
         with _view(source):
-            target = paint_return.target(bpy.context, key)
-            return target or item_from_id(bpy.context, 'VIEW_3D', 'builtin.' + key)
+            ctx = bpy.context
+            name = 'builtin.' + key
+            item = paint_return.target(ctx, key) or item_from_id(ctx, 'VIEW_3D', name)
+            if item or index < 0 or key not in _SHELF_EDIT_TOOLS or ctx.mode != 'OBJECT' or not is_maya(ctx):
+                return item, ''
+            from axismeld import adapter, modeling_tool_entries
+            from axismeld.object_modeling_hotbox import OBJECT_TOOLS
+            entry = modeling_tool_entries.ENTRIES.get(_SHELF_EDIT_TOOLS[key])
+            if entry and entry.tool == name and OBJECT_TOOLS.get(entry.object_command) == name:
+                cache = getattr(source, 'tool_cache', None)
+                if adapter.available(ctx, entry.object_command, cache=cache)[0]:
+                    cls = ToolSelectPanelHelper._tool_class_from_space_type('VIEW_3D')
+                    if cls:
+                        tools = cls.tools_from_context(ctx, mode='EDIT_MESH')
+                        for tool in cls._tools_flatten(tools):
+                            if tool and tool.idname == name:
+                                return tool, entry.object_command
+    return None, ''
+
+
+def _tool_item(source, key, index=-1):
+    return _tool_route(source, key, index)[0]
 
 
 def _op(key):
@@ -537,11 +566,11 @@ def _recent_title(context, item):
     return _t(context, 'Recent Tool', '最近工具') + ' · ' + label
 
 
-def _target(key, recent=''):
+def _target(key, recent='', index=-1):
     if recent:
         item = _recent_item(_source(bpy.context))
         return item is not None and item.idname == recent
-    return key in _TOOLS and _tool_item(_source(bpy.context), key) is not None
+    return key in _TOOLS and _tool_item(_source(bpy.context), key, index) is not None
 
 
 class AXISMELD_OT_shelf_action(Operator):
@@ -556,7 +585,7 @@ class AXISMELD_OT_shelf_action(Operator):
     axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     recent: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_tool_target: BoolProperty(
-        options={'HIDDEN', 'SKIP_SAVE'}, get=lambda p: _target(p.key, p.recent))
+        options={'HIDDEN', 'SKIP_SAVE'}, get=lambda p: _target(p.key, p.recent, p.axismeld_shelf_index))
 
     @classmethod
     def description(cls, context, properties):
@@ -584,8 +613,16 @@ class AXISMELD_OT_shelf_action(Operator):
         key = self.key
         with _view(source):
             if key in _TOOLS or self.recent:
-                if not _target(key, self.recent):
-                    return {'CANCELLED'}
+                if self.recent:
+                    if not _target(key, self.recent):
+                        return {'CANCELLED'}
+                else:
+                    item, command_id = _tool_route(source, key, self.axismeld_shelf_index)
+                    if not item:
+                        return {'CANCELLED'}
+                    if command_id:
+                        from axismeld import adapter
+                        return adapter.run(bpy.context, command_id)
                 if not self.recent and key in paint_return.KEYS and paint_return.active(bpy.context):
                     return paint_return.switch(bpy.context, paint_return.KEYS[key], self)
                 name = self.recent or 'builtin.' + key
@@ -620,7 +657,7 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     cell = layout.column(align=True) if context.region.type == 'TOOLS' else layout.row(align=True)
     depressed = False
     if key in _TOOLS:
-        item = _tool_item(source, key)
+        item = _tool_item(source, key, index)
         cell.enabled = item is not None
         if item and key in {'select_box', 'move', 'rotate', 'scale'}:
             # Only the shortcut lookup borrows the 3D source. Keep the actual
@@ -1045,7 +1082,10 @@ def draw_topbar(layout, context):
         draw_tabs(layout, context)
     else:
         from .space_axismeld_shelf import draw_items
-        draw_items(layout, context, _source(context))
+        from types import SimpleNamespace
+        source = _source(context)
+        # Share only within this synchronous draw. Handoff and execution resolve fresh sources.
+        draw_items(layout, context, SimpleNamespace(**vars(source), tool_cache={}) if source else None)
 
 
 class VIEW3D_MT_axismeld_renderer(Menu):

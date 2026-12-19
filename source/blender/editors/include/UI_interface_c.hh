@@ -2919,6 +2919,8 @@ void template_colormanaged_view_settings(Layout *layout,
                                          StringRefNull propname);
 
 int template_recent_files(Layout *layout, int rows);
+/** Count matching recent increments, including at most one extra undisplayed match. */
+int template_recent_increments(Layout *layout, const char *filepath, int rows);
 void template_file_select_path(Layout *layout, bContext *C, FileSelectParams *params);
 
 void template_asset_shelf_popover(

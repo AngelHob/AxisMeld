@@ -212,6 +212,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.lighting_settings",
                                                   "view.overlay_settings",
                                                   "view.object_types",
+                                                  "edit.clear_object_constraints",
+                                                  "edit.clear_motion_paths",
                                                   "sets.quick_create",
                                                   "sets.quick_select",
                                                   "sets.editor",
@@ -483,26 +485,89 @@ struct Parser {
         (!text(*dict, "presentation", out.presentation) || kind != "menu" ||
          (out.presentation != "radial" && out.presentation != "list")))
       return false;
-    bool file_action = false;
-    const auto file_matches = [&](const char *command, const char *row, const int option_count) {
-      if (out.command != command && out.id != row) {
-        return true;
-      }
-      file_action = true;
-      return kind == "command" && out.command == command && out.id == row &&
-             parent_id == "common.file" && children->elements().size() == option_count;
+    const auto delete_matches = [&](const std::string_view key, const std::string_view id) {
+      return (out.command != key && out.id != id) ||
+             (kind == "command" && out.command == key && out.id == id &&
+              parent_id == "maya.common.edit.delete_by_type" && children->elements().is_empty());
     };
-    if (!file_matches("file.new_scene", "maya.common.file.new_scene", 1) ||
-        !file_matches("file.save", "maya.common.file.save_scene", 1) ||
-        !file_matches("file.save_incremental", "maya.common.file.increment_and_save", 0) ||
-        !file_matches("file.save_preferences", "maya.common.file.save_preferences", 0) ||
-        !file_matches("file.import", "maya.common.file.import", 1) ||
-        !file_matches("file.export", "maya.common.file.export_all", 1) ||
-        !file_matches("file.export_selection", "maya.common.file.export_selection", 1) ||
-        !file_matches("file.recent", "maya.common.file.recent_files", 0) ||
-        !file_matches("file.quit", "maya.common.file.exit", 0))
+    if (!delete_matches("edit.clear_object_constraints", "maya.common.edit.delete_by_type.constraints") ||
+        !delete_matches("edit.clear_motion_paths", "maya.common.edit.delete_by_type.motion_paths"))
     {
       return false;
+    }
+    bool file_action = false;
+    bool file_options = false;
+    if (out.id.starts_with("maya.common.file.") || out.command.starts_with("file.")) {
+      enum class Option { None, Disabled, Active };
+      struct FileEntry {
+        std::string_view command;
+        std::string_view row;
+        Option option;
+      };
+      static constexpr FileEntry files[] = {
+          {"file.new_scene", "maya.common.file.new_scene", Option::Active},
+          {"file.open", "maya.common.file.open_scene", Option::Active},
+          {"file.save", "maya.common.file.save_scene", Option::Active},
+          {"file.save_as", "maya.common.file.save_scene_as", Option::Active},
+          {"file.save_incremental", "maya.common.file.increment_and_save", Option::None},
+          {"file.archive_scene", "maya.common.file.archive_scene", Option::Active},
+          {"file.save_preferences", "maya.common.file.save_preferences", Option::None},
+          {"file.cleanup", "maya.common.file.optimize_scene_size", Option::Active},
+          {"file.import", "maya.common.file.import", Option::Disabled},
+          {"file.export", "maya.common.file.export_all", Option::Disabled},
+          {"file.export_selection", "maya.common.file.export_selection", Option::Disabled},
+          {"file.create_reference", "maya.common.file.create_reference", Option::Active},
+          {"file.reference_editor", "maya.common.file.reference_editor", Option::None},
+          {"file.project_window", "maya.common.file.project_window", Option::None},
+          {"file.recent", "maya.common.file.recent_files", Option::None},
+          {"file.recent_increments", "maya.common.file.recent_increments", Option::None},
+          {"file.recent_projects", "maya.common.file.recent_projects", Option::None},
+          {"file.quit", "maya.common.file.exit", Option::None},
+      };
+      constexpr std::string_view suffix = ".options";
+      std::string_view body = out.command, row = out.id;
+      const bool option = row.ends_with(suffix);
+      const bool option_command = body.ends_with(suffix);
+      if (option) {
+        row.remove_suffix(suffix.size());
+      }
+      if (option_command) {
+        body.remove_suffix(suffix.size());
+      }
+      for (const FileEntry &entry : files) {
+        if (body != entry.command && row != entry.row) {
+          continue;
+        }
+        if (row != entry.row) {
+          return false;
+        }
+        if (option && entry.option == Option::Disabled) {
+          if (kind != "disabled" || parent_id != entry.row || parent_command != entry.command) {
+            return false;
+          }
+          break;
+        }
+        if (kind != "command" || option != option_command || body != entry.command) {
+          return false;
+        }
+        if (option) {
+          if (entry.option != Option::Active || parent_id != row || parent_command != body ||
+              !children->elements().is_empty())
+          {
+            return false;
+          }
+        }
+        else {
+          if (parent_id != "common.file" ||
+              children->elements().size() != int(entry.option != Option::None))
+          {
+            return false;
+          }
+          file_options = entry.option == Option::Active;
+        }
+        file_action = true;
+        break;
+      }
     }
     bool create_action = false;
     bool drag_action = false;
@@ -585,9 +650,11 @@ struct Parser {
           }
         }
         const bool bars = (out.command == "window.main_menubar" && out.id == "center.controls.window.main") ||
-                          (out.command == "window.pane_menubars" && out.id == "center.controls.window.pane");
+                          (out.command == "window.pane_menubars" && out.id == "center.controls.window.pane") ||
+                          (out.command == "window.model_bars" && out.id == "center.controls.window.model");
         if ((bars && (parent_id != "center.controls.window" || !children->elements().is_empty())) ||
-            (!bars && (out.id == "center.controls.window.main" || out.id == "center.controls.window.pane"))) {
+            (!bars && (out.id == "center.controls.window.main" || out.id == "center.controls.window.pane" ||
+                       out.id == "center.controls.window.model"))) {
           return false;
         }
         const auto option_matches = [&](const char *row, const char *key, const char *body) {
@@ -843,7 +910,9 @@ struct Parser {
             (next.kind != MenuKind::Command || next.command != "window.playblast.options")) ||
            (out.command == "view.camera_pan_zoom" &&
             (next.kind != MenuKind::Command || next.command != "view.camera_pan_zoom_values")) ||
-           ((file_action || create_action || drag_action ||
+           (file_options &&
+            (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
+           (((file_action && !file_options) || create_action || drag_action ||
              out.command == "view.look_through_selected" || out.command == "view.walk") &&
             next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||

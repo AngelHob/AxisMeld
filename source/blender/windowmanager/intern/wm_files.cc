@@ -3261,8 +3261,20 @@ static wmOperatorStatus wm_open_mainfile__select_file_path_exec(bContext *C, wmO
     return OPERATOR_CANCELLED;
   }
 
+  /* A project entry still goes through the unsaved-changes dialog and the normal selector.
+   * Never substitute another file if that entry disappeared while the dialog was open. */
+  if (RNA_boolean_get(op->ptr, "axismeld_project_preselect")) {
+    char filepath[FILE_MAX];
+    RNA_string_get(op->ptr, "filepath", filepath);
+    const RecentFile *recent = wm_file_history_find(filepath);
+    if (!recent || BLI_findindex(&G.recent_files, recent) >= U.recent_files) {
+      BKE_report(op->reports, RPT_WARNING, "The project file is no longer in Recent Files");
+      return OPERATOR_CANCELLED;
+    }
+    blendfile_path = recent->filepath;
+  }
   /* If possible, get the name of the most recently used `.blend` file. */
-  if (G.recent_files.first()) {
+  else if (G.recent_files.first()) {
     RecentFile *recent = G.recent_files.first();
     blendfile_path = recent->filepath;
   }
@@ -3471,6 +3483,12 @@ void WM_OT_open_mainfile(wmOperatorType *ot)
       ot->srna, "display_file_selector", true, "Display File Selector", "");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
 
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_project_preselect",
+                         false,
+                         "Preselect Recent Project File",
+                         "Start the file browser at the chosen recent project file");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   create_operator_state(ot, OPEN_MAINFILE_STATE_DISCARD_CHANGES);
   wm_file_axismeld_release_token_property(ot);
 }

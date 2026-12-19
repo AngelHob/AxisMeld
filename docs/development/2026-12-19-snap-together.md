@@ -1,6 +1,12 @@
 # Modify → Snap Together Tool
 
-Maya 2026 的 others/snapTogetherToolProperties.mel 和 snapTogetherToolValues.mel 将 setOrientation 和 snapPolygonFace 分开。已有 snap.point_to_point、two_points、three_points 依赖双网格编辑态点选，继续保留。新增 snap.together 只处理对象态网格面上的实际点击位置。默认平移并把源面法线转到目标反法线，第二击按 Shift 仅平移。使用命中三角形法线，平行同向面由 Blender 选择半转轴，不承诺 Maya 相同扭转。面心模式、持续工具、拖动微调和 Options 暂不接。
+Maya 2026 的 others/snapTogetherToolProperties.mel 和 snapTogetherToolValues.mel 将 setOrientation 和 snapPolygonFace 分开。已有 snap.point_to_point、two_points、three_points 依赖双网格编辑态点选，继续保留。新增 snap.together 只处理对象态网格面上的实际点击位置。默认平移并把源面法线转到目标反法线，第二击按 Shift 仅平移。使用命中三角形法线，平行同向面由 Blender 选择半转轴，不承诺 Maya 相同扭转。补上独立的 Options、面心和点位微调。暂不提供连续新建多个目标的常驻工具。
+
+## 选项与拖动
+
+依据 [Maya 2026 修改菜单](https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Basics/files/GUID-378D7FF6-492F-4DA4-A468-507E6ABF8B58.htm) 和本机选项脚本，移动方式与面心捕捉分别配置。本次工具的选项框选择移动并旋转或仅移动、是否捕捉到多边形面中心。普通正文仍取光标命中点，并允许 Shift 临时只移动。面心使用 Blender 原生多边形中心、面法线和世界逆转置变换，支持正的非均匀缩放。凹面中心可能在面外，不擅自改为最近边。标记按实际落点投影，复核仍按原鼠标射线进行。
+
+按下直接选点，或在已有标记上按住左键拖动。超过原生拖动阈值后允许在同一物体的其他面重新定位，移动任一点均保留另一点。松开时落空或换物体就撤下无效点，避免随后切工具误用旧位置。丢失源时重新选择两个点。单击非标记处仍可替换目标。拖动只改预览，通过 Enter 或原生工具交接一次提交。原生撤销由吸附操作器所有，选项弹窗不创建撤销记录。待验面中心、两个点的重新定位、滑出、取消、Shift 及切工具。
 
 仅 Maya 布局普通实体视窗，用 Blender 的裁剪射线、原生面吸附和四元数刚体变换。左键依次取移动源和固定目标，第三击可替换目标。底部显示阶段与对象名，Enter 或统一 WM 工具交接确认。未完整时切工具放弃，Esc、右键、失焦均无写入。只在确认时重投两次并比对会话、物体、数据、矩阵、命中面和世界点法线。无长期几何指针、无预先移动、无独立快捷键。只写源位置及必要的旋转，保留选择、原点相对几何、缩放和目标。原生操作器独占一次撤销，不提供无交互重放。
 

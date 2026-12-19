@@ -88,6 +88,8 @@ def _maya_aliases():
     mapping = {name: next(iter(ids)) for name, ids in candidates.items() if len(ids) == 1}
     mapping.update((name, binding[0]) for name, binding in CORE_BINDINGS.items())
     mapping.update(PREFERRED_BINDINGS)
+    from .interaction_keys import ALIASES
+    mapping.update(ALIASES)
     aliases = {}
     for name, key in mapping.items():
         if key and name not in UNAVAILABLE_BINDINGS:

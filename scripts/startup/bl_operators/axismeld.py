@@ -12,7 +12,7 @@ from axismeld.creation_hotbox import CREATE_HOTBOX
 from axismeld.context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from axismeld.object_modeling_hotbox import OBJECT_ROOT
 from axismeld import object_modeling_ops, context_attributes, context_history, context_materials, context_metadata, context_paint
-from axismeld import context_history_table
+from axismeld import context_history_table, interaction_keys
 from axismeld.commands import PRESET_NAME, VIEW_MODE_KEYS
 from axismeld.modeling_mesh import SMOOTH_KEYS
 from axismeld.hotbox_catalog import registered_menu_choices
@@ -179,6 +179,13 @@ class AXISMELD_OT_command(Operator):
         return self._run(context, False)
 
     def invoke(self, context, event):
+        if self.command in interaction_keys.KEYS:
+            from axismeld.keymap import interaction_key_free
+            from bl_ui.space_axismeld_layout import is_maya_panel
+            if (event.value != 'PRESS' or event.is_repeat or not is_maya_panel(context) or
+                    context.window.modal_operators or not adapter.available(context, self.command)[0] or
+                    not interaction_key_free(context, self.command, event)):
+                return {'PASS_THROUGH'}
         # Keep native Curve and Lattice actions available when the Maya tool cannot run.
         if self.command in TOOL_ROOTS and context.mode in adapter.CONTROL_MODES:
             if (event.value != 'PRESS' or

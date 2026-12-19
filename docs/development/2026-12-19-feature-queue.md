@@ -4,6 +4,16 @@
 
 优先主页面、按键与热盒共用入口，再补建模菜单。先读本机 Maya 命令和 Blender 的原生实现，缺少能力再按授权查找可最小集成的公开代码。兼容布局沿用原始键位。保留所有 Blender 原有功能，不把近似能力包装成完全等价的操作。
 
+## 新功能 · 文件、按键与组件
+
+跟随 [文件与项目方案](2026-12-19-file-workflows.md) 开发，暂未进入验证。各项只记录新增路径，验收时复用上一版未更动部分的结果。
+
+1. [显示按键](2026-12-19-menubar-keys.md)和[按钮行](2026-12-19-model-bar.md)检查当前工作区、同工作区其他窗口与恢复入口。覆盖[热盒行](2026-12-19-hotbox-rows-key.md)、[视图快捷键](2026-12-19-file-viewport-keys.md)、已有自定义键及插件让位。
+2. 逐一看[打开和保存](2026-12-19-file-save-options.md)、[引用](2026-12-19-file-references.md)、[归档](2026-12-19-archive-scene.md)、[最近增量](2026-12-19-recent-increments.md)和[最近项目](2026-12-19-recent-projects.md)。核对选项格、取消、过期路径、原生保存提醒、未保存改动、覆盖拒绝与依赖缺失。使用临时目录和工程副本。
+3. [按类型删除](2026-12-19-edit-by-type.md)、[按类型选择](2026-12-19-select-by-type.md)、[分组](2026-12-19-group-options.md)、[父子关系](2026-12-19-parent-options.md)、[属性传递](2026-12-19-transfer-attribute-options.md)与[权重绘制](2026-12-19-transfer-weight-paint.md)覆盖多选、锁、共享数据、只读项目与一步撤销。
+4. [曲面对齐](2026-12-19-snap-together.md)、[配对](2026-12-19-point-pair-options.md)、[对齐](2026-12-19-align-tool.md)、[变换](2026-12-19-match-options.md)、[枢轴](2026-12-19-pivot-options.md)与[显示](2026-12-19-display-options.md)覆盖来源视图、重复拾取、拖出失效、确认与中断。对照[替换](2026-12-19-replace-options.md)、[边界盒](2026-12-19-bounds-options.md)依赖保护。
+5. [转换](2026-12-19-convert-preview.md)、[选边转曲线](2026-12-19-edges-to-curve.md)、[布尔](2026-12-19-boolean-options.md)、[修改器](2026-12-19-modifier-options.md)、[平滑代理](2026-12-19-smooth-proxy-options.md)、[面输出](2026-12-19-face-output-options.md)与[连接](2026-12-19-component-choices.md)覆盖结果、选择、组件集和撤销。工具架先做[物体进入编辑](2026-12-19-shelf-object-tools.md)，再检查旧版 ID 与自定义拖放沿用。
+
 ## 新功能 · 窗口和绘制
 
 以下条目与开发预览分开。先完成后续文件菜单和按键适配，之后按单项依赖顺序执行，不重跑无关联用例。

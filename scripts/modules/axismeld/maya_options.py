@@ -3,14 +3,25 @@
 """Resolve an option box once for both the menu bar and the hotbox."""
 from .creation_hotbox import POLYGON_OPTIONS, polygon_option
 from .modeling_common import NURBS_OPTIONS, nurbs_option
-from . import mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
+from . import file_workflows, mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
 from .modeling_mesh import NORMAL_OPTIONS, normal_option
 from .modeling_registry import SPECS
 from .modeling_shapes import CURVE_OPTIONS, curve_option
 from .tool_hotbox import OPTION_REASON, TRANSFORM_OPTIONS, transform_option
 
 
+_EDIT_BOXES = {
+    'edit.group': ('maya.common.edit.group', 'Group'),
+    'edit.ungroup': ('maya.common.edit.ungroup', 'Ungroup'),
+    'edit.parent': ('maya.common.edit.parent', 'Parent'),
+    'edit.unparent': ('maya.common.edit.unparent', 'Unparent'),
+    'object.transfer_scalar_properties': ('maya.common.edit.transfer_attribute_values', 'TransferAttributeValues'),
+}
+
+
 def _edit_option(reference, command):
+    if command in _EDIT_BOXES and _fixed_pair(reference, *_EDIT_BOXES[command]):
+        return command + '.options'
     if command == 'object.group_lods' and _fixed_pair(
             reference, 'maya.common.edit.lod_level_of_detail.create_lod_group', 'LevelOfDetailGroup'):
         return command + '.options'
@@ -26,13 +37,57 @@ def _edit_option(reference, command):
     return None
 
 
-def _fixed_pair(reference, row, rtc):
+def _fixed_pair(reference, row, rtc, option_rtc=None):
     option = reference.get('options') or {}
+    if option_rtc is None:
+        option_rtc = rtc + 'Options'
     return (reference.get('id') == row and reference.get('maya_command') == rtc and
-            option.get('id') == row + '.options' and option.get('maya_command') == rtc + 'Options')
+            option.get('id') == row + '.options' and option.get('maya_command') == option_rtc)
+
+
+_MATCH_BOXES = {
+    'transform.match_all': ('match_all_transforms', 'MatchTransform'),
+    'transform.match_location': ('match_translation', 'MatchTranslation'),
+    'transform.match_rotation': ('match_rotation', 'MatchRotation'),
+    'transform.match_scale': ('match_scaling', 'MatchScaling'),
+}
+
+
+_MODIFY_BOXES = {
+    'snap.together': ('snap_together_tool', 'SetSnapTogetherTool'),
+    'snap.point_to_point': ('snap_align_objects.point_to_point', 'SnapPointToPoint'),
+    'snap.two_points': ('snap_align_objects.2_points_to_2_points', 'Snap2PointsTo2Points'),
+    'snap.three_points': ('snap_align_objects.3_points_to_3_points', 'Snap3PointsTo3Points'),
+    'transform.universal_tool': ('transformation_tools.universal_manipulator', 'UniversalManip'),
+    'transform.shrink_fatten': ('transformation_tools.move_normal_tool', 'MoveNormalTool'),
+    'object.replace_data': ('replace_objects', 'ReplaceObjects'),
+    'transform.match_pivots': ('match_transformations.match_pivots', 'MatchPivots'),
+    'transform.bake_pivot': ('bake_pivot', 'BakeCustomPivot'),
+    'object.geometry_to_bounds': ('convert.geometry_to_bounding_box', 'GeometryToBoundingBox'),
+    'object.convert_curve': ('convert.polygon_edges_to_curve', 'CreateCurveFromPoly'),
+    'object.convert_mesh': ('convert.nurbs_to_polygons', 'NURBSToPolygons'),
+    'object.subdiv_to_polygons': ('convert.subdiv_to_polygons', 'TesselateSubdivSurface'),
+    'mesh.subdivision_modifier': ('convert.polygons_to_subdiv', 'CreateSubdivSurfacePoly'),
+}
 
 
 def _modify_option(reference, command):
+    if command in _MODIFY_BOXES:
+        leaf, rtc = _MODIFY_BOXES[command]
+        if _fixed_pair(reference, 'maya.common.modify.' + leaf, rtc):
+            return command + '.options'
+        return None
+    if command == 'transform.align':
+        # Maya's Align Objects option cell has no named runtime command.
+        row = 'maya.common.modify.snap_align_objects.align_objects'
+        if _fixed_pair(reference, row, 'AlignObjects', ''):
+            return command + '.options'
+        return None
+    if command in _MATCH_BOXES:
+        leaf, rtc = _MATCH_BOXES[command]
+        if _fixed_pair(reference, 'maya.common.modify.match_transformations.' + leaf, rtc):
+            return command + '.options'
+        return None
     if command == 'transform.apply_all' and _fixed_pair(
             reference, 'maya.common.modify.freeze_transformations', 'FreezeTransformations'):
         return command + '.options'
@@ -65,7 +120,24 @@ def _selection_option(reference, command):
     return None
 
 
+_MESH_BOXES = {
+    'mesh.boolean_union': ('booleans.union', 'PolygonBooleanUnion'),
+    'mesh.boolean_difference': ('booleans.difference_a_b', 'PolygonBooleanDifference'),
+    'mesh.boolean_difference_reverse': ('booleans.difference_b_a', 'PolygonBooleanDifferenceBA'),
+    'mesh.boolean_intersection': ('booleans.intersection', 'PolygonBooleanIntersection'),
+    'mesh.subdivision_modifier': ('smooth', 'SmoothPolygon'),
+    'mesh.reduce_modifier': ('reduce', 'ReducePolygon'),
+    'mesh.mirror_geometry': ('mirror_29515ee364_1', 'MirrorPolygonGeometry'),
+    'mesh.smooth_proxy': ('smooth_proxy.subdiv_proxy', 'SmoothProxy'),
+}
+
+
 def _mesh_option(reference, command):
+    if command in _MESH_BOXES:
+        leaf, rtc = _MESH_BOXES[command]
+        if _fixed_pair(reference, 'maya.modeling.mesh.' + leaf, rtc):
+            return command + '.options'
+        return None
     if command == 'mesh.conform' and _fixed_pair(
             reference, 'maya.modeling.mesh.conform', 'ConformPolygon'):
         return command + '.options'
@@ -87,7 +159,19 @@ def _mesh_option(reference, command):
     return None
 
 
+_COMPONENT_BOXES = {
+    'mesh.duplicate_faces': ('duplicate', 'DuplicateFace'),
+    'mesh.extract_faces': ('extract', 'ExtractFace'),
+    'mesh.connect_path': ('connect', 'ConnectComponents'),
+}
+
+
 def _edit_mesh_option(reference, command):
+    if command in _COMPONENT_BOXES:
+        leaf, rtc = _COMPONENT_BOXES[command]
+        if _fixed_pair(reference, 'maya.modeling.edit_mesh.' + leaf, rtc):
+            return command + '.options'
+        return None
     if command == 'mesh.split_projected_copy' and _fixed_pair(
             reference, 'maya.modeling.edit_mesh.split_mesh_with_projected_curve', 'SplitMeshWithProjectedCurve'):
         return command + '.options'
@@ -104,6 +188,14 @@ def _edit_mesh_option(reference, command):
 
 
 def _mesh_tools_option(reference, command):
+    if command == 'mesh.paint_transfer_attributes':
+        # Maya binds this cell to a brush-settings script, without a named RTC.
+        target = reference.get('options') or {}
+        row = 'maya.modeling.mesh_tools.paint_transfer_attributes'
+        if (reference.get('id') == row and reference.get('maya_command') == 'PaintTransferAttributes' and
+                target.get('id') == row + '.options' and target.get('maya_command') == ''):
+            return command + '.options'
+        return None
     if command == 'mesh.paint_reduce_weights' and _fixed_pair(
             reference, 'maya.modeling.mesh_tools.paint_reduce_weights', 'PaintReduceWeightsTool'):
         return command + '.options'
@@ -116,6 +208,12 @@ def _mesh_tools_option(reference, command):
 
 
 def _display_option(reference, command):
+    if command == 'display.grid' and _fixed_pair(
+            reference, 'maya.common.display.grid', 'ToggleGrid', 'GridOptions'):
+        return command + '.options'
+    if command == 'display.hud_poly_count' and _fixed_pair(
+            reference, 'maya.common.display.heads_up_display.poly_count', 'TogglePolyCount', ''):
+        return command + '.options'
     if command == 'display.custom_polygon' and _fixed_pair(
             reference, 'maya.common.display.polygons.custom_polygon_display', 'CustomPolygonDisplay'):
         return command + '.options'
@@ -137,7 +235,8 @@ _RESOLVERS = {
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({
-    'mesh.conform.options', 'mesh.paint_reduce_weights.options', *sculpt_brushes.OPTIONS,
+    'mesh.conform.options', 'mesh.paint_reduce_weights.options', 'mesh.paint_transfer_attributes.options',
+    *sculpt_brushes.OPTIONS,
     'transform.apply_all.options', 'transform.reset_all.options',
     'surface.subdiv_copy.options',
     'mesh.create_polygon.options', 'mesh.interactive_crease_edges.options',
@@ -156,9 +255,16 @@ DIALOGS = frozenset({
     'mesh.create_construction_plane.options', 'display.custom_polygon.options', 'selection.surface_border.options',
     *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options',
     'object.generate_lods.options', 'object.group_lods.options', 'deform.soft_mod.options',
+    *(body + '.options' for body in _EDIT_BOXES),
+    *(body + '.options' for body in _MATCH_BOXES),
+    *(body + '.options' for body in _MODIFY_BOXES),
+    *(body + '.options' for body in _MESH_BOXES),
+    *(body + '.options' for body in _COMPONENT_BOXES),
+    'display.grid.options', 'display.hud_poly_count.options',
+    'transform.align.options',
     *(body + '.options' for body in NORMAL_OPTIONS),
 })
-OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS, {window_preview.OPTIONS})
+OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS, {window_preview.OPTIONS}, file_workflows.OPTIONS)
 
 
 def extension_options(used):
@@ -169,8 +275,14 @@ def extension_options(used):
 
 
 def resolve(root, reference, command):
+    if root == 'common.file':
+        return file_workflows.option(reference, command)
     if root == 'common.windows' and window_preview.option(reference, command):
         return window_preview.OPTIONS, window_preview.OPTION_HINT
+    if (root == 'pane.show' and command == 'display.viewport_grid' and
+            _fixed_pair(reference, 'maya.pane.show.viewport.grid', '', 'GridOptions')):
+        key = 'display.grid.options'
+        return key, SPECS[key].difference
     if root == 'pane.view' and command == 'view.camera_pan_zoom':
         identifier = 'maya.pane.view.camera_tools.2d_pan_zoom_tool'
         options = reference.get('options') or {}

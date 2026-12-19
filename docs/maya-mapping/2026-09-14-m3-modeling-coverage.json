@@ -9,16 +9,16 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1006,
+  "command_count": 1053,
   "category_commands": {
-    "Select": 125,
-    "Display": 144,
-    "Modify": 119,
-    "Edit": 32,
+    "Select": 130,
+    "Display": 146,
+    "Modify": 140,
+    "Edit": 37,
     "Create": 81,
-    "Mesh": 78,
-    "Edit Mesh": 91,
-    "Mesh Tools": 72,
+    "Mesh": 86,
+    "Edit Mesh": 95,
+    "Mesh Tools": 74,
     "Mesh Display": 66,
     "Curves": 63,
     "Surfaces": 71,
@@ -493,6 +493,206 @@
       "difference": "Uses Blender native selection, geometry and parameter semantics.",
       "source": "scripts/startup/bl_ui/space_view3d.py; native object.select_camera; Blender extension",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.fluid_domains",
+      "label": "Fluid Domains",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.select_by_type",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "FLUID_DOMAIN"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Select visible, selectable fluid domain objects. Flow and effector objects alone do not qualify.",
+      "source": "scripts/modules/axismeld/selection_by_type_ui.py",
+      "maya": [
+        "SelectAllFluids"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.particle_emitters",
+      "label": "Particle Emitters",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.select_by_type",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "PARTICLE_EMITTER"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Select visible, selectable objects with emitter particle systems, excluding hair-only systems.",
+      "source": "scripts/modules/axismeld/selection_by_type_ui.py",
+      "maya": [
+        "SelectAllParticles"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.rigid_bodies",
+      "label": "Rigid Bodies",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.select_by_type",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "RIGID_BODY"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Select visible, selectable active and passive rigid body objects.",
+      "source": "scripts/modules/axismeld/selection_by_type_ui.py",
+      "maya": [
+        "SelectAllRigidBodies"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.rigid_constraints",
+      "label": "Rigid Body Constraints",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.select_by_type",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "RIGID_CONSTRAINT"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Select visible, selectable rigid body constraint objects, not their connected bodies.",
+      "source": "scripts/modules/axismeld/selection_by_type_ui.py",
+      "maya": [
+        "SelectAllRigidConstraints"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.cloth_objects",
+      "label": "Cloth Objects",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.select_by_type",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CLOTH"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Select visible, selectable objects with a Cloth modifier, excluding collision-only objects.",
+      "source": "scripts/modules/axismeld/selection_by_type_ui.py",
+      "maya": [
+        "SelectAllNCloths"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -7893,6 +8093,46 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "transform.match_all.options",
+      "label": "Match All Transforms Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.match_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "ALL"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Match Transformations"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Match chosen channels or axes to the active mesh. Size uses local box dimensions.",
+      "source": "scripts/modules/axismeld/match_options.py",
+      "maya": [
+        "MatchTransformOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "transform.match_location",
       "label": "Match Translation",
       "category": "Modify",
@@ -7923,6 +8163,46 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_match; Maya MatchTranslation",
       "maya": [
         "MatchTranslation"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.match_location.options",
+      "label": "Match Translation Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.match_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "LOCATION"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Match Transformations"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Match chosen channels or axes to the active mesh. Size uses local box dimensions.",
+      "source": "scripts/modules/axismeld/match_options.py",
+      "maya": [
+        "MatchTranslationOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -7973,6 +8253,46 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "transform.match_rotation.options",
+      "label": "Match Rotation Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.match_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "ROTATION"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Match Transformations"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Match chosen channels or axes to the active mesh. Size uses local box dimensions.",
+      "source": "scripts/modules/axismeld/match_options.py",
+      "maya": [
+        "MatchRotationOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "transform.match_scale",
       "label": "Match Scale",
       "category": "Modify",
@@ -8003,6 +8323,46 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_match; Maya MatchScaling",
       "maya": [
         "MatchScaling"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.match_scale.options",
+      "label": "Match Scale Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.match_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SCALE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Match Transformations"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Match chosen channels or axes to the active mesh. Size uses local box dimensions.",
+      "source": "scripts/modules/axismeld/match_options.py",
+      "maya": [
+        "MatchScalingOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -8472,6 +8832,330 @@
       "source": "scripts/modules/axismeld/point_to_point.py; native axismeld.m3_three_points; Maya Snap3PointsTo3Points",
       "maya": [
         "Snap3PointsTo3Points"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.align_tool",
+      "label": "Align Tool",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.align_tool",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose a world axis and align the minimum, center or maximum bounds to the active mesh.",
+      "source": "scripts/modules/axismeld/align_tool.py",
+      "maya": [
+        "SetAlignTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.align.options",
+      "label": "Align Objects Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.align_objects_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Align independent static meshes to the active mesh or average positions on selected world axes.",
+      "source": "scripts/modules/axismeld/align_objects_options.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "snap.together.options",
+      "label": "Snap Together Tool Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.snap_together_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose translation or normal alignment and optionally snap to polygon face centers.",
+      "source": "scripts/modules/axismeld/snap_together_options.py",
+      "maya": [
+        "SetSnapTogetherToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "snap.point_to_point.options",
+      "label": "Point to Point Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.point_pair_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "count",
+              1
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Snap Align Objects"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose which selected mesh or parent moves. Use ordered vertex picks on both meshes.",
+      "source": "scripts/modules/axismeld/point_to_point.py",
+      "maya": [
+        "SnapPointToPointOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "snap.two_points.options",
+      "label": "2 Points to 2 Points Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.point_pair_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "count",
+              2
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Snap Align Objects"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose which selected mesh or parent moves. Use ordered vertex picks on both meshes.",
+      "source": "scripts/modules/axismeld/point_to_point.py",
+      "maya": [
+        "Snap2PointsTo2PointsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "snap.three_points.options",
+      "label": "3 Points to 3 Points Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.point_pair_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "count",
+              3
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Snap Align Objects"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose which selected mesh or parent moves. Use ordered vertex picks on both meshes.",
+      "source": "scripts/modules/axismeld/point_to_point.py",
+      "maya": [
+        "Snap3PointsTo3PointsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.shrink_fatten.options",
+      "label": "Move Along Normals Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.normal_move_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transform Actions"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set the distance and even thickness for the native Shrink/Fatten operation.",
+      "source": "scripts/modules/axismeld/normal_move_options.py",
+      "maya": [
+        "MoveNormalToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.universal_tool.options",
+      "label": "Universal Manipulator Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.universal_options",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transform Actions"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate Blender Transform and show its settings in this viewport.",
+      "source": "scripts/modules/axismeld/universal_options.py",
+      "maya": [
+        "UniversalManipOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.replace_data.options",
+      "label": "Replace Objects Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.replace_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Keep transforms and hierarchy. Copy or link the active mesh and share source materials.",
+      "source": "scripts/modules/axismeld/replace_options.py",
+      "maya": [
+        "ReplaceObjectsOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -9460,10 +10144,9 @@
       "replayable": true,
       "classification": "adapted",
       "difference": "Converts evaluated Blender data; modifiers and original data may be replaced.",
-      "source": "scripts/startup/bl_ui/space_view3d.py:3546; native object.convert; Maya NURBSToPolygons, CreatePolyFromPreview",
+      "source": "scripts/startup/bl_ui/space_view3d.py:3546; native object.convert; Maya NURBSToPolygons",
       "maya": [
-        "NURBSToPolygons",
-        "CreatePolyFromPreview"
+        "NURBSToPolygons"
       ],
       "key": null,
       "ctrl": false,
@@ -9492,19 +10175,439 @@
           "invoke": false,
           "undo": true,
           "finish_edit": false
+        },
+        {
+          "operator": "axismeld.edges_to_curve",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
         "Convert"
       ],
       "requires": "selection",
-      "replayable": true,
+      "replayable": false,
       "classification": "adapted",
-      "difference": "Converts evaluated Blender data; modifiers and original data may be replaced.",
+      "difference": "Object Mode uses native Convert. In edge mode, copy selected chains into a separate curve.",
       "source": "scripts/startup/bl_ui/space_view3d.py:3546; native object.convert; Maya CreateCurveFromPoly",
       "maya": [
         "CreateCurveFromPoly"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.convert_curve.options",
+      "label": "Polygon Edges to Curve Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.edges_to_curve",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose an exact polyline or a NURBS curve from selected non-branching edge chains.",
+      "source": "scripts/modules/axismeld/edges_to_curve.py",
+      "maya": [
+        "CreateCurveFromPolyOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.convert_mesh.options",
+      "label": "NURBS to Polygons Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.convert_preview",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SURFACE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a non-rendering mesh copy from one static NURBS patch.",
+      "source": "scripts/modules/axismeld/convert_preview.py",
+      "maya": [
+        "NURBSToPolygonsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.smooth_preview_mesh",
+      "label": "Smooth Mesh Preview to Polygons",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.convert_preview",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "PREVIEW"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a non-rendering mesh copy from one visible Subdivision Surface modifier.",
+      "source": "scripts/modules/axismeld/convert_preview.py",
+      "maya": [
+        "CreatePolyFromPreview"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.subdiv_to_polygons",
+      "label": "Subdiv to Polygons",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.convert_preview",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SUBDIV"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a non-rendering mesh copy from one visible Subdivision Surface modifier.",
+      "source": "scripts/modules/axismeld/convert_preview.py",
+      "maya": [
+        "TesselateSubdivSurface"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.subdiv_to_polygons.options",
+      "label": "Subdiv to Polygons Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.convert_preview",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SUBDIV"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a non-rendering mesh copy from one visible Subdivision Surface modifier.",
+      "source": "scripts/modules/axismeld/convert_preview.py",
+      "maya": [
+        "TesselateSubdivSurfaceOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.geometry_to_bounds.options",
+      "label": "Geometry to Bounding Box Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.bounds_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Keep the originals. Make one world box or separate or combined local wire boxes.",
+      "source": "scripts/modules/axismeld/bounds_options.py",
+      "maya": [
+        "GeometryToBoundingBoxOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.match_pivots.options",
+      "label": "Match Pivots Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.match_pivots_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Match Transformations"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose world axes for the single Blender origin shared by rotation and scale.",
+      "source": "scripts/modules/axismeld/pivot_options.py",
+      "maya": [
+        "MatchPivotsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.bake_pivot.options",
+      "label": "Bake Pivot Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.bake_pivot_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Pivot"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Bake the active cursor pivot position or named tool orientation in a separate step.",
+      "source": "scripts/modules/axismeld/pivot_options.py",
+      "maya": [
+        "BakeCustomPivotOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.grid.options",
+      "label": "Grid Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.display_options",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "poly_count",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust grid, axes and spacing in the source viewport.",
+      "source": "scripts/modules/axismeld/display_options.py",
+      "maya": [
+        "GridOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hud_poly_count.options",
+      "label": "Poly Count Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.display_options",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "poly_count",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Heads Up Display"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Compare the active base and evaluated mesh once. HUD statistics still use Blender counts.",
+      "source": "scripts/modules/axismeld/display_options.py",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -10002,6 +11105,201 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "edit.group.options",
+      "label": "Group Options",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.group_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "ungroup",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Hierarchy"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Name a new Empty, choose its parent and pivot, and keep world transforms.",
+      "source": "scripts/modules/axismeld/group_options.py",
+      "maya": [
+        "GroupOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "edit.ungroup.options",
+      "label": "Ungroup Options",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.group_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "ungroup",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Hierarchy"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Move children to the surviving parent or world and preserve their world transforms.",
+      "source": "scripts/modules/axismeld/group_options.py",
+      "maya": [
+        "UngroupOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "edit.parent.options",
+      "label": "Parent Options",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.parent_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "unparent",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Hierarchy"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Parent static leaf objects to the active root. Keep world or effective local transforms.",
+      "source": "scripts/modules/axismeld/parent_options.py",
+      "maya": [
+        "ParentOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "edit.unparent.options",
+      "label": "Unparent Options",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.parent_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "unparent",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Hierarchy"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Detach static leaf objects. Keep world or effective local transforms.",
+      "source": "scripts/modules/axismeld/parent_options.py",
+      "maya": [
+        "UnparentOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.transfer_scalar_properties.options",
+      "label": "Transfer Selected Custom Property Values",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.transfer_attribute_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Attributes"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose compatible scalar properties to copy from the active object to other selected objects.",
+      "source": "scripts/modules/axismeld/transfer_attribute_options.py",
+      "maya": [
+        "TransferAttributeValuesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -20335,6 +21633,46 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.smooth_proxy.options",
+      "label": "Smooth Proxy Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.smooth_proxy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "CREATE_OPTIONS"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Smooth Proxy"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose a subdivision level and optional local mirror for the non-rendering wire preview.",
+      "source": "scripts/modules/axismeld/smooth_proxy.py",
+      "maya": [
+        "SmoothProxyOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.copy_face_material",
       "label": "Copy Face Material",
       "category": "Mesh",
@@ -20935,6 +22273,50 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.boolean_union.options",
+      "label": "Union (Active + Other) Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.boolean_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "UNION"
+            ],
+            [
+              "reverse",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose Exact or Float and solver settings. The operand remains visible.",
+      "source": "scripts/modules/axismeld/boolean_options.py",
+      "maya": [
+        "PolygonBooleanUnionOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.boolean_difference",
       "label": "Difference (Active - Other)",
       "category": "Mesh",
@@ -20969,6 +22351,50 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
       "maya": [
         "PolygonBooleanDifference"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.boolean_difference.options",
+      "label": "Difference (Active - Other) Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.boolean_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "DIFFERENCE"
+            ],
+            [
+              "reverse",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose Exact or Float and solver settings. The operand remains visible.",
+      "source": "scripts/modules/axismeld/boolean_options.py",
+      "maya": [
+        "PolygonBooleanDifferenceOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -21023,6 +22449,50 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.boolean_intersection.options",
+      "label": "Intersection Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.boolean_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "INTERSECT"
+            ],
+            [
+              "reverse",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose Exact or Float and solver settings. The operand remains visible.",
+      "source": "scripts/modules/axismeld/boolean_options.py",
+      "maya": [
+        "PolygonBooleanIntersectionOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.boolean_difference_reverse",
       "label": "Difference (Other - Active)",
       "category": "Mesh",
@@ -21057,6 +22527,183 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
       "maya": [
         "PolygonBooleanDifferenceBA"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.boolean_difference_reverse.options",
+      "label": "Difference (Other - Active) Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.boolean_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "DIFFERENCE"
+            ],
+            [
+              "reverse",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose Exact or Float and solver settings. The operand remains visible.",
+      "source": "scripts/modules/axismeld/boolean_options.py",
+      "maya": [
+        "PolygonBooleanDifferenceBAOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.subdivision_modifier.options",
+      "label": "Subdivision Surface Modifier Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.object_modeling_action",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "object.modeling_smooth_options"
+            ],
+            [
+              "target_uid",
+              ""
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Modifiers"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose the same subdivision level for viewport and render on the active mesh. Adds a modifier without converting the object to a different surface type.",
+      "source": "scripts/modules/axismeld/object_modeling_ops.py",
+      "maya": [
+        "SmoothPolygonOptions",
+        "CreateSubdivSurfacePolyOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.reduce_modifier.options",
+      "label": "Decimate Modifier Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.object_modeling_action",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "object.modeling_reduce_options"
+            ],
+            [
+              "target_uid",
+              ""
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Modifiers"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose the fraction of triangles to keep on the active mesh. Collapse requires more than three input faces.",
+      "source": "scripts/modules/axismeld/object_modeling_ops.py",
+      "maya": [
+        "ReducePolygonOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.mirror_geometry.options",
+      "label": "Mirror Modifier Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.object_modeling_action",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "object.modeling_mirror_options"
+            ],
+            [
+              "target_uid",
+              ""
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Modifiers"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose a local mirror axis, bisect and merge for the active mesh. Merge also enables clipping.",
+      "source": "scripts/modules/axismeld/object_modeling_ops.py",
+      "maya": [
+        "MirrorPolygonGeometryOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -21689,7 +23336,8 @@
       "difference": "Add one configured Blender modifier to the active editable mesh; geometry evaluation and input compatibility are checked. Parameters remain editable in Modifiers.",
       "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
       "maya": [
-        "SmoothPolygon"
+        "SmoothPolygon",
+        "CreateSubdivSurfacePoly"
       ],
       "key": null,
       "ctrl": false,
@@ -25133,6 +26781,121 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.duplicate_faces.options",
+      "label": "Duplicate Face Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.face_output_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "DUPLICATE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Separate into a new object or keep an independent shell in this mesh.",
+      "source": "scripts/modules/axismeld/face_output_options.py",
+      "maya": [
+        "DuplicateFaceOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.extract_faces.options",
+      "label": "Extract Faces Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.face_output_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "EXTRACT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Separate into a new object or keep an independent shell in this mesh.",
+      "source": "scripts/modules/axismeld/face_output_options.py",
+      "maya": [
+        "ExtractFaceOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.connect_path.options",
+      "label": "Connect Components Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.connect_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "two_vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose a vertex path, same-face connections, or equal cuts on a quad strip.",
+      "source": "scripts/modules/axismeld/connect_options.py",
+      "maya": [
+        "ConnectComponentsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.connect_components",
       "label": "Connect Edge or Face Strip",
       "category": "Edit Mesh",
@@ -25142,7 +26905,12 @@
           "modes": [
             "EDIT_MESH"
           ],
-          "kwargs": [],
+          "kwargs": [
+            [
+              "cuts",
+              1
+            ]
+          ],
           "invoke": false,
           "undo": true,
           "finish_edit": false
@@ -27541,6 +29309,44 @@
       "maya": [
         "PolyMergeOptions"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.average_vertices.options",
+      "label": "Average Vertices Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.average_vertices"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -30619,6 +32425,44 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.paint_transfer_attributes",
+      "label": "Paint Data Transfer Weights (Color Attributes)",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.paint_transfer_attributes",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint the existing Data Transfer color mask. Return to Object Mode to view colors.",
+      "source": "scripts/modules/axismeld/transfer_weight_paint.py",
+      "maya": [
+        "PaintTransferAttributes"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.conform.options",
       "label": "Conform to Live Surface Options",
       "category": "Mesh",
@@ -30688,6 +32532,42 @@
       "maya": [
         "PaintReduceWeightsToolOptions"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.paint_transfer_attributes.options",
+      "label": "Paint Data Transfer Weights (Color Attributes) Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.paint_transfer_attributes",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Paint the existing Data Transfer color mask and open Tool Settings.",
+      "source": "scripts/modules/axismeld/transfer_weight_paint.py",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,

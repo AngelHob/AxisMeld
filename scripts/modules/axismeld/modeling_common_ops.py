@@ -16,8 +16,12 @@ from . import cluster_curve, contiguous_options, euler_order, face_corners, simi
 from . import transform_options
 from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotation_order
 from . import custom_axis_ops
-from . import manual_lods, model_lods
-from . import node_evaluation
+from . import group_options, manual_lods, model_lods, parent_options, transfer_attribute_options
+from . import align_objects_options, align_tool, normal_move_options, point_to_point
+from . import bounds_options, convert_preview, display_options, edges_to_curve, pivot_options
+from . import replace_options, snap_together_options, universal_options
+from .translations import iface
+from . import match_options, node_evaluation, selection_by_type_ui
 from . import surface_border, surface_cv_visibility, surface_hull
 from . import object_picking
 from . import default_manipulator
@@ -1212,8 +1216,7 @@ class AXISMELD_OT_m3_custom_property(Operator):
 
 
 def _bounds_poll(context):
-    return _object_selection(context) and all(obj.type == 'MESH' and not obj.modifiers and obj.data.is_editable
-                                               for obj in _selected(context))
+    return bounds_options.direct_allowed(context)
 
 
 class AXISMELD_OT_m3_bounds(Operator):
@@ -1226,6 +1229,9 @@ class AXISMELD_OT_m3_bounds(Operator):
         return _bounds_poll(context)
 
     def execute(self, context):
+        if not bounds_options.direct_ready(context):
+            self.report({'WARNING'}, iface('Cannot replace protected or externally referenced geometry.'))
+            return {'CANCELLED'}
         before = {obj: obj.data for obj in _selected(context)}
         created = []
         try:
@@ -1458,8 +1464,7 @@ def _relationship_poll(context, action):
                     not any(abs(value) > 1e-8 for value in obj.delta_location) and
                     not _has_animation(obj) for obj in targets))
     if action == 'REPLACE':
-        return source.type in {'MESH', 'CURVE', 'SURFACE', 'FONT', 'META', 'LATTICE'} and all(
-            obj.type == source.type and not obj.override_library for obj in targets)
+        return replace_options.allowed(context, direct=True)
     keys = _custom_keys(context)
     return bool(keys) and all(not obj.override_library and all(key not in obj or
         isinstance(obj[key], (str, float, int, bool)) for key in keys) for obj in targets)
@@ -1491,6 +1496,9 @@ class AXISMELD_OT_m3_relationship(Operator):
         source = context.active_object
         targets = tuple(sorted((obj for obj in _selected(context) if obj != source), key=lambda obj: obj.name))
         if self.action == 'REPLACE':
+            if not replace_options.ready(context, direct=True):
+                self.report({'WARNING'}, iface('Cannot replace protected or externally referenced geometry.'))
+                return {'CANCELLED'}
             original = {obj: obj.data for obj in targets}
             try:
                 result = bpy.ops.object.make_links_data('EXEC_DEFAULT', False, type='OBDATA')
@@ -1732,7 +1740,13 @@ def _frame_hierarchy(context):
 COMMAND_POLLS = {
     'modify.pause_modifiers': lambda c: node_evaluation.available(c, False),
     'modify.resume_modifiers': lambda c: node_evaluation.available(c, True),
+    **match_options.COMMAND_POLLS, **selection_by_type_ui.COMMAND_POLLS,
+    **bounds_options.COMMAND_POLLS, **convert_preview.COMMAND_POLLS, **display_options.COMMAND_POLLS,
+    **edges_to_curve.COMMAND_POLLS, **pivot_options.COMMAND_POLLS,
+    **align_objects_options.COMMAND_POLLS, **align_tool.COMMAND_POLLS, **normal_move_options.COMMAND_POLLS,
+    **point_to_point.COMMAND_POLLS, **replace_options.COMMAND_POLLS, **universal_options.COMMAND_POLLS,
     **position_markers.COMMAND_POLLS,
+    **group_options.COMMAND_POLLS, **parent_options.COMMAND_POLLS, **transfer_attribute_options.COMMAND_POLLS,
     **face_corners.COMMAND_POLLS,
     **parameter_pick.COMMAND_POLLS,
     **euler_order.COMMAND_POLLS,
@@ -1800,7 +1814,12 @@ for spec in SPECS:
 
 classes = (*node_evaluation.classes, *cluster_curve.classes, *contiguous_options.classes,
            *face_corners.classes, *similar_options.classes, *transform_options.classes,
-           *parameter_pick.classes,
+           *match_options.classes, *selection_by_type_ui.classes,
+           *bounds_options.classes, *convert_preview.classes, *display_options.classes,
+           *edges_to_curve.classes, *pivot_options.classes,
+           *align_objects_options.classes, *align_tool.classes, *normal_move_options.classes,
+           *point_to_point.classes, *replace_options.classes, *snap_together_options.classes, *universal_options.classes,
+           *parameter_pick.classes, *group_options.classes, *parent_options.classes, *transfer_attribute_options.classes,
            *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
            *surface_cv_visibility.classes,
            position_markers.AXISMELD_OT_position_markers,

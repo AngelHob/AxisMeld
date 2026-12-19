@@ -6,7 +6,7 @@ import bpy
 from .context_hotbox import COMPONENT_HOTBOX, COMPONENT_ROOT
 from .context_conversion_hotbox import CONVERSION_HOTBOX, CONVERSION_ROOT
 from .creation_hotbox import CREATE_HOTBOX, CREATE_OPERATORS, CREATE_ROOT
-from . import primitive_workflow, soft_selection, surface_axis
+from . import interaction_keys, primitive_workflow, soft_selection, surface_axis
 from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import (EDGE_DISPLAY, OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
                                      OBJECT_SURFACE_ACTIONS, snapshot_targets, object_modeling_targets, projection_targets)
@@ -95,6 +95,8 @@ def available(context, command, *, source_id=None, cache=None):
         if context.mode == 'EDIT_MESH' and view.local_view is not None and view.axismeld_isolate_counts():
             return False, 'Leave face isolation before entering Material Preview'
         return True, ''
+    if command in interaction_keys.KEYS and command != interaction_keys.CREATE_CAMERA:
+        return interaction_keys.available(context, command)
     if command in viewport_hud.COMMANDS:
         return viewport_hud.available(context, command)
     if command in viewport_actions.COMMANDS:
@@ -216,7 +218,7 @@ def available(context, command, *, source_id=None, cache=None):
 
 def is_tool_target(context, command, *, menu=False):
     """Preflight the same mode-specific destinations used by run(), without activating them."""
-    if command in TRANSFORM_OPTIONS:
+    if command in TRANSFORM_OPTIONS or command == 'transform.universal_tool.options':
         return menu and available(context, command)[0]
     from bl_ui.space_toolsystem_common import item_from_id
     if command in OBJECT_TOOLS:
@@ -284,6 +286,8 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         return soft_selection.run(context, command)
     if command in TRANSFORM_OPTIONS:
         return _activate_with_settings(context, TRANSFORM_OPTIONS[command][0])
+    if command in interaction_keys.KEYS and command != interaction_keys.CREATE_CAMERA:
+        return interaction_keys.run(context, command) if invoke else {'CANCELLED'}
     if command in viewport_hud.COMMANDS:
         return viewport_hud.run(context, command)
     if command in viewport_actions.COMMANDS:

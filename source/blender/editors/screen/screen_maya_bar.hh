@@ -26,6 +26,8 @@ constexpr int maya_bar_help = 16;
 constexpr int maya_bar_range = 32;
 /* Hide only the Maya titles. The native menu and workspace keep this header alive. */
 constexpr int maya_bar_main_menu = 64;
+/* Mask the viewport button row without changing either native header flag. */
+constexpr int maya_bar_model_buttons = 128;
 constexpr int maya_tab_height = 21;
 constexpr int maya_shelf_height = 45;
 constexpr int maya_rail_width = 35;

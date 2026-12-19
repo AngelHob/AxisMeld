@@ -11,7 +11,7 @@ class Parameters(NamedTuple):
     fields: tuple
     row: str = ''
     maya: str = ''
-    option_maya: str = ''
+    option_maya: str | None = None
 
 
 # Only the listed properties can be submitted. No saved profile supplies an executable path.
@@ -22,6 +22,9 @@ ENTRIES = {
                                       _BEVEL, 'chamfer_vertices', 'ChamferVertex'),
     'mesh.merge_distance': Parameters('Merge by Distance Options', 'remove_doubles', 'two_vertices',
                                       ('threshold', 'use_centroid'), 'merge', 'PolyMerge'),
+    'mesh.average_vertices': Parameters('Average Vertices Options', 'vertices_smooth', 'vertices',
+                                        ('average_factor', 'repeat', 'xaxis', 'yaxis', 'zaxis'),
+                                        'average_vertices', 'AverageVertex', ''),
     'mesh.poke_faces': Parameters('Poke Face Options', 'poke', 'faces',
                                   ('center_mode', 'offset', 'use_relative_offset'), 'poke', 'PokePolygon'),
     'mesh.edge_flow': Parameters('Relax Edge Loop Options', 'relax_edge_loops', 'two_edges',
@@ -44,11 +47,13 @@ ENTRIES = {
     'mesh.unsubdivide': Parameters('Un-Subdivide Options', 'unsubdivide', 'edges', ('iterations',)),
     'mesh.reduce': Parameters('Reduce Selected Faces Options', 'decimate', 'faces', ('ratio',)),
 }
-ALIASES = {'width': 'offset', 'bridge_cuts': 'number_cuts', 'bridge_smoothness': 'smoothness'}
+ALIASES = {'average_factor': 'factor', 'width': 'offset', 'bridge_cuts': 'number_cuts', 'bridge_smoothness': 'smoothness'}
 
 
 def option_identity(entry):
-    return entry.option_maya or (entry.maya + 'Options' if entry.maya else '')
+    if entry.option_maya is not None:
+        return entry.option_maya
+    return entry.maya + 'Options' if entry.maya else ''
 
 
 def resolve(root, reference, command):

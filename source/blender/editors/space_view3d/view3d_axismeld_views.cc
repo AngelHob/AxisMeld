@@ -19,6 +19,7 @@
 #include "BKE_lib_id.hh"
 #include "BKE_library.hh"
 #include "BKE_main.hh"
+#include "BKE_mesh.hh"
 #include "BKE_material.hh"
 #include "DNA_space_types.h"
 #include "RNA_enum_types.hh"
@@ -836,6 +837,7 @@ struct TogetherHit {
   unsigned int object = 0, mesh = 0;
   int face = -1;
   float mouse[2], point[3], normal[3], matrix[4][4];
+  float surface_point[3];
   char name[MAX_ID_NAME];
 };
 
@@ -843,6 +845,12 @@ struct TogetherState {
   TogetherHit hits[2];
   int count = 0;
   bool move_only = false;
+  bool prefer_move_only = false;
+  bool face_center = false;
+  int drag_index = -1;
+  int drag_start[2] = {};
+  bool drag_started = false;
+  bool drag_valid = true;
   unsigned int scene;
   ARegion *region;
   ARegionType *type;
@@ -905,7 +913,11 @@ static bool together_static(bContext *C, Object *ob)
   return true;
 }
 
-static Object *together_pick(bContext *C, const float mouse[2], TogetherHit &hit)
+static Object *together_pick(bContext *C,
+                             const float mouse[2],
+                             TogetherHit &hit,
+                             const bool face_center,
+                             const bool preview = false)
 {
   using namespace ed::transform;
   Depsgraph *graph = CTX_data_ensure_evaluated_depsgraph(C);
@@ -931,10 +943,30 @@ static Object *together_pick(bContext *C, const float mouse[2], TogetherHit &hit
     return nullptr;
   }
   Object *ob = const_cast<Object *>(DEG_get_original(eval));
-  if (!ob || !together_static(C, ob) || hit.face >= id_cast<Mesh *>(ob->data)->faces_num ||
+  /* A drag can only refine a previously accepted object. Avoid a scan of every other
+   * object and scene for each mouse move. Acceptance still recasts both original rays. */
+  if (!ob || !ob->data || ob->type != OB_MESH || (!preview && !together_static(C, ob)) ||
+      hit.face >= id_cast<Mesh *>(ob->data)->faces_num ||
       memcmp(hit.matrix, ob->object_to_world().ptr(), sizeof(hit.matrix)) != 0)
   {
     return nullptr;
+  }
+  copy_v3_v3(hit.surface_point, hit.point);
+  if (face_center) {
+    const Mesh &mesh = *id_cast<Mesh *>(ob->data);
+    const auto verts = mesh.corner_verts().slice(mesh.faces()[hit.face]);
+    const auto positions = mesh.vert_positions();
+    if (verts.size() < 3 || !(bke::mesh::face_area_calc(positions, verts) > 0.0f)) {
+      return nullptr;
+    }
+    const float3 center = bke::mesh::face_center_calc(positions, verts);
+    const float3 normal = bke::mesh::face_normal_calc(positions, verts);
+    mul_v3_m4v3(hit.point, hit.matrix, center);
+    copy_v3_v3(hit.normal, normal);
+    mul_transposed_mat3_m4_v3(ob->world_to_object().ptr(), hit.normal);
+    if (!is_finite_v3(hit.point) || !is_finite_v3(hit.normal) || !normalize_v3(hit.normal)) {
+      return nullptr;
+    }
   }
   hit.object = ob->id.session_uid;
   hit.mesh = ob->data->session_uid;
@@ -949,8 +981,9 @@ static bool together_apply(bContext *C, const TogetherState &data)
   for (int i = 0; i < 2; i++) {
     const TogetherHit &prev = data.hits[i];
     TogetherHit hit;
-    Object *ob = together_pick(C, prev.mouse, hit);
+    Object *ob = together_pick(C, prev.mouse, hit, data.face_center);
     if (!ob || hit.object != prev.object || hit.mesh != prev.mesh || hit.face != prev.face ||
+        !equals_v3v3(hit.surface_point, prev.surface_point) ||
         !equals_v3v3(hit.point, prev.point) || !equals_v3v3(hit.normal, prev.normal) ||
         memcmp(hit.matrix, prev.matrix, sizeof(hit.matrix)) != 0)
     {
@@ -1006,6 +1039,57 @@ static bool together_chinese()
   return BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
 }
 
+static bool together_project(const ARegion *region, const TogetherHit &hit, float xy[2])
+{
+  return ED_view3d_project_float_global(
+             region, hit.point, xy, V3D_PROJ_TEST_CLIP_NEAR) == V3D_PROJ_RET_OK;
+}
+
+static int together_marker(const TogetherState &data, const float mouse[2])
+{
+  int best = -1;
+  float distance = 10.0f * UI_SCALE_FAC;
+  for (int i = 0; i < data.count; i++) {
+    float xy[2];
+    if (!together_project(data.region, data.hits[i], xy)) {
+      continue;
+    }
+    const float current = len_v2v2(mouse, xy);
+    if (current <= distance) {
+      best = i;
+      distance = current;
+    }
+  }
+  return best;
+}
+
+static void together_start_drag(TogetherState &data, const wmEvent &event, const int index)
+{
+  data.drag_index = index;
+  copy_v2_v2_int(data.drag_start, event.xy);
+  data.drag_started = false;
+  data.drag_valid = true;
+}
+
+static void together_drag(bContext *C, TogetherState &data, const wmEvent &event)
+{
+  data.drag_started |= WM_event_drag_test(&event, data.drag_start);
+  if (!data.drag_started) {
+    return;
+  }
+  TogetherHit &original = data.hits[data.drag_index];
+  TogetherHit candidate{};
+  const float mouse[2] = {float(event.mval[0]), float(event.mval[1])};
+  data.drag_valid = BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event.xy) == data.region &&
+                    together_pick(C, mouse, candidate, data.face_center, true) &&
+                    candidate.object == original.object && candidate.mesh == original.mesh &&
+                    memcmp(candidate.matrix, original.matrix, sizeof(candidate.matrix)) == 0;
+  if (data.drag_valid) {
+    original = candidate;
+  }
+  ED_region_tag_redraw(data.region);
+}
+
 static void together_draw(const bContext *C, ARegion *region, void *arg)
 {
   const auto &data = *static_cast<TogetherState *>(arg);
@@ -1017,8 +1101,12 @@ static void together_draw(const bContext *C, ARegion *region, void *arg)
   const int font = BLF_default();
   for (int i = 0; i < data.count; i++) {
     const char *label = i ? "+ 2" : "+ 1";
-    const float x = data.hits[i].mouse[0] - 4 * UI_SCALE_FAC;
-    const float y = data.hits[i].mouse[1] - 4 * UI_SCALE_FAC;
+    float xy[2];
+    if ((data.drag_index == i && !data.drag_valid) || !together_project(region, data.hits[i], xy)) {
+      continue;
+    }
+    const float x = xy[0] - 4 * UI_SCALE_FAC;
+    const float y = xy[1] - 4 * UI_SCALE_FAC;
     BLF_color4f(font, 0, 0, 0, 1);
     BLF_draw_default(x + UI_SCALE_FAC, y - UI_SCALE_FAC, 0, label, 3);
     BLF_color4f(font, 1, 1, 1, 1);
@@ -1031,20 +1119,28 @@ static void together_status(bContext *C, TogetherState &data)
   const bool zh = together_chinese();
   char text[512];
   if (!data.count) {
-    STRNCPY(text, zh ? "单击要移动的源面    Esc 取消" : "Click source face to move    Esc Cancel");
+    if (data.face_center) {
+      STRNCPY(text, zh ? "单击源面，捕捉到面中心    Esc 取消" :
+                          "Click source face to snap its center    Esc Cancel");
+    }
+    else {
+      STRNCPY(text, zh ? "单击要移动的源面    Esc 取消" : "Click source face to move    Esc Cancel");
+    }
   }
   else if (data.count == 1) {
     BLI_snprintf_utf8(text, sizeof(text),
-                      zh ? "%s    单击目标面    Shift 单击仅移动    Esc 取消" :
-                           "%s    Click target face    Shift-click to move only    Esc Cancel",
-                      data.hits[0].name);
+                      zh ? "%s    单击目标面    %s    Esc 取消" :
+                           "%s    Click target face    %s    Esc Cancel",
+                      data.hits[0].name,
+                      data.prefer_move_only ? (zh ? "仅移动" : "Move only") :
+                                              (zh ? "Shift 单击仅移动" : "Shift-click to move only"));
   }
   else {
     const char *mode = data.move_only ? (zh ? "仅移动" : "Move only") :
                                        (zh ? "移动并旋转" : "Move and rotate");
     BLI_snprintf_utf8(text, sizeof(text),
-                      zh ? "%s    回车确认    Esc 取消    %s → %s" :
-                           "%s    Enter Confirm    Esc Cancel    %s → %s",
+                      zh ? "%s    拖动标记微调    回车确认    Esc 取消    %s → %s" :
+                           "%s    Drag markers    Enter Confirm    Esc Cancel    %s → %s",
                       mode, data.hits[0].name, data.hits[1].name);
   }
   ED_workspace_status_text(C, text);
@@ -1070,12 +1166,15 @@ static void together_cancel(bContext *C, wmOperator *op)
 static wmToolHandoff together_handoff(wmOperator *op, const int /*action*/)
 {
   const auto *data = static_cast<const TogetherState *>(op->customdata);
-  return data && data->count == 2 ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
+  return data && data->count == 2 && data->drag_valid ? wmToolHandoff::Confirm :
+                                                        wmToolHandoff::Discard;
 }
 
 static wmOperatorStatus together_invoke(bContext *C, wmOperator *op, const wmEvent * /*event*/)
 {
   auto *data = MEM_new<TogetherState>(__func__);
+  data->face_center = RNA_boolean_get(op->ptr, "face_center");
+  data->prefer_move_only = RNA_boolean_get(op->ptr, "move_only");
   data->region = CTX_wm_region(C);
   data->type = data->region->runtime->type;
   data->layer = CTX_data_view_layer(C);
@@ -1099,11 +1198,26 @@ static wmOperatorStatus together_modal(bContext *C, wmOperator *op, const wmEven
     together_cancel(C, op);
     return OPERATOR_CANCELLED;
   }
+  if (data.drag_index != -1 &&
+      (event->type == MOUSEMOVE || (event->type == LEFTMOUSE && event->val == KM_RELEASE)))
+  {
+    together_drag(C, data, *event);
+    if (event->type == LEFTMOUSE) {
+      if (!data.drag_valid) {
+        /* Invalidating the source also invalidates its target. Never apply an old drop. */
+        data.count = data.drag_index;
+      }
+      data.drag_index = -1;
+      data.drag_valid = true;
+      together_status(C, data);
+    }
+    return OPERATOR_RUNNING_MODAL;
+  }
   if (event->val != KM_PRESS || (event->flag & WM_EVENT_IS_REPEAT)) {
     return OPERATOR_RUNNING_MODAL;
   }
   if (ELEM(event->type, EVT_RETKEY, EVT_PADENTER)) {
-    const bool success = data.count == 2 && together_apply(C, data);
+    const bool success = data.count == 2 && data.drag_valid && together_apply(C, data);
     together_cancel(C, op);
     if (!success) {
       BKE_report(op->reports, RPT_WARNING, together_chinese() ?
@@ -1114,19 +1228,35 @@ static wmOperatorStatus together_modal(bContext *C, wmOperator *op, const wmEven
   if (event->type == LEFTMOUSE && !(event->modifier & ~KM_SHIFT) &&
       BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) == data.region)
   {
+    const float mouse[2] = {float(event->mval[0]), float(event->mval[1])};
+    /* A second press can arrive after Blender consumes the preceding release. */
+    if (data.drag_index != -1) {
+      if (!data.drag_valid) {
+        data.count = data.drag_index;
+      }
+      data.drag_index = -1;
+      data.drag_valid = true;
+    }
+    const int marker = together_marker(data, mouse);
+    if (marker != -1) {
+      together_start_drag(data, *event, marker);
+      return OPERATOR_RUNNING_MODAL;
+    }
     /* A missed replacement must never leave the previous target armed for Q. */
     if (data.count == 2) {
       data.count = 1;
     }
-    const float mouse[2] = {float(event->mval[0]), float(event->mval[1])};
     TogetherHit hit{};
-    if (!together_pick(C, mouse, hit) || (data.count && hit.object == data.hits[0].object)) {
+    if (!together_pick(C, mouse, hit, data.face_center) ||
+        (data.count && hit.object == data.hits[0].object))
+    {
       BKE_report(op->reports, RPT_WARNING, together_chinese() ?
                      "请单击另一个可见、独立、未锁定的静态网格面" :
                      "Click a different visible, independent, unlocked static mesh face");
     }
     else {
-      data.move_only = (event->modifier & KM_SHIFT) != 0;
+      data.move_only = data.prefer_move_only || (event->modifier & KM_SHIFT) != 0;
+      together_start_drag(data, *event, data.count);
       data.hits[data.count++] = hit;
     }
     together_status(C, data);
@@ -1146,6 +1276,10 @@ void VIEW3D_OT_axismeld_snap_together(wmOperatorType *ot)
   ot->modal = together_modal;
   ot->cancel = together_cancel;
   ot->flag = OPTYPE_UNDO;
+  PropertyRNA *prop = RNA_def_boolean(ot->srna, "move_only", false, "Move Only", "");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE | PROP_HIDDEN);
+  prop = RNA_def_boolean(ot->srna, "face_center", false, "Snap to Polygon Face Center", "");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE | PROP_HIDDEN);
 }
 
 static ViewCache *live_cache(bContext *C)

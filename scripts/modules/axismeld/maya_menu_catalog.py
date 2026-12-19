@@ -12,7 +12,7 @@ from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS
-from . import hotbox_files, hotbox_sets, maya_options
+from . import edit_by_type, file_workflows, hotbox_files, hotbox_sets, maya_options
 from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY
 from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
@@ -179,6 +179,14 @@ def _binding(reference, root_id, candidates):
     selection_set = hotbox_sets.BINDINGS.get((root_id, reference.get('id'), identity))
     if selection_set:
         return selection_set
+    if root_id == 'common.edit':
+        delete_entry = edit_by_type.BINDINGS.get((reference.get('id'), identity))
+        if delete_entry:
+            return delete_entry
+    if root_id == 'common.file':
+        file_entry = file_workflows.BINDINGS.get((reference.get('id'), identity))
+        if file_entry is not None:
+            return file_entry
     if root_id == 'common.windows':
         pair = reference.get('id'), identity
         if pair == (window_preview.ROW, 'PlayblastWindow'):
@@ -254,7 +262,9 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
-    *BRUSH_LABELS, 'mesh.conform', 'mesh.flip',
+    'selection.fluid_domains', 'selection.particle_emitters', 'selection.rigid_bodies',
+    'selection.rigid_constraints', 'selection.cloth_objects',
+    *BRUSH_LABELS, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
     *FACE_MATERIAL_COMMANDS,
     'snap.live_target', 'display.surface_hulls', 'display.surface_cvs', 'display.lattice_points',
     'display.transform_center', 'selection.hook_targets', 'mesh.crease_set_weight',
@@ -338,8 +348,7 @@ def rebuild_maya_menus(roots, node):
         identifier = reference['id']
         label = reference['label']
         reason = reference.get('dynamic', '')
-        if (root_id == 'common.file' and identifier == hotbox_files.ROWS['file.recent'] and
-                kind == 'menu' and not reference.get('children') and reference.get('maya_command') == ''):
+        if root_id == 'common.file' and file_workflows.recent(reference):
             kind = 'item'
         if (identifier == IMAGE_ROWS[IMAGE_ATTRIBUTES][0] and kind == 'menu' and
                 not reference.get('children')):
@@ -434,6 +443,10 @@ def rebuild_maya_menus(roots, node):
                 unavailable = SPECS[command].difference
             else:
                 command, unavailable = _binding(reference, root_id, candidates)
+            if root_id == 'common.file':
+                label = file_workflows.LABELS.get(command, label)
+            if command in edit_by_type.COMMANDS:
+                label = edit_by_type.LABELS[command]
             if command in SPECS:
                 if command in ADAPTED_LABELS:
                     label = SPECS[command].label

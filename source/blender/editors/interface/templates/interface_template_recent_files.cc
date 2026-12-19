@@ -6,6 +6,7 @@
  * \ingroup edinterface
  */
 
+#include <cstring>
 #include <fmt/format.h>
 
 #include "BLI_fileops.hh"
@@ -138,12 +139,51 @@ static void template_recent_files_tooltip_func(bContext & /*C*/,
   }
 }
 
-int template_recent_files(Layout *layout, int rows)
+struct RecentIncrementPattern {
+  const char *path;
+  char head[FILE_MAX], tail[FILE_MAX];
+  ushort digits;
+  int number;
+
+  bool read(const char *filepath)
+  {
+    if (!filepath || !*filepath || std::strlen(filepath) >= FILE_MAX ||
+        !BLI_path_is_abs_from_cwd(filepath) || !BKE_blendfile_extension_check(filepath))
+    {
+      return false;
+    }
+    path = filepath;
+    number = BLI_path_sequence_decode(path, head, sizeof(head), tail, sizeof(tail), &digits);
+    /* The decoder also returns zero digits on numeric overflow. */
+    return digits || !std::strpbrk(BLI_path_basename(head), "0123456789");
+  }
+
+  bool matches(const char *filepath) const
+  {
+    RecentIncrementPattern other;
+    if (!other.read(filepath) || !other.digits || number == other.number) {
+      return false;
+    }
+
+    /* Increment and Save uses the earlier number's width as a minimum, allowing 99 -> 100. */
+    const RecentIncrementPattern &earlier = number < other.number ? *this : other;
+    const RecentIncrementPattern &later = number < other.number ? other : *this;
+    char expected[FILE_MAX + 16];
+    BLI_path_sequence_encode(
+        expected, sizeof(expected), earlier.head, earlier.tail, earlier.digits, later.number);
+    return std::strlen(expected) < FILE_MAX && BLI_path_cmp_normalized(expected, later.path) == 0;
+  }
+};
+
+static int template_recent_files_impl(Layout *layout, int rows, const RecentIncrementPattern *series)
 {
   int i = 0;
   for (RecentFile &recent : G.recent_files) {
+    if (series && !series->matches(recent.filepath)) {
+      continue;
+    }
     if (i >= rows) {
-      break;
+      return series ? i + 1 : i;
     }
 
     const char *filename = BLI_path_basename(recent.filepath);
@@ -172,6 +212,17 @@ int template_recent_files(Layout *layout, int rows)
   }
 
   return i;
+}
+
+int template_recent_files(Layout *layout, int rows)
+{
+  return template_recent_files_impl(layout, rows, nullptr);
+}
+
+int template_recent_increments(Layout *layout, const char *filepath, int rows)
+{
+  RecentIncrementPattern series;
+  return rows > 0 && series.read(filepath) ? template_recent_files_impl(layout, rows, &series) : 0;
 }
 
 }  // namespace blender::ui

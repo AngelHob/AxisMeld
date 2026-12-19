@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Maya file and display shortcuts. Only the registered viewport commands are callable."""
+
+from . import file_references, hotbox_rows_key, menubar_visibility
+
+CREATE_CAMERA = 'view.create_camera_from_view'
+OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA})
+VIEW = menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS
+KEYS = OBJECT | VIEW
+ALIASES = {
+    'CreateReference': file_references.CREATE,
+    'CreateCameraFromView': CREATE_CAMERA,
+    'ToggleMainMenubar': menubar_visibility.MAIN,
+    'TogglePanelMenubar': menubar_visibility.PANES,
+    'ToggleModelEditorBars': menubar_visibility.MODEL,
+    'FullHotboxDisplay': hotbox_rows_key.COMMAND,
+}
+
+
+def backend(key):
+    if key == file_references.CREATE:
+        return file_references
+    if key in menubar_visibility.COMMANDS:
+        return menubar_visibility
+    if key in hotbox_rows_key.COMMANDS:
+        return hotbox_rows_key
+    # The camera action already goes through viewport_actions.
+    return None
+
+
+def available(context, key):
+    from bl_ui.space_axismeld_layout import is_maya_panel
+    from . import modeling_adapter
+    module = backend(key)
+    if (not module or not is_maya_panel(context) or not modeling_adapter.menu_context(context) or
+            (key in OBJECT and context.mode != 'OBJECT')):
+        return False, 'Requires a supported Maya viewport'
+    return module.available(context, key)
+
+
+def run(context, key):
+    if not available(context, key)[0]:
+        return {'CANCELLED'}
+    return backend(key).run(context, key)

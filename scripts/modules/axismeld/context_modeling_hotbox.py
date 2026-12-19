@@ -9,6 +9,7 @@ _OPTION_BODIES = frozenset({
     'normals.average_custom', 'normals.set_from_faces', 'normals.harden_by_angle', 'normals.reverse',
     'mesh.wedge_face', 'mesh.bevel_region_boundary', 'mesh.bridge_faces',
     'mesh.interactive_crease_vertices', 'mesh.interactive_crease_edges',
+    'mesh.connect_path', 'mesh.duplicate_faces', 'mesh.extract_faces',
 })
 
 
@@ -19,6 +20,8 @@ def requires_explicit_selection(command):
 
 
 def _option_cell(node, identifier, body):
+    if body == 'mesh.connect_components':
+        body = 'mesh.connect_path'
     if body in _OPTION_BODIES:
         return (node(identifier + '.options', 'command', 'Options', command=body + '.options'),)
     return (node(identifier + '.options', 'disabled', 'Options', enabled=False,
@@ -60,7 +63,7 @@ def modeling_menus(node):
         root = next(root for root in MODEL_ROOTS if parent.startswith(root))
         relative = (parent + '.' + suffix)[len(root):]
         common = {'.extrude', '.bevel', '.knife', '.merge.target_weld'}
-        extra = ({'.normals.average', '.normals.from_faces', '.merge.distance'} if root == MODEL_ROOTS[0]
+        extra = ({'.average', '.normals.average', '.normals.from_faces', '.merge.distance'} if root == MODEL_ROOTS[0]
                  else {'.normals.angle', '.merge.border'} if root == MODEL_ROOTS[1]
                  else {'.wedge', '.poke', '.normals.reverse'})
         return relative in common | extra

@@ -25,6 +25,9 @@
 #include "ED_mesh.hh"
 #include "ED_screen.hh"
 
+#include "RNA_access.hh"
+#include "RNA_define.hh"
+
 #include "WM_api.hh"
 #include "WM_types.hh"
 
@@ -170,9 +173,16 @@ static wmOperatorStatus connect_components_exec(bContext *C, wmOperator *op)
     return OPERATOR_CANCELLED;
   }
   const int n = int(strip.size());
-  const int verts = bm->totvert + int(cuts.size());
-  const int edges = bm->totedge + int(cuts.size()) + n;
-  const int faces = bm->totface + n;
+  const int steps = RNA_int_get(op->ptr, "cuts");
+  if (steps > 1 && int64_t(cuts.size()) * steps > 100000) {
+    BKE_report(op->reports, RPT_WARNING, "Reduce the number of cuts or the strip length");
+    return OPERATOR_CANCELLED;
+  }
+  const int added_verts = int(cuts.size()) * steps;
+  const int added_faces = n * steps;
+  const int verts = bm->totvert + added_verts;
+  const int edges = bm->totedge + added_verts + added_faces;
+  const int faces = bm->totface + added_faces;
   BMBackup backup = EDBM_redo_state_store(bm);
   BM_select_history_clear(bm);
   EDBM_flag_disable_all(bm, BM_ELEM_SELECT);
@@ -186,7 +196,7 @@ static wmOperatorStatus connect_components_exec(bContext *C, wmOperator *op)
                      false,
                      0.0f,
                      0.0f,
-                     1,
+                     steps,
                      SUBDIV_SELECT_LOOPCUT,
                      SUBD_CORNER_PATH,
                      false,
@@ -195,6 +205,7 @@ static wmOperatorStatus connect_components_exec(bContext *C, wmOperator *op)
                      0);
 
   bool ok = bm->totvert == verts && bm->totedge == edges && bm->totface == faces;
+  int selected_edges = 0;
   Set<BMFace *> children;
   BMIter iter;
   BMEdge *e;
@@ -204,14 +215,16 @@ static wmOperatorStatus connect_components_exec(bContext *C, wmOperator *op)
         ok = false;
         break;
       }
+      selected_edges++;
       for (BMFace *f : {e->l->f, e->l->radial_next->f}) {
-        if (!children.add(f) || f->len != 4 || !(BM_face_calc_area(f) > 0)) {
+        /* Adjacent cuts have a common child quad. Count it once. */
+        if (children.add(f) && (f->len != 4 || !(BM_face_calc_area(f) > 0))) {
           ok = false;
         }
       }
     }
   }
-  ok = ok && children.size() == 2 * n;
+  ok = ok && selected_edges == added_faces && children.size() == (steps + 1) * n;
   if (ok) {
     if (by_face) {
       EDBM_flag_disable_all(bm, BM_ELEM_SELECT);
@@ -244,6 +257,7 @@ void MESH_OT_axismeld_connect_components(wmOperatorType *ot)
   ot->poll = connect_components_poll;
   ot->exec = connect_components_exec;
   ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
+  RNA_def_int(ot->srna, "cuts", 1, 1, 32, "Equal Cuts", "Number of evenly spaced connections", 1, 8);
 }
 
 }  // namespace blender

@@ -6,7 +6,7 @@ Native File/Window/Render draw entries deliberately do not use this module.
 """
 from dataclasses import dataclass, replace
 import json
-from . import hotbox_sets, viewport_actions, viewport_hud, window_preferences, window_preview
+from . import edit_by_type, file_workflows, hotbox_sets, viewport_actions, viewport_hud, window_preferences, window_preview
 from .modeling_common import WINDOW_UI_COMMANDS
 from .tool_hotbox import TRANSFORM_OPTIONS
 
@@ -139,6 +139,10 @@ def _from_token(context, token, needs_viewport):
 
 def _backend(kind, key):
     if kind == 'command':
+        if key in edit_by_type.COMMANDS:
+            return edit_by_type
+        if key in file_workflows.COMMANDS:
+            return file_workflows
         if key in {hotbox_sets.CREATE, hotbox_sets.EDITOR}:
             return hotbox_sets
         if key in {window_preview.PLAY, window_preview.OPTIONS}:
@@ -166,7 +170,7 @@ def _prepare(context, kind, key, token):
     backend = _backend(kind, key)
     if backend is None:
         return None, None
-    needs_viewport = not (backend is window_preferences or key in WINDOW_UI_COMMANDS or
+    needs_viewport = not (backend in (window_preferences, file_workflows) or key in WINDOW_UI_COMMANDS or
                           (kind == 'action' and (key.startswith('editor.') or key in {
                               'properties.render', 'window.attribute_spreadsheet', 'window.file_paths'})))
     captured = token if token else source_token(context)
@@ -190,7 +194,7 @@ def shortcut_source(context, kind, key, token):
     if kind != 'command' or not token:
         return None
     backend, source = _prepare(context, kind, key, token)
-    return None if backend is window_preferences or key in WINDOW_UI_COMMANDS else source
+    return None if backend in (window_preferences, file_workflows) or key in WINDOW_UI_COMMANDS else source
 
 
 def is_tool_target(context, kind, key, token):
@@ -247,7 +251,7 @@ def state(context, kind, key, token=''):
         return None
     try:
         backend, source = _prepare(context, kind, key, token)
-        if backend is None or backend in (window_preferences, window_preview, hotbox_sets) or source is None:
+        if backend in (None, window_preferences, window_preview, hotbox_sets, file_workflows, edit_by_type) or source is None:
             return None
         with _override(source):
             value = backend.command_state(bpy.context, key)

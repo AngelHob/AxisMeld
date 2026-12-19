@@ -27,6 +27,9 @@ _OBJECT_CONVERSIONS = {
 def _mode_command(context, command):
     if context.mode == 'EDIT_MESH' and command in {'mesh.object_unsmooth', 'mesh.object_unsmooth.options'}:
         return command.replace('object_unsmooth', 'unsubdivide')
+    if context.mode == 'EDIT_MESH' and command == 'mesh.connect_path' and tuple(
+            context.tool_settings.mesh_select_mode) in {(False, True, False), (False, False, True)}:
+        return 'mesh.connect_components'
     if context.mode == 'EDIT_MESH' and command == 'mesh.split_projected_copy':
         return 'mesh.project_cut'
     if context.mode == 'EDIT_MESH' and command in {'mesh.remesh_surface', 'mesh.remesh_surface.options'}:
@@ -147,6 +150,13 @@ _SELECTION_HINTS = {
     'mesh.conform': 'Select a static mesh and set another mesh Live in this view',
     'mesh.conform.options': 'Select a static mesh and set another mesh Live in this view',
     'mesh.flip': 'Select components on a mesh with topology mirror and one local symmetry axis',
+    **{'transform.match_' + kind + '.options': 'Select at least two independent, unlocked static meshes'
+       for kind in ('all', 'location', 'rotation', 'scale')},
+    'edit.group.options': 'Select editable local static objects to group',
+    'edit.ungroup.options': 'Select local plain Empty groups without external users',
+    'edit.parent.options': 'Select unlocked static leaves and an active root parent',
+    'edit.unparent.options': 'Select unlocked static leaves with root parents',
+    'object.transfer_scalar_properties.options': 'Select static local objects with compatible public custom properties',
     'mesh.paint_reduce_weights': 'Select a mesh with one Collapse decimator and an unlocked vertex group',
     'mesh.paint_reduce_weights.options': 'Select a mesh with one Collapse decimator and an unlocked vertex group',
     **{key: 'Select one static local single-user mesh without modifiers, vertex groups or tracked components'
@@ -228,6 +238,12 @@ _SELECTION_HINTS = {
     'normals.store_free': 'Select one static mesh with no existing custom normals in Object Mode.',
     'normals.clear_free': 'Select one static mesh with floating-point corner normals in Object Mode.',
     'mesh.separate_shells': 'Select a complete editable mesh in Object Mode',
+    'transform.align_tool': 'Select independent static meshes in one scene',
+    'transform.align.options': 'Select independent static meshes in one scene',
+    'object.replace_data': 'Select independent editable objects of the same type without protected geometry.',
+    'object.replace_data.options': 'Select independent static meshes in one scene',
+    'transform.shrink_fatten.options': 'Select vertices on a local editable mesh.',
+    'snap.together.options': 'Use Object Mode and a Solid view to start picking faces.',
     'snap.together': 'Click two independent static meshes in Solid view. Shift-click target to move only. Enter confirms.',
     'snap.two_points': 'Pick two vertices in order on each independent static mesh. Align anchor and direction without scaling.',
     'snap.three_points': 'Pick three vertices in order on each independent static mesh. Align the first point, axis and plane without scaling.',
@@ -311,6 +327,9 @@ def available(context, command, *, cache=None, panel_preview=False):
         from .object_modeling_hotbox import snapshot_targets
         from .object_modeling_ops import surface_available
         return surface_available(context, _OBJECT_CONVERSIONS[command], snapshot_targets(context, cache))
+    if call.operator == 'axismeld.paint_transfer_attributes':
+        from . import transfer_weight_paint
+        return transfer_weight_paint.available(context, options=command.endswith('.options'))
     if call.operator == 'axismeld.mesh_tool_settings':
         from . import modeling_tool_settings
         return modeling_tool_settings.available(context, command, cache=cache)
@@ -371,6 +390,7 @@ def run(context, command, *, invoke=True):
     if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
         return {'CANCELLED'}
     if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight', 'mesh.paint_reduce_weights',
+                                  'mesh.paint_transfer_attributes',
                                   'mesh.mirror_smooth_proxy', 'mesh.unmirror_smooth_proxy'}:
         return {'CANCELLED'}
     if not invoke and (command in DIALOGS or command in {'display.custom_polygon', 'curve.project_mesh',
@@ -415,7 +435,9 @@ def run(context, command, *, invoke=True):
                                   'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
                                   'mesh.retopologize_copy', 'mesh.reorder_vertices', 'mesh.transfer_vertex_order',
                                   'mesh.remesh_faces',
-                                  'curve.fit_bspline', 'snap.together', 'snap.point_to_point', 'snap.two_points', 'snap.three_points',
+                                  'object.smooth_preview_mesh', 'object.subdiv_to_polygons',
+                                  'curve.fit_bspline', 'transform.align_tool', 'snap.together',
+                                  'snap.point_to_point', 'snap.two_points', 'snap.three_points',
                                   'transform.match_pivots', 'transform.bake_pivot',
                                   'display.show_hook_controls', 'display.show_nonlinear_controls',
                                   'display.show_deformer_controls',

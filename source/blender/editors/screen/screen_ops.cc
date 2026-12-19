@@ -928,7 +928,7 @@ static wmOperatorStatus maya_bar_exec(bContext *C, wmOperator *op)
   IDProperty *group = IDP_EnsureProperties(&ws->id);
   const IDProperty *old = IDP_GetPropertyFromGroup(group, "axismeld_hidden_bars");
   const int mask = old && old->type == IDP_INT ? IDP_int_get(old) : 0;
-  /* Group commands leave the separate Shelf Tabs and Main Menubar options alone. */
+  /* Keep independent Shelf Tabs, Main Menubar and viewport button choices. */
   constexpr int group_bits = maya_bar_status | maya_bar_shelf | maya_bar_command | maya_bar_help |
                              maya_bar_range;
   const int hidden = RNA_int_get(op->ptr, "hidden_bars");
@@ -942,6 +942,27 @@ static wmOperatorStatus maya_bar_exec(bContext *C, wmOperator *op)
     for (ScrArea &area : win->global_areas.areabase) {
       if (area.spacetype == SPACE_TOPBAR) {
         ED_area_tag_redraw(&area);
+      }
+    }
+  }
+  else if (delta == maya_bar_model_buttons) {
+    /* Region poll, rather than a change to the native header flag, decides visibility. */
+    for (wmWindow &other : CTX_wm_manager(C)->windows) {
+      if (WM_window_get_active_workspace(&other) != ws) {
+        continue;
+      }
+      bScreen *screen = WM_window_get_active_screen(&other);
+      if (!screen || screen->temp || screen->state != SCREENNORMAL) {
+        continue;
+      }
+      screen->do_refresh = true;
+      for (ScrArea &area : screen->areabase) {
+        if (area.spacetype == SPACE_VIEW3D) {
+          ED_area_tag_redraw(&area);
+        }
+      }
+      if (&other != win) {
+        WM_event_add_mousemove(&other);
       }
     }
   }
@@ -972,6 +993,7 @@ static void SCREEN_OT_axismeld_bar(wmOperatorType *ot)
       {maya_bar_help, "HELP", 0, "Help Line", ""},
       {maya_bar_range, "RANGE", 0, "Range Slider", ""},
       {maya_bar_main_menu, "MAIN_MENU", 0, "Main Menubar", ""},
+      {maya_bar_model_buttons, "MODEL", 0, "Model Editor Icon Bar", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
   ot->name = "Toggle UI Element";

@@ -5,7 +5,7 @@ from secrets import token_hex
 
 import bpy
 from bpy.app.handlers import persistent
-from bpy.props import EnumProperty
+from bpy.props import BoolProperty, EnumProperty, IntProperty
 
 from . import smooth_display
 from .modeling_mesh import PROXY_DISPLAY
@@ -74,7 +74,7 @@ def _signature(context, source, preview):
             return None
     nodes, sub = preview.modifiers[0], preview.modifiers[1]
     if (nodes.type != 'NODES' or sub.type != 'SUBSURF' or not nodes.show_viewport or nodes.show_render
-            or not sub.show_viewport or sub.show_render or sub.levels != 2 or not nodes.node_group):
+            or not sub.show_viewport or sub.show_render or sub.levels not in {1, 2, 3} or not nodes.node_group):
         return None
     tree = nodes.node_group
     if (tree.animation_data or not _local(tree) or len(tree.nodes) != 2 or len(tree.links) != 1):
@@ -109,16 +109,31 @@ def _pair(context, current):
     return source, preview
 
 
+def _fits_preview(context, mesh, levels, mirrored):
+    render = context.scene.render
+    if render.use_simplify and render.simplify_subdivision < levels:
+        return False
+    if not smooth_display._fits(mesh, levels):
+        return False
+    return (not mirrored or (len(mesh.loops) <= smooth_display._limit(levels) // 2 and
+                             len(mesh.vertices) <= 125_000 and len(mesh.edges) <= 150_000))
+
+
 def _allowed(context, mode):
     obj = _selected(context)
     if not obj:
         return False
-    render = context.scene.render
-    if mode != 'UNMIRROR' and render.use_simplify and render.simplify_subdivision < 2:
-        return False
-    if mode == 'CREATE':
-        return _source(obj) and _pair(context, obj) is None
+    if mode in {'CREATE', 'CREATE_OPTIONS'}:
+        # Offer the dialog if at least the lowest level is available.
+        levels = 2 if mode == 'CREATE' else 1
+        return (_source(obj) and _pair(context, obj) is None and
+                _fits_preview(context, obj.data, levels, False))
     pair = _pair(context, obj)
+    if pair and mode != 'UNMIRROR':
+        source, preview = pair
+        mirrored = mode == 'MIRROR' or (len(preview.modifiers) == 3 and preview.modifiers[2].show_viewport)
+        if not _fits_preview(context, source.data, preview.modifiers[1].levels, mirrored):
+            return False
     if pair and mode in _MIRROR_MODES:
         source, preview = pair
         if not preview.visible_get(view_layer=context.view_layer, viewport=context.space_data):
@@ -126,9 +141,7 @@ def _allowed(context, mode):
         mirror = preview.modifiers[2] if len(preview.modifiers) == 3 else None
         if mode == 'UNMIRROR':
             return bool(mirror and mirror.show_viewport)
-        mesh = source.data
-        return (not (mirror and mirror.show_viewport) and len(mesh.loops) <= 125_000
-                and len(mesh.vertices) <= 125_000 and len(mesh.edges) <= 150_000)
+        return not (mirror and mirror.show_viewport)
     return bool(pair and (mode == 'TOGGLE' or any(o.hide_get(view_layer=context.view_layer) for o in pair)))
 
 
@@ -139,7 +152,7 @@ def _remember(context, source, preview):
     _pairs[source.session_uid] = _pairs[preview.session_uid] = signature
 
 
-def _create(context, source, collection):
+def _create(context, source, collection, *, levels=2, mirror_axis=None):
     mesh = preview = tree = None
     try:
         mesh = bpy.data.meshes.new('Smooth Preview ' + source.name)
@@ -162,8 +175,10 @@ def _create(context, source, collection):
         nodes.node_group = tree
         sub = preview.modifiers.new('Smooth Preview', 'SUBSURF')
         sub.show_render = False
-        sub.levels = 2
+        sub.levels = levels
         sub.show_only_control_edges = False
+        if mirror_axis:
+            _mirror(preview, 'Preview Mirror ' + token_hex(8), mirror_axis, True)
         collection.objects.link(preview)
         context.view_layer.update()
         evaluated = preview.evaluated_get(context.evaluated_depsgraph_get())
@@ -174,6 +189,7 @@ def _create(context, source, collection):
         return preview
     except Exception:
         if preview is not None:
+            _mirrors.pop(preview.session_uid, None)
             bpy.data.objects.remove(preview, do_unlink=True)
         if mesh is not None and not mesh.users:
             bpy.data.meshes.remove(mesh)
@@ -213,6 +229,15 @@ def _display(context, source, preview, mode):
         current.select_set(True, view_layer=layer)
         layer.objects.active = current
         raise
+
+
+def _create_target(context, obj):
+    mesh = obj.data
+    return (context.window.as_pointer(), context.workspace.session_uid, context.screen.session_uid,
+            context.area.as_pointer(), context.space_data.as_pointer(), context.scene.session_uid,
+            context.view_layer.as_pointer(), obj.session_uid, obj.name, mesh.session_uid,
+            len(mesh.vertices), len(mesh.edges), len(mesh.loops), len(mesh.polygons),
+            tuple(collection.session_uid for collection in obj.users_collection))
 
 
 def _mirror_target(context, mode, pair):
@@ -260,10 +285,13 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     mode: EnumProperty(items=(('CREATE', 'Create', ''), ('TOGGLE', 'Switch', ''), ('BOTH', 'Show Both', ''),
-                              ('MIRROR', 'Mirror Preview', ''), ('UNMIRROR', 'Turn Off Mirror Preview', '')),
+                              ('MIRROR', 'Mirror Preview', ''), ('UNMIRROR', 'Turn Off Mirror Preview', ''),
+                              ('CREATE_OPTIONS', 'Create with Options', '')),
                        options={'SKIP_SAVE'})
     axis: EnumProperty(items=(('X', 'X', ''), ('Y', 'Y', ''), ('Z', 'Z', '')),
                        default='X', options={'SKIP_SAVE'})
+    levels: IntProperty(name='Viewport Subdivisions', min=1, max=3, default=2, options={'SKIP_SAVE'})
+    mirror_preview: BoolProperty(name='Mirror Wire Preview', default=False, options={'SKIP_SAVE'})
 
     @classmethod
     def register(cls):
@@ -277,6 +305,17 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
             bpy.app.handlers.load_pre.remove(_clear)
 
     def invoke(self, context, event):
+        if self.mode == 'CREATE_OPTIONS':
+            if not _allowed(context, self.mode):
+                return {'CANCELLED'}
+            obj = context.active_object
+            self._target = _create_target(context, obj)
+            self._preview = obj.name
+            if not _fits_preview(context, obj.data, self.levels, False):
+                self.levels = 1
+            return context.window_manager.invoke_props_dialog(
+                self, width=420, title=iface('Smooth Wire Preview Options'),
+                confirm_text=iface('Create Preview'), translate=False)
         if self.mode not in _MIRROR_MODES:
             return self.execute(context)
         if not _allowed(context, self.mode):
@@ -299,6 +338,18 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
             return
         layout = self.layout
         layout.label(text=self._preview, icon='OBJECT_DATA', translate=False)
+        if self.mode == 'CREATE_OPTIONS':
+            layout.prop(self, 'levels')
+            layout.prop(self, 'mirror_preview')
+            if self.mirror_preview:
+                layout.row(align=True).prop(self, 'axis', text=iface('Local Axis'), expand=True, translate=False)
+                layout.label(text=iface('Add one Mirror modifier without merging or clipping'), translate=False)
+            layout.label(text=iface('Independent wire preview · Render unchanged'), translate=False)
+            obj = _selected(context)
+            if obj and not _fits_preview(context, obj.data, self.levels, self.mirror_preview):
+                layout.label(text=iface('Mesh size or scene simplification limits this preview.'),
+                             icon='ERROR', translate=False)
+            return
         layout.label(text=self._name, icon='MOD_MIRROR', translate=False)
         row = layout.row(align=True)
         row.enabled = self._new
@@ -315,10 +366,21 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
         if not _allowed(context, self.mode):
             return {'CANCELLED'}
         obj = context.active_object
-        pair = (obj,) if self.mode == 'CREATE' else _pair(context, obj)
+        creating = self.mode in {'CREATE', 'CREATE_OPTIONS'}
+        pair = (obj,) if creating else _pair(context, obj)
         if not pair:
             return {'CANCELLED'}
-        if self.mode in _MIRROR_MODES:
+        levels, mirror_axis = 2, None
+        if self.mode == 'CREATE_OPTIONS':
+            if getattr(self, '_target', None) != _create_target(context, obj):
+                self.report({'WARNING'}, iface('Preview source changed. Reopen the menu.'))
+                return {'CANCELLED'}
+            if not _fits_preview(context, obj.data, self.levels, self.mirror_preview):
+                self.report({'WARNING'}, iface('Mesh size or scene simplification limits this preview.'))
+                return {'CANCELLED'}
+            levels = self.levels
+            mirror_axis = self.axis if self.mirror_preview else None
+        elif self.mode in _MIRROR_MODES:
             if getattr(self, '_target', None) != _mirror_target(context, self.mode, pair):
                 self.report({'WARNING'}, iface('Preview or mirror changed. Reopen the menu.'))
                 return {'CANCELLED'}
@@ -331,8 +393,8 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
             self.report({'WARNING'}, 'Use one local collection and no unrelated child objects')
             return {'CANCELLED'}
         try:
-            if self.mode == 'CREATE':
-                preview = _create(context, obj, collections[0])
+            if creating:
+                preview = _create(context, obj, collections[0], levels=levels, mirror_axis=mirror_axis)
                 self.report({'INFO'}, iface('Non-rendering wire preview') + ': ' + preview.name)
             elif self.mode in _MIRROR_MODES:
                 _mirror(pair[1], self._name, self.axis, self.mode == 'MIRROR')
@@ -352,3 +414,4 @@ COMMAND_POLLS = {
     key: (lambda context, mode=spec[0]: _allowed(context, mode))
     for key, spec in PROXY_DISPLAY.items()
 }
+COMMAND_POLLS['mesh.smooth_proxy.options'] = lambda context: _allowed(context, 'CREATE_OPTIONS')

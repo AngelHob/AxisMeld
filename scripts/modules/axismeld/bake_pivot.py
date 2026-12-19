@@ -10,9 +10,7 @@ from bpy.types import Operator
 from .custom_axis import SLOTS, text
 
 
-def _target(context):
-    from .tool_hotbox import current_tool_root
-
+def _mesh_target(context):
     view = context.space_data
     scene = context.scene
     obj = context.active_object
@@ -36,6 +34,16 @@ def _target(context):
             any(not item.is_editable or item.library or item.override_library or item.animation_data
                 for item in (scene, obj, mesh))):
         return None
+    return obj
+
+
+def _target(context):
+    from .tool_hotbox import current_tool_root
+
+    obj = _mesh_target(context)
+    if not obj:
+        return None
+    scene = context.scene
     tool = current_tool_root(context)
     if not tool or tool.removeprefix('tools.') not in SLOTS:
         return None
@@ -45,6 +53,17 @@ def _target(context):
     if axis:
         return obj, tool, axis
     return None
+
+
+def _independent(context, obj):
+    if (obj.children or tuple(obj.users_scene) != (context.scene,) or
+            any(item != obj and item.select_get(view_layer=context.view_layer)
+                for item in context.view_layer.objects) or
+            any(item.instance_collection and obj.name in item.instance_collection.all_objects
+                for item in bpy.data.objects)):
+        return False
+    users = bpy.data.user_map(subset={obj, obj.data})
+    return not (users[obj.data] - {obj} or users[obj] - set(obj.users_collection) - {context.scene})
 
 
 def _snapshot(context):
@@ -59,14 +78,7 @@ def _snapshot(context):
     world = obj.matrix_world
     if (not all(isfinite(x) for m in (matrix, world) for row in m for x in row) or
             not matrix.is_orthogonal or abs(matrix.determinant() - 1) > 1e-5 or
-            world.to_3x3() == matrix or obj.children or tuple(obj.users_scene) != (context.scene,) or
-            any(item != obj and item.select_get(view_layer=context.view_layer)
-                for item in context.view_layer.objects) or
-            any(item.instance_collection and obj.name in item.instance_collection.all_objects
-                for item in bpy.data.objects)):
-        return None
-    users = bpy.data.user_map(subset={obj, obj.data})
-    if (users[obj.data] - {obj} or users[obj] - set(obj.users_collection) - {context.scene}):
+            world.to_3x3() == matrix or not _independent(context, obj)):
         return None
     return (token, obj.session_uid, obj.data.session_uid, obj.name, tool, axis.name,
             tuple(tuple(row) for row in matrix), tuple(tuple(row) for row in world), obj.rotation_mode)

@@ -9,6 +9,7 @@ from .polygon_display_keys import (CULLING_ACTIONS, CULLING_HINT,
                                    POLYGON_ACTIONS, RESET, POLYGON_HINT, RESET_HINT,
                                    ATTRIBUTE_HINT, ATTRIBUTE_SAMPLES)
 from .sculpt_brushes import ASSET_PATH, BRUSHES, BRUSH_HINTS, BRUSH_LABELS
+from .modifier_options import OPTIONS as MODIFIER_OPTIONS
 
 _M = ('EDIT_MESH',)
 _SOURCE = {
@@ -180,6 +181,12 @@ for _key, (_mode, _identity, _label, _hint) in PROXY_DISPLAY.items():
          source='scripts/modules/axismeld/smooth_proxy.py')
 
 
+_add('mesh.smooth_proxy.options', 'Smooth Proxy Options', 'Mesh', 'axismeld.smooth_proxy',
+     section=('Smooth Proxy',), kwargs={'mode': 'CREATE_OPTIONS'}, maya=('SmoothProxyOptions',),
+     invoke=True, replayable=False, source='scripts/modules/axismeld/smooth_proxy.py',
+     difference='Choose a subdivision level and optional local mirror for the non-rendering wire preview.')
+
+
 FACE_MATERIAL_COMMANDS = {
     'mesh.copy_face_material': ('PolygonCopy', 'Copy Face Material',
                                 'Copy the material of one visible selected face outside Local View.'),
@@ -246,6 +253,16 @@ for name, operation, label, identity, reverse in (
          difference='Exactly two selected meshes; add an Exact Boolean with an explicit operand. '
                     'Original objects and visibility remain; reverse modifies the other mesh. '
                     'Modifier evaluation is checked before committing one undo step.')
+    _add('mesh.boolean_' + name + '.options', label + ' Options', 'Mesh', 'axismeld.boolean_options',
+         invoke=True, requires='two_mesh', section=('Booleans',), maya=(identity + 'Options',),
+         kwargs={'operation': operation, 'reverse': reverse},
+         difference='Choose Exact or Float and solver settings. The operand remains visible.',
+         source='scripts/modules/axismeld/boolean_options.py')
+for _key, (_label, _identity, _command, _hint) in MODIFIER_OPTIONS.items():
+    _add(_key, _label, 'Mesh', 'axismeld.object_modeling_action', invoke=True, requires='mesh',
+         section=('Modifiers',), kwargs={'command': _command, 'target_uid': ''}, difference=_hint,
+         maya=(_identity, 'CreateSubdivSurfacePolyOptions') if _key == 'mesh.subdivision_modifier.options'
+         else (_identity,), source='scripts/modules/axismeld/object_modeling_ops.py')
 for name, operator, props, identity, requires in (
         ('fill_holes', 'mesh.fill_holes', {'sides': 0}, 'FillHole', 'edges'),
         ('reduce', 'mesh.decimate', {'ratio': .5}, 'ReducePolygon', 'faces'),
@@ -293,7 +310,9 @@ for name, label, kind, identity in (
         ('modifier_skin', 'Skin Modifier', 'skin', ''),
         ('modifier_build', 'Build Modifier', 'build', '')):
     _add('mesh.' + name, label, 'Mesh', 'axismeld.m3_mesh_modifier_' + kind,
-         requires='mesh', section=('Modifiers',), maya=(identity,) if identity else (),
+         requires='mesh', section=('Modifiers',),
+         maya=((identity, 'CreateSubdivSurfacePoly') if name == 'subdivision_modifier' else
+               (identity,) if identity else ()),
          difference='Add one configured Blender modifier to the active editable mesh; '
                     'geometry evaluation and input compatibility are checked. Parameters remain editable in Modifiers.')
 for name, operator, props, requires in (
@@ -459,7 +478,19 @@ _edit('mesh.project_cut', 'Knife Project', 'mesh.knife_project', requires='face_
       difference='Project wire/boundary edges of selected non-Edit objects through the active view; '
                  'does not create Maya curve-on-mesh dependency data.')
 
+for _key, _action, _label, _rtc in (
+        ('mesh.duplicate_faces.options', 'DUPLICATE', 'Duplicate Face Options', 'DuplicateFaceOptions'),
+        ('mesh.extract_faces.options', 'EXTRACT', 'Extract Faces Options', 'ExtractFaceOptions')):
+    _edit(_key, _label, 'axismeld.face_output_options', requires='faces', kwargs={'action': _action},
+          maya=(_rtc,), section=('Components',), invoke=True, replayable=False,
+          source='scripts/modules/axismeld/face_output_options.py',
+          difference='Separate into a new object or keep an independent shell in this mesh.')
+_edit('mesh.connect_path.options', 'Connect Components Options', 'axismeld.connect_options',
+      requires='two_vertices', section=('Components',), maya=('ConnectComponentsOptions',),
+      invoke=True, replayable=False, source='scripts/modules/axismeld/connect_options.py',
+      difference='Choose a vertex path, same-face connections, or equal cuts on a quad strip.')
 _edit('mesh.connect_components', 'Connect Edge or Face Strip', 'mesh.axismeld_connect_components',
+      kwargs={'cuts': 1},
       requires='edges', section=('Components',), maya=('ConnectComponents',), replayable=False,
       source='source/blender/editors/mesh/editmesh_axismeld_connect.cc',
       difference='One midpoint cut across selected opposite edges or adjacent quads. End faces use opposite edges.')
@@ -830,6 +861,13 @@ for _options in (False, True):
          maya=('PaintReduceWeightsToolOptions' if _options else 'PaintReduceWeightsTool',),
          source='scripts/modules/axismeld/paint_reduce_weights.py',
          difference='Paint the existing Collapse vertex group on the base mesh. View reduction in Object Mode.')
+    _add('mesh.paint_transfer_attributes' + _suffix,
+         'Paint Data Transfer Weights (Color Attributes)' + (' Options' if _options else ''),
+         'Mesh Tools', 'axismeld.paint_transfer_attributes', requires='mesh', invoke=True, replayable=False,
+         kwargs={'show_options': _options}, maya=() if _options else ('PaintTransferAttributes',),
+         source='scripts/modules/axismeld/transfer_weight_paint.py',
+         difference=('Paint the existing Data Transfer color mask and open Tool Settings.' if _options else
+                     'Paint the existing Data Transfer color mask. Return to Object Mode to view colors.'))
 
 _edit('mesh.flip', 'Flip Components Across Symmetry Seam', 'axismeld.flip_mesh',
       section=('Components',), requires='vertices', replayable=False, maya=('FlipMesh',),

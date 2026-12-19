@@ -724,6 +724,22 @@ static void rna_PieMenuEnd(bContext *C, PointerRNA *handle)
   ui::pie_menu_end(C, static_cast<ui::PieMenu *>(handle->data));
 }
 
+/* Session project entries are eligible only while their last file remains in Blender's history. */
+static int rna_WindowManager_axismeld_recent_index(wmWindowManager * /*wm*/, const char *filepath)
+{
+  int index = 0;
+  for (const RecentFile &recent : G.recent_files) {
+    if (index >= U.recent_files) {
+      break;
+    }
+    if (STREQ(recent.filepath, filepath)) {
+      return index;
+    }
+    index++;
+  }
+  return -1;
+}
+
 static void rna_WindowManager_print_undo_steps(wmWindowManager *wm)
 {
   BKE_undosys_print(wm->runtime->undo_stack);
@@ -1368,6 +1384,14 @@ void RNA_api_wm(StructRNA *srna)
   /* return */
   parm = RNA_def_pointer(func, "result", "OperatorProperties", "", "");
   RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_RNAPTR);
+  RNA_def_function_return(func, parm);
+
+  func = RNA_def_function(
+      srna, "axismeld_recent_index", "rna_WindowManager_axismeld_recent_index");
+  RNA_def_function_ui_description(func, "Position of a known file in Recent Files, or -1");
+  parm = RNA_def_string_file_path(func, "filepath", nullptr, 0, "", "Known blend file path");
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_int(func, "index", -1, -1, INT_MAX, "", "", -1, INT_MAX);
   RNA_def_function_return(func, parm);
 
   RNA_def_function(srna, "print_undo_steps", "rna_WindowManager_print_undo_steps");

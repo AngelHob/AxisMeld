@@ -4,6 +4,7 @@
 from dataclasses import replace
 
 from .modeling_schema import NativeCall, op
+from .selection_by_type import TYPES as SELECTION_TYPES
 
 O = ('OBJECT',)
 M = ('EDIT_MESH',)
@@ -118,6 +119,11 @@ _specs = [
     _entry('selection.active_camera', 'Active Camera', 'Select', 'object.select_camera',
            section=('Object Relationships',)),
 ]
+
+for action, (command, label, rtc, hint) in SELECTION_TYPES.items():
+    _specs.append(op(command, label, 'Select', 'axismeld.select_by_type',
+                     kwargs={'action': action}, maya=(rtc,), section=('All by Type',),
+                     difference=hint, source='scripts/modules/axismeld/selection_by_type_ui.py'))
 
 for kind, label, maya in (
         ('MESH', 'Polygon Meshes', 'SelectAllPolygonGeometry'), ('CURVE', 'Curves', 'SelectAllNURBSCurves'),
@@ -394,7 +400,8 @@ WORKSPACE_BARS = {
     'display.help_line': ('HELP', 16, 'Help Line', 'ToggleHelpLine',
                           'Show or hide active tool and button hints while keeping native status messages.'),
 }
-BAR_BITS = {'TABS': 4, 'MAIN_MENU': 64, **{element: bit for element, bit, *_ in WORKSPACE_BARS.values()}}
+BAR_BITS = {'TABS': 4, 'MAIN_MENU': 64, 'MODEL': 128,
+            **{element: bit for element, bit, *_ in WORKSPACE_BARS.values()}}
 UI_GROUPS = {
     'display.hide_ui': ('HIDE', 'Hide All UI Elements', 'HideUIElements',
                         'Hide the available Maya interface elements in this window.'),
@@ -463,6 +470,11 @@ for kind, label, maya in (('ALL', 'Match All Transforms', 'MatchTransform'), ('L
                         'axismeld.m3_match', kwargs={'action': kind}, requires='two_objects',
                         section=('Match Transformations',), maya=(maya,),
                         difference='Matches selected editable objects to the active object in world space; partial matches decompose shear.'))
+    _specs.append(op('transform.match_' + kind.lower() + '.options', label + ' Options', 'Modify',
+                     'axismeld.match_options', kwargs={'action': kind}, requires='two_objects',
+                     invoke=True, replayable=False, section=('Match Transformations',), maya=(maya + 'Options',),
+                     difference='Match chosen channels or axes to the active mesh. Size uses local box dimensions.',
+                     source='scripts/modules/axismeld/match_options.py'))
 _specs.append(_entry('transform.reset_d_pivot', 'Reset D Pivot Offset…', 'Modify', 'axismeld.reset_pivot',
                      invoke=True, requires='mesh', section=('Pivot',), maya=('ZeroPivot',), replayable=False,
                      difference='Clear recorded D translations on one unchanged mesh in this session. '
@@ -495,6 +507,40 @@ _specs.append(_entry('snap.two_points', '2 Points to 2 Points', 'Modify', 'axism
 _specs.append(_entry('snap.three_points', '3 Points to 3 Points', 'Modify', 'axismeld.m3_three_points',
                      modes=M, invoke=True, section=('Snap Align Objects',), maya=('Snap3PointsTo3Points',),
                      difference='Pick three vertices in order on each independent static mesh. Align the first point, axis and plane without scaling.'))
+_specs.append(op('transform.align_tool', 'Align Tool', 'Modify', 'axismeld.align_tool',
+                 modes=O, invoke=True, undo=False, requires='two_objects', maya=('SetAlignTool',),
+                 difference='Choose a world axis and align the minimum, center or maximum bounds to the active mesh.',
+                 source='scripts/modules/axismeld/align_tool.py'))
+_specs.append(op('transform.align.options', 'Align Objects Options', 'Modify', 'axismeld.align_objects_options',
+                 modes=O, invoke=True, requires='two_objects', classification='blender',
+                 difference='Align independent static meshes to the active mesh or average positions on selected world axes.',
+                 source='scripts/modules/axismeld/align_objects_options.py'))
+_specs.append(op('snap.together.options', 'Snap Together Tool Options', 'Modify', 'axismeld.snap_together_options',
+                 modes=O, invoke=True, undo=False, maya=('SetSnapTogetherToolOptions',),
+                 difference='Choose translation or normal alignment and optionally snap to polygon face centers.',
+                 source='scripts/modules/axismeld/snap_together_options.py'))
+for count, suffix, label, rtc in (
+        (1, 'point_to_point', 'Point to Point Options', 'SnapPointToPointOptions'),
+        (2, 'two_points', '2 Points to 2 Points Options', 'Snap2PointsTo2PointsOptions'),
+        (3, 'three_points', '3 Points to 3 Points Options', 'Snap3PointsTo3PointsOptions')):
+    _specs.append(op('snap.' + suffix + '.options', label, 'Modify', 'axismeld.point_pair_options',
+                     kwargs={'count': count}, modes=M, invoke=True, maya=(rtc,), section=('Snap Align Objects',),
+                     difference='Choose which selected mesh or parent moves. Use ordered vertex picks on both meshes.',
+                     source='scripts/modules/axismeld/point_to_point.py'))
+_specs.append(op('transform.shrink_fatten.options', 'Move Along Normals Options', 'Modify',
+                 'axismeld.normal_move_options', modes=M, invoke=True, requires='mesh',
+                 maya=('MoveNormalToolOptions',), section=('Transform Actions',),
+                 difference='Set the distance and even thickness for the native Shrink/Fatten operation.',
+                 source='scripts/modules/axismeld/normal_move_options.py'))
+_specs.append(op('transform.universal_tool.options', 'Universal Manipulator Options', 'Modify',
+                 'axismeld.universal_options', modes=ALL, invoke=True, undo=False,
+                 maya=('UniversalManipOptions',), section=('Transform Actions',),
+                 difference='Activate Blender Transform and show its settings in this viewport.',
+                 source='scripts/modules/axismeld/universal_options.py'))
+_specs.append(op('object.replace_data.options', 'Replace Objects Options', 'Modify', 'axismeld.replace_options',
+                 modes=O, requires='two_objects', invoke=True, maya=('ReplaceObjectsOptions',),
+                 difference='Keep transforms and hierarchy. Copy or link the active mesh and share source materials.',
+                 source='scripts/modules/axismeld/replace_options.py'))
 for native, label, kwargs in (
         ('snap_selected_to_grid', 'Selection to Grid', {}),
         ('snap_selected_to_cursor', 'Selection to Cursor', {'use_offset': False}),
@@ -541,11 +587,55 @@ _specs.extend((
     _entry('object.instances_real', 'Make Instances Real', 'Modify', 'object.duplicates_make_real',
            requires='selection', section=('Convert',), line=3350),
 ))
-for target, label, maya in (('MESH', 'Convert to Mesh', ('NURBSToPolygons', 'CreatePolyFromPreview')),
-                            ('CURVE', 'Convert to Curve', ('CreateCurveFromPoly',))):
-    _specs.append(_entry('object.convert_' + target.lower(), label, 'Modify', 'object.convert',
-                        kwargs={'target': target}, requires='selection', section=('Convert',), maya=maya, line=3546,
-                        difference='Converts evaluated Blender data; modifiers and original data may be replaced.'))
+_specs.append(_entry('object.convert_mesh', 'Convert to Mesh', 'Modify', 'object.convert',
+                     kwargs={'target': 'MESH'}, requires='selection', section=('Convert',),
+                     maya=('NURBSToPolygons',), line=3546,
+                     difference='Converts evaluated Blender data; modifiers and original data may be replaced.'))
+_specs.append(_multi('object.convert_curve', 'Convert to Curve', 'Modify', (
+    _call('object.convert', O, target='CURVE'),
+    NativeCall('axismeld.edges_to_curve', M, (('show_options', False),)),
+), section=('Convert',), maya=('CreateCurveFromPoly',), replayable=False, requires='selection', line=3546,
+    difference='Object Mode uses native Convert. In edge mode, copy selected chains into a separate curve.'))
+_specs.append(op('object.convert_curve.options', 'Polygon Edges to Curve Options', 'Modify',
+                 'axismeld.edges_to_curve', modes=M, invoke=True, kwargs={'show_options': True},
+                 section=('Convert',), maya=('CreateCurveFromPolyOptions',),
+                 difference='Choose an exact polyline or a NURBS curve from selected non-branching edge chains.',
+                 source='scripts/modules/axismeld/edges_to_curve.py'))
+for _key, _label, _action, _rtc in (
+        ('object.convert_mesh.options', 'NURBS to Polygons Options', 'SURFACE', 'NURBSToPolygonsOptions'),
+        ('object.smooth_preview_mesh', 'Smooth Mesh Preview to Polygons', 'PREVIEW', 'CreatePolyFromPreview'),
+        ('object.subdiv_to_polygons', 'Subdiv to Polygons', 'SUBDIV', 'TesselateSubdivSurface'),
+        ('object.subdiv_to_polygons.options', 'Subdiv to Polygons Options', 'SUBDIV', 'TesselateSubdivSurfaceOptions')):
+    _specs.append(op(_key, _label, 'Modify', 'axismeld.convert_preview', modes=O, invoke=True,
+                     kwargs={'action': _action, 'show_options': _key.endswith('.options')},
+                     requires='object', section=('Convert',), maya=(_rtc,),
+                     difference=('Create a non-rendering mesh copy from one static NURBS patch.'
+                                 if _action == 'SURFACE' else
+                                 'Create a non-rendering mesh copy from one visible Subdivision Surface modifier.'),
+                     source='scripts/modules/axismeld/convert_preview.py'))
+_specs.append(op('object.geometry_to_bounds.options', 'Geometry to Bounding Box Options', 'Modify',
+                 'axismeld.bounds_options', modes=O, invoke=True, requires='selection',
+                 section=('Convert',), maya=('GeometryToBoundingBoxOptions',),
+                 difference='Keep the originals. Make one world box or separate or combined local wire boxes.',
+                 source='scripts/modules/axismeld/bounds_options.py'))
+_specs.append(op('transform.match_pivots.options', 'Match Pivots Options', 'Modify', 'axismeld.match_pivots_options',
+                 modes=O, invoke=True, requires='two_objects', section=('Match Transformations',),
+                 maya=('MatchPivotsOptions',),
+                 difference='Choose world axes for the single Blender origin shared by rotation and scale.',
+                 source='scripts/modules/axismeld/pivot_options.py'))
+_specs.append(op('transform.bake_pivot.options', 'Bake Pivot Options', 'Modify', 'axismeld.bake_pivot_options',
+                 modes=O, invoke=True, requires='mesh', section=('Pivot',), maya=('BakeCustomPivotOptions',),
+                 difference='Bake the active cursor pivot position or named tool orientation in a separate step.',
+                 source='scripts/modules/axismeld/pivot_options.py'))
+_specs.append(op('display.grid.options', 'Grid Options', 'Display', 'axismeld.display_options', modes=ALL,
+                 invoke=True, undo=False, kwargs={'poly_count': False}, maya=('GridOptions',),
+                 difference='Adjust grid, axes and spacing in the source viewport.',
+                 source='scripts/modules/axismeld/display_options.py'))
+_specs.append(op('display.hud_poly_count.options', 'Poly Count Options', 'Display', 'axismeld.display_options',
+                 modes=ALL, invoke=True, undo=False, kwargs={'poly_count': True}, classification='blender',
+                 section=('Heads Up Display',),
+                 difference='Compare the active base and evaluated mesh once. HUD statistics still use Blender counts.',
+                 source='scripts/modules/axismeld/display_options.py'))
 
 _specs.extend((
     _entry('edit.undo', 'Undo', 'Edit', 'ed.undo', modes=ALL, undo=False, replayable=False,
@@ -576,6 +666,31 @@ _specs.extend((
            kwargs={'type': 'OBJECT', 'keep_transform': True}, maya=('Parent',), key='P', section=('Hierarchy',), line=3359),
     _entry('edit.unparent', 'Unparent (Keep Transform)', 'Edit', 'object.parent_clear', requires='selection',
            kwargs={'type': 'CLEAR_KEEP_TRANSFORM'}, maya=('Unparent',), key='P', shift=True, section=('Hierarchy',), line=3359),
+    op('edit.group.options', 'Group Options', 'Edit', 'axismeld.group_options',
+       kwargs={'ungroup': False}, requires='selection', invoke=True, replayable=False,
+       section=('Hierarchy',), maya=('GroupOptions',),
+       difference='Name a new Empty, choose its parent and pivot, and keep world transforms.',
+       source='scripts/modules/axismeld/group_options.py'),
+    op('edit.ungroup.options', 'Ungroup Options', 'Edit', 'axismeld.group_options',
+       kwargs={'ungroup': True}, requires='selection', invoke=True, replayable=False,
+       section=('Hierarchy',), maya=('UngroupOptions',),
+       difference='Move children to the surviving parent or world and preserve their world transforms.',
+       source='scripts/modules/axismeld/group_options.py'),
+    op('edit.parent.options', 'Parent Options', 'Edit', 'axismeld.parent_options',
+       kwargs={'unparent': False}, requires='two_objects', invoke=True, replayable=False,
+       section=('Hierarchy',), maya=('ParentOptions',),
+       difference='Parent static leaf objects to the active root. Keep world or effective local transforms.',
+       source='scripts/modules/axismeld/parent_options.py'),
+    op('edit.unparent.options', 'Unparent Options', 'Edit', 'axismeld.parent_options',
+       kwargs={'unparent': True}, requires='selection', invoke=True, replayable=False,
+       section=('Hierarchy',), maya=('UnparentOptions',),
+       difference='Detach static leaf objects. Keep world or effective local transforms.',
+       source='scripts/modules/axismeld/parent_options.py'),
+    op('object.transfer_scalar_properties.options', 'Transfer Selected Custom Property Values',
+       'Edit', 'axismeld.transfer_attribute_options', requires='two_objects', invoke=True, replayable=False,
+       section=('Attributes',), maya=('TransferAttributeValuesOptions',),
+       difference='Choose compatible scalar properties to copy from the active object to other selected objects.',
+       source='scripts/modules/axismeld/transfer_attribute_options.py'),
     _multi('edit.duplicate', 'Duplicate', 'Edit', (
         _call('object.duplicate', O, linked=False),
         NativeCall('object.axismeld_duplicate_from_edit', M, finish_edit=True),

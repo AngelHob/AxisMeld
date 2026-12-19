@@ -133,7 +133,8 @@ def _controls_menu():
                  _style_menu(p + '.style', controls=True), _separator(p + '.separator.window'),
                  _node(p + '.window', 'menu', 'Window Options', presentation='list', children=(
                      _command(p + '.window.main', 'Show Main Menubar', 'window.main_menubar'),
-                     _command(p + '.window.pane', 'Show Pane Menubars', 'window.pane_menubars'))),
+                     _command(p + '.window.pane', 'Show Pane Menubars', 'window.pane_menubars'),
+                     _command(p + '.window.model', 'Show Model Editor Icon Bars', 'window.model_bars'))),
                  _separator(p + '.separator.axismeld'),
                  _node(p + '.buttons', 'menu', 'AxisMeld Center Mouse Buttons', presentation='list', children=(
                      _center_button_menu('LEFTMOUSE', 'Left Mouse Button'),

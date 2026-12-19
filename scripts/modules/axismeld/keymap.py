@@ -3,6 +3,7 @@
 """Transform generated keymap data. No mutation of Blender/addon user state."""
 from copy import deepcopy
 
+from . import interaction_keys
 from .context_hotbox import COMPONENT_HOTBOX
 from .context_conversion_hotbox import CONVERSION_HOTBOX
 from .tool_hotbox import CURRENT_TOOL_HOTBOX, TOOL_ROOTS
@@ -78,7 +79,9 @@ def command_targets(command):
     if command in TOOL_ROOTS:
         # Control point tools retain their native keymap as a fallback outside Maya panels.
         return ('Object Mode', 'Mesh', 'Curve', 'Lattice')
-    if command in OBJECT_BOUND_COMMANDS or command == 'transform.edit_pivot':
+    if command in interaction_keys.VIEW:
+        return ('3D View',)
+    if command in OBJECT_BOUND_COMMANDS or command in interaction_keys.OBJECT or command == 'transform.edit_pivot':
         return ('Object Mode',)
     if command in CONTEXT_TARGETS:
         return CONTEXT_TARGETS[command]
@@ -227,7 +230,7 @@ def generate_keymaps(base, bindings):
                     if key in VIEW_STEP_KEYS and event and event['type'] in VIEW_STEP_KEYS.values()
                     and not any(event.get(mod) for mod in MODIFIERS)}
     # Context sessions must retain the native fallback for rejected contexts and rebinds.
-    scoped = CONTEXT_HOTBOXES.union(MODELING_SPECS, OBJECT_BOUND_COMMANDS, MENU_SET_COMMANDS,
+    scoped = CONTEXT_HOTBOXES.union(MODELING_SPECS, OBJECT_BOUND_COMMANDS, MENU_SET_COMMANDS, interaction_keys.KEYS,
                                     SELECTION_COMMANDS, PANEL_DISPLAY_COMMANDS, VIEW_MODE_KEYS, HELD_GESTURES)
     owned = [event for layer in (baseline_bindings(), bindings) for key, event in layer.items()
              if event and key not in scoped]
@@ -299,11 +302,13 @@ def generate_keymaps(base, bindings):
                              and not (item[0] == 'axismeld.command' and item[2] and
                                      any(('command', command) in item[2].get('properties', ())
                                          for command in (*CONTEXT_HOTBOXES, *OBJECT_BOUND_COMMANDS,
-                                                         *VIEW_MODE_KEYS, 'selection.select_all')))
+                                                         *VIEW_MODE_KEYS, *interaction_keys.KEYS, 'selection.select_all')))
                             and not any(overlaps(item[1], event) for event in local_owned)]
         for command, event in binding_events(bindings):
             if command == 'hotbox.open' or ((command in MENU_SET_COMMANDS or command in VIEW_MODE_KEYS)
                                             and not menu_set_map):
+                continue
+            if command in interaction_keys.KEYS and not (mode_map if command in interaction_keys.OBJECT else menu_set_map):
                 continue
             if command in SELECTION_COMMANDS and not mode_map:
                 continue
@@ -320,7 +325,8 @@ def generate_keymaps(base, bindings):
                     continue
                 item = (operator, dict(event), {'properties': [('command', command)]})
                 # Generic also serves non-content regions. Keep the native asset shelf after our poll.
-                if (command in CONTEXT_HOTBOXES or command in PANEL_DISPLAY_COMMANDS or name == 'Pose'
+                if (command in CONTEXT_HOTBOXES or command in interaction_keys.KEYS or
+                        command in PANEL_DISPLAY_COMMANDS or name == 'Pose'
                         or (name in {'Curve', 'Lattice'} and command in TOOL_ROOTS)):
                     content['items'].insert(0, item)
                 else:
@@ -471,7 +477,37 @@ def smooth_key_free(keyconfigs, mode, command):
     return True
 
 
+def interaction_key_free(context, command, event):
+    """Keep an effective custom binding ahead of an implicit Maya chord."""
+    configs = context.window_manager.keyconfigs
+    if getattr(configs.active, 'name', '') != PRESET_NAME or not configs.user:
+        return False
+    scope = {'OBJECT': 'Object Mode', 'EDIT_MESH': 'Mesh', 'EDIT_CURVE': 'Curve',
+             'EDIT_SURFACE': 'Curve', 'EDIT_LATTICE': 'Lattice', 'POSE': 'Pose',
+             'EDIT_ARMATURE': 'Armature', 'SCULPT': 'Sculpt'}.get(context.mode)
+    if not scope or scope not in _command_modes(command):
+        return False
+    for km in configs.user.keymaps:
+        if scope not in _map_modes(km):
+            continue
+        for item in km.keymap_items:
+            if not item.active or item.type != event.type or item.value not in {'ANY', 'PRESS'}:
+                continue
+            if item.idname == 'axismeld.command' and getattr(item.properties, 'command', '') == command:
+                continue
+            if not (item.is_user_defined or item.is_user_modified or item.id <= 0):
+                continue
+            if item.key_modifier != 'NONE':
+                continue
+            if item.any or all(getattr(item, key) in {-1, int(getattr(event, key))}
+                               for key in (*MODIFIERS, 'hyper')):
+                return False
+    return True
+
+
 def _command_modes(command, *, pose_space=False):
+    if command in interaction_keys.VIEW:
+        return _MODEL_MODES
     if command in VIEW_STEP_KEYS:
         return frozenset({'Object Mode', 'Mesh'})
     if command in VIEW_MODE_KEYS:
