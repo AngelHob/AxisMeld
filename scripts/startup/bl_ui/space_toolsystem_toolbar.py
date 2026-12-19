@@ -1371,6 +1371,8 @@ class _defs_edit_mesh:
                         title = _t(bpy.context, "Edge Divisions", "边等分数")
                         layout.prop(props, "axismeld_snap_divisions",
                                     text=f"{title} ({step}%)", translate=False)
+                    layout.prop(props, "axismeld_cut_segments",
+                                text=_t(bpy.context, "New Edge Segments", "新边段数"), translate=False)
                     layout.prop(props, "axismeld_set_cut_smoothing",
                                 text=_t(bpy.context, "Set New Edge Smoothing", "设置新边软硬"), translate=False)
                     if props.axismeld_set_cut_smoothing:

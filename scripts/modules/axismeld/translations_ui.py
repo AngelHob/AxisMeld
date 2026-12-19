@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'New Edge Segments': '新边段数',
+    'Divide each new Multi-Cut or inserted loop edge into equal segments': '等分本次多切割或插环生成的新边',
     'Cut Line': '刀线',
     'Vertex Point': '顶点落点',
     'Edge Point': '边落点',

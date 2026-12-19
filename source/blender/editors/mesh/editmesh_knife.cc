@@ -441,6 +441,7 @@ struct KnifeTool_OpData : KnifeStroke {
   int axismeld_snap_divisions = 0;
   bool axismeld_snap_first = false;
   float axismeld_smoothing_angle = -1.0f;
+  int axismeld_cut_segments = 1;
   bool ignore_edge_snapping;
   bool ignore_vert_snapping;
 
@@ -1114,6 +1115,39 @@ static void knife_marker_groups(const KnifeColors &colors,
   }
 }
 
+/* Interpolate in cage space, before the perspective divide. Preview points are
+ * display-only; they must never become snap targets or extra undo frames. */
+static void knife_division_markers(Vector<float3> &markers,
+                                   const float3 &a,
+                                   const float3 &b,
+                                   const int segments)
+{
+  if (segments < 2 || markers.size() + segments > 32769 || equals_v3v3(a, b)) {
+    return;
+  }
+  for (int i = 1; i < segments; i++) {
+    markers.append(math::interpolate(a, b, float(i) / float(segments)));
+  }
+}
+
+static void knife_draw_division_markers(const Span<float3> markers)
+{
+  if (markers.is_empty()) {
+    return;
+  }
+  const uint pos = GPU_vertformat_attr_add(
+      immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_POINT_UNIFORM_SIZE_UNIFORM_COLOR_AA);
+  immUniformColor3ub(14, 14, 14);
+  immUniform1f("size", 5.0f * UI_SCALE_FAC);
+  immBegin(GPU_PRIM_POINTS, uint(markers.size()));
+  for (const float3 &point : markers) {
+    immVertex3fv(pos, point);
+  }
+  immEnd();
+  immUnbindProgram();
+}
+
 /* Modal loop selection drawing callback. */
 static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
 {
@@ -1308,6 +1342,8 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
     immEnd();
   }
 
+  const int segments = kcd->slice.active ? 1 : kcd->axismeld_cut_segments;
+  Vector<float3> division_markers;
   if (kcd->totkedge > 0) {
     BLI_mempool_iter iter;
     KnifeEdge *kfe;
@@ -1325,6 +1361,9 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
         continue;
       }
 
+      if (segments > 1 && kfe->basef && !kfe->e) {
+        knife_division_markers(division_markers, kfe->v1->cageco, kfe->v2->cageco, segments);
+      }
       immVertex3fv(pos, kfe->v1->cageco);
       immVertex3fv(pos, kfe->v2->cageco);
     }
@@ -1347,6 +1386,18 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
   }
 
   const int64_t total_hits = kcd->linehits.size();
+  if (segments > 1 && total_hits == 2 && kcd->mode == MODE_DRAGGING &&
+      !drag.original && !kcd->prev.is_space() && !kcd->curr.is_space() &&
+      kcd->prev.ob_index == kcd->curr.ob_index)
+  {
+    const KnifeLineHit &a = kcd->linehits[0], &b = kcd->linehits[1];
+    if (!(a.v && b.v && a.v->v && b.v->v &&
+          (a.v->v == b.v->v || BM_edge_exists(a.v->v, b.v->v))) &&
+        (!a.kfe || a.kfe != b.kfe))
+    {
+      knife_division_markers(division_markers, float3(a.cagehit), float3(b.cagehit), segments);
+    }
+  }
   if (total_hits > 0 && kcd->colors.domain_points && !kcd->slice.active) {
     Vector<float3, 32> hits[3];
     for (const KnifeLineHit &hit : kcd->linehits) {
@@ -1407,6 +1458,7 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
   }
 
   immUnbindProgram();
+  knife_draw_division_markers(division_markers.as_span());
 
   GPU_depth_test(GPU_DEPTH_NONE);
 
@@ -2778,12 +2830,27 @@ static void knife_make_cuts(KnifeTool_OpData *kcd, int ob_index)
 
   /* Do cuts for each face. */
   const bool set_smoothing = kcd->axismeld_smoothing_angle >= 0.0f && !kcd->slice.active;
+  const int segments = kcd->slice.active ? 1 : kcd->axismeld_cut_segments;
   Vector<BMEdge *> cut_edges;
   for (auto [f, list] : fhash.items()) {
-    knife_make_face_cuts(kcd, bm, f, list, set_smoothing ? &cut_edges : nullptr);
+    knife_make_face_cuts(kcd, bm, f, list, (set_smoothing || segments > 1) ? &cut_edges : nullptr);
   }
-  if (!cut_edges.is_empty()) {
+  if (set_smoothing && !cut_edges.is_empty()) {
     knife_set_cut_smoothing(cut_edges.as_span(), kcd->axismeld_smoothing_angle);
+  }
+  if (segments > 1) {
+    /* Interpolate point and loop data using Blender's edge splitter. The original
+     * edges hit by the knife and temporary island connectors are not in cut_edges. */
+    Array<BMVert *, 32> inserted(segments - 1);
+    for (BMEdge *edge : cut_edges) {
+      const bool selected = BM_elem_flag_test(edge, BM_ELEM_SELECT);
+      BM_edge_split_n(bm, edge, segments - 1, inserted.data());
+      if (selected) {
+        for (BMVert *vert : inserted) {
+          BM_vert_select_set(bm, vert, true);
+        }
+      }
+    }
   }
 }
 
@@ -6921,6 +6988,7 @@ static void knife_loop_draw(const KnifeTool_OpData &data,
                             const float2 &offset)
 {
   Vector<float2> lines;
+  Vector<float3> markers;
   /* The paint cursor is already scissored to the active region. */
   const auto clip = eV3DProjTest(V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR);
   for (const KnifeLoopPath::Segment &segment : path.segments) {
@@ -6932,6 +7000,7 @@ static void knife_loop_draw(const KnifeTool_OpData &data,
     {
       lines.append(start + offset);
       lines.append(end + offset);
+      knife_division_markers(markers, float3(a), float3(b), data.axismeld_cut_segments);
     }
   }
   if (lines.is_empty()) {
@@ -6949,6 +7018,28 @@ static void knife_loop_draw(const KnifeTool_OpData &data,
   immEnd();
   GPU_line_width(width);
   immUnbindProgram();
+  if (!markers.is_empty()) {
+    Vector<float2> screen;
+    for (const float3 &co : markers) {
+      float2 point;
+      if (ED_view3d_project_float_global(data.region, co, point, clip) == V3D_PROJ_RET_OK) {
+        screen.append(point + offset);
+      }
+    }
+    if (!screen.is_empty()) {
+      const uint point_pos = GPU_vertformat_attr_add(
+          immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+      immBindBuiltinProgram(GPU_SHADER_2D_POINT_UNIFORM_SIZE_UNIFORM_COLOR_AA);
+      immUniformColor3ub(14, 14, 14);
+      immUniform1f("size", 5.0f * UI_SCALE_FAC);
+      immBegin(GPU_PRIM_POINTS, uint(screen.size()));
+      for (const float2 &point : screen) {
+        immVertex2fv(point_pos, point);
+      }
+      immEnd();
+      immUnbindProgram();
+    }
+  }
 }
 
 static bool knife_loop_insert(KnifeTool_OpData &data, const float2 &mval, const int mode)
@@ -7018,6 +7109,9 @@ static void knife_preview_draw(bContext *C,
   knife_init_colors(&data.colors);
   if (ED_view3d_axismeld_maya_panel(C)) {
     knife_marker_colors(data.colors, has_props ? &props : nullptr);
+    if (has_props) {
+      data.axismeld_cut_segments = RNA_int_get(&props, "axismeld_cut_segments");
+    }
   }
   knife_pos_data_clear(&data.prev);
 
@@ -7154,8 +7248,9 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
                            event->val == KM_PRESS && !event->modifier && area &&
                            area->runtime.tool && STREQ(area->runtime.tool->idname, "builtin.knife");
   knife_axismeld_step_init(*kcd, op->ptr, first_click);
-  if (first_click && kcd->axismeld_edge_snap && ED_view3d_axismeld_maya_panel(C)) {
+  if ((first_click || loop) && kcd->axismeld_edge_snap && ED_view3d_axismeld_maya_panel(C)) {
     knife_marker_colors(kcd->colors, op->ptr);
+    kcd->axismeld_cut_segments = RNA_int_get(op->ptr, "axismeld_cut_segments");
   }
   if ((first_click || loop) && !quick_slice && kcd->axismeld_edge_snap &&
       !(U.flag & USER_AXISMELD_BLENDER_UI) &&
@@ -7384,6 +7479,16 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
                          true,
                          "Maya Cut Modifiers",
                          "After the first point, use Shift for edge steps and Ctrl to ignore snapping");
+  RNA_def_property_flag(prop, PROP_HIDDEN);
+  prop = RNA_def_int(ot->srna,
+                     "axismeld_cut_segments",
+                     1,
+                     1,
+                     32,
+                     "New Edge Segments",
+                     "Divide each new Multi-Cut or inserted loop edge into equal segments",
+                     1,
+                     8);
   RNA_def_property_flag(prop, PROP_HIDDEN);
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_set_cut_smoothing",
