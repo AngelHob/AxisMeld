@@ -1347,10 +1347,13 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
         layout = self.layout
         layout.context_string_set('axismeld_sidebar', _CHANNEL)
         target = _target(context)
+        token = _channel_token(context) if target is not None else ''
+        reveal = channel_links.take_reveal(context, token)
         if target is None:
             _channel_hint(layout, context)
             return
-        token = _channel_token(context)
+        if reveal is not None:
+            layout.context_string_set('axismeld_reveal_channel', str(reveal))
         heading = layout
         if token in _scrub_preview:
             from .space_axismeld_channel_preview import counts

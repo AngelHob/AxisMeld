@@ -50,7 +50,7 @@ static bool WIDGETGROUP_forcefield_poll(const bContext *C, wmGizmoGroupType * /*
   ViewLayer *view_layer = CTX_data_view_layer(C);
   BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
   Base *base = BKE_view_layer_active_base_get(view_layer);
-  if (base && BASE_SELECTABLE(v3d, base)) {
+  if (base && BASE_SELECTABLE(v3d, base) && !ED_view3d_axismeld_camera_hidden(C, base->object)) {
     const Object *ob = base->object;
     if (ob->pd && ob->pd->forcefield) {
       if (BKE_id_is_editable(CTX_data_main(C), &ob->id)) {

@@ -3,6 +3,7 @@
 """Explicit, paged transform-driver queries. No RNA references survive a query."""
 
 from itertools import count
+from time import monotonic
 from typing import NamedTuple
 
 import bpy
@@ -15,6 +16,7 @@ from .space_axismeld_layout import _t
 
 _PAGE = 4
 _results = {}
+_reveal = {}
 _serial = count(1)
 
 
@@ -28,6 +30,23 @@ class _Link(NamedTuple):
 
 def reset():
     _results.clear()
+    _reveal.clear()
+
+
+def take_reveal(ctx, token):
+    """Only the next Channel Box layout may reveal a successful jump."""
+    if not _reveal or ctx.region.type != 'UI':
+        return None
+    request = _reveal.pop(_view(ctx), None)
+    if not request or not token or ctx.mode != 'OBJECT':
+        return None
+    origin, index, expires = request
+    if monotonic() > expires or origin != _source(ctx, token):
+        return None
+    from . import space_axismeld_dock as dock
+    if dock._channel_selection.get(token) == (1 << index, index):
+        return index
+    return None
 
 
 def _view(ctx):
@@ -188,6 +207,12 @@ class AXISMELD_OT_follow_channel_link(bpy.types.Operator):
                 dock._scrub_targets.pop(oldest, None)
             # Navigation must not change animation curve selection or arm a batch scrub.
             dock._channel_selection[token] = bit, index
+            # Never carry an undrawn request across a long absence from this tab.
+            key = _view(context)
+            _reveal.pop(key, None)
+            if len(_reveal) >= 8:
+                _reveal.pop(next(iter(_reveal)))
+            _reveal[key] = _source(context, token), index, monotonic() + 1.0
         else:
             self.report({'INFO'}, _t(context, 'Object selected. Channel hidden by filter.',
                                     '已选中物体，对应通道被筛选条件隐藏。'))

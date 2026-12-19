@@ -41,6 +41,7 @@
 #include "BKE_lattice.hh"
 #include "BKE_layer.hh"
 #include "BKE_main.hh"
+#include "BKE_wm_runtime.hh"
 #include "BKE_mball.hh"
 #include "BKE_mesh.hh"
 #include "BKE_mesh_wrapper.hh"
@@ -302,6 +303,23 @@ DRWContext::DRWContext(Mode mode_,
   BKE_view_layer_synced_ensure(*DEG_get_bmain(depsgraph), this->scene, this->view_layer);
 
   this->axismeld_shade_selected = axismeld_shade_selected_view(*this);
+  if (this->v3d && this->rv3d && this->rv3d->persp == RV3D_CAMOB &&
+      this->v3d->camera && this->v3d->camera->type == OB_CAMERA &&
+      this->object_mode == OB_MODE_OBJECT && ELEM(this->v3d->shading.type, OB_SOLID, OB_WIRE) &&
+      (mode == VIEWPORT || is_depth() || is_select()) && !this->is_image_render() &&
+      !this->is_viewport_image_render() && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    const wmWindowManager *wm = DEG_get_bmain(depsgraph)->wm.first();
+    if (wm && wm->runtime && !wm->runtime->axismeld_camera_visibility.is_empty()) {
+      const Scene *source = DEG_get_input_scene(depsgraph);
+      const auto *rules = wm->runtime->axismeld_camera_visibility.lookup_ptr(source->id.session_uid);
+      if (rules && (this->axismeld_shade_selected || axismeld_maya_view(*this))) {
+        this->axismeld_camera_visibility = rules;
+        this->axismeld_camera_uid = DEG_get_original(this->v3d->camera)->id.session_uid;
+        this->axismeld_camera_revision = wm->runtime->axismeld_camera_revision;
+      }
+    }
+  }
   this->axismeld_highlight_affected =
       mode == VIEWPORT && this->v3d && this->rv3d && this->object_mode == OB_MODE_OBJECT &&
       (this->v3d->runtime.axismeld_view_options & V3D_AXIS_HIGHLIGHT_AFFECTED) &&
@@ -1018,6 +1036,13 @@ DrawFilter draw_filter_from_viewport_object_impl(const DRWContext &draw_ctx,
     const bool filter_can_exclude_duplis = is_object_instancer(ob) && has_duplis;
     const DrawFilter skip = filter_can_exclude_duplis ? DrawFilter::SkipRecursive :
                                                         DrawFilter::Skip;
+
+    if (draw_ctx.axismeld_camera_visibility &&
+        draw_ctx.axismeld_camera_visibility->hides(DEG_get_original(&ob)->id.session_uid,
+                                                   draw_ctx.axismeld_camera_uid))
+    {
+      return skip;
+    }
 
     /* Take into account viewport settings for object type visibility on an instancer that may
      * spawn duplis. The exclusion applies to its instances too, see: #159219.

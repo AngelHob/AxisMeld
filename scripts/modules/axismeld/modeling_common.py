@@ -1367,6 +1367,33 @@ _specs.extend(pixel_move_entries.SPECS)
 _specs.extend(select_bones_entries.SPECS)
 _specs.extend(gizmo_entries.SPECS)
 _specs.extend(visibility_family_entries.SPECS)
+
+# Maya buildDisplayMenu.mel: doPerCameraVisibility(0..5). Native code owns the
+# selected view-layer bases, including targets omitted from a filtered view.
+CAMERA_VISIBILITY = {
+    'display.camera_exclusive': ('EXCLUSIVE', 'SetExclusiveToCamera', 'Show Only in Target Camera Views'),
+    'display.camera_hide': ('HIDE', 'SetHiddenFromCamera', 'Hide in Target Camera Views'),
+    'display.camera_remove_exclusive': ('REMOVE_EXCLUSIVE', 'CameraRemoveFromExclusive', 'Remove Camera Exclusivity'),
+    'display.camera_remove_hide': ('REMOVE_HIDE', 'CameraRemoveFromHidden', 'Remove Camera Hide Rules'),
+    'display.camera_clear_camera': ('CLEAR_CAMERA', 'CameraRemoveAll', 'Clear Rules for Target Cameras...'),
+    'display.camera_clear_all': ('CLEAR_ALL', 'CameraRemoveAllForAll', 'Clear All Camera Rules in This Scene...'),
+}
+CAMERA_CLEAR = frozenset(key for key, row in CAMERA_VISIBILITY.items() if row[0] in {'CLEAR_CAMERA', 'CLEAR_ALL'})
+_CAMERA_HINT = ('Affect selected non-camera objects. Use selected cameras or, without them, the current camera view. '
+                'Shared across this scene’s camera views for this session only. No render or file changes. '
+                'Use Remove instead of Undo. Reselect in a free view if needed.')
+_CAMERA_CLEAR_HINT = ('Confirm clearing all rules for selected cameras or, if none, the current camera view. '
+                      'All windows in this scene, this session only. No render or file changes. Cannot undo.')
+_CAMERA_ALL_HINT = ('Confirm clearing every camera rule in this scene across windows, regardless of selection. '
+                    'This session only. No render or file changes. Cannot undo.')
+for _key, (_action, _rtc, _label) in CAMERA_VISIBILITY.items():
+    _specs.append(op(_key, _label, 'Display', 'view3d.axismeld_camera_visibility',
+                     modes=O, section=('Per Camera Visibility',), maya=(_rtc,), kwargs={'action': _action},
+                     undo=False, replayable=False, invoke=_key in CAMERA_CLEAR,
+                     source='Maya2026/scripts/startup/buildDisplayMenu.mel: doPerCameraVisibility',
+                     difference=(_CAMERA_ALL_HINT if _action == 'CLEAR_ALL' else
+                                 _CAMERA_CLEAR_HINT if _action == 'CLEAR_CAMERA' else _CAMERA_HINT)))
+
 _specs.extend(volume_entries.SPECS)
 _specs.append(op('transform.proportional.options', 'Proportional Modification Options', 'Modify',
                  'axismeld.proportional_options', modes=ALL, section=('Proportional Editing',), invoke=True,

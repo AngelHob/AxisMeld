@@ -67,6 +67,9 @@ namespace gpu {
 class Texture;
 }
 
+/** Match camera filtering in CPU pick paths. Accept original or evaluated objects. */
+bool ED_view3d_axismeld_camera_hidden(const bContext *C, const Object *object);
+
 /** Shared by the edit overlay and mouse picking. No effect in the native workspace or keymap. */
 bool ED_view3d_axismeld_controls_hidden(const bContext *C, const View3D *view, int object_type);
 bool ED_view3d_axismeld_lattice_shape_hidden(const bContext *C, const View3D *view);

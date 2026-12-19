@@ -5,7 +5,7 @@ import bpy
 from .maya_options import DIALOGS
 from .polygon_display_keys import POLYGON_COMMANDS
 from .modeling_registry import SPECS
-from .modeling_common import WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
+from .modeling_common import CAMERA_CLEAR, CAMERA_VISIBILITY, WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
 from . import sculpt_targets
 from . import color_preview, sculpt_brushes, select_bones_entries
@@ -148,6 +148,7 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    **{key: 'Use a Maya viewport in Object Mode with Solid or Wireframe shading' for key in CAMERA_VISIBILITY},
     **{key: color_preview.MATERIAL_REQUIRED if color_preview.needs_material(key) else color_preview.COLOR_REQUIRED
        for key in color_preview.CHOICES},
     select_bones_entries.BONES: 'Use Pose Mode or edit one armature with bones visible and selectable',
@@ -447,6 +448,8 @@ def run(context, command, *, invoke=True):
         raise ValueError(reason)
     if command in sculpt_targets.DELEGATES:
         return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
+    if not invoke and command in CAMERA_CLEAR:
+        return {'CANCELLED'}
     if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
         return {'CANCELLED'}
     if not invoke and command in sculpt_targets.VERTEX_ROWS:

@@ -1008,6 +1008,7 @@ static bool component_target_valid(bContext *C, const Base *base)
 {
   return base && base->object->type == OB_MESH &&
          base->object->mode == OB_MODE_OBJECT && BASE_SELECTABLE(CTX_wm_view3d(C), base) &&
+         !ED_view3d_axismeld_camera_hidden(C, base->object) &&
          ID_IS_EDITABLE(base->object) && base->object->data &&
          ID_IS_EDITABLE(base->object->data) && !ID_IS_OVERRIDE_LIBRARY(base->object) &&
          !ID_IS_OVERRIDE_LIBRARY(base->object->data);
@@ -1050,6 +1051,7 @@ static bool object_selection_signature(
     const Object *ob = base.object;
     const bool curve = ob->type == OB_CURVES_LEGACY && ob->mode == OB_MODE_OBJECT &&
                        ob->data && BASE_SELECTABLE(CTX_wm_view3d(C), &base) &&
+                       !ED_view3d_axismeld_camera_hidden(C, ob) &&
                        ID_IS_EDITABLE(ob) && ID_IS_EDITABLE(ob->data) &&
                        !ID_IS_OVERRIDE_LIBRARY(ob) && !ID_IS_OVERRIDE_LIBRARY(ob->data);
     if (curve) { curves++; }
@@ -1094,7 +1096,8 @@ static bool object_modeling_context(bContext *C, const HotboxData &data)
 static void component_selection_signature(
     bContext *C,
     std::vector<std::pair<unsigned int, unsigned int>> &selection,
-    unsigned int &active_uid)
+    unsigned int &active_uid,
+    bool *r_camera_hidden_mesh = nullptr)
 {
   ViewLayer *layer = CTX_data_view_layer(C);
   BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
@@ -1102,6 +1105,11 @@ static void component_selection_signature(
   active_uid = active ? active->object->id.session_uid : 0;
   for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
     if (base.flag & BASE_SELECTED) {
+      if (r_camera_hidden_mesh && base.object->type == OB_MESH &&
+          ED_view3d_axismeld_camera_hidden(C, base.object))
+      {
+        *r_camera_hidden_mesh = true;
+      }
       selection.emplace_back(base.object->id.session_uid,
           base.object->data ? static_cast<ID *>(base.object->data)->session_uid : 0);
     }
@@ -1110,7 +1118,9 @@ static void component_selection_signature(
 }
 
 /** Resolve again at release. Neither the display label nor the previous Base pointer is an ID. */
-static Base *component_captured_base(bContext *C, const HotboxData &data)
+static Base *component_captured_base(bContext *C,
+                                     const HotboxData &data,
+                                     const bool enter_edit = false)
 {
   if (!data.component_target_uid || !data.component_data_uid ||
       CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
@@ -1119,8 +1129,11 @@ static Base *component_captured_base(bContext *C, const HotboxData &data)
   }
   std::vector<std::pair<unsigned int, unsigned int>> selection;
   unsigned int active_uid = 0;
-  component_selection_signature(C, selection, active_uid);
-  if (active_uid != data.component_active_uid || selection != data.component_selection) {
+  /* A hidden selected mesh would enter multi-object edit along with the picked mesh.
+   * Do not silently deselect it or expose its geometry by switching modes. */
+  bool hidden_mesh = false;
+  component_selection_signature(C, selection, active_uid, enter_edit ? &hidden_mesh : nullptr);
+  if (hidden_mesh || active_uid != data.component_active_uid || selection != data.component_selection) {
     return nullptr;
   }
   for (Base &base : *BKE_view_layer_object_bases_get(data.component_view_layer)) {
@@ -1151,7 +1164,9 @@ static bool select_captured_object(bContext *C, const HotboxData &data, const bo
   included[target->object] = true;
   std::vector<const Object *> path;
   for (Base &base : *BKE_view_layer_object_bases_get(data.component_view_layer)) {
-    if (!BASE_VISIBLE(view, &base) || !BASE_SELECTABLE(view, &base)) {
+    if (!BASE_VISIBLE(view, &base) || !BASE_SELECTABLE(view, &base) ||
+        ED_view3d_axismeld_camera_hidden(C, base.object))
+    {
       continue;
     }
     bool wanted = &base == target;
@@ -1260,19 +1275,21 @@ static void enable_component_target_commands(std::vector<MenuNode> &nodes)
   }
 }
 
-static bool commit_component_target(bContext *C, const HotboxData &data)
+static bool commit_component_target(bContext *C, const HotboxData &data, const bool enter_edit)
 {
   if (!data.component_target_uid) {
     return true;  // Edit Mesh keeps its existing native editing set.
   }
   ViewLayer *view_layer = CTX_data_view_layer(C);
-  Base *target = component_captured_base(C, data);
+  Base *target = component_captured_base(C, data, enter_edit);
   if (!target) {
     return false;
   }
   if (!(target->flag & BASE_SELECTED)) {
     for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-      ed::object::base_select(&base, ed::object::BA_DESELECT);
+      if ((base.flag & BASE_SELECTED) && !ED_view3d_axismeld_camera_hidden(C, base.object)) {
+        ed::object::base_select(&base, ed::object::BA_DESELECT);
+      }
     }
     ed::object::base_select(target, ed::object::BA_SELECT);
   }
@@ -1996,7 +2013,7 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
       const auto result = axismeld_hotbox_dispatch(C, command.c_str());
       return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
     }
-    if (!component_command(command) || !commit_component_target(C, data)) {
+    if (!component_command(command) || !commit_component_target(C, data, command != "mode.object")) {
       cleanup(C, op);
       return OPERATOR_CANCELLED;
     }

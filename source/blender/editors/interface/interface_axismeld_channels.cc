@@ -141,6 +141,39 @@ bool channel_stack_hit(const ARegion *region, const Block *block, const int xy[2
   return true;
 }
 
+/* offset_panel_block already expressed the button rectangle relative to the panel bottom.
+ * Only the layout immediately following a link jump has a reveal request. */
+static int reveal_channel_scroll(Panel &panel,
+                                 const int header,
+                                 const float scale,
+                                 const int height,
+                                 const int scroll)
+{
+  Block *block = panel.runtime->block;
+  const Button *first = block->first_but();
+  if (!first) {
+    return scroll;
+  }
+  const auto requested = button_context_string_get(first, "axismeld_reveal_channel");
+  if (!requested) {
+    return scroll;
+  }
+  for (const Button &button : block->buttons()) {
+    const auto row = button_context_string_get(&button, "axismeld_channel_row");
+    if (!row || *row != *requested) {
+      continue;
+    }
+    const float origin = float(header + panel.sizey);
+    const int top = int(std::floor((origin - button.rect.ymax) * scale));
+    const int bottom = int(std::ceil((origin - button.rect.ymin) * scale));
+    if (bottom - top > height) {
+      return top + (bottom - top - height) / 2;
+    }
+    return std::clamp(scroll, bottom - height, top);
+  }
+  return scroll;
+}
+
 bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x, int *x, int *y)
 {
   auto &storage = region->runtime->channel_stack;
@@ -273,6 +306,15 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
                           (compact ? parts[bar]->sizey : 0);
       const int content = int(std::ceil(units_y * s.scale));
       s.limit[pane] = std::max(0, content - BLI_rcti_size_y(&box));
+      /* Compact mode positions the scrolling header first. Resolve the offset before
+       * either panel is positioned so the two cannot separate for a frame. */
+      if (i == (compact ? ChannelBar : Channels) && s.limit[0] > 0) {
+        s.scroll[0] = reveal_channel_scroll(*parts[Channels],
+                                            compact ? parts[ChannelBar]->sizey : 0,
+                                            s.scale,
+                                            BLI_rcti_size_y(&box),
+                                            s.scroll[0]);
+      }
       offset = s.scroll[pane] = std::clamp(s.scroll[pane], 0, s.limit[pane]);
     }
     if (i == Channels && !compact && extras.is_empty() && panel.sizey == panel.blocksizey &&

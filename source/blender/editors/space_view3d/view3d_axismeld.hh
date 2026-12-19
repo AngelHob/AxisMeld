@@ -17,6 +17,7 @@ constexpr int AXISMELD_HANDLE_LIMIT = 128;
 const Set<unsigned int> *axismeld_selection_handles(const bContext *C);
 Base *axismeld_pick_selection_handle(const bContext *C, const int mval[2]);
 void VIEW3D_OT_axismeld_selection_handles(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_camera_visibility(wmOperatorType *ot);
 struct wmOperator;
 struct wmOperatorType;
 void axismeld_preselection_init(ARegion *region);

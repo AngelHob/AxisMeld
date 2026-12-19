@@ -46,6 +46,7 @@
 #include "BKE_lib_remap.hh"
 #include "BKE_library.hh"
 #include "BKE_main.hh"
+#include "BKE_wm_runtime.hh"
 #include "BKE_report.hh"
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
@@ -468,6 +469,37 @@ void WM_main_remap_editor_id_reference(const bke::id::IDRemapper &mappings)
   }
 
   mappings.iter([](ID *old_id, ID *new_id) { ed::asset::list::storage_id_remap(old_id, new_id); });
+
+  /* Drop deleted targets and cameras together, including the last exclusive camera.
+   * Renames and undo remaps that keep an ID's session identity keep its view relationships. */
+  if (wmWindowManager *wm = bmain->wm.first();
+      wm && wm->runtime && !wm->runtime->axismeld_camera_visibility.is_empty())
+  {
+    Set<unsigned int> removed;
+    mappings.iter([&](ID *old_id, ID *new_id) {
+      if (old_id && ELEM(GS(old_id->name), ID_OB, ID_SCE) &&
+          (!new_id || old_id->session_uid != new_id->session_uid))
+      {
+        removed.add(old_id->session_uid);
+      }
+    });
+    if (!removed.is_empty()) {
+      wm->runtime->axismeld_camera_visibility.remove_if([&](auto scene) {
+        if (removed.contains(scene.key)) {
+          return true;
+        }
+        scene.value.objects.remove_if([&](auto item) {
+          auto obsolete = [&](const unsigned int uid) { return removed.contains(uid); };
+          item.value.exclusive.remove_if(obsolete);
+          item.value.hidden.remove_if(obsolete);
+          return removed.contains(item.key) ||
+                 (item.value.exclusive.is_empty() && item.value.hidden.is_empty());
+        });
+        return scene.value.objects.is_empty();
+      });
+      ++wm->runtime->axismeld_camera_revision;
+    }
+  }
 
   if (wmWindowManager *wm = bmain->wm.first()) {
     if (wmMsgBus *mbus = wm->runtime->message_bus) {

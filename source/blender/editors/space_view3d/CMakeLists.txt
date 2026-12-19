@@ -19,6 +19,7 @@ set(INC_SYS
 set(SRC
   drawobject.cc
   space_view3d.cc
+  view3d_axismeld_camera_visibility.cc
   view3d_axismeld_components.cc
   view3d_axismeld_copy_intern.hh
   view3d_axismeld_masked_copy.cc

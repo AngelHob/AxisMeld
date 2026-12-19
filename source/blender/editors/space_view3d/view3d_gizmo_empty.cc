@@ -121,7 +121,7 @@ static bool WIDGETGROUP_empty_image_poll(const bContext *C, wmGizmoGroupType * /
   ViewLayer *view_layer = CTX_data_view_layer(C);
   BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
   Base *base = BKE_view_layer_active_base_get(view_layer);
-  if (base && BASE_SELECTABLE(v3d, base)) {
+  if (base && BASE_SELECTABLE(v3d, base) && !ED_view3d_axismeld_camera_hidden(C, base->object)) {
     const Object *ob = base->object;
     if (ob->type == OB_EMPTY) {
       if (ob->empty_drawtype == OB_EMPTY_IMAGE) {

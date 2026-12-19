@@ -25,6 +25,7 @@ from .context_modeling_hotbox import (modeling_root, MODEL_ROOTS, MODEL_COMPANIO
 from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
                                      OBJECT_MENU_COMMANDS, OBJECT_OPTION_COMMANDS, object_modeling_targets, snapshot_targets,
                                      PROJECTION_COMMANDS, projection_targets)
+from .modeling_common import CAMERA_CLEAR
 from .modeling_registry import SPECS as MODELING_SPECS
 from .hotbox_catalog import default_catalog, command_policy, CONTROL_UNAVAILABLE_INDICATORS
 from . import mask_menu
@@ -136,6 +137,23 @@ def _polygon_scope(identifier, command):
                 return 'SELECTED'
             if prefix == CREATE_MENU + '.polygon_display_all':
                 return 'ALL'
+    return None
+
+
+def _camera_clear_source(context, command):
+    scope = (context.scene.session_uid, context.view_layer.as_pointer())
+    if command == 'display.camera_clear_all':
+        return scope
+    # Do not use selected_objects here: a filtered base may still be selected.
+    layer = context.view_layer
+    cameras = frozenset(obj.session_uid for obj in layer.objects
+                        if obj.type == 'CAMERA' and obj.select_get(view_layer=layer))
+    if cameras:
+        return scope, 'selected', cameras
+    if getattr(context.region_data, 'view_perspective', None) == 'CAMERA':
+        camera = context.space_data.camera
+        if camera and camera.type == 'CAMERA':
+            return scope, 'view', camera.session_uid
     return None
 
 
@@ -280,6 +298,21 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
             from . import navigation_options
             return space_axismeld_dock._after_hotbox_release(
                 context, lambda ctx, _token: navigation_options.run(ctx, command), defer=True)
+        if command in CAMERA_CLEAR:
+            from bl_ui import space_axismeld_dock as dock
+            if (polygon_row or not dock.hotbox_editor_available(context) or
+                    not adapter.available(context, command)[0]):
+                return {'CANCELLED'}
+            scope = _camera_clear_source(context, command)
+            if not scope:
+                return {'CANCELLED'}
+
+            def clear_after_release(ctx, _token):
+                if scope != _camera_clear_source(ctx, command) or not adapter.available(ctx, command)[0]:
+                    return {'CANCELLED'}
+                return adapter.run(ctx, command, invoke=True)
+
+            return dock._after_hotbox_release(context, clear_after_release, defer=True)
         if command in window_preview.ROWS:
             return {'CANCELLED'} if polygon_row else window_preview.hotbox(context, command)
         if command in menubar_actions.WINDOW_EDITOR_ROWS:

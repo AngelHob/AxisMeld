@@ -22,6 +22,10 @@
 
 namespace blender {
 
+namespace bke {
+struct AxisMeldCameraVisibility;
+}
+
 namespace gpu {
 class Batch;
 class Shader;
@@ -341,6 +345,10 @@ struct DRWContext {
   bool axismeld_shade_selected = false;
   /** Source viewport filter, also used by its Playblast view copy. */
   bool axismeld_hide_image_empties = false;
+  /** Borrowed from the window manager for this synchronous interactive draw only. */
+  const bke::AxisMeldCameraVisibility *axismeld_camera_visibility = nullptr;
+  unsigned int axismeld_camera_uid = 0;
+  uint64_t axismeld_camera_revision = 0;
   bool axismeld_wire_unselected(const Object &ob) const;
   /** Interactive overlays only. Never mark a selection ID or alter its wire color. */
   bool axismeld_highlight_affected = false;

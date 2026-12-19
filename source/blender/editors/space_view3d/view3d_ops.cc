@@ -203,6 +203,7 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_live);
   WM_operatortype_append(VIEW3D_OT_axismeld_live_clear);
   WM_operatortype_append(VIEW3D_OT_axismeld_selection_handles);
+  WM_operatortype_append(VIEW3D_OT_axismeld_camera_visibility);
   WM_operatortype_append(VIEW3D_OT_axismeld_view_back);
   WM_operatortype_append(VIEW3D_OT_axismeld_view_along_axis);
   WM_operatortype_append(VIEW3D_OT_axismeld_look_at_selection);

@@ -28,7 +28,7 @@ from .sculpt_brushes import BRUSH_LABELS, STROKES
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from . import window_preview
 from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, STEREO, WINDOW_ADAPTERS
-from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, FILTER_REASON, ISOLATE_ACTIONS, ISOLATE_REASON,
+from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, CAMERA_VISIBILITY, FILTER_REASON, ISOLATE_ACTIONS, ISOLATE_REASON,
                               ISOLATE_VIEW_REASON, VIEWPORT_FILTERS, VIEWPORT_SETTINGS)
 
 
@@ -329,6 +329,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    *CAMERA_VISIBILITY,
     *color_preview.CHOICES,
     'curve.lock_length', 'curve.unlock_length',
     'display.camera_light_controls', 'display.highlight_affected',

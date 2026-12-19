@@ -125,9 +125,9 @@ static bool WIDGETGROUP_armature_spline_poll(const bContext *C, wmGizmoGroupType
   ViewLayer *view_layer = CTX_data_view_layer(C);
   BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
   Base *base = BKE_view_layer_active_base_get(view_layer);
-  if (base && BASE_SELECTABLE(v3d, base)) {
+  if (base && BASE_SELECTABLE(v3d, base) && !ED_view3d_axismeld_camera_hidden(C, base->object)) {
     Object *ob = BKE_object_pose_armature_get(base->object);
-    if (ob) {
+    if (ob && !ED_view3d_axismeld_camera_hidden(C, ob)) {
       const bArmature *arm = id_cast<const bArmature *>(ob->data);
       if (arm->drawtype == ARM_DRAW_TYPE_B_BONE) {
         bPoseChannel *pchan = BKE_pose_channel_active_if_bonecoll_visible(ob);

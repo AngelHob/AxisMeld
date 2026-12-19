@@ -14,6 +14,7 @@
 
 #include "DNA_windowmanager_types.h"
 
+#include "BLI_map.hh"
 #include "BLI_set.hh"
 #include "BLI_vector.hh"
 
@@ -45,7 +46,28 @@ using wmNotifierQueueSet = Set<const wmNotifier *,
                                wmNotifierHashForQueue,
                                wmNotifierEqForQueue>;
 
+/** Object and camera session IDs, never owning references or rendered visibility flags. */
+struct AxisMeldCameraRule {
+  Set<unsigned int, 1> exclusive;
+  Set<unsigned int, 1> hidden;
+};
+
+struct AxisMeldCameraVisibility {
+  Map<unsigned int, AxisMeldCameraRule> objects;
+
+  bool hides(const unsigned int object, const unsigned int camera) const
+  {
+    const AxisMeldCameraRule *rule = objects.lookup_ptr(object);
+    return rule && (rule->hidden.contains(camera) ||
+                    (!rule->exclusive.is_empty() && !rule->exclusive.contains(camera)));
+  }
+};
+
 struct WindowManagerRuntime {
+  /** Scene-specific visibility shared across this session's interactive camera views. */
+  Map<unsigned int, AxisMeldCameraVisibility> axismeld_camera_visibility;
+  uint64_t axismeld_camera_revision = 0;
+
   /** Session-only opt-in shared by the Maya move, rotate and scale tools. */
   bool axismeld_shift_duplicate = false;
   bool axismeld_shift_extrude = false;

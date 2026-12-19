@@ -167,6 +167,8 @@ struct SceneState {
   bool xray_mode = false;
   int flat_triangles = 0;
   int axismeld_vertex_blend = 0;
+  unsigned int axismeld_camera_uid = 0;
+  uint64_t axismeld_camera_revision = 0;
 
   DRWState cull_state = DRW_STATE_NO_DRAW;
   Vector<float4> clip_planes;
