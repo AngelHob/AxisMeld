@@ -1665,8 +1665,67 @@ void outliner_scroll_to_active(SpaceOutliner *space_outliner, ARegion *region, s
   }
 }
 
-static wmOperatorStatus outliner_show_active_exec(bContext *C, wmOperator * /*op*/)
+/* Reveal only real object rows already present in this filtered view-layer tree. */
+static wmOperatorStatus outliner_axismeld_reveal_selected(bContext *C, wmOperator *op)
 {
+  SpaceOutliner *space = CTX_wm_space_outliner(C);
+  if (space->outlinevis != SO_VIEW_LAYER || !(space->flag & SO_SYNC_SELECT) ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT || !space->runtime)
+  {
+    return OPERATOR_CANCELLED;
+  }
+
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  const Object *active = BKE_view_layer_active_object_get(layer);
+  TreeElement *first = nullptr;
+  TreeElement *last = nullptr;
+  TreeElement *focus = nullptr;
+  tree_iterator::all(space->runtime->tree, [&](TreeElement *te) {
+    const TreeStoreElem *store = TREESTORE(te);
+    if (store->type != TSE_SOME_ID || te->idcode != ID_OB || !store->id ||
+        !te->directdata || (te->flag & TE_CHILD_NOT_IN_COLLECTION))
+    {
+      return;
+    }
+    Object *object = id_cast<Object *>(store->id);
+    Base *base = BKE_view_layer_base_find(layer, object);
+    if (!base || te->directdata != base || !(base->flag & BASE_SELECTED)) {
+      return;
+    }
+    /* Preorder traversal includes the descendants of collapsed rows. */
+    outliner_open_back(te);
+    if (!first) {
+      first = te;
+    }
+    last = te;
+    if (!focus && object == active) {
+      focus = te;
+    }
+  });
+  if (!first) {
+    BKE_report(op->reports, RPT_INFO, "No selected objects in the current Outliner tree");
+    return OPERATOR_CANCELLED;
+  }
+
+  ARegion *region = CTX_wm_region(C);
+  outliner_set_coordinates(region, space);
+  const View2D &view = region->v2d;
+  const float height = BLI_rctf_size_y(&view.cur);
+  const float center = first->ys - last->ys + UI_UNIT_Y <= height ?
+                           0.5f * (first->ys + last->ys) :
+                           (focus ? focus : first)->ys;
+  const float target = center + 0.5f * (height + UI_UNIT_Y);
+  outliner_scroll_view(space, region, int(target - view.cur.ymax));
+  ED_region_tag_redraw_no_rebuild(region);
+  return OPERATOR_FINISHED;
+}
+
+static wmOperatorStatus outliner_show_active_exec(bContext *C, wmOperator *op)
+{
+  if (RNA_boolean_get(op->ptr, "axismeld_selected_paths")) {
+    return outliner_axismeld_reveal_selected(C, op);
+  }
   SpaceOutliner *space_outliner = CTX_wm_space_outliner(C);
   const Scene *scene = CTX_data_scene(C);
   ViewLayer *view_layer = CTX_data_view_layer(C);
@@ -1715,6 +1774,16 @@ void OUTLINER_OT_show_active(wmOperatorType *ot)
   /* callbacks */
   ot->exec = outliner_show_active_exec;
   ot->poll = ED_operator_region_outliner_active;
+  ot->get_description = [](bContext *, wmOperatorType *, PointerRNA *ptr) -> std::string {
+    if (ptr && RNA_boolean_get(ptr, "axismeld_selected_paths")) {
+      return TIP_("Expand paths to selected objects in this Outliner without changing filters");
+    }
+    return "";
+  };
+
+  PropertyRNA *prop = RNA_def_boolean(
+      ot->srna, "axismeld_selected_paths", false, "Reveal Selected Object Paths", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 /** \} */

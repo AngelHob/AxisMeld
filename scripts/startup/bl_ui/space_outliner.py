@@ -237,6 +237,13 @@ class OUTLINER_MT_context_menu_view(Menu):
         layout = self.layout
 
         layout.operator("outliner.show_active")
+        if _maya_outliner(context) and context.mode == 'OBJECT' and context.space_data.use_sync_select:
+            from .space_axismeld_layout import _t
+            layout.operator(
+                "outliner.show_active",
+                text=_t(context, "Reveal Selected Object Paths", "展开所选物体路径"),
+                translate=False,
+            ).axismeld_selected_paths = True
 
         layout.separator()
 

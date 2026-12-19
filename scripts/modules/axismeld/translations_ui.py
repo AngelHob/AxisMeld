@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Expand paths to selected objects in this Outliner without changing filters': '展开当前大纲中所选物体的路径，保留筛选。',
+    'No selected objects in the current Outliner tree': '当前大纲树中没有选中的物体。',
+    'Reveal Selected Object Paths': '展开所选物体路径',
     'Unlock Selection in Transform Tools': '变换时解除选择锁定',
     'Create at Default Size': '按默认尺寸创建',
     'Use Default': '使用默认值',
