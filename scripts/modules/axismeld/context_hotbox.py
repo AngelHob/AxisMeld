@@ -62,6 +62,9 @@ COMPONENT_MENU_COMMANDS = {COMPONENT_MENU + '.' + suffix: command for suffix, co
     ('metadata.visualize', 'context.attribute_distribution'),
     ('metadata.stream.data', 'context.attribute_values'),
     ('actions.bounds', 'context.object.bounds'),
+    ('uv_sets.linking', 'context.uv_links'),
+    ('uv_sets.editor', 'context.uv_set_editor'),
+    ('uv_sets.data', 'context.choose_uv_set'),
     ('color_sets.editor', 'context.color_editor'),
     ('color_sets.data', 'context.color_sets'),
     ('material_attributes', 'context.material_attributes'),
@@ -93,18 +96,18 @@ UNAVAILABLE_INDICATORS = {}
 def target_provider(command):
     # The menu catalog is also built outside Blender. Import the operators only on demand.
     from . import (context_attributes, context_clips, context_colors, context_history, context_instances,
-                   context_materials,
-                   context_metadata, context_object_actions)
+                   context_materials, context_metadata, context_object_actions, context_uv_links, context_uv_sets)
     return next((module for module in (context_attributes, context_clips, context_colors, context_history,
-                                       context_instances, context_materials, context_metadata, context_object_actions)
+                                       context_instances, context_materials, context_metadata, context_object_actions,
+                                       context_uv_links, context_uv_sets)
                  if command in module.COMMANDS), None)
 
 
 def component_companion(node):
     """Screenshot's 22 main rows and seven visible group separators.
 
-    Keep unavailable DG, UV and plug-in entries separate from the supported
-    Blender object, material, modifier, paint and attribute operations.
+    The fixed companion rows only act on a checked selection or a captured object.
+    Availability is resolved by the corresponding provider when opening the menu.
     """
     def row(suffix, label, reason='', *, options=False, checked=None):
         identifier = COMPONENT_MENU + '.' + suffix
@@ -125,9 +128,6 @@ def component_companion(node):
 
     def sep(suffix):
         return node(COMPONENT_MENU + '.separator_' + suffix, 'separator', '', enabled=False)
-
-    def dynamic(suffix, label='Target data unavailable'):
-        return row(suffix, label, 'Captured-target data bridge not implemented; active-object data is not substituted')
 
     # historyPopupFill.mel:248-262,367-377; dynamic node options need real node IDs.
     def history(suffix, label):
@@ -175,8 +175,8 @@ def component_companion(node):
                 row('actions.unparent', 'Unparent', 'Blender Keep Transform on current Object selection only'),
                 row('actions.bounds', 'Bounding Box'),
             )),
-            menu('uv_sets', 'UV Sets', (row('uv_sets.linking', 'UV Linking...'),
-                row('uv_sets.editor', 'UV Set Editor'), sep('uv_sets'), dynamic('uv_sets.data', 'UV sets unavailable'))),
+            menu('uv_sets', 'UV Sets', (row('uv_sets.linking', 'Inspect UV Links…'),
+                row('uv_sets.editor', 'UV Set Editor'), sep('uv_sets'), row('uv_sets.data', 'Choose UV Set…'))),
             menu('color_sets', 'Color Sets', (row('color_sets.editor', 'Color Set Editor'),
                 sep('color_sets'), row('color_sets.data', 'Choose Color Set…'))),
             menu('time_editor', 'Time Editor', (clips,)), sep('time_editor'),

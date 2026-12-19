@@ -2090,6 +2090,8 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Include Parent Strips': '包含父片段',
  'Stop playback and leave NLA Tweak Mode first': '请先停止播放并退出 NLA 微调模式',
  'Select Referencing Collection Instances…': '选择引用此物体的集合实例…',
+ 'Choose UV Set…': '选择 UV 集…',
+ 'Inspect UV Links…': '查看 UV 链接…',
  'New from Surface Shader…': '从表面着色器新建…',
  'Surface shader presets require EEVEE or Cycles': '表面着色器预设需要 EEVEE 或 Cycles',
  'Edit Shared Pivot': '编辑共用枢轴',
