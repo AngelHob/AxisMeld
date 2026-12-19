@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 1197 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
+新增 1198 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -808,6 +808,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | normals.average_corner / Mesh Display > Average Normals | Average Normals: Corner / adapted | EDIT_MESH / mesh.average_normals EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender custom-normal, face-area or corner-angle weighting. |
 | mesh.bevel_edges.options / Edit Mesh > Components | Bevel Edge Options / adapted | EDIT_MESH / axismeld.mesh_parameters INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Adjust native mesh parameters before applying to the current selection. |
 | mesh.bevel_vertices.options / Edit Mesh > Components | Chamfer Vertex Options / adapted | EDIT_MESH / axismeld.mesh_parameters INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Adjust native mesh parameters before applying to the current selection. |
+| mesh.merge_border_edges.options / Edit Mesh > Components | Merge Border Edges Options / blender | EDIT_MESH / axismeld.mesh_parameters INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Adjust native mesh parameters before applying to the current selection. |
 | mesh.merge_distance.options / Edit Mesh > Components | Merge by Distance Options / adapted | EDIT_MESH / axismeld.mesh_parameters INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Adjust native mesh parameters before applying to the current selection. |
 | mesh.average_vertices.options / Edit Mesh > Components | Average Vertices Options / blender | EDIT_MESH / axismeld.mesh_parameters INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Adjust native mesh parameters before applying to the current selection. |
 | mesh.poke_faces.options / Edit Mesh > Components | Poke Face Options / adapted | EDIT_MESH / axismeld.mesh_parameters INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Adjust native mesh parameters before applying to the current selection. |

@@ -1729,6 +1729,23 @@ static bool axismeld_transform_gizmo_visible(const ScrArea &area, const View3D &
                                     V3D_GIZMO_SHOW_OBJECT_ROTATE | V3D_GIZMO_SHOW_OBJECT_SCALE));
 }
 
+static bool axismeld_draw_in_maya_panel(const bContext *C)
+{
+  const WorkSpace *workspace = CTX_wm_workspace(C);
+  const bScreen *screen = CTX_wm_screen(C);
+  const wmWindow *window = CTX_wm_window(C);
+  if (!window || !workspace || !screen || screen->temp ||
+      (window->parent && WM_window_get_active_workspace(window->parent) != workspace) ||
+      (G.factory_startup ? !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") :
+                           (U.flag & USER_AXISMELD_BLENDER_UI)))
+  {
+    return false;
+  }
+  const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                       "axismeld_maya_layout");
+  return tag && tag->type == IDP_INT && IDP_int_get(tag) == 1;
+}
+
 static void draw_axismeld_transform_center(const bContext *C,
                                            const View3D &view,
                                            const ARegion *region,
@@ -1736,21 +1753,9 @@ static void draw_axismeld_transform_center(const bContext *C,
 {
   /* Object mode only: the native edit/pose gizmo paths may update edit caches or scan vertices. */
   const ScrArea *area = CTX_wm_area(C);
-  const WorkSpace *workspace = CTX_wm_workspace(C);
-  const bScreen *screen = CTX_wm_screen(C);
-  const wmWindow *window = CTX_wm_window(C);
-  if (!window || !area || !workspace || !screen || screen->temp || region != CTX_wm_region(C) ||
-      (window->parent && WM_window_get_active_workspace(window->parent) != workspace) ||
-      CTX_data_mode_enum(C) != CTX_MODE_OBJECT || G.moving ||
-      (G.factory_startup ? !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") :
-                           (U.flag & USER_AXISMELD_BLENDER_UI)) ||
-      axismeld_transform_gizmo_visible(*area, view))
+  if (!area || region != CTX_wm_region(C) || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+      G.moving || !axismeld_draw_in_maya_panel(C) || axismeld_transform_gizmo_visible(*area, view))
   {
-    return;
-  }
-  const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace->id.properties,
-                                                       "axismeld_maya_layout");
-  if (!tag || tag->type != IDP_INT || IDP_int_get(tag) != 1) {
     return;
   }
   const short pivot = CTX_data_scene(C)->toolsettings->transform_pivot_point;
@@ -2001,7 +2006,11 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
     bool region_ok = (region->alignment != RGN_ALIGN_QSPLIT ||
                       region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopLeft);
 
-    if ((v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) == 0) {
+    /* Presentation only. Keep the overlay bits, engine messages and other draw handlers intact. */
+    const bool show_hud = !v3d->runtime.axismeld_hide_viewport_hud ||
+                          !axismeld_draw_in_maya_panel(C);
+    const bool show_text = (v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) == 0;
+    if (show_hud && show_text) {
       if (U.uiflag & USER_SHOW_VIEWPORTNAME) {
         draw_viewport_name(C, region, v3d, xoffset, &yoffset);
       }
@@ -2021,18 +2030,17 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
         draw_frame_info(scene, xoffset, &yoffset);
         BLF_color4fv(font_id, text_color);
       }
-
-      if (region_ok) {
-        DRW_draw_region_engine_info(xoffset, &yoffset, VIEW3D_OVERLAY_LINEHEIGHT);
-      }
+    }
+    if (show_text && region_ok) {
+      DRW_draw_region_engine_info(xoffset, &yoffset, VIEW3D_OVERLAY_LINEHEIGHT);
     }
 
-    if (v3d->overlay.flag & V3D_OVERLAY_PERFORMANCE && region_ok) {
+    if (show_hud && (v3d->overlay.flag & V3D_OVERLAY_PERFORMANCE) && region_ok) {
       draw_performance_stats(
           depsgraph, scene, v3d, text_color, xoffset, &yoffset, VIEW3D_OVERLAY_LINEHEIGHT);
     }
 
-    if (v3d->overlay.flag & V3D_OVERLAY_STATS && region_ok) {
+    if (show_hud && (v3d->overlay.flag & V3D_OVERLAY_STATS) && region_ok) {
       View3D *v3d_local = v3d->localvd ? v3d : nullptr;
       ED_info_draw_stats(
           bmain, scene, view_layer, v3d_local, xoffset, &yoffset, VIEW3D_OVERLAY_LINEHEIGHT);
@@ -2042,7 +2050,7 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
      * is normally orthographic and only needs the shared readouts. */
     const bool quad_user = region->alignment == RGN_ALIGN_QSPLIT &&
                            region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopRight;
-    if ((region_ok || quad_user) && (v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) == 0) {
+    if (show_hud && show_text && (region_ok || quad_user)) {
       int flags = ED_axismeld_hud_readouts_get(v3d);
       if (region->alignment == RGN_ALIGN_QSPLIT) {
         flags = quad_user ? (flags & HUD_LENS) : (flags & ~HUD_LENS);

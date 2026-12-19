@@ -589,6 +589,7 @@
 "mesh.make_hole_copy",
 "mesh.make_hole_copy.options",
 "mesh.merge_border_edges",
+"mesh.merge_border_edges.options",
 "mesh.merge_center",
 "mesh.merge_collapse",
 "mesh.merge_cursor",

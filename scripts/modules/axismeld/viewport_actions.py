@@ -101,6 +101,8 @@ UNDOABLE_MOVEMENT = 'view.undoable_movement'
 VIEW_BACK = 'view.undo_view_change'
 VIEW_FORWARD = 'view.redo_view_change'
 VIEW_HOME = 'view.default_view'
+VIEWPORT_HUD = 'view.viewport_hud'
+VIEWPORT_HUD_LABEL = 'HUD (Text and Statistics)'
 CAMERA_SEARCH = MappingProxyType({
     'view.find_perspective_camera': ('PERSP', 'perspective', 'Perspective', 'Find Perspective Camera...', '查找透视摄影机…'),
     'view.find_orthographic_camera': ('ORTHO', 'orthographic', 'Orthographic', 'Find Orthographic Camera...', '查找正交摄影机…'),
@@ -108,6 +110,7 @@ CAMERA_SEARCH = MappingProxyType({
 VIEW_CONTROL_ROWS = MappingProxyType({
     **{key: ('panel.find.' + row[1], 'maya.pane.panels.' + row[1]) for key, row in CAMERA_SEARCH.items()},
     VIEW_HOME: ('maya.pane.view.default_view', 'pane.view'),
+    VIEWPORT_HUD: ('maya.pane.show.viewport.hud', 'maya.pane.show.viewport'),
     UNDOABLE_MOVEMENT: ('maya.pane.view.camera_settings.undoable_movement', 'maya.pane.view.camera_settings'),
     VIEW_CLIP: ('panel.view.clip_range', 'maya.pane.view.camera_settings'),
     IGNORE_PAN_ZOOM: ('maya.pane.view.camera_settings.ignore_2d_pan_zoom', 'maya.pane.view.camera_settings'),
@@ -241,6 +244,8 @@ COMMANDS = MappingProxyType({
                 'Go back one step in this free view without undoing scene edits.'),
     VIEW_FORWARD: (VIEW_FORWARD, ('View', 'Redo View Change'),
                    'Go forward one step in this free view without redoing scene edits.'),
+    VIEWPORT_HUD: (VIEWPORT_HUD, ('Show', 'Viewport', 'HUD'),
+                   'Toggle viewport text, statistics, performance and AxisMeld readouts. Keep individual settings.'),
     VIEW_HOME: (VIEW_HOME, ('View', 'Default View'),
                 'Restore the initial AxisMeld angle and distance in one unlocked free perspective view. Keep the lens.'),
     FRAME_CHILDREN: (FRAME_CHILDREN, ('View', 'Frame Selection with Children'),
@@ -687,6 +692,9 @@ def _view_toggle(command):
 
 
 def command_state(context, command):
+    if command == VIEWPORT_HUD:
+        value = getattr(getattr(context, 'space_data', None), 'axismeld_viewport_hud', None)
+        return ('checkbox', value) if value is not None else None
     if command == FLAT_MESH:
         from . import flat_viewport
         return 'radio', flat_viewport.state(context)
@@ -784,6 +792,15 @@ _VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, LOCK_CAMERA, UNDOABLE_MOVEMEN
 
 
 def available(context, command):
+    if command == VIEWPORT_HUD:
+        if not _viewport_context(context) or command_state(context, command) is None:
+            return False, 'This HUD setting requires a supported 3D viewport'
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        if not is_maya_panel(context) or context.area.spaces.active != context.space_data:
+            return False, 'Requires a supported Maya viewport'
+        if not context.space_data.overlay.show_overlays:
+            return False, 'Enable overlays in this viewport first'
+        return True, ''
     if command in _VIEW_OPERATORS and not _viewport_context(context):
         return False, 'Requires a 3D viewport'
     if command == CYCLE_RIG:
@@ -896,6 +913,13 @@ def available(context, command):
 
 
 def run(context, command):
+    if command == VIEWPORT_HUD:
+        if not available(context, command)[0]:
+            return {'CANCELLED'}
+        view = context.space_data
+        view.axismeld_viewport_hud = not view.axismeld_viewport_hud
+        context.area.tag_redraw()
+        return {'FINISHED'}
     if command in _VIEW_OPERATORS and not _viewport_context(context):
         return {'CANCELLED'}
     if command == CYCLE_RIG:

@@ -20,6 +20,8 @@ ENTRIES = {
     'mesh.bevel_edges': Parameters('Bevel Edge Options', 'bevel', 'edges', _BEVEL, 'bevel', 'BevelPolygon'),
     'mesh.bevel_vertices': Parameters('Chamfer Vertex Options', 'bevel', 'vertices',
                                       _BEVEL, 'chamfer_vertices', 'ChamferVertex'),
+    'mesh.merge_border_edges': Parameters('Merge Border Edges Options', 'axismeld_merge_border_edges',
+                                          'two_edges', ('border_limit', 'world_space')),
     'mesh.merge_distance': Parameters('Merge by Distance Options', 'remove_doubles', 'two_vertices',
                                       ('threshold', 'use_centroid'), 'merge', 'PolyMerge'),
     'mesh.average_vertices': Parameters('Average Vertices Options', 'vertices_smooth', 'vertices',

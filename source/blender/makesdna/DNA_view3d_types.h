@@ -124,9 +124,6 @@ enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_PICK_ROOT = (1 << 18),
   V3D_RUNTIME_AXIS_XRAY_COMPONENTS = (1 << 19),
   V3D_RUNTIME_AXIS_FLAT_TRIANGLES = (1 << 20),
-  /** Navigation history defaults on. A transition invalidates every quad slot. */
-  V3D_RUNTIME_AXIS_HISTORY_DISABLED = (1 << 21),
-  V3D_RUNTIME_AXIS_HISTORY_STALE = (1 << 22),
 };
 ENUM_OPERATORS(eView3D_Runtime_Flag)
 
@@ -783,7 +780,12 @@ struct View3D_Runtime {
 
   /** A zeroed runtime uses the native scale. */
   float axismeld_manipulator_size = 0;
-  char _pad_axismeld[4] = {};
+  /** Never alias the surface and lattice point filters or transform center in #flag.
+   * Navigation history defaults on. A transition invalidates every quad slot. */
+  char axismeld_history_disabled = 0;
+  char axismeld_history_stale = 0;
+  char axismeld_hide_viewport_hud = 0;
+  char _pad_axismeld[1] = {};
 };
 
 /** 3D ViewPort Struct. */

@@ -452,6 +452,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.undo_view_change",
                                                   "view.redo_view_change",
                                                   "view.default_view",
+                                                  "view.viewport_hud",
                                                   "view.clip_range",
                                                   "view.undoable_movement",
                                                   "view.ignore_2d_pan_zoom",
@@ -908,6 +909,8 @@ struct Parser {
             (out.command == "view.gizmo_settings" && parent_id != "pane.show") ||
             !panel_matches("view.overlay_settings", "panel.view.overlay_settings") ||
             (out.command == "view.overlay_settings" && parent_id != "pane.show") ||
+            !panel_matches("view.viewport_hud", "maya.pane.show.viewport.hud") ||
+            (out.command == "view.viewport_hud" && parent_id != "maya.pane.show.viewport") ||
             !panel_matches("view.object_types", "panel.view.object_types") ||
             (out.command == "view.object_types" && parent_id != "maya.pane.show.viewport"))
         {

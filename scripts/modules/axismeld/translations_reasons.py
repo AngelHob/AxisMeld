@@ -225,6 +225,7 @@ ZH_HANS = {
  'An active camera is required': '需要活动摄影机',
  'This HUD setting requires a supported 3D viewport': '此项抬头显示需要可用的 3D 视图',
  'Enable gizmos and navigation in this viewport first': '请先启用此视图的 gizmo 和导航控件',
+ 'Toggle viewport text, statistics, performance and AxisMeld readouts. Keep individual settings.': '切换此视图的文字、统计、性能和 AxisMeld 读数，保留各项设置。',
  'Enable overlays in this viewport first': '请先启用此视图的叠加显示',
  'Enable general text in this viewport first': '请先启用此视图的文本叠加',
  'Enable Current Frame + Object first': '请先启用“当前帧和物体名”',

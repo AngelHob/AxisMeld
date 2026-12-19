@@ -23,11 +23,56 @@ def _switch(name, start=False):
     return BoolProperty(name=name, default=start, options={'SKIP_SAVE'})
 
 
+def border_poll(context):
+    return (bpy.ops.mesh.axismeld_merge_border_edges.poll() and
+            tuple(context.objects_in_mode) == (context.edit_object,))
+
+
+def _border_snapshot(context):
+    import bmesh
+    from math import hypot, isfinite
+
+    if not border_poll(context):
+        return None
+    obj = context.edit_object
+    bm = bmesh.from_edit_mesh(obj.data)
+    matrix = obj.matrix_world.copy()
+    linear = matrix.to_3x3()
+    if not all(isfinite(x) for row in matrix for x in row) or not abs(linear.determinant()) > 1e-12:
+        return None
+    ends, stamps = [], []
+    for edge in bm.edges:
+        if not edge.select:
+            continue
+        if edge.hide or not edge.is_boundary or len(ends) == 2:
+            return None
+        loop, = edge.link_loops
+        a, b = loop.vert, loop.link_loop_next.vert
+        if (loop.face.hide or a.hide or b.hide or not a.is_manifold or not b.is_manifold or
+                not all(isfinite(x) for x in (*a.co, *b.co))):
+            return None
+        ends.append((a, b))
+        stamps.append((hash(edge), hash(loop.face), hash(a), hash(b), tuple(a.co), tuple(b.co)))
+    if len(ends) != 2 or any(v in ends[1] for v in ends[0]):
+        return None
+    # Exactly the two directed pairs consumed by weld_edges. Never find a nearest substitute.
+    (a, b), (c, d) = ends
+    gaps = (a.co - d.co, b.co - c.co)
+    distances = tuple((hypot(*v), hypot(*(linear @ v))) for v in gaps)
+    if not all(isfinite(d) for pair in distances for d in pair):
+        return None
+    local, world = map(max, zip(*distances))
+    return hash(bm), tuple(map(tuple, matrix)), tuple(stamps), local, world
+
+
 def _snapshot(context, body):
     from . import modeling_adapter
     if (body not in ENTRIES or not modeling_adapter.available(context, body)[0] or
             (context.space_data.local_view is not None and context.space_data.axismeld_isolate_counts())):
         return None
+    if body == 'mesh.merge_border_edges':
+        border = _border_snapshot(context)
+        return (selection_signature(context, body), border) if border is not None else None
     return selection_signature(context, body)
 
 
@@ -43,6 +88,9 @@ class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
     profile: _float('Profile', 0.5, 0.0, 1.0, 'FACTOR')
     clamp_overlap: _switch('Clamp Overlap', True)
     harden_normals: _switch('Harden Normals')
+    border_limit: FloatProperty(name='Maximum Endpoint Gap', default=0.0001, min=0.0, max=1e6,
+                                subtype='DISTANCE', precision=6, options={'SKIP_SAVE'})
+    world_space: _switch('Measure in World Space', True)
     threshold: _float('Merge Distance', 0.0001, 0.0, 1e6, 'DISTANCE')
     use_centroid: _switch('Use Centroid')
     center_mode: EnumProperty(name='Center', items=(
@@ -105,6 +153,14 @@ class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
                 continue
             layout.prop(self, field)
 
+        if self.body == 'mesh.merge_border_edges':
+            gap = self._selection[1][-1 if self.world_space else -2]
+            units = context.scene.unit_settings
+            amount = (bpy.utils.units.to_string(units.system, 'LENGTH', gap * units.scale_length, precision=6)
+                      if units.system != 'NONE' else f'{gap:.6g}')
+            layout.label(text=iface('Larger Endpoint Gap') + '  ' + amount, translate=False,
+                         icon='ERROR' if gap > self.border_limit else 'INFO')
+
     def execute(self, context):
         from . import menubar_runtime
         source = menubar_runtime._from_token(context, getattr(self, '_source', ''), True)
@@ -118,6 +174,12 @@ class AXISMELD_OT_mesh_parameters(bpy.types.Operator):
             operation = getattr(bpy.ops.mesh, entry.operator)
             if not operation.poll():
                 return {'CANCELLED'}
+            if self.body == 'mesh.merge_border_edges':
+                gap = self._selection[1][-1 if self.world_space else -2]
+                if not gap <= self.border_limit:
+                    self.report({'WARNING'}, iface('Endpoint gap exceeds the limit. Neither edge was merged.'))
+                    return {'CANCELLED'}
+                return operation('EXEC_DEFAULT', False)
             values = {ALIASES.get(field, field): getattr(self, field) for field in entry.fields}
             if entry.operator == 'vertices_smooth' and not (self.xaxis or self.yaxis or self.zaxis):
                 self.report({'WARNING'}, iface('Choose at least one axis'))

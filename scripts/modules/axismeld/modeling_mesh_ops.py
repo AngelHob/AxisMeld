@@ -1093,6 +1093,7 @@ def _target_weld(context):
 
 
 COMMAND_POLLS = {
+    'mesh.merge_border_edges.options': mesh_parameters.border_poll,
     'mesh.create_polygon.options': create_polygon_options.AXISMELD_OT_create_polygon_options.poll,
     'tool.mesh_connect': connect_tool.can_activate,
     'mesh.cleanup_selection.options': object_cleanup.can_start,

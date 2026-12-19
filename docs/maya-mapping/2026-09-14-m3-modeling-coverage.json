@@ -9,7 +9,7 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1197,
+  "command_count": 1198,
   "category_commands": {
     "Select": 133,
     "Display": 174,
@@ -17,7 +17,7 @@
     "Edit": 38,
     "Create": 102,
     "Mesh": 96,
-    "Edit Mesh": 96,
+    "Edit Mesh": 97,
     "Mesh Tools": 79,
     "Mesh Display": 71,
     "Curves": 75,
@@ -32343,6 +32343,44 @@
       "maya": [
         "ChamferVertexOptions"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.merge_border_edges.options",
+      "label": "Merge Border Edges Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.merge_border_edges"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "two_edges",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,

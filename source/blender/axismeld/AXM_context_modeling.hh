@@ -311,6 +311,7 @@ inline constexpr ModelingCommand modeling_commands[] = {
     {"tool.mesh_knife.options", 7},
     {"tool.mesh_target_weld.options", 3},
     {"tool.mesh_target_weld", 3},
+    {"mesh.merge_border_edges.options", 2},
     {"mesh.merge_border_edges", 2},
     {"selection.paint", 7},
     {"display.vertex_normals", 1},

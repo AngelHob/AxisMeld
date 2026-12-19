@@ -467,11 +467,11 @@ static bool supported(bContext *C, wmOperator *op)
  * when the switch changes. A poll must also reject stale entries before the next redraw. */
 static void discard_stale_navigation(View3D &view, ViewCache *cache)
 {
-  if (view.runtime.flag & V3D_RUNTIME_AXIS_HISTORY_STALE) {
+  if (view.runtime.axismeld_history_stale) {
     if (cache) {
       cache->history = {};
     }
-    view.runtime.flag &= ~V3D_RUNTIME_AXIS_HISTORY_STALE;
+    view.runtime.axismeld_history_stale = false;
   }
 }
 
@@ -491,7 +491,7 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
    * unpainted navigation too, without branching a redo when the pose is unchanged. */
   const bool expanding = regions.size() == 1;
   discard_stale_navigation(*v3d, &cache);
-  const bool recording = !(v3d->runtime.flag & V3D_RUNTIME_AXIS_HISTORY_DISABLED);
+  const bool recording = !v3d->runtime.axismeld_history_disabled;
   auto histories = cache.history;
   bool found_source = false;
   for (size_t i = 0; i < regions.size(); i++) {
@@ -1577,7 +1577,7 @@ static NavigationHistory *navigation_history(const bContext *C,
                                              const bool create)
 {
   View3D *v3d = CTX_wm_view3d(C);
-  if (v3d->runtime.flag & (V3D_RUNTIME_AXIS_HISTORY_DISABLED | V3D_RUNTIME_AXIS_HISTORY_STALE)) {
+  if (v3d->runtime.axismeld_history_disabled || v3d->runtime.axismeld_history_stale) {
     return nullptr;
   }
   ScrArea *area = CTX_wm_area(C);
@@ -1606,7 +1606,7 @@ static void navigation_record(const bContext *C, const ARegion &region, const bo
 {
   View3D *v3d = CTX_wm_view3d(C);
   discard_stale_navigation(*v3d, static_cast<ViewCache *>(v3d->runtime.axismeld_view_cache));
-  if (v3d->runtime.flag & V3D_RUNTIME_AXIS_HISTORY_DISABLED) {
+  if (v3d->runtime.axismeld_history_disabled) {
     return;
   }
   const auto &rv = *static_cast<const RegionView3D *>(region.regiondata);

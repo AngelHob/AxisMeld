@@ -228,6 +228,13 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
       s.limit[pane] = std::max(0, content - BLI_rcti_size_y(&box));
       offset = s.scroll[pane] = std::clamp(s.scroll[pane], 0, s.limit[pane]);
     }
+    if (i == Channels && !compact && pinned.is_empty() && !s.limit[0]) {
+      /* Center only the empty selection hint, following the divider without a redraw timer. */
+      const Button *first = panel.runtime->block->first_but();
+      if (first && button_context_string_get(first, "axismeld_empty_channels")) {
+        offset -= (BLI_rcti_size_y(&box) - pixels(Channels)) / 2;
+      }
+    }
     panel.ofsx = panel.runtime->region_ofsx = offset_x;
     panel.ofsy = int(std::round((box.ymax - height + offset) / s.scale)) - panel.sizey;
     if (compact && (i == Channels || i == Layers)) {
