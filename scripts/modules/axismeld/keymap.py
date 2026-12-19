@@ -13,7 +13,7 @@ from .context_modeling_hotbox import MODEL_HOTBOX
 from .object_modeling_hotbox import OBJECT_BOUND_COMMANDS
 from .commands import (COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME,
                        baseline_bindings, binding_events, RESERVED_KEYS, VIEW_MODE_KEYS, VIEW_STEP_KEYS)
-from .profiles import MODIFIERS
+from .profiles import KEY_TYPES, MODIFIERS
 from .modeling_registry import SPECS as MODELING_SPECS, keymap_targets
 from .modeling_mesh import SMOOTH_KEYS
 
@@ -170,8 +170,8 @@ def validate_global_bindings(base, bindings):
     defaults = baseline_bindings()
     remaps = [(command, event) for command, event in bindings.items()
               if (command in MENU_SET_COMMANDS or command in VIEW_STEP_KEYS or
-                  command == interaction_keys.VIRTUAL_TIME or command in interaction_keys.VIEW_FALLBACKS)
-              and event and event != defaults[command]]
+                  command == interaction_keys.VIRTUAL_TIME or command in interaction_keys.STRICT_FALLBACKS)
+              and event and event != defaults.get(command)]
     if not remaps:
         return
     # Check surviving handlers only. Generation can retire a former default
@@ -199,7 +199,9 @@ def validate_global_bindings(base, bindings):
                     if (name not in (*command_targets(command), 'Object Non-modal', '3D View Generic', '3D View')
                             or operator == HELD_GESTURES[command]):
                         continue
-                elif command in VIEW_STEP_KEYS or command in interaction_keys.VIEW_FALLBACKS:
+                elif command in VIEW_STEP_KEYS or command in interaction_keys.STRICT_FALLBACKS:
+                    if command in interaction_keys.ARRANGEMENTS and name == 'Mesh':
+                        continue
                     if name not in {'Object Mode', 'Mesh', 'Object Non-modal', '3D View Generic', '3D View'}:
                         continue
                     if operator == 'axismeld.command' and data and ('command', command) in data.get('properties', ()):
@@ -416,6 +418,13 @@ def generate_keymaps(base, bindings):
                     content['items'].insert(0, item)
                 else:
                     content['items'].append(item)
+        if mode_map and name == 'Object Mode':
+            # Show both actions in Preferences without taking Shift+[ / Shift+] from Select Hierarchy.
+            for command, (bracket, _, _) in interaction_keys.ARRANGEMENTS.items():
+                if command not in bindings:
+                    content['items'].append(('axismeld.command',
+                                             {'type': bracket, 'value': 'PRESS', 'shift': True},
+                                             {'active': False, 'properties': [('command', command)]}))
         if (name == 'Curve' and not args.get('modal') and args.get('space_type', 'EMPTY') == 'EMPTY' and
                 args.get('region_type', 'WINDOW') == 'WINDOW'):
             # Ctrl+L keeps Select Linked. Defer to custom profile bindings even in later maps.
@@ -605,6 +614,9 @@ def smooth_key_free(keyconfigs, mode, command):
 
 def interaction_key_free(context, command, event):
     """Keep an effective custom binding ahead of an implicit Maya chord."""
+    if command in interaction_keys.ARRANGEMENTS and (
+            event.type not in KEY_TYPES or event.type.endswith('MOUSE')):
+        return False
     configs = context.window_manager.keyconfigs
     if getattr(configs.active, 'name', '') != PRESET_NAME or not configs.user:
         return False
@@ -619,15 +631,15 @@ def interaction_key_free(context, command, event):
         for item in km.keymap_items:
             if not item.active or item.type != event.type:
                 continue
-            # Home and menu search yield even to stock bindings or release-only shortcuts.
-            if command not in interaction_keys.VIEW_FALLBACKS and item.value not in {'ANY', 'PRESS'}:
+            # View and layout shortcuts yield even to stock bindings or release-only shortcuts.
+            if command not in interaction_keys.STRICT_FALLBACKS and item.value not in {'ANY', 'PRESS'}:
                 continue
             if (item.idname in {'axismeld.command', 'axismeld.bone_command'} and
                     getattr(item.properties, 'command', '') == command):
                 continue
             if command == interaction_keys.VIRTUAL_TIME and item.idname == HELD_GESTURES[command]:
                 continue
-            if command not in interaction_keys.VIEW_FALLBACKS and not (
+            if command not in interaction_keys.STRICT_FALLBACKS and not (
                     item.is_user_defined or item.is_user_modified or item.id <= 0):
                 continue
             if item.key_modifier != 'NONE':

@@ -40,6 +40,10 @@ class Command:
 
 COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(key, label, difference=reason) for key, (_, label, reason) in HUD_COMMANDS.items()),
+    *(Command(key, label, difference=('Return from the original unsplit pane with the same layout.'
+                                     if key == 'panel.previous_arrangement' else
+                                     'Requires a previous merge in this unchanged, unlocked layout.'))
+      for key, (_, label, _) in interaction_keys.ARRANGEMENTS.items()),
     *(Command(key, 'Cycle Bone Display' if key == interaction_keys.CYCLE_RIG else path[-1],
               'A' if key == interaction_keys.CYCLE_RIG else interaction_keys.PANEL_CHORDS.get(key, VIEW_MODE_KEYS.get(key)),
               ctrl=key in interaction_keys.PANEL_CHORDS, shift=key in interaction_keys.PANEL_CHORDS,

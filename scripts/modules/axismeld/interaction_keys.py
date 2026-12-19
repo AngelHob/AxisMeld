@@ -9,6 +9,12 @@ CREATE_CAMERA = 'view.create_camera_from_view'
 VIEW_HOME = 'view.default_view'
 SEARCH = 'view.search_commands'
 VIEW_FALLBACKS = frozenset({VIEW_HOME, SEARCH})
+# Unassigned until the user edits the inactive Maya template or binds a profile key.
+ARRANGEMENTS = {
+    'panel.previous_arrangement': ('LEFT_BRACKET', 'Previous Arrangement', 'PreviousViewArrangement'),
+    'panel.next_arrangement': ('RIGHT_BRACKET', 'Next Arrangement', 'NextViewArrangement'),
+}
+STRICT_FALLBACKS = VIEW_FALLBACKS | ARRANGEMENTS.keys()
 DEFAULT_MATERIAL = 'view.use_default_material'
 RECENT_TOOL = 'tool.recent'
 ISOLATE_SELECTED = 'display.isolate_selected'
@@ -25,7 +31,7 @@ PANEL_CHORDS = {CREATE_CAMERA: 'C', DEFAULT_MATERIAL: 'FIVE'}
 WALK = {'selection.walk_' + direction.lower(): direction for direction in ('UP', 'DOWN', 'LEFT', 'RIGHT')}
 VIEW_TIME = frozenset((*viewport_time.ACTIONS, *viewport_time.PIES))
 REPEAT = viewport_time.REPEAT | frozenset(WALK)
-OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK})
+OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK, *ARRANGEMENTS})
 VIEW = (menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS |
         {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | VIEW_FALLBACKS | SIZE_KEYS | VIEW_TIME)
 KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED, VIRTUAL_TIME}
@@ -33,6 +39,7 @@ ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS,
 ALIASES = {
     'SearchEngine': SEARCH,
     'GoToDefaultView': VIEW_HOME,
+    **{rtc: key for key, (_, _, rtc) in ARRANGEMENTS.items()},
     'TimeDraggerToolActivate': VIRTUAL_TIME,
     'TimeDraggerToolDeactivate': VIRTUAL_TIME,
     **{rtc: key for key, rtc, *_ in viewport_time.BINDINGS},
@@ -59,6 +66,9 @@ ALIASES = {
 
 
 def backend(key):
+    if key in ARRANGEMENTS:
+        from . import viewport_actions
+        return viewport_actions
     if key in VIEW_TIME:
         return viewport_time
     if key in WALK:

@@ -345,6 +345,12 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         return soft_selection.run(context, command)
     if command in TRANSFORM_OPTIONS:
         return _activate_with_settings(context, TRANSFORM_OPTIONS[command][0])
+    if command in interaction_keys.ARRANGEMENTS:
+        # Never route a generic execute or a pending hotbox release into an area join.
+        if not invoke or not keyboard_tool_session or context.window.modal_operators:
+            return {'CANCELLED'}
+        op = getattr(bpy.ops.view3d, viewport_actions.PANE_ACTIONS[command][0])
+        return op('EXEC_DEFAULT', False) if op.poll() else {'CANCELLED'}
     if command in interaction_keys.ROUTED:
         return interaction_keys.run(context, command) if invoke else {'CANCELLED'}
     if command in viewport_hud.COMMANDS:
