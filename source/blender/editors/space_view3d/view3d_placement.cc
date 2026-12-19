@@ -193,6 +193,9 @@ struct InteractivePlaceData {
   bool second_drag;
   float second_origin[3];
   float section_radius;
+  int press_xy[2];
+  bool dragged;
+  bool click_default;
   unsigned int collection_uid;
 
   /* WORKAROUND: We need to remove #SCE_SNAP_TO_GRID temporarily. */
@@ -417,6 +420,23 @@ static bool placement_one_drag(const InteractivePlaceData *ipd)
          (placement_radial(ipd) && (ipd->shape != AX_SHAPE_TORUS || ipd->nurbs != NURBS_DISABLED));
 }
 
+static void placement_center_bounds(const InteractivePlaceData *ipd,
+                                    const float xy,
+                                    const float z,
+                                    BoundBox *bounds)
+{
+  const int axis = ipd->orient_axis;
+  const float *x = ipd->matrix_orient[(axis + 1) % 3];
+  const float *y = ipd->matrix_orient[(axis + 2) % 3];
+  for (int i = 0; i < 8; i++) {
+    float *point = bounds->vec[i];
+    copy_v3_v3(point, ipd->co_src);
+    madd_v3_v3fl(point, x, (i & 2) ? xy : -xy);
+    madd_v3_v3fl(point, y, ELEM(i % 4, 1, 2) ? xy : -xy);
+    madd_v3_v3fl(point, ipd->matrix_orient[axis], i >= 4 ? z : -z);
+  }
+}
+
 /* Use the distance to the snapped cursor. A radius is independent of the drag direction. */
 static bool placement_radial_bounds(const InteractivePlaceData *ipd, BoundBox *bounds)
 {
@@ -431,22 +451,18 @@ static bool placement_radial_bounds(const InteractivePlaceData *ipd, BoundBox *b
       xy += z;
     }
   }
-  const int axis = ipd->orient_axis;
-  const float *x = ipd->matrix_orient[(axis + 1) % 3];
-  const float *y = ipd->matrix_orient[(axis + 2) % 3];
-  for (int i = 0; i < 8; i++) {
-    float *point = bounds->vec[i];
-    copy_v3_v3(point, ipd->co_src);
-    madd_v3_v3fl(point, x, (i & 2) ? xy : -xy);
-    madd_v3_v3fl(point, y, ELEM(i % 4, 1, 2) ? xy : -xy);
-    madd_v3_v3fl(point, ipd->matrix_orient[axis], i >= 4 ? z : -z);
-  }
+  placement_center_bounds(ipd, xy, z, bounds);
   return true;
 }
 
 static bool calc_bbox(InteractivePlaceData *ipd, BoundBox *bounds)
 {
   *bounds = BoundBox{};
+  if (ipd->click_default) {
+    const bool torus = ipd->shape == AX_SHAPE_TORUS;
+    placement_center_bounds(ipd, torus ? 1.25f : 1.0f, torus ? 0.25f : 1.0f, bounds);
+    return true;
+  }
   if (placement_radial(ipd)) {
     return placement_radial_bounds(ipd, bounds);
   }
@@ -1030,6 +1046,11 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
     action = IFACE_("Define Base");
   }
   status.item(action, ipd->shape == AX_SHAPE_NONE ? ICON_MOUSE_MOVE : ICON_MOUSE_LMB_DRAG);
+  if (ipd->shape != AX_SHAPE_NONE && ipd->nurbs == NURBS_DISABLED) {
+    status.item(ipd->step_index == STEP_BASE ? IFACE_("Create at Default Size") :
+                                               IFACE_("Use Default"),
+                ICON_MOUSE_LMB);
+  }
   status.item(IFACE_("Cancel"), ICON_EVENT_ESC);
   if (!placement_radial(ipd)) {
     status.opmodal(IFACE_("Fixed Aspect"),
@@ -1072,8 +1093,8 @@ static bool placement_supports_handoff(bContext *C, wmOperator *op, InteractiveP
 static bool placement_has_dimensions(InteractivePlaceData *ipd, const bool depth)
 {
   BoundBox bounds;
-  const bool require_depth = depth && !placement_one_drag(ipd);
-  if (ipd->shape == AX_SHAPE_TORUS && ipd->nurbs == NURBS_DISABLED &&
+  const bool require_depth = depth && !ipd->click_default && !placement_one_drag(ipd);
+  if (!ipd->click_default && ipd->shape == AX_SHAPE_TORUS && ipd->nurbs == NURBS_DISABLED &&
       len_v3v3(ipd->co_src, ipd->step[STEP_BASE].co_dst) > 10000.0f)
   {
     return false;
@@ -1522,6 +1543,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
         if (ipd->maya_handoff && BKE_area_find_region_xy(ipd->area, RGN_TYPE_ANY, event->xy) != region) {
           return OPERATOR_RUNNING_MODAL;
         }
+        copy_v2_v2_int(ipd->press_xy, event->xy);
         view3d_interactive_add_begin(C, op, event);
         ipd->wait_for_input = false;
         view3d_interactive_add_status(op, C);
@@ -1538,9 +1560,38 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     if (BKE_area_find_region_xy(ipd->area, RGN_TYPE_ANY, event->xy) != region) {
       return OPERATOR_RUNNING_MODAL;
     }
+    copy_v2_v2_int(ipd->press_xy, event->xy);
+    ipd->dragged = false;
     do_cursor_update = true;
   }
-  if (ipd->step_index == STEP_BASE && !placement_one_drag(ipd)) {
+  if (gesture && ipd->nurbs == NURBS_DISABLED && !handoff_confirm &&
+      (ipd->step_index == STEP_BASE || ipd->second_drag))
+  {
+    /* Crossing the threshold once rules out a click, even when returning to the start. */
+    if (ELEM(event->type, MOUSEMOVE, INBETWEEN_MOUSEMOVE, LEFTMOUSE)) {
+      ipd->dragged |= WM_event_drag_test(event, ipd->press_xy);
+    }
+    if (event->type == LEFTMOUSE && event->val == KM_RELEASE && !ipd->dragged) {
+      if (BKE_area_find_region_xy(ipd->area, RGN_TYPE_ANY, event->xy) != region) {
+        view3d_interactive_add_cancel(C, op);
+        return OPERATOR_CANCELLED;
+      }
+      if (ipd->step_index == STEP_BASE) {
+        ipd->click_default = true;
+      }
+      else if (ipd->shape == AX_SHAPE_TORUS) {
+        ipd->section_radius = 0.0f;
+      }
+      else {
+        const float depth = ipd->step[STEP_DEPTH].is_centered ? 1.0f : 2.0f;
+        madd_v3_v3v3fl(ipd->step[STEP_DEPTH].co_dst,
+                       ipd->step[STEP_BASE].co_dst,
+                       ipd->matrix_orient[ipd->orient_axis],
+                       depth);
+      }
+    }
+  }
+  if (ipd->step_index == STEP_BASE && !placement_one_drag(ipd) && !ipd->click_default) {
     if (ELEM(event->type, ipd->launch_event, LEFTMOUSE)) {
       if (event->val == KM_RELEASE) {
         if (ipd->maya_handoff && !placement_has_dimensions(ipd, false)) {
@@ -1590,7 +1641,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
       }
     }
   }
-  else if (ipd->step_index == STEP_DEPTH || placement_one_drag(ipd)) {
+  else if (ipd->step_index == STEP_DEPTH || placement_one_drag(ipd) || ipd->click_default) {
     if (handoff_confirm || ELEM(event->type, ipd->launch_event, LEFTMOUSE)) {
       const bool confirm = gesture ? event->val == KM_RELEASE &&
                                          (ipd->step_index == STEP_BASE || ipd->second_drag) :

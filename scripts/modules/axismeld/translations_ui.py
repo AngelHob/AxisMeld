@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Create at Default Size': '按默认尺寸创建',
+    'Use Default': '使用默认值',
     'Vertex Paint Color Attribute and Show Brush Settings': '顶点绘制颜色属性并显示笔刷设置',
     'Choose an existing mesh color attribute and enter Vertex Paint.': '选择已有的网格颜色属性并进入顶点绘制。',
     'Choose an existing mesh color attribute, enter Vertex Paint and show Tool Settings.': '选择已有的网格颜色属性，进入顶点绘制并显示工具设置。',
