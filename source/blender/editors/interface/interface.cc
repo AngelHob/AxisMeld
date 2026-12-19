@@ -1591,10 +1591,15 @@ static std::optional<std::string> but_event_operator_string_from_axismeld_menu(c
     command = RNA_string_get(but->opptr, "key");
   }
   else if (STREQ(but->optype->idname, "AXISMELD_OT_shelf_action")) {
-    /* Only these fixed buttons activate the same tools as the held marking keys.
-     * Never interpret a user label, recent tool, or shelf payload as a command. */
+    /* The toolbox recall slot has its own command, independent of the tool it holds.
+     * Never interpret a label, recent tool ID, or shelf payload as a command. */
     const std::string key = RNA_string_get(but->opptr, "key");
-    if (key == "select_box") {
+    if (key.empty() && RNA_boolean_get(but->opptr, "axismeld_toolbox_button") &&
+        !RNA_string_get(but->opptr, "recent").empty())
+    {
+      command = "tool.recent";
+    }
+    else if (key == "select_box") {
       command = "tool.select";
     }
     else if (key == "move" || key == "rotate" || key == "scale") {
@@ -1663,6 +1668,9 @@ static std::optional<std::string> but_event_operator_string_from_axismeld_menu(c
        !ELEM(CTX_data_mode_enum(source_context),
              CTX_MODE_OBJECT,
              CTX_MODE_EDIT_MESH,
+             CTX_MODE_EDIT_CURVE,
+             CTX_MODE_EDIT_SURFACE,
+             CTX_MODE_EDIT_LATTICE,
              CTX_MODE_EDIT_ARMATURE,
              CTX_MODE_POSE)))
   {

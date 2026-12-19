@@ -452,6 +452,10 @@ struct KnifeTool_OpData : KnifeStroke {
   Vector<float2> step_marks;
   int axismeld_snap_divisions = 0;
   bool axismeld_snap_first = false;
+  /* Backspace can leave the original tool modal waiting for a fresh start. */
+  bool axismeld_can_restart = false;
+  bool axismeld_restarting = false;
+  float2 restart_mouse{};
   float axismeld_smoothing_angle = -1.0f;
   int axismeld_cut_segments = 1;
   float axismeld_loop_flow = 0.0f;
@@ -2378,6 +2382,7 @@ static void knife_start_cut(KnifeTool_OpData *kcd, const float2 &mval)
   knife_snap_curr(kcd, mval, ray_orig, ray_dir, nullptr, nullptr);
   kcd->snap_midpoints = saved_midpoints;
   kcd->axismeld_snap_first = false;
+  kcd->axismeld_restarting = false;
   kcd->prev = kcd->curr;
   kcd->mdata.is_stored = false;
 }
@@ -5037,10 +5042,17 @@ static void knife_step_marks(KnifeTool_OpData &data, const bool show)
 /** Update active knife edge/vert pointers. */
 static int knife_update_active(KnifeTool_OpData *kcd, const float2 &mval)
 {
+  const bool saved_midpoints = kcd->snap_midpoints;
+  if (kcd->axismeld_restarting && kcd->mode == MODE_IDLE) {
+    /* Keep the raw pointer for menu changes. curr.mval is already snapped. */
+    kcd->restart_mouse = mval;
+    kcd->snap_midpoints |= kcd->axismeld_snap_first;
+  }
   knife_snap_update_from_mval(kcd, mval);
   if (kcd->axismeld_snap_divisions) {
     knife_step_marks(*kcd, kcd->snap_midpoints);
   }
+  kcd->snap_midpoints = saved_midpoints;
 
   if (kcd->mode == MODE_DRAGGING) {
     knife_find_line_hits(kcd);
@@ -5931,6 +5943,21 @@ static void knife_slice_prepare_output(KnifeTool_OpData &data)
                        is_finite_v3(slice.offset);
 }
 
+/* Use the actual hit, not a screen-space bound. A point just outside the mesh
+ * can still snap to its silhouette and belongs to an ordinary knife stroke. */
+static void knife_slice_arm_start(KnifeTool_OpData &data,
+                                  const float2 &mouse,
+                                  const wmEvent &event)
+{
+  if (data.reposition.enabled && !data.angle_snapping && !data.axis_constrained &&
+      !data.prev.vert && !data.prev.edge && !data.prev.bmface && data.prev.is_space())
+  {
+    data.slice.pending = true;
+    data.slice.press = mouse;
+    copy_v2_v2_int(data.slice.press_xy, event.xy);
+  }
+}
+
 static void knife_slice_begin(KnifeTool_OpData &data,
                               const float2 &start,
                               const float2 &end,
@@ -6387,6 +6414,10 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
             knife_finish_cut(kcd);
             knife_pos_data_clear(&kcd->init);
             knife_pos_data_clear(&kcd->prev);
+            if (kcd->axismeld_can_restart) {
+              kcd->axismeld_restarting = true;
+              kcd->axismeld_snap_first = RNA_boolean_get(op->ptr, "axismeld_snap_first");
+            }
             knife_update_active(kcd, mval);
             knife_update_header(C, op, kcd);
             return OPERATOR_RUNNING_MODAL;
@@ -6537,10 +6568,19 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
             knife_point_record(*kcd, false);
           }
           else if (kcd->mode != MODE_PANNING) {
+            const bool restart = kcd->axismeld_restarting && kcd->mode == MODE_IDLE &&
+                                 event->prev_type == LEFTMOUSE && event->prev_val == KM_PRESS &&
+                                 !event->modifier && !event->keymodifier &&
+                                 BLI_stack_is_empty(kcd->undostack) && CTX_wm_area(C) &&
+                                 BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) ==
+                                     kcd->region;
             knife_start_cut(kcd, mval);
             kcd->mode = MODE_DRAGGING;
             kcd->init = kcd->curr;
             knife_point_record(*kcd, true);
+            if (restart) {
+              knife_slice_arm_start(*kcd, mval, *event);
+            }
           }
 
           /* Freehand drawing is incompatible with cut-through. */
@@ -6994,6 +7034,12 @@ bool EDBM_knife_menu_apply(bContext *C,
       break;
     case KnifeMenuSetting::First:
       RNA_boolean_set(&props, "axismeld_snap_first", !current.snap_first);
+      if (data && data->axismeld_can_restart) {
+        RNA_boolean_set(op->ptr, "axismeld_snap_first", !current.snap_first);
+        if (data->axismeld_restarting) {
+          data->axismeld_snap_first = !current.snap_first;
+        }
+      }
       break;
     case KnifeMenuSetting::Through: {
       const char *property = current.slicing ? "axismeld_slice_visible_only" :
@@ -7016,6 +7062,10 @@ bool EDBM_knife_menu_apply(bContext *C,
   if (data) {
     if (current.slicing) {
       knife_slice_update(*data);
+    }
+    else if (data->axismeld_restarting && data->mode == MODE_IDLE) {
+      const float2 mouse = data->restart_mouse;
+      knife_update_active(data, mouse);
     }
     else if (setting != KnifeMenuSetting::First) {
       const float2 mouse = data->curr.mval;
@@ -7727,6 +7777,8 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
   if (kcd->axismeld_snap_divisions && op->type->modalkeymap) {
     const wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);
     kcd->reposition.enabled = map && !(map->flag & KEYMAP_USER_MODIFIED);
+    kcd->axismeld_can_restart = first_click && !quick_slice && !shift_slice &&
+                                 kcd->reposition.enabled && ED_view3d_axismeld_maya_panel(C);
     kcd->axismeld_maya_modifiers = first_click && kcd->reposition.enabled &&
                                      RNA_boolean_get(op->ptr, "axismeld_maya_modifiers");
   }
@@ -7818,14 +7870,8 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
     if (retval != OPERATOR_RUNNING_MODAL) {
       return retval;
     }
-    /* Only a genuinely free first point can start either slice gesture.
-     * A vertex or boundary snap always belongs to the ordinary Knife. */
-    if (first_click && kcd->reposition.enabled && !kcd->angle_snapping &&
-        !kcd->prev.vert && !kcd->prev.edge && !kcd->prev.bmface && kcd->prev.is_space())
-    {
-      kcd->slice.pending = true;
-      kcd->slice.press = float2(float(event->mval[0]), float(event->mval[1]));
-      copy_v2_v2_int(kcd->slice.press_xy, event->xy);
+    if (first_click) {
+      knife_slice_arm_start(*kcd, float2(float(event->mval[0]), float(event->mval[1])), *event);
     }
   }
 

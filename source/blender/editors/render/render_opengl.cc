@@ -108,6 +108,7 @@ struct OGLRender : public RenderJobBase {
   View3D *v3d = nullptr;
   int axismeld_playblast_types = -1;
   int axismeld_playblast_hidden_roles = -1;
+  int axismeld_playblast_image_empties = -1;
   RegionView3D *rv3d = nullptr;
   ARegion *region = nullptr;
 
@@ -173,6 +174,11 @@ static View3D *opengl_playblast_view(const OGLRender &render, std::optional<View
   View3D &view = storage.emplace(dna::shallow_copy(*render.v3d));
   if (render.axismeld_playblast_hidden_roles >= 0) {
     view.runtime.axismeld_hidden_roles = render.axismeld_playblast_hidden_roles;
+  }
+  if (render.axismeld_playblast_image_empties >= 0) {
+    SET_FLAG_FROM_TEST(view.runtime.axismeld_view_options,
+                       render.axismeld_playblast_image_empties == 0,
+                       V3D_AXIS_HIDE_IMAGE_EMPTIES);
   }
   /* Stable visible bits, independent of the sparse ObjectType enum. */
   static constexpr ObjectType types[] = {
@@ -871,6 +877,8 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
   if (is_view_context) {
     oglrender->axismeld_playblast_types = playblast_types;
     if (playblast_types >= 0) {
+      oglrender->axismeld_playblast_image_empties = RNA_int_get(
+          op->ptr, "axismeld_playblast_image_empties");
       oglrender->axismeld_playblast_hidden_roles = RNA_int_get(op->ptr,
                                                               "axismeld_playblast_hidden_roles");
     }
@@ -1573,6 +1581,16 @@ void RENDER_OT_opengl(wmOperatorType *ot)
                      "Hidden object roles with a viewport type override, or -1 to inherit the view",
                      -1,
                      255);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_int(ot->srna,
+                     "axismeld_playblast_image_empties",
+                     -1,
+                     -1,
+                     1,
+                     "Playblast Image Empties",
+                     "Hide (0), allow (1) or inherit image empties (-1) with a viewport override",
+                     -1,
+                     1);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

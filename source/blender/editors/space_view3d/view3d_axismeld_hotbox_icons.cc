@@ -94,6 +94,7 @@ constexpr IconMatch exact_icons[] = {
     {"playblast.nrigids", ICON_MOD_PHYSICS},
     {"display.viewport_hold_outs", ICON_HOLDOUT_ON},
     {"playblast.hold_outs", ICON_HOLDOUT_ON},
+    {"playblast.image_planes", ICON_IMAGE_DATA},
     {"display.viewport_geometry", ICON_GEOMETRY_SET},
     {"curve.lock_length", ICON_LOCKED},
     {"curve.unlock_length", ICON_UNLOCKED},

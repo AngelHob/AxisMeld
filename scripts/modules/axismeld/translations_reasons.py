@@ -7,6 +7,11 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Image Empty overrides require an updated application and a Maya viewport': '图像空物体覆盖需要新版应用和 Maya 视区',
+    'Enable Empties in Playblast first': '请先在拍屏中启用空物体',
+    'Allow image empties in Playblast without changing camera backgrounds.': '允许拍屏显示图像空物体，不改变摄影机背景。',
+    'Image empties are hidden by the Playblast override.': '拍屏覆盖已隐藏图像空物体。',
+    'Playblast allows image empties hidden by the viewport filter.': '拍屏允许显示视区过滤掉的图像空物体。',
     'Create three stereo cameras under one Empty with separate convergence distances, without layer compositing': '在同一空物体下创建三台会聚距离不同的立体摄影机，不自动分层合成',
     'Use Object Mode with cameras and empties visible and selectable in a writable collection': '请在物体模式使用可写集合，并允许显示和选择摄影机及空物体',
     'Switch Mesh Cache and Mesh Sequence Cache modifiers on selected meshes in all viewports. Render switches stay unchanged.': '在所有视窗中切换所选网格的网格缓存和网格序列缓存修改器，保留渲染开关。',

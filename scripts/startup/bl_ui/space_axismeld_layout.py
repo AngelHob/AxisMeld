@@ -854,6 +854,11 @@ def _recent_button(layout, context, source):
     active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
     cell.context_string_set('axismeld_handoff_button', item.idname)
     cell.context_string_set('axismeld_help', _recent_title(context, item))
+    from axismeld.interaction_keys import RECENT_TOOL
+    with _view(source):
+        can_recall = toolbox_recent.available(bpy.context, RECENT_TOOL)[0]
+    if can_recall:
+        bar._shortcut_context(cell, source)
     op = cell.operator('axismeld.shelf_action', text='',
                        icon_value=ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon),
                        depress=active is not None and active.idname == item.idname)

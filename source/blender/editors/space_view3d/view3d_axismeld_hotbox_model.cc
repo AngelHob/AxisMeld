@@ -584,6 +584,7 @@ static constexpr std::pair<std::string_view, std::string_view> playblast_rows[] 
     {"playblast.armature", "maya.pane.show.playblast_display.joints"},
     {"playblast.lattice", "maya.pane.show.playblast_display.deformers"},
     {"playblast.empty", "maya.pane.show.playblast_display.locators"},
+    {"playblast.image_planes", "maya.pane.show.playblast_display.image_planes"},
     {"playblast.lighting", "maya.pane.show.playblast_display.lighting_shading_rendering"},
     {"playblast.camera", "maya.pane.show.playblast_display.cameras"},
     {"playblast.light", "maya.pane.show.playblast_display.lights"},

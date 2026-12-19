@@ -20,12 +20,15 @@ _BITS.update({'playblast.' + group: sum(_BITS['playblast.' + name] for name in n
               for group, names in GROUPS.items()})
 _ALL = (1 << len(TYPES)) - 1
 _OVERRIDE = 'playblast.override'
+_IMAGES = 'playblast.image_planes'
+_NO_IMAGES = 'Image Empty overrides require an updated application and a Maya viewport'
+_NO_EMPTIES = 'Enable Empties in Playblast first'
 ROLES = tuple(PLAYBLAST_ROLES)
 _ROLE_BITS = {'playblast.' + name: row[0] for name, row in PLAYBLAST_ROLES.items()}
 _ROLE_ALL = sum(_ROLE_BITS.values())
-COMMANDS = (_OVERRIDE, 'playblast.all', 'playblast.none', *_BITS, *_ROLE_BITS)
+COMMANDS = (_OVERRIDE, 'playblast.all', 'playblast.none', *_BITS, *_ROLE_BITS, _IMAGES)
 _ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError)
-# (enabled, visible types, revision, hidden roles). No RNA wrappers survive a call.
+# (enabled, visible types, revision, hidden roles, image empties). No RNA wrappers survive a call.
 _settings = {}
 _revisions = count(1)
 
@@ -50,6 +53,7 @@ ROWS = {
     'playblast.armature': (PARENT + '.joints', 'Armatures', '骨架'),
     'playblast.lattice': (PARENT + '.deformers', 'Lattices', '晶格'),
     'playblast.empty': (PARENT + '.locators', 'Empties', '空物体'),
+    _IMAGES: (PARENT + '.image_planes', 'Image Empties', '图像空物体'),
     'playblast.lighting': (PARENT + '.lighting_shading_rendering', 'Cameras and Lighting', '摄影机和灯光'),
     'playblast.camera': (PARENT + '.cameras', 'Cameras', '摄影机'),
     'playblast.light': (PARENT + '.lights', 'Lights', '灯光'),
@@ -123,7 +127,7 @@ def capture(context):
     key = _source(context)
     if not key:
         raise ValueError('Source window is unavailable')
-    enabled, bits, revision, _hidden = _settings.get(key, (False, 0, 0, -1))
+    enabled, bits, revision, _hidden, _images = _settings.get(key, (False, 0, 0, -1, -1))
     view = context.space_data
     return (bits if enabled and _supported() else -1, _viewport(view), revision,
             bool(view.region_quadviews))
@@ -142,6 +146,23 @@ def capture_roles(context, override):
         supported = False
     previous = _settings.get(_source(context)) if supported and override >= 0 else None
     return (previous[3] if previous and previous[0] else -1), source, supported
+
+
+def capture_images(context, override):
+    """Only a type override can replace the viewport's separate image-empty filter."""
+    import bpy
+    from .modeling_common_ops import image_filter_supported
+    if not image_filter_supported(context):
+        return -1, 1, False
+    source = int(context.space_data.axismeld_show_image_empties)
+    try:
+        prop = bpy.ops.render.opengl.get_rna_type().properties.get('axismeld_playblast_image_empties')
+        supported = bool(prop and prop.type == 'INT' and prop.hard_min <= -1 and prop.hard_max >= 1)
+    except _ERRORS:
+        supported = False
+    previous = _settings.get(_source(context)) if supported and override >= 0 else None
+    return (previous[4] if previous and previous[0] else -1), source, supported
+
 
 
 def mask(context):
@@ -164,6 +185,11 @@ def available(context, command):
             return False, 'Stop playback or rendering before starting a Playblast'
         if command != _OVERRIDE and not _settings.get(key, (False,))[0]:
             return False, 'Enable the Playblast display override first'
+        if command == _IMAGES:
+            if not capture_images(context, -1)[2]:
+                return False, _NO_IMAGES
+            if not (_settings[key][1] & _BITS['playblast.empty']):
+                return False, _NO_EMPTIES
         return True, ''
     except _ERRORS:
         return False, 'Source window is unavailable'
@@ -187,8 +213,10 @@ def menu_state(context):
         active, source, _revision, _quad = capture(context)
         custom, viewport, supported = capture_roles(context, active)
         hidden = custom if custom >= 0 else viewport
+        image_override, view_images, can_override = capture_images(context, active)
     except _ERRORS:
         active, source, hidden, supported = -1, 0, -1, False
+        image_override, view_images, can_override = -1, 1, False
         ok, reason = False, 'Source window is unavailable'
     enabled = active >= 0
     bits = active if enabled else source
@@ -201,6 +229,16 @@ def menu_state(context):
                 editable, why = False, reason or _ROLE_UNAVAILABLE
             elif editable:
                 why = _ROLE_HINT
+        if key == _IMAGES:
+            parent = bool(bits & _BITS['playblast.empty'])
+            if not can_override:
+                editable, why = False, reason or _NO_IMAGES
+            elif editable and not parent:
+                editable, why = False, _NO_EMPTIES
+            elif editable:
+                why = 'Allow image empties in Playblast without changing camera backgrounds.'
+            status[key] = editable, why, parent and bool(image_override if image_override >= 0 else view_images)
+            continue
         status[key] = editable, why, _state(key, bits, enabled, hidden)
     return status
 
@@ -211,6 +249,13 @@ def checked(context, command):
     try:
         active, source, _revision, _quad = capture(context)
         custom, viewport, supported = capture_roles(context, active)
+        if command == _IMAGES or command in _PLAIN:
+            images, inherited, supported_images = capture_images(context, active)
+            visible = bool(images if images >= 0 else inherited)
+            if command == _IMAGES:
+                return visible and bool((active if active >= 0 else source) & _BITS['playblast.empty'])
+            if supported_images and visible != (command == 'playblast.all'):
+                return False
     except _ERRORS:
         return False
     bits = active if active >= 0 else source
@@ -269,22 +314,34 @@ def run(context, command):
             return {'CANCELLED'}
         previous = _settings.get(key)
         _, source_roles, supported = capture_roles(context, -1)
+        _, source_images, can_override = capture_images(context, -1)
+        images = previous[4] if previous else -1
+        if can_override and images < 0:
+            images = source_images
         if previous is None:
             enabled, bits, hidden = False, _viewport(context.space_data), -1
         else:
-            enabled, bits, _, hidden = previous
+            enabled, bits, _, hidden, _images = previous
         if supported and hidden < 0:
             hidden = source_roles
         if command == _OVERRIDE:
             enabled = not enabled
         elif command == 'playblast.all':
             bits = _ALL
+            if can_override:
+                images = 1
             if supported:
                 hidden = 0
         elif command == 'playblast.none':
             bits = 0
+            if can_override:
+                images = 0
             if supported:
                 hidden = _ROLE_ALL
+        elif command == _IMAGES:
+            if not can_override or not (bits & _BITS['playblast.empty']):
+                return {'CANCELLED'}
+            images ^= 1
         elif command in _ROLE_BITS:
             if not supported:
                 return {'CANCELLED'}
@@ -292,9 +349,9 @@ def run(context, command):
         else:
             selected = _BITS[command]
             bits = bits & ~selected if bits & selected == selected else bits | selected
-        if previous is None or previous[:2] != (enabled, bits) or previous[3] != hidden:
+        if previous is None or previous[:2] != (enabled, bits) or previous[3:] != (hidden, images):
             context.area.tag_redraw()
-            _settings[key] = (enabled, bits, next(_revisions), hidden)
+            _settings[key] = (enabled, bits, next(_revisions), hidden, images)
         return {'FINISHED'}
     except _ERRORS:
         return {'CANCELLED'}

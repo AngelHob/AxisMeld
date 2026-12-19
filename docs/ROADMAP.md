@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R221–R224 · 重起多切割、工具提示及拍屏图片（开发中）
+
+- [退空后重新吸附](development/2026-12-20-cutinteraction.md)、[恢复拖切与两击](development/2026-12-20-cut-restart-slice.md)、[工具提示](development/2026-12-20-mainhelp.md)及[拍屏图像空物体](development/2026-12-20-imagefilter.md)进入本地源码。
+
 ## 2026-12-20 · R217–R220 · 本地教程、网格缓存显示和立体摄影机组（开发中）
 
 - [本地交互教程](development/2026-12-20-helpstart.md)、[缓存显示](development/2026-12-20-cacheview.md)、[近中远摄影机组](development/2026-12-20-stereogroup.md)和[立体菜单](development/2026-12-20-stereo-menu.md)已在本地接入。
