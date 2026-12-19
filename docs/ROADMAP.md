@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R11 显示层右键与当前类型点菜单
+
+[显示层行操作](development/2026-12-19-layer-row-context.md)、[点遮罩](development/2026-12-19-component-masks.md)、[视频序列窗口](development/2026-12-19-sequencer-window.md)、[交换形态键](development/2026-12-19-remaining-options.md)已经整合。接下来处理视区分组开关、常用工作区和通道盒交互。
+
 ## 2026-12-19 · R10 通道拖动反馈与视图辅助
 
 [拖动高亮](development/2026-12-19-channel-drag-feedback.md)、[取景辅助](development/2026-12-19-view-frame.md)、[整帧吸附](development/2026-12-19-key-snapping.md)、[增强细节](development/2026-12-19-model-brush.md)已接入。下步补下半区按行右键、视频序列独立开窗、点掩码和交换形态键参数。

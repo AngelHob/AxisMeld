@@ -72,5 +72,60 @@ def _points(api):
     yield from api['wait'](4)
 
 
+def _mask_hold(api):
+    from axismeld_r3_navigation_cases import _stroke
+    ctx = bpy.context
+    put, wait = api['put'], api['wait']
+    x, y = api['mid']()
+    with api['view']():
+        obj = ctx.active_object
+        assert ctx.mode == 'OBJECT' and obj.type == 'MESH'
+        assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+        assert bpy.ops.mesh.select_mode(type='FACE') == {'FINISHED'}
+        assert bpy.ops.mesh.select_all(action='SELECT') == {'FINISHED'}
+    yield from wait(5)
+    # Two north strokes, first for Points and then for the current object type.
+    yield from _stroke(api, 'current-north', [(0, 80), (0, 160)], shift=True)
+    with api['view']():
+        assert tuple(ctx.tool_settings.mesh_select_mode) == (True, False, False)
+        assert all(v.select for v in bmesh.from_edit_mesh(obj.data).verts)
+        assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+        assert bpy.ops.mesh.primitive_cube_add(enter_editmode=False) == {'FINISHED'}
+        second = ctx.active_object
+    yield from wait(5)
+    try:
+        # Switch to another editable mesh while the polygon mask is open.
+        put('MOUSEMOVE', 'NOTHING')
+        yield from wait(2)
+        put('Q', alt=True)
+        yield from wait(3)
+        put('LEFTMOUSE', alt=True)
+        yield from wait(6)
+        end = (x + 80, y)
+        put('MOUSEMOVE', 'NOTHING', end, alt=True)
+        yield from wait(4)
+        assert any(o.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for o in api['win'].modal_operators)
+        with api['view']():
+            second.select_set(False)
+            obj.select_set(True)
+            ctx.view_layer.objects.active = obj
+        put('LEFTMOUSE', 'RELEASE', end, alt=True)
+        yield from wait(3)
+        put('Q', 'RELEASE', end, alt=True)
+        yield from wait(5)
+        with api['view']():
+            assert not api['win'].modal_operators and ctx.mode == 'OBJECT' and ctx.active_object == obj
+            assert tuple(ctx.tool_settings.mesh_select_mode) == (True, False, False)
+            assert all(v.select for v in obj.data.vertices)
+    finally:
+        with api['view']():
+            if ctx.edit_object:
+                bpy.ops.object.mode_set(mode='OBJECT')
+            data = second.data
+            bpy.data.objects.remove(second, do_unlink=True)
+            if not data.users:
+                bpy.data.meshes.remove(data)
+
+
 def cases():
-    return [('current_type_points', _points)]
+    return [('current_type_points', _points), ('mask_held_target', _mask_hold)]
