@@ -304,6 +304,14 @@ def generate_keymaps(base, bindings):
             items = content['items']
             if items and items[0] == ('mesh.bisect', drag, None):
                 items.insert(0, ('axismeld.empty_tool_select', drag, None))
+        if name == '3D View' and args == {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'}:
+            # Only the factory Shift click. Keep center picks and press/drag tools independent.
+            click = {'type': 'LEFTMOUSE', 'value': 'CLICK', 'shift': True}
+            for operator, event, settings in content['items']:
+                if (operator == 'view3d.select' and event == click and
+                        settings == {'properties': [('toggle', True)]}):
+                    settings['properties'].append(('axismeld_shift_toggle', True))
+                    break
         select_operator = DRAG_SELECTION_OPERATORS.get(name)
         if (select_operator and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type', 'WINDOW') == 'WINDOW'):

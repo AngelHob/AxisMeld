@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R114 · Shift 单击直接减选（开发中）
+
+- [Shift 多选切换](development/2026-12-20-pick-flow.md)只给默认点击项加标记，使用原有命中、选择通知与撤销。
+
 ## 2026-12-20 · R113 · 空选时通道显示设置可用（开发中）
 
 - [通道盒空选菜单](development/2026-12-20-channel-empty.md)区分本视图显示设置和对象操作，保留双区。

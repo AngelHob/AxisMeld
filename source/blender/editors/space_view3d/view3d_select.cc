@@ -2808,7 +2808,8 @@ static bool ed_object_select_pick(bContext *C,
                                   const bool enumerate,
                                   const bool object_only,
                                   const AxisMeldObjectPick pick_mode,
-                                  const bool object_click)
+                                  const bool object_click,
+                                  const bool shift_toggle)
 {
   Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
   /* Setup view context for argument to callbacks. */
@@ -3186,7 +3187,13 @@ static bool ed_object_select_pick(bContext *C,
     }
 
     if (found) {
-      use_activate_selected_base |= (oldbasact != basact) && (is_obedit == false);
+      /* The factory Maya Shift click removes a selected peer in one click. Keep the
+       * active selection and let the regular XOR path handle deselection and undo. */
+      const bool remove_peer = shift_toggle && !changed_object_mode && !changed_object &&
+                               !changed_pose && !changed_track && oldbasact && oldbasact != basact &&
+                               (oldbasact->flag & BASE_SELECTED) && (basact->flag & BASE_SELECTED) &&
+                               basact->object->mode == OB_MODE_OBJECT;
+      use_activate_selected_base |= !remove_peer && oldbasact != basact && !is_obedit;
 
       switch (params.sel_op) {
         case SEL_OP_ADD: {
@@ -3747,7 +3754,8 @@ static bool ed_grease_pencil_select_pick(bContext *C,
 static wmOperatorStatus view3d_select_impl(bContext *C,
                                            wmOperator *op,
                                            const bool primary_pick,
-                                           const bool object_click)
+                                           const bool object_click,
+                                           const bool shift_click)
 {
   Scene *scene = CTX_data_scene(C);
   Object *obedit = CTX_data_edit_object(C);
@@ -3866,8 +3874,15 @@ static wmOperatorStatus view3d_select_impl(bContext *C,
                       AxisMeldObjectPick::Root :
                       AxisMeldObjectPick::Asset;
     }
+    const bool shift_toggle = shift_click && params.sel_op == SEL_OP_XOR &&
+                              !params.select_passthrough && !params.deselect_all && !center &&
+                              !enumerate && !RNA_boolean_get(op->ptr, "object") &&
+                              RNA_boolean_get(op->ptr, "axismeld_shift_toggle") &&
+                              CTX_data_mode_enum(C) == CTX_MODE_OBJECT &&
+                              STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_window(C) &&
+                              screen_maya_layout(CTX_wm_window(C));
     changed = ed_object_select_pick(
-        C, mval, params, center, enumerate, object_only, pick_mode, object_click);
+        C, mval, params, center, enumerate, object_only, pick_mode, object_click, shift_toggle);
   }
 
   /* Pass-through flag may be cleared, see #WM_operator_flag_only_pass_through_on_press. */
@@ -3884,7 +3899,7 @@ static wmOperatorStatus view3d_select_impl(bContext *C,
 
 static wmOperatorStatus view3d_select_exec(bContext *C, wmOperator *op)
 {
-  return view3d_select_impl(C, op, false, false);
+  return view3d_select_impl(C, op, false, false, false);
 }
 
 static wmOperatorStatus view3d_select_invoke(bContext *C, wmOperator *op, const wmEvent *event)
@@ -3896,7 +3911,8 @@ static wmOperatorStatus view3d_select_invoke(bContext *C, wmOperator *op, const 
   const bool object_click = event->type == LEFTMOUSE && event->val == KM_CLICK &&
                             ELEM(event->modifier, 0, KM_SHIFT, KM_CTRL, KM_SHIFT | KM_CTRL) &&
                             !op->opm && !(op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST));
-  const wmOperatorStatus retval = view3d_select_impl(C, op, primary_pick, object_click);
+  const bool shift_click = object_click && event->modifier == KM_SHIFT && !event->keymodifier;
+  const wmOperatorStatus retval = view3d_select_impl(C, op, primary_pick, object_click, shift_click);
 
   return WM_operator_flag_only_pass_through_on_press(retval, event);
 }
@@ -3922,6 +3938,9 @@ void VIEW3D_OT_select(wmOperatorType *ot)
   /* properties */
   WM_operator_properties_mouse_select(ot);
 
+  prop = RNA_def_boolean(
+      ot->srna, "axismeld_shift_toggle", false, "Toggle Selected Peer", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(
       ot->srna,
       "center",
