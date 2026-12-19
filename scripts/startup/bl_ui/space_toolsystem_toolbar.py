@@ -1371,6 +1371,20 @@ class _defs_edit_mesh:
                         title = _t(bpy.context, "Edge Divisions", "边等分数")
                         layout.prop(props, "axismeld_snap_divisions",
                                     text=f"{title} ({step}%)", translate=False)
+                    layout.prop(props, "axismeld_set_cut_smoothing",
+                                text=_t(bpy.context, "Set New Edge Smoothing", "设置新边软硬"), translate=False)
+                    if props.axismeld_set_cut_smoothing:
+                        layout.prop(props, "axismeld_smoothing_angle",
+                                    text=_t(bpy.context, "Smoothing Angle", "平滑角度"), translate=False)
+                    from .space_axismeld_layout import is_maya_panel
+                    if is_maya_panel(bpy.context) and hasattr(props, "axismeld_line_color"):
+                        palette = layout.row(align=True)
+                        palette.use_property_split = False
+                        for channel, en, zh in (("line", "Line", "刀线"), ("vertex", "Vertex", "顶点"),
+                                                ("edge", "Edge", "边"), ("face", "Face", "面")):
+                            cell = palette.column(align=True)
+                            cell.label(text=_t(bpy.context, en, zh), translate=False)
+                            cell.prop(props, "axismeld_" + channel + "_color", text="")
                     layout.prop(props, "axismeld_snap_first",
                                 text=_t(bpy.context, "Snap First Point to Step", "首点按步长吸附"), translate=False)
                     if stock:
@@ -1378,26 +1392,25 @@ class _defs_edit_mesh:
                                     text=_t(bpy.context, "Two-Click Slice", "两点切片"), translate=False)
                     layout.prop(props, "axismeld_slice_visible_only",
                                 text=_t(bpy.context, "Slice Visible Faces Only", "切片仅限可见面"), translate=False)
-                    if stock and bpy.context.area and bpy.context.area.type == "VIEW_3D":
-                        from .space_axismeld_layout import is_maya_panel
-                        if is_maya_panel(bpy.context):
-                            cut = layout.column(align=True)
-                            title = (_t(bpy.context, "Slice Selected Faces Along Plane", "沿平面剖分选中面")
-                                     if props.only_selected else
-                                     _t(bpy.context, "Slice Visible Mesh Along Plane", "沿平面剖分未隐藏网格"))
-                            cut.label(text=title, translate=False)
-                            planes = cut.row(align=True)
-                            planes.use_property_split = False
-                            planes.operator_context = 'INVOKE_REGION_WIN'
-                            for axis in ("YZ", "ZX", "XY"):
-                                button = planes.row(align=True)
-                                button.context_string_set(
-                                    'axismeld_help', _t(bpy.context, "Slice through center, then drag to adjust",
-                                                        "穿过中心剖分，可拖动手柄调整"))
-                                op = button.operator("mesh.bisect", text=axis, translate=False)
-                                op.axismeld_plane, op.axismeld_selected_faces = axis, props.only_selected
-                                op.use_fill = op.clear_inner = op.clear_outer = False
-                                op.threshold = 0.00001
+                    if (stock and bpy.context.area and bpy.context.area.type == "VIEW_3D" and
+                            is_maya_panel(bpy.context)):
+                        cut = layout.column(align=True)
+                        title = (_t(bpy.context, "Slice Selected Faces Along Plane", "沿平面剖分选中面")
+                                 if props.only_selected else
+                                 _t(bpy.context, "Slice Visible Mesh Along Plane", "沿平面剖分未隐藏网格"))
+                        cut.label(text=title, translate=False)
+                        planes = cut.row(align=True)
+                        planes.use_property_split = False
+                        planes.operator_context = 'INVOKE_REGION_WIN'
+                        for axis in ("YZ", "ZX", "XY"):
+                            button = planes.row(align=True)
+                            button.context_string_set(
+                                'axismeld_help', _t(bpy.context, "Slice through center, then drag to adjust",
+                                                    "穿过中心剖分，可拖动手柄调整"))
+                            op = button.operator("mesh.bisect", text=axis, translate=False)
+                            op.axismeld_plane, op.axismeld_selected_faces = axis, props.only_selected
+                            op.use_fill = op.clear_inner = op.clear_outer = False
+                            op.threshold = 0.00001
                     tool_map = bpy.context.window_manager.keyconfigs.user.keymaps.get(
                         "3D View Tool: Edit Mesh, Knife")
                     if tool_map:

@@ -6,6 +6,15 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Cut Line': '刀线',
+    'Vertex Point': '顶点落点',
+    'Edge Point': '边落点',
+    'Face Point': '面落点',
+    'Multi-Cut preview color': '多切割预览颜色',
+    'Set New Edge Smoothing': '设置新边软硬',
+    'Set sharpness only on new Multi-Cut and inserted loop edges': '只设置多切割和插环新建边的软硬。',
+    'Smoothing Angle': '平滑角度',
+    'Smooth new edges up to this face angle, with 0 degrees always sharp and 180 degrees always smooth. Face shading stays unchanged': '面夹角不超过此角度时软化新边。0° 全硬，180° 全软，面着色保持不变。',
     'Slice Along Plane': '沿平面剖分',
     'Slice parallel to world YZ': '沿世界 YZ 平面剖分',
     'Slice parallel to world ZX': '沿世界 ZX 平面剖分',

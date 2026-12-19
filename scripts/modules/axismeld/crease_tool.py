@@ -164,7 +164,8 @@ class AXISMELD_OT_crease_components(bpy.types.Operator):
     def invoke(self, context, event):
         self._token = menubar_runtime.source_token(context)
         source = menubar_runtime._from_token(context, self._token, True)
-        if not source:
+        toolkit = getattr(context, 'axismeld_toolkit_crease_source', None)
+        if not source or (toolkit is not None and (toolkit != self._token or source.area != context.area)):
             return self._reject(context)
         try:
             with menubar_runtime._override(source):

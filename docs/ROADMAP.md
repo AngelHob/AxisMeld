@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R177–R179 · 建模工具包内调参和多切割反馈（开发中）
+
+- [内嵌设置](development/2026-12-20-toolkitoptions.md)、[新边软硬](development/2026-12-20-cutsoftness.md) 和 [落点颜色](development/2026-12-20-cutcolors.md) 共用现有工具属性和 Knife 缓存。
+
 ## 2026-12-20 · R176 · 多切割的 YZ、ZX、XY 剖分（开发中）
 
 - [沿固定平面剖分](development/2026-12-20-slice-planes.md) 接入 Blender 原生剖分与操纵器，避免对局部选择执行整侧删除。

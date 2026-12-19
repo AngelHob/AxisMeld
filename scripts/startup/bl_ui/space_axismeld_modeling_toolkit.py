@@ -294,6 +294,42 @@ def _group(layout, context, status, token, columns, title, commands):
             op.reason = hint or modeling_adapter.SPECS[option].label
 
 
+def _current_settings(layout, context, status, token):
+    from .space_axismeld_dock import _MODELING
+    if context.region.type != 'UI' or context.region.active_panel_category != _MODELING:
+        return  # Do not repeat settings on a different tab with the toolkit pinned.
+    active = next(((key, en, zh) for key, en, zh, _ in _TOOLS
+                   if key in _SETTINGS and status.get(key, (False, '', False))[2]), None)
+    if not active:
+        return
+    key, en, zh = active
+    source = menubar_runtime._from_token(context, token, True)
+    if not source or source.area != context.area:
+        return
+
+    from .space_toolsystem_toolbar import VIEW3D_PT_tools_active
+    item, tool, _ = VIEW3D_PT_tools_active._tool_get_active(context, 'VIEW_3D', 'EDIT_MESH')
+    if not item or not item.draw_settings or not tool or tool.idname != _SETTINGS[key]:
+        return
+
+    header, body = layout.panel('AXISMELD_PT_toolkit_current', default_closed=False)
+    header.label(text=_t(context, en + ' Settings', zh + '设置'), icon='PREFERENCES', translate=False)
+    if not body:
+        return
+    column = body.column(align=True)
+    column.enabled = status[key][0]
+    column.operator_context = 'INVOKE_REGION_WIN'
+    column.use_property_decorate = False
+    if key == 'tool.mesh_connect':
+        # The toolkit already has the component mode row.
+        from axismeld import connect_tool
+        connect_tool.draw_options(context, column, tool)
+    else:
+        if key == 'tool.mesh_crease':
+            column.context_string_set('axismeld_toolkit_crease_source', token)
+        item.draw_settings(context, column, tool)
+
+
 def draw(layout, context):
     from . import space_axismeld_menubar as menus
     edit = context.mode == 'EDIT_MESH'
@@ -312,6 +348,8 @@ def draw(layout, context):
         component_columns = 1 if edit and context.region.width < 312 * context.preferences.system.ui_scale else columns
         _group(layout, context, status, token, component_columns, ('Components', '组件'), components)
         _group(layout, context, status, token, columns, ('Tools', '工具'), _TOOLS)
+        if edit:
+            _current_settings(layout, context, status, token)
 
     header, body = layout.panel('AXISMELD_PT_toolkit_more', default_closed=mesh_mode)
     header.label(text=_t(context, 'More Modeling Commands', '更多建模命令'), translate=False)

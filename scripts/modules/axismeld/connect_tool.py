@@ -46,6 +46,11 @@ def draw_settings(context, layout, tool):
         op.type = mode
         op.use_extend = False
         op.use_expand = False
+    draw_options(context, layout, tool)
+
+
+def draw_options(context, layout, tool):
+    domain = _domain(context)
     box = tool.operator_properties('view3d.select_box')
     row = layout.row(align=True)
     row.use_property_split = False

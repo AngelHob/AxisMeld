@@ -119,6 +119,8 @@ static float knife_edge_snap_radius(const bool axismeld)
 #define KNIFE_MAX_ANGLE_SNAPPING_INCREMENT 180.0f
 
 struct KnifeColors {
+  bool domain_points = false;
+  uchar marker[3][3]; /* Original vertex, edge split, face interior. */
   uchar line[3];
   uchar edge[3];
   uchar edge_extra[3];
@@ -438,6 +440,7 @@ struct KnifeTool_OpData : KnifeStroke {
   Vector<float2> step_marks;
   int axismeld_snap_divisions = 0;
   bool axismeld_snap_first = false;
+  float axismeld_smoothing_angle = -1.0f;
   bool ignore_edge_snapping;
   bool ignore_vert_snapping;
 
@@ -1082,6 +1085,35 @@ static void knife_draw_edge_percent(const KnifeTool_OpData &data, const float2 &
   GPU_blend(old_blend);
 }
 
+/* A snap can retain a face and an edge underneath a more precise vertex hit.
+ * A previous stroke endpoint may already have become a temporary KnifeVert. */
+static int knife_marker_index(const KnifeVert *vert, const KnifeEdge *edge)
+{
+  if (vert) {
+    return vert->v ? 0 : (vert->is_splitting ? 1 : 2);
+  }
+  return edge ? 1 : 2;
+}
+
+static void knife_marker_groups(const KnifeColors &colors,
+                                const Vector<float3, 32> (&groups)[3],
+                                const uint pos,
+                                const bool preview)
+{
+  for (int i = 0; i < 3; i++) {
+    if (groups[i].is_empty()) {
+      continue;
+    }
+    immUniformColor3ubvAlpha(colors.marker[i], preview ? 102 : 255);
+    immUniform1f("size", (preview ? (i == 0 ? 11.0f : 7.0f) : 5.0f) * UI_SCALE_FAC);
+    immBegin(GPU_PRIM_POINTS, uint(groups[i].size()));
+    for (const float3 &co : groups[i]) {
+      immVertex3fv(pos, co);
+    }
+    immEnd();
+  }
+}
+
 /* Modal loop selection drawing callback. */
 static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
 {
@@ -1102,7 +1134,9 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
   GPU_blend(GPU_BLEND_ALPHA);
 
   if (kcd->prev.vert) {
-    immUniformColor3ubv(kcd->colors.point);
+    immUniformColor3ubv(kcd->colors.domain_points ?
+                            kcd->colors.marker[knife_marker_index(kcd->prev.vert, nullptr)] :
+                            kcd->colors.point);
     immUniform1f("size", 11 * UI_SCALE_FAC);
 
     immBegin(GPU_PRIM_POINTS, 1);
@@ -1110,8 +1144,12 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
     immEnd();
   }
 
-  if (kcd->prev.bmface || kcd->prev.edge) {
-    immUniformColor3ubv(kcd->colors.curpoint);
+  if ((kcd->prev.bmface || kcd->prev.edge) &&
+      !(kcd->colors.domain_points && kcd->prev.vert))
+  {
+    immUniformColor3ubv(kcd->colors.domain_points ?
+                            kcd->colors.marker[knife_marker_index(nullptr, kcd->prev.edge)] :
+                            kcd->colors.curpoint);
     immUniform1f("size", 9 * UI_SCALE_FAC);
 
     immBegin(GPU_PRIM_POINTS, 1);
@@ -1120,7 +1158,9 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
   }
 
   if (kcd->curr.vert) {
-    immUniformColor3ubv(kcd->colors.point);
+    immUniformColor3ubv(kcd->colors.domain_points ?
+                            kcd->colors.marker[knife_marker_index(kcd->curr.vert, nullptr)] :
+                            kcd->colors.point);
     immUniform1f("size", 11 * UI_SCALE_FAC);
 
     immBegin(GPU_PRIM_POINTS, 1);
@@ -1131,8 +1171,12 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
     /* Lines (handled below.) */
   }
 
-  if (kcd->curr.bmface || kcd->curr.edge) {
-    immUniformColor3ubv(kcd->colors.curpoint);
+  if ((kcd->curr.bmface || kcd->curr.edge) &&
+      !(kcd->colors.domain_points && kcd->curr.vert))
+  {
+    immUniformColor3ubv(kcd->colors.domain_points ?
+                            kcd->colors.marker[knife_marker_index(nullptr, kcd->curr.edge)] :
+                            kcd->colors.curpoint);
     immUniform1f("size", 9 * UI_SCALE_FAC);
 
     immBegin(GPU_PRIM_POINTS, 1);
@@ -1180,7 +1224,18 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
     GPU_depth_test(GPU_DEPTH_LESS_EQUAL);
   }
 
-  if (kcd->totkvert > 0) {
+  if (kcd->totkvert > 0 && kcd->colors.domain_points) {
+    Vector<float3, 32> points[3];
+    BLI_mempool_iter iter;
+    BLI_mempool_iternew(kcd->kverts, &iter);
+    while (const auto *vert = static_cast<KnifeVert *>(BLI_mempool_iterstep(&iter))) {
+      if (vert->is_cut && !vert->is_invalid) {
+        points[knife_marker_index(vert, nullptr)].append(vert->cageco);
+      }
+    }
+    knife_marker_groups(kcd->colors, points, pos, false);
+  }
+  else if (kcd->totkvert > 0) {
     BLI_mempool_iter iter;
     KnifeVert *kfv;
 
@@ -1292,7 +1347,22 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
   }
 
   const int64_t total_hits = kcd->linehits.size();
-  if (total_hits > 0) {
+  if (total_hits > 0 && kcd->colors.domain_points && !kcd->slice.active) {
+    Vector<float3, 32> hits[3];
+    for (const KnifeLineHit &hit : kcd->linehits) {
+      if (hit.v || hit.kfe || hit.f) {
+        hits[knife_marker_index(hit.v, hit.kfe)].append(float3(hit.cagehit));
+      }
+    }
+    immUnbindProgram();
+    const uint hit_pos = GPU_vertformat_attr_add(
+        immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32_32);
+    immBindBuiltinProgram(GPU_SHADER_3D_POINT_UNIFORM_SIZE_UNIFORM_COLOR_AA);
+    GPU_blend(GPU_BLEND_ALPHA);
+    knife_marker_groups(kcd->colors, hits, hit_pos, true);
+    GPU_blend(GPU_BLEND_NONE);
+  }
+  else if (total_hits > 0) {
     GPU_blend(GPU_BLEND_ALPHA);
 
     gpu::VertBuf *vert = GPU_vertbuf_create_with_format(*format);
@@ -2452,10 +2522,43 @@ static void knife_cut_face(KnifeTool_OpData *kcd, BMFace *f, ListBaseT<LinkData>
   }
 }
 
+/* Edgenet initially copies the original face normal onto its children. Use the final
+ * local geometry without modifying normal caches or changing face shading. */
+static void knife_set_cut_smoothing(const Span<BMEdge *> edges, const float angle)
+{
+  Map<BMFace *, float3> normals;
+  auto face_normal = [&](BMFace *face) -> float3 {
+    return normals.lookup_or_add_cb(face, [&]() {
+      float3 normal;
+      if (!(BM_face_calc_normal(face, normal) > 0.0f) || !is_finite_v3(normal)) {
+        return float3(0.0f);
+      }
+      return normal;
+    });
+  };
+  for (BMEdge *edge : edges) {
+    BMFace *a, *b;
+    if (!BM_edge_face_pair(edge, &a, &b) || a == b) {
+      continue;
+    }
+    bool smooth = angle > 0.0f;
+    if (smooth && angle < DEG2RADF(180.0f)) {
+      const float3 na = face_normal(a);
+      const float3 nb = face_normal(b);
+      if (is_zero_v3(na) || is_zero_v3(nb)) {
+        continue;
+      }
+      smooth = angle_normalized_v3v3(na, nb) <= angle;
+    }
+    BM_elem_flag_set(edge, BM_ELEM_SMOOTH, smooth);
+  }
+}
+
 static void knife_make_face_cuts(KnifeTool_OpData *kcd,
                                  BMesh *bm,
                                  BMFace *f,
-                                 ListBaseT<LinkData> *kfedges)
+                                 ListBaseT<LinkData> *kfedges,
+                                 Vector<BMEdge *> *r_cut_edges)
 {
   KnifeEdge *kfe;
   int edge_array_len = kfedges->count();
@@ -2556,6 +2659,10 @@ static void knife_make_face_cuts(KnifeTool_OpData *kcd,
       if (BM_edge_is_wire(kfe_array[i]->e)) {
         BM_edge_kill(bm, kfe_array[i]->e);
         kfe_array[i]->e = nullptr;
+      }
+      else if (r_cut_edges && kfe_array[i]->is_cut) {
+        /* kfe_array only contains edges created here, never split input edges. */
+        r_cut_edges->append(kfe_array[i]->e);
       }
     }
 
@@ -2670,8 +2777,13 @@ static void knife_make_cuts(KnifeTool_OpData *kcd, int ob_index)
   }
 
   /* Do cuts for each face. */
+  const bool set_smoothing = kcd->axismeld_smoothing_angle >= 0.0f && !kcd->slice.active;
+  Vector<BMEdge *> cut_edges;
   for (auto [f, list] : fhash.items()) {
-    knife_make_face_cuts(kcd, bm, f, list);
+    knife_make_face_cuts(kcd, bm, f, list, set_smoothing ? &cut_edges : nullptr);
+  }
+  if (!cut_edges.is_empty()) {
+    knife_set_cut_smoothing(cut_edges.as_span(), kcd->axismeld_smoothing_angle);
   }
 }
 
@@ -4519,6 +4631,30 @@ static void knifetool_init_obinfo(KnifeTool_OpData *kcd,
 /* -------------------------------------------------------------------- */
 /** \name #KnifeTool_OpData (#op->customdata) Init and Free
  * \{ */
+
+static constexpr struct {
+  const char *id;
+  const char *name;
+  float rgb[3];
+} knife_marker_defaults[] = {
+    {"axismeld_vertex_color", "Vertex Point", {0.30f, 1.0f, 0.35f}},
+    {"axismeld_edge_color", "Edge Point", {1.0f, 0.82f, 0.12f}},
+    {"axismeld_face_color", "Face Point", {1.0f, 0.32f, 0.75f}},
+    {"axismeld_line_color", "Cut Line", {0.18f, 0.88f, 1.0f}},
+};
+
+static void knife_marker_colors(KnifeColors &colors, PointerRNA *props)
+{
+  colors.domain_points = true;
+  for (int i = 0; i < 4; i++) {
+    const auto &item = knife_marker_defaults[i];
+    float rgb[3];
+    if (props) {
+      RNA_float_get_array(props, item.id, rgb);
+    }
+    rgb_float_to_uchar(i == 3 ? colors.line : colors.marker[i], props ? rgb : item.rgb);
+  }
+}
 
 static void knife_init_colors(KnifeColors *colors)
 {
@@ -6456,7 +6592,7 @@ static bool knife_preview_geometry_prepare(KnifePreview &preview, KnifeTool_OpDa
 static void knife_preview_marker(const KnifeTool_OpData &data, const float2 &offset)
 {
   const KnifePosData &hit = data.curr;
-  if (!hit.vert && !hit.edge) {
+  if (!hit.vert && !hit.edge && !(data.colors.domain_points && hit.bmface)) {
     return;
   }
 
@@ -6486,7 +6622,9 @@ static void knife_preview_marker(const KnifeTool_OpData &data, const float2 &off
   }
   immUniformColor3ub(20, 20, 20);
   imm_draw_circle_fill_2d(pos, point.x, point.y, 5.5f * scale, 16);
-  immUniformColor3ubv(data.colors.curpoint);
+  immUniformColor3ubv(data.colors.domain_points ?
+                          data.colors.marker[knife_marker_index(hit.vert, hit.edge)] :
+                          data.colors.curpoint);
   if (hit.vert) {
     imm_draw_circle_wire_2d(pos, point.x, point.y, 5.0f * scale, 16);
   }
@@ -6868,7 +7006,8 @@ static void knife_preview_draw(bContext *C,
   PointerRNA props;
   bToolRef *tool = WM_toolsystem_ref_from_context(C);
   data.is_interactive = data.axismeld_edge_snap = true;
-  if (tool && WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props)) {
+  const bool has_props = tool && WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props);
+  if (has_props) {
     data.only_select = RNA_boolean_get(&props, "only_selected");
     data.cut_through = !RNA_boolean_get(&props, "use_occlude_geometry");
     knife_axismeld_step_init(data, &props, true);
@@ -6877,6 +7016,9 @@ static void knife_preview_draw(bContext *C,
   data.vthresh = KMAXDIST - 1;
   knife_recalc_ortho(&data);
   knife_init_colors(&data.colors);
+  if (ED_view3d_axismeld_maya_panel(C)) {
+    knife_marker_colors(data.colors, has_props ? &props : nullptr);
+  }
   knife_pos_data_clear(&data.prev);
 
   /* Use the same query as the first click. Only wrappers for the candidate faces
@@ -7012,6 +7154,15 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
                            event->val == KM_PRESS && !event->modifier && area &&
                            area->runtime.tool && STREQ(area->runtime.tool->idname, "builtin.knife");
   knife_axismeld_step_init(*kcd, op->ptr, first_click);
+  if (first_click && kcd->axismeld_edge_snap && ED_view3d_axismeld_maya_panel(C)) {
+    knife_marker_colors(kcd->colors, op->ptr);
+  }
+  if ((first_click || loop) && !quick_slice && kcd->axismeld_edge_snap &&
+      !(U.flag & USER_AXISMELD_BLENDER_UI) &&
+      RNA_boolean_get(op->ptr, "axismeld_set_cut_smoothing"))
+  {
+    kcd->axismeld_smoothing_angle = RNA_float_get(op->ptr, "axismeld_smoothing_angle");
+  }
   /* Balance the cursor restore in knifetool_exit_ex, including the one-shot path. */
   WM_cursor_modal_set(CTX_wm_window(C), WM_CURSOR_KNIFE);
   if (loop) {
@@ -7234,6 +7385,30 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
                          "Maya Cut Modifiers",
                          "After the first point, use Shift for edge steps and Ctrl to ignore snapping");
   RNA_def_property_flag(prop, PROP_HIDDEN);
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_set_cut_smoothing",
+                         false,
+                         "Set New Edge Smoothing",
+                         "Set sharpness only on new Multi-Cut and inserted loop edges");
+  RNA_def_property_flag(prop, PROP_HIDDEN);
+  prop = RNA_def_float(ot->srna,
+                       "axismeld_smoothing_angle",
+                       DEG2RADF(180.0f),
+                       0.0f,
+                       DEG2RADF(180.0f),
+                       "Smoothing Angle",
+                       "Smooth new edges up to this face angle, with 0 degrees always sharp "
+                       "and 180 degrees always smooth. Face shading stays unchanged",
+                       0.0f,
+                       DEG2RADF(180.0f));
+  RNA_def_property_subtype(prop, PROP_ANGLE);
+  RNA_def_property_flag(prop, PROP_HIDDEN);
+  for (const auto &item : knife_marker_defaults) {
+    prop = RNA_def_float_color(
+        ot->srna, item.id, 3, item.rgb, 0.0f, 1.0f, item.name, "Multi-Cut preview color", 0.0f, 1.0f);
+    RNA_def_property_subtype(prop, PROP_COLOR_GAMMA);
+    RNA_def_property_flag(prop, PROP_HIDDEN);
+  }
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_snap_first",
                          false,
