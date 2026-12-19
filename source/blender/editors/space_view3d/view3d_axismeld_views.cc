@@ -57,6 +57,7 @@
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
 #include "UI_axismeld_dock.hh"
+#include "ED_axismeld_isolate.hh"
 #include "ED_screen.hh"
 #include "ED_transform.hh"
 #include "ED_view3d.hh"
@@ -367,7 +368,16 @@ struct SurfaceCage {
   uintptr_t edit = 0;
 };
 
+struct ComponentPivot {
+  uint64_t stamp = 0;
+  uint64_t quick = 0;
+  uintptr_t active = 0;
+  float position[3] = {};
+  bool dirty = false;
+};
+
 struct ViewCache {
+  ComponentPivot pivot;
   SurfaceCage cage;
   Set<unsigned int> selection_handles;
   unsigned int live_object = 0;
@@ -644,12 +654,242 @@ bool axismeld_boxview_clip_preserve(const ScrArea *area)
   return !has_xy_bounds || !has_z_bounds;
 }
 
+/* Never keep references into a BMesh between events. Coordinates deliberately don't
+ * participate: the same selection may have moved before the caller updates its pivot. */
+static void component_pivot_mix(uint64_t &hash, const uint64_t value)
+{
+  hash = (hash ^ value) * 1099511628211ULL;
+}
+
+static uint64_t component_pivot_source(const bContext *C,
+                                       const View3D *view,
+                                       const bool full,
+                                       uint64_t &r_quick,
+                                       uintptr_t &r_active)
+{
+  const wmWindow *win = CTX_wm_window(C);
+  const ScrArea *area = CTX_wm_area(C);
+  if (!view || !win || !win->workspace_hook || !area || area->spacetype != SPACE_VIEW3D ||
+      area->spacedata.first_as<View3D>() != view || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      !screen_maya_layout(win) || !CTX_data_main(C) || !CTX_data_scene(C) ||
+      !CTX_data_view_layer(C) || !CTX_wm_workspace(C) || !CTX_wm_screen(C))
+  {
+    return 0;
+  }
+  const Base *base = CTX_data_active_base(C);
+  Object *ob = CTX_data_edit_object(C);
+  if (!ob || !base || base->object != ob || ob->type != OB_MESH || !ob->data ||
+      ob->mode != OB_MODE_EDIT || !BASE_VISIBLE(view, base))
+  {
+    return 0;
+  }
+  const BMesh *bm = BKE_editmesh_bmesh_get(ob);
+  if (!bm || !((bm->selectmode & SCE_SELECT_VERTEX && bm->totvertsel) ||
+               (bm->selectmode & SCE_SELECT_EDGE && bm->totedgesel) ||
+               (bm->selectmode & SCE_SELECT_FACE && bm->totfacesel)))
+  {
+    return 0;
+  }
+
+  uint64_t hash = 14695981039346656037ULL;
+  auto add = [&](const uint64_t value) { component_pivot_mix(hash, value); };
+  auto identity = [&](const void *ptr) { add(reinterpret_cast<uintptr_t>(ptr)); };
+  add(win->winid);
+  add(CTX_wm_workspace(C)->id.session_uid);
+  add(CTX_wm_screen(C)->id.session_uid);
+  add(CTX_data_scene(C)->id.session_uid);
+  identity(CTX_data_view_layer(C));
+  identity(area);
+  identity(view);
+  identity(view->localvd);
+  add(view->local_view_uid);
+  const int session = ed::mesh::isolate::active_session(view);
+  add(session);
+  add(ob->id.session_uid);
+  add(ob->data->session_uid);
+  identity(BKE_editmesh_from_object(ob));
+  identity(bm);
+  add(bm->selectmode);
+  add(bm->totvert);
+  add(bm->totedge);
+  add(bm->totface);
+  add(bm->totloop);
+  add(bm->totvertsel);
+  add(bm->totedgesel);
+  add(bm->totfacesel);
+  r_quick = hash ? hash : 1;
+  r_active = bm->selected.is_empty() ? 0 : reinterpret_cast<uintptr_t>(bm->selected.last()->ele);
+  if (!full) {
+    return r_quick;
+  }
+
+  const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode(
+      *CTX_data_main(C), CTX_data_scene(C), CTX_data_view_layer(C), nullptr);
+  if (objects.size() != 1 || objects.first() != ob) {
+    return 0;
+  }
+  const auto *mask = session ? ed::mesh::isolate::visible_mask(view, ob, bm) : nullptr;
+  if (session && !mask) {
+    return 0;
+  }
+  /* Use iteration order for isolate bits even when element indices are dirty. */
+  BMesh *mesh = const_cast<BMesh *>(bm);
+  BMIter iter;
+  int i, verts = 0, edges = 0, faces = 0;
+  BMVert *v;
+  BM_ITER_MESH_INDEX (v, &iter, mesh, BM_VERTS_OF_MESH, i) {
+    if (BM_elem_flag_test(v, BM_ELEM_SELECT)) {
+      if (BM_elem_flag_test(v, BM_ELEM_HIDDEN) || (mask && !mask->verts[i])) {
+        return 0;
+      }
+      identity(v);
+      verts++;
+    }
+  }
+  BMEdge *e;
+  BM_ITER_MESH_INDEX (e, &iter, mesh, BM_EDGES_OF_MESH, i) {
+    if (BM_elem_flag_test(e, BM_ELEM_SELECT)) {
+      if (BM_elem_flag_test(e, BM_ELEM_HIDDEN) || (mask && !mask->edges[i])) {
+        return 0;
+      }
+      identity(e);
+      identity(e->v1);
+      identity(e->v2);
+      edges++;
+    }
+  }
+  BMFace *f;
+  BM_ITER_MESH_INDEX (f, &iter, mesh, BM_FACES_OF_MESH, i) {
+    if (BM_elem_flag_test(f, BM_ELEM_SELECT)) {
+      if (BM_elem_flag_test(f, BM_ELEM_HIDDEN) || (mask && !mask->faces[i])) {
+        return 0;
+      }
+      identity(f);
+      const BMLoop *first = BM_FACE_FIRST_LOOP(f);
+      const BMLoop *loop = first;
+      do {
+        identity(loop->v);
+      } while ((loop = loop->next) != first);
+      faces++;
+    }
+  }
+  if (verts != bm->totvertsel || edges != bm->totedgesel || faces != bm->totfacesel) {
+    return 0;
+  }
+  return hash ? hash : 1;
+}
+
+static ComponentPivot *component_pivot_cache(View3D *view)
+{
+  auto *cache = view ? static_cast<ViewCache *>(view->runtime.axismeld_view_cache) : nullptr;
+  return cache && cache->pivot.stamp ? &cache->pivot : nullptr;
+}
+
+void ED_view3d_axismeld_component_pivot_invalidate(View3D *view, const bool discard)
+{
+  if (ComponentPivot *pivot = component_pivot_cache(view)) {
+    if (discard) {
+      *pivot = {};
+    }
+    else {
+      pivot->dirty = true;
+    }
+  }
+}
+
+uint64_t ED_view3d_axismeld_component_pivot_stamp(const bContext *C)
+{
+  View3D *view = CTX_wm_view3d(C);
+  uint64_t quick = 0;
+  uintptr_t active = 0;
+  const uint64_t stamp = component_pivot_source(C, view, true, quick, active);
+  if (ComponentPivot *pivot = component_pivot_cache(view)) {
+    if (pivot->stamp != stamp) {
+      *pivot = {};
+    }
+    else {
+      pivot->dirty = false;
+      pivot->active = active;
+    }
+  }
+  return stamp;
+}
+
+bool ED_view3d_axismeld_component_pivot_get(const bContext *C, float r_position[3])
+{
+  View3D *view = CTX_wm_view3d(C);
+  ComponentPivot *pivot = component_pivot_cache(view);
+  if (!pivot) {
+    return false;
+  }
+  uint64_t quick = 0;
+  uintptr_t active = 0;
+  if (component_pivot_source(C, view, false, quick, active) != pivot->quick) {
+    *pivot = {};
+    return false;
+  }
+  if (pivot->dirty || pivot->active != active) {
+    const uint64_t expected = pivot->stamp;
+    if (ED_view3d_axismeld_component_pivot_stamp(C) != expected) {
+      return false;
+    }
+  }
+  if (r_position) {
+    copy_v3_v3(r_position, pivot->position);
+  }
+  return true;
+}
+
+static void component_pivot_refresh(ScrArea *area)
+{
+  for (ARegion &region : area->regionbase) {
+    if (region.regiontype == RGN_TYPE_WINDOW && region.runtime && region.runtime->gizmo_map) {
+      WM_gizmomap_tag_refresh(region.runtime->gizmo_map);
+    }
+  }
+  ED_area_tag_redraw(area);
+}
+
+bool ED_view3d_axismeld_component_pivot_set(bContext *C,
+                                           const float position[3],
+                                           const uint64_t stamp)
+{
+  View3D *view = CTX_wm_view3d(C);
+  ComponentPivot next;
+  if (!stamp || !position || !is_finite_v3(position) ||
+      component_pivot_source(C, view, true, next.quick, next.active) != stamp)
+  {
+    return false;
+  }
+  next.stamp = stamp;
+  copy_v3_v3(next.position, position);
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (!cache || cache->scene_uid != CTX_data_scene(C)->id.session_uid) {
+    cache = &cache_ensure(C, view, CTX_wm_area(C));
+  }
+  cache->pivot = next;
+  component_pivot_refresh(CTX_wm_area(C));
+  return true;
+}
+
+bool ED_view3d_axismeld_component_pivot_clear(bContext *C)
+{
+  ComponentPivot *pivot = component_pivot_cache(CTX_wm_view3d(C));
+  if (!pivot || !CTX_wm_area(C)) {
+    return false;
+  }
+  *pivot = {};
+  component_pivot_refresh(CTX_wm_area(C));
+  return true;
+}
+
 void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
 {
   auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
   if (cache && scene && scene->id.session_uid != cache->scene_uid) {
     cache->cage = {};
     cache->live_object = cache->live_mesh = 0;
+    cache->pivot = {};
   }
 }
 

@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R40 · 网格组件临时枢轴（开发中）
+
+- [组件枢轴](development/2026-12-19-component-pivot.md) 记录[放置手势](development/2026-12-19-pivot-drag.md)、[缓存](development/2026-12-19-pivot-store.md)和[变换中心](development/2026-12-19-pivot-center.md)。暂存于 3D 视区，不写游标或网格。
+
 ## 2026-12-19 · R39 · 固定下半区动画轨道菜单（开发中）
 
 - [动画页菜单](development/2026-12-19-anim-bar.md)配合[层操作](development/2026-12-19-track-ops.md)、[批量设置](development/2026-12-19-track-batch.md)和[条带混合](development/2026-12-19-track-mix.md)。

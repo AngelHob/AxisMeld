@@ -509,6 +509,11 @@ for kind, label, maya in (('ALL', 'Match All Transforms', 'MatchTransform'), ('L
                      invoke=True, replayable=False, section=('Match Transformations',), maya=(maya + 'Options',),
                      difference='Match chosen channels or axes to the active mesh. Size uses local box dimensions.',
                      source='scripts/modules/axismeld/match_options.py'))
+_specs.append(op('transform.reset_component_pivot', 'Reset Component Pivot', 'Modify',
+                 'view3d.axismeld_reset_component_pivot', modes=('EDIT_MESH',),
+                 undo=False, replayable=False, requires='selection', section=('Pivot',),
+                 source='source/blender/editors/space_view3d/view3d_axismeld_component_pivot.cc',
+                 difference='Restore the native transform center for the current mesh selection without moving any geometry.'))
 _specs.append(_entry('transform.reset_d_pivot', 'Reset D Pivot Offset…', 'Modify', 'axismeld.reset_pivot',
                      invoke=True, requires='mesh', section=('Pivot',), maya=('ZeroPivot',), replayable=False,
                      difference='Clear recorded D translations on one unchanged mesh in this session. '

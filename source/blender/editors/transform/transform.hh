@@ -866,6 +866,9 @@ struct TransInfo {
   AxisMeldPivotStart axismeld_pivot;
   /** Captured once for this mesh drag. Zero keeps native mesh mirror settings. */
   uint8_t axismeld_world_mirror_axis;
+  /** Original world-space handle position. A zero stamp means native pivot behavior. */
+  uint64_t axismeld_component_pivot_stamp;
+  float axismeld_component_pivot[3];
 
   /** Numerical input. */
   NumInput num;

@@ -1235,6 +1235,7 @@
 "transform.reorder_rotation",
 "transform.reset_all",
 "transform.reset_all.options",
+"transform.reset_component_pivot",
 "transform.reset_d_pivot",
 "transform.reset_location",
 "transform.reset_rotation",

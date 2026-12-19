@@ -513,8 +513,8 @@ static void transformops_loopsel_hack(bContext *C, wmOperator *op)
 #  error "loopslide hack removed!"
 #endif /* USE_LOOPSLIDE_HACK */
 
-/* A completed world drag cannot be re-created from a value alone. This marker
- * never grants access to world pairing and is not inherited by the next drag. */
+/* Neither world pairing nor a temporary component pivot can be replayed from a
+ * value alone. This marker is not inherited by the next drag. */
 static constexpr char world_drag_marker[] = "axismeld_world_drag";
 
 static bool world_drag_recorded(wmOperator *op)
@@ -523,18 +523,21 @@ static bool world_drag_recorded(wmOperator *op)
          RNA_boolean_get(op->ptr, world_drag_marker);
 }
 
-static uint8_t world_drag_axis(bContext *C, wmOperator *op, const wmEvent *event, const int mode)
+static const View3D *mesh_tool_drag_view(bContext *C,
+                                         wmOperator *op,
+                                         const wmEvent *event,
+                                         const int mode)
 {
   if (!event || !ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE) ||
       !WM_event_is_mouse_drag_or_press(event) || !(op->flag & OP_IS_INVOKE) || op->opm ||
       (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)) || !op->reports ||
       (op->reports->flag & RPT_OP_HOLD) || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
   {
-    return 0;
+    return nullptr;
   }
   const View3D *v3d = CTX_wm_view3d(C);
-  if (!v3d || !v3d->runtime.axismeld_world_mirror_axis()) {
-    return 0;
+  if (!v3d) {
+    return nullptr;
   }
   const ScrArea *area = CTX_wm_area(C);
   const ARegion *region = CTX_wm_region(C);
@@ -542,7 +545,7 @@ static uint8_t world_drag_axis(bContext *C, wmOperator *op, const wmEvent *event
       !CTX_wm_region_view3d(C) || !CTX_wm_window(C) || !screen_maya_layout(CTX_wm_window(C)) ||
       CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH)
   {
-    return 0;
+    return nullptr;
   }
   const bToolRef *tool = area->runtime.tool;
   if (!tool ||
@@ -554,7 +557,7 @@ static uint8_t world_drag_axis(bContext *C, wmOperator *op, const wmEvent *event
          ((mode == TFM_ROTATION && STREQ(op->idname, OP_ROTATION)) ||
           (mode == TFM_TRACKBALL && STREQ(op->idname, OP_TRACKBALL))))))
   {
-    return 0;
+    return nullptr;
   }
 
   /* Both the native transform handles and the 3D View Tool keymaps set this
@@ -562,19 +565,41 @@ static uint8_t world_drag_axis(bContext *C, wmOperator *op, const wmEvent *event
   if (!RNA_struct_property_is_set(op->ptr, "release_confirm") ||
       !RNA_boolean_get(op->ptr, "release_confirm") || RNA_struct_property_is_set(op->ptr, "value"))
   {
-    return 0;
+    return nullptr;
   }
   for (const char *name : {"cursor_transform", "texture_space", "gpencil_strokes", "view2d_edge_pan"}) {
     if (RNA_struct_property_is_set(op->ptr, name) && RNA_boolean_get(op->ptr, name)) {
-      return 0;
+      return nullptr;
     }
   }
   if (RNA_struct_property_is_set(op->ptr, "axismeld_pivot_owner") &&
       RNA_int_get(op->ptr, "axismeld_pivot_owner") != 0)
   {
-    return 0;
+    return nullptr;
   }
-  return v3d->runtime.axismeld_world_mirror_axis();
+  return v3d;
+}
+
+static bool component_pivot_confirm(bContext *C, TransInfo *t)
+{
+  if (CTX_wm_view3d(C) != t->view || CTX_wm_region(C) != t->region ||
+      ED_view3d_axismeld_component_pivot_stamp(C) != t->axismeld_component_pivot_stamp)
+  {
+    return false;
+  }
+  if (t->mode != TFM_TRANSLATION) {
+    return ELEM(t->mode, TFM_ROTATION, TFM_TRACKBALL, TFM_RESIZE);
+  }
+
+  /* Use the same final world delta as gizmo_modal, including snapping and numeric input. */
+  float matrix[4][4];
+  unit_m4(matrix);
+  copy_v3_v3(matrix[3], t->axismeld_component_pivot);
+  if (!transform_apply_matrix(t, matrix) || !is_finite_v3(matrix[3])) {
+    return false;
+  }
+  return equals_v3v3(matrix[3], t->axismeld_component_pivot) ||
+         ED_view3d_axismeld_component_pivot_set(C, matrix[3], t->axismeld_component_pivot_stamp);
 }
 
 static void transformops_exit(bContext *C, wmOperator *op)
@@ -594,7 +619,9 @@ static void transformops_exit(bContext *C, wmOperator *op)
   {
     axismeld_pivot_finish(C, t->axismeld_pivot);
   }
-  if (t->axismeld_world_mirror_axis && t->state == TRANS_CONFIRM) {
+  if ((t->axismeld_world_mirror_axis || t->axismeld_component_pivot_stamp) &&
+      t->state == TRANS_CONFIRM)
+  {
     RNA_boolean_set(op->ptr, world_drag_marker, true);
   }
   saveTransform(C, t, op);
@@ -622,8 +649,9 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
       const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
       BKE_report(op->reports,
                  RPT_WARNING,
-                 zh ? "世界对称不支持调整上一步或重复命令，请撤销后重新拖动" :
-                      "World symmetry cannot adjust or repeat the last operation. Undo and drag again");
+                 zh ? "世界对称或临时组件枢轴不支持调整上一步或重复命令，请撤销后重新拖动" :
+                      "Cannot adjust or repeat a world symmetry or component pivot drag. "
+                      "Undo and drag again");
       return 0;
     }
     TransInfo *t = MEM_new_zeroed<TransInfo>("TransInfo data2");
@@ -631,7 +659,27 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
     t->undo_name = op->type->name;
 
     int mode = transformops_mode(op);
-    t->axismeld_world_mirror_axis = world_drag_axis(C, op, event, mode);
+    if (const View3D *view = mesh_tool_drag_view(C, op, event, mode)) {
+      t->axismeld_world_mirror_axis = view->runtime.axismeld_world_mirror_axis();
+      if (!RNA_struct_property_is_set(op->ptr, "center_override") &&
+          ED_view3d_axismeld_component_pivot_get(C, nullptr))
+      {
+        /* A strong check can invalidate the old center while reporting a new valid selection. */
+        t->axismeld_component_pivot_stamp = ED_view3d_axismeld_component_pivot_stamp(C);
+        if (!t->axismeld_component_pivot_stamp ||
+            !ED_view3d_axismeld_component_pivot_get(C, t->axismeld_component_pivot) ||
+            !is_finite_v3(t->axismeld_component_pivot))
+        {
+          BKE_report(op->reports,
+                     RPT_WARNING,
+                     BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
+                         "组件枢轴已失效，请重新设置" :
+                         "Component pivot expired. Set the pivot again");
+          MEM_delete(t);
+          return 0;
+        }
+      }
+    }
     if (t->axismeld_world_mirror_axis) {
       const Object *ob = CTX_data_edit_object(C);
       const BMesh *bm = ob && ob->type == OB_MESH ? BKE_editmesh_bmesh_get(ob) : nullptr;
@@ -736,6 +784,16 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
                          "Extrusion cancelled: rotate the entire cap off the plane without collapsing sides") :
                    (zh ? "顶面重叠、跨越原平面或侧面退化，已取消挤出" :
                          "Extrusion cancelled: overlapping cap, crossing or degenerate sides"));
+    t->state = TRANS_CANCEL;
+  }
+  if (t->axismeld_component_pivot_stamp && t->state == TRANS_CONFIRM &&
+      !component_pivot_confirm(C, t))
+  {
+    BKE_report(op->reports,
+               RPT_WARNING,
+               BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
+                   "组件枢轴或选区已改变，已取消变换" :
+                   "Component pivot or selection changed. Transform cancelled");
     t->state = TRANS_CANCEL;
   }
   exit_code |= transformEnd(C, t);
@@ -936,7 +994,7 @@ void properties_register(wmOperatorType *ot, int flags)
   if (ot->invoke == transform_invoke &&
       STR_ELEM(ot->idname, OP_TRANSLATION, OP_ROTATION, OP_RESIZE, OP_TRACKBALL))
   {
-    prop = RNA_def_boolean(ot->srna, world_drag_marker, false, "World Symmetry Drag", "");
+    prop = RNA_def_boolean(ot->srna, world_drag_marker, false, "World Symmetry or Component Pivot Drag", "");
     RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   }
 

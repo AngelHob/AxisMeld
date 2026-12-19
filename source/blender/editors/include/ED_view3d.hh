@@ -8,6 +8,7 @@
 
 #pragma once
 #include <array>
+#include <cstdint>
 
 #include "BLI_bounds_types.hh"
 #include "BLI_enum_flags.hh"
@@ -81,6 +82,15 @@ unsigned int ED_view3d_axismeld_live_target(bContext *C);
 /** A single isolated static mesh whose origin may be moved. Zero when the gesture is unsafe. */
 unsigned int ED_view3d_axismeld_pivot_target(bContext *C);
 void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene);
+
+/** Strong identity check at gesture boundaries. Zero when the edit target is invalid. */
+uint64_t ED_view3d_axismeld_component_pivot_stamp(const bContext *C);
+/** Cached read for gizmos and drawing. The output may be null for an existence check. */
+bool ED_view3d_axismeld_component_pivot_get(const bContext *C, float r_position[3]);
+bool ED_view3d_axismeld_component_pivot_set(bContext *C, const float position[3], uint64_t stamp);
+bool ED_view3d_axismeld_component_pivot_clear(bContext *C);
+/** View notifier hook. Selection changes request one recheck, mode exit discards the pivot. */
+void ED_view3d_axismeld_component_pivot_invalidate(View3D *view, bool discard);
 
 /** Original active object. Only query from interactive view drawing and viewport snapping. */
 bool ED_view3d_axismeld_surface_cage(const View3D *view,

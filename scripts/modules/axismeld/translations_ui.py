@@ -6,6 +6,15 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ "Edit Component Pivot": "编辑组件枢轴",
+ "Place the temporary pivot of the mesh selection in this viewport": "设置此视图内网格选区的临时枢轴",
+ "Remove the temporary mesh pivot from this viewport": "清除当前视图的临时网格枢轴",
+ "Stay active across successive placements": "连续放置时保持编辑状态",
+ "Reset Component Pivot": "重置组件枢轴",
+ "Select components with a custom pivot in this viewport": "请在此视图中选择已设置自定义枢轴的组件",
+ "Hold and drag to move a static mesh origin or set the temporary pivot of selected mesh components.": "按住并拖动以移动静态网格的原点，或设置所选网格组件的临时枢轴。",
+ "Toggle pivot editing for one static mesh or selected mesh components.": "切换单个静态网格或所选网格组件的枢轴编辑状态。",
+ "Restore the native transform center for the current mesh selection without moving any geometry.": "恢复当前网格选区的原生变换中心，保持几何位置不变。",
  "World (Transform)": "世界（变换）",
  "World Symmetry": "世界对称",
  "Override mesh mirror settings for Maya transform tools in this view": "只在此视图中为 Maya 变换工具覆盖网格镜像设置",

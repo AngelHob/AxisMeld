@@ -673,6 +673,17 @@ static void view3d_main_region_listener(const wmRegionListenerParams *params)
     {
       ED_view3d_axismeld_surface_cage_reset(v3d);
     }
+    if (wmn->category == NC_SCENE && ELEM(wmn->data, ND_MODE, ND_OB_ACTIVE) &&
+        (!wmn->reference || wmn->reference == scene))
+    {
+      ED_view3d_axismeld_component_pivot_invalidate(v3d, true);
+    }
+    else if ((wmn->category == NC_GEOM &&
+              (ELEM(wmn->data, ND_SELECT, ND_DATA) || wmn->action == NA_EDITED)) ||
+             wmn->category == NC_SCREEN)
+    {
+      ED_view3d_axismeld_component_pivot_invalidate(v3d, false);
+    }
     ED_view3d_axismeld_live_scene(v3d, scene);
   }
 

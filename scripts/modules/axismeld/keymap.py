@@ -28,7 +28,10 @@ HELD_GESTURES = {
     'transform.edit_pivot': 'view3d.axismeld_pivot',
     interaction_keys.TOGGLE_PIVOT: 'view3d.axismeld_pivot',
 }
+PIVOT_KEYS = frozenset({'transform.edit_pivot', interaction_keys.TOGGLE_PIVOT})
+COMPONENT_PIVOT = 'view3d.axismeld_component_pivot'
 _GESTURE_COMMANDS = {value: key for key, value in HELD_GESTURES.items() if key != interaction_keys.TOGGLE_PIVOT}
+_GESTURE_COMMANDS[COMPONENT_PIVOT] = 'transform.edit_pivot'
 BONE_MAPS = ('Armature', 'Pose')
 SELECTION_MAPS = ('Object Mode', 'Mesh', *BONE_MAPS)
 RING_FALLBACKS = {'UP_ARROW': 'mesh.select_more', 'DOWN_ARROW': 'mesh.select_less'}
@@ -49,6 +52,8 @@ def gesture_command(item):
 
 
 def command_operator(command, keymap):
+    if command in PIVOT_KEYS and keymap == 'Mesh':
+        return COMPONENT_PIVOT
     if command in HELD_GESTURES:
         return HELD_GESTURES[command]
     if command in PANEL_DISPLAY_COMMANDS:
@@ -104,8 +109,9 @@ def command_targets(command):
         return ('Object Mode', 'Mesh', 'Curve', 'Lattice')
     if command in interaction_keys.VIEW:
         return ('3D View',)
-    if (command in OBJECT_BOUND_COMMANDS or command in interaction_keys.OBJECT or
-            command in {'transform.edit_pivot', interaction_keys.TOGGLE_PIVOT}):
+    if command in PIVOT_KEYS:
+        return ('Object Mode', 'Mesh')
+    if command in OBJECT_BOUND_COMMANDS or command in interaction_keys.OBJECT:
         return ('Object Mode',)
     if command in CONTEXT_TARGETS:
         return CONTEXT_TARGETS[command]
@@ -368,6 +374,9 @@ def generate_keymaps(base, bindings):
                     if mode_map or (command in {SOFT_SELECT, interaction_keys.VIRTUAL_TIME} and name in {'Curve', 'Lattice'} and
                                     args.get('space_type', 'EMPTY') == 'EMPTY' and
                                     args.get('region_type', 'WINDOW') == 'WINDOW'):
+                        if operator == COMPONENT_PIVOT and any(
+                                overlaps(existing, event) for _, existing, _ in content['items']):
+                            continue
                         args_held = ({'properties': [('toggle', True)]}
                                      if command == interaction_keys.TOGGLE_PIVOT else None)
                         if (command == interaction_keys.VIRTUAL_TIME and name == 'Mesh' and

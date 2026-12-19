@@ -61,6 +61,7 @@
 #include "ED_object.hh"
 #include "ED_particle.hh"
 #include "ED_screen.hh"
+#include "ED_view3d.hh"
 
 #include "UI_axismeld_dock.hh"
 #include "UI_resources.hh"
@@ -433,6 +434,7 @@ struct GizmoGroup {
 
   wmGizmo *gizmos[MAN_AXIS_LAST];
   float axismeld_size;
+  bool component_pivot;
   axismeld::TransformAxisState axismeld_axis;
   SurfaceFrame surface;
   bool surface_active;
@@ -2204,6 +2206,9 @@ static wmOperatorStatus gizmo_modal(bContext *C,
       }
 
       if (update) {
+        if (ggd->component_pivot && ggd->surface_active && axis_type == MAN_AXES_TRANSLATE) {
+          copy_v3_v3(ggd->surface.origin, twmat[3]);
+        }
         gizmogroup_refresh_from_matrix(gzgroup, twmat, scale, true);
         ED_region_tag_redraw_editor_overlays(region);
       }
@@ -2434,8 +2439,14 @@ static void WIDGETGROUP_gizmo_refresh(const bContext *C, wmGizmoGroup *gzgroup)
     return;
   }
 
-  gizmo_3d_calc_pos(
-      C, scene, &tbounds, scene->toolsettings->transform_pivot_point, rv3d->twmat[3]);
+  ggd->component_pivot = gzgroup->type == g_GGT_xform_gizmo && axismeld_tool(C) &&
+                         CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH && CTX_wm_window(C) &&
+                         screen_maya_layout(CTX_wm_window(C)) &&
+                         ED_view3d_axismeld_component_pivot_get(C, rv3d->twmat[3]);
+  if (!ggd->component_pivot) {
+    gizmo_3d_calc_pos(
+        C, scene, &tbounds, scene->toolsettings->transform_pivot_point, rv3d->twmat[3]);
+  }
 
   gizmogroup_refresh_from_matrix(gzgroup, rv3d->twmat, nullptr, false);
 }
@@ -2489,8 +2500,12 @@ static bool surface_gizmo_update(const bContext *C, GizmoGroup &ggd, const bool 
   if (!ggd.surface_single || (modal && !ggd.surface_active)) {
     return false;
   }
-  if (scale) {
-    copy_v3_v3(frame.origin, CTX_wm_region_view3d(C)->twmat[3]);
+  if (scale || ggd.component_pivot) {
+    /* Keep surface orientation, but use the same origin as the other handles.
+     * While dragging, gizmo_modal already applied the native translation. */
+    copy_v3_v3(frame.origin, (modal && !scale && ggd.surface_active) ?
+                                 ggd.surface.origin :
+                                 CTX_wm_region_view3d(C)->twmat[3]);
   }
   const bool changed_tool = ggd.surface_scale != scale;
   ggd.surface_scale = scale;

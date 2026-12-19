@@ -27,6 +27,8 @@ struct wmEvent;
 bool axismeld_adjust_gesture_ready(bContext *C, const wmEvent *event);
 void axismeld_clear_gesture_prompt(bContext *C, unsigned int owner, const char *message);
 void VIEW3D_OT_axismeld_pivot(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_component_pivot(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_reset_component_pivot(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_camera_tool(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_camera_angle(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_camera_attributes(wmOperatorType *ot);

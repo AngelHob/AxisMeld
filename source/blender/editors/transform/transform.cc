@@ -735,7 +735,7 @@ static bool transform_modal_item_poll(const wmOperator *op, int value)
     case TFM_MODAL_VERT_EDGE_SLIDE:
     case TFM_MODAL_TRACKBALL:
     case TFM_MODAL_ROTATE_NORMALS: {
-      if (t->axismeld_world_mirror_axis &&
+      if ((t->axismeld_world_mirror_axis || t->axismeld_component_pivot_stamp) &&
           ELEM(value, TFM_MODAL_VERT_EDGE_SLIDE, TFM_MODAL_ROTATE_NORMALS))
       {
         return false;
@@ -1177,8 +1177,8 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
       case TFM_MODAL_TRACKBALL:
       case TFM_MODAL_ROTATE_NORMALS:
       case TFM_MODAL_VERT_EDGE_SLIDE:
-        /* A slide or normal edit cannot inherit this drag's world vertex pairing. */
-        if (t->axismeld_world_mirror_axis &&
+        /* A slide or normal edit cannot inherit a world pairing or a temporary mesh pivot. */
+        if ((t->axismeld_world_mirror_axis || t->axismeld_component_pivot_stamp) &&
             ELEM(event->val, TFM_MODAL_VERT_EDGE_SLIDE, TFM_MODAL_ROTATE_NORMALS))
         {
           break;

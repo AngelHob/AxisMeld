@@ -346,6 +346,12 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     mul_v3_v3(t->center_global, t->aspect);
     t->flag |= T_OVERRIDE_CENTER;
   }
+  else if (t->axismeld_component_pivot_stamp) {
+    /* The edit-mesh drag already has a world-space center. Set this before
+     * t_around_get, so individual origins cannot replace it. */
+    copy_v3_v3(t->center_global, t->axismeld_component_pivot);
+    t->flag |= T_OVERRIDE_CENTER;
+  }
 
   t->view = t_view_get(t);
   t->around = t_around_get(t);

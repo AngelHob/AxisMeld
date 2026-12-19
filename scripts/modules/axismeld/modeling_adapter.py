@@ -288,6 +288,7 @@ _SELECTION_HINTS = {
     'surface.edit_handles': 'Select one local unshared open static NURBS patch. Enable overlays and undo.',
     'surface.edit_handles.options': 'Select one local unshared open static NURBS patch. Enable overlays and undo.',
     'color.link_preview': 'Select two independent matching meshes, with the color source active',
+    'transform.reset_component_pivot': 'Select components with a custom pivot in this viewport',
     'transform.reset_d_pivot': 'Select one static mesh with a D pivot offset recorded in this session',
     'surface.evaluate_stitch': 'Select batch stitch copies made with Store Pre-Stitch Shape enabled',
     'deform.wire_holder': 'Select a separate protection curve and an active mesh with an unmasked Curve binding',
