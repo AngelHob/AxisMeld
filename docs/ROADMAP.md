@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R131 · 多切割起刀前插环（开发中）
+
+- [多切割起刀前插环](development/2026-12-20-knife-loop-input.md) 复用边拾取、刀具预览和切面，连续插环无需切走工具。
+
 ## 2026-12-20 · R130 · 多切割退回末点（开发中）
 
 - [多切割逐点退回](development/2026-12-20-cut-step-back.md)复用刀具自身的撤销栈。

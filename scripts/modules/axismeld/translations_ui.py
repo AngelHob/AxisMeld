@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Loop at Pointer': '指针位置插环',
+    'Loop at Midpoint': '中点插环',
+    'Loop at Edge Step': '按步长插环',
+    'Before the First Cut Point': '放置首点前',
+    'Insert a loop before placing cut points': '放置切点前插入循环边',
     'Remove Last Cut Point': '撤回末个切点',
     'Adjust Last Cut Point': '调整末个切点',
     'Finish Primitive': '完成基本体',

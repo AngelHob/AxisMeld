@@ -300,6 +300,17 @@ def generate_keymaps(base, bindings):
         if (name == 'Dopesheet' and args.get('space_type') == 'DOPESHEET_EDITOR' and
                 args.get('region_type') == 'WINDOW' and not args.get('modal')):
             _bookmark_bindings(content['items'], result)
+        if (name == '3D View Tool: Edit Mesh, Knife' and not args.get('modal') and
+                args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
+            # The running Knife keeps its own modal map. These gestures are for an idle tool.
+            items = content['items']
+            for mode, button, extra in (('POINTER', 'LEFTMOUSE', {}),
+                                        ('CENTER', 'MIDDLEMOUSE', {}),
+                                        ('STEP', 'LEFTMOUSE', {'shift': True})):
+                event = {'type': button, 'value': 'PRESS', 'ctrl': True, **extra}
+                if not any(existing == event for _, existing, _ in items):
+                    items.append(('mesh.knife_tool', event, {
+                        'properties': [('wait_for_input', False), ('axismeld_insert_loop', mode)]}))
         if (name == '3D View Tool: Edit Mesh, Bisect' and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
             # Bisect has no fallback gizmo. Keep its original drag immediately behind the macro.

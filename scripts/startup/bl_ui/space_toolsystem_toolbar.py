@@ -1348,6 +1348,28 @@ class _defs_edit_mesh:
                                     text=f"{title} ({step}%)", translate=False)
                     layout.prop(props, "axismeld_snap_first",
                                 text=_t(bpy.context, "Snap First Point to Step", "首点按步长吸附"), translate=False)
+                    tool_map = bpy.context.window_manager.keyconfigs.user.keymaps.get(
+                        "3D View Tool: Edit Mesh, Knife")
+                    if tool_map:
+                        titles = {
+                            'POINTER': _t(bpy.context, "Loop at Pointer", "指针位置插环"),
+                            'CENTER': _t(bpy.context, "Loop at Midpoint", "中点插环"),
+                            'STEP': _t(bpy.context, "Loop at Edge Step", "按步长插环"),
+                        }
+                        hints = None
+                        for item in tool_map.keymap_items:
+                            if not item.active or item.idname != "mesh.knife_tool":
+                                continue
+                            mode = getattr(item.properties, "axismeld_insert_loop", 'OFF')
+                            if mode not in titles:
+                                continue
+                            if hints is None:
+                                hints = layout.column(align=True)
+                                hints.label(text=_t(bpy.context, "Before the First Cut Point", "放置首点前"),
+                                            translate=False)
+                            row = hints.row(align=True)
+                            row.label(text=titles[mode], translate=False)
+                            row.label(text=item.to_string(compact=True), translate=False)
             if show_extra:
                 layout.popover("TOPBAR_PT_tool_settings_extra", text="...")
         return dict(

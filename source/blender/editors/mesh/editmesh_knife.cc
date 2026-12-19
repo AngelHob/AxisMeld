@@ -5850,6 +5850,214 @@ static void knife_axismeld_step_init(KnifeTool_OpData &data,
   }
 }
 
+/* One-click ring insertion belongs to the idle Knife tool. Reuse its mesh/cage hits and
+ * face splitting so the gesture does not change selection mode or invoke Edge Slide. */
+enum KnifeLoopMode {
+  KNIFE_LOOP_OFF,
+  KNIFE_LOOP_POINTER,
+  KNIFE_LOOP_CENTER,
+  KNIFE_LOOP_STEP,
+};
+
+struct KnifeLoopPath {
+  struct Point {
+    KnifeLineHit hit;
+    float factor;
+  };
+  struct Segment {
+    BMFace *face;
+    int from, to;
+  };
+  Vector<Point> points;
+  Vector<Segment> segments;
+};
+
+static int knife_loop_hover_mode(bContext *C, const wmEvent &event)
+{
+  if ((U.flag & USER_AXISMELD_BLENDER_UI) ||
+      !ELEM(event.modifier, KM_CTRL, KM_CTRL | KM_SHIFT))
+  {
+    return KNIFE_LOOP_OFF;
+  }
+  const wmKeyMap *map = WM_keymap_find_all(
+      CTX_wm_manager(C), "3D View Tool: Edit Mesh, Knife", SPACE_VIEW3D, RGN_TYPE_WINDOW);
+  if (!map) {
+    return KNIFE_LOOP_OFF;
+  }
+  /* Do not advertise an action removed or replaced by the user's tool keymap. */
+  wmEvent click = event;
+  click.type = LEFTMOUSE;
+  click.val = KM_PRESS;
+  for (const wmKeyMapItem &item : map->items) {
+    if (!(item.flag & KMI_INACTIVE) && WM_event_match(&click, &item)) {
+      return item.ptr && STREQ(item.idname, "MESH_OT_knife_tool") ?
+                 RNA_enum_get(item.ptr, "axismeld_insert_loop") :
+                 KNIFE_LOOP_OFF;
+    }
+  }
+  return KNIFE_LOOP_OFF;
+}
+
+static bool knife_loop_path(KnifeTool_OpData &data,
+                            const float2 &mval,
+                            const int mode,
+                            KnifeLoopPath &path)
+{
+  data.ignore_vert_snapping = true;
+  data.axismeld_snap_first = mode != KNIFE_LOOP_POINTER;
+  if (mode == KNIFE_LOOP_CENTER) {
+    data.axismeld_snap_divisions = 2;
+  }
+  knife_start_cut(&data, mval);
+  KnifeEdge *seed = data.curr.edge;
+  if (!seed || !seed->e || data.curr.ob_index < 0) {
+    return false;
+  }
+
+  const float3 delta = seed->v2->cageco - seed->v1->cageco;
+  const float len_sq = math::length_squared(delta);
+  if (!(len_sq > 0.0f) || !std::isfinite(len_sq)) {
+    return false;
+  }
+  const float factor = math::dot(data.curr.cage - seed->v1->cageco, delta) / len_sq;
+  /* Never turn a near-vertex hit into a sliver or wrap it onto the next edge. */
+  if (!(factor > 1e-5f && factor < 1.0f - 1e-5f)) {
+    return false;
+  }
+
+  const int ob_index = data.curr.ob_index;
+  Map<BMEdge *, int> indices;
+  Map<BMFace *, BMEdge *> crossed;
+  auto add_point = [&](BMEdge *edge, const float t) -> int {
+    if (const int *found = indices.lookup_ptr(edge)) {
+      /* A twisted strip can return to the seed at a different fraction. */
+      return std::abs(path.points[*found].factor - t) < 1e-6f ? *found : -1;
+    }
+    if (BM_elem_flag_test(edge, BM_ELEM_HIDDEN) ||
+        !(BM_edge_is_manifold(edge) || BM_edge_is_boundary(edge)))
+    {
+      return -1;
+    }
+    KnifeLineHit hit{};
+    hit.ob_index = ob_index;
+    hit.kfe = get_bm_knife_edge(&data, edge, ob_index);
+    const KnifeVert *a = hit.kfe->v1, *b = hit.kfe->v2;
+    interp_v3_v3v3(hit.hit, a->co, b->co, t);
+    interp_v3_v3v3(hit.cagehit, a->cageco, b->cageco, t);
+    if (!is_finite_v3(hit.hit) || !is_finite_v3(hit.cagehit) ||
+        equals_v3v3(hit.hit, a->co) || equals_v3v3(hit.hit, b->co))
+    {
+      return -1;
+    }
+    const int index = int(path.points.size());
+    indices.add_new(edge, index);
+    path.points.append({hit, t});
+    return index;
+  };
+
+  if (add_point(seed->e, factor) < 0) {
+    return false;
+  }
+  /* Walk both sides of an open strip. Index instead of holding references across append. */
+  for (int from = 0; from < path.points.size(); from++) {
+    BMEdge *edge = path.points[from].hit.kfe->e;
+    BMIter iter;
+    BMLoop *loop;
+    BM_ITER_ELEM (loop, &iter, edge, BM_LOOPS_OF_EDGE) {
+      BMFace *face = loop->f;
+      if (face->len != 4 || BM_elem_flag_test(face, BM_ELEM_HIDDEN) ||
+          !data.isolation.contains(face) ||
+          (data.only_select && !BM_elem_flag_test(face, BM_ELEM_SELECT)))
+      {
+        continue;
+      }
+      BMLoop *opposite = loop->next->next;
+      if (BMEdge *previous = crossed.lookup_default(face, nullptr)) {
+        if (previous != opposite->e) {
+          return false; /* Another branch would cross the same face. */
+        }
+        continue;
+      }
+      crossed.add_new(face, edge);
+      /* Loop winding reverses across a quad, independently of BMEdge vertex order. */
+      const bool flip = (edge->v1 == loop->v) == (opposite->e->v1 == opposite->v);
+      const float t = path.points[from].factor;
+      const int to = add_point(opposite->e, flip ? 1.0f - t : t);
+      if (to < 0 || to == from) {
+        return false;
+      }
+      const KnifeLineHit &a = path.points[from].hit, &b = path.points[to].hit;
+      if (equals_v3v3(a.hit, b.hit) ||
+          knife_add_single_cut__is_linehit_outside_face(face, &a, b.hit) ||
+          knife_add_single_cut__is_linehit_outside_face(face, &b, a.hit))
+      {
+        return false;
+      }
+      path.segments.append({face, from, to});
+    }
+  }
+  return !path.segments.is_empty();
+}
+
+static void knife_loop_draw(const KnifeTool_OpData &data,
+                            const KnifeLoopPath &path,
+                            const float2 &offset)
+{
+  Vector<float2> lines;
+  /* The paint cursor is already scissored to the active region. */
+  const auto clip = eV3DProjTest(V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR);
+  for (const KnifeLoopPath::Segment &segment : path.segments) {
+    const float *a = path.points[segment.from].hit.cagehit;
+    const float *b = path.points[segment.to].hit.cagehit;
+    float2 start, end;
+    if (ED_view3d_project_float_global(data.region, a, start, clip) == V3D_PROJ_RET_OK &&
+        ED_view3d_project_float_global(data.region, b, end, clip) == V3D_PROJ_RET_OK)
+    {
+      lines.append(start + offset);
+      lines.append(end + offset);
+    }
+  }
+  if (lines.is_empty()) {
+    return;
+  }
+  const uint pos = GPU_vertformat_attr_add(immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+  immUniformColor3ubv(data.colors.line);
+  const float width = GPU_line_width_get();
+  GPU_line_width(1.5f * UI_SCALE_FAC);
+  immBegin(GPU_PRIM_LINES, uint(lines.size()));
+  for (const float2 &point : lines) {
+    immVertex2fv(pos, point);
+  }
+  immEnd();
+  GPU_line_width(width);
+  immUnbindProgram();
+}
+
+static bool knife_loop_insert(KnifeTool_OpData &data, const float2 &mval, const int mode)
+{
+  KnifeLoopPath path;
+  if (!knife_loop_path(data, mval, mode, path)) {
+    return false;
+  }
+  data.undo = static_cast<KnifeUndoFrame *>(BLI_stack_push_r(data.undostack));
+  *data.undo = {};
+  for (const KnifeLoopPath::Segment &segment : path.segments) {
+    const int cuts = data.undo->cuts;
+    knife_add_single_cut(&data,
+                         &path.points[segment.from].hit,
+                         &path.points[segment.to].hit,
+                         segment.face);
+    if (data.undo->cuts != cuts + 1) {
+      return false; /* Only the temporary knife graph exists so far. */
+    }
+  }
+  const int index = data.curr.ob_index;
+  knifetool_finish_single_pre(&data, index);
+  knifetool_finish_single_post(&data, data.objects[index]);
+  return true;
+}
+
 static void knife_preview_draw(bContext *C,
                                const int2 &xy,
                                const float2 & /*tilt*/,
@@ -5862,7 +6070,11 @@ static void knife_preview_draw(bContext *C,
   wmWindow *win = CTX_wm_window(C);
   const wmEvent *event = win->runtime->eventstate;
   wmOperatorType *ot = WM_operatortype_find("MESH_OT_knife_tool", false);
-  if (!event || event->modifier || WM_operator_find_modal_by_type(win, ot)) {
+  if (!event || WM_operator_find_modal_by_type(win, ot)) {
+    return;
+  }
+  const int loop = event->modifier ? knife_loop_hover_mode(C, *event) : KNIFE_LOOP_OFF;
+  if (event->modifier && !loop) {
     return;
   }
 
@@ -5902,9 +6114,20 @@ static void knife_preview_draw(bContext *C,
   data.kedges = BLI_mempool_create(sizeof(KnifeEdge), 0, 32, 0);
 
   const float2 offset(data.region->winrct.xmin, data.region->winrct.ymin);
-  knife_start_cut(&data, float2(xy) - offset);
-  knife_preview_marker(data, offset);
-  knife_draw_edge_percent(data, offset);
+  const float2 mouse = float2(xy) - offset;
+  if (loop) {
+    KnifeLoopPath path;
+    if (knife_loop_path(data, mouse, loop, path)) {
+      knife_loop_draw(data, path, offset);
+      knife_preview_marker(data, offset);
+      knife_draw_edge_percent(data, offset);
+    }
+  }
+  else {
+    knife_start_cut(&data, mouse);
+    knife_preview_marker(data, offset);
+    knife_draw_edge_percent(data, offset);
+  }
 
   BLI_mempool_destroy(data.refs);
   BLI_mempool_destroy(data.kverts);
@@ -5954,6 +6177,12 @@ static void MESH_GGT_knife_preview(wmGizmoGroupType *type)
 
 static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
+  const int loop = RNA_enum_get(op->ptr, "axismeld_insert_loop");
+  if (loop && ((U.flag & USER_AXISMELD_BLENDER_UI) || !knife_preview_poll(C) ||
+               WM_operator_find_modal_by_type(CTX_wm_window(C), op->type)))
+  {
+    return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+  }
   const bool only_select = RNA_boolean_get(op->ptr, "only_selected");
   const bool cut_through = !RNA_boolean_get(op->ptr, "use_occlude_geometry");
   const bool xray = !RNA_boolean_get(op->ptr, "xray");
@@ -5998,6 +6227,14 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
                            event->val == KM_PRESS && !event->modifier && area &&
                            area->runtime.tool && STREQ(area->runtime.tool->idname, "builtin.knife");
   knife_axismeld_step_init(*kcd, op->ptr, first_click);
+  /* Balance the cursor restore in knifetool_exit_ex, including the one-shot path. */
+  WM_cursor_modal_set(CTX_wm_window(C), WM_CURSOR_KNIFE);
+  if (loop) {
+    const bool inserted = knife_loop_insert(
+        *kcd, float2(float(event->mval[0]), float(event->mval[1])), loop);
+    knifetool_exit(op);
+    return inserted ? OPERATOR_FINISHED : (OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH);
+  }
   if (kcd->axismeld_snap_divisions && op->type->modalkeymap) {
     const wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);
     kcd->reposition.enabled = map && !(map->flag & KEYMAP_USER_MODIFIED);
@@ -6022,7 +6259,6 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
   op->flag |= OP_IS_MODAL_CURSOR_REGION;
 
   /* Add a modal handler for this operator - handles loop selection. */
-  WM_cursor_modal_set(CTX_wm_window(C), WM_CURSOR_KNIFE);
   WM_modal_tool_handoff_set(
       WM_event_add_modal_handler(C, op), [](wmOperator *step, int modal_action) {
         auto *data = static_cast<KnifeTool_OpData *>(step->customdata);
@@ -6092,6 +6328,20 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
 
   /* Properties. */
   PropertyRNA *prop;
+  static const EnumPropertyItem loop_modes[] = {
+      {KNIFE_LOOP_OFF, "OFF", 0, "Cut", ""},
+      {KNIFE_LOOP_POINTER, "POINTER", 0, "Loop at Pointer", ""},
+      {KNIFE_LOOP_CENTER, "CENTER", 0, "Loop at Midpoint", ""},
+      {KNIFE_LOOP_STEP, "STEP", 0, "Loop at Edge Step", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_enum(ot->srna,
+                      "axismeld_insert_loop",
+                      loop_modes,
+                      KNIFE_LOOP_OFF,
+                      "Insert Edge Loop",
+                      "Insert a loop before placing cut points");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   static const EnumPropertyItem axismeld_snap_steps[] = {
       {2, "HALF", 0, "50%", ""},
       {4, "QUARTER", 0, "25%", ""},
