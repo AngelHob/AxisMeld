@@ -14,17 +14,23 @@ POINTS = 'selection.mask_points'
 LINES = 'selection.mask_lines'
 PARAMETERS = 'selection.mask_parameters'
 LATTICE = 'selection.mask_lattice'
+PARTICLES = 'selection.mask_particle_keys'
+JOINTS = 'selection.mask_joint_points'
+AXES = 'selection.mask_bone_axes'
 IMAGES = 'selection.mask_image_planes'
 HANDLES = 'selection.mask_selection_handles'
 PICK_FIELDS = {
     IMAGES: ('axismeld_pick_image_empties', 'Pick Image Empties', 'Ignore Image Empties'),
     HANDLES: ('axismeld_pick_selection_handles', 'Pick Selection Handles', 'Ignore Selection Handles'),
 }
-COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, *PICK_FIELDS))
+COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, PARTICLES, JOINTS, AXES, *PICK_FIELDS))
 
 ROWS = {
     _COMPONENT + '.points.all': POINTS,
     _COMPONENT + '.points.lattice': LATTICE,
+    _COMPONENT + '.points.particles': PARTICLES,
+    _COMPONENT + '.pivots.joint': JOINTS,
+    _COMPONENT + '.misc.axes': AXES,
     _COMPONENT + '.lines.all': LINES,
     _POLYGON + '.vertices': 'selection.mask_vertices',
     _POLYGON + '.edges': 'selection.mask_edges',
@@ -64,7 +70,7 @@ _RINGS = {
         ('cvs', 'E', 'Edit CVs / Lattice Points'),
         ('vertices', 'SE', 'Polygon Vertices'),
         ('lattice', 'S', 'Edit and Show Lattice Points'),
-        ('particles', 'W', 'Particles', 'Individual particles require a separate editing context'),
+        ('particles', 'W', 'Edit Legacy Hair Points'),
         ('subdiv', 'SW', 'Subdivision Mesh Points', _SUBDIV),
     ),
     _COMPONENT + '.parameters': (
@@ -85,11 +91,11 @@ _RINGS = {
         ('all', 'SW', 'All Pivots', _PIVOT),
         ('rotate', 'NW', 'Rotate Pivots', _PIVOT),
         ('scale', 'NE', 'Scale Pivots', _PIVOT),
-        ('joint', 'SE', 'Joint Pivots', _PIVOT),
+        ('joint', 'SE', 'Select Bone Endpoints'),
     ),
     _COMPONENT + '.misc': (
         ('all', 'NW', 'All Miscellaneous', _MIXED),
-        ('axes', 'E', 'Local Rotation Axes', 'Displayed object axes are not selectable components'),
+        ('axes', 'E', 'Show Local Bone Axes'),
         ('images', 'S', 'Pick Image Empties'),
     ),
     _POLYGON: (

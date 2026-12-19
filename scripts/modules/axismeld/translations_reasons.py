@@ -7,6 +7,24 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use a Maya 3D View in Object Mode': '在 Maya 布局的 3D 视图进入物体模式',
+    'Select one visible local editable mesh': '请选择一个可见且可编辑的本地网格',
+    'Use one enabled local legacy hair system without dynamics or baked caches': '仅支持一个已启用的本地传统毛发系统，须关闭动力学和缓存',
+    'Use a hair mesh without cloth or soft body and set Particle Edit to Particles': '请使用没有布料或软体的毛发网格，并将粒子编辑类型设为粒子',
+    'Disable X Mirror before editing legacy hair points': '编辑传统毛发点前请关闭 X 镜像',
+    'Show overlays and legacy hair in the viewport': '请在视图中显示叠加层和传统毛发',
+    'No editable legacy hair points are available': '没有可编辑的传统毛发点',
+    'Use Object Mode in a Maya viewport': '请在 Maya 视图中使用物体模式',
+    'Select one visible, selectable armature': '请选择一个可见、可选的骨架',
+    'Use a local editable single-user armature in one scene': '请选择单个场景中未共享且可编辑的本地骨架',
+    'Enable bone overlays and selection, and leave Bounds display': '请显示骨骼叠加层并允许选择，退出包围盒显示',
+    'Use Octahedral or Stick display with a visible, selectable bone': '请使用八面体或棍状显示，并至少保留一根可见、可选的骨骼',
+    'Enable Axes manually on animated or read-only armature data': '有动画或只读的骨架数据请先手动显示骨骼轴',
+    'Stop playback and enable undo and edit tools': '请停止播放，启用撤销和编辑工具',
+    'Edit bones and show axes on the entire armature. Blender default Ctrl+R adjusts bone roll': '进入骨架编辑并显示整个骨架的轴。Blender 默认用 Ctrl+R 调整骨骼滚转',
+    'Edit bones with Box Select. Click heads or tails. Connected joints share an endpoint': '进入骨架编辑并启用框选。可以点选骨骼头尾，相连关节共用端点',
+    'Source window is unavailable': '原窗口不可用',
+    'Could not restore the previous mode or tool. Undo immediately.': '无法恢复之前的模式或工具。请立即撤销。',
     "Search menu commands in the current 3D viewport.": "搜索当前三维视图中的菜单命令。",
     "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.":
         "在所有视图中调整本次会话已有的一项预览。不新增修改器，不影响渲染，也不创建旧式细分曲面。",

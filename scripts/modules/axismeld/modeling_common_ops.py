@@ -19,7 +19,7 @@ from . import custom_axis_ops
 from . import group_options, manual_lods, model_lods, parent_options, transfer_attribute_options
 from . import align_objects_options, align_tool, normal_move_options, point_to_point
 from . import bounds_options, convert_preview, convert_type_displace, display_options, edges_to_curve, pivot_options
-from . import mask_select, object_walk, pixel_move
+from . import joint_mask, mask_return, mask_select, object_walk, particle_mask, pixel_move
 from . import asset_members, create_asset, create_camera, create_light, create_set, curve_create_options, free_image_plane
 from . import stroke_convert
 from . import attribute_sample_options, display_gizmos, select_bones, visibility_families, volume_primitives
@@ -2103,6 +2103,7 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *curve_create_options.classes, *volume_primitives.classes, *display_gizmos.classes,
            *attribute_sample_options.classes, *visibility_families.classes, *select_bones.classes,
            *convert_type_displace.classes, *pixel_move.classes, *mask_select.classes, *object_walk.classes,
+           *joint_mask.classes, *mask_return.classes, *particle_mask.classes,
            *stroke_convert.classes,
            AXISMELD_OT_proportional_options,
            *component_visibility.classes, *nurbs_display_options.classes, *visibility_options.classes,

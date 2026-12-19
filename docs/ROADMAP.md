@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R47 · 组件选择与返回（开发中）
+
+- [组件菜单](development/2026-12-19-component-entry.md) 复用 [毛发点编辑](development/2026-12-19-particle-mask.md)、[骨架编辑](development/2026-12-19-joint-mask.md) 和 [返回快捷键](development/2026-12-19-mask-return.md)。原生显示和计算行为一并保留。
+
 ## 2026-12-19 · R46 · 变换热盒保留 UV（开发中）
 
 - [保留 UV](development/2026-12-19-preserve-uv.md) 包含[热盒开关](development/2026-12-19-transform-uv-menu.md)和[编辑器单层插值](development/2026-12-19-transform-uv-correct.md)。

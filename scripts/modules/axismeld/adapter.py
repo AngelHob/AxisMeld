@@ -100,6 +100,12 @@ def available(context, command, *, source_id=None, cache=None):
         if not getattr(context.space_data, 'axismeld_show_image_empties', True):
             return False, 'Enable Image Empties in Show > Viewport first'
         return True, ''
+    if command == mask_menu.PARTICLES:
+        from . import particle_mask
+        return particle_mask.available(context)
+    if command in {mask_menu.JOINTS, mask_menu.AXES}:
+        from . import joint_mask
+        return joint_mask.available(context, command == mask_menu.AXES)
     if command == mask_menu.PARAMETERS:
         from . import parameter_pick
         if parameter_pick.all_mode(context):
@@ -408,6 +414,12 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         setattr(view, field, not getattr(view, field))
         context.area.tag_redraw()
         return {'FINISHED'}
+    if command == mask_menu.PARTICLES:
+        from . import particle_mask
+        return particle_mask.run(context) if invoke else {'CANCELLED'}
+    if command in {mask_menu.JOINTS, mask_menu.AXES}:
+        from . import joint_mask
+        return joint_mask.run(context, command == mask_menu.AXES) if invoke else {'CANCELLED'}
     if command == mask_menu.PARAMETERS:
         from . import parameter_pick
         mode = parameter_pick.all_mode(context) if invoke else None

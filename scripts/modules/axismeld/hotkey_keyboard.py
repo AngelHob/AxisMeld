@@ -16,7 +16,7 @@ _MODS = ('ctrl', 'shift', 'alt')
 _DIGITS = ('ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'ZERO')
 _VIEW_MAPS = frozenset({
     'Window', 'Screen', 'Screen Editing', 'Object Non-modal', 'Object Mode', 'Mesh', 'Curve',
-    'Armature', 'Pose', 'Lattice', 'Metaball', 'Paint Curve', 'Sculpt', 'Vertex Paint', 'Weight Paint',
+    'Armature', 'Particle', 'Pose', 'Lattice', 'Metaball', 'Paint Curve', 'Sculpt', 'Vertex Paint', 'Weight Paint',
     'Image Paint', '3D View', '3D View Generic', 'Frames', 'Animation',
 })
 _MAIN = (
@@ -65,7 +65,8 @@ def binding_command(km, item):
     if (gesture := gesture_command(item)) is not None:
         return COMMANDS.get(gesture)
     if item.idname not in {'axismeld.command', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
-                           'axismeld.select_all_bones', 'axismeld.bone_command', 'axismeld.panel_display'}:
+                           'axismeld.select_all_bones', 'axismeld.bone_command', 'axismeld.panel_display',
+                           'axismeld.mask_return'}:
         return None
     try:
         command = COMMANDS.get(item.properties.command)
