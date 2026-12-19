@@ -49,6 +49,7 @@
 
 #include "bmesh.hh"
 
+#include "editmesh_axismeld_slice.hh"
 #include "mesh_intern.hh" /* own include */
 
 #define USE_GIZMO
@@ -195,7 +196,14 @@ static bool axismeld_bisect_scope(bContext *C,
   const bool inner = RNA_boolean_get(op->ptr, "clear_inner");
   const bool outer = RNA_boolean_get(op->ptr, "clear_outer");
   const bool complete = (faces == bm->totface && edges == bm->totedge && verts == bm->totvert);
-  if ((inner && outer) || (!complete && (inner || outer || RNA_boolean_get(op->ptr, "use_fill")))) {
+  const bool extract = RNA_enum_get(op->ptr, "axismeld_extract_side") != 0;
+  if (extract && (inner || outer || RNA_boolean_get(op->ptr, "use_fill"))) {
+    BKE_report(op->reports, RPT_WARNING, "Turn off fill and side clearing before extracting faces");
+    return false;
+  }
+  if ((inner && outer) ||
+      (!complete && (inner || outer || extract || RNA_boolean_get(op->ptr, "use_fill"))))
+  {
     BKE_report(op->reports, RPT_WARNING, "Fill or remove one side only when slicing the entire mesh");
     return false;
   }
@@ -248,6 +256,7 @@ static wmOperatorStatus mesh_bisect_invoke(bContext *C, wmOperator *op, const wm
     RNA_boolean_set(op->ptr, "clear_inner", false);
     RNA_boolean_set(op->ptr, "clear_outer", false);
     RNA_boolean_set(op->ptr, "use_fill", false);
+    RNA_enum_set(op->ptr, "axismeld_extract_side", 0);
     const wmOperatorStatus status = mesh_bisect_exec(C, op);
 #ifdef USE_GIZMO
     const View3D *view = CTX_wm_view3d(C);
@@ -531,10 +540,32 @@ static wmOperatorStatus mesh_bisect_exec(bContext *C, wmOperator *op)
     BMO_slot_buffer_hflag_enable(
         bm, bmop.slots_out, "geom_cut.out", BM_VERT | BM_EDGE, BM_ELEM_SELECT, true);
 
+    const int side = preset ? RNA_enum_get(op->ptr, "axismeld_extract_side") : 0;
+    Vector<BMEdge *> cut_edges;
+    if (side) {
+      BMOIter iter;
+      BMEdge *edge;
+      BMO_ITER (edge, &iter, bmop.slots_out, "geom_cut.out", BM_EDGE) {
+        cut_edges.append(edge);
+      }
+    }
     if (EDBM_op_finish(bm, &bmop, op, true)) {
+      if (side) {
+        float normal[3], offset[3];
+        copy_v3_v3(normal, plane_no);
+        if (side < 0) {
+          negate_v3(normal);
+        }
+        RNA_float_get_array(op->ptr, "axismeld_extract_offset", offset);
+        if (!axismeld_slice_side(
+                bm, obedit, cut_edges.as_span(), plane_co, normal, true, offset))
+        {
+          BKE_report(op->reports, RPT_WARNING, "Could not separate the marked side. Kept the ordinary cut");
+        }
+      }
       EDBMUpdate_Params params{};
       params.calc_looptris = true;
-      params.calc_normals = false;
+      params.calc_normals = side != 0;
       params.is_destructive = true;
       EDBM_update(id_cast<Mesh *>(obedit->data), &params);
 
@@ -551,6 +582,18 @@ static wmOperatorStatus mesh_bisect_exec(bContext *C, wmOperator *op)
 static void MESH_GGT_bisect(wmGizmoGroupType *gzgt);
 #endif
 
+static bool mesh_bisect_poll_property(const bContext * /*C*/,
+                                      wmOperator *op,
+                                      const PropertyRNA *prop)
+{
+  const char *id = RNA_property_identifier(prop);
+  if (STR_ELEM(id, "axismeld_extract_side", "axismeld_extract_offset")) {
+    return RNA_enum_get(op->ptr, "axismeld_plane") != 0 &&
+           (STREQ(id, "axismeld_extract_side") || RNA_enum_get(op->ptr, "axismeld_extract_side") != 0);
+  }
+  return true;
+}
+
 void MESH_OT_bisect(wmOperatorType *ot)
 {
   PropertyRNA *prop;
@@ -566,6 +609,7 @@ void MESH_OT_bisect(wmOperatorType *ot)
   ot->modal = mesh_bisect_modal;
   ot->cancel = WM_gesture_straightline_cancel;
   ot->poll = ED_operator_editmesh;
+  ot->poll_property = mesh_bisect_poll_property;
 
   /* flags */
   ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
@@ -581,6 +625,27 @@ void MESH_OT_bisect(wmOperatorType *ot)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "axismeld_selected_faces", false, "Selected Faces Only", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+
+  static const EnumPropertyItem extraction[] = {
+      {0, "NONE", 0, "None", "Keep the cut connected"},
+      {1, "POSITIVE", 0, "Positive", "Separate the shell on the normal side"},
+      {-1, "NEGATIVE", 0, "Negative", "Separate the shell opposite the normal"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_enum(ot->srna, "axismeld_extract_side", extraction, 0, "Extract Faces", "");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  prop = RNA_def_float_vector_xyz(ot->srna,
+                                  "axismeld_extract_offset",
+                                  3,
+                                  nullptr,
+                                  -1e6f,
+                                  1e6f,
+                                  "Extract Offset",
+                                  "World offset for the extracted shell",
+                                  -10.0f,
+                                  10.0f);
+  RNA_def_property_subtype(prop, PROP_TRANSLATION);
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
 
   prop = RNA_def_float_vector_xyz(ot->srna,
                                   "plane_co",

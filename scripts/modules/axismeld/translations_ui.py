@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Keep the cut connected': '保持切口相连',
+    'Separate the shell on the normal side': '沿平面法线正向分离壳',
+    'Separate the shell opposite the normal': '沿平面法线负向分离壳',
+    'World offset for the extracted shell': '提取壳的世界坐标偏移',
+    'Turn off fill and side clearing before extracting faces': '请先关闭填充和两侧清除，再提取面',
     'Delete Marked Side': '删除红色箭头一侧',
     'Extract Marked Side': '提取蓝色箭头一侧',
     'Could not separate the marked side. Kept the ordinary cut': '未能安全分开标记侧，保留普通切割',

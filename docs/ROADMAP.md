@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R188 · 三平面剖分后提取面（开发中）
+
+- [三平面提取](development/2026-12-20-axis-slice-extract.md) 复用同一切片侧别处理与原生重做。
+
 ## 2026-12-20 · R184–R187 · 切片单侧结果与笼预览（开发中）
 
 - [切片结果](development/2026-12-20-knife-slice-output.md) 串接 [几何侧别](development/2026-12-20-sliceside.md)、[切片热盒](development/2026-12-20-slicering.md) 与工具设置。[笼预览](development/2026-12-20-knifecage.md) 复用现有显示操作。

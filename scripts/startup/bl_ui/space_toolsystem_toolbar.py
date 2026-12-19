@@ -1399,7 +1399,6 @@ class _defs_edit_mesh:
                     if (stock and bpy.context.area and bpy.context.area.type == "VIEW_3D" and
                             is_maya_panel(bpy.context)):
                         side = layout.column(align=True)
-                        side.enabled = not props.axismeld_slice_visible_only
                         side.label(text=_t(bpy.context, "Slice Result · Ctrl Shift RMB", "切片结果 · Ctrl Shift 右键"),
                                    translate=False)
                         side.context_string_set(
@@ -1423,6 +1422,7 @@ class _defs_edit_mesh:
                                                     "穿过中心剖分，可拖动手柄调整"))
                             op = button.operator("mesh.bisect", text=axis, translate=False)
                             op.axismeld_plane, op.axismeld_selected_faces = axis, props.only_selected
+                            op.axismeld_extract_offset = props.axismeld_extract_offset
                             op.use_fill = op.clear_inner = op.clear_outer = False
                             op.threshold = 0.00001
                     tool_map = bpy.context.window_manager.keyconfigs.user.keymaps.get(
