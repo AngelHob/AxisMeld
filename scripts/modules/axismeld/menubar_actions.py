@@ -64,6 +64,7 @@ WINDOW_ADAPTERS = {
     'window.animation_layers': ('maya.common.windows.relationship_editors.animation_layers',
                                 'AnimLayerRelationshipEditor'),
     'editor.trax': ('maya.common.windows.animation_editors.trax_editor', 'CharacterAnimationEditor'),
+    'editor.sequencer': ('maya.common.windows.animation_editors.camera_sequencer', 'SequenceEditor'),
     'window.channel_control': ('maya.common.windows.general_editors.channel_control', 'ChannelControlEditor'),
     'window.light_centric': ('maya.common.windows.relationship_editors.light_linking.light_centric', 'LightCentricLightLinkingEditor'),
     'window.object_centric': ('maya.common.windows.relationship_editors.light_linking.object_centric', 'ObjectCentricLightLinkingEditor'),
@@ -96,6 +97,8 @@ for _key, _label, _icon, _hint in (
          'Show NLA tracks for the selected active object without changing the sidebar'),
         ('editor.trax', 'Trax · Nonlinear Animation (New Window)', 'NLA',
          'Open the Blender Nonlinear Animation Editor in a new window and keep the current layout'),
+        ('editor.sequencer', 'Video Sequencer (New Window)', 'SEQUENCE',
+         'Open the Blender Video Sequencer in a new window and keep the current panel'),
         ('window.channel_control', 'Channel Control (Transform Locks)', 'DECORATE_LOCKED',
          "Review the active object's channels and change individual transform locks together"),
         ('window.light_centric', 'Light-Centric (Active Light)', 'LIGHT_DATA',
@@ -519,8 +522,8 @@ def run(context, key, *, hotbox=False):
     if key == 'editor.nodes':
         from . import window_node_choice
         return window_node_choice.run(context)
-    if key in {'editor.viewport', 'editor.assets'}:
-        editor = 'VIEW_3D' if key == 'editor.viewport' else 'ASSETS'
+    if editor := {'editor.viewport': 'VIEW_3D', 'editor.assets': 'ASSETS',
+                  'editor.sequencer': 'SEQUENCE_EDITOR'}.get(key):
         with bpy.context.temp_override(window=context.window):
             return bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor=editor)
     if key.startswith('editor.'):

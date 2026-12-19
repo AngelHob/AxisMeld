@@ -241,6 +241,7 @@ _SELECTION_HINTS = {
     'mesh.merge_border_edges': 'Choose two disjoint, consistently oriented boundary edges',
     'normals.set_vector.options': 'Select vertices of a single mesh with all adjacent faces visible',
     'normals.set_vector': 'Select vertices of a single mesh with all adjacent faces visible',
+    'deform.shape_key_swap.options': 'Select one mesh with two unlocked relative leaf keys sharing a basis and mask.',
     'deform.shape_key_swap': 'Activate an unlocked relative shape key with a compatible sibling on a single mesh.',
     'normals.store_free': 'Select one static mesh with no existing custom normals in Object Mode.',
     'normals.clear_free': 'Select one static mesh with floating-point corner normals in Object Mode.',

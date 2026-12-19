@@ -638,6 +638,13 @@ _specs.append(op('deform.shape_key_swap', 'Swap Shape Key Target Geometry...', '
                  maya=('SwapBlendShape',), invoke=True, replayable=False,
                  difference='Swap two compatible relative target geometries. Names, weights and animation stay on their channels.',
                  source='scripts/modules/axismeld/shape_swap.py'))
+CURVE_OPTIONS['deform.shape_key_swap.options'] = (
+    'deform.shape_key_swap', 'maya.modeling.deform.blend_shape_c35452f3a4_1.swap', 'SwapBlendShape')
+_specs.append(op('deform.shape_key_swap.options', 'Choose Two Shape Key Targets...', 'Deform',
+                 'axismeld.shape_swap_options', requires='selection', section=('Shape Keys',),
+                 maya=('SwapBlendShapeOptions',), invoke=True, replayable=False,
+                 difference='Swap the geometry of two compatible targets on one mesh without changing the active key.',
+                 source='scripts/modules/axismeld/shape_swap.py'))
 _specs.append(op('deform.shape_key_join', 'Selected Targets to Shape Keys', 'Deform',
                  'axismeld.m3_shape_targets', requires='two_mesh', section=('Shape Keys',),
                  maya=('CreateBlendShape', 'AddBlendShape', 'Morph'),

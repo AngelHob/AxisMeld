@@ -83,6 +83,9 @@ def _selection_operation(context, command):
 
 
 def available(context, command, *, source_id=None, cache=None):
+    if command == mask_menu.POINTS:
+        from . import mask_select
+        return mask_select.points_available(context)
     if command in mask_menu.DOMAINS:
         from . import mask_select
         return modeling_adapter._cached(cache, ('mask_select',), lambda: mask_select.available(context))
@@ -369,6 +372,8 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=CREATE_ROOT)
+    if command == mask_menu.POINTS:
+        return bpy.ops.axismeld.mask_points('EXEC_DEFAULT', True) if invoke else {'CANCELLED'}
     if command in mask_menu.DOMAINS:
         if not invoke:
             return {'CANCELLED'}

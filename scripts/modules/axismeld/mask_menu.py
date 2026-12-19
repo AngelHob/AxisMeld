@@ -10,7 +10,11 @@ POLYGON = 'tool.polygon_mask'
 TOOLS = {COMPONENT: _COMPONENT, POLYGON: _POLYGON}
 DOMAINS = {'selection.mask_vertices': 'VERT', 'selection.mask_edges': 'EDGE', 'selection.mask_faces': 'FACE'}
 
+POINTS = 'selection.mask_points'
+COMMANDS = frozenset((*DOMAINS, POINTS))
+
 ROWS = {
+    _COMPONENT + '.points.all': POINTS,
     _POLYGON + '.vertices': 'selection.mask_vertices',
     _POLYGON + '.edges': 'selection.mask_edges',
     _POLYGON + '.faces': 'selection.mask_faces',
@@ -42,7 +46,7 @@ _RINGS = {
         ('misc', 'NW', 'Miscellaneous'),
     ),
     _COMPONENT + '.points': (
-        ('all', 'N', 'All Points', _MIXED),
+        ('all', 'N', 'Points (Current Type)'),
         ('cvs', 'E', 'Edit CVs / Lattice Points'),
         ('vertices', 'SE', 'Polygon Vertices'),
         ('lattice', 'S', 'Lattice Points', 'Use Edit CVs / Lattice Points on an active lattice'),
@@ -101,7 +105,7 @@ def slots():
 def valid_slot(item, parent):
     identifier = item['id']
     if identifier not in _PLACEMENT:
-        return (parent not in _RINGS and item['command'] not in DOMAINS and
+        return (parent not in _RINGS and item['command'] not in COMMANDS and
                 not identifier.startswith((_COMPONENT + '.', _POLYGON + '.')))
     if ((parent, item.get('direction')) != _PLACEMENT[identifier] or
             item.get('indicator') or item.get('value')):

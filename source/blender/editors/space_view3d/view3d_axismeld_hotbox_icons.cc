@@ -116,6 +116,7 @@ constexpr IconMatch exact_icons[] = {
     {"panel.time_editor", ICON_NLA},
     {"panel.trax_editor", ICON_NLA},
     {"editor.trax", ICON_NLA},
+    {"editor.sequencer", ICON_SEQUENCE},
     {"view.no_scene_lights", ICON_LIGHT},
     {"sculpt.smooth_target", ICON_MOD_SMOOTH},
     {"sculpt.mask_target", ICON_MOD_VERTEX_WEIGHT},

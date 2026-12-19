@@ -15,7 +15,11 @@ def _writable(collection):
             not collection.importer)
 
 
-def _target(context, token):
+def _target(context, token, request=''):
+    if request:
+        from .space_axismeld_layer_bar import requested_layer
+        layer = requested_layer(context, token, request)
+        return layer.collection if layer else None
     # Session IDs survive undo and distinguish a linked collection with the same name.
     pending = list(context.view_layer.layer_collection.children)
     while pending:
@@ -178,6 +182,7 @@ class AXISMELD_OT_layer_edit(Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    row_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     action: EnumProperty(items=(('ADD', 'Add', ''), ('REMOVE', 'Remove', '')),
                          options={'HIDDEN', 'SKIP_SAVE'})
 
@@ -197,7 +202,7 @@ class AXISMELD_OT_layer_edit(Operator):
                   '添加到此集合，保留其他集合归属。可能影响渲染')
 
     def execute(self, context):
-        collection = _target(context, self.token)
+        collection = _target(context, self.token, self.row_request)
         if not collection or not _writable(collection):
             return {'CANCELLED'}
         add = self.action == 'ADD'
@@ -248,6 +253,7 @@ class AXISMELD_OT_layer_properties(Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    row_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     collection_name: StringProperty(options={'SKIP_SAVE'})
     color_tag: EnumProperty(items=_COLOR_ITEMS, options={'SKIP_SAVE'})
 
@@ -258,7 +264,7 @@ class AXISMELD_OT_layer_properties(Operator):
     def _snapshot(self, context):
         if not self.poll(context):
             return None
-        collection = _target(context, self.token)
+        collection = _target(context, self.token, self.row_request)
         if (not collection or not _writable(collection) or
                 collection.is_property_readonly('name') or collection.is_property_readonly('color_tag')):
             return None
@@ -295,7 +301,7 @@ class AXISMELD_OT_layer_properties(Operator):
             return {'CANCELLED'}
         if (name, self.color_tag) == (old_name, old_tag):
             return {'CANCELLED'}
-        collection = _target(context, self.token)
+        collection = _target(context, self.token, self.row_request)
         if name != old_name:
             # The native name setter resolves collisions without renaming the other ID.
             collection.name = name
@@ -315,24 +321,30 @@ class VIEW3D_MT_axismeld_layer_edit(Menu):
         collection = _target(context, token)
         if not collection or not _writable(collection):
             return
+        draw_edit_actions(layout, context, collection)
+
+
+def draw_edit_actions(layout, context, collection, request=''):
+    token = str(collection.session_uid)
+    row = layout.row()
+    row.operator_context = 'INVOKE_DEFAULT'
+    props = row.operator('axismeld.layer_properties', icon='OUTLINER_COLLECTION', translate=False,
+                         text=_t(context, 'Name and Color Tag...', '名称与颜色标签…'))
+    props.token, props.row_request = token, request
+    layout.separator()
+    direct = set(collection.objects)
+    selected = set(context.selected_objects)
+    for action, label, icon, enabled in (
+            ('ADD', _t(context, 'Add Selected Objects', '添加选中对象'), 'ADD', selected - direct),
+            ('REMOVE', _t(context, 'Remove Selected Objects', '移除选中对象'), 'REMOVE', selected & direct)):
         row = layout.row()
-        row.operator_context = 'INVOKE_DEFAULT'
-        row.operator('axismeld.layer_properties', icon='OUTLINER_COLLECTION', translate=False,
-                     text=_t(context, 'Name and Color Tag...', '名称与颜色标签…')).token = token
-        layout.separator()
-        direct = set(collection.objects)
-        selected = set(context.selected_objects)
-        for action, label, icon, enabled in (
-                ('ADD', _t(context, 'Add Selected Objects', '添加选中对象'), 'ADD', selected - direct),
-                ('REMOVE', _t(context, 'Remove Selected Objects', '移除选中对象'), 'REMOVE', selected & direct)):
-            row = layout.row()
-            row.enabled = bool(enabled)
-            op = row.operator('axismeld.layer_edit', text=label, translate=False, icon=icon)
-            op.action = action
-            op.token = token
-        layout.separator()
-        layout.label(text=_t(context, 'May affect rendering in shared scenes', '可能影响使用该集合的场景渲染'),
-                     translate=False, icon='INFO')
+        row.enabled = bool(enabled)
+        op = row.operator('axismeld.layer_edit', text=label, translate=False, icon=icon)
+        op.action = action
+        op.token, op.row_request = token, request
+    layout.separator()
+    layout.label(text=_t(context, 'May affect rendering in shared scenes', '可能影响使用该集合的场景渲染'),
+                 translate=False, icon='INFO')
 
 
 def draw_actions(row, layer):

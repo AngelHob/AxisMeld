@@ -9,7 +9,7 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1205,
+  "command_count": 1206,
   "category_commands": {
     "Select": 133,
     "Display": 175,
@@ -22,7 +22,7 @@
     "Mesh Display": 71,
     "Curves": 75,
     "Surfaces": 82,
-    "Deform": 103
+    "Deform": 104
   },
   "native_commands": [
     {
@@ -44872,6 +44872,41 @@
       "source": "scripts/modules/axismeld/shape_swap.py",
       "maya": [
         "SwapBlendShape"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.shape_key_swap.options",
+      "label": "Choose Two Shape Key Targets...",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.shape_swap_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Shape Keys"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Swap the geometry of two compatible targets on one mesh without changing the active key.",
+      "source": "scripts/modules/axismeld/shape_swap.py",
+      "maya": [
+        "SwapBlendShapeOptions"
       ],
       "key": null,
       "ctrl": false,

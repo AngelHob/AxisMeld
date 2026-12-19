@@ -598,6 +598,14 @@ bool popup_context_menu_for_button(bContext *C, Button *but, const wmEvent *even
   set_layout_context_from_button(C, layout, but);
   layout.operator_context_set(wm::OpCallContext::InvokeDefault);
 
+  /* The row under the cursor can differ from the active collection and from
+   * the chosen layer. Preserve the ordinary button and add-on menus below. */
+  if (layout.context_string_get("axismeld_layer_occurrence")) {
+    if (MenuType *mt = WM_menutype_find("VIEW3D_MT_axismeld_layer_row_context", true)) {
+      menutype_draw(C, mt, &layout.column(false));
+    }
+  }
+
   /* An unavailable command can still be removed from its shelf. Copy the slot and stable
    * key into the drawing context before the native disabled-button checks below. */
   if (layout.context_string_get("axismeld_shelf_tab")) {

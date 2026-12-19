@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 1205 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
+新增 1206 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -1127,6 +1127,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | deform.bake_topology_targets / Deform > Shape Keys | Bake Subdivision to a Shape Key Copy… / adapted | OBJECT / axismeld.bake_topology_targets INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Apply the same fixed subdivision to Basis and each static relative target. A non-rendering copy contains only geometry and keys, offset along world X. |
 | deform.shape_mask_groups / Deform > Shape Keys | Shape Key Mask Groups and Manual Normalization... / adapted | OBJECT / axismeld.shape_mask_groups INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Assign group numbers to static relative shape keys with separate masks. Normalize a chosen group once per vertex on copies. No slider or animation edits. |
 | deform.shape_key_swap / Deform > Shape Keys | Swap Shape Key Target Geometry... / adapted | OBJECT / axismeld.shape_swap INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Swap two compatible relative target geometries. Names, weights and animation stay on their channels. |
+| deform.shape_key_swap.options / Deform > Shape Keys | Choose Two Shape Key Targets... / adapted | OBJECT / axismeld.shape_swap_options INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Swap the geometry of two compatible targets on one mesh without changing the active key. |
 | deform.shape_key_join / Deform > Shape Keys | Selected Targets to Shape Keys / adapted | OBJECT / axismeld.m3_shape_targets EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Active mesh receives relative keys from equal indexed topology; first target influence is 1. Source targets remain. World-space target coordinates are converted to source local space. |
 | deform.point_on_curve / Deform > Membership and Hooks | Curve Endpoint Hook / adapted | OBJECT / axismeld.point_on_curve INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Control one endpoint of a clamped NURBS copy with an Empty. Interior parameter constraints are unavailable. |
 | deform.point_on_curve.options / Deform > Membership and Hooks | Curve Endpoint Hook Options / adapted | OBJECT / axismeld.point_on_curve INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Control one endpoint of a clamped NURBS copy with an Empty. Interior parameter constraints are unavailable. |

@@ -7,7 +7,7 @@
 {"tools.component_mask.pivots", "tools.component_mask", "SW", "menu", "", 4},
 {"tools.component_mask.handles", "tools.component_mask", "W", "disabled", "", 0},
 {"tools.component_mask.misc", "tools.component_mask", "NW", "menu", "", 3},
-{"tools.component_mask.points.all", "tools.component_mask.points", "N", "disabled", "", 0},
+{"tools.component_mask.points.all", "tools.component_mask.points", "N", "command", "selection.mask_points", 0},
 {"tools.component_mask.points.cvs", "tools.component_mask.points", "E", "command", "selection.control_points", 0},
 {"tools.component_mask.points.vertices", "tools.component_mask.points", "SE", "command", "selection.mask_vertices", 0},
 {"tools.component_mask.points.lattice", "tools.component_mask.points", "S", "disabled", "", 0},

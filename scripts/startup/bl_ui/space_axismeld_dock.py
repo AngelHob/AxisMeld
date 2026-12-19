@@ -1385,6 +1385,7 @@ class AXISMELD_OT_layer_members(Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    row_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
@@ -1399,7 +1400,11 @@ class AXISMELD_OT_layer_members(Operator):
                 bpy.ops.object.collection_objects_select.poll())
 
     def invoke(self, context, event):
-        layer = context.layer_collection
+        if self.row_request:
+            from .space_axismeld_layer_bar import requested_layer
+            layer = requested_layer(context, self.token, self.row_request)
+        else:
+            layer = context.layer_collection
         if (not layer or self.token != _layer_token(layer) or not layer.visible_get() or
                 not is_maya(context)):
             return {'CANCELLED'}

@@ -170,6 +170,7 @@
 "deform.shape_key_remove",
 "deform.shape_key_remove.options",
 "deform.shape_key_swap",
+"deform.shape_key_swap.options",
 "deform.shape_mask_groups",
 "deform.shrinkwrap",
 "deform.shrinkwrap.options",

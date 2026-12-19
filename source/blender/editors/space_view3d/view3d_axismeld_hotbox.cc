@@ -144,6 +144,7 @@ struct HotboxData : HotboxVisual {
   bool component_selected_target = false;
   std::vector<std::pair<unsigned int, unsigned int>> component_selection;
   ViewLayer *component_view_layer = nullptr;
+  HistorySelectionSignature mask_source;
   std::vector<std::string> return_path;
   bool center_return_armed = false;
 };
@@ -2473,6 +2474,9 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   data->playback = playback;
   data->component_target_uid = target_uid;
   data->component_view_layer = CTX_data_view_layer(C);
+  if (mask) {
+    data->mask_source = history_context(C);
+  }
   if (component && tool_root != empty_rmb_root) {
     Base *target = nullptr;
     BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), data->component_view_layer);
@@ -2806,6 +2810,13 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     }
     if (event->type == owned && event->val == KM_RELEASE) {
       data.active_mouse = 0;
+      /* Mask rows act on the original selection, never on a substituted object or data ID. */
+      if (mask_tool_root(data.tool_root) &&
+          (data.component_view_layer != CTX_data_view_layer(C) ||
+           data.mask_source != history_context(C)))
+      {
+        return close_guard(C, op, true);
+      }
       if (data.history_session) {
         if (node && node->enabled && node->kind == MenuKind::Command) {
           data.history.select(node->command, history_context(C));

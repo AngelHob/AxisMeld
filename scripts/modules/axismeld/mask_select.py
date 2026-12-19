@@ -59,4 +59,82 @@ class AXISMELD_OT_select_mask(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_select_mask,)
+def points_available(context):
+    obj = getattr(context, 'active_object', None)
+    reason = 'Select one visible editable mesh, curve, surface or lattice'
+    if (context.mode not in {'OBJECT', 'EDIT_MESH'} or
+            getattr(context.area, 'type', None) != 'VIEW_3D' or getattr(context.region, 'type', None) != 'WINDOW' or
+            not obj or obj.type not in {'MESH', 'CURVE', 'SURFACE', 'LATTICE'} or
+            not obj.is_editable or not obj.data.is_editable or obj.override_library or obj.data.override_library or
+            not obj.select_get(view_layer=context.view_layer) or
+            not obj.visible_get(view_layer=context.view_layer, viewport=context.space_data) or
+            tuple(context.selected_objects) != (obj,)):
+        return False, reason
+    if context.mode == 'OBJECT':
+        if getattr(obj.data, 'is_editmode', False) or not bpy.ops.object.mode_set.poll():
+            return False, reason
+    elif (context.edit_object != obj or tuple(context.objects_in_mode) != (obj,) or
+          not bpy.ops.mesh.select_mode.poll()):
+        return False, reason
+    if context.space_data.local_view is not None and context.space_data.axismeld_isolate_counts():
+        return False, 'Leave component isolation before changing point masks'
+    return True, 'Edit points of the current type without clearing the selection'
+
+
+def _restore_vertices(mesh, selected):
+    import bmesh
+    bm = bmesh.from_edit_mesh(mesh)
+    changed = False
+    # Mode entry preserves vertex order. Restore only independent picks lost to downward flush.
+    for vert, was_selected in zip(bm.verts, selected):
+        if was_selected and not vert.select and not vert.hide:
+            vert.select_set(True)
+            changed = True
+    if changed:
+        bm.select_flush_mode()
+        bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
+
+
+class AXISMELD_OT_mask_points(bpy.types.Operator):
+    bl_idname = 'axismeld.mask_points'
+    bl_label = 'Points (Current Type)'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return points_available(context)[0]
+
+    def execute(self, context):
+        if not points_available(context)[0]:
+            return {'CANCELLED'}
+        obj = context.active_object
+        entered = context.mode == 'OBJECT'
+        points = None
+        if entered:
+            if obj.type == 'MESH' and not context.tool_settings.mesh_select_mode[0]:
+                # EDBM_mesh_make flushes from the last scene domain before select_mode can run.
+                points = bytearray(len(obj.data.vertices))
+                obj.data.vertices.foreach_get('select', memoryview(points).cast('?'))
+            if bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='EDIT') != {'FINISHED'}:
+                return {'CANCELLED'}
+        success = False
+        try:
+            if context.edit_object != obj or tuple(context.objects_in_mode) != (obj,):
+                return {'CANCELLED'}
+            if obj.type == 'MESH':
+                if not points_available(context)[0]:
+                    return {'CANCELLED'}
+                if tuple(context.tool_settings.mesh_select_mode) != (True, False, False):
+                    if bpy.ops.mesh.select_mode('EXEC_DEFAULT', False, type='VERT',
+                                                use_extend=False, use_expand=False) != {'FINISHED'}:
+                        return {'CANCELLED'}
+                if points and 1 in points:
+                    _restore_vertices(obj.data, points)
+            success = True
+            return {'FINISHED'}
+        finally:
+            if entered and not success and context.edit_object == obj and bpy.ops.object.mode_set.poll():
+                bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='OBJECT')
+
+
+classes = (AXISMELD_OT_select_mask, AXISMELD_OT_mask_points)

@@ -35,7 +35,7 @@ def _weights_only(keys):
     return True
 
 
-def _targets(context):
+def _targets(context, *, choose_both=False):
     obj = context.active_object
     if (context.mode != 'OBJECT' or getattr(context.space_data, 'type', '') != 'VIEW_3D' or
             not obj or obj.type != 'MESH' or obj.mode != 'OBJECT' or not obj.active_shape_key or
@@ -53,14 +53,23 @@ def _targets(context):
     basis = keys.reference_key
     count = len(obj.data.vertices)
     if (not count or not basis or len(basis.points) != count or
-            (first.vertex_group and not obj.vertex_groups.get(first.vertex_group))):
+            (not choose_both and first.vertex_group and not obj.vertex_groups.get(first.vertex_group))):
         return None
     parents = {item.relative_key.as_pointer() for item in keys.key_blocks if item.relative_key}
     candidates = {item.name: item for item in keys.key_blocks
                   if item != basis and item.relative_key == basis and not item.lock_shape and
-                  item.as_pointer() not in parents and item.vertex_group == first.vertex_group and
+                  item.as_pointer() not in parents and (choose_both or item.vertex_group == first.vertex_group) and
                   len(item.points) == count}
-    if first.name not in candidates or len(candidates) < 2 or not _weights_only(keys):
+    if len(candidates) < 2 or not _weights_only(keys):
+        return None
+    if choose_both:
+        masks = {group.name for group in obj.vertex_groups}
+        eligible = {name: item for name, item in candidates.items()
+                    if not item.vertex_group or item.vertex_group in masks}
+        if len({item.vertex_group for item in eligible.values()}) == len(eligible):
+            return None
+        return obj, first, eligible
+    if first.name not in candidates:
         return None
     del candidates[first.name]
     return obj, first, candidates
@@ -76,7 +85,7 @@ def _source(context, targets):
         return None
     return (token, obj.session_uid, obj.data.session_uid, keys.session_uid, obj.name,
             first.name, first.as_pointer(), first.vertex_group, keys.reference_key.as_pointer(),
-            tuple((name, item.as_pointer()) for name, item in candidates.items()))
+            tuple((name, item.as_pointer(), item.vertex_group) for name, item in candidates.items()))
 
 
 def _pair(first, second):
@@ -158,21 +167,104 @@ class AXISMELD_OT_shape_swap(bpy.types.Operator):
         if not pair or pair[0] != expected:
             self.report({'WARNING'}, _text(context, 'Target coordinates changed.', '目标坐标已改变。'))
             return {'CANCELLED'}
-        _, a, b = pair
+        return _exchange(self, context, first, second, pair)
+
+
+def _exchange(self, context, first, second, pair):
+    _, a, b = pair
+    try:
+        first.points.foreach_set('co', b)
+        second.points.foreach_set('co', a)
+    except (RuntimeError, ValueError, TypeError, MemoryError) as error:
         try:
-            first.points.foreach_set('co', b)
-            second.points.foreach_set('co', a)
-        except (RuntimeError, ValueError, TypeError, MemoryError) as error:
-            try:
-                first.points.foreach_set('co', a)
-                second.points.foreach_set('co', b)
-            except (RuntimeError, ValueError, TypeError, MemoryError):
-                self.report({'ERROR'}, _text(context, 'Restore failed. Undo this operation.',
-                                             '恢复失败，请立即撤销本次操作。'))
-                return {'FINISHED'}  # Preserve an undo step if restoration itself failed.
-            self.report({'ERROR'}, str(error))
+            first.points.foreach_set('co', a)
+            second.points.foreach_set('co', b)
+        except (RuntimeError, ValueError, TypeError, MemoryError):
+            self.report({'ERROR'}, _text(context, 'Restore failed. Undo this operation.',
+                                         '恢复失败，请立即撤销本次操作。'))
+            return {'FINISHED'}  # Preserve an undo step if restoration itself failed.
+        self.report({'ERROR'}, str(error))
+        return {'CANCELLED'}
+    return {'FINISHED'}
+
+
+def _chosen_pair(context, owner, left, right):
+    if not owner or not left or not right or left == right:
+        return None
+    targets = _targets(context, choose_both=True)
+    if not targets or _source(context, targets) != owner:
+        return None
+    a, b = targets[2].get(left), targets[2].get(right)
+    if not a or not b or a.vertex_group != b.vertex_group:
+        return None
+    pair = _pair(a, b)
+    return ((left, pair[0]), a, b, pair) if pair else None
+
+
+class AXISMELD_OT_shape_swap_options(bpy.types.Operator):
+    bl_idname = 'axismeld.shape_swap_options'
+    bl_label = 'Choose Two Shape Key Targets'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    left: StringProperty(options={'SKIP_SAVE'})
+    right: StringProperty(options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _targets(context, choose_both=True) is not None
+
+    def invoke(self, context, event):
+        targets = _targets(context, choose_both=True)
+        self._owner = _source(context, targets) if targets else None
+        if not self._owner:
             return {'CANCELLED'}
-        return {'FINISHED'}
+        self._stamp = None
+        self._chosen = ('', '')
+        self.left = self.right = ''
+        return context.window_manager.invoke_props_dialog(
+            self, width=540, title=_text(context, 'Choose Two Shape Key Targets', '选择要交换的两个形态键目标'),
+            confirm_text=_text(context, 'Swap Geometry', '交换几何'), translate=False)
+
+    def check(self, context):
+        if (self.left, self.right) == self._chosen:
+            return False
+        self._chosen = self.left, self.right
+        self._stamp = None
+        choice = _chosen_pair(context, self._owner, self.left, self.right)
+        if choice:
+            self._stamp = choice[0]
+        return True
+
+    def draw(self, context):
+        layout = self.layout
+        targets = _targets(context, choose_both=True)
+        if not targets or _source(context, targets) != self._owner:
+            layout.label(text=_text(context, 'Targets changed. Reopen the menu.', '目标已改变，请重新打开菜单。'),
+                         icon='ERROR', translate=False)
+            return
+        keys = targets[0].data.shape_keys
+        layout.label(text=self._owner[4] + '    /    ' + keys.name, translate=False)
+        for field, en, zh in (('left', 'First Target', '第一个目标'), ('right', 'Second Target', '第二个目标')):
+            layout.prop_search(self, field, keys, 'key_blocks', text=_text(context, en, zh), translate=False)
+        if not self._stamp:
+            layout.label(text=_text(context, 'Choose two distinct unlocked leaf shapes with the same basis and mask.',
+                                    '请选择形状不同、基准和遮罩相同、未锁定且无下级的两个目标。'),
+                         icon='INFO', translate=False)
+        layout.label(text=_text(context, 'Keep active key, names, weights and drivers.',
+                                '保留活动形态键、名称、权重和驱动。'), translate=False)
+        layout.label(text=_text(context, 'Existing animation will drive the exchanged shapes.',
+                                '已有动画将驱动交换后的形状。'), icon='INFO', translate=False)
+
+    def execute(self, context):
+        stamp = getattr(self, '_stamp', None)
+        self._stamp = None
+        if not stamp:
+            return {'CANCELLED'}
+        choice = _chosen_pair(context, self._owner, self.left, self.right)
+        if not choice or choice[0] != stamp:
+            self.report({'WARNING'}, _text(context, 'Targets changed. Reopen the menu.', '目标已改变，请重新打开菜单。'))
+            return {'CANCELLED'}
+        return _exchange(self, context, *choice[1:])
 
 
-classes = (AXISMELD_OT_shape_swap,)
+classes = (AXISMELD_OT_shape_swap, AXISMELD_OT_shape_swap_options)

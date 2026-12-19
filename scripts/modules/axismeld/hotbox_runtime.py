@@ -100,7 +100,7 @@ SUPPORTED_COMMANDS = frozenset({
     *OBJECT_ACTION_COMMANDS,
     *MODELING_SPECS,
     *CREATE_COMMANDS,
-    *TRANSFORM_OPTIONS, *MENU_COMMANDS, *mask_menu.DOMAINS, TOOL_SETTINGS, 'mode.object',
+    *TRANSFORM_OPTIONS, *MENU_COMMANDS, *mask_menu.COMMANDS, TOOL_SETTINGS, 'mode.object',
     'view.perspective', 'view.side', 'view.bottom', 'view.front', 'view.back',
     'view.top', 'view.left', 'view.focus_selected', 'view.frame_all', 'view.wireframe',
     'view.shaded', 'view.toggle_quad', 'selection.toggle_component', 'selection.vertex_mode',
@@ -926,7 +926,7 @@ def validate_snapshot(value):
             elif (identifier not in hotbox_edit.PARENTS and
                     node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
                     node['command'] not in custom_axis.COMMANDS and node['command'] not in hotbox_sets.COMMANDS and
-                    node['command'] not in tool_actions.COMMANDS and node['command'] not in mask_menu.DOMAINS and
+                    node['command'] not in tool_actions.COMMANDS and node['command'] not in mask_menu.COMMANDS and
                     window_preferences.ROWS.get(node['command']) != identifier and
                     WORKSPACE_COMMANDS.get(node['command']) != identifier):
                 raise ValueError(f'unknown command ID: {node["command"]}')

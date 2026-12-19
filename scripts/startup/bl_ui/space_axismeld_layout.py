@@ -1237,6 +1237,9 @@ def _editor_hook(index, identifier):
     existing = {native.get(node.get('action_key')) for node in bar._NODES[identifier]['children']}
     if index == 0:
         existing.add('OUTLINER')  # Directly on the Windows menu.
+    if index == 3 and bar._NODES.get(
+            'maya.common.windows.animation_editors.camera_sequencer', {}).get('action_key') == 'editor.sequencer':
+        existing.add('SEQUENCE_EDITOR')  # Already available under Animation Editors.
 
     def draw(self, context):
         if is_maya(context):
