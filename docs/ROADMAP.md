@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R35 · 边环方向键与热盒布局（开发中）
+
+- [方向键和热盒](development/2026-12-19-mesh-walk-hotbox.md) 接入[边环](development/2026-12-19-pick-walk-ring.md)、[超图切换](development/2026-12-19-object-graph-switch.md)以及[渲染三分](development/2026-12-19-north-render.md)。
+
 ## 2026-12-19 · R34 · 顶点色关键帧（开发中）
 
 - [顶点色关键帧](development/2026-12-19-vertex-keys.md) 集成[成员标记](development/2026-12-19-vertex-key-members.md)、[原生节点](development/2026-12-19-vertex-key-nodes.md)和[曲线](development/2026-12-19-vertex-key-curves.md)。保持原始颜色可编辑，集中验收见功能开发清单。

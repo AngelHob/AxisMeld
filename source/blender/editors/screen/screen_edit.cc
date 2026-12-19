@@ -579,7 +579,10 @@ bool screen_maya_restore_panes(
   const eScreenDir inner = split.side_by_side ? SCREEN_DIR_S : SCREEN_DIR_W;
   if (split.three != (extra != nullptr) ||
       (extra && (ELEM(extra, keep, copy) || BLI_findindex(&screen->areabase, extra) < 0 ||
-                 !maya_pane(extra, split.north_editor ? SPACE_OUTLINER : SPACE_VIEW3D) ||
+                 !maya_pane(extra,
+                            split.north_render_uid ? SPACE_IMAGE :
+                            split.north_editor     ? SPACE_OUTLINER :
+                                                     SPACE_VIEW3D) ||
                  area_getorientation(copy, extra) != inner ||
                  (split.side_by_side ? (copy->v1 != extra->v2 || copy->v4 != extra->v3) :
                                        (copy->v1 != extra->v4 || copy->v2 != extra->v3)))))

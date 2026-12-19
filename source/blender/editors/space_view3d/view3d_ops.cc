@@ -212,6 +212,7 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_view_home);
   WM_operatortype_append(VIEW3D_OT_axismeld_solid_color);
   WM_operatortype_append(VIEW3D_OT_axismeld_north_shader);
+  WM_operatortype_append(VIEW3D_OT_axismeld_north_shader_render);
   WM_operatortype_append(VIEW3D_OT_axismeld_north_shader_outliner);
   WM_operatortype_append(VIEW3D_OT_axismeld_north_graph);
   WM_operatortype_append(VIEW3D_OT_axismeld_north_graph_outliner);

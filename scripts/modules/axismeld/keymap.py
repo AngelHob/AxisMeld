@@ -31,6 +31,7 @@ HELD_GESTURES = {
 _GESTURE_COMMANDS = {value: key for key, value in HELD_GESTURES.items() if key != interaction_keys.TOGGLE_PIVOT}
 BONE_MAPS = ('Armature', 'Pose')
 SELECTION_MAPS = ('Object Mode', 'Mesh', *BONE_MAPS)
+RING_FALLBACKS = {'UP_ARROW': 'mesh.select_more', 'DOWN_ARROW': 'mesh.select_less'}
 SELECTION_COMMANDS = frozenset({'view.swap_attribute_channel', 'selection.select_all'})
 DRAG_SELECTION_OPERATORS = {
     '3D View Tool: ' + tool + suffix: operator
@@ -402,6 +403,15 @@ def generate_keymaps(base, bindings):
                 if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(
                         event and overlaps(event, gesture) for _, event in binding_events(bindings)):
                     content['items'].append(('axismeld.connect_tool_commit', gesture, None))
+            # Keep the original Grow / Shrink item as the native fallback, including repeat.
+            items = content['items']
+            for arrow, fallback in RING_FALLBACKS.items():
+                gesture = {'type': arrow, 'value': 'PRESS', 'repeat': True}
+                original = (fallback, gesture, None)
+                if (original in items and sum(overlaps(evt, gesture) for _, evt, _ in items) == 1 and
+                        not any(evt and key not in interaction_keys.WALK and overlaps(evt, gesture)
+                                for key, evt in binding_events(bindings))):
+                    items.insert(items.index(original), ('axismeld.pick_walk_loop', dict(gesture), None))
             for arrow in ('LEFT_ARROW', 'RIGHT_ARROW'):
                 gesture = {'type': arrow, 'value': 'PRESS'}
                 if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(

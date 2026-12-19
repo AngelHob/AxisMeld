@@ -3,7 +3,7 @@
 
 ROWS = (
     ('single', 'N', 'Single Perspective', 'zone.north.single'),
-    ('shader_render', 'NE', 'Hypershade / Render / Perspective', ''),
+    ('shader_render', 'NE', 'Material Shader / Render Result / Perspective', 'zone.north.shader_render'),
     ('shader', 'E', 'Material Shader / Perspective', 'zone.north.shader'),
     ('shader_outliner', 'SE', 'Material Shader / Outliner / Perspective', 'zone.north.shader_outliner'),
     ('outliner', 'S', 'Open Outliner', 'zone.north.outliner'),
@@ -14,6 +14,7 @@ ROWS = (
 
 _LAYOUTS = {
     'zone.north.shader': 'axismeld_north_shader',
+    'zone.north.shader_render': 'axismeld_north_shader_render',
     'zone.north.shader_outliner': 'axismeld_north_shader_outliner',
     'zone.north.graph': 'axismeld_north_graph',
     'zone.north.graph_outliner': 'axismeld_north_graph_outliner',
@@ -65,11 +66,18 @@ def _choice(context, key):
     if view.region_quadviews or region.view_perspective != 'PERSP':
         return None, 'Start from a single perspective view.'
     target = None
-    if key in {'zone.north.shader', 'zone.north.shader_outliner'}:
+    if key in {'zone.north.shader', 'zone.north.shader_outliner', 'zone.north.shader_render'}:
         target = dock.panel_target_id(context, 'ShaderNodeTree')
         if target is None:
             return None, 'Requires an active material and an available material shader editor.'
+    if key == 'zone.north.shader_render':
+        result = dock.panel_target_id(context, 'RENDER_RESULT')
+        if result is None or any(s.type == 'IMAGE_EDITOR' for s in context.area.spaces):
+            return None, 'Requires an existing Render Result and no image editor in the source panel history.'
+        target = (target, result, bpy.data.images['Render Result'].render_slots.active_index)
     if not getattr(ops, _LAYOUTS[key]).poll():
+        if key == 'zone.north.shader_render':
+            return None, 'Requires a finished render in the current slot and enough space for three panels.'
         return None, 'Requires enough space and no conflicting editor in the source panel history.'
     return _LAYOUTS[key], target
 

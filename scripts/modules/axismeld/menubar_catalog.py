@@ -101,7 +101,8 @@ CHAPTER_EXTENSIONS = {
                            'Face': ('Face Boolean',), 'Curve': ('Projected Cutting',)},
     'modeling.mesh_tools': {'Tools': ('Tools', 'Immediate Tools')},
     'modeling.mesh_display': {'Normals': ('Normals', 'Average Normal Tools', 'Edit Normals', 'Face Strength', 'Shading', 'Normal Modifiers'),
-                              'Vertex Colors': ('Vertex Colors',), 'Display Attributes': ('Viewport Analysis', 'Data Marks')},
+                              'Vertex Colors': ('Vertex Colors',), 'Vertex Color Sets': ('Color Attributes',),
+                              'Display Attributes': ('Viewport Analysis', 'Data Marks')},
     'modeling.curves': {'Modify': ('Geometry',), 'Edit': ('Control Points', 'Topology')},
     'modeling.surfaces': {'Edit NURBS Surfaces': ('Topology', 'Control Points')},
     'modeling.deform': {'Create': ('Blender Deformers',), 'Edit': ('Binding', 'Hook Transforms'),
@@ -220,6 +221,9 @@ ROOT_ICONS = {
     'menubar.cache': 'FILE_CACHE', 'menubar.help': 'HELP',
 }
 KEY_ICONS = {
+    'color.attribute_active': 'VIEWZOOM',
+    'color.attribute_editor': 'GROUP_VCOL',
+    'color.key_selected': 'KEY_HLT',
     'color.prelight': 'LIGHT_DATA',
     'color.bake_set_new': 'ADD',
     'color.bake_set_assign': 'GROUP',

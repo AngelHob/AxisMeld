@@ -73,6 +73,10 @@ class AXISMELD_OT_object_graph(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     menu_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    graph_mode: EnumProperty(items=(
+        ('HIERARCHY', 'Hierarchy', 'Browse parents and children'),
+        ('CONNECTIONS', 'Connections', 'Browse direct object inputs and outputs'),
+    ), options={'SKIP_SAVE'})
     jump: EnumProperty(items=_JUMPS, default='IDLE', options={'SKIP_SAVE'})
     direction: EnumProperty(items=(('BOTH', 'Both', ''), ('SOURCES', 'Inputs', ''),
                                    ('TARGETS', 'Outputs', '')), options={'SKIP_SAVE'})
@@ -86,7 +90,7 @@ class AXISMELD_OT_object_graph(bpy.types.Operator):
     def invoke(self, context, _event):
         if not available(context, self.menu_key)[0]:
             return {'CANCELLED'}
-        self._kind = _MODES[self.menu_key.removesuffix('.options')]
+        self.graph_mode = self._kind = _MODES[self.menu_key.removesuffix('.options')]
         self._advanced = self.menu_key.endswith('.options')
         self._scope = _scope(context, self.menu_key)
         try:
@@ -113,8 +117,7 @@ class AXISMELD_OT_object_graph(bpy.types.Operator):
         self._rows = max(1, min(_SLOT_COUNT, (height - (388 if self._stack else 285)) //
                                 (86 if self._stack else 44)))
         self._result_count = max(1, min(_SLOT_COUNT, (height - 288) // 27))
-        title = (text(context, 'Hypergraph · Hierarchy', '超图 · 层级') if self._kind == 'HIERARCHY'
-                 else text(context, 'Hypergraph · Object Connections', '超图 · 物体连接'))
+        title = text(context, 'Hypergraph', '超图')
         return context.window_manager.invoke_props_dialog(
             self, width=width, title=title, confirm_text=text(context, 'Select', '选中'))
 
@@ -132,9 +135,35 @@ class AXISMELD_OT_object_graph(bpy.types.Operator):
         self._found = self._all
         self.source_page = self.target_page = self.result_page = 1
 
-    def check(self, _context):
+    def _switch_graph(self, context):
+        # Keep menu_key as the original invocation identity, including its options suffix.
+        changed = text(context, 'The source view or objects changed. Reopen the browser.',
+                       '来源视图或物体已改变，请重新打开超图')
+        try:
+            if _scope(context, self.menu_key) != self._scope:
+                raise ValueError(changed)
+            graph = object_relations.snapshot(context, self.graph_mode)
+            if graph.names != self._graph.names or graph.types != self._graph.types:
+                raise ValueError(changed)
+        except _ERRORS as exc:
+            self.graph_mode = self._kind
+            self.report({'WARNING'}, str(exc) if isinstance(exc, ValueError) else changed)
+            return
+
+        self._kind = self.graph_mode
+        self._graph = graph
+        # Names and their sort order match. Keep search, page and focus history,
+        # but a path taken in the other graph no longer describes a visible edge.
+        self._path = [(uid, '') for uid, _detail in self._path]
+        self._buttons.clear()
+        self.source_page = self.target_page = 1
+
+    def check(self, context):
         action = self.jump
         self.jump = 'IDLE'
+        if self.graph_mode != self._kind:
+            self._switch_graph(context)
+            action = 'IDLE'
         if action in self._buttons:
             self._browse(*self._buttons[action])
         elif action == 'ACTIVE' and self._active in self._graph.names:
@@ -259,7 +288,14 @@ class AXISMELD_OT_object_graph(bpy.types.Operator):
         title = text(context, 'Back to Graph', '返回关系图') if browsing and self._focus else text(
             context, 'All Objects', '全部物体')
         self._nav(nav, 'LIST', title, 'OUTLINER', not browsing or bool(self._focus))
-        layout.prop(self, 'query', text='', icon='VIEWZOOM',
+        search = layout.row(align=True)
+        modes = search.row(align=True)
+        modes.alignment = 'LEFT'
+        modes.prop_enum(self, 'graph_mode', 'HIERARCHY', icon='OUTLINER', translate=False,
+                        text='' if self._stack else text(context, 'Hierarchy', '层级'))
+        modes.prop_enum(self, 'graph_mode', 'CONNECTIONS', icon='NODETREE', translate=False,
+                        text='' if self._stack else text(context, 'Connections', '连接'))
+        search.prop(self, 'query', text='', icon='VIEWZOOM',
                     placeholder=text(context, 'Find an object in this view layer', '在当前视图层查找物体'))
         if self._advanced:
             self._directions(context, layout)
@@ -283,6 +319,10 @@ class AXISMELD_OT_object_graph(bpy.types.Operator):
                     _scope(context, self.menu_key) != self._scope):
                 self.report({'WARNING'}, text(context, 'Choose an object in the original view and selection',
                                               '请在原视图和原选区中选择一个物体'))
+                return {'CANCELLED'}
+            if self.graph_mode != self._kind or object_relations.snapshot(context, self._kind) != self._graph:
+                self.report({'WARNING'}, text(context, 'Object relationships changed. Reopen the browser.',
+                                              '物体关系已改变，请重新打开超图'))
                 return {'CANCELLED'}
             selectable = set(context.selectable_objects)
             peer = next((obj for obj in selectable if obj.session_uid == self._focus), None)

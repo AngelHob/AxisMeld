@@ -16,7 +16,11 @@
 #include "UI_resources.hh"
 #include "WM_event_types.hh"
 #include "ANIM_keyframing.hh"
+#include "BKE_global.hh"
+#include "BKE_image.hh"
 #include "BKE_lib_id.hh"
+#include "DNA_image_types.h"
+#include "RE_pipeline.h"
 #include "BKE_library.hh"
 #include "BKE_main.hh"
 #include "BKE_mesh.hh"
@@ -2111,6 +2115,7 @@ void VIEW3D_OT_axismeld_return_panel(wmOperatorType *ot)
 
 enum class PaneAction {
   Side, Stack, Top, Bottom, Left, Right, Restore, Next, Shader, ShaderOutliner, Graph, GraphOutliner,
+  ShaderRender,
 };
 
 static bool north_pending(bContext *C)
@@ -2122,6 +2127,58 @@ static bool north_pending(bContext *C)
   return cache && cache->arrangement && cache->arrangement->split.north_editor;
 }
 
+static bool north_has_pixels(const RenderResult *result)
+{
+  if (!result || result->rectx <= 0 || result->recty <= 0) {
+    return false;
+  }
+  for (const RenderView &view : result->views) {
+    if (view.ibuf) {
+      return true;
+    }
+  }
+  for (const RenderLayer &layer : result->layers) {
+    for (const RenderPass &pass : layer.passes) {
+      if (pass.ibuf) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/* Match the viewer's active slot without creating an image or initializing its views. */
+static Image *north_result(bContext *C)
+{
+  if (G.is_rendering) {
+    return nullptr;
+  }
+  Image *image = reinterpret_cast<Image *>(
+      BKE_libblock_find_name(CTX_data_main(C), ID_IM, "Render Result"));
+  if (!image || image->id.lib || image->source != IMA_SRC_VIEWER || image->type != IMA_TYPE_R_RESULT) {
+    return nullptr;
+  }
+  if (image->rr) {
+    return north_has_pixels(image->rr) ? image : nullptr;
+  }
+  if (image->render_slot != image->last_render_slot) {
+    const RenderSlot *slot = BKE_image_get_renderslot(image, image->render_slot);
+    return slot && north_has_pixels(slot->render) ? image : nullptr;
+  }
+  Render *render = RE_GetSceneRender(CTX_data_scene(C));
+  if (!render) {
+    return nullptr;
+  }
+  const bool ready = north_has_pixels(RE_AcquireResultRead(render));
+  RE_ReleaseResult(render);
+  return ready ? image : nullptr;
+}
+
+static int north_extra(const MayaPaneSplit split)
+{
+  return split.north_render_uid ? SPACE_IMAGE : SPACE_OUTLINER;
+}
+
 static bool north_source(bContext *C, const MayaPaneSplit split)
 {
   if (CTX_wm_region_view3d(C)->persp != RV3D_PERSP) {
@@ -2129,7 +2186,7 @@ static bool north_source(bContext *C, const MayaPaneSplit split)
   }
   /* Never repurpose a previous editor with private settings copied from the user. */
   for (const SpaceLink &sl : CTX_wm_area(C)->spacedata) {
-    if (sl.spacetype == split.north_editor || (split.three && sl.spacetype == SPACE_OUTLINER)) {
+    if (sl.spacetype == split.north_editor || (split.three && sl.spacetype == north_extra(split))) {
       return false;
     }
   }
@@ -2140,10 +2197,16 @@ static bool north_source(bContext *C, const MayaPaneSplit split)
   return split.north_editor == SPACE_GRAPH;
 }
 
-static bool north_page(const ScrArea &area, const int expected)
+static bool north_page(const ScrArea &area, const int expected, const unsigned int result_uid = 0)
 {
   if (area.spacetype != expected || area.butspacetype || area.spacedata.is_empty()) {
     return false;
+  }
+  if (expected == SPACE_IMAGE) {
+    const SpaceImage *page = area.spacedata.first_as<SpaceImage>();
+    return page->mode == SI_MODE_VIEW && !page->pin && page->image &&
+           page->image->id.session_uid == result_uid && page->image->source == IMA_SRC_VIEWER &&
+           page->image->type == IMA_TYPE_R_RESULT;
   }
   if (expected == SPACE_NODE) {
     const SpaceNode *node = area.spacedata.first_as<SpaceNode>();
@@ -2157,7 +2220,10 @@ static bool north_page(const ScrArea &area, const int expected)
          area.spacedata.first_as<SpaceOutliner>()->outlinevis == SO_VIEW_LAYER;
 }
 
-static void north_editor_set(bContext *C, ScrArea *area, const int editor)
+static void north_editor_set(bContext *C,
+                             ScrArea *area,
+                             const int editor,
+                             const unsigned int result_uid = 0)
 {
   ScrArea *owner = CTX_wm_area(C);
   ARegion *region = CTX_wm_region(C);
@@ -2167,6 +2233,16 @@ static void north_editor_set(bContext *C, ScrArea *area, const int editor)
                                   rna_node_tree_idname_to_enum("ShaderNodeTree") :
                                   0;
   ED_area_newspace(C, area, editor, false);
+  if (editor == SPACE_IMAGE && area->spacetype == SPACE_IMAGE && !area->spacedata.is_empty()) {
+    SpaceImage *page = area->spacedata.first_as<SpaceImage>();
+    Image *image = north_result(C);
+    if (image && image->id.session_uid == result_uid) {
+      /* A newly split page only. Do not run render.view_show or take over another area. */
+      page->mode = SI_MODE_VIEW;
+      page->image = image;
+      ED_area_tag_redraw(area);
+    }
+  }
   CTX_wm_area_set(C, owner);
   CTX_wm_region_set(C, region);
 }
@@ -2211,7 +2287,7 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
         }
       }
       if (!copy || !north_page(*copy, saved.split.north_editor) ||
-          (extra && !north_page(*extra, SPACE_OUTLINER)))
+          (extra && !north_page(*extra, north_extra(saved.split), saved.split.north_render_uid)))
       {
         return false;
       }
@@ -2302,6 +2378,13 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
     }
     split = next->split;
   }
+  if (action == PaneAction::ShaderRender || split.north_render_uid) {
+    const Image *image = north_result(C);
+    if (!image || (split.north_render_uid && split.north_render_uid != image->id.session_uid)) {
+      return false;
+    }
+    split = {true, true, false, SPACE_NODE, image->id.session_uid};
+  }
   if (split.north_editor && !north_source(C, split)) {
     return false;
   }
@@ -2315,14 +2398,17 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
   if (split.north_editor) {
     north_editor_set(C, copy, split.north_editor);
     if (extra) {
-      north_editor_set(C, extra, SPACE_OUTLINER);
+      north_editor_set(C, extra, north_extra(split), split.north_render_uid);
     }
-    if (!north_page(*copy, split.north_editor) || (extra && !north_page(*extra, SPACE_OUTLINER))) {
+    if (!north_page(*copy, split.north_editor) ||
+        (extra && !north_page(*extra, north_extra(split), split.north_render_uid)))
+    {
       north_editor_set(C, copy, SPACE_VIEW3D);
       if (extra) {
         north_editor_set(C, extra, SPACE_VIEW3D);
       }
       split.north_editor = 0;
+      split.north_render_uid = 0;
       screen_maya_restore_panes(C, copy, extra, split, true);
       return false;
     }
@@ -2417,6 +2503,13 @@ void VIEW3D_OT_axismeld_north_shader(wmOperatorType *ot)
   ot->name = "Material Shader and Perspective";
   ot->idname = "VIEW3D_OT_axismeld_north_shader";
   pane_operator<PaneAction::Shader>(ot);
+}
+
+void VIEW3D_OT_axismeld_north_shader_render(wmOperatorType *ot)
+{
+  ot->name = "Material Shader, Render Result and Perspective";
+  ot->idname = "VIEW3D_OT_axismeld_north_shader_render";
+  pane_operator<PaneAction::ShaderRender>(ot);
 }
 
 void VIEW3D_OT_axismeld_north_shader_outliner(wmOperatorType *ot)

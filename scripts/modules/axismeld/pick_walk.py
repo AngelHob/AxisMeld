@@ -1,17 +1,19 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Edit-mesh edge loop pick walking, limited to unambiguous quad strips."""
+"""Edit-mesh edge loop and ring pick walking, limited to unambiguous quad strips."""
 
 import bmesh
 import bpy
 
-from . import keymap
+from . import keymap, pick_walk_ring
 
 
 def _free_key(context, event):
     configs = context.window_manager.keyconfigs
+    fallback = keymap.RING_FALLBACKS.get(event.type)
+    originals = 0
     if (getattr(configs.active, 'name', '') != keymap.PRESET_NAME or not configs.user or
-            event.type not in {'LEFT_ARROW', 'RIGHT_ARROW'} or event.value != 'PRESS' or
+            (not fallback and event.type not in {'LEFT_ARROW', 'RIGHT_ARROW'}) or event.value != 'PRESS' or
             event.ctrl or event.shift or event.alt or event.oskey or getattr(event, 'hyper', False)):
         return False
     for km in configs.user.keymaps:
@@ -22,9 +24,13 @@ def _free_key(context, event):
                 continue
             if not item.any and (item.hyper == 1 or any(getattr(item, m) == 1 for m in keymap.MODIFIERS)):
                 continue
-            if item.idname != 'axismeld.pick_walk_loop':
+            if item.idname == 'axismeld.pick_walk_loop' and km.name == 'Mesh':
+                continue
+            if (not fallback or km.name != 'Mesh' or item.idname != fallback or item.value != 'PRESS' or
+                    item.key_modifier != 'NONE' or item.is_user_defined or item.is_user_modified or item.id <= 0):
                 return False
-    return True
+            originals += 1
+    return not fallback or originals == 1
 
 
 def _regular(v, degree, boundary):
@@ -99,7 +105,7 @@ def _adjacent(bm, edges, right):
 
 class AXISMELD_OT_pick_walk_loop(bpy.types.Operator):
     bl_idname = 'axismeld.pick_walk_loop'
-    bl_label = 'Walk Edge Loop'
+    bl_label = 'Walk Edge Loop or Ring'
     bl_options = {'INTERNAL', 'UNDO'}
 
     @classmethod
@@ -121,7 +127,13 @@ class AXISMELD_OT_pick_walk_loop(bpy.types.Operator):
         edges = [e for e in bm.edges if e.select]
         if not edges or mesh.total_vert_sel != len({v for e in edges for v in e.verts}):
             return skip
-        if len(edges) == 1:
+        ring = event.type in keymap.RING_FALLBACKS
+        if ring:
+            target = pick_walk_ring.target(bm, edges, event.type == 'UP_ARROW')
+            if target == ():
+                # At a genuine end, do not let a key repeat grow or shrink the ring.
+                return {'CANCELLED'}
+        elif len(edges) == 1:
             edge = edges[0]
             if (not edge.is_contiguous or
                     not all(_regular(v, 1 if v.is_boundary else 2, False) for v in edge.verts) or
@@ -129,8 +141,8 @@ class AXISMELD_OT_pick_walk_loop(bpy.types.Operator):
                 return skip
             bpy.ops.mesh.select_edge_loop_multi('EXEC_DEFAULT', False)
             return {'FINISHED'} if mesh.total_edge_sel > 1 else skip
-
-        target = _adjacent(bm, edges, event.type == 'RIGHT_ARROW')
+        else:
+            target = _adjacent(bm, edges, event.type == 'RIGHT_ARROW')
         if not target:
             return skip
         bm.select_history.clear()
@@ -141,7 +153,7 @@ class AXISMELD_OT_pick_walk_loop(bpy.types.Operator):
         for edge in target:
             edge.select_set(True)
         bm.select_flush_mode()
-        bm.select_history.add(target[0])
-        bm.select_history.add(target[1])
+        for edge in (target[-2:] if ring else target[:2]):
+            bm.select_history.add(edge)
         bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
         return {'FINISHED'}

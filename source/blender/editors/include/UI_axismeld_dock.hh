@@ -25,6 +25,8 @@ struct MayaPaneSplit {
   bool copy_right_or_top;
   /** Set only by North layouts, whose exact editor stack is checked by the owner. */
   int north_editor = 0;
+  /** Only the North shader/result split uses an image editor instead of the extra Outliner. */
+  unsigned int north_render_uid = 0;
 };
 bool screen_maya_can_split(bContext *C, MayaPaneSplit split);
 ScrArea *screen_maya_split(bContext *C, MayaPaneSplit split, ScrArea *&extra);
