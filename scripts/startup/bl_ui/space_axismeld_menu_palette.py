@@ -10,7 +10,7 @@ import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Operator, Panel
 
-from axismeld import menubar_runtime as runtime
+from axismeld import menu_repeat, menubar_runtime as runtime
 from axismeld.translations import iface, tip
 from . import space_axismeld_palette_host as host
 
@@ -310,6 +310,7 @@ class AXISMELD_OT_palette_action(Operator):
                 if _in_view(bar, view, node):
                     if self.side != 'HOST':
                         return {'CANCELLED'}
+                    menu_repeat.reset_group(view, self.identifier, palette.source)
                     result = _open_original(bar, view, node)
                 else:
                     if self.side not in {'BODY', 'OPTIONS'}:
@@ -325,7 +326,8 @@ class AXISMELD_OT_palette_action(Operator):
                             return {'CANCELLED'}
                     result = bpy.ops.axismeld.menubar_execute(
                         'EXEC_REGION_WIN', False, kind=kind, key=key, token=palette.source,
-                        editor_subject=self.subject)
+                        editor_subject=self.subject, repeat_owner=self.identifier,
+                        axismeld_shelf_key=('#' + node['id'] if self.side == 'BODY' and node.get('id') else ''))
         except _ERRORS as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}

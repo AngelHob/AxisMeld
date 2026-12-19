@@ -14,7 +14,7 @@ from axismeld.workflows import rendering as _rendering
 from axismeld.workflows.workspaces import WORKSPACE_MENU, WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
-from axismeld import viewport_hud, object_partitions, vertex_bake_sets
+from axismeld import menu_repeat, viewport_hud, object_partitions, vertex_bake_sets
 from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor, menubar_actions, window_channel_control,
                        asset_editor, namespace_editor, modifier_profiler, object_graph, window_layers, window_light_linking, window_lights, window_node_choice,
                        window_motion_paths, window_stereo,
@@ -457,17 +457,19 @@ def _engine_title(context):
 
 def _root_menu(layout, identifier, *, host=None, context=None, **kwargs):
     node = _NODES[identifier]
+    name = host or _MENU_NAMES[identifier]
+    layout = menu_repeat.mark_title(layout, context, identifier, name)
     if identifier == _rendering.ENGINE_MENU:
         layout.menu(_MENU_NAMES[identifier], text=_engine_title(context), translate=False, **kwargs)
         return
-    layout.menu(host or _MENU_NAMES[identifier], text=node['label'],
+    layout.menu(name, text=node['label'],
                 text_ctxt=_workspace_context(node) or '*', **kwargs)
 
 
 def draw_rigging_menus(layout, context):
     if rigging_workspace(context) and not _manual_set(context):
         for identifier in _CATALOG.get('rigging_roots', ()):
-            _root_menu(layout, identifier)
+            _root_menu(layout, identifier, context=context)
 
 
 def draw_selected_menu_set(layout, context):
@@ -477,7 +479,7 @@ def draw_selected_menu_set(layout, context):
     if role and role != 'MODELING':
         for identifier in _CATALOG['sets'][role]:
             if not identifier.startswith('common.') and identifier not in _SHARED_FOOTER:
-                _root_menu(layout, identifier)
+                _root_menu(layout, identifier, context=context)
 
 
 def draw_modeling_menus(layout, context):
@@ -488,7 +490,7 @@ def draw_modeling_menus(layout, context):
         menu = _BLENDER_MODELING_MENUS.get(identifier, _MENU_NAMES[identifier])
         if identifier == 'modeling.curves' and getattr(context, 'mode', '') == 'EDIT_CURVES':
             menu = 'VIEW3D_MT_edit_curves'
-        _root_menu(layout, identifier, host=menu)
+        _root_menu(layout, identifier, host=menu, context=context)
 
 
 def draw_native_modeling_menu(layout, context, identifier):
@@ -502,8 +504,9 @@ def draw_supplement(layout, context, identifier):
     if enabled(context):
         layout.separator()
         node = _NODES[identifier]
-        layout.menu(_MENU_NAMES[identifier],
-                    text=iface('Maya %s') % iface(node['label'], _workspace_context(node) or '*'),
+        title = menu_repeat.mark_title(layout, context, identifier, _MENU_NAMES[identifier])
+        title.menu(_MENU_NAMES[identifier],
+                   text=iface('Maya %s') % iface(node['label'], _workspace_context(node) or '*'),
                     translate=False, icon='FILE_FOLDER')
 
 
@@ -613,6 +616,7 @@ class AXISMELD_OT_menubar_execute(Operator):
     token: StringProperty(options={'SKIP_SAVE'})
     reason: StringProperty(options={'SKIP_SAVE'})
     editor_subject: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    repeat_owner: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_toolkit_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_index: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
@@ -640,9 +644,13 @@ class AXISMELD_OT_menubar_execute(Operator):
                     return {'CANCELLED'}
                 from . import space_axismeld_modeling_toolkit
                 return space_axismeld_modeling_toolkit.show_settings(context, self)
+            menu_repeat.reset_group(context, self.repeat_owner, self.token)
             if self.editor_subject and self.editor_subject != menubar_runtime.editor_stamp(context, self.key, self.token):
                 return {'CANCELLED'}
             result = menubar_runtime.run(context, self.kind, self.key, self.token)
+            if self.repeat_owner and result == {'FINISHED'}:
+                menu_repeat.remember(context, self.repeat_owner, self.token, self.axismeld_shelf_key,
+                                     self.kind, self.key)
             if result == {'CANCELLED'} and self.key in {'mesh.bridge', 'mesh.connect_path'}:
                 from .space_axismeld_layout import _t
                 if self.key == 'mesh.bridge':
@@ -1225,7 +1233,8 @@ def _draw_item(layout, context, node):
         menu = _MENU_NAMES[node['id']]
         if modeling_workspace(context):
             menu = _COMPONENT_MENU_HOSTS.get(node['id'], menu)
-        row.menu(menu, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
+        title = menu_repeat.mark_title(row, context, node['id'], menu)
+        title.menu(menu, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
     elif kind == 'native':
         _search_names(row, node, node['label'])
         menubar_native.draw_native(row, context, node['native_key'], text=node['label'], icon=_icon(node),
@@ -1388,8 +1397,12 @@ def draw_menu(layout, context, identifier):
     container = layout.row() if len(columns) > 1 else layout
     scale = max(.5, context.preferences.system.ui_scale)
     blf.size(0, context.preferences.ui_styles[0].widget.points * scale)
+    source = '' if getattr(context, 'is_menu_search', False) else menubar_runtime.source_token(context)
     for nodes in columns:
         column = container.column()
+        if source:
+            column.context_string_set('axismeld_repeat_owner', identifier)
+            column.context_string_set('axismeld_repeat_token', source)
         # Measure the widget font, including separate semantic/state/option cells;
         # character counts do not predict a proportional caption's width.
         widths = [blf.dimensions(0, iface(node.get('label', ''), _caption_context(node)))[0] / scale + 48 +
@@ -1473,6 +1486,8 @@ def _set_menu_class(key):
 def register_props():
     project_folder.register()
     recent_projects.register()
+    if menu_repeat.clear not in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.append(menu_repeat.clear)
     if palette.clear not in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.append(palette.clear)
     if clear_ignored_frames not in bpy.app.handlers.load_pre:
@@ -1504,6 +1519,9 @@ def register_props():
 def unregister_props():
     project_folder.unregister()
     recent_projects.unregister()
+    if menu_repeat.clear in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(menu_repeat.clear)
+    menu_repeat.clear()
     if palette.clear in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(palette.clear)
     palette.clear()
@@ -1519,7 +1537,7 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((*palette.classes, *attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
+classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
             *asset_editor.classes, *namespace_editor.classes, *modifier_profiler.classes, *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
             *cache_view.classes, *window_motion_paths.classes, *window_stereo.classes,
             *window_camera_markers.classes,

@@ -433,6 +433,13 @@ struct TextEdit {
   UndoStack_Text *undo_stack_text = nullptr;
 };
 
+struct MenuRepeatPress {
+  std::string name;
+  std::string identifier;
+  std::string source;
+  bool cancelled = false;
+};
+
 struct HandleButtonData {
   wmWindowManager *wm = nullptr;
   wmWindow *window = nullptr;
@@ -463,6 +470,7 @@ struct HandleButtonData {
   int axismeld_channel_hover = -1;
   int axismeld_channel_ctrl_mask = -1;
   std::string axismeld_channel_stamp;
+  std::shared_ptr<MenuRepeatPress> axismeld_repeat;
   std::string axismeld_quick_token;
   std::string axismeld_search_draft;
   int axismeld_search_position = -1;
@@ -1230,6 +1238,33 @@ static void apply_but_autokey(bContext *C, Button *but)
   WM_event_add_notifier(C, NC_SPACE | ND_SPACE_INFO_REPORT, nullptr);
 }
 
+/* Only menu drawing code opts into this. Native actions clear an older
+ * entry before running (an action may replace the current file). Display
+ * buttons report a fixed, reversible value only after a successful change. */
+static void menu_repeat_note(bContext *C, const bContextStore *store, const bool completed)
+{
+  const auto panel = CTX_store_string_lookup(store, "axismeld_repeat_panel");
+  const auto owner = panel ? panel : CTX_store_string_lookup(store, "axismeld_repeat_owner");
+  if (!owner || owner->is_empty()) {
+    return;
+  }
+  const auto token = CTX_store_string_lookup(store, "axismeld_repeat_token");
+  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_note_menu", true);
+  if (!token || token->is_empty() || !ot) {
+    return;
+  }
+  PointerRNA props = WM_operator_properties_create_ptr(ot);
+  RNA_string_set(&props, "identifier", owner->c_str());
+  RNA_string_set(&props, "source", token->c_str());
+  if (panel && completed) {
+    if (const auto action = CTX_store_string_lookup(store, "axismeld_repeat_action")) {
+      RNA_string_set(&props, "action", action->c_str());
+    }
+  }
+  WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &props, nullptr);
+  WM_operator_properties_free(&props);
+}
+
 static void apply_but_funcs_after(bContext *C)
 {
   /* Copy to avoid recursive calls. */
@@ -1271,12 +1306,41 @@ static void apply_but_funcs_after(bContext *C)
     }
 
     if (after.optype && WM_modal_tool_dispatch(C, after.optype, after.opptr ? &opptr : nullptr)) {
-      WM_operator_name_call_ptr_with_depends_on_cursor(C,
-                                                       after.optype,
-                                                       after.opcontext,
-                                                       (after.opptr) ? &opptr : nullptr,
-                                                       nullptr,
-                                                       after.drawstr);
+      const bContextStore *store = after.context ? &*after.context : nullptr;
+      const bool panel = store && CTX_store_string_lookup(store, "axismeld_repeat_panel");
+      PointerRNA *properties = after.opptr ? &opptr : nullptr;
+      if (panel && STR_ELEM(after.optype->idname,
+                            "AXISMELD_OT_viewport_filter",
+                            "AXISMELD_OT_m3_setting",
+                            "AXISMELD_OT_menubar_execute",
+                            "VIEW3D_OT_view_all",
+                            "VIEW3D_OT_view_selected") &&
+          after.optype->macro.is_empty() &&
+          !WM_operator_depends_on_cursor(*C, *after.optype, properties))
+      {
+        /* These panel controls execute immediately. The generic cursor
+         * helper discards the status we need for their history. */
+        const wmOperatorStatus result = WM_operator_name_call_ptr(
+            C, after.optype, after.opcontext, properties, nullptr);
+        menu_repeat_note(C, store, result == OPERATOR_FINISHED);
+      }
+      else {
+        if (store) {
+          if (const auto owner = CTX_store_string_lookup(store, "axismeld_repeat_owner")) {
+            if (properties && STREQ(after.optype->idname, "AXISMELD_OT_menubar_execute") &&
+                RNA_struct_find_property(properties, "repeat_owner"))
+            {
+              /* Set it on the deferred click, never on a shelf or search copy. */
+              RNA_string_set(properties, "repeat_owner", owner->c_str());
+            }
+            else {
+              menu_repeat_note(C, store, false);
+            }
+          }
+        }
+        WM_operator_name_call_ptr_with_depends_on_cursor(
+            C, after.optype, after.opcontext, properties, nullptr, after.drawstr);
+      }
     }
 
     if (after.opptr) {
@@ -1285,6 +1349,9 @@ static void apply_but_funcs_after(bContext *C)
 
     if (after.rnapoin) {
       RNA_property_update(C, &after.rnapoin, after.rnaprop);
+      if (after.context && after.rnaprop) {
+        menu_repeat_note(C, &*after.context, true);
+      }
     }
 
     if (after.context) {
@@ -11713,6 +11780,125 @@ static bool dock_category_event(bContext *C, const wmEvent *event, Button *but, 
   return true;
 }
 
+/* Match the registered menu itself. Command rows can inherit the layout context
+ * of a parent directory, but must retain their regular shelf drag behavior. */
+static std::optional<MenuRepeatPress> menu_repeat_target(const Button *but)
+{
+  if (!but || but->type != ButtonType::Pulldown || but->optype ||
+      (but->flag & (BUT_DISABLED | BUT_INACTIVE | UI_HIDDEN | UI_SEARCH_FILTER_NO_MATCH)))
+  {
+    return std::nullopt;
+  }
+  const auto name = button_context_string_get(but, "axismeld_repeat_name");
+  const auto id = button_context_string_get(but, "axismeld_repeat_menu");
+  const auto token = button_context_string_get(but, "axismeld_repeat_token");
+  if (!name || name->is_empty() || !id || id->is_empty() || !token || token->is_empty()) {
+    return std::nullopt;
+  }
+  const MenuType *mt = button_menutype_get(but);
+  if (!mt || WM_menutype_find(name->c_str(), true) != mt || !STREQ(name->c_str(), mt->idname)) {
+    return std::nullopt;
+  }
+  return MenuRepeatPress{name->c_str(), id->c_str(), token->c_str()};
+}
+
+/* Native menus start panning on press, before a synthetic click can arrive.
+ * Hold only a marked title, with state owned by the active button. */
+static bool menu_repeat_event(bContext *C,
+                              ARegion *region,
+                              PopupBlockHandle *menu,
+                              Button *active,
+                              const wmEvent *event)
+{
+  HandleButtonData *data = active ? active->active : nullptr;
+  MenuRepeatPress *pending = data ? data->axismeld_repeat.get() : nullptr;
+  if (!pending && (event->type != MIDDLEMOUSE || event->val != KM_PRESS || event->modifier ||
+                   event->keymodifier))
+  {
+    return false;
+  }
+  wmWindow *win = CTX_wm_window(C);
+  const ScrArea *area = CTX_wm_area(C);
+  const bool header = !menu && area &&
+                      ((area->spacetype == SPACE_TOPBAR && region->regiontype == RGN_TYPE_HEADER) ||
+                       (area->spacetype == SPACE_VIEW3D &&
+                        ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER)));
+  const bool scope = win && screen_maya_layout(win) && (header || (menu && !menu->mmb_panning));
+  if (!pending) {
+    if (!scope || (data && !ELEM(data->state, BUTTON_STATE_HIGHLIGHT, BUTTON_STATE_MENU_OPEN)) ||
+        screen_region_find_mouse_over(CTX_wm_screen(C), event) != (menu ? region : nullptr))
+    {
+      return false;
+    }
+    Button *hit = but_find_mouse_over(region, event);
+    const std::optional<MenuRepeatPress> target = menu_repeat_target(hit);
+    if (!target || (menu && (hit->block->handle != menu || !block_is_menu(hit->block) ||
+                             block_is_pie_menu(hit->block) || block_is_popover(hit->block))) ||
+        (header && hit->block->handle) || !WM_operatortype_find("AXISMELD_OT_repeat_menu", true))
+    {
+      return false;
+    }
+    if (hit != active) {
+      handle_button_activate(C, region, hit, BUTTON_ACTIVATE_OVER);
+    }
+    if (!hit->active) {
+      return true;
+    }
+    data = hit->active;
+    data->axismeld_repeat = std::make_shared<MenuRepeatPress>(*target);
+    data->dragstartx = event->xy[0];
+    data->dragstarty = event->xy[1];
+    button_tooltip_timer_remove(C, hit);
+    /* A popup or open title already has its own modal handler. */
+    if (header && data->state == BUTTON_STATE_HIGHLIGHT) {
+      button_activate_state(C, hit, BUTTON_STATE_WAIT_RELEASE);
+    }
+    return true;
+  }
+
+  const bool release = event->type == MIDDLEMOUSE && event->val == KM_RELEASE;
+  const bool abort = ELEM(event->type, WINDEACTIVATE, EVT_BUT_CANCEL, EVT_ESCKEY, RIGHTMOUSE);
+  const int start[2] = {data->dragstartx, data->dragstarty};
+  if (!scope || data->cancel || data->window != win || data->region != region || event->modifier ||
+      event->keymodifier || ISKEYBOARD(event->type) ||
+      (ISMOUSE_BUTTON(event->type) && !release) ||
+      ((ISMOUSE_MOTION(event->type) || release) &&
+       (WM_event_drag_test(event, start) || !button_contains_point_px(active, region, event->xy))))
+  {
+    pending->cancelled = true;
+  }
+  if (!release && !abort) {
+    return true;
+  }
+
+  bool queued = false;
+  if (release && !pending->cancelled && active->block->handle == menu &&
+      screen_region_find_mouse_over(CTX_wm_screen(C), event) == (menu ? region : nullptr) &&
+      button_contains_point_px(active, region, start) && but_find_mouse_over(region, event) == active)
+  {
+    const std::optional<MenuRepeatPress> target = menu_repeat_target(active);
+    if (target && target->name == pending->name && target->identifier == pending->identifier &&
+        target->source == pending->source)
+    {
+      if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_repeat_menu", true)) {
+        PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
+        RNA_string_set(props, "identifier", target->identifier.c_str());
+        RNA_string_set(props, "source", target->source.c_str());
+        handle_afterfunc_add_operator_ex(ot, &props, wm::OpCallContext::ExecDefault, nullptr);
+        queued = true;
+      }
+    }
+  }
+  /* Never apply the original pulldown. Let RETURN_OK unwind the menu chain
+   * before the normal handler drains the deferred operator queue. */
+  data->cancel = true;
+  button_activate_exit(C, active, data, false, false);
+  if (menu && (queued || abort)) {
+    menu->menuretval = queued ? RETURN_OK : RETURN_CANCEL;
+  }
+  return true;
+}
+
 static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 {
   HandleButtonData *data = but->active;
@@ -14038,6 +14224,9 @@ static int handle_menus_recursive(bContext *C,
 
   /* check if we have a submenu, and handle events for it first */
   Button *but = region_find_active_but(menu->region);
+  if (menu_repeat_event(C, menu->region, menu, but, event)) {
+    return menu->menuretval ? WM_UI_HANDLER_CONTINUE : WM_UI_HANDLER_BREAK;
+  }
   HandleButtonData *data = (but) ? but->active : nullptr;
   PopupBlockHandle *submenu = (data) ? data->menu : nullptr;
 
@@ -14207,6 +14396,11 @@ static int region_handler(bContext *C, const wmEvent *event, void * /*userdata*/
 
   if (retval == WM_UI_HANDLER_CONTINUE) {
     retval = handle_region_semi_modal_buttons(C, event, region);
+  }
+
+  if (retval == WM_UI_HANDLER_CONTINUE && menu_repeat_event(C, region, nullptr, but, event)) {
+    retval = WM_UI_HANDLER_BREAK;
+    but = region_find_active_but(region);
   }
 
   if (retval == WM_UI_HANDLER_CONTINUE) {
@@ -14399,8 +14593,12 @@ static int handler_region_menu(bContext *C, const wmEvent *event, void * /*userd
     /* handle activated button events */
     HandleButtonData *data = but->active;
 
-    if ((data->state == BUTTON_STATE_MENU_OPEN) &&
-        /* Make sure this popup isn't dragging a button.
+    if (!region_popup && menu_repeat_event(C, region, nullptr, but, event)) {
+      retval = WM_UI_HANDLER_BREAK;
+      but = region_find_active_but(region);
+    }
+    else if ((data->state == BUTTON_STATE_MENU_OPEN) &&
+             /* Make sure this popup isn't dragging a button.
          * can happen with popovers (see #67882). */
         (region_find_active_but(data->menu->region) == nullptr) &&
         /* make sure mouse isn't inside another menu (see #43247) */

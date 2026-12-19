@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R315–R317 · 主菜单和视图标题中键重复（开发中）
+
+- [标题中键](development/2026-12-20-menumiddle.md)／[视图区复用](development/2026-12-20-panelrepeat.md)／[按菜单记忆](development/2026-12-20-menu-repeat.md) 共用现有 Blender 后端。
+
 ## 2026-12-20 · R314 · 分离菜单支持添加到主工具架（开发中）
 
 - [独立窗口添加到工具架](development/2026-12-20-palette-shelf.md)复用现有工具架写入和撤回。

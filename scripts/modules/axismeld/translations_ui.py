@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Remember Menu Selection': '记住菜单选择',
+    'Repeat Last Menu Command': '重复上一次菜单命令',
+    'No repeatable command in this menu yet.': '这个菜单还没有可重复的命令。',
+    'This display setting is unavailable in the current viewport': '当前视图无法使用此显示设置',
     'Tear Off Menu': '撕离菜单',
     'Open a temporary menu window': '打开临时菜单窗口',
     'Click to keep this menu open. Drag its title bar to move it between screens': '单击保留菜单。拖动标题栏可跨屏移动',
