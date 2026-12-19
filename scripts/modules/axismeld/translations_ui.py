@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Maya Cut Modifiers': 'Maya 切割修饰键',
+    'Right Angles': '直角约束',
+    'Edge Step Snap': '按步长吸附',
+    'Midpoint Snap': '中点吸附',
+    'Ignore Snap': '暂停吸附',
     'Run Again on Current Selection...': '在当前选区重新执行…',
     'Quick Slice': '快速切片',
     'Move Slice Plane': '移动切片平面',

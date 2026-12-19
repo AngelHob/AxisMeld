@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'After the first point, use Shift for edge steps and Ctrl to ignore snapping': '放置首点后按住 Shift 沿边等分，Ctrl 暂停吸附，Ctrl+Shift 约束直角。关闭后沿用刀具键图',
     'Start with the options defaults and confirm to run a new operation on the current selection. This does not adjust the previous result.': '从默认参数开始，确认后在当前选区执行新操作。上次结果保持不变。',
     'Drag to slice through the mesh and release to confirm': '拖动切开网格，松开确认',
     'Use the Knife visibility test instead of cutting through the mesh': '只切开多切割工具判定为可见的面，不穿透切割',

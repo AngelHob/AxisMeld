@@ -1333,7 +1333,13 @@ class _defs_edit_mesh:
                     from .space_axismeld_layout import _t
                     label = _t(bpy.context, "Edge Snap Step", "边吸附步长")
                     keymap = bpy.context.window_manager.keyconfigs.user.keymaps.get("Knife Tool Modal Map")
-                    if keymap and keymap.is_modal:
+                    stock = keymap and keymap.is_modal and not keymap.is_user_modified
+                    if stock:
+                        layout.prop(props, "axismeld_maya_modifiers",
+                                    text=_t(bpy.context, "Maya Cut Modifiers", "Maya 切割修饰键"), translate=False)
+                    if stock and props.axismeld_maya_modifiers:
+                        label = f"{label} (Shift)"
+                    elif keymap and keymap.is_modal:
                         shortcut = next((item.to_string(compact=True) for item in keymap.keymap_items
                                          if item.active and item.propvalue == 'SNAP_MIDPOINTS_ON' and
                                          item.value == 'PRESS'), "")
@@ -1358,7 +1364,7 @@ class _defs_edit_mesh:
                             'CENTER': _t(bpy.context, "Loop at Midpoint", "中点插环"),
                             'STEP': _t(bpy.context, "Loop at Edge Step", "按步长插环"),
                         }
-                        if keymap and not keymap.is_user_modified:
+                        if stock:
                             titles['QUICK_SLICE'] = _t(bpy.context, "Quick Slice", "快速切片")
                         hints = None
                         for item in tool_map.keymap_items:

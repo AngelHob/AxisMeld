@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R147 · 多切割的 Maya 修饰键与边刻度（开发中）
+
+- [多切割修饰键](development/2026-12-20-knife-modifiers.md) 增加可切换的落点交互、边等分标记和面内直角引导。
+
 ## 2026-12-20 · R144–R146 · 最近命令重用、个人布局和定向选段（开发中）
 
 - [最近命令选项](development/2026-12-20-repeatops.md)、[个人布局过期保护](development/2026-12-20-layoutops.md)、[选择约束与选段](development/2026-12-20-pickops.md)沿用原编辑器和用户键位。

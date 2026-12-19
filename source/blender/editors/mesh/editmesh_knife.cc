@@ -317,6 +317,7 @@ struct KnifeStroke {
 
   BLI_mempool *refs;
 
+  KnifeEdge *step_edge = nullptr;
   KnifeEdge *snap_ref_edge;
   int snap_ref_edges_count;
   int snap_edge; /* Used by #KNF_MODAL_CYCLE_ANGLE_SNAP_EDGE to choose an edge for snapping. */
@@ -430,6 +431,10 @@ struct KnifeTool_OpData : KnifeStroke {
   int prevmode;
   bool snap_midpoints;
   /** Zero keeps the native midpoint path outside the Maya tool. */
+  bool axismeld_maya_modifiers = false;
+  bool axismeld_perpendicular = false;
+  float3 guide_axes[2]{};
+  Vector<float2> step_marks;
   int axismeld_snap_divisions = 0;
   bool axismeld_snap_first = false;
   bool ignore_edge_snapping;
@@ -531,6 +536,33 @@ static void knife_draw_line(const KnifeTool_OpData *kcd, const uchar color[3])
 
 static void knifetool_draw_angle_snapping(const KnifeTool_OpData *kcd)
 {
+  if (kcd->axismeld_perpendicular && !kcd->angle_snapping) {
+    const float size = ED_view3d_pixel_size_no_ui_scale(kcd->vc.rv3d, kcd->prev.cage) *
+                       UI_SCALE_FAC * 52.0f;
+    const uint pos = GPU_vertformat_attr_add(
+        immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32_32);
+    const float width = GPU_line_width_get();
+    immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+    immUniformColor3ub(155, 155, 155);
+    GPU_line_width(1.0f);
+    immBegin(GPU_PRIM_LINES, 4);
+    for (const float3 &axis : kcd->guide_axes) {
+      const float3 a = kcd->prev.cage - axis * size;
+      const float3 b = kcd->prev.cage + axis * size;
+      immVertex3fv(pos, a);
+      immVertex3fv(pos, b);
+    }
+    immEnd();
+    GPU_line_width(1.75f * UI_SCALE_FAC);
+    immUniformColor3ub(105, 224, 140);
+    immBegin(GPU_PRIM_LINES, 2);
+    immVertex3fv(pos, kcd->prev.cage);
+    immVertex3fv(pos, kcd->curr.cage);
+    immEnd();
+    GPU_line_width(width);
+    immUnbindProgram();
+    return;
+  }
   uchar color[3];
   ui::theme::get_color_3ubv(TH_TRANSFORM, color);
   knife_draw_line(kcd, color);
@@ -991,6 +1023,19 @@ static void knife_draw_edge_percent(const KnifeTool_OpData &data, const float2 &
     return;
   }
   const float scale = UI_SCALE_FAC;
+  if (!data.step_marks.is_empty()) {
+    const uint pos = GPU_vertformat_attr_add(
+        immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+    immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+    for (const float2 &dot : data.step_marks) {
+      const float2 p = dot + offset;
+      immUniformColor3ub(205, 205, 205);
+      imm_draw_circle_fill_2d(pos, p.x, p.y, 2.6f * scale, 8);
+      immUniformColor3ub(18, 18, 18);
+      imm_draw_circle_fill_2d(pos, p.x, p.y, 1.9f * scale, 8);
+    }
+    immUnbindProgram();
+  }
   const float extent = math::length(start - point);
   const float width = data.region->winx, height = data.region->winy;
   if (!(extent > 8 * scale && point.x >= 0 && point.x < width && point.y >= 0 && point.y < height)) {
@@ -1369,13 +1414,22 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
   status.opmodal(IFACE_("Cancel"), op->type, KNF_MODAL_CANCEL);
   status.opmodal(IFACE_("Undo"), op->type, KNF_MODAL_UNDO);
   status.opmodal(IFACE_("Pan View"), op->type, KNF_MODAL_PANNING);
-  status.opmodal(kcd->axismeld_snap_divisions > 2 ? IFACE_("Edge Step Snap") :
-                                                  IFACE_("Midpoint Snap"),
-                 op->type,
-                 KNF_MODAL_MIDPOINT_ON,
-                 kcd->snap_midpoints);
-  status.opmodal(
-      IFACE_("Ignore Snap"), op->type, KNF_MODAL_IGNORE_SNAP_ON, kcd->ignore_edge_snapping);
+  const char *step = kcd->axismeld_snap_divisions > 2 ? IFACE_("Edge Step Snap") :
+                                                        IFACE_("Midpoint Snap");
+  if (kcd->axismeld_maya_modifiers) {
+    status.item_bool(step, kcd->snap_midpoints, ICON_EVENT_SHIFT);
+    status.item_bool(IFACE_("Ignore Snap"), kcd->ignore_vert_snapping, ICON_EVENT_CTRL);
+    status.item_bool(IFACE_("Right Angles"),
+                     kcd->axismeld_perpendicular && kcd->is_angle_snapping &&
+                         !kcd->angle_snapping,
+                     ICON_EVENT_CTRL,
+                     ICON_EVENT_SHIFT);
+  }
+  else {
+    status.opmodal(step, op->type, KNF_MODAL_MIDPOINT_ON, kcd->snap_midpoints);
+    status.opmodal(
+        IFACE_("Ignore Snap"), op->type, KNF_MODAL_IGNORE_SNAP_ON, kcd->ignore_edge_snapping);
+  }
   status.opmodal(IFACE_("Cut Through"), op->type, KNF_MODAL_CUT_THROUGH_TOGGLE, kcd->cut_through);
   status.opmodal({}, op->type, KNF_MODAL_X_AXIS, kcd->constrain_axis == 1);
   status.opmodal({}, op->type, KNF_MODAL_Y_AXIS, kcd->constrain_axis == 2);
@@ -3366,7 +3420,10 @@ static void knife_find_line_hits(KnifeTool_OpData *kcd)
           if (isect_ray_plane_v3(kfe->v1->cageco, kfe_dir, plane, &lambda, false)) {
             p_cage = kfe->v1->cageco + kfe_dir * lambda;
             if (point_is_visible(kcd, p_cage, p_cage_ss, bm_elem_from_knife_edge(kfe))) {
-              if (kcd->snap_midpoints && kcd->axismeld_snap_divisions) {
+              /* In the Maya layout only the target is stepped. Keep crossings collinear. */
+              if (!kcd->axismeld_maya_modifiers && kcd->snap_midpoints &&
+                  kcd->axismeld_snap_divisions)
+              {
                 /* Freehand ignores edge snapping alone. Ignore Snap disables both. */
                 if (!kcd->ignore_vert_snapping &&
                     !knife_axismeld_edge_step(kcd, kfe, p_cage, p_cage_ss))
@@ -3374,7 +3431,7 @@ static void knife_find_line_hits(KnifeTool_OpData *kcd)
                   continue;
                 }
               }
-              else if (kcd->snap_midpoints) {
+              else if (!kcd->axismeld_maya_modifiers && kcd->snap_midpoints) {
                 /* Choose intermediate point snap too. */
                 mid_v3_v3v3(p_cage, kfe->v1->cageco, kfe->v2->cageco);
                 mid_v2_v2v2(p_cage_ss, se1, se2);
@@ -3850,6 +3907,75 @@ static bool knife_snap_angle_impl(const KnifeTool_OpData *kcd,
   return true;
 }
 
+/* Temporary right angles are relative to the last segment on the hovered face, not
+ * to the screen axes. An initial edge supplies the reference until a segment exists. */
+static bool knife_snap_perpendicular(KnifeTool_OpData &data,
+                                     const float3 &origin,
+                                     const float3 &direction)
+{
+  int object = -1;
+  BMFace *face = knife_bvh_raycast(&data, origin, direction, 0.0f, nullptr, nullptr, &object);
+  if (!face || object < 0 || (data.only_select && !BM_elem_flag_test(face, BM_ELEM_SELECT))) {
+    return false;
+  }
+  const KnifePosData &prev = data.prev;
+  if (!(prev.bmface == face || (prev.vert && find_ref(&prev.vert->faces, face)) ||
+        (prev.edge && find_ref(&prev.edge->faces, face))))
+  {
+    return false;
+  }
+  float3 ref;
+  if (data.mdata.is_stored) {
+    ref = prev.cage - float3(data.mdata.cage);
+  }
+  else if (prev.edge) {
+    ref = prev.edge->v2->cageco - prev.edge->v1->cageco;
+  }
+  else if (prev.vert && prev.vert->v) {
+    BMLoop *loop = BM_face_vert_share_loop(face, prev.vert->v);
+    if (!loop) {
+      return false;
+    }
+    ref = get_bm_knife_vert(&data, loop->next->v, object)->cageco - prev.cage;
+  }
+  else {
+    return false;
+  }
+
+  /* Use the displayed cage in world space, including non-uniform object scale. */
+  float3 normal(0.0f);
+  BMIter iter;
+  BMLoop *loop;
+  BM_ITER_ELEM (loop, &iter, face, BM_LOOPS_OF_FACE) {
+    const float3 a = get_bm_knife_vert(&data, loop->v, object)->cageco - prev.cage;
+    const float3 b = get_bm_knife_vert(&data, loop->next->v, object)->cageco - prev.cage;
+    add_newell_cross_v3_v3v3(normal, a, b);
+  }
+  if (!(normalize_v3(normal) > 0.0f)) {
+    return false;
+  }
+  ref -= normal * math::dot(ref, normal);
+  float3 target;
+  if (!(normalize_v3(ref) > KNIFE_FLT_EPS) ||
+      !isect_line_plane_v3(target, origin, origin + direction, prev.cage, normal))
+  {
+    return false;
+  }
+  const float3 delta = target - prev.cage;
+  if (!(math::length_squared(delta) > KNIFE_FLT_EPS_SQUARED)) {
+    return false;
+  }
+  float3 offset;
+  data.angle = knife_snap_v3_angle(offset, delta, ref, normal, DEG2RADF(90.0f));
+  data.curr.cage = prev.cage + offset;
+  if (!is_finite_v3(data.curr.cage)) {
+    return false;
+  }
+  data.guide_axes[0] = ref;
+  data.guide_axes[1] = math::cross(normal, ref);
+  return true;
+}
+
 /* Update both kcd->curr.mval and kcd->mval to snap to required angle. */
 static bool knife_snap_angle_screen(const KnifeTool_OpData *kcd,
                                     const float3 &ray_orig,
@@ -4100,7 +4226,9 @@ static void knife_snap_nearby_boundary(KnifeTool_OpData *kcd,
     }
   }
   kcd->curr = best;
-  if (best.edge && !kcd->ignore_vert_snapping) {
+  if (best.edge && !kcd->ignore_vert_snapping &&
+      !(kcd->axismeld_maya_modifiers && kcd->snap_midpoints))
+  {
     const bool fine_step = kcd->snap_midpoints && kcd->axismeld_snap_divisions > 2;
     knife_find_closest_vert_of_edge(kcd, best.edge, fine_step ? mval : best.mval, &kcd->curr);
   }
@@ -4135,7 +4263,7 @@ static void knife_snap_curr(KnifeTool_OpData *kcd,
         if (!kcd->ignore_edge_snapping) {
           kcd->curr = kpos_tmp;
         }
-        if (!kcd->ignore_vert_snapping) {
+        if (!kcd->ignore_vert_snapping && !(kcd->axismeld_maya_modifiers && kcd->snap_midpoints)) {
           const bool fine_step = kcd->snap_midpoints && kcd->axismeld_snap_divisions > 2;
           knife_find_closest_vert_of_edge(
               kcd, kpos_tmp.edge, fine_step ? mval : kpos_tmp.mval, &kcd->curr);
@@ -4212,6 +4340,10 @@ static void knife_snap_update_from_mval(KnifeTool_OpData *kcd, const float2 &mva
           kcd->snap_ref_edges_count = knife_calculate_snap_ref_edges(kcd, ray_orig, ray_dir);
         }
       }
+    }
+
+    else if (kcd->axismeld_perpendicular && !kcd->axis_constrained && !kcd->is_drag_hold) {
+      kcd->is_angle_snapping = knife_snap_perpendicular(*kcd, ray_orig, ray_dir);
     }
 
     if (kcd->is_angle_snapping) {
@@ -4572,10 +4704,46 @@ static void knifetool_exit(wmOperator *op)
 /** \name Mouse-Moving Event Updates
  * \{ */
 
+/* Cache only projected dots for the current hit. Do the visibility queries while
+ * computing a new cursor position, never in the running tool's draw callback. */
+static void knife_step_marks(KnifeTool_OpData &data, const bool show)
+{
+  data.step_marks.clear();
+  const KnifeEdge *edge = data.curr.edge;
+  const int steps = data.axismeld_snap_divisions;
+  if (!show || !edge || data.curr.vert || steps < 3 || data.is_drag_hold ||
+      data.ignore_edge_snapping || edge->is_invalid)
+  {
+    return;
+  }
+  const float scale = UI_SCALE_FAC;
+  const auto clip = eV3DProjTest(V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR |
+                                 V3D_PROJ_TEST_CLIP_WIN);
+  const float gap = 6.0f * scale;
+  const int stride = (steps + 31) / 32;
+  for (int i = stride; i < steps; i += stride) {
+    const float3 cage = math::interpolate(edge->v1->cageco, edge->v2->cageco, float(i) / steps);
+    float2 point;
+    if (ED_view3d_project_float_global(data.region, cage, point, clip) != V3D_PROJ_RET_OK ||
+        math::length_squared(point - data.curr.mval) < gap * gap ||
+        (!data.step_marks.is_empty() && math::length_squared(point - data.step_marks.last()) <
+                                           gap * gap))
+    {
+      continue;
+    }
+    if (point_is_visible(&data, cage, point, bm_elem_from_knife_edge(edge))) {
+      data.step_marks.append(point);
+    }
+  }
+}
+
 /** Update active knife edge/vert pointers. */
 static int knife_update_active(KnifeTool_OpData *kcd, const float2 &mval)
 {
   knife_snap_update_from_mval(kcd, mval);
+  if (kcd->axismeld_snap_divisions) {
+    knife_step_marks(*kcd, kcd->snap_midpoints);
+  }
 
   if (kcd->mode == MODE_DRAGGING) {
     knife_find_line_hits(kcd);
@@ -4783,7 +4951,7 @@ static bool knife_workspace_change(
 {
   auto *data = static_cast<KnifeTool_OpData *>(op->customdata);
   if (!data || !data->is_interactive || data->reposition.button || data->slice.active ||
-      data->slice.pending || !view ||
+      data->slice.pending || data->step_edge || !view ||
       data->isolation.session || view->localvd ||
       !data->vc.v3d || data->vc.v3d->localvd || data->vc.win != win ||
       data->scene != WM_window_get_active_scene(win) ||
@@ -5507,6 +5675,113 @@ static int knife_slice_action(KnifeTool_OpData &data,
   return -1;
 }
 
+/* In Maya's modifier layout the two physical keys are a single state. Derive it
+ * from the live event so either release order and a return from a menu agree. */
+static void knife_maya_modifiers(KnifeTool_OpData &data, const wmEvent &event)
+{
+  const int type = event.type == EVT_MODAL_MAP ? event.prev_type : event.type;
+  const int value = event.type == EVT_MODAL_MAP ? event.prev_val : event.val;
+  const bool shift = ELEM(type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY) ? value == KM_PRESS :
+                                                                     (event.modifier & KM_SHIFT);
+  const bool ctrl = ELEM(type, EVT_LEFTCTRLKEY, EVT_RIGHTCTRLKEY) ? value == KM_PRESS :
+                                                                  (event.modifier & KM_CTRL);
+  data.snap_midpoints = shift && !ctrl;
+  data.ignore_vert_snapping = ctrl && !shift;
+  data.ignore_edge_snapping = data.ignore_vert_snapping || data.is_drag_hold;
+  data.axismeld_perpendicular = ctrl && shift && !data.reposition.button;
+}
+
+static bool knife_step_drag_update(KnifeTool_OpData &data, const float2 &mouse)
+{
+  KnifeEdge *edge = data.step_edge;
+  float3 origin, direction, cage;
+  float2 screen;
+  ED_view3d_win_to_ray_clipped(
+      data.vc.depsgraph, data.region, data.vc.v3d, mouse, origin, direction, false);
+  closest_ray_to_segment_v3(origin, direction, edge->v1->cageco, edge->v2->cageco, cage);
+  if (!knife_axismeld_edge_step(&data, edge, cage, screen)) {
+    return false;
+  }
+  knife_pos_data_clear(&data.curr);
+  data.curr.edge = edge;
+  data.curr.ob_index = edge->v1->ob_index;
+  data.curr.cage = cage;
+  data.curr.mval = screen;
+  knife_step_marks(data, true);
+  knife_find_line_hits(&data);
+  return true;
+}
+
+static bool knife_maya_input(bContext *C,
+                             wmOperator *op,
+                             KnifeTool_OpData &data,
+                             const wmEvent &event,
+                             const float2 &mouse,
+                             const int action)
+{
+  if (!data.axismeld_maya_modifiers || data.slice.active) {
+    return false;
+  }
+  const bool left = action == KNF_MODAL_ADD_CUT && event.prev_type == LEFTMOUSE;
+  const bool motion = ISMOUSE_MOTION(event.type);
+  const bool modifier = ELEM(event.type == EVT_MODAL_MAP ? event.prev_type : event.type,
+                             EVT_LEFTCTRLKEY,
+                             EVT_RIGHTCTRLKEY,
+                             EVT_LEFTSHIFTKEY,
+                             EVT_RIGHTSHIFTKEY);
+  if (data.step_edge) {
+    const bool release = left && event.prev_val == KM_RELEASE;
+    const bool cancelled = event.type == WINDEACTIVATE ||
+                           ELEM(action, KNF_MODAL_CANCEL, KNF_MODAL_UNDO);
+    if (!motion && !release && !cancelled) {
+      return action != KNF_MODAL_DUPLICATE_OBJECT;
+    }
+    const bool hit = !cancelled && BLI_rcti_isect_pt_v(&data.region->winrct, event.xy) &&
+                     knife_step_drag_update(data, mouse);
+    if (release || cancelled) {
+      data.step_edge = nullptr;
+      if (hit && data.linehits.size() >= 2) {
+        knife_add_cut(&data);
+        data.is_drag_undo = false;
+        knife_point_record(data, false);
+      }
+      knife_maya_modifiers(data, event);
+      knife_update_active(&data, mouse);
+      knife_update_header(C, op, &data);
+    }
+    ED_region_tag_redraw(data.region);
+    return true;
+  }
+  if (modifier || motion || left) {
+    knife_maya_modifiers(data, event);
+  }
+  if (modifier) {
+    if (data.reposition.original) {
+      data.reposition.invalid = !knife_point_update(data, mouse);
+    }
+    else {
+      knifetool_update_mval(&data, mouse);
+    }
+    knife_update_header(C, op, &data);
+    ED_region_tag_redraw(data.region);
+    return true;
+  }
+  if (left && event.prev_val == KM_PRESS && event.modifier == KM_SHIFT && !event.keymodifier &&
+      data.mode == MODE_DRAGGING && !data.reposition.button && !data.is_drag_hold &&
+      !data.angle_snapping && !data.axis_constrained)
+  {
+    knife_update_active(&data, mouse);
+    if (data.curr.edge && !data.curr.vert && data.curr.edge != data.prev.edge) {
+      /* Keep the edge fixed while dragging across its divisions. Only release
+       * creates the native undo frame and splits the knife graph. */
+      data.step_edge = data.curr.edge;
+      ED_region_tag_redraw(data.region);
+      return true;
+    }
+  }
+  return false;
+}
+
 static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   KnifeTool_OpData *kcd = static_cast<KnifeTool_OpData *>(op->customdata);
@@ -5600,6 +5875,10 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
       }
       knife_add_cut(kcd);
     }
+  }
+
+  if (knife_maya_input(C, op, *kcd, *event, mval, action)) {
+    return OPERATOR_RUNNING_MODAL;
   }
 
   /* Numeric input and any explicit modal binding take priority. Use the original
@@ -6230,7 +6509,7 @@ bool EDBM_knife_menu_state(bContext *C, KnifeMenuState &state)
     auto *data = static_cast<KnifeTool_OpData *>(op->customdata);
     if (!data || data->region != CTX_wm_region(C) || data->vc.v3d != CTX_wm_view3d(C) ||
         data->vc.obedit != object || !data->axismeld_snap_divisions ||
-        data->is_drag_hold || data->reposition.button || data->slice.pending ||
+        data->is_drag_hold || data->step_edge || data->reposition.button || data->slice.pending ||
         data->slice.button || data->mode == MODE_PANNING || hasNumInput(&data->num) ||
         !knife_isolation_current(C, *data, false) ||
         (data->slice.active && !knife_points_same_view(*data)))
@@ -6575,13 +6854,16 @@ static void knife_preview_draw(bContext *C,
   if (loop) {
     KnifeLoopPath path;
     if (knife_loop_path(data, mouse, loop, path)) {
+      knife_step_marks(data, loop == KNIFE_LOOP_STEP);
       knife_loop_draw(data, path, offset);
       knife_preview_marker(data, offset);
       knife_draw_edge_percent(data, offset);
     }
   }
   else {
+    const bool snap_first = data.axismeld_snap_first;
     knife_start_cut(&data, mouse);
+    knife_step_marks(data, snap_first);
     knife_preview_marker(data, offset);
     knife_draw_edge_percent(data, offset);
   }
@@ -6698,6 +6980,8 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
   if (kcd->axismeld_snap_divisions && op->type->modalkeymap) {
     const wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);
     kcd->reposition.enabled = map && !(map->flag & KEYMAP_USER_MODIFIED);
+    kcd->axismeld_maya_modifiers = first_click && kcd->reposition.enabled &&
+                                     RNA_boolean_get(op->ptr, "axismeld_maya_modifiers");
   }
 
   kcd->slice.visible_only = RNA_boolean_get(op->ptr, "axismeld_slice_visible_only");
@@ -6727,7 +7011,7 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
   WM_modal_tool_handoff_set(
       WM_event_add_modal_handler(C, op), [](wmOperator *step, int modal_action) {
         auto *data = static_cast<KnifeTool_OpData *>(step->customdata);
-        if (ED_numinput_is_editing_expression(data->num) ||
+        if (data->step_edge || ED_numinput_is_editing_expression(data->num) ||
             (modal_action == KNF_MODAL_CYCLE_ANGLE_SNAP_EDGE && data->angle_snapping &&
              data->angle_snapping_mode == KNF_CONSTRAIN_ANGLE_MODE_RELATIVE &&
              data->snap_ref_edges_count))
@@ -6894,6 +7178,12 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
                      "Snap to the nearest interior division without adding extra cuts",
                      2,
                      100);
+  RNA_def_property_flag(prop, PROP_HIDDEN);
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_maya_modifiers",
+                         true,
+                         "Maya Cut Modifiers",
+                         "After the first point, use Shift for edge steps and Ctrl to ignore snapping");
   RNA_def_property_flag(prop, PROP_HIDDEN);
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_snap_first",
