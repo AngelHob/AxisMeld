@@ -15,6 +15,7 @@
 #include <cstring>
 #include <optional>
 #include <string_view>
+#include <unordered_map>
 #include <variant>
 
 #include "MEM_guardedalloc.h"
@@ -22,7 +23,9 @@
 #include "DNA_action_types.h"
 #include "DNA_anim_types.h"
 #include "DNA_brush_types.h"
+#include "DNA_collection_types.h"
 #include "DNA_curveprofile_types.h"
+#include "DNA_layer_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_view3d_types.h"
@@ -2001,7 +2004,26 @@ static bool drag_toggle_but_pushed_state(Button *but)
   return false;
 }
 
+/* The same RNA property is also used by the Outliner and ordinary Collections panel.
+ * Only the Channel Box's own layer body has a clipped, independent eye column. */
+static bool axismeld_layer_eye(const Button &but)
+{
+  if (!but.rnaprop || but.rnapoin.type != &RNA_LayerCollection || !but.block->panel ||
+      !but.block->panel->type)
+  {
+    return false;
+  }
+  return STREQ(but.block->panel->type->idname, "VIEW3D_PT_axismeld_layers") &&
+         STREQ(RNA_property_identifier(but.rnaprop), "hide_viewport");
+}
+
 struct uiDragToggleHandle {
+  /* Compare identities only. Never keep a button across redraws. */
+  const ARegion *eye_region;
+  const ViewLayer *eye_view_layer;
+  const void *eye_origin;
+  const Scene *eye_scene;
+
   /* init */
   bool pushed_state;
   float but_cent_start[2];
@@ -2013,8 +2035,41 @@ struct uiDragToggleHandle {
   int xy_last[2];
 };
 
+using EyeParents = std::unordered_map<const LayerCollection *, const LayerCollection *>;
+
+static void axismeld_eye_parents(const LayerCollection &parent, EyeParents &parents)
+{
+  for (const LayerCollection &child : parent.layer_collections) {
+    if (!child.collection || (child.flag & LAYER_COLLECTION_EXCLUDE) ||
+        (child.collection->flag & COLLECTION_HIDE_VIEWPORT))
+    {
+      continue;
+    }
+    parents.emplace(&child, &parent);
+    axismeld_eye_parents(child, parents);
+  }
+}
+
+static bool axismeld_eye_reachable(const EyeParents &parents, const Button &but)
+{
+  /* The parent can have been hidden earlier in this same mouse event, before redraw. */
+  const auto *row = static_cast<const LayerCollection *>(but.rnapoin.data);
+  while (row) {
+    const auto found = parents.find(row);
+    if (found == parents.end()) {
+      return false;
+    }
+    row = found->second;
+    if (row && (row->flag & LAYER_COLLECTION_HIDE)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 static bool drag_toggle_set_xy_xy(bContext *C,
                                   ARegion *region,
+                                  const uiDragToggleHandle &drag,
                                   const bool pushed_state,
                                   const int xy_src[2],
                                   const int xy_dst[2],
@@ -2023,6 +2078,26 @@ static bool drag_toggle_set_xy_xy(bContext *C,
   /* popups such as layers won't re-evaluate on redraw */
   const bool do_check = (region->regiontype == RGN_TYPE_TEMPORARY);
   bool changed = false;
+  EyeParents parents;
+  if (drag.eye_region) {
+    if (region != drag.eye_region || CTX_data_scene(C) != drag.eye_scene ||
+        CTX_data_view_layer(C) != drag.eye_view_layer)
+    {
+      return false;
+    }
+    const Button *origin = button_find_mouse_over_ex(
+        region, drag.xy_init, true, false, nullptr, nullptr);
+    if (!origin || !axismeld_layer_eye(*origin) || origin->rnapoin.data != drag.eye_origin) {
+      return false;
+    }
+    for (const LayerCollection &root : drag.eye_view_layer->layer_collections) {
+      parents.emplace(&root, nullptr);
+      axismeld_eye_parents(root, parents);
+    }
+    if (!axismeld_eye_reachable(parents, *origin)) {
+      return false;
+    }
+  }
 
   for (Block &block : region->runtime->uiblocks) {
     float xy_a_block[2] = {float(xy_src[0]), float(xy_src[1])};
@@ -2045,8 +2120,28 @@ static bool drag_toggle_set_xy_xy(bContext *C,
       if (!BLI_rctf_isect_segment(&but.rect, xy_a_block, xy_b_block)) {
         continue;
       }
-      if (!drag_toggle_but_is_supported(&but)) {
+      if (!drag_toggle_but_is_supported(&but) ||
+          axismeld_layer_eye(but) != (drag.eye_region != nullptr))
+      {
         continue;
+      }
+      if (drag.eye_region) {
+        if (but.rnapoin.data == drag.eye_origin || (but.flag & BUT_INACTIVE) ||
+            but.rnapoin.owner_id != &drag.eye_scene->id || !axismeld_eye_reachable(parents, but))
+        {
+          continue;
+        }
+        /* Squashed/overflowing blocks retain controls outside their visible lower clip. */
+        float x = BLI_rctf_cent_x(&but.rect), y = BLI_rctf_cent_y(&but.rect);
+        block_to_window_fl(region, &block, &x, &y);
+        const int sample[2] = {xy_src[0], std::clamp(int(y),
+                                                    std::min(xy_src[1], xy_dst[1]),
+                                                    std::max(xy_src[1], xy_dst[1]))};
+        if (!BLI_rcti_isect_pt_v(&region->winrct, sample) ||
+            !channel_stack_hit(region, &block, sample))
+        {
+          continue;
+        }
       }
       /* is it pressed? */
       const bool pushed_state_but = drag_toggle_but_pushed_state(&but);
@@ -2123,7 +2218,7 @@ static void drag_toggle_set(bContext *C, uiDragToggleHandle *drag_info, const in
 
   /* touch all buttons between last mouse coord and this one */
   do_draw = drag_toggle_set_xy_xy(
-      C, region, drag_info->pushed_state, drag_info->xy_last, xy, drag_info->xy_lock);
+      C, region, *drag_info, drag_info->pushed_state, drag_info->xy_last, xy, drag_info->xy_lock);
 
   if (do_draw) {
     ED_region_tag_redraw(region);
@@ -2162,10 +2257,16 @@ static int handler_region_drag_toggle(bContext *C, const wmEvent *event, void *u
   if (done) {
     wmWindow *win = CTX_wm_window(C);
     const ARegion *region = CTX_wm_region(C);
+    if (drag_info->eye_region && drag_info->xy_last[1] != event->xy[1]) {
+      drag_toggle_set(C, drag_info, event->xy);
+    }
     Button *but = button_find_mouse_over_ex(
         region, drag_info->xy_init, true, false, nullptr, nullptr);
 
-    if (but) {
+    if (but && (!drag_info->eye_region ||
+                (drag_info->eye_region == region && axismeld_layer_eye(*but) &&
+                 drag_info->eye_origin == but->rnapoin.data)))
+    {
       apply_but_undo(but);
     }
 
@@ -2538,6 +2639,18 @@ static bool but_drag_init(bContext *C, Button *but, HandleButtonData *data, cons
       }
       copy_v2_v2_int(drag_info->xy_init, event->xy);
       copy_v2_v2_int(drag_info->xy_last, event->xy);
+      if (axismeld_layer_eye(*but)) {
+        drag_info->eye_region = data->region;
+        drag_info->eye_scene = CTX_data_scene(C);
+        drag_info->eye_view_layer = CTX_data_view_layer(C);
+        drag_info->eye_origin = but->rnapoin.data;
+        drag_info->xy_lock[0] = true;
+        drag_info->is_xy_lock_init = true;
+        /* Include the first jump across the drag threshold. Undo belongs to the pressed eye. */
+        drag_info->xy_init[0] = data->dragstartx;
+        drag_info->xy_init[1] = data->dragstarty;
+        copy_v2_v2_int(drag_info->xy_last, drag_info->xy_init);
+      }
 
       /* needed for toggle drag on popups */
       region_prev = CTX_wm_region(C);

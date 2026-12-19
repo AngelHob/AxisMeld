@@ -6,6 +6,12 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Step selected previews between the control hull and level 3 in all views. No new modifier or render change.': '在全部视图中，将选中预览在控制笼和三级之间逐级调整。不新建修改器或改变渲染。',
+    'Adjust existing previews on the selected meshes across all views. No new modifier, render change or legacy subdivision surface.': '调整选中网格在全部视图中的现有预览。不新建修改器或改变渲染。',
+    'Show the original cage and smooth mesh together. Requires overlays.': '同时显示原始线笼和平滑结果。需要开启叠加层。',
+    'Enable viewport-only subdivision for the selected meshes. Leave render geometry unchanged.': '为选中网格开启视区细分预览。渲染几何保持不变。',
+    'Incomplete rollback. Undo this operation.': '还原未完成，请撤销本次操作。',
+    'Selection exceeds the viewport subdivision preview limit or has no faces': '所选网格超出视区细分预览上限或没有面',
     'Find by Pressing a Shortcut': '按快捷键查找',
     'Look up one exact shortcut in the current filter without changing any bindings': '在当前筛选范围内精确查找快捷键，不更改任何绑定',
     'Press a shortcut (Esc or click to cancel)': '请按快捷键（Esc 或单击取消）',

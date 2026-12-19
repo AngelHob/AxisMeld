@@ -2,6 +2,11 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R280–R283 · 多网格平滑预览与层列表拖动（开发中）
+
+- [显示层眼睛](development/2026-12-20-layereyes.md)只约束通道盒下区。
+- [多选预览](development/2026-12-20-multi-smooth.md)、[物体线笼](development/2026-12-20-objectcage.md)与[多选级别](development/2026-12-20-multi-level.md)沿用原有细分预算、会话登记与显示开关。
+
 ## 2026-12-20 · R277–R279 · 平滑代理、批量溶解和快捷键反查（开发中）
 
 - [代理按键](development/2026-12-20-proxykeys.md)与[实键反查](development/2026-12-20-keylisten.md)保留原键图和个人设置。

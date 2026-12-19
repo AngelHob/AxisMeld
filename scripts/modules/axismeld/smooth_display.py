@@ -30,20 +30,18 @@ def _signature(obj, mod, *, level=None):
             mod.use_custom_normals, mod.use_adaptive_subdivision, mod.boundary_smooth)
 
 
-def _target(context):
-    obj = context.active_object
+def _member(context, obj):
+    """Check ownership independently of selection for callers that draw the original cage."""
+    from . import context_view
+
     view = context.space_data
     if (context.mode not in {'OBJECT', 'EDIT_MESH'} or getattr(view, 'type', '') != 'VIEW_3D' or
             view.local_view or not context.scene or not context.scene.is_editable or
-            not obj or obj.type != 'MESH' or obj.library or obj.override_library or
+            not obj or obj.type != 'MESH' or obj.library or obj.override_library or obj.is_evaluated or
             not obj.is_editable or not obj.data.is_editable or obj.data.users != 1 or
             obj.data.library or obj.data.override_library or obj.animation_data or
-            not obj.visible_get(view_layer=context.view_layer, viewport=view)):
-        return None
-    if context.mode == 'OBJECT':
-        if tuple(context.selected_objects) != (obj,):
-            return None
-    elif tuple(context.objects_in_mode) != (obj,):
+            not obj.visible_get(view_layer=context.view_layer, viewport=view) or
+            context_view.camera_hidden(context, obj)):
         return None
     if not obj.modifiers:
         return obj, None
@@ -56,13 +54,49 @@ def _target(context):
     return None
 
 
+def _members(context):
+    if context.mode not in {'OBJECT', 'EDIT_MESH'}:
+        return ()
+    objects = tuple(context.selected_objects if context.mode == 'OBJECT' else context.objects_in_mode)
+    if not objects or context.active_object not in objects:
+        return ()
+    result = []
+    for obj in objects:
+        target = _member(context, obj)
+        if not target:
+            return ()
+        result.append(target)
+    return tuple(result)
+
+
+def _target(context):
+    """Single-target entry for tools explicitly bound to the active mesh."""
+    if context.mode not in {'OBJECT', 'EDIT_MESH'}:
+        return None
+    obj = context.active_object
+    objects = context.selected_objects if context.mode == 'OBJECT' else context.objects_in_mode
+    return _member(context, obj) if tuple(objects) == (obj,) else None
+
+
+def _can_show_cage(context, obj):
+    view = context.space_data
+    if not view.overlay.show_overlays:
+        return False
+    if context.mode == 'EDIT_MESH':
+        return True
+    from . import polygon_display
+    return (polygon_display.in_maya(context) and polygon_display.can_draw(context) and
+            view.shading.type != 'RENDERED' and context.region_data and not context.region_data.use_clip_planes and
+            obj.display_type != 'BOUNDS' and not obj.data.shape_keys)
+
+
 def _allowed(context, mode, target):
     if target is None:
         return False
     obj, mod = target
     if mode == 'BASE':
         return mod is not None and mod.show_viewport
-    if mode == 'BOTH' and (context.mode != 'EDIT_MESH' or not context.space_data.overlay.show_overlays):
+    if mode == 'BOTH' and not _can_show_cage(context, obj):
         return False
     render = context.scene.render
     if render.use_simplify and render.simplify_subdivision == 0:
@@ -89,6 +123,66 @@ def _fits_edit(mesh, level=2):
     return sum(len(face.verts) for face in bm.faces) <= _limit(level)
 
 
+def _fits_batch(targets, *, edit):
+    # Count output patches at a common level-two cost. Keep the original tighter
+    # per-mesh caps as well. This is deliberately skipped when hiding previews.
+    vertices = edges = corners = 0
+    for obj, level in targets:
+        mesh = obj.data
+        if edit:
+            bm = bmesh.from_edit_mesh(mesh)
+            if not 0 < len(bm.faces) <= 83_333:
+                return False
+            vertices += len(bm.verts)
+            edges += len(bm.edges)
+            size = sum(len(face.verts) for face in bm.faces)
+        else:
+            vertices += len(mesh.vertices)
+            edges += len(mesh.edges)
+            size = len(mesh.loops)
+        if not 0 < size <= _limit(level):
+            return False
+        corners += size * (4 if level == 3 else 1)
+        if vertices > 250_000 or edges > 300_000 or corners > 250_000:
+            return False
+    return True
+
+
+def _busy(context):
+    return (context.window_manager.is_interface_locked or context.screen.is_animation_playing or
+            bpy.app.is_job_running('RENDER') or bpy.app.is_job_running('OBJECT_BAKE'))
+
+
+def _changes(context, mode):
+    """Reject unsupported members before filtering out those already at the requested display."""
+    if _busy(context):
+        return ()
+    changes = []
+    for obj, mod in _members(context):
+        if mode == 'BASE':
+            if mod and mod.show_viewport:
+                changes.append((obj, mod))
+            continue
+        if mode == 'BOTH' and not _can_show_cage(context, obj):
+            return ()
+        if mod and mod.show_viewport and mod.show_on_cage == (mode == 'SMOOTH'):
+            continue
+        if not _allowed(context, mode, (obj, mod)):
+            return ()
+        changes.append((obj, mod))
+    if (mode != 'BASE' and context.mode == 'OBJECT' and
+            not _fits_batch(((obj, mod.levels if mod else 2) for obj, mod in changes), edit=False)):
+        return ()
+    return tuple(changes)
+
+
+def _one_scene(context, members):
+    # Object.users_scene traverses every scene for every object. Do that at most once.
+    objects = {obj for obj, _ in members}
+    return all(not any(obj in objects for obj in scene.objects)
+               for scene in bpy.data.scenes if scene != context.scene)
+
+
 def _switch(obj, mod, mode):
     if mod is None:
         mod = obj.modifiers.new('AxisMeld Preview ' + token_hex(6), 'SUBSURF')
@@ -106,7 +200,7 @@ def _switch(obj, mod, mode):
         except Exception:
             obj.modifiers.remove(mod)
             raise
-        return
+        return mod
 
     previous = mod.show_viewport, mod.show_on_cage
     try:
@@ -115,9 +209,63 @@ def _switch(obj, mod, mode):
         else:
             mod.show_on_cage = mode == 'SMOOTH'
             mod.show_viewport = True
+        if mod.show_viewport != (mode != 'BASE') or (mode != 'BASE' and mod.show_on_cage != (mode == 'SMOOTH')):
+            raise ValueError('Unexpected subdivision preview settings')
     except Exception:
         mod.show_viewport, mod.show_on_cage = previous
         raise
+    return mod
+
+
+def _restore_batch(touched):
+    restored = True
+    for obj, mod, previous, registration in reversed(touched):
+        try:
+            if previous is None:
+                # This exact RNA handle was created in the current operation.
+                obj.modifiers.remove(mod)
+                for table, old in zip((_owned, _issued), registration):
+                    if old is None:
+                        table.pop(obj.session_uid, None)
+                    else:
+                        table[obj.session_uid] = old
+            else:
+                mod.show_viewport, mod.show_on_cage = previous
+                restored &= (mod.show_viewport, mod.show_on_cage) == previous
+        except (AttributeError, ReferenceError, TypeError, ValueError, RuntimeError):
+            restored = False
+    return restored
+
+
+def _apply_batch(operator, context, changes):
+    if not changes:
+        return {'CANCELLED'}
+    if not _one_scene(context, changes):
+        operator.report({'WARNING'}, 'Use a preview in a single scene')
+        return {'CANCELLED'}
+    mode = operator.mode
+    if mode != 'BASE' and context.mode == 'EDIT_MESH':
+        levels = [(obj, mod.levels if mod else 2) for obj, mod in changes]
+        if not _fits_batch(levels, edit=True):
+            operator.report({'WARNING'}, 'Selection exceeds the viewport subdivision preview limit or has no faces')
+            return {'CANCELLED'}
+    touched = []
+    try:
+        for obj, mod in changes:
+            previous = (mod.show_viewport, mod.show_on_cage) if mod else None
+            registration = _owned.get(obj.session_uid), _issued.get(obj.session_uid)
+            actual = _switch(obj, mod, mode)
+            touched.append((obj, actual, previous, registration))
+        if mode == 'BOTH':
+            from . import subdiv_components
+            subdiv_components.watch_cages(tuple(obj for obj, _ in changes))
+    except (AttributeError, RuntimeError, ReferenceError, TypeError, ValueError, OverflowError, MemoryError):
+        if not _restore_batch(touched):
+            operator.report({'ERROR'}, 'Incomplete rollback. Undo this operation.')
+            return {'FINISHED'}
+        operator.report({'WARNING'}, 'Could not change the viewport subdivision preview')
+        return {'CANCELLED'}
+    return {'FINISHED'}
 
 
 def _knife_source(context):
@@ -201,7 +349,7 @@ class AXISMELD_OT_smooth_display(Operator):
 
     def execute(self, context):
         if not self.knife_source:
-            return self._apply_preview(context, _target(context))
+            return _apply_batch(self, context, _changes(context, self.mode))
         from . import menubar_runtime
         request = _knife_source(context)
         if (self.mode != 'BOTH' or not request or
@@ -212,28 +360,12 @@ class AXISMELD_OT_smooth_display(Operator):
             target = _target(bpy.context)
             if self.knife_source != _knife_stamp(bpy.context, token, target):
                 return {'CANCELLED'}
-            return self._apply_preview(bpy.context, target)
-
-    def _apply_preview(self, context, target):
-        if not _allowed(context, self.mode, target):
-            return {'CANCELLED'}
-        obj, mod = target
-        if tuple(obj.users_scene) != (context.scene,):
-            return {'CANCELLED'}
-        level = mod.levels if mod else 2
-        if self.mode != 'BASE' and context.mode == 'EDIT_MESH' and not _fits_edit(obj.data, level):
-            self.report({'WARNING'}, 'Fine preview requires faces and at most 62,500 mesh corners'
-                        if level == 3 else 'Preview requires faces and at most 250,000 mesh corners')
-            return {'CANCELLED'}
-        try:
-            _switch(obj, mod, self.mode)
-        except (RuntimeError, TypeError, AttributeError, ValueError):
-            self.report({'WARNING'}, 'Could not change the viewport subdivision preview')
-            return {'CANCELLED'}
-        return {'FINISHED'}
+            if not _allowed(bpy.context, self.mode, target):
+                return {'CANCELLED'}
+            return _apply_batch(self, bpy.context, (target,))
 
 
 COMMAND_POLLS = {
-    key: (lambda context, mode=mode: _allowed(context, mode, _target(context)))
+    key: (lambda context, mode=mode: bool(_changes(context, mode)))
     for key, (mode, _label, _hint) in SMOOTH_DISPLAY.items()
 }

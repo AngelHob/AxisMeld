@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select local meshes with an active managed preview': '请选择本次会话已开启预览的本地网格',
+    'Select local meshes without other modifiers within the preview limit': '请选择不含其他修改器且未超出预览上限的本地网格',
+    'Enable overlays and select meshes that can display their original cages': '请开启叠加层并选择可显示原始线笼的网格',
     'Select up to 256 interior edges or separate interior vertices without shared faces': '请选择最多 256 条内边或互不共面的内部顶点，每个面只涉及一个选中元素',
     'Select visible faces on one local single-user mesh with data-linked slots': '请选择单用户本地网格中的可见面，并使用数据关联材质槽',
     'Step one existing session preview between the control hull and level 3 in all views. No new modifier or render change.': '在所有视图中逐级切换现有预览，可选控制笼至三级。不新建修改器或改变渲染。',

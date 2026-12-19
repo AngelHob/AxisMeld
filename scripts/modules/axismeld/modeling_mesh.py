@@ -116,13 +116,13 @@ SMOOTH_DISPLAY = {
     'mesh.preview_base': ('BASE', 'Preview Original Mesh',
                           'Disable this session’s preview in the viewport. Keep the modifier for later use.'),
     'mesh.preview_both': ('BOTH', 'Preview Cage and Smooth Mesh',
-                          'Edit Mode with overlays. Display the original cage over the subdivision result.'),
+                          'Show the original cage and smooth mesh together. Requires overlays.'),
     'mesh.preview_smooth': ('SMOOTH', 'Preview Smooth Mesh',
-                            'Use one mesh without modifiers. Add or enable a viewport-only subdivision modifier.'),
+                            'Enable viewport-only subdivision for the selected meshes. Leave render geometry unchanged.'),
 }
 for _key, (_mode, _label, _hint) in SMOOTH_DISPLAY.items():
     _add(_key, _label, 'Mesh', 'axismeld.smooth_display', section=('Smooth Proxy',),
-         modes=_M if _mode == 'BOTH' else ('OBJECT', 'EDIT_MESH'), kwargs={'mode': _mode},
+         modes=('OBJECT', 'EDIT_MESH'), kwargs={'mode': _mode},
          key=SMOOTH_KEYS[_key], replayable=False, difference=_hint,
          source='scripts/modules/axismeld/smooth_display.py')
 
@@ -150,7 +150,7 @@ for _key, (_step, _label, _rtc, _shortcut) in PREVIEW_STEPS.items():
          modes=('OBJECT', 'EDIT_MESH'), section=('Subdivision Preview',),
          kwargs={'step': _step}, maya=(_rtc,), key=_shortcut, replayable=False,
          source='scripts/modules/axismeld/subdiv_smoothness.py',
-         difference='Step one existing session preview between the control hull and level 3 in all views. '
+         difference='Step selected previews between the control hull and level 3 in all views. '
                     'No new modifier or render change.')
 
 SUBDIV_SMOOTHNESS = {
@@ -164,7 +164,7 @@ for _key, (_level, _label, _rtc) in SUBDIV_SMOOTHNESS.items():
          modes=('OBJECT', 'EDIT_MESH'), section=('Subdivision Preview',),
          kwargs={'level': _level}, maya=(_rtc,), replayable=False,
          source='scripts/modules/axismeld/subdiv_smoothness.py',
-         difference='Adjust one existing session preview across all views. '
+         difference='Adjust existing previews on the selected meshes across all views. '
                     'No new modifier, render change or legacy subdivision surface.')
 
 
