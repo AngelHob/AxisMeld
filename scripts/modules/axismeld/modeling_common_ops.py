@@ -618,6 +618,14 @@ def _setting_available(context, identifier):
                     view and context.area.spaces.active == view and context.screen.is_editable and
                     hasattr(view, 'show_object_viewport_armature') and
                     not view.is_property_readonly('show_object_viewport_armature'))
+    if identifier == 'display.highlight_affected':
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        from .commands import PRESET_NAME
+        view = _setting_owner(context, 'SPACE')
+        return bool(context.mode == 'OBJECT' and hasattr(view, 'axismeld_highlight_affected') and
+                    is_maya_panel(context) and context.area.spaces.active == view and
+                    getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME and
+                    (view.axismeld_highlight_affected or view.overlay.show_overlays))
     if identifier == 'display.handle_visibility':
         from bl_ui.space_axismeld_layout import is_maya_panel
         from .commands import PRESET_NAME

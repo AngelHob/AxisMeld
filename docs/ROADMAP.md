@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R29 · 通道盒编辑、连接与影响提示（开发中）
+
+- [直接受影响网格提示](development/2026-12-19-highlight-affected.md)只走交互视窗，不递归遍历依赖图。编辑器、静态通道和变换连接将与其他界面功能一起分项验证。
+
 ## 2026-12-19 · R28 · NURBS 控制折线锁长和项目快捷目录（开发中）
 
 - [锁长规则](development/2026-12-19-curve-hull-lock.md)、[菜单](development/2026-12-19-curve-lock-menu.md)、[临时 L](development/2026-12-19-curve-lock-hold.md)以及[快捷目录](development/2026-12-19-project-folder.md) 均已写入源码。曲线仅支持单个本地单用户、静态、开放且无隐藏控制点的传统 NURBS。

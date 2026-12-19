@@ -302,6 +302,7 @@
 "display.hide_unselected",
 "display.hide_unselected_surface_cvs",
 "display.hide_wrap_influences",
+"display.highlight_affected",
 "display.hole_faces",
 "display.hud_poly_count.options",
 "display.in_front",

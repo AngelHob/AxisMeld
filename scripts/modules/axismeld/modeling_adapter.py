@@ -208,6 +208,7 @@ _SELECTION_HINTS = {
     'mesh.toggle_smooth_proxy': 'Select the original or its unchanged wire preview in the source view layer.',
     'mesh.show_smooth_proxy': 'Select the original or its unchanged wire preview in the source view layer.',
     'display.fast_interaction': 'Use Solid shading with overlays enabled and Retopology off',
+    'display.highlight_affected': 'Use Object Mode in a Maya viewport with overlays enabled',
     'display.vertex_dots': 'Enable overlays and select edges or faces without vertex mode',
     'display.frame_children_all': 'Select items in a free view outside a locked camera.',
     'display.time_slider': 'Use an unlocked Maya main window with one standalone bottom timeline',

@@ -342,6 +342,9 @@ struct DRWContext {
   /** Source viewport filter, also used by its Playblast view copy. */
   bool axismeld_hide_image_empties = false;
   bool axismeld_wire_unselected(const Object &ob) const;
+  /** Interactive overlays only. Never mark a selection ID or alter its wire color. */
+  bool axismeld_highlight_affected = false;
+  bool axismeld_affected_mesh(const Object &ob) const;
 
   eObjectMode object_mode = OB_MODE_OBJECT;
 

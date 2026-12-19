@@ -171,6 +171,7 @@ LIVE_INDICATORS = {
     'display.surface_edit_points': 'checkbox',
     'display.surface_patch_centers': 'checkbox',
     'display.lattice_shape': 'checkbox',
+    'display.highlight_affected': 'checkbox',
     'display.transform_center': 'checkbox',
     'display.fast_interaction': 'checkbox',
     **{key: 'checkbox' for key in POLYGON_COMMANDS if key != RESET_POLYGON},
@@ -212,6 +213,11 @@ def _binding(reference, root_id, candidates):
             reference.get('maya_command') == '' and tuple(reference.get('path', ())) ==
             ('Display', 'Rendering', 'Camera/Light Manipulator', 'Select Camera or Light')):
         return 'display.camera_light_controls', SPECS['display.camera_light_controls'].difference
+    if (root_id == 'common.display' and reference.get('kind') == 'item' and
+            reference.get('id') == 'maya.common.display.animation.highlight_affected' and
+            reference.get('maya_command') == '' and tuple(reference.get('path', ())) ==
+            ('Display', 'Animation', 'Highlight Affected')):
+        return 'display.highlight_affected', SPECS['display.highlight_affected'].difference
     selection_set = hotbox_sets.BINDINGS.get((root_id, reference.get('id'), identity))
     if selection_set:
         return selection_set
@@ -322,7 +328,7 @@ def visible_children(reference):
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
     'curve.lock_length', 'curve.unlock_length',
-    'display.camera_light_controls',
+    'display.camera_light_controls', 'display.highlight_affected',
     'selection.visible_bones', 'selection.ik_targets', 'display.bone_names',
     'object.volume_sphere', 'object.volume_cube', 'object.volume_cone',
     'display.hide_fluid_domains', 'display.show_fluid_domains',

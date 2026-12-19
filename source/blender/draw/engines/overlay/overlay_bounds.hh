@@ -11,6 +11,7 @@
 #include "BKE_mball.hh"
 
 #include "BLI_bounds_types.hh"
+#include "BLI_math_vector_c.hh"
 #include "BLI_utildefines.hh"
 
 #include "DNA_rigidbody_types.h"
@@ -149,6 +150,26 @@ class Bounds : Overlay {
     /* Bounds */
     if (draw_bounds) {
       add_bounds(false, ob->boundtype);
+    }
+
+    /* Keep native custom bounds and colors intact. The evaluated mesh uses its cached
+     * vertex bounds. Pad even flat axes so the extra box does not coincide with wire edges. */
+    const DRWContext *ctx = DRW_context_get();
+    if (ctx->axismeld_highlight_affected && !res.is_selection() && ctx->axismeld_affected_mesh(*ob))
+    {
+      if (const auto bounds = BKE_object_boundbox_get(ob)) {
+        const float3 span = bounds->max - bounds->min;
+        const float pad = math::reduce_max(span) * 0.025f;
+        const float3 center = math::midpoint(bounds->min, bounds->max);
+        const float3 size = span * 0.5f + float3(pad);
+        if (pad > 0.0f && is_finite_v3(center) && is_finite_v3(size)) {
+          float4x4 box = math::from_scale<float4x4>(size);
+          box.location() = center;
+          const float4 cyan(0.0f, 0.8f, 1.0f, 1.0f);
+          const ExtraInstanceData data(ob->object_to_world() * box, cyan, 1.0f);
+          call_buffers_.box.append(data, res.select_id(ob_ref));
+        }
+      }
     }
 
     /* Rigid Body Shape */

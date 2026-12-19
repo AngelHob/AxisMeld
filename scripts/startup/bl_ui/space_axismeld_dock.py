@@ -6,6 +6,7 @@ from bpy.props import IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
 from axismeld import channel_actions, channel_mute, menubar_runtime, popup_choices
 from . import space_axismeld_channel_attributes as channel_attributes
+from . import space_axismeld_channel_editors as channel_editors
 from . import space_axismeld_channel_sync as channel_sync
 from axismeld.translations import iface, tip
 
@@ -1151,6 +1152,9 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
                 stamp_time = action in {'KEY_ALL', 'BREAKDOWN', 'BREAKDOWN_ALL'}
                 op.targets = _all_key_targets(context, targets) if stamp_time else targets
         op.token, op.mask, op.display = token, mask, repr(view)
+    if section in {'ALL', 'CHANNELS'}:
+        from axismeld import connection_editor
+        connection_editor.draw_break(layout, context, token, view, mask)
     if section == 'CHANNELS':
         layout.separator()
         channel_sync.draw(layout, context, token)
@@ -1166,6 +1170,7 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
             op = row.operator('axismeld.channel_action', text=_t(context, en, zh), icon=icon, translate=False)
             op.operation, op.token, op.display = 'DUPLICATE_VALUES', token, repr(view)
             op.mask, op.targets = selected, request[0] if request else ''
+        channel_editors.draw(layout, context, token, view)
         return
     target = _target(context)
     if section in {'ALL', 'OBJECT'} and target.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
@@ -1917,6 +1922,7 @@ class AXISMELD_OT_attribute_tab(Operator):
     page: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     shape_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    channel_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
@@ -1931,8 +1937,13 @@ class AXISMELD_OT_attribute_tab(Operator):
         if (not context.area or context.area.type != 'VIEW_3D' or not is_maya(context) or
                 self.page not in _attribute_pages(context) or self.token != _attribute_token(context)):
             return {'CANCELLED'}
-        if self.shape_source:
-            if self.page != 'SHAPE' or self.shape_source != _shape_source(context):
+        if self.shape_source or self.channel_source:
+            if self.channel_source:
+                key = 'window.shading_group' if self.page == 'MATERIAL' else 'properties.attribute'
+                if (self.shape_source or self.channel_source != _channel_token(context) or
+                        self.page != channel_editors._page(context, key)):
+                    return {'CANCELLED'}
+            elif self.page != 'SHAPE' or self.shape_source != _shape_source(context):
                 return {'CANCELLED'}
             # Only switch an existing, visible sidebar. Do not queue a deferred change
             # that could run after a page has been detached or the object replaced.
@@ -3006,6 +3017,7 @@ classes = (
     VIEW3D_MT_axismeld_channel_filter,
     *channel_sync.classes,
     *channel_attributes.classes,
+    *channel_editors.classes,
     AXISMELD_OT_select_channel,
     AXISMELD_OT_channel_scrub,
     AXISMELD_OT_copy_channels,

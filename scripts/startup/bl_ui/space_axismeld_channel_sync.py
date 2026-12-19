@@ -28,15 +28,25 @@ def _graph(context):
         for area in window.screen.areas:
             if area.type != 'GRAPH_EDITOR' or area.spaces.active.mode != 'FCURVES':
                 continue
-            if found or window != context.window:
+            if found:
                 return None
+            if window != context.window:
+                # The regular Graph Editor command creates a separate child window.
+                # Only accept a child of this layout, never a second independent main window.
+                root = context.window.parent or context.window
+                if ((window.parent or window) != root or window.screen.is_temporary or
+                        window.workspace != context.workspace or window.scene != context.scene or
+                        window.view_layer != context.view_layer):
+                    return None
             region = next((r for r in area.regions if r.type == 'WINDOW' and r.width > 1 and r.height > 1), None)
             if region:
-                found = (area, region, (area.as_pointer(), area.spaces.active.as_pointer(), region.as_pointer()))
+                identity = (window.as_pointer(), window.screen.session_uid, area.as_pointer(),
+                            area.spaces.active.as_pointer(), region.as_pointer())
+                found = (area, region, identity, window)
     return found
 
 
-def _curves(context, area, region, target):
+def _curves(context, area, region, target, window):
     owner = context.active_object
     data = owner.animation_data
     if not data or data.use_tweak_mode or not data.action or not data.action_slot:
@@ -58,7 +68,9 @@ def _curves(context, area, region, target):
                   and not (fc.group and fc.group.lock) and not fc.is_property_readonly('select')}
     if not candidates:
         return None
-    with context.temp_override(area=area, region=region):
+    with context.temp_override(window=window, area=area, region=region):
+        if context.active_object != owner:
+            return None
         visible = tuple(context.visible_fcurves or ())
         curves = {fc.as_pointer(): fc for fc in context.editable_fcurves or ()
                   if fc.as_pointer() in candidates}
@@ -107,8 +119,8 @@ def _sync_graph(context, token, mask):
             if mask:
                 session['manual'] = token
             return
-        area, region, _ = graph
-        result = _curves(context, area, region, _target(context))
+        area, region, _, window = graph
+        result = _curves(context, area, region, _target(context), window)
         if not result:
             if mask and previous:
                 session['manual'] = token
@@ -145,9 +157,9 @@ class AXISMELD_OT_channel_graph_sync(bpy.types.Operator):
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
         return _t(context,
-                  'Keep one Graph Editor open in this window. Sync visible, editable transform curve selection '
+                  'Keep one Graph Editor in this window or its child. Sync visible, editable transform curve selection '
                   'in the active object or bone’s unshared action slot. Keyframe selection is unchanged',
-                  '仅在本窗口打开一个曲线编辑器。同步活动物体或骨骼当前独享动作槽中可见、可编辑的变换曲线选择，保留关键帧选择')
+                  '本窗口或其子窗口中只打开一个曲线图编辑器。同步活动物体或骨骼当前独享动作槽中可见、可编辑的变换曲线选择，保留关键帧选择')
 
     def execute(self, context):
         from .space_axismeld_dock import _channel_token, _channel_view

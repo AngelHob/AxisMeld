@@ -76,6 +76,7 @@ WINDOW_ADAPTERS = {
     'window.light_editor': ('maya.common.windows.rendering_editors.light_editor', 'OpenLightEditor'),
     'window.file_paths': (_PANEL_PREFIX + 'file_path_editor', 'FilePathEditor'),
     'window.display_layers': (_PANEL_PREFIX + 'display_layer_editor', 'DisplayLayerEditorWindow'),
+    'window.connection_editor': (_PANEL_PREFIX + 'connection_editor', 'ConnectionEditor'),
     'window.component_editor': (_PANEL_PREFIX + 'component_editor', 'ComponentEditor'),
     'editor.viewport': ('maya.common.windows.general_editors.viewport', 'DisplayViewport'),
     'window.attribute_spreadsheet': ('maya.common.windows.general_editors.attribute_spread_sheet', 'SpreadSheetEditor'),
@@ -121,6 +122,8 @@ for _key, _label, _icon, _hint in (
          'Manage collections in the current view layer without changing the layout'),
         ('window.file_paths', 'File Path Editor (Read Only)', 'FILE_FOLDER',
          'Browse and copy referenced file paths without relinking files'),
+        ('window.connection_editor', 'Connection Editor (Transform Drivers)', 'DRIVER',
+         'Connect one local transform channel between two selected objects without replacing animation'),
         ('window.component_editor', 'Component Editor · Active Vertex Weights', 'GROUP_VERTEX',
          'Edit existing weights on the active vertex in the native Vertex Weights panel'),
         ('editor.viewport', '3D Viewport (New Window)', 'VIEW3D',
@@ -252,10 +255,15 @@ def _live_window(context):
 _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
 _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
-OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {'window.channel_control', 'window.animation_layers'}
+OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
+    'window.channel_control', 'window.animation_layers', 'window.connection_editor',
+}
 
 
 def _object_editor(key):
+    if key == 'window.connection_editor':
+        from . import connection_editor
+        return connection_editor
     if key in _MEMBERSHIP:
         from . import selection_relationships
         return selection_relationships

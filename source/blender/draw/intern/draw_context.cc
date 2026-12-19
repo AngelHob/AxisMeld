@@ -58,6 +58,7 @@
 
 #include "DNA_camera_types.h"
 #include "DNA_mesh_types.h"
+#include "DNA_modifier_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
@@ -128,6 +129,71 @@ bool DRWContext::axismeld_wire_unselected(const Object &ob) const
   return axismeld_shade_selected && ob.type == OB_MESH && ob.dt >= OB_SOLID &&
          ob.mode == OB_MODE_OBJECT && !(ob.base_flag & (BASE_SELECTED | BASE_FROM_DUPLI)) &&
          ob.particlesystem.is_empty() && !BKE_modifiers_findby_type(&ob, eModifierType_Fluid);
+}
+
+bool DRWContext::axismeld_affected_mesh(const Object &ob) const
+{
+  if (ob.type != OB_MESH || ob.mode != OB_MODE_OBJECT || !ob.data ||
+      (ob.base_flag & (BASE_SELECTED | BASE_FROM_SET | BASE_FROM_DUPLI)) ||
+      (!ob.parent && ob.modifiers.is_empty()))
+  {
+    return false;
+  }
+  auto selected = [&](const Object *target) {
+    return target && (target->base_flag & BASE_SELECTED) &&
+           !(target->base_flag & (BASE_FROM_SET | BASE_FROM_DUPLI)) &&
+           !(axismeld_hide_image_empties && target->type == OB_EMPTY &&
+             target->empty_drawtype == OB_EMPTY_IMAGE) &&
+           BKE_object_is_visible_in_viewport(v3d, target) &&
+           (DRW_object_visibility_in_active_context(target) & OB_VISIBLE_SELF);
+  };
+  if (selected(ob.parent)) {
+    return true;
+  }
+
+  /* Inspect only local references on already submitted objects. No recursive graph walk. */
+  int remaining = 32;
+  for (const ModifierData &md : ob.modifiers) {
+    if (!remaining--) {
+      break;
+    }
+    if (!(md.mode & eModifierMode_Realtime) || (md.mode & eModifierMode_DisableTemporary) ||
+        md.error)
+    {
+      continue;
+    }
+    const Object *target = nullptr;
+    switch (md.type) {
+      case eModifierType_Armature:
+        target = reinterpret_cast<const ArmatureModifierData &>(md).object;
+        break;
+      case eModifierType_Lattice:
+        target = reinterpret_cast<const LatticeModifierData &>(md).object;
+        break;
+      case eModifierType_Curve:
+        target = reinterpret_cast<const CurveModifierData &>(md).object;
+        break;
+      case eModifierType_Hook:
+        target = reinterpret_cast<const HookModifierData &>(md).object;
+        break;
+      case eModifierType_MeshDeform: {
+        const auto &deform = reinterpret_cast<const MeshDeformModifierData &>(md);
+        target = deform.bindcagecos ? deform.object : nullptr;
+        break;
+      }
+      case eModifierType_SurfaceDeform: {
+        const auto &deform = reinterpret_cast<const SurfaceDeformModifierData &>(md);
+        target = (deform.flags & MOD_SDEF_BIND) && deform.verts ? deform.target : nullptr;
+        break;
+      }
+      default:
+        break;
+    }
+    if (selected(target)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 static bool axismeld_maya_view(const DRWContext &ctx);
@@ -236,6 +302,11 @@ DRWContext::DRWContext(Mode mode_,
   BKE_view_layer_synced_ensure(*DEG_get_bmain(depsgraph), this->scene, this->view_layer);
 
   this->axismeld_shade_selected = axismeld_shade_selected_view(*this);
+  this->axismeld_highlight_affected =
+      mode == VIEWPORT && this->v3d && this->rv3d && this->object_mode == OB_MODE_OBJECT &&
+      (this->v3d->runtime.axismeld_view_options & V3D_AXIS_HIGHLIGHT_AFFECTED) &&
+      !(this->v3d->flag2 & V3D_HIDE_OVERLAYS) && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+      (this->axismeld_shade_selected || axismeld_maya_view(*this));
   this->axismeld_hide_image_empties =
       (mode == VIEWPORT || mode == VIEWPORT_RENDER || is_depth() || is_select()) && this->v3d &&
       (this->v3d->runtime.axismeld_view_options & V3D_AXIS_HIDE_IMAGE_EMPTIES) &&

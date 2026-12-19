@@ -83,6 +83,7 @@ enum eAxisMeldViewOptions : uint8_t {
   V3D_AXIS_IGNORE_HANDLES = (1 << 3),
   V3D_AXIS_FILM_FIT_SHIFT = 4,
   V3D_AXIS_FILM_FIT_MASK = 0x70,
+  V3D_AXIS_HIGHLIGHT_AFFECTED = (1 << 7),
 };
 
 /** #View3D_Runtime.flag */

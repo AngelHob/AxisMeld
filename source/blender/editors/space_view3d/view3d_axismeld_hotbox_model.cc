@@ -210,6 +210,7 @@ constexpr WindowEditorRow window_editors[] = {
     {"editor.graph", "maya.common.windows.animation_editors.graph_editor"},
     {"editor.dopesheet", "maya.common.windows.animation_editors.dope_sheet"},
     {"window.component_editor", "maya.common.windows.general_editors.component_editor"},
+    {"window.connection_editor", "maya.common.windows.general_editors.connection_editor"},
     {"editor.viewport", "maya.common.windows.general_editors.viewport"},
     {"window.attribute_spreadsheet", "maya.common.windows.general_editors.attribute_spread_sheet"},
     {"editor.text", "maya.common.windows.general_editors.script_editor"},
@@ -267,6 +268,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.snap_keys.options",
                                                   "edit.clear_object_constraints",
                                                   "edit.clear_motion_paths",
+                                                  "edit.clear_static_channels",
+                                                  "edit.clear_static_channels.options",
                                                   "sets.quick_create",
                                                   "sets.quick_select",
                                                   "sets.editor",
@@ -327,6 +330,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "editor.graph",
                                                   "editor.dopesheet",
                                                   "window.component_editor",
+                                                  "window.connection_editor",
                                                   "editor.viewport",
                                                   "window.attribute_spreadsheet",
                                                   "editor.text",
@@ -672,10 +676,21 @@ struct Parser {
     const auto delete_matches = [&](const std::string_view key, const std::string_view id) {
       return (out.command != key && out.id != id) ||
              (kind == "command" && out.command == key && out.id == id &&
-              parent_id == "maya.common.edit.delete_by_type" && children->elements().is_empty());
+              parent_id == "maya.common.edit.delete_by_type" &&
+              children->elements().size() == (key == "edit.clear_static_channels" ? 1 : 0));
     };
     if (!delete_matches("edit.clear_object_constraints", "maya.common.edit.delete_by_type.constraints") ||
+        !delete_matches("edit.clear_static_channels", "maya.common.edit.delete_by_type.static_channels") ||
         !delete_matches("edit.clear_motion_paths", "maya.common.edit.delete_by_type.motion_paths"))
+    {
+      return false;
+    }
+    if ((out.command == "edit.clear_static_channels.options" ||
+         out.id == "maya.common.edit.delete_by_type.static_channels.options") &&
+        !(kind == "command" && out.command == "edit.clear_static_channels.options" &&
+          out.id == "maya.common.edit.delete_by_type.static_channels.options" &&
+          parent_id == "maya.common.edit.delete_by_type.static_channels" &&
+          parent_command == "edit.clear_static_channels" && children->elements().is_empty()))
     {
       return false;
     }
@@ -1243,6 +1258,8 @@ struct Parser {
             ((out.command == "edit.snap_keys" || out.command == "edit.scale_keys") ?
                  next.kind != MenuKind::Command || next.command != out.command + ".options" :
                  next.kind != MenuKind::Disabled)) ||
+           (out.command == "edit.clear_static_channels" &&
+            (next.kind != MenuKind::Command || next.command != "edit.clear_static_channels.options")) ||
            (file_action && !file_options && next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))

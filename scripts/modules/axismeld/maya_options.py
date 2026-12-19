@@ -4,7 +4,7 @@
 from .creation_hotbox import POLYGON_OPTIONS, polygon_option
 from .curve_create_entries import CURVE_CREATE_OPTIONS, curve_create_option
 from .modeling_common import NURBS_OPTIONS, nurbs_option
-from . import edit_keys, sculpt_targets
+from . import edit_by_type, edit_keys, sculpt_targets
 from . import file_workflows, mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
 from . import create_object_entries, pane_renderer, viewport_actions
 from . import stroke_convert_entries
@@ -356,7 +356,9 @@ DIALOGS = frozenset({
     'transform.align.options',
     *(body + '.options' for body in NORMAL_OPTIONS),
 })
-OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS, {window_preview.OPTIONS, edit_keys.SNAP_OPTIONS, edit_keys.SCALE_OPTIONS}, file_workflows.OPTIONS)
+OPTION_COMMANDS = DIALOGS.union(
+    TRANSFORM_OPTIONS, {window_preview.OPTIONS, edit_by_type.STATIC_OPTIONS,
+                        edit_keys.SNAP_OPTIONS, edit_keys.SCALE_OPTIONS}, file_workflows.OPTIONS)
 
 
 def extension_options(used):
@@ -367,6 +369,9 @@ def extension_options(used):
 
 
 def resolve(root, reference, command):
+    if (root == 'common.edit' and command == edit_by_type.STATIC and
+            _fixed_pair(reference, edit_by_type.ROWS[command], 'DeleteStaticChannels')):
+        return edit_by_type.STATIC_OPTIONS, 'Preview static transform channels and optionally limit to Channel Box rows'
     if (root == 'common.edit' and command == edit_keys.SCALE and
             _fixed_pair(reference, edit_keys.ROWS[edit_keys.SCALE], 'ScaleKeys')):
         return edit_keys.SCALE_OPTIONS, 'Scale selected Graph Editor key times around a chosen frame'

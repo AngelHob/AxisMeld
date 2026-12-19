@@ -4,16 +4,23 @@
 
 CONSTRAINTS = 'edit.clear_object_constraints'
 PATHS = 'edit.clear_motion_paths'
+STATIC = 'edit.clear_static_channels'
+STATIC_OPTIONS = STATIC + '.options'
+STATIC_COMMANDS = frozenset((STATIC, STATIC_OPTIONS))
 BINDINGS = {
+    ('maya.common.edit.delete_by_type.static_channels', 'DeleteStaticChannels'): (
+        STATIC, 'Confirm removing constant XYZ transform curves from unshared actions on selected objects'),
     ('maya.common.edit.delete_by_type.constraints', 'DeleteConstraints'): (
         CONSTRAINTS, 'Confirm clearing all object constraints on selected objects, including Follow Path'),
     ('maya.common.edit.delete_by_type.motion_paths', 'DeleteMotionPaths'): (
         PATHS, 'Confirm clearing selected object motion path caches without removing animation'),
 }
 ROWS = {value[0]: row for (row, _), value in BINDINGS.items()}
+ROWS[STATIC_OPTIONS] = ROWS[STATIC] + '.options'
 COMMANDS = frozenset(ROWS)
-LABELS = {CONSTRAINTS: 'Object Constraints...', PATHS: 'Object Motion Path Caches...'}
-ICONS = {CONSTRAINTS: 'CONSTRAINT', PATHS: 'TRACKING'}
+LABELS = {STATIC: 'Static Transform Channels...',
+          CONSTRAINTS: 'Object Constraints...', PATHS: 'Object Motion Path Caches...'}
+ICONS = {STATIC: 'FCURVE', CONSTRAINTS: 'CONSTRAINT', PATHS: 'TRACKING'}
 
 
 def _selection(context, command):
@@ -32,6 +39,12 @@ def _selection(context, command):
             not obj.select_get(view_layer=context.view_layer) for obj in selected) or
             set(selected) != set(context.selected_editable_objects)):
         return (), 'Select only editable local objects'
+    if command in STATIC_COMMANDS:
+        if any(not obj.visible_get(view_layer=context.view_layer, viewport=context.space_data)
+               for obj in selected):
+            return (), 'Source selection is unavailable'
+        from . import static_channels
+        return static_channels.selection(selected)
     import bpy
     if command == CONSTRAINTS:
         if not any(obj.constraints for obj in selected):

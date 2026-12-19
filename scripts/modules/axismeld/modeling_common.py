@@ -295,6 +295,7 @@ SETTINGS = {
     'display.surface_hulls': ('OVERLAY', 'show_surface_hulls', None, 'checkbox'),
     'display.surface_cvs': ('SPACE', 'axismeld_surface_cvs', None, 'checkbox'),
     'display.lattice_shape': ('SPACE', 'axismeld_lattice_shape', None, 'checkbox'),
+    'display.highlight_affected': ('SPACE', 'axismeld_highlight_affected', None, 'checkbox'),
     'display.lattice_points': ('SPACE', 'axismeld_lattice_points', None, 'checkbox'),
     'display.fast_interaction': ('SPACE', 'axismeld_fast_interaction', None, 'checkbox'),
     'display.curve_normals': ('OVERLAY', 'show_curve_normals', None, 'checkbox'),
@@ -364,6 +365,14 @@ for identifier in SETTINGS:
                          undo=False, replayable=False, section=('Object Display',), maya=('ToggleFastInteraction',),
                          source='source/blender/draw/engines/overlay/overlay_instance.cc; Maya buildDisplayMenu.mel',
                          difference='Reduce overlays while navigating this Solid viewport. Geometry detail stays unchanged.'))
+        continue
+    if identifier == 'display.highlight_affected':
+        _specs.append(op(identifier, 'Highlight Directly Related Meshes (Cyan Bounds)',
+                         'Display', 'axismeld.m3_setting', modes=O, kwargs={'action': identifier},
+                         undo=False, replayable=False, section=('Animation',),
+                         source='Maya buildDisplayMenu.mel; source/blender/draw/engines/overlay/overlay_bounds.hh',
+                         difference='Cyan boxes mark unselected meshes linked directly to selected parents or '
+                                    'supported deformers in the first 32 modifiers. This view only.'))
         continue
     if identifier == 'display.lattice_shape':
         _specs.append(op(identifier, 'Lattice Shape', 'Display', 'axismeld.m3_setting',
