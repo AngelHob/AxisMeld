@@ -1420,6 +1420,26 @@ static void rna_SpaceView3D_axismeld_vertex_lighting_set(PointerRNA *ptr, int va
          ((value << V3D_AXIS_VERTEX_LIGHTING_SHIFT) & V3D_AXIS_VERTEX_LIGHTING_MASK);
 }
 
+static bool rna_SpaceView3D_axismeld_selected_lights_get(PointerRNA *ptr)
+{
+  return ED_view3d_axismeld_selected_lights(static_cast<const View3D *>(ptr->data), false);
+}
+
+static void rna_SpaceView3D_axismeld_selected_lights_set(PointerRNA *ptr, bool value)
+{
+  ED_view3d_axismeld_selected_lights_set(static_cast<View3D *>(ptr->data), false, value);
+}
+
+static bool rna_SpaceView3D_axismeld_selected_lights_render_get(PointerRNA *ptr)
+{
+  return ED_view3d_axismeld_selected_lights(static_cast<const View3D *>(ptr->data), true);
+}
+
+static void rna_SpaceView3D_axismeld_selected_lights_render_set(PointerRNA *ptr, bool value)
+{
+  ED_view3d_axismeld_selected_lights_set(static_cast<View3D *>(ptr->data), true, value);
+}
+
 static bool rna_SpaceView3D_axismeld_preserve_uv_get(PointerRNA *ptr)
 {
   return ED_view3d_axismeld_preserve_uv(static_cast<const View3D *>(ptr->data));
@@ -2621,6 +2641,32 @@ static int rna_SpaceView3D_icon_from_show_object_viewport_get(PointerRNA *ptr)
   const View3D *v3d = static_cast<View3D *>(ptr->data);
   return rna_object_type_visibility_icon_get_common(v3d->object_type_exclude_viewport,
                                                     &v3d->object_type_exclude_select);
+}
+
+static void rna_View3DShading_scene_lights_update(Main *, Scene *, PointerRNA *ptr)
+{
+  if (!ptr->owner_id || GS(ptr->owner_id->name) != ID_SCR) {
+    return;
+  }
+  /* The edited shading need not belong to the active area. Clear only disabled filters. */
+  auto *screen = reinterpret_cast<bScreen *>(ptr->owner_id);
+  for (ScrArea &area : screen->areabase) {
+    for (SpaceLink &space : area.spacedata) {
+      if (space.spacetype != SPACE_VIEW3D) {
+        continue;
+      }
+      auto *view = reinterpret_cast<View3D *>(&space);
+      if (&view->shading == ptr->data) {
+        if (!(view->shading.flag & V3D_SHADING_SCENE_LIGHTS)) {
+          ED_view3d_axismeld_selected_lights_set(view, false, false);
+        }
+        if (!(view->shading.flag & V3D_SHADING_SCENE_LIGHTS_RENDER)) {
+          ED_view3d_axismeld_selected_lights_set(view, true, false);
+        }
+        return;
+      }
+    }
+  }
 }
 
 static std::optional<std::string> rna_View3DShading_path(const PointerRNA *ptr)
@@ -5798,7 +5844,9 @@ static void rna_def_space_view3d_shading(BlenderRNA *brna)
   RNA_def_property_boolean_default(prop, false);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Scene Lights", "Render lights and light probes of the scene");
-  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D | NS_VIEW3D_SHADING, nullptr);
+  RNA_def_property_update(prop,
+                          NC_SPACE | ND_SPACE_VIEW3D | NS_VIEW3D_SHADING,
+                          "rna_View3DShading_scene_lights_update");
 
   prop = RNA_def_property(srna, "use_scene_world", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "flag", V3D_SHADING_SCENE_WORLD);
@@ -5811,7 +5859,9 @@ static void rna_def_space_view3d_shading(BlenderRNA *brna)
   RNA_def_property_boolean_sdna(prop, nullptr, "flag", V3D_SHADING_SCENE_LIGHTS_RENDER);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Scene Lights", "Render lights and light probes of the scene");
-  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D | NS_VIEW3D_SHADING, nullptr);
+  RNA_def_property_update(prop,
+                          NC_SPACE | ND_SPACE_VIEW3D | NS_VIEW3D_SHADING,
+                          "rna_View3DShading_scene_lights_update");
 
   prop = RNA_def_property(srna, "use_scene_world_render", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "flag", V3D_SHADING_SCENE_WORLD_RENDER);
@@ -6699,6 +6749,30 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                            "Vertex Color Lighting",
                            "Temporarily use flat or studio lighting for solid vertex color views");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_selected_lights", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_selected_lights_get",
+                                 "rna_SpaceView3D_axismeld_selected_lights_set");
+  RNA_def_property_boolean_default(prop, false);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Selected Lights (Material Preview)",
+                           "Use only selected scene lights in this viewport");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D | NS_VIEW3D_SHADING, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_selected_lights_render", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_selected_lights_render_get",
+                                 "rna_SpaceView3D_axismeld_selected_lights_render_set");
+  RNA_def_property_boolean_default(prop, false);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Selected Lights (EEVEE Rendered View)",
+                           "Use only selected scene lights in this viewport");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D | NS_VIEW3D_SHADING, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_flat_triangles", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop,

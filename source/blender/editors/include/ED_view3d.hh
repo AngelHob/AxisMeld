@@ -89,6 +89,9 @@ bool ED_view3d_axismeld_maya_panel(const bContext *C);
 /** Independent of the scene's Correct Face Attributes setting. */
 bool ED_view3d_axismeld_preserve_uv(const View3D *view);
 void ED_view3d_axismeld_preserve_uv_set(View3D *view, bool enable);
+/** Independent material preview and EEVEE scene light filters for this viewport. */
+bool ED_view3d_axismeld_selected_lights(const View3D *view, bool rendered);
+void ED_view3d_axismeld_selected_lights_set(View3D *view, bool rendered, bool enable);
 float ED_view3d_axismeld_pick_angle(const View3D *view);
 void ED_view3d_axismeld_pick_angle_set(View3D *view, float angle);
 /** View-local default for explicit asset member actions. No scene or ID ownership changes. */

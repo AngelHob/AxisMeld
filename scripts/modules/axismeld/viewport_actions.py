@@ -10,9 +10,11 @@ from .panel_camera_entries import ROWS as NEW_CAMERAS
 
 SCENE_LIGHTS = 'view.scene_lights'
 NO_SCENE_LIGHTS = 'view.no_scene_lights'
+SELECTED_LIGHTS = 'view.selected_lights'
+_LAMP_COMMANDS = frozenset({SCENE_LIGHTS, SELECTED_LIGHTS, NO_SCENE_LIGHTS})
 _LIGHTING = {'view.default_lighting': 'STUDIO', 'view.flat_lighting': 'FLAT'}
 _SHADOWS = 'view.shadows'
-_LIGHTING_COMMANDS = frozenset((*_LIGHTING, _SHADOWS, SCENE_LIGHTS, NO_SCENE_LIGHTS))
+_LIGHTING_COMMANDS = frozenset((*_LIGHTING, _SHADOWS, *_LAMP_COMMANDS))
 BOOKMARK = 'display.isolation_bookmark'
 BOOKMARK_OPTIONS = BOOKMARK + '.options'
 BOOKMARK_ROW = 'maya.pane.show.isolate_select.bookmarks.bookmark_current_objects'
@@ -258,6 +260,8 @@ COMMANDS = MappingProxyType({
                'Toggle Solid shadows outside face isolation and transparent X-Ray.'),
     NO_SCENE_LIGHTS: (NO_SCENE_LIGHTS, ('Lighting', 'Disable Scene Lights'),
                       'Disable scene lights in this preview or rendered viewport. Environment and emission are unchanged.'),
+    SELECTED_LIGHTS: (SELECTED_LIGHTS, ('Lighting', 'Use Selected Lights'),
+                      'Use selected light objects in Material Preview or the EEVEE viewport. World, emission and final render stay unchanged.'),
     SCENE_LIGHTS: (SCENE_LIGHTS, ('Lighting', 'Use All Lights'),
                    'Enable Scene Lights in Material Preview or an existing Eevee or Cycles rendered viewport.'),
     **{key: (key, ('Show', 'Isolate Select', name),
@@ -500,9 +504,11 @@ def shading_block(context, command):
 
 def _lighting_target(context, command):
     """Return the current viewport owner, its RNA property and a fixed radio value or toggle."""
-    if command in {SCENE_LIGHTS, NO_SCENE_LIGHTS}:
+    if command in _LAMP_COMMANDS:
         target = _scene_lights(context)
-        return (*target, command == SCENE_LIGHTS) if target else None
+        if not target or (command == SELECTED_LIGHTS and not selected_light_field(context)):
+            return None
+        return (*target, command != NO_SCENE_LIGHTS)
     view = getattr(context, 'space_data', None)
     shading = getattr(view, 'shading', None)
     if getattr(shading, 'type', None) != 'SOLID':
@@ -517,6 +523,24 @@ def _lighting_target(context, command):
     if context.mode == 'EDIT_MESH' and view.local_view is not None and view.axismeld_isolate_counts():
         return None
     return shading, 'show_shadows', None
+
+
+def selected_light_field(context):
+    """Material preview and interactive EEVEE have independent local light filters."""
+    view = getattr(context, 'space_data', None)
+    mode = getattr(getattr(view, 'shading', None), 'type', None)
+    if mode == 'MATERIAL':
+        name = 'axismeld_selected_lights'
+    elif mode == 'RENDERED' and getattr(context, 'engine', '') == 'BLENDER_EEVEE':
+        name = 'axismeld_selected_lights_render'
+    else:
+        return None
+    if type(getattr(view, name, None)) is not bool:
+        return None
+    from bl_ui.space_axismeld_layout import is_maya_panel
+    from .commands import PRESET_NAME
+    return name if (is_maya_panel(context) and
+                    getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME) else None
 
 
 def _scene_lights(context):
@@ -673,6 +697,21 @@ def _call(context, command, *, execute):
             return {'CANCELLED'}
         shading, key, value = target
         current = getattr(shading, key)
+        if command in _LAMP_COMMANDS:
+            field = selected_light_field(context)
+            if field:
+                view = context.space_data
+                # Enable native lighting before filtering it. The native off switch clears the filter.
+                filtered = command == SELECTED_LIGHTS
+                if current != value:
+                    setattr(shading, key, value)
+                if value and getattr(view, field) != filtered:
+                    setattr(view, field, filtered)
+                if getattr(shading, key) != value or getattr(view, field) != filtered:
+                    if current != getattr(shading, key):
+                        setattr(shading, key, current)
+                    return {'CANCELLED'}
+                return {'FINISHED'}
         if value is None:
             value = not current
         if current != value:
@@ -798,6 +837,12 @@ def command_state(context, command):
             return None
         shading, key, value = target
         current = getattr(shading, key)
+        if command in _LAMP_COMMANDS:
+            active = NO_SCENE_LIGHTS
+            if current:
+                field = selected_light_field(context)
+                active = SELECTED_LIGHTS if field and getattr(context.space_data, field) else SCENE_LIGHTS
+            return 'radio', command == active
         return ('checkbox', current) if value is None else ('radio', current == value)
     if command not in AUTO_LOAD:
         if command == PERSP_ORTHO:

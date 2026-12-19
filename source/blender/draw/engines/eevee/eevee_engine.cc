@@ -32,6 +32,24 @@ DrawEngine *Engine::create_instance()
   return new Instance();
 }
 
+DrawEngine *Engine::sync_selected_lights(const bool enabled)
+{
+  if (!instance || !instance->used) {
+    return nullptr;
+  }
+  Instance &viewport = *static_cast<Instance *>(instance);
+  if (!viewport.is_viewport() || viewport.is_image_render) {
+    return nullptr;
+  }
+  /* Native selection changes already update the depsgraph. A view-only switch can
+   * leave both the depsgraph and use_scene_lights() unchanged. */
+  if (selected_lights_ != enabled) {
+    selected_lights_ = enabled;
+    viewport.sampling.reset();
+  }
+  return enabled ? instance : nullptr;
+}
+
 void Engine::free_static()
 {
   ShaderModule::module_free();

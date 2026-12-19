@@ -154,6 +154,7 @@ constexpr IconMatch exact_icons[] = {
     {"editor.trax", ICON_NLA},
     {"editor.sequencer", ICON_SEQUENCE},
     {"view.no_scene_lights", ICON_LIGHT},
+    {"view.selected_lights", ICON_OUTLINER_OB_LIGHT},
     {"sculpt.smooth_target", ICON_MOD_SMOOTH},
     {"sculpt.mask_target", ICON_MOD_VERTEX_WEIGHT},
     {"display.hide_type_armature", ICON_HIDE_ON},

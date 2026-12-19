@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use selected light objects in Material Preview or the EEVEE viewport. World, emission and final render stay unchanged.': '在材质预览或 EEVEE 视口中，仅使用选定的灯光物体。环境、自发光和最终渲染不变。',
     'Draw Grease Pencil': '蜡笔绘制',
     'Start drawing on the active Grease Pencil object without creating a stroke': '进入活动蜡笔物体的绘制模式，不立即落笔。',
     'Activate Draw and open advanced Grease Pencil brush settings': '切到绘制工具并打开蜡笔笔刷高级设置。',

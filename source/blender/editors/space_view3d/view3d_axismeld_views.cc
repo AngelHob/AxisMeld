@@ -388,6 +388,7 @@ struct ViewCache {
   /* A view setting, independent of scene or quad history. */
   bool preserve_uv = false;
   float pick_angle = -1.0f;
+  std::array<bool, 2> selected_lights{};
   ComponentPivot pivot;
   SurfaceCage cage;
   Set<unsigned int> selection_handles;
@@ -462,6 +463,7 @@ static ViewCache &cache_ensure(const bContext *C, View3D *v3d, ScrArea *area)
   const unsigned int scene_uid = CTX_data_scene(C)->id.session_uid;
   const bool preserve_uv = cache && cache->preserve_uv;
   const float pick_angle = cache ? cache->pick_angle : -1.0f;
+  const auto selected_lights = cache ? cache->selected_lights : std::array<bool, 2>{};
   if (cache && (cache->scene_uid != scene_uid || cache->topology != signature)) {
     delete cache;
     cache = nullptr;
@@ -470,6 +472,7 @@ static ViewCache &cache_ensure(const bContext *C, View3D *v3d, ScrArea *area)
     cache = new ViewCache();
     cache->preserve_uv = preserve_uv;
     cache->pick_angle = pick_angle;
+    cache->selected_lights = selected_lights;
     cache->scene_uid = scene_uid;
     cache->topology = signature;
     v3d->runtime.axismeld_view_cache = cache;
@@ -666,6 +669,31 @@ void ED_view3d_axismeld_preserve_uv_set(View3D *view, const bool enable)
 {
   if (ViewCache *cache = axismeld_option_cache(view, enable)) {
     cache->preserve_uv = enable;
+  }
+}
+
+static bool selected_lights_supported(const View3D *view, const bool rendered)
+{
+  const int flag = rendered ? V3D_SHADING_SCENE_LIGHTS_RENDER : V3D_SHADING_SCENE_LIGHTS;
+  return view && (view->shading.flag & flag) && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026");
+}
+
+bool ED_view3d_axismeld_selected_lights(const View3D *view, const bool rendered)
+{
+  if (!selected_lights_supported(view, rendered)) {
+    return false;
+  }
+  const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
+  return cache && cache->selected_lights[rendered];
+}
+
+void ED_view3d_axismeld_selected_lights_set(View3D *view, const bool rendered, const bool enable)
+{
+  if (!view || (enable && !selected_lights_supported(view, rendered))) {
+    return;
+  }
+  if (ViewCache *cache = axismeld_option_cache(view, enable)) {
+    cache->selected_lights[rendered] = enable;
   }
 }
 

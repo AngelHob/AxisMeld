@@ -1394,7 +1394,8 @@ void DRW_cache_free_old_batches(Main *bmain)
 
 static void drw_engines_cache_populate(draw::ObjectRef &ref,
                                        DupliCacheManager &dupli_cache,
-                                       ExtractionGraph &extraction)
+                                       ExtractionGraph &extraction,
+                                       const DrawEngine *skip_engine = nullptr)
 {
   if (ref.is_dupli() == false) {
     draw::drw_batch_cache_validate(ref.object);
@@ -1404,8 +1405,11 @@ static void drw_engines_cache_populate(draw::ObjectRef &ref,
   }
 
   DRWContext &ctx = drw_get();
-  ctx.view_data_active->foreach_enabled_engine(
-      [&](DrawEngine &instance) { instance.object_sync(ref, *DRW_manager_get()); });
+  ctx.view_data_active->foreach_enabled_engine([&](DrawEngine &instance) {
+    if (&instance != skip_engine) {
+      instance.object_sync(ref, *DRW_manager_get());
+    }
+  });
 
   /* TODO: in the future it would be nice to generate once for all viewports.
    * But we need threaded DRW manager first. */
@@ -2056,8 +2060,24 @@ static void drw_draw_render_loop_3d(DRWContext &draw_ctx, RenderEngineType *engi
   draw_ctx.engines_init_and_sync([&](DupliCacheManager &duplis, ExtractionGraph &extraction) {
     /* Only iterate over objects for internal engines or when overlays are enabled */
     if (do_populate_loop) {
+      const DrawEngine *selected_lights_engine = nullptr;
+      if (draw_ctx.mode == DRWContext::VIEWPORT && engine_type == &DRW_engine_viewport_eevee_type) {
+        const bool enabled = !G.background && draw_ctx.evil_C && draw_ctx.rv3d && draw_ctx.region &&
+                             draw_ctx.region->regiontype == RGN_TYPE_WINDOW &&
+                             ELEM(v3d->shading.type, OB_MATERIAL, OB_RENDER) &&
+                             ED_view3d_axismeld_selected_lights(v3d, draw_type_render) &&
+                             axismeld_maya_view(draw_ctx);
+        selected_lights_engine = draw_ctx.view_data_active->eevee.sync_selected_lights(enabled);
+      }
       foreach_obref_in_scene(draw_ctx, should_draw_object, [&](ObjectRef &ob_ref) {
-        drw_engines_cache_populate(ob_ref, duplis, extraction);
+        /* Instances inherit their parent's selection. Keep their overlays, but do not
+         * treat them as directly selected lights. */
+        const Object &ob = *ob_ref.object;
+        const bool omit_light = selected_lights_engine && ob.type == OB_LAMP &&
+                                (ob_ref.is_dupli() || (ob.base_flag & (BASE_FROM_DUPLI | BASE_FROM_SET)) ||
+                                 !(ob.base_flag & BASE_SELECTED));
+        drw_engines_cache_populate(
+            ob_ref, duplis, extraction, omit_light ? selected_lights_engine : nullptr);
       });
     }
   });

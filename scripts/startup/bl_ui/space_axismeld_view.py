@@ -1261,12 +1261,26 @@ class VIEW3D_MT_axismeld_lighting(Menu):
         shading = context.space_data.shading
         if shading.type == 'SOLID':
             self.layout.prop(shading, 'light', expand=True)
-        elif shading.type == 'MATERIAL':
-            self.layout.prop(shading, 'use_scene_lights')
-            self.layout.prop(shading, 'use_scene_world')
-        elif shading.type == 'RENDERED':
-            self.layout.prop(shading, 'use_scene_lights_render')
-            self.layout.prop(shading, 'use_scene_world_render')
+        elif shading.type in {'MATERIAL', 'RENDERED'}:
+            suffix = '_render' if shading.type == 'RENDERED' else ''
+            if viewport_actions.selected_light_field(context):
+                from axismeld import menubar_runtime
+                from axismeld.translations import iface
+                token = menubar_runtime.source_token(context)
+                for key in (viewport_actions.SCENE_LIGHTS, viewport_actions.SELECTED_LIGHTS,
+                            viewport_actions.NO_SCENE_LIGHTS):
+                    _, path, hint = viewport_actions.COMMANDS[key]
+                    state = menubar_runtime.state(context, 'command', key, token)
+                    row = self.layout.row()
+                    row.enabled = bool(token and state and menubar_runtime.available(context, 'command', key, token)[0])
+                    icon = 'RADIOBUT_ON' if state and state[1] else 'RADIOBUT_OFF'
+                    op = row.operator('axismeld.menubar_execute', text=iface(path[-1], MENU_CONTEXT),
+                                      translate=False, icon=icon)
+                    op.kind, op.key, op.token, op.reason = 'command', key, token, hint
+                self.layout.separator()
+            else:
+                self.layout.prop(shading, 'use_scene_lights' + suffix)
+            self.layout.prop(shading, 'use_scene_world' + suffix)
         else:
             self.layout.label(text=_t(context, 'Wireframe uses no lights', '线框模式不使用灯光'))
         self.layout.popover(panel='VIEW3D_PT_shading_lighting', text=_t(context, 'Lighting Settings', '照明设置'))

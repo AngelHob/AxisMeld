@@ -20,7 +20,13 @@ namespace eevee {
 struct Engine : public DrawEngine::Pointer {
   DrawEngine *create_instance() final;
 
+  /** Return the viewport engine to omit for unselected lamps, or nullptr. */
+  DrawEngine *sync_selected_lights(bool enabled);
+
   static void free_static();
+
+ private:
+  bool selected_lights_ = false;
 };
 
 }  // namespace eevee
