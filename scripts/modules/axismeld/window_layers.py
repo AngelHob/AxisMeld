@@ -81,6 +81,9 @@ class VIEW3D_PT_axismeld_animation_layers(bpy.types.Panel):
 
     def draw(self, context):
         from bl_ui.space_axismeld_dock import _animation_layers
+        from bl_ui.space_axismeld_track_bar import draw_bar
+        self.layout.operator_context = 'INVOKE_REGION_WIN'
+        draw_bar(self.layout, context, popup=True)
         _animation_layers(self.layout, context)
 
 

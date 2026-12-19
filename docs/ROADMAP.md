@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R39 · 固定下半区动画轨道菜单（开发中）
+
+- [动画页菜单](development/2026-12-19-anim-bar.md)配合[层操作](development/2026-12-19-track-ops.md)、[批量设置](development/2026-12-19-track-batch.md)和[条带混合](development/2026-12-19-track-mix.md)。
+
 ## 2026-12-19 · R38 · 点选资产与软选择范围（开发中）
 
 - [按资产标记点选](development/2026-12-19-asset-pick.md)复用原生物体选择路径。另记[软选择作用范围](development/2026-12-19-soft-global.md)。

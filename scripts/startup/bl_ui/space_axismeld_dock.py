@@ -9,6 +9,7 @@ from . import space_axismeld_channel_attributes as channel_attributes
 from . import space_axismeld_channel_editors as channel_editors
 from . import space_axismeld_channel_links as channel_links
 from . import space_axismeld_channel_sync as channel_sync
+from . import space_axismeld_track_bar as track_bar
 from axismeld.translations import iface, tip
 
 _CHANNEL = 'Channel Box'
@@ -1707,14 +1708,24 @@ class AXISMELD_OT_animation_track(Operator):
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     index: IntProperty(default=-1, min=-1, options={'HIDDEN', 'SKIP_SAVE'})
 
+    selection_stamp: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
     @classmethod
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
         if properties.index < 0:
             return _t(context, 'Add an empty NLA track to the active object without pushing down its action',
                       '为活动物体新建空 NLA 轨道，保留当前动作')
+        if properties.selection_stamp:
+            return _t(context, 'Select a track. Ctrl toggles, Shift selects a range, Ctrl+Shift adds a range',
+                      '单击选轨道，Ctrl 切换，Shift 连选，Ctrl＋Shift 追加选区')
         return _t(context, 'Select this NLA track and make it active. Keep other selections.',
                   '选中并设为当前 NLA 轨道，保留其他选择')
+
+    def invoke(self, context, event):
+        if self.index >= 0 and self.selection_stamp:
+            return track_bar.choose(self, context, event)
+        return self.execute(context)
 
     def execute(self, context):
         source = _animation_track_source(context)
@@ -1767,24 +1778,7 @@ def _animation_layers(layout, context):
     tracks.enabled = (obj.is_editable and not obj.library and not obj.override_library and
                       not data.use_tweak_mode and not context.scene.is_nla_tweakmode)
     tracks.prop(data, 'use_nla', text=_t(context, 'Evaluate NLA Tracks', '启用 NLA 轨道'), translate=False)
-    # Match the vertical order of the native NLA Editor. Keep RNA owners on the
-    # buttons, not in the tab state. Never create an Action or push a strip here.
-    items = data.nla_tracks[:]
-    for index in reversed(range(len(items))):
-        track = items[index]
-        line = tracks.row(align=True)
-        choose = line.row(align=True)
-        choose.enabled = bool(source)
-        op = choose.operator('axismeld.animation_track', text='', emboss=False,
-                             icon='RADIOBUT_ON' if track.active else 'RADIOBUT_OFF')
-        op.index = index
-        op.token = _animation_track_token(source, index, track)
-        row = line.row(align=True)
-        row.enabled = data.use_nla
-        row.prop(track, 'is_solo', text='', icon='SOLO_ON' if track.is_solo else 'SOLO_OFF', emboss=False)
-        row.prop(track, 'name', text='', emboss=False)
-        row.prop(track, 'mute', text='', icon='HIDE_ON' if track.mute else 'HIDE_OFF', emboss=False)
-        row.prop(track, 'lock', text='', icon='LOCKED' if track.lock else 'UNLOCKED', emboss=False)
+    track_bar.draw_rows(layout.column(align=True), context, source, data)
 
 
 class VIEW3D_PT_axismeld_layer_bar(_DockPanel, Panel):
@@ -1810,7 +1804,9 @@ class VIEW3D_PT_axismeld_layer_bar(_DockPanel, Panel):
         if animation:
             row = bar.row(align=True)
             row.alignment = 'RIGHT'
-            row.operator('axismeld.open_editor', text='NLA', icon='NLA', translate=False).editor = 'NLA_EDITOR'
+            row.operator('axismeld.open_editor', text='' if compact else 'NLA',
+                         icon='NLA', translate=False).editor = 'NLA_EDITOR'
+            track_bar.draw_bar(column, context)
         else:
             from .space_axismeld_layer_bar import draw_bar
             local = context.space_data.use_local_collections
@@ -2986,6 +2982,7 @@ def _reset(_unused):
     _attribute_tabs.clear()
     _input_rows.clear()
     _anim_views.clear()
+    track_bar.reset()
     _channel_selection.clear()
     channel_sync.reset()
     channel_attributes.reset()
@@ -3035,6 +3032,7 @@ classes = (
     AXISMELD_OT_layer_members,
     AXISMELD_OT_layer_tab,
     AXISMELD_OT_animation_track,
+    *track_bar.classes,
     AXISMELD_OT_channel_filter,
     AXISMELD_OT_channel_lead,
     VIEW3D_MT_axismeld_channel_filter,
