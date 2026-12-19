@@ -940,6 +940,16 @@ _edit('mesh.flip', 'Flip Components Across Symmetry Seam', 'axismeld.flip_mesh',
       source='scripts/modules/axismeld/mesh_flip.py',
       difference='Swap selected vertices and their opposite partners using one local mirror axis and topology')
 
+for _options in (False, True):
+    _add('sculpt.detail_filter' + ('.options' if _options else ''),
+         'Enhance Details (Mesh Filter)' + (' Options…' if _options else '…'),
+         'Mesh Tools', 'axismeld.detail_filter', modes=('SCULPT',), section=('Sculpting Tools',),
+         invoke=True, replayable=False, kwargs={'show_options': _options},
+         maya=(('ShowMeshAmplifyToolOptions' if _options else 'SetMeshAmplifyTool'),),
+         source='scripts/modules/axismeld/sculpt_detail_filter.py',
+         difference='Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect.')
+
+
 for _id, (_label, _brush, _kind) in BRUSHES.items():
     _add(_id, BRUSH_LABELS.get(_id, _label + ' Tool'), 'Mesh Tools', 'brush.asset_activate',
          modes=('SCULPT',), section=('Sculpting Tools',), undo=False, replayable=False,

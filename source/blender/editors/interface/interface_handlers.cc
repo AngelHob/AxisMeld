@@ -450,6 +450,7 @@ struct HandleButtonData {
   bool axismeld_toolbox_double_click = false;
   int axismeld_channel_start = -1;
   int axismeld_channel_end = -1;
+  int axismeld_channel_hover = -1;
   std::string axismeld_channel_stamp;
   std::string axismeld_quick_token;
   bool axismeld_search_capture = false;
@@ -5599,7 +5600,7 @@ static std::string axismeld_channel_stamp(const Button *but)
   return token && view ? std::string(token->c_str()) + '\n' + view->c_str() : std::string();
 }
 
-static bool axismeld_channel_release(Button *but, HandleButtonData *data, const wmEvent *event)
+static int axismeld_channel_pick(const Button *but, const HandleButtonData *data, const wmEvent *event)
 {
   const int origin[2] = {data->dragstartx, data->dragstarty};
   if (axismeld_channel_label(but) != data->axismeld_channel_start ||
@@ -5607,15 +5608,15 @@ static bool axismeld_channel_release(Button *but, HandleButtonData *data, const 
       data->axismeld_channel_stamp != axismeld_channel_stamp(but) ||
       !button_contains_point_px(but, data->region, origin))
   {
-    return false;
+    return -1;
   }
   if (button_contains_point_px(but, data->region, event->xy)) {
-    return (but->flag & UI_SELECT) && !data->cancel;
+    return data->axismeld_channel_start;
   }
   if (event->modifier || event->keymodifier ||
       std::abs(event->xy[1] - origin[1]) <= WM_event_drag_threshold(event))
   {
-    return false;
+    return -1;
   }
   /* Native hit testing also clips the independently scrolled upper/lower panels. */
   Button *end = button_find_mouse_over_ex(
@@ -5624,10 +5625,39 @@ static bool axismeld_channel_release(Button *but, HandleButtonData *data, const 
   if (row < 0 || row == data->axismeld_channel_start || end->block != but->block ||
       data->axismeld_channel_stamp != axismeld_channel_stamp(end))
   {
-    return false;
+    return -1;
+  }
+  return row;
+}
+
+static bool axismeld_channel_release(Button *but, HandleButtonData *data, const wmEvent *event)
+{
+  /* Always hit-test the release, even after a valid hover. */
+  const int row = axismeld_channel_pick(but, data, event);
+  if (row == data->axismeld_channel_start) {
+    return (but->flag & UI_SELECT) && !data->cancel;
   }
   data->axismeld_channel_end = row;
-  return true;
+  return row >= 0;
+}
+
+std::optional<bool> channel_drag_selection(const Button *but)
+{
+  const Button *origin = block_active_but_get(but->block);
+  if (!origin || !origin->active || origin->active->state != BUTTON_STATE_WAIT_RELEASE) {
+    return std::nullopt;
+  }
+  const HandleButtonData &data = *origin->active;
+  const int first = data.axismeld_channel_start;
+  const int last = data.axismeld_channel_hover;
+  if (first < 0 || last < 0 || first == last) {
+    return std::nullopt;
+  }
+  const int row = axismeld_channel_label(but);
+  if (row < 0 || axismeld_channel_stamp(but) != data.axismeld_channel_stamp) {
+    return std::nullopt;
+  }
+  return row >= std::min(first, last) && row <= std::max(first, last);
 }
 
 static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
@@ -11416,6 +11446,15 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
     retval = do_button(C, block, but, event);
   }
   else if (data->state == BUTTON_STATE_WAIT_RELEASE) {
+    if (data->axismeld_channel_start >= 0 &&
+        (event->type == MOUSEMOVE || ISKEYBOARD(event->type)))
+    {
+      const int row = axismeld_channel_pick(but, data, event);
+      if (data->axismeld_channel_hover != row) {
+        data->axismeld_channel_hover = row;
+        ED_region_tag_redraw_no_rebuild(data->region);
+      }
+    }
     switch (event->type) {
       case WINDEACTIVATE:
         data->cancel = true;

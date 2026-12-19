@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <optional>
+
 namespace blender {
 struct ARegion;
 struct bContext;
@@ -31,6 +33,9 @@ bool screen_maya_restore_panes(
 
 namespace ui {
 struct Button;
+
+/** Draw-only override for a pending Channel Box drag in this block. */
+std::optional<bool> channel_drag_selection(const Button *but);
 
 /** Passive panel animation, never an active drag or button interaction. */
 bool panel_handler_is_animating(const wmEventHandler_UI &handler);

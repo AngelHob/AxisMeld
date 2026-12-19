@@ -6170,6 +6170,19 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
     state.but_flag |= UI_SELECT;
   }
 
+  /* Label buttons normally use no emboss. Preview their release appearance
+   * without mutating the button, press state or Python's channel selection. */
+  if (but->optype && STREQ(but->optype->idname, "AXISMELD_OT_select_channel")) {
+    if (const std::optional<bool> selected = channel_drag_selection(but)) {
+      state.but_flag &= ~(UI_SELECT | UI_SELECT_DRAW | UI_HOVER);
+      if (*selected) {
+        state.but_flag |= UI_SELECT;
+      }
+      state.emboss = *selected ? EmbossType::Emboss : EmbossType::None;
+      wt = widget_type(*selected ? WidgetStyle::Exec : WidgetStyle::Icon);
+    }
+  }
+
   if ((but->editstr) || (UNLIKELY(but->flag & BUT_DRAG_MULTI) && button_drag_multi_edit_get(but)))
   {
     state.is_text_input = true;
@@ -6203,7 +6216,7 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
   }
 
   const float zoom = 1.0f / but->block->aspect;
-  wt->state(wt, &state, but->emboss);
+  wt->state(wt, &state, state.emboss);
   if (wt->draw == widget_menubut && state.emboss == EmbossType::Emboss && region &&
       ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER) && maya_workspace(C))
   {

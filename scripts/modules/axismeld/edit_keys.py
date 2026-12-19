@@ -2,12 +2,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Edit > Keys delegates only to an unambiguous, already open Graph Editor."""
 
+from math import floor
+from struct import Struct
+
+_FLOAT = Struct('f')
+SNAP = 'edit.snap_keys'
 COPY = 'edit.copy_keys'
 CUT = 'edit.cut_keys'
 DELETE = 'edit.delete_keys'
 PARENT = 'maya.common.edit.keys'
-ROWS = {key: PARENT + '.' + key.split('.')[1] for key in (COPY, CUT, DELETE)}
+ROWS = {key: PARENT + '.' + key.split('.')[1] for key in (COPY, CUT, DELETE, SNAP)}
 BINDINGS = {
+    (ROWS[SNAP], 'SnapKeys'): (SNAP, 'Snap selected Graph Editor keys to the nearest whole frames'),
     (ROWS[COPY], 'CopyKeys'): (COPY, 'Copy selected keys from selected channels in the same window’s Graph Editor'),
     (ROWS[CUT], 'CutKeys'): (CUT, 'Confirm cutting selected keys in the same window’s Graph Editor'),
     (ROWS[DELETE], 'DeleteKeys'): (DELETE, 'Confirm deleting selected keys in the same window’s Graph Editor'),
@@ -15,6 +21,36 @@ BINDINGS = {
 _GRAPH = 'Open one Graph Editor in this window and select channels and keys'
 _TARGET = 'Select keys on the active object only, with their channels selected'
 _UNSAFE = 'Keep at least one key per channel and use an unshared editable action with Global Undo'
+
+
+# Match snap_bezier_nearest's float addition before floorf, including half frames.
+def nearest_frame(frame):
+    return floor(_FLOAT.unpack(_FLOAT.pack(frame + 0.5))[0])
+
+
+def _snap_check(fc, flags, snapshot):
+    from array import array
+    keys = fc.keyframe_points
+    handles = bytearray(len(keys))
+    for side in ('select_left_handle', 'select_right_handle'):
+        keys.foreach_get(side, memoryview(handles).cast('?'))
+        if any(handle and not center for handle, center in zip(handles, flags)):
+            return 'Select keyframe control points instead of handles alone'
+    coords = array('f', [0.0]) * (2 * len(keys))
+    keys.foreach_get('co', coords)
+    previous = snapped = float('-inf')
+    for i, selected in enumerate(flags):
+        frame = coords[2 * i]
+        if not -1048574 <= frame <= 1048574:
+            return 'Use keys within the supported frame range'
+        end = nearest_frame(frame) if selected else frame
+        # BKE_fcurve_merge_duplicate_keys may delete an unselected neighbour.
+        if frame - previous <= 0.01 or end - snapped <= 0.01:
+            return 'Snapping would merge or reorder keys, or keys are too close'
+        previous, snapped = frame, end
+    if snapshot is not None:
+        snapshot.append((fc.as_pointer(), coords.tobytes(), bytes(flags)))
+    return ''
 
 
 def _inspect(context, command, snapshot):
@@ -41,16 +77,22 @@ def _inspect(context, command, snapshot):
     bag = action_get_channelbag_for_slot(action, data.action_slot)
     if not bag:
         return None, _TARGET
+    snapping = command == SNAP
+    snap_state = [] if snapping and snapshot else None
     writing = command != COPY
     undo = context.preferences.edit
     if writing and (not undo.use_global_undo or not undo.undo_steps or data.nla_tracks or
                     action.users - int(action.use_fake_user) != 1 or len(obj.users_scene) != 1 or
                     any(x.library or x.override_library or not x.is_editable for x in (obj, action))):
-        return None, _UNSAFE
+        return None, ('Use an unshared editable action with Global Undo and no NLA tracks'
+                      if snapping else _UNSAFE)
 
     with context.temp_override(area=area, region=regions[0]):
-        if ((command != DELETE and not bpy.ops.graph.copy.poll()) or
-                (writing and not bpy.ops.graph.delete.poll())):
+        if snapping:
+            if not bpy.ops.graph.snap.poll():
+                return None, _GRAPH
+        elif ((command != DELETE and not bpy.ops.graph.copy.poll()) or
+              (writing and not bpy.ops.graph.delete.poll())):
             return None, _GRAPH
         selected = set(context.selected_visible_fcurves)
         if not selected:
@@ -64,16 +106,23 @@ def _inspect(context, command, snapshot):
         rows = []
         for fc in curves:
             keys = fc.keyframe_points
+            if snapping and fc in editable and (
+                    fc not in owned or fc.hide or not keys or len(keys) > 4096):
+                return None, 'Isolate editable curves of this object with 1 to 4096 keys per channel'
             if writing and fc in editable and not keys:
                 return None, _UNSAFE
             flags = bytearray(len(keys))
             if flags:
                 keys.foreach_get('select_control_point', memoryview(flags).cast('?'))
+            if snapping and fc in editable:
+                problem = _snap_check(fc, flags, snap_state)
+                if problem:
+                    return None, problem
             if not any(flags):
                 continue
             if fc not in owned or fc not in selected or (writing and fc not in editable):
                 return None, _TARGET
-            if writing and all(flags):
+            if writing and not snapping and all(flags):
                 return None, _UNSAFE
             points = ()
             if snapshot:
@@ -89,6 +138,8 @@ def _inspect(context, command, snapshot):
                  area.spaces.active.as_pointer(), regions[0].as_pointer(),
                  obj.session_uid, action.session_uid, data.action_slot.as_pointer(),
                  obj.name, action.name, tuple(sorted(rows)))
+    if snap_state is not None:
+        signature = (*signature[:-3], tuple(sorted(snap_state)), *signature[-3:])
     return (signature, area, regions[0]), ''
 
 

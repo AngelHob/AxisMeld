@@ -16,14 +16,20 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def invoke(self, context, event):
-        if self.command not in {edit_keys.CUT, edit_keys.DELETE}:
+        if self.command not in {edit_keys.CUT, edit_keys.DELETE, edit_keys.SNAP}:
             return {'CANCELLED'}
         self._source = menubar_runtime.source_token(context)
         target, _reason = edit_keys.targets(context, self.command)
         if not target or not menubar_runtime._from_token(context, self._source, True):
             return {'CANCELLED'}
         self._signature = target[0]
-        title = 'Cut Keys' if self.command == edit_keys.CUT else 'Delete Keys'
+        if self.command == edit_keys.SNAP:
+            if all(p[1][0].is_integer() for row in self._signature[-1] for p in row[-1]):
+                self.report({'INFO'}, iface('Selected keys are already on whole frames.'))
+                return {'CANCELLED'}
+            title = 'Snap Selected Keys to Nearest Whole Frames'
+        else:
+            title = 'Cut Keys' if self.command == edit_keys.CUT else 'Delete Keys'
         return context.window_manager.invoke_props_dialog(
             self, width=460, title=iface(title), confirm_text=iface(title), translate=False)
 
@@ -32,7 +38,10 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
         self.layout.label(text=obj, icon='OBJECT_DATA', translate=False)
         self.layout.label(text=action, icon='ACTION', translate=False)
         for path, index, _pointer, _size, points in rows:
-            times = ', '.join(str(p[1][0]) for p in points[:5])
+            if self.command == edit_keys.SNAP:
+                times = ', '.join(f'{p[1][0]:g} → {edit_keys.nearest_frame(p[1][0])}' for p in points[:5])
+            else:
+                times = ', '.join(str(p[1][0]) for p in points[:5])
             if len(points) > 5:
                 times += ', …'
             self.layout.label(text=f'{path}[{index}]  × {len(points)}  ({times})', translate=False)
@@ -50,6 +59,8 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
                 target, _reason = edit_keys.targets(bpy.context, self.command)
                 if target and target[0] == expected:
                     with bpy.context.temp_override(area=target[1], region=target[2]):
+                        if self.command == edit_keys.SNAP:
+                            return bpy.ops.graph.snap('EXEC_DEFAULT', False, type='NEAREST_FRAME')
                         if self.command == edit_keys.CUT:
                             if 'FINISHED' not in bpy.ops.graph.copy('EXEC_DEFAULT', False):
                                 return {'CANCELLED'}

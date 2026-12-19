@@ -153,6 +153,8 @@ constexpr char view_sequence[] = "file.view_sequence";
 constexpr char import_movie[] = "view.import_movie";
 constexpr char image_plane_attributes[] = "view.image_plane_attributes";
 constexpr char film_gate[] = "view.film_gate";
+constexpr char no_gate[] = "view.no_gate";
+constexpr char resolution_gate[] = "view.resolution_gate";
 constexpr char gate_mask[] = "view.gate_mask";
 constexpr char safe_areas[] = "view.safe_areas";
 constexpr char default_material[] = "view.use_default_material";
@@ -247,6 +249,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.cut_keys",
                                                   "edit.copy_keys",
                                                   "edit.delete_keys",
+                                                  "edit.snap_keys",
                                                   "edit.clear_object_constraints",
                                                   "edit.clear_motion_paths",
                                                   "sets.quick_create",
@@ -476,6 +479,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.walk",
                                                   "view.walk.options",
                                                   film_gate,
+                                                  no_gate,
+                                                  resolution_gate,
                                                   gate_mask,
                                                   safe_areas,
                                                   default_material,
@@ -616,7 +621,8 @@ struct Parser {
     };
     if (!key_matches("edit.cut_keys", "maya.common.edit.keys.cut_keys") ||
         !key_matches("edit.copy_keys", "maya.common.edit.keys.copy_keys") ||
-        !key_matches("edit.delete_keys", "maya.common.edit.keys.delete_keys"))
+        !key_matches("edit.delete_keys", "maya.common.edit.keys.delete_keys") ||
+        !key_matches("edit.snap_keys", "maya.common.edit.keys.snap_keys"))
     {
       return false;
     }
@@ -973,7 +979,10 @@ struct Parser {
               out.command == image_plane_attributes) &&
              parent_id != "maya.pane.view.image_plane") ||
             !panel_matches(film_gate, "maya.pane.view.camera_settings.film_gate") ||
-            (out.command == film_gate && parent_id != "maya.pane.view.camera_settings") ||
+            !panel_matches(no_gate, "maya.pane.view.camera_settings.no_gate") ||
+            !panel_matches(resolution_gate, "maya.pane.view.camera_settings.resolution_gate") ||
+            ((out.command == film_gate || out.command == no_gate || out.command == resolution_gate) &&
+             parent_id != "maya.pane.view.camera_settings") ||
             !panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||
             !panel_matches(safe_areas, "maya.pane.view.camera_settings.safe_action") ||
             !panel_matches(default_material, "maya.pane.shading.use_default_material") ||

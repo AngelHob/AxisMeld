@@ -805,6 +805,8 @@
 "pivot.origin_geometry",
 "sculpt.bulge",
 "sculpt.bulge.options",
+"sculpt.detail_filter",
+"sculpt.detail_filter.options",
 "sculpt.fill",
 "sculpt.fill.options",
 "sculpt.flatten",

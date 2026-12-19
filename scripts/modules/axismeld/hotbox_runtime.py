@@ -866,7 +866,8 @@ def validate_snapshot(value):
                     raise ValueError('Invalid Look at Selection row')
             elif node['command'] in cameras or identifier in cameras.values():
                 if (cameras.get(node['command']) != identifier or children or
-                        (node['command'] == viewport_actions.FILM_GATE and
+                        ((node['command'] == viewport_actions.FILM_GATE or
+                          node['command'] in viewport_actions.FRAME_CHOICES) and
                          parent_id != 'maya.pane.view.camera_settings') or
                         (node['command'] in {viewport_actions.CAMERA_ATTRIBUTES, viewport_actions.LOCK_CAMERA} and
                          parent_id != 'pane.view')):
@@ -1313,7 +1314,10 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                     node['enabled'] = False
                     node['reason'] = 'Maya state adapter not implemented; current state is unavailable'
             if node['enabled']:
-                node['reason'] = MAYA_ADAPTATION_REASONS.get(identifier, '')
+                if node['command'] in viewport_actions.FRAME_CHOICES:
+                    node['reason'] = viewport_actions.COMMANDS[node['command']][2]
+                else:
+                    node['reason'] = MAYA_ADAPTATION_REASONS.get(identifier, '')
     return menus
 
 

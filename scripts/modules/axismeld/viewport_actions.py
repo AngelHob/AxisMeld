@@ -153,6 +153,9 @@ LOOK_AT_SELECTION = 'view.look_at_selection'
 ALIGN_TO_FACE = 'view.align_camera_to_polygon'
 GATE_MASK = 'view.gate_mask'
 FILM_GATE = 'view.film_gate'
+NO_GATE = 'view.no_gate'
+RESOLUTION_GATE = 'view.resolution_gate'
+FRAME_CHOICES = MappingProxyType({NO_GATE: False, RESOLUTION_GATE: True})
 SAFE_AREAS = 'view.safe_areas'
 _CAMERA_GUIDES = MappingProxyType({FILM_GATE: 'show_sensor', SAFE_AREAS: 'show_safe_areas'})
 DEFAULT_MATERIAL = 'view.use_default_material'
@@ -178,6 +181,8 @@ SHADING_ROWS = MappingProxyType({FLAT_MESH: 'maya.pane.shading.flat_shade_all',
 CAMERA_ROWS = MappingProxyType({CAMERA_ATTRIBUTES: 'maya.pane.view.camera_attribute_editor',
                                 LOCK_CAMERA: 'maya.pane.view.lock_camera',
                                 FILM_GATE: 'maya.pane.view.camera_settings.film_gate',
+                                NO_GATE: 'maya.pane.view.camera_settings.no_gate',
+                                RESOLUTION_GATE: 'maya.pane.view.camera_settings.resolution_gate',
                                 GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
                                 SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
 AUTO_LOAD = MappingProxyType({
@@ -261,6 +266,10 @@ COMMANDS = MappingProxyType({
                         'Aim a single free perspective view at the selection without moving the eye or changing the lens.'),
     ALIGN_TO_FACE: (ALIGN_TO_FACE, ('View', 'Align Camera To Polygon'),
                     'Face one selected polygon from its normal side in a single unlocked free view. Use Face Select on one mesh without modifiers or shape keys.'),
+    NO_GATE: (NO_GATE, ('View', 'Camera Settings', 'Hide Resolution Frame and Guides'),
+              'Hide the resolution frame and camera guides in this viewport. Keep the mask and camera settings.'),
+    RESOLUTION_GATE: (RESOLUTION_GATE, ('View', 'Camera Settings', 'Show Resolution Frame and Guides'),
+                      'Show the resolution frame and enabled camera guides in this viewport without reframing.'),
     FILM_GATE: (FILM_GATE, ('View', 'Camera Settings', 'Film Gate (Sensor, Shared Camera)'),
                 'Toggle the shared camera sensor outline without changing framing. Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
     GATE_MASK: (GATE_MASK, ('View', 'Camera Settings', 'Gate Mask'),
@@ -387,12 +396,17 @@ def insert_lists(context, menus):
                               label='视区裁剪范围…' if chinese else CLIP_LABEL,
                               enabled=True, reason=COMMANDS[VIEW_CLIP][2], children=[]))
         rows = settings[0]['children']
-        # Native sensor guides are independent of the always-present camera frame.
+        # The sensor setting belongs to the camera. The two frame presets gate all
+        # camera guides in the viewport without changing that shared setting.
+        frame_rows = {CAMERA_ROWS[key]: key for key in FRAME_CHOICES}
         for row in rows:
+            if row['id'] in frame_rows and row['kind'] == 'disabled' and not row['children']:
+                key = frame_rows[row['id']]
+                row.update(kind='command', command=key, enabled=True, reason='',
+                           label=COMMANDS[key][1][-1], indicator='radio', checked=False)
             if row['id'] == CAMERA_ROWS[FILM_GATE] and row['kind'] == 'disabled':
                 row.update(kind='command', command=FILM_GATE, enabled=True, reason='',
                            label=COMMANDS[FILM_GATE][1][-1], indicator='checkbox', checked=False)
-                break
         for i, (action, title) in enumerate(zip(rows, rows[1:])):
             if (action['id'] == CAMERA_ROWS[SAFE_AREAS] and
                     title['id'] == 'maya.pane.view.camera_settings.safe_title' and
@@ -497,6 +511,8 @@ def _camera_display(context, command):
         return None
     data = camera.data
     overlay = view.overlay
+    if command in FRAME_CHOICES:
+        return overlay, 'show_camera_guides'
     if command == GATE_MASK:
         # The viewport mask is drawn independently of the overlays master switch.
         if data.show_passepartout and data.passepartout_alpha > 0.000001:
@@ -694,6 +710,9 @@ def _view_toggle(command):
 
 
 def command_state(context, command):
+    if command in FRAME_CHOICES:
+        target = _camera_display(context, command)
+        return ('radio', getattr(*target) == FRAME_CHOICES[command]) if target else None
     if command == VIEWPORT_HUD:
         value = getattr(getattr(context, 'space_data', None), 'axismeld_viewport_hud', None)
         return ('checkbox', value) if value is not None else None
@@ -794,6 +813,15 @@ _VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, LOCK_CAMERA, UNDOABLE_MOVEMEN
 
 
 def available(context, command):
+    if command in FRAME_CHOICES:
+        if (not _viewport_context(context) or context.area.spaces.active != context.space_data or
+                not _camera_display(context, command)):
+            return False, 'Use a camera view to change the resolution frame and guides.'
+        if not context.space_data.overlay.show_overlays:
+            return False, 'Enable overlays in this viewport first'
+        if command == NO_GATE and (context.space_data.lock_camera or context.scene.render.use_border):
+            return False, 'Keep camera warnings visible while the camera is locked or a render region is enabled.'
+        return True, ''
     if command == VIEWPORT_HUD:
         if not _viewport_context(context) or command_state(context, command) is None:
             return False, 'This HUD setting requires a supported 3D viewport'
@@ -915,6 +943,13 @@ def available(context, command):
 
 
 def run(context, command):
+    if command in FRAME_CHOICES:
+        if not available(context, command)[0]:
+            return {'CANCELLED'}
+        overlay = context.space_data.overlay
+        if overlay.show_camera_guides != FRAME_CHOICES[command]:
+            overlay.show_camera_guides = FRAME_CHOICES[command]
+        return {'FINISHED'}
     if command == VIEWPORT_HUD:
         if not available(context, command)[0]:
             return {'CANCELLED'}

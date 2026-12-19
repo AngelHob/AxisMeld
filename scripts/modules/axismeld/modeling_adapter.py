@@ -303,6 +303,11 @@ def available(context, command, *, cache=None, panel_preview=False):
     if context.mode == 'OBJECT' and (command in sculpt_brushes.BRUSHES or command in sculpt_brushes.OPTIONS):
         from . import sculpt_entry
         return sculpt_entry.available(context, command, cache=cache)
+    if command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
+        from . import sculpt_detail_filter
+        if sculpt_detail_filter.AXISMELD_OT_detail_filter.poll(context):
+            return True, ''
+        return False, 'Use Sculpt Mode on one local, unshared static mesh without modifiers, shape keys, dynamic topology or auto-masking'
     if command in sculpt_brushes.OPTIONS:
         from . import sculpt_options
         return sculpt_options.available(context, command, cache=cache)
@@ -410,6 +415,8 @@ def run(context, command, *, invoke=True):
     if command in sculpt_targets.DELEGATES:
         return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
     if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
+        return {'CANCELLED'}
+    if not invoke and command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         return {'CANCELLED'}
     if not invoke and command.startswith('deform.paint_'):
         return {'CANCELLED'}

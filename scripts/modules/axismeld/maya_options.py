@@ -214,6 +214,10 @@ def _edit_mesh_option(reference, command):
 
 
 def _mesh_tools_option(reference, command):
+    if command == 'sculpt.detail_filter' and _fixed_pair(
+            reference, 'maya.modeling.mesh_tools.sculpting_tools.amplify_tool',
+            'SetMeshAmplifyTool', 'ShowMeshAmplifyToolOptions'):
+        return command + '.options'
     if command in sculpt_targets.ROWS:
         slug, stem, *_ = sculpt_targets.ROWS[command]
         if _fixed_pair(reference, 'maya.modeling.mesh_tools.sculpting_tools.' + slug,
@@ -316,6 +320,7 @@ DIALOGS = frozenset({
     *(body + '.options' for body in _MESH_DISPLAY_BOXES),
     *(body + '.options' for body in _DISPLAY_BOXES),
     'mesh.conform.options', 'mesh.paint_reduce_weights.options', 'mesh.paint_transfer_attributes.options',
+    'sculpt.detail_filter.options',
     *sculpt_targets.OPTIONS,
     *sculpt_brushes.OPTIONS,
     'transform.apply_all.options', 'transform.reset_all.options',

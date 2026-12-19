@@ -9,7 +9,7 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1203,
+  "command_count": 1205,
   "category_commands": {
     "Select": 133,
     "Display": 175,
@@ -18,7 +18,7 @@
     "Create": 102,
     "Mesh": 96,
     "Edit Mesh": 97,
-    "Mesh Tools": 79,
+    "Mesh Tools": 81,
     "Mesh Display": 71,
     "Curves": 75,
     "Surfaces": 82,
@@ -35961,6 +35961,86 @@
       "source": "scripts/modules/axismeld/mesh_flip.py",
       "maya": [
         "FlipMesh"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.detail_filter",
+      "label": "Enhance Details (Mesh Filter)…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.detail_filter",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect.",
+      "source": "scripts/modules/axismeld/sculpt_detail_filter.py",
+      "maya": [
+        "SetMeshAmplifyTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.detail_filter.options",
+      "label": "Enhance Details (Mesh Filter) Options…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.detail_filter",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect.",
+      "source": "scripts/modules/axismeld/sculpt_detail_filter.py",
+      "maya": [
+        "ShowMeshAmplifyToolOptions"
       ],
       "key": null,
       "ctrl": false,
