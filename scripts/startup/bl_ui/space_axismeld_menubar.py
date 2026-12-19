@@ -18,7 +18,7 @@ from axismeld import viewport_hud, object_partitions
 from axismeld import (attribute_spreadsheet, file_path_editor, menubar_actions, window_channel_control,
                        window_layers, window_light_linking, window_lights, window_node_choice,
                        window_playblast, window_render_properties)
-from axismeld import edit_by_type_ui, file_format_options, file_reference_options, file_save_options
+from axismeld import edit_by_type_ui, edit_keys_ui, file_format_options, file_reference_options, file_save_options
 from axismeld import recent_projects, scene_archive
 from . import space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
@@ -1025,6 +1025,8 @@ def _search_names(row, node, caption, *, options=False):
     if not options and node.get('action_key') in menubar_actions.WINDOW_ADAPTERS and node.get('path'):
         original = node['path'][-1]
         names.extend((original, iface(original, MENU_CONTEXT)))
+    if not options and node.get('action_key') == 'editor.nla':
+        names.extend(('CharacterAnimationEditor', 'Trax Editor', iface('Trax Editor', MENU_CONTEXT)))
     if not options and node.get('command') == 'display.transform_center':
         names.extend(('ToggleRotationPivots', 'ToggleScalePivots', 'Rotate Pivots', 'Scale Pivots'))
     if caption and caption.isascii():
@@ -1226,6 +1228,8 @@ def _menu_nodes(context, identifier):
     # Keep old shelf IDs in _NODES. The two native history rows own the drag targets.
     nodes = [n for n in _NODES[identifier].get('children', ())
              if n['id'] not in {'menubar.command.edit.repeat_native', 'menubar.command.edit.adjust_last_operation'}]
+    if identifier == menubar_actions.ANIMATION_MENU:
+        return menubar_actions.clip_rows(nodes)
     if identifier == WORKSPACE_MENU and enabled(context):
         from . import space_axismeld_workspaces
         return space_axismeld_workspaces.window_items(nodes)
@@ -1395,7 +1399,7 @@ def unregister_props():
 classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
             *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
             *window_playblast.classes, *window_node_choice.classes,
-            *edit_by_type_ui.classes, *file_format_options.classes, *file_reference_options.classes,
+            *edit_by_type_ui.classes, *edit_keys_ui.classes, *file_format_options.classes, *file_reference_options.classes,
             *file_save_options.classes,
             *recent_projects.classes, *scene_archive.classes,
             AXISMELD_MT_export_selection,

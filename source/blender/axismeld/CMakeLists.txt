@@ -46,6 +46,10 @@ if(WITH_GTESTS)
       ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/modeling_common.py
       ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/modeling_mesh.py
       ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/sculpt_brushes.py
+      ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/sculpt_targets.py
+      ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/edit_keys.py
+      ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/viewport_actions.py
+      ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/menubar_actions.py
       ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/modeling_shapes.py
       ${CMAKE_SOURCE_DIR}/scripts/modules/axismeld/modeling_gaps.py
     VERBATIM

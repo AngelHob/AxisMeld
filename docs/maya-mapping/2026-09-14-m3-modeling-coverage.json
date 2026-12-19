@@ -9,16 +9,16 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1189,
+  "command_count": 1195,
   "category_commands": {
     "Select": 133,
-    "Display": 172,
+    "Display": 174,
     "Modify": 152,
     "Edit": 38,
     "Create": 100,
     "Mesh": 96,
     "Edit Mesh": 96,
-    "Mesh Tools": 75,
+    "Mesh Tools": 79,
     "Mesh Display": 71,
     "Curves": 75,
     "Surfaces": 82,
@@ -6851,6 +6851,86 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_setting; Maya ShowCameras",
       "maya": [
         "ShowCameras"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_type_armature",
+      "label": "Armature Objects (This View)",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_setting",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "display.hide_type_armature"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport Settings"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Hide whole armature objects and their bone shapes in this view.",
+      "source": "source/blender/makesrna/intern/rna_space.cc; Maya buildDisplayMenu.mel",
+      "maya": [
+        "HideJoints"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_type_armature",
+      "label": "Armature Objects (This View)",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_setting",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "display.show_type_armature"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport Settings"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Allow armatures in this view. Hidden objects and bone overlays stay unchanged.",
+      "source": "source/blender/makesrna/intern/rna_space.cc; Maya buildDisplayMenu.mel",
+      "maya": [
+        "ShowJoints"
       ],
       "key": null,
       "ctrl": false,
@@ -37354,6 +37434,182 @@
       "source": "scripts/modules/axismeld/split_projected_copy.py; source/blender/editors/mesh/editmesh_knife_project.cc",
       "maya": [
         "SplitMeshWithProjectedCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.smooth_target",
+      "label": "Smooth Active Shape Key",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Smooth"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode: activate Smooth for the isolated active shape key.",
+      "source": "scripts/modules/axismeld/sculpt_targets.py",
+      "maya": [
+        "SetMeshSmoothTargetTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.smooth_target.options",
+      "label": "Smooth Active Shape Key Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.smooth.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode: activate Smooth for the isolated active shape key. Show Tool Settings.",
+      "source": "scripts/modules/axismeld/sculpt_targets.py",
+      "maya": [
+        "ShowMeshSmoothTargetToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.mask_target",
+      "label": "Paint Active Shape Key Mask Weights",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "blend_shape"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Object Mode: paint the assigned vertex group. Zero hides the deformation.",
+      "source": "scripts/modules/axismeld/sculpt_targets.py",
+      "maya": [
+        "SetMeshMaskTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.mask_target.options",
+      "label": "Paint Active Shape Key Mask Weights Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "blend_shape"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Object Mode: paint the assigned vertex group. Zero hides the deformation. Show Tool Settings.",
+      "source": "scripts/modules/axismeld/sculpt_targets.py",
+      "maya": [
+        "ShowMeshMaskToolOptions"
       ],
       "key": null,
       "ctrl": false,

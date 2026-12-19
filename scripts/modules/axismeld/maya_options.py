@@ -4,6 +4,7 @@
 from .creation_hotbox import POLYGON_OPTIONS, polygon_option
 from .curve_create_entries import CURVE_CREATE_OPTIONS, curve_create_option
 from .modeling_common import NURBS_OPTIONS, nurbs_option
+from . import sculpt_targets
 from . import file_workflows, mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
 from . import create_object_entries, pane_renderer, viewport_actions
 from . import stroke_convert_entries
@@ -211,6 +212,12 @@ def _edit_mesh_option(reference, command):
 
 
 def _mesh_tools_option(reference, command):
+    if command in sculpt_targets.ROWS:
+        slug, stem, *_ = sculpt_targets.ROWS[command]
+        if _fixed_pair(reference, 'maya.modeling.mesh_tools.sculpting_tools.' + slug,
+                       'SetMesh' + stem + 'Tool', 'ShowMesh' + stem + 'ToolOptions'):
+            return command + '.options'
+        return None
     if command == 'mesh.make_hole_copy' and _fixed_pair(
             reference, 'maya.modeling.mesh_tools.make_hole', 'MakeHoleTool'):
         return command + '.options'
@@ -306,6 +313,7 @@ DIALOGS = frozenset({
     *(body + '.options' for body in _MESH_DISPLAY_BOXES),
     *(body + '.options' for body in _DISPLAY_BOXES),
     'mesh.conform.options', 'mesh.paint_reduce_weights.options', 'mesh.paint_transfer_attributes.options',
+    *sculpt_targets.OPTIONS,
     *sculpt_brushes.OPTIONS,
     'transform.apply_all.options', 'transform.reset_all.options',
     'surface.subdiv_copy.options',

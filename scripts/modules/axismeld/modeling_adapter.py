@@ -7,6 +7,7 @@ from .polygon_display_keys import POLYGON_COMMANDS
 from .modeling_registry import SPECS
 from .modeling_common import WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
+from . import sculpt_targets
 from . import sculpt_brushes, select_bones_entries
 
 MODES = frozenset({'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'})
@@ -292,6 +293,11 @@ _SELECTION_HINTS = {
 def available(context, command, *, cache=None, panel_preview=False):
     """Per-draw cache and cheap topology preview must never be used for dispatch."""
     command = _mode_command(context, command)
+    if command in sculpt_targets.DELEGATES:
+        delegate = sculpt_targets.DELEGATES[command]
+        if delegate.startswith('sculpt.') and not sculpt_targets.smooth_target(context):
+            return False, 'In Sculpt Mode, isolate an unlocked relative shape key on a single-user mesh without modifiers or dependent keys'
+        return available(context, delegate, cache=cache, panel_preview=panel_preview)
     if context.mode == 'OBJECT' and (command in sculpt_brushes.BRUSHES or command in sculpt_brushes.OPTIONS):
         from . import sculpt_entry
         return sculpt_entry.available(context, command, cache=cache)
@@ -399,6 +405,8 @@ def run(context, command, *, invoke=True):
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
+    if command in sculpt_targets.DELEGATES:
+        return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
     if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
         return {'CANCELLED'}
     if not invoke and command.startswith('deform.paint_'):

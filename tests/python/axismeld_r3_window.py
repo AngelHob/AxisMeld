@@ -70,6 +70,15 @@ from axismeld_r4_floating_cases import cases as floating_cases
 from axismeld_r4_virtual_cases import cases as virtual_cases
 from axismeld_r4_workspace_cases import cases as workspace_cases
 from axismeld_r4_shape_cases import cases as shape_cases
+from axismeld_r5_panel_cases import cases as r5_panel
+from axismeld_r5_animation_cases import cases as r5_animation
+from axismeld_r5_model_cases import cases as r5_model
+from axismeld_r5_display_cases import cases as r5_display
+from axismeld_r5_pinned_cases import cases as r5_pinned
+from axismeld_r5_key_cases import cases as r5_key
+from axismeld_r5_layer_cases import cases as r5_layer
+from axismeld_r6_shading_cases import cases as r6_shading
+from axismeld_r6_channel_cases import cases as r6_channel
 
 ctx = bpy.context
 root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
@@ -87,7 +96,9 @@ def suite():
              *keys(), *primitives(), *lightings(), *bones(), *displays(),
              *navigation(), *conversions(), *options(), *targets(), *panels(), *uv_cases(),
              *virtual_cases(), *workspace_cases(), *shape_cases(), *channel_cases(),
-             *filter_cases(), *floating_cases(), *layer_cases()]
+             *filter_cases(), *floating_cases(), *layer_cases(),
+             *r5_panel(), *r5_animation(), *r5_model(), *r5_display(),
+             *r5_pinned(), *r5_key(), *r5_layer(), *r6_shading(), *r6_channel()]
     cases = dict(tests)
     selected = json.loads(os.environ['AXM_R3_CASES'])
     assert len(cases) == len(tests) and set(selected) <= cases.keys(), selected

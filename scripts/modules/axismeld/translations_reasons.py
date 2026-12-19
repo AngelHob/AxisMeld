@@ -147,6 +147,10 @@ ZH_HANS = {
         "在物体模式下设为实体显示。在曲面编辑模式下，仅当“仅显示曲面控制笼”已启用时，才恢复当前视图中的几何体显示。",
     "Set the Euler order on static local objects. For animated or locked objects use Blender Object Properties > Transform.":
         "设置本地静态物体的欧拉旋转顺序。对于有动画或已锁定的物体，请使用 Blender 的“物体属性 > 变换”。",
+    "Keep the existing Image Editor mode in this panel.":
+        "保留此面板已有的图像编辑器模式。",
+    "Show the UV Editor in this panel.":
+        "在当前面板中显示 UV 编辑器。",
     "Show Nonlinear Animation in this panel.":
         "在当前面板中显示非线性动画编辑器。",
     "Show and select a non-rendering copy of the original control curve. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.":

@@ -20,6 +20,7 @@
 #include "BLI_rect.hh"
 #include "BLI_string.hh"
 #include "BLI_utildefines.hh"
+#include "BLI_vector.hh"
 
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
@@ -79,6 +80,12 @@ static int section_for(const Panel *panel)
   return -1;
 }
 
+bool channel_stack_active(const ARegion *region)
+{
+  const auto &stack = region->runtime->channel_stack;
+  return stack && stack->active;
+}
+
 static const rcti *block_clip(const ARegion *region, const Block *block)
 {
   const auto &stack = region->runtime->channel_stack;
@@ -86,7 +93,8 @@ static const rcti *block_clip(const ARegion *region, const Block *block)
     return nullptr;
   }
   const int i = section_for(block->panel);
-  return i == -1 ? nullptr : &stack->bounds[i];
+  /* Layout admitted only the four sections and pinned panels with their descendants. */
+  return &stack->bounds[i == -1 ? Channels : i];
 }
 
 bool channel_stack_hit(const ARegion *region, const Block *block, const int xy[2])
@@ -107,24 +115,47 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
   }
   if (region->regiontype != RGN_TYPE_UI || region->winy < 4 || !CTX_wm_area(C) ||
       CTX_wm_area(C)->spacetype != SPACE_VIEW3D ||
-      BKE_region_panel_categories_search_filter_visible(region))
+      BKE_region_panel_categories_search_filter_visible(region) ||
+      (region->flag & RGN_FLAG_SEARCH_FILTER_ACTIVE))
   {
     return false;
   }
   std::array<Panel *, SectionCount> parts{};
+  Vector<Panel *, 4> pinned;
   for (Panel &panel : region->panels) {
     if (!panel_is_active(&panel)) {
       continue;
     }
     const int i = section_for(&panel);
-    /* An add-on or a pinned panel must never be hidden under a custom clip. */
-    if (i == -1 || parts[i]) {
+    if (i == -1) {
+      /* Keep search, third-party categories and panel reordering in native layout. */
+      if (!panel.type || !(panel.flag & PNL_PIN) || !panel_can_be_pinned(&panel) ||
+          (panel.type->flag & PANEL_TYPE_NO_HEADER) || panel_is_dragging(&panel))
+      {
+        return false;
+      }
+      pinned.append(&panel);
+      continue;
+    }
+    if (parts[i] || !panel.children.is_empty()) {
       return false;
     }
     parts[i] = &panel;
   }
   if (std::find(parts.begin(), parts.end(), nullptr) != parts.end()) {
     return false;
+  }
+  if (pinned.size() > 1) {
+    std::stable_sort(pinned.begin(), pinned.end(), [](const Panel *a, const Panel *b) {
+      return a->sortorder < b->sortorder;
+    });
+  }
+  /* panel_size_y includes the header and open descendants. For a collapsed root it
+   * counts only the header, even though sizey still describes the expanded body. */
+  const int gap = int(UI_PANEL_MARGIN_Y);
+  int extra_height = pinned.is_empty() ? 0 : gap;
+  for (const Panel *panel : pinned) {
+    extra_height += gap + panel_size_y(panel);
   }
   if (!storage || storage.use_count() > 1) {
     storage = std::make_shared<ChannelStack>();
@@ -137,37 +168,65 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
   s.scale = float(height) / units;
   const float unit = UI_UNIT_Y * s.scale;
   const int half = std::clamp(int(std::round(unit * 0.22f)), 1, height / 4);
-  const int min_pane = std::min(int(4 * unit) + half, height / 2);
+  auto pixels = [&](const int index) { return int(std::ceil(parts[index]->sizey * s.scale)); };
+  const int row = std::max(1, int(std::ceil(unit)));
+  const int free_height = height - 2 * half - pixels(ChannelBar) - pixels(LayerBar);
+  /* In a very short sidebar, let the two headers scroll with their respective bodies.
+   * Otherwise reserve both measured bars (Layers may wrap) plus one or two rows each. */
+  const bool compact = free_height < 2 * row;
+  const int body_min = compact ? std::min(row, height / 2 - half) :
+                                 std::min(2 * row, free_height / 2);
+  const int min_upper = half + body_min + (compact ? 0 : pixels(ChannelBar));
+  const int min_lower = half + body_min + (compact ? 0 : pixels(LayerBar));
   const int split = std::clamp(
-      int(std::round(s.layer_fraction * height)), min_pane, height - min_pane);
+      int(std::round(s.layer_fraction * height)), min_lower, height - min_upper);
   const int upper = split + half;
   const int lower = split - half;
   const int left = int(std::round(offset_x * s.scale));
   const int right = std::min<int>(region->winx,
                                   left + int(std::round(parts[ChannelBar]->sizex * s.scale)));
-  auto pixels = [&](const int index) { return int(std::ceil(parts[index]->sizey * s.scale)); };
-  const int top_bar_bottom = std::max(upper, height - pixels(ChannelBar));
-  const int layer_bar_bottom = std::max(0, lower - pixels(LayerBar));
+  const int top_bar_bottom = compact ? height : height - pixels(ChannelBar);
+  const int layer_bar_bottom = compact ? lower : lower - pixels(LayerBar);
 
   s.grip = {left, right, lower, upper};
   s.bounds[ChannelBar] = {left, right, top_bar_bottom, height};
   s.bounds[Channels] = {left, right, upper, top_bar_bottom};
   s.bounds[LayerBar] = {left, right, layer_bar_bottom, lower};
   s.bounds[Layers] = {left, right, 0, layer_bar_bottom};
+  if (compact) {
+    s.bounds[ChannelBar] = s.bounds[Channels];
+    s.bounds[LayerBar] = s.bounds[Layers];
+  }
 
   *x = 0;
   for (int i = 0; i < SectionCount; i++) {
     Panel &panel = *parts[i];
     const rcti &box = s.bounds[i];
     int offset = 0;
-    if (i == Channels || i == Layers) {
-      const int pane = i == Channels ? 0 : 1;
-      s.limit[pane] = std::max(0, pixels(i) - BLI_rcti_size_y(&box));
+    if (compact || i == Channels || i == Layers) {
+      const int pane = i < LayerBar ? 0 : 1;
+      const int bar = pane ? LayerBar : ChannelBar;
+      const int body = pane ? Layers : Channels;
+      const int units_y = parts[body]->sizey + (pane ? 0 : extra_height) +
+                          (compact ? parts[bar]->sizey : 0);
+      const int content = int(std::ceil(units_y * s.scale));
+      s.limit[pane] = std::max(0, content - BLI_rcti_size_y(&box));
       offset = s.scroll[pane] = std::clamp(s.scroll[pane], 0, s.limit[pane]);
     }
     panel.ofsx = panel.runtime->region_ofsx = offset_x;
     panel.ofsy = int(std::round((box.ymax - height + offset) / s.scale)) - panel.sizey;
+    if (compact && (i == Channels || i == Layers)) {
+      panel.ofsy -= parts[i == Channels ? ChannelBar : LayerBar]->sizey;
+    }
     *x = std::max(*x, offset_x + panel.sizex);
+  }
+  int bottom = parts[Channels]->ofsy;
+  for (Panel *panel : pinned) {
+    panel->runtime->region_ofsx = offset_x;
+    panel->ofsx = offset_x + int(UI_PANEL_MARGIN_X);
+    bottom -= gap + panel_size_y(panel);
+    panel->ofsy = bottom - (panel_is_closed(panel) ? panel->sizey : 0);
+    *x = std::max(*x, panel->ofsx + panel->sizex);
   }
   /* Use the sidebar's zoom, but don't pan both panes when scrolling one. */
   if (!was_active || v2d.cur.ymax != 0.0f) {

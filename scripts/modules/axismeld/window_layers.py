@@ -8,9 +8,18 @@ from .commands import PRESET_NAME
 
 KEY = 'window.display_layers'
 _PANEL = 'VIEW3D_PT_axismeld_display_layers'
+_ANIMATION = 'window.animation_layers'
+_TRACKS = 'VIEW3D_PT_axismeld_animation_layers'
 
 
-def available(context):
+def target(context, key):
+    obj = context.active_object
+    if key != _ANIMATION or not obj or not obj.select_get(view_layer=context.view_layer):
+        return None
+    return context.scene.session_uid, context.view_layer.as_pointer(), obj.session_uid
+
+
+def available(context, key=KEY):
     from bl_ui import space_axismeld_dock as dock
     try:
         window = context.window
@@ -22,7 +31,10 @@ def available(context):
             return False, 'Source window is unavailable'
         if context.window_manager.keyconfigs.active.name != PRESET_NAME or not dock.is_maya(context):
             return False, 'Requires a Maya workspace sidebar'
-        if not hasattr(bpy.types, _PANEL) or not bpy.ops.wm.call_panel.poll():
+        if key == _ANIMATION and not target(context, key):
+            return False, 'Select an object to view NLA tracks'
+        panel = _TRACKS if key == _ANIMATION else _PANEL
+        if key not in {KEY, _ANIMATION} or not hasattr(bpy.types, panel) or not bpy.ops.wm.call_panel.poll():
             return False, 'Native operation is unavailable'
         return True, ''
     except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
@@ -51,19 +63,36 @@ class VIEW3D_PT_axismeld_display_layers(bpy.types.Panel):
         layout.operator_context = 'INVOKE_REGION_WIN'
         row = layout.row(align=True)
         row.label(text=context.view_layer.name, icon='RENDERLAYERS', translate=False)
-        row.operator('axismeld.layer_create', text='', icon='COLLECTION_NEW')
+        from bl_ui.space_axismeld_layer_bar import draw_bar
+        draw_bar(layout.column(align=True), context, popup=True)
         layout.separator()
         VIEW3D_PT_collections.draw(self, context)
 
 
-def run(context):
-    if not available(context)[0]:
+class VIEW3D_PT_axismeld_animation_layers(bpy.types.Panel):
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'HEADER'
+    bl_label = 'Animation Layers (Object NLA Tracks)'
+    bl_ui_units_x = 24
+
+    @classmethod
+    def poll(cls, context):
+        return available(context, _ANIMATION)[0]
+
+    def draw(self, context):
+        from bl_ui.space_axismeld_dock import _animation_layers
+        _animation_layers(self.layout, context)
+
+
+def run(context, key=KEY):
+    if not available(context, key)[0]:
         return {'CANCELLED'}
     try:
-        result = bpy.ops.wm.call_panel('EXEC_DEFAULT', False, name=_PANEL, keep_open=True)
+        panel = _TRACKS if key == _ANIMATION else _PANEL
+        result = bpy.ops.wm.call_panel('EXEC_DEFAULT', False, name=panel, keep_open=True)
     except RuntimeError:
         return {'CANCELLED'}
     return {'FINISHED'} if 'INTERFACE' in result else result
 
 
-classes = (VIEW3D_PT_axismeld_display_layers,)
+classes = (VIEW3D_PT_axismeld_display_layers, VIEW3D_PT_axismeld_animation_layers)

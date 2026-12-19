@@ -4,7 +4,7 @@
 import bpy
 from bpy.props import IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
-from axismeld import channel_actions, menubar_runtime
+from axismeld import channel_actions, menubar_runtime, popup_choices
 from axismeld.translations import iface, tip
 
 _CHANNEL = 'Channel Box'
@@ -792,6 +792,114 @@ class AXISMELD_OT_channel_scrub(Operator):
         return _channel_result(self, context, 'OFFSET', result)
 
 
+def _channel_leads(context):
+    """Compute only for Object menu open/commit. Blender exposes Base order, not click order."""
+    from hashlib import sha256
+    if context.mode != 'OBJECT' or not context.window or context.window.view_layer != context.view_layer:
+        return '', ()
+    token = _channel_token(context)
+    active = context.view_layer.objects.active
+    if (not token or active != context.active_object or context.window.screen != context.screen or
+            context.window.scene != context.scene or context.space_data != context.area.spaces.active):
+        return '', ()
+    editable = context.selected_editable_objects or ()
+    if len(editable) < 2:
+        return '', ()
+    selectable = set(context.selectable_objects or ())
+    choices = [o for o in editable if o in selectable and o.mode == 'OBJECT']
+    if active not in choices or len(choices) < 2:
+        return '', ()
+    choices.remove(active)
+    choices.insert(0, active)
+    source = (token, context.workspace.session_uid, context.space_data.as_pointer(),
+              _channel_view(context, token), tuple(o.session_uid for o in context.selected_objects),
+              tuple((o.session_uid, o.name_full) for o in choices))
+    return sha256(repr(source).encode('utf8')).hexdigest(), choices
+
+
+_lead_searches = {}
+
+
+class AXISMELD_OT_channel_lead(Operator):
+    bl_idname = 'axismeld.channel_lead'
+    bl_label = 'Switch Active Object'
+    bl_options = {'INTERNAL', 'UNDO'}
+    bl_property = 'choice'
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    target_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    choice: bpy.props.EnumProperty(items=popup_choices.items('choice'), options={'SKIP_SAVE'},
+                                  translation_context='AXISMELD_CHANNEL_OBJECT_NAME')
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        return _t(context, 'Change the active object without changing the selection',
+                  '切换活动物体，保留当前多选')
+
+    def invoke(self, context, event):
+        if self.target_uid:
+            return self.execute(context)
+        stamp, choices = _channel_leads(context)
+        if not stamp or self.source != stamp:
+            return {'CANCELLED'}
+        popup_choices.bind(self, choice=[
+            (str(obj.session_uid), obj.name_full, '', 'OBJECT_DATA', i)
+            for i, obj in enumerate(choices) if i])
+        # Native enum search copies the properties, not the Python operator instance.
+        window = context.window.as_pointer()
+        _lead_searches.pop(window, None)
+        if len(_lead_searches) >= 4:
+            del _lead_searches[next(iter(_lead_searches))]
+        _lead_searches[window] = self.choice_request, stamp, self._popup_choices
+        context.window_manager.invoke_search_popup(self)
+        return {'INTERFACE'}
+
+    def execute(self, context):
+        stamp, choices = _channel_leads(context)
+        if not stamp or self.source != stamp:
+            return {'CANCELLED'}
+        uid = self.target_uid
+        if not uid:
+            window = context.window.as_pointer()
+            entry = _lead_searches.get(window)
+            if (not entry or entry[:2] != (self.choice_request, stamp) or
+                    not self.properties.is_property_set('choice')):
+                return {'CANCELLED'}
+            uid = self.choice
+            del _lead_searches[window]
+        target = next((obj for obj in choices if str(obj.session_uid) == uid), None)
+        if not target or target == choices[0] or not target.select_get(view_layer=context.view_layer):
+            return {'CANCELLED'}
+        old = _channel_token(context)
+        context.view_layer.objects.active = target
+        if context.view_layer.objects.active != target:
+            return {'CANCELLED'}
+        _scrub_targets.pop(old, None)
+        _scrub_targets.pop(_channel_token(context), None)
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def _channel_lead_menu(layout, context):
+    from .space_axismeld_layout import _t
+    stamp, choices = _channel_leads(context)
+    if not stamp:
+        return
+    layout.separator()
+    layout.label(text=_t(context, 'Active Object · Keep Selection', '活动物体 · 保留多选'), translate=False)
+    layout.label(text=choices[0].name_full, icon='CHECKMARK', translate=False)
+    if len(choices) > 10:
+        text = _t(context, 'Search All Eligible Objects', '搜索全部可切换物体')
+        op = layout.operator('axismeld.channel_lead', text=f'{text} ({len(choices) - 1})',
+                             icon='VIEWZOOM', translate=False)
+        op.source = stamp
+    for obj in choices[1:10]:
+        op = layout.operator('axismeld.channel_lead', text=obj.name_full, icon='OBJECT_DATA', translate=False)
+        op.source, op.target_uid = stamp, str(obj.session_uid)
+
+
 def _channel_menu(layout, context, clicked=None, *, section='ALL'):
     from .space_axismeld_layout import _t
     token = _channel_token(context)
@@ -857,6 +965,7 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
                  _t(context, '4D Rotation Locks (Active Object)', '4D 旋转锁定（活动物体）'))
         layout.prop(target, 'lock_rotations_4d', translate=False, text=label)
     if section == 'OBJECT':
+        _channel_lead_menu(layout, context)
         return
     layout.separator()
     if section == 'ALL':
@@ -1244,8 +1353,9 @@ class VIEW3D_PT_axismeld_layer_bar(_DockPanel, Panel):
 
     def draw(self, context):
         from .space_axismeld_layout import _t
-        bar = self.layout.row(align=True)
-        bar.context_string_set('axismeld_sidebar', _CHANNEL)
+        column = self.layout.column(align=True)
+        column.context_string_set('axismeld_sidebar', _CHANNEL)
+        bar = column.row(align=True)
         row = bar.row(align=True)
         row.alignment = 'LEFT'
         animation = _attribute_view(context) in _anim_views
@@ -1255,12 +1365,13 @@ class VIEW3D_PT_axismeld_layer_bar(_DockPanel, Panel):
             op = row.operator('axismeld.layer_tab', text='' if compact else _t(context, en, zh),
                               translate=False, icon=icon, depress=target == animation)
             op.animation, op.token = target, _panel_token(context, context.area)
-        row = bar.row(align=True)
-        row.alignment = 'RIGHT'
         if animation:
+            row = bar.row(align=True)
+            row.alignment = 'RIGHT'
             row.operator('axismeld.open_editor', text='NLA', icon='NLA', translate=False).editor = 'NLA_EDITOR'
         else:
-            row.operator('axismeld.layer_create', text='', icon='COLLECTION_NEW')
+            from .space_axismeld_layer_bar import draw_bar
+            draw_bar(column, context)
 
 
 class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
@@ -1271,8 +1382,10 @@ class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
     def _draw_collection(self, *args):
         from .space_view3d import VIEW3D_PT_collections
         from .space_axismeld_layer_edit import draw_actions
-        return VIEW3D_PT_collections._draw_collection(self, *args, draw_members=_draw_layer_members,
-                                                      draw_actions=draw_actions)
+        from .space_axismeld_layer_bar import collection_controls
+        members, order = collection_controls(bpy.context, _draw_layer_members)
+        return VIEW3D_PT_collections._draw_collection(self, *args, draw_members=members,
+                                                      draw_actions=draw_actions, order_children=order)
 
     def draw(self, context):
         from .space_view3d import VIEW3D_PT_collections
@@ -1624,6 +1737,13 @@ def panel_target_id(context, editor):
     elif editor == 'ASSETS':
         if any(s.type == 'FILE_BROWSER' and s.browse_mode != 'ASSETS' for s in context.area.spaces):
             return None
+    elif editor == 'UV':
+        # UV shares a SpaceImage with Image, Paint and Render Result. Never repurpose
+        # an unrelated history page, including one that appeared before key release.
+        pages = [s for s in context.area.spaces if s.type == 'IMAGE_EDITOR']
+        if any(s.mode != 'UV' for s in pages):
+            return None
+        return tuple(s.as_pointer() for s in pages)
     elif editor == 'RENDER_RESULT':
         image = bpy.data.images.get('Render Result')
         if (not image or image.source != 'VIEWER' or image.type != 'RENDER_RESULT' or
@@ -2388,6 +2508,8 @@ def _return_hooks():
 
 @bpy.app.handlers.persistent
 def _reset(_unused):
+    from .space_axismeld_layer_bar import reset as reset_display
+    reset_display()
     _pending.clear()
     _panel_requests.clear()
     _attribute_tabs.clear()
@@ -2397,6 +2519,7 @@ def _reset(_unused):
     _scrub_targets.clear()
     _scrub_preview.clear()
     _channel_clipboard.clear()
+    _lead_searches.clear()
 
 
 def register_props():
@@ -2436,6 +2559,7 @@ classes = (
     AXISMELD_OT_layer_members,
     AXISMELD_OT_layer_tab,
     AXISMELD_OT_channel_filter,
+    AXISMELD_OT_channel_lead,
     VIEW3D_MT_axismeld_channel_filter,
     AXISMELD_OT_select_channel,
     AXISMELD_OT_channel_scrub,

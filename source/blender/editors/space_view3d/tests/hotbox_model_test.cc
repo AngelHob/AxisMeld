@@ -96,6 +96,41 @@ TEST(hotbox_model, IndependentOptionLeafHasOneExactParentAndNoGrandchildren)
   }
 }
 
+TEST(hotbox_model, KeyAndPanelEntriesKeepTheirSourceAndOptionRules)
+{
+  MenuSnapshot out{};
+  std::string error;
+  const auto command = [](const std::string &id, const std::string &key, const bool option) {
+    const std::string children = option ?
+        R"({"id":")" + id +
+            R"(.options","kind":"disabled","label":"Options","enabled":false,"reason":"Unavailable","children":[],"command":""})" :
+        "";
+    return R"({"id":")" + id +
+           R"(","kind":"command","label":"Action","enabled":true,"reason":"","children":[)" +
+           children + R"(],"command":")" + key + R"("})";
+  };
+  for (const std::string name : {"cut_keys", "copy_keys", "delete_keys"}) {
+    const std::string parent = "maya.common.edit.keys";
+    const std::string id = parent + "." + name;
+    const std::string key = "edit." + name;
+    ASSERT_TRUE(parse_menu_snapshot(snapshot(menu(parent, command(id, key, true))), out, error))
+        << name << error;
+    EXPECT_TRUE(hotbox_command_closes(key));
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(command(id, key, true)), out, error));
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(menu(parent, command(id, key, false))), out, error));
+  }
+  for (const std::string name : {"uv_editor", "trax_editor"}) {
+    const std::string parent = "maya.pane.panels.panel";
+    const std::string id = parent + "." + name;
+    const std::string key = "panel." + name;
+    ASSERT_TRUE(parse_menu_snapshot(snapshot(menu(parent, command(id, key, false))), out, error))
+        << name << error;
+    EXPECT_TRUE(hotbox_command_closes(key));
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(command(id, key, false)), out, error));
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(menu(parent, command(id, key, true))), out, error));
+  }
+}
+
 TEST(hotbox_model, WorkspaceCommandsBelongToOneRowAndCloseBeforeDispatch)
 {
   MenuSnapshot out{};

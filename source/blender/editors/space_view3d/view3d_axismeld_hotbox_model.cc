@@ -204,6 +204,8 @@ constexpr WindowEditorRow window_editors[] = {
     {"editor.text", "maya.common.windows.general_editors.script_editor"},
     {"editor.console", "maya.common.windows.general_editors.command_shell"},
     {"editor.nla", "maya.common.windows.animation_editors.time_editor"},
+    {"editor.trax", "maya.common.windows.animation_editors.trax_editor"},
+    {"window.animation_layers", "maya.common.windows.relationship_editors.animation_layers"},
     {"editor.shape", "maya.common.windows.animation_editors.shape_editor"},
     {"editor.shader", "maya.common.windows.rendering_editors.hypershade"},
     {"editor.nodes", "maya.common.windows.node_editor"},
@@ -240,6 +242,9 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.overlay_settings",
                                                   "view.gizmo_settings",
                                                   "view.object_types",
+                                                  "edit.cut_keys",
+                                                  "edit.copy_keys",
+                                                  "edit.delete_keys",
                                                   "edit.clear_object_constraints",
                                                   "edit.clear_motion_paths",
                                                   "sets.quick_create",
@@ -276,6 +281,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.script_editor",
                                                   "panel.shape_editor",
                                                   "panel.time_editor",
+                                                  "panel.trax_editor",
+                                                  "panel.uv_editor",
                                                   "panel.reference_editor",
                                                   "panel.edit_layouts",
                                                   "view.look_through_selected",
@@ -304,6 +311,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "editor.text",
                                                   "editor.console",
                                                   "editor.nla",
+                                                  "editor.trax",
+                                                  "window.animation_layers",
                                                   "editor.shape",
                                                   "editor.shader",
                                                   "editor.nodes",
@@ -421,6 +430,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.wireframe",
                                                   "view.shaded",
                                                   "view.scene_lights",
+                                                  "view.no_scene_lights",
                                                   "view.default_lighting",
                                                   "view.flat_lighting",
                                                   "view.shadows",
@@ -589,6 +599,17 @@ struct Parser {
     };
     if (!delete_matches("edit.clear_object_constraints", "maya.common.edit.delete_by_type.constraints") ||
         !delete_matches("edit.clear_motion_paths", "maya.common.edit.delete_by_type.motion_paths"))
+    {
+      return false;
+    }
+    const auto key_matches = [&](const std::string_view key, const std::string_view id) {
+      return (out.command != key && out.id != id) ||
+             (kind == "command" && out.command == key && out.id == id &&
+              parent_id == "maya.common.edit.keys" && children->elements().size() == 1);
+    };
+    if (!key_matches("edit.cut_keys", "maya.common.edit.keys.cut_keys") ||
+        !key_matches("edit.copy_keys", "maya.common.edit.keys.copy_keys") ||
+        !key_matches("edit.delete_keys", "maya.common.edit.keys.delete_keys"))
     {
       return false;
     }
@@ -993,9 +1014,12 @@ struct Parser {
             !panel_matches("panel.script_editor", "maya.pane.panels.panel.script_editor") ||
             !panel_matches("panel.shape_editor", "maya.pane.panels.panel.shape_editor") ||
             !panel_matches("panel.time_editor", "maya.pane.panels.panel.time_editor") ||
+            !panel_matches("panel.trax_editor", "maya.pane.panels.panel.trax_editor") ||
+            !panel_matches("panel.uv_editor", "maya.pane.panels.panel.uv_editor") ||
             !panel_matches("panel.reference_editor", "maya.pane.panels.panel.reference_editor") ||
             !panel_matches("panel.edit_layouts", "maya.pane.panels.saved_layouts.edit_layouts") ||
-            ((out.command == "panel.time_editor" || out.command == "panel.reference_editor") &&
+            ((out.command == "panel.time_editor" || out.command == "panel.reference_editor" ||
+              out.command == "panel.trax_editor" || out.command == "panel.uv_editor") &&
              (parent_id != "maya.pane.panels.panel" || !children->elements().is_empty())) ||
             (out.command == "panel.edit_layouts" &&
              (parent_id != "maya.pane.panels.saved_layouts" || !children->elements().is_empty())) ||
@@ -1089,6 +1113,7 @@ struct Parser {
              out.command == "display.isolation_bookmark") &&
             (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
            (!create_option.empty() && (next.kind != MenuKind::Command || next.command != create_option)) ||
+           (parent_id == "maya.common.edit.keys" && next.kind != MenuKind::Disabled) ||
            (file_action && !file_options && next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))

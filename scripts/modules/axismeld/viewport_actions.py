@@ -8,9 +8,10 @@ from .panel_camera_entries import ROWS as NEW_CAMERAS
 
 
 SCENE_LIGHTS = 'view.scene_lights'
+NO_SCENE_LIGHTS = 'view.no_scene_lights'
 _LIGHTING = {'view.default_lighting': 'STUDIO', 'view.flat_lighting': 'FLAT'}
 _SHADOWS = 'view.shadows'
-_LIGHTING_COMMANDS = frozenset((*_LIGHTING, _SHADOWS, SCENE_LIGHTS))
+_LIGHTING_COMMANDS = frozenset((*_LIGHTING, _SHADOWS, SCENE_LIGHTS, NO_SCENE_LIGHTS))
 BOOKMARK = 'display.isolation_bookmark'
 BOOKMARK_OPTIONS = BOOKMARK + '.options'
 BOOKMARK_ROW = 'maya.pane.show.isolate_select.bookmarks.bookmark_current_objects'
@@ -45,6 +46,8 @@ PANEL_EDITORS = MappingProxyType({
     'panel.script_editor': 'SCRIPT_CHOICES',
     'panel.shape_editor': 'SHAPEKEY',
     'panel.time_editor': 'NLA_EDITOR',
+    'panel.trax_editor': 'NLA_EDITOR',
+    'panel.uv_editor': 'UV',
 })
 PANEL_EDITOR_LABELS = MappingProxyType({
     'panel.content_browser': 'Asset Browser',
@@ -54,6 +57,8 @@ PANEL_EDITOR_LABELS = MappingProxyType({
     'panel.script_editor': 'Text / Python Console…',
     'panel.shape_editor': 'Shape Key Editor',
     'panel.time_editor': 'Nonlinear Animation',
+    'panel.trax_editor': 'Nonlinear Animation',
+    'panel.uv_editor': '',  # The captured label already names Blender's exact subtype.
 })
 PANE_ACTIONS = MappingProxyType({
     'panel.two_panes_side_by_side': ('axismeld_side_by_side', 'TwoSideBySideViewArrangement'),
@@ -202,6 +207,8 @@ COMMANDS = MappingProxyType({
                            'Use flat lighting in Solid mode.'),
     _SHADOWS: (_SHADOWS, ('Lighting', 'Shadows'),
                'Toggle Solid shadows outside face isolation and transparent X-Ray.'),
+    NO_SCENE_LIGHTS: (NO_SCENE_LIGHTS, ('Lighting', 'Disable Scene Lights'),
+                      'Disable scene lights in this preview or rendered viewport. Environment and emission are unchanged.'),
     SCENE_LIGHTS: (SCENE_LIGHTS, ('Lighting', 'Use All Lights'),
                    'Enable Scene Lights in Material Preview or an existing Eevee or Cycles rendered viewport.'),
     **{key: (key, ('Show', 'Isolate Select', name),
@@ -422,9 +429,9 @@ def shading_block(context, command):
 
 def _lighting_target(context, command):
     """Return the current viewport owner, its RNA property and a fixed radio value or toggle."""
-    if command == SCENE_LIGHTS:
+    if command in {SCENE_LIGHTS, NO_SCENE_LIGHTS}:
         target = _scene_lights(context)
-        return (*target, True) if target else None
+        return (*target, command == SCENE_LIGHTS) if target else None
     view = getattr(context, 'space_data', None)
     shading = getattr(view, 'shading', None)
     if getattr(shading, 'type', None) != 'SOLID':
@@ -869,6 +876,7 @@ def available(context, command):
                 return False, {
                     'panel.content_browser': 'Keep the existing file browser in this panel.',
                     'panel.render_view': 'Requires an existing Render Result and no other image in this panel.',
+                    'panel.uv_editor': 'Keep the existing Image Editor mode in this panel.',
                     'panel.hypershade': 'Requires an active material and a free material editor in this panel.',
                     'panel.shape_editor': 'Requires existing shape keys and no other Dope Sheet mode in this panel.',
                     'panel.node_editor': 'Keep the existing node editor in this panel.',

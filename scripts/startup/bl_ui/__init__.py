@@ -97,6 +97,7 @@ _modules = [
     "space_axismeld_view",
     "space_axismeld_exchange",
     "space_axismeld_layer_edit",
+    "space_axismeld_layer_bar",
     "space_axismeld_dock",
     "space_axismeld_sets",
     "space_axismeld_outliner_sets",

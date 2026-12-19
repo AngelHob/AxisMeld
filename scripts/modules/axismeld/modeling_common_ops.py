@@ -605,6 +605,12 @@ class AXISMELD_OT_proportional_options(Operator):
 
 
 def _setting_available(context, identifier):
+    if identifier in {'display.hide_type_armature', 'display.show_type_armature'}:
+        view = _setting_owner(context, 'SPACE')
+        return bool(context.mode == 'OBJECT' and context.area and context.area.type == 'VIEW_3D' and
+                    view and context.area.spaces.active == view and context.screen.is_editable and
+                    hasattr(view, 'show_object_viewport_armature') and
+                    not view.is_property_readonly('show_object_viewport_armature'))
     if identifier == 'display.transform_center':
         from bl_ui.space_axismeld_layout import is_maya_panel
         view = _setting_owner(context, 'SPACE')

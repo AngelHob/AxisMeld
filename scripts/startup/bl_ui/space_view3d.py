@@ -6413,9 +6413,14 @@ class VIEW3D_PT_collections(Panel):
     bl_options = {'DEFAULT_CLOSED'}
 
     def _draw_collection(self, layout, view_layer, use_local_collections, collection, index, *,
-                         draw_members=None, draw_actions=None):
+                         draw_members=None, draw_actions=None, order_children=None):
         need_separator = index
-        for child in collection.children:
+        # A display-only sibling order must not renumber Blender's hide/isolate targets.
+        # Count all children, including excluded ones, and recurse in native order.
+        entries = enumerate(collection.children, index + 1)
+        if order_children is not None:
+            entries = order_children(collection, entries)
+        for child_index, child in entries:
             index += 1
 
             if child.exclude:
@@ -6448,7 +6453,7 @@ class VIEW3D_PT_collections(Panel):
             subrow.operator(
                 "object.hide_collection", text=child.name, icon=icon, emboss=False,
                 translate=draw_members is None,
-            ).collection_index = index
+            ).collection_index = child_index
 
             sub = row.split()
             subrow = sub.row(align=True)
@@ -6463,7 +6468,7 @@ class VIEW3D_PT_collections(Panel):
                 subrow.active = collection.visible_get()  # Parent collection runtime visibility
                 icon = 'HIDE_OFF' if child.visible_get() else 'HIDE_ON'
                 props = subrow.operator("object.hide_collection", text="", icon=icon, emboss=False)
-                props.collection_index = index
+                props.collection_index = child_index
                 props.toggle = True
 
         for child in collection.children:

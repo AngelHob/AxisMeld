@@ -6,7 +6,7 @@ Native File/Window/Render draw entries deliberately do not use this module.
 """
 from dataclasses import dataclass, replace
 import json
-from . import edit_by_type, file_workflows, hotbox_sets, viewport_actions, viewport_hud, window_preferences, window_preview
+from . import edit_by_type, edit_keys, file_workflows, hotbox_sets, viewport_actions, viewport_hud, window_preferences, window_preview
 from .modeling_common import WINDOW_UI_COMMANDS
 from .tool_hotbox import TRANSFORM_OPTIONS
 
@@ -14,6 +14,7 @@ from .tool_hotbox import TRANSFORM_OPTIONS
 # Do not replace this with all commands.COMMANDS: hotbox triggers and other
 # context-specific routes are intentionally outside the menubar executor.
 CORE_COMMANDS = frozenset({
+    'file.import_svg',
     'mesh.create_cone', 'mesh.create_cube', 'mesh.create_cylinder', 'mesh.create_disc',
     'mesh.create_plane', 'mesh.create_sphere', 'mesh.create_torus', 'selection.clear',
     'selection.grow', 'selection.select_all', 'selection.shrink', 'selection.toggle_component',
@@ -139,6 +140,8 @@ def _from_token(context, token, needs_viewport):
 
 def _backend(kind, key):
     if kind == 'command':
+        if key in edit_keys.ROWS:
+            return edit_keys
         if key in edit_by_type.COMMANDS:
             return edit_by_type
         if key in file_workflows.COMMANDS:
@@ -267,7 +270,7 @@ def state(context, kind, key, token=''):
         return None
     try:
         backend, source = _prepare(context, kind, key, token)
-        if backend in (None, window_preferences, window_preview, hotbox_sets, file_workflows, edit_by_type) or source is None:
+        if backend in (None, window_preferences, window_preview, hotbox_sets, file_workflows, edit_by_type, edit_keys) or source is None:
             return None
         with _override(source):
             value = backend.command_state(bpy.context, key)

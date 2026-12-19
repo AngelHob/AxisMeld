@@ -1992,6 +1992,12 @@ static void do_animate(bContext *C, Panel *panel)
 {
   HandlePanelData *data = static_cast<HandlePanelData *>(panel->activedata);
   ARegion *region = CTX_wm_region(C);
+  /* A native interpolation targets a single column. Don't fight the split layout on
+   * every timer tick after expanding a pinned panel. Drag completion remains native. */
+  if (channel_stack_active(region) && !panel_is_dragging(panel)) {
+    panel_activate_state(C, panel, PANEL_STATE_EXIT);
+    return;
+  }
 
   float fac = 1.0f;
   if (!(U.uiflag & USER_REDUCE_MOTION)) {
@@ -2074,7 +2080,20 @@ void panels_end(const bContext *C, ARegion *region, int *r_x, int *r_y)
     }
   }
 
+  const bool was_split = channel_stack_active(region);
   if (channel_stack_layout(C, region, int(panel_region_offset_x_get(region)), r_x, r_y)) {
+    for (Panel &root : region->panels) {
+      if (panel_is_active(&root) && !root.children.is_empty()) {
+        align_sub_panels(&root);
+      }
+    }
+    return;
+  }
+  if (was_split) {
+    /* A search or tab switch can retain all the same panels. Flush the old clipped
+     * positions before the first frame without the split, even if no panel changed size. */
+    uiAlignPanelStep(region, 1.0f, false);
+    panels_size(region, r_x, r_y);
     return;
   }
 

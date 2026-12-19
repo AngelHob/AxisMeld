@@ -113,6 +113,9 @@ class AXISMELD_OT_layer_create(Operator):
 
     @classmethod
     def description(cls, context, properties):
+        if properties.include_selected:
+            return _t(context, 'New scene collection from selected objects. Keep existing memberships',
+                      '从选中物体新建场景集合，保留原集合归属')
         return _t(context, 'New empty scene collection or link selected objects',
                   '在场景中新建空集合，可同时链接选中物体')
 
@@ -120,7 +123,10 @@ class AXISMELD_OT_layer_create(Operator):
         self._source = _source(context)
         self._members = frozenset(obj.session_uid for obj in _members(context))
         self.name = _t(context, 'Collection', '集合')
-        self.include_selected = False
+        if self.include_selected and not self._members:
+            self.report({'WARNING'}, _t(context, 'Select visible, selectable local objects without instances',
+                                        '请选择可见、未锁定选择的本地物体，不含集合实例'))
+            return {'CANCELLED'}
         return context.window_manager.invoke_props_dialog(
             self, width=420, title=_t(context, 'New Scene Collection', '新建场景集合'),
             confirm_text=_t(context, 'Create', '创建'))

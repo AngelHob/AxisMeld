@@ -9,6 +9,7 @@ from .polygon_display_keys import (CULLING_ACTIONS, CULLING_HINT,
                                    POLYGON_ACTIONS, RESET, POLYGON_HINT, RESET_HINT,
                                    ATTRIBUTE_HINT, ATTRIBUTE_SAMPLES)
 from .sculpt_brushes import ASSET_PATH, BRUSHES, BRUSH_HINTS, BRUSH_LABELS
+from . import sculpt_targets
 from .modifier_options import OPTIONS as MODIFIER_OPTIONS
 
 _M = ('EDIT_MESH',)
@@ -988,6 +989,7 @@ for _options in (False, True):
          difference='Knife Project from the captured view onto an independent wire copy. '
                     'Geometry only, no detachment, tolerance or Maya history.')
 
+_specs.extend(sculpt_targets.declarations(_specs))
 SPECS = tuple(_specs)
 del _specs
 

@@ -57,6 +57,9 @@ PANEL_ROWS = {
 RENDER_TABS = {'properties.render': 'RENDER', 'window.render_layers': 'VIEW_LAYER',
                'window.shading_group': 'MATERIAL'}
 WINDOW_ADAPTERS = {
+    'window.animation_layers': ('maya.common.windows.relationship_editors.animation_layers',
+                                'AnimLayerRelationshipEditor'),
+    'editor.trax': ('maya.common.windows.animation_editors.trax_editor', 'CharacterAnimationEditor'),
     'window.channel_control': ('maya.common.windows.general_editors.channel_control', 'ChannelControlEditor'),
     'window.light_centric': ('maya.common.windows.relationship_editors.light_linking.light_centric', 'LightCentricLightLinkingEditor'),
     'window.object_centric': ('maya.common.windows.relationship_editors.light_linking.object_centric', 'ObjectCentricLightLinkingEditor'),
@@ -81,6 +84,10 @@ WINDOW_ADAPTERS = {
 }
 LEGACY_EDITORS = ('editor.text', 'editor.console', 'editor.nla', 'editor.shader')
 for _key, _label, _icon, _hint in (
+        ('window.animation_layers', 'Animation Layers (Object NLA Tracks)', 'NLA_PUSHDOWN',
+         'Show NLA tracks for the selected active object without changing the sidebar'),
+        ('editor.trax', 'Trax · Nonlinear Animation (New Window)', 'NLA',
+         'Open the Blender Nonlinear Animation Editor in a new window and keep the current layout'),
         ('window.channel_control', 'Channel Control (Transform Locks)', 'DECORATE_LOCKED',
          "Review the active object's channels and change individual transform locks together"),
         ('window.light_centric', 'Light-Centric (Active Light)', 'LIGHT_DATA',
@@ -124,6 +131,27 @@ WINDOW_EDITOR_ROWS = {
     'editor.dopesheet': 'maya.common.windows.animation_editors.dope_sheet',
 }
 HOTBOX_WINDOWS = {**PANEL_ROWS, **WINDOW_EDITOR_ROWS}
+ANIMATION_MENU = 'maya.common.windows.animation_editors'
+PANEL_MENU = 'maya.pane.panels.panel'
+
+
+def clip_rows(nodes, *, hotbox=False, panel=False):
+    """Present one NLA destination while retaining both command IDs in the catalog."""
+    field = 'command' if hotbox else 'action_key'
+    if panel:
+        time, trax = PANEL_MENU + '.time_editor', PANEL_MENU + '.trax_editor'
+        expected = {time: 'panel.time_editor', trax: 'panel.trax_editor'}
+        label = 'Time / Trax'
+    else:
+        time, trax = WINDOW_EDITOR_ROWS['editor.nla'], WINDOW_EDITOR_ROWS['editor.trax']
+        expected = {time: 'editor.nla', trax: 'editor.trax'}
+        label = 'Nonlinear Animation (Time / Trax)' if hotbox else 'Nonlinear Animation (Time / Trax) (New Window)'
+    pair = [(n['id'], n.get(field)) for n in nodes if n['id'] in expected]
+    if len(pair) != 2 or dict(pair) != expected:
+        return nodes
+    return [dict(n, label=label) if n['id'] == time else n for n in nodes if n['id'] != trax]
+
+
 STEREO = 'create.stereo_camera'
 ACTIONS[STEREO] = dict(label='Stereo Camera', category='Create', section=('Cameras',), icon='CAMERA_STEREO',
                        reason='Create a native stereo camera in a Stereo 3D scene without changing render settings')
@@ -212,10 +240,13 @@ def _live_window(context):
 
 _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
-OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | {'window.channel_control'}
+OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | {'window.channel_control', 'window.animation_layers'}
 
 
 def _object_editor(key):
+    if key == 'window.animation_layers':
+        from . import window_layers
+        return window_layers
     if key in _LIGHT_LINKS:
         from . import window_light_linking
         return window_light_linking
@@ -481,7 +512,7 @@ def run(context, key, *, hotbox=False):
         with bpy.context.temp_override(window=context.window):
             return bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor=editor)
     if key.startswith('editor.'):
-        return _open_editor(context, key)
+        return _open_editor(context, 'editor.nla' if key == 'editor.trax' else key)
     _, name, props, _, _, _ = _CREATES[key[7:]]
     with bpy.context.temp_override(window=context.window, area=context.area, region=context.region):
         # This is the only undo-owning call: no mode changes or manual undo push.

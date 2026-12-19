@@ -326,6 +326,8 @@ for kind, maya in (('mesh', 'PolygonSurfaces'), ('curve', 'NURBSCurves'), ('surf
                    ('lattice', 'Lattices'), ('light', 'Lights'), ('camera', 'Cameras')):
     for verb in ('hide', 'show'):
         _setting_maya['display.' + verb + '_type_' + kind] = (verb.title() + maya,)
+for verb, value in (('hide', False), ('show', True)):
+    SETTINGS['display.' + verb + '_type_armature'] = ('SPACE', 'show_object_viewport_armature', value, 'radio')
 for identifier in SETTINGS:
     if identifier == 'display.transform_center':
         _specs.append(op(identifier, 'Transform Center (Rotation and Scale)',
@@ -335,6 +337,15 @@ for identifier in SETTINGS:
                          source='source/blender/editors/space_view3d/view3d_draw.cc; Maya buildDisplayMenu.mel',
                          difference='Mark the shared object pivot when transform gizmos are hidden. '
                                     'Individual Origins has no single center.'))
+        continue
+    if identifier in {'display.hide_type_armature', 'display.show_type_armature'}:
+        show = SETTINGS[identifier][2]
+        _specs.append(op(identifier, 'Armature Objects (This View)', 'Display', 'axismeld.m3_setting',
+                         modes=O, kwargs={'action': identifier}, undo=False, replayable=False,
+                         section=('Viewport Settings',), maya=('ShowJoints' if show else 'HideJoints',),
+                         source='source/blender/makesrna/intern/rna_space.cc; Maya buildDisplayMenu.mel',
+                         difference=('Allow armatures in this view. Hidden objects and bone overlays stay unchanged.'
+                                     if show else 'Hide whole armature objects and their bone shapes in this view.')))
         continue
     if identifier == 'display.fast_interaction':
         _specs.append(op(identifier, 'Fast Interaction (Reduce Overlays During Navigation)',

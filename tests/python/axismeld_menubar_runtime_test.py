@@ -182,6 +182,7 @@ class RuntimeTest(unittest.TestCase):
 
     def test_core_commands_use_only_fixed_adapter_routes(self):
         expected=frozenset({
+            'file.import_svg',
             'mesh.create_cone','mesh.create_cube','mesh.create_cylinder','mesh.create_disc',
             'mesh.create_plane','mesh.create_sphere','mesh.create_torus','selection.clear',
             'selection.grow','selection.select_all','selection.shrink','selection.toggle_component',

@@ -7,7 +7,7 @@ import logging
 from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
-from . import create_object_entries, edit_by_type, hotbox_files, pane_renderer, window_preview
+from . import create_object_entries, edit_by_type, edit_keys, hotbox_files, pane_renderer, window_preview
 from .menubar_native import MEDIA_ROWS
 from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_FILES, WORKSPACE_MENU
 from . import custom_axis, hotbox_sets, menubar_actions, symmetry, tool_actions, viewport_actions, viewport_hud, window_preferences
@@ -95,7 +95,7 @@ SUPPORTED_COMMANDS = frozenset({
     *WORKSPACE_COMMANDS,
     *window_preferences.COMMANDS, *window_preview.ROWS,
     'file.open', 'file.save_as', 'file.import_svg', 'tool.empty_poly_build', 'tool.empty_poly_build.options',
-    *MEDIA_ROWS, *hotbox_files.ROWS, *edit_by_type.COMMANDS,
+    *MEDIA_ROWS, *hotbox_files.ROWS, *edit_by_type.COMMANDS, *edit_keys.ROWS,
     *OBJECT_TOOLS,
     *OBJECT_ACTION_COMMANDS,
     *MODELING_SPECS,
@@ -188,6 +188,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
                         (scope == 'ALL' and context.selected_objects)):
                     return {'CANCELLED'}
                 return bpy.ops.axismeld.polygon_guides('EXEC_DEFAULT', False, command=command, scope=scope)
+        if command in edit_keys.ROWS:
+            return {'CANCELLED'} if polygon_row else edit_keys.hotbox(context, command)
         if command in edit_by_type.COMMANDS:
             return {'CANCELLED'} if polygon_row else edit_by_type.hotbox(context, command)
         if command in hotbox_files.ROWS and command not in hotbox_files.SELECTORS:
@@ -777,6 +779,10 @@ def validate_snapshot(value):
                 if (parent_id != 'center.controls.window' or children or
                         menubar_visibility.ROWS.get(identifier) != node['command']):
                     raise ValueError('Invalid window controls row')
+            elif node['command'] in edit_keys.ROWS or identifier in edit_keys.ROWS.values():
+                if (parent_id != edit_keys.PARENT or edit_keys.ROWS.get(node['command']) != identifier or
+                        len(children) != 1 or children[0]['kind'] != 'disabled'):
+                    raise ValueError('Invalid Edit Keys row')
             elif node['command'] in edit_by_type.ROWS or identifier in edit_by_type.ROWS.values():
                 if (parent_id != 'maya.common.edit.delete_by_type' or children or
                         edit_by_type.ROWS.get(node['command']) != identifier):
@@ -1080,6 +1086,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             node['enabled'] = _can_restore_rows()
             node['reason'] = '' if node['enabled'] else 'No previous menu rows'
             continue
+        if identifier in {menubar_actions.ANIMATION_MENU, menubar_actions.PANEL_MENU}:
+            node['children'] = menubar_actions.clip_rows(
+                node['children'], hotbox=True, panel=identifier == menubar_actions.PANEL_MENU)
         if identifier == WORKSPACE_MENU and getattr(context, 'window', None):
             from bl_ui import space_axismeld_workspaces
             space_axismeld_workspaces.populate_hotbox(context, node)
@@ -1170,7 +1179,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
         if node['command'] in viewport_actions.PANEL_EDITOR_LABELS:
             from .translations import iface
             target = viewport_actions.PANEL_EDITOR_LABELS[node['command']]
-            node['label'] = iface(node['label']) + ' (' + iface(target) + ')'
+            node['label'] = iface(node['label']) + (' (' + iface(target) + ')' if target else '')
         elif node['command'] in {viewport_actions.REFERENCE_PANEL, viewport_actions.EDIT_LAYOUTS}:
             from .translations import iface
             node['label'] = iface('Linked Libraries (New Window)' if node['command'] == viewport_actions.REFERENCE_PANEL
@@ -1197,6 +1206,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
         elif node['command'] in MEDIA_ROWS:
             enabled = getattr(context, 'window', None) is not None
             reason = '' if enabled else 'Source window is unavailable'
+        elif node['command'] in edit_keys.ROWS:
+            enabled, reason = edit_keys.available(context, node['command'])
         elif node['command'] in edit_by_type.COMMANDS:
             enabled, reason = edit_by_type.available(context, node['command'])
         elif node['command'] in hotbox_sets.COMMANDS:

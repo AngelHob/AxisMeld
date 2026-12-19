@@ -3007,10 +3007,11 @@ static Button *item_menu(Layout *layout,
   }
 
   TextIconPadFactor pad_factor = text_pad_compact;
-  /* The docked Channel Box uses a horizontal menu bar inside an ordinary sidebar panel.
-   * Use header sizing and retain pulldowns so the four titles fit the native sidebar. */
+  /* The docked Channel Box and Layer Editor use horizontal pulldowns inside sidebar panels. */
   const bool channel_bar = block->panel && block->panel->type &&
-                           STREQ(block->panel->type->idname, "VIEW3D_PT_axismeld_channel_bar");
+                           STR_ELEM(block->panel->type->idname,
+                                    "VIEW3D_PT_axismeld_channel_bar",
+                                    "VIEW3D_PT_axismeld_layer_bar");
   if (layout->root()->type == LayoutType::Header || channel_bar) {
     if (icon == ICON_NONE && force_menu) {
       /* pass */

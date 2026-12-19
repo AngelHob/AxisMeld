@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 1189 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
+新增 1195 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -183,6 +183,8 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | display.show_type_light / Display > Viewport Settings | Show Type Light / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.m3_setting EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation. |
 | display.hide_type_camera / Display > Viewport Settings | Hide Type Camera / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.m3_setting EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation. |
 | display.show_type_camera / Display > Viewport Settings | Show Type Camera / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.m3_setting EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation. |
+| display.hide_type_armature / Display > Viewport Settings | Armature Objects (This View) / adapted | OBJECT / axismeld.m3_setting EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Hide whole armature objects and their bone shapes in this view. |
+| display.show_type_armature / Display > Viewport Settings | Armature Objects (This View) / adapted | OBJECT / axismeld.m3_setting EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Allow armatures in this view. Hidden objects and bone overlays stay unchanged. |
 | display.time_slider / Display > UI Elements | Time Slider / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / screen.axismeld_time_slider EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Toggle the timeline body and keep the playback and range controls. |
 | display.toolbox / Display > UI Elements | Tool Box / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / workspace.axismeld_toolbox EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Toggle the tool box in the left Outliner of this Maya workspace. |
 | display.hide_ui / Display > UI Elements | Hide All UI Elements / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.ui_elements EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Hide the available Maya interface elements in this window. |
@@ -934,6 +936,10 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | mesh.transform_components.options / Edit Mesh > Components | Transform Component Options / adapted | EDIT_MESH / axismeld.transform_components INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Local offsets per vertex, edge or face. Separate edges and faces also rotate and scale about their own pivots. No randomization or construction history. |
 | mesh.split_projected_copy / Edit Mesh > Projected Cutting | Split Mesh with Projected Curve on Copy... / adapted | OBJECT / axismeld.split_projected_copy INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Knife Project from the captured view onto an independent wire copy. Geometry only, no detachment, tolerance or Maya history. |
 | mesh.split_projected_copy.options / Edit Mesh > Projected Cutting | Split Mesh with Projected Curve on Copy Options... / adapted | OBJECT / axismeld.split_projected_copy INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Knife Project from the captured view onto an independent wire copy. Geometry only, no detachment, tolerance or Maya history. |
+| sculpt.smooth_target / Mesh Tools > Sculpting Tools | Smooth Active Shape Key / adapted | SCULPT / brush.asset_activate EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Sculpt Mode: activate Smooth for the isolated active shape key. |
+| sculpt.smooth_target.options / Mesh Tools > Sculpting Tools | Smooth Active Shape Key Options / adapted | SCULPT / axismeld.sculpt_tool_settings EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Sculpt Mode: activate Smooth for the isolated active shape key. Show Tool Settings. |
+| sculpt.mask_target / Mesh Tools > Sculpting Tools | Paint Active Shape Key Mask Weights / adapted | OBJECT / axismeld.deformer_paint INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Object Mode: paint the assigned vertex group. Zero hides the deformation. |
+| sculpt.mask_target.options / Mesh Tools > Sculpting Tools | Paint Active Shape Key Mask Weights Options / adapted | OBJECT / axismeld.deformer_paint INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Object Mode: paint the assigned vertex group. Zero hides the deformation. Show Tool Settings. |
 | curve.duplicate / Curves > Control Points | Duplicate Control Points / blender | EDIT_CURVE / curve.duplicate_move INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender control-point operation; NURBS parameterization follows Blender. |
 | curve.attach_segments / Curves > Topology | Connect Endpoints / adapted | EDIT_CURVE / curve.make_segment EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Connect selected compatible endpoints/control rows within the edit object; no Maya tangent-alignment or cross-object rebuild. |
 | curve.detach / Curves > Topology | Split Selected / adapted | EDIT_CURVE / curve.split EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender control-point operation; NURBS parameterization follows Blender. |

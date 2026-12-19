@@ -14,14 +14,14 @@ from .object_modeling_hotbox import OBJECT_ROOT
 from .panel_camera_entries import HINTS as PANEL_CAMERA_HINTS
 from . import mask_menu
 from .tool_hotbox import TOOL_ROOTS
-from . import edit_by_type, file_workflows, hotbox_files, hotbox_sets, maya_options, pane_renderer
+from . import edit_by_type, edit_keys, file_workflows, hotbox_files, hotbox_sets, maya_options, pane_renderer
 from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY
 from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
 from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
                                PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS, PANEL_STEREO, CYCLE_RIG, FLAT_MESH, FLAT_MESH_LABEL,
-                               SMOOTH_WIRE, SMOOTH_WIRE_LABEL, UNDOABLE_MOVEMENT)
+                               SMOOTH_WIRE, SMOOTH_WIRE_LABEL, UNDOABLE_MOVEMENT, NO_SCENE_LIGHTS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .sculpt_brushes import BRUSH_LABELS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
@@ -101,7 +101,9 @@ PATH_BINDINGS = {
        (key, 'Release the hotbox key to navigate. Esc restores the view. Enter confirms.')
        for label, key in (('Fly Tool', 'view.fly'), ('Walk Tool', 'view.walk'))},
     **{('pane.' + path[0].lower(), path): (key, reason)
-       for key, (_, path, reason) in PANEL_ACTIONS.items()},
+       for key, (_, path, reason) in PANEL_ACTIONS.items() if key != NO_SCENE_LIGHTS},
+    ('pane.lighting', ('Lighting', 'Use No Lights')):
+        (NO_SCENE_LIGHTS, PANEL_ACTIONS[NO_SCENE_LIGHTS][2]),
     **{('pane.view', ('View', 'Predefined Bookmarks', label)):
        ('view.' + action, 'Use the existing AxisMeld perspective or orthographic view preset.')
        for label, action in (('Perspective', 'perspective'), ('Front', 'front'), ('Top', 'top'),
@@ -191,6 +193,9 @@ def _binding(reference, root_id, candidates):
     if selection_set:
         return selection_set
     if root_id == 'common.edit':
+        key_entry = edit_keys.BINDINGS.get((reference.get('id'), identity))
+        if key_entry:
+            return key_entry
         delete_entry = edit_by_type.BINDINGS.get((reference.get('id'), identity))
         if delete_entry:
             return delete_entry
@@ -285,9 +290,11 @@ ADAPTED_LABELS = frozenset({
     'selection.fluid_domains', 'selection.particle_emitters', 'selection.rigid_bodies',
     'selection.rigid_constraints', 'selection.cloth_objects',
     *BRUSH_LABELS, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
+    'sculpt.smooth_target', 'sculpt.mask_target',
     *FACE_MATERIAL_COMMANDS,
     'snap.live_target', 'display.surface_hulls', 'display.surface_cvs', 'display.lattice_points',
     'display.transform_center', 'selection.hook_targets', 'mesh.crease_set_weight',
+    'display.hide_type_armature', 'display.show_type_armature',
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
     'deform.cluster_curve', 'display.surface_origin',
@@ -409,12 +416,15 @@ def rebuild_maya_menus(roots, node):
                             reference.get('maya_command') or reference.get('children') or reference.get('options')):
                         raise ValueError('Invalid new panel camera action')
                     unavailable = PANEL_CAMERA_HINTS.get(command, ACTIONS[STEREO]['reason'])
-                elif command in {'panel.time_editor', 'panel.reference_editor', 'panel.edit_layouts'}:
+                elif command in {'panel.time_editor', 'panel.trax_editor', 'panel.uv_editor',
+                                 'panel.reference_editor', 'panel.edit_layouts'}:
                     if (parent_id != identifier.rpartition('.')[0] or reference.get('maya_command') or
                             reference.get('children') or reference.get('options') or kind != 'item'):
                         raise ValueError('Invalid fixed panel action')
                     unavailable = {
                         'panel.time_editor': 'Show Nonlinear Animation in this panel.',
+                        'panel.trax_editor': 'Show Nonlinear Animation in this panel.',
+                        'panel.uv_editor': 'Show the UV Editor in this panel.',
                         'panel.reference_editor': 'Open linked libraries in a new Outliner window.',
                         'panel.edit_layouts': 'Open the workspace menu to manage saved layouts.',
                     }[command]
@@ -498,7 +508,7 @@ def rebuild_maya_menus(roots, node):
                 label = file_workflows.LABELS.get(command, label)
             if command == CYCLE_RIG:
                 label = 'Cycle Bone Display'
-            if command == UNDOABLE_MOVEMENT:
+            if command in {UNDOABLE_MOVEMENT, NO_SCENE_LIGHTS}:
                 label = PANEL_ACTIONS[command][1][-1]
             if command == FLAT_MESH:
                 label = FLAT_MESH_LABEL
