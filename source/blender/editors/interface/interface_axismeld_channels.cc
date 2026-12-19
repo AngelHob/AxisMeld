@@ -16,6 +16,7 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "BLI_listbase.hh"
 #include "BLI_rect.hh"
 #include "BLI_string.hh"
 #include "BLI_utildefines.hh"
@@ -285,8 +286,9 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
     }
     else {
       const int pane = drag.pane;
+      const rcti knob = thumb(*stack, pane);
       const int travel = BLI_rcti_size_y(&stack->bounds[pane ? Layers : Channels]) -
-                         BLI_rcti_size_y(&thumb(*stack, pane));
+                         BLI_rcti_size_y(&knob);
       const int delta = int(
           std::round(float(dy) * stack->limit[pane] / float(std::max(1, travel))));
       stack->scroll[pane] = cancel ? drag.start_offset :
