@@ -45,10 +45,12 @@ def available(context, command):
         return False, 'This gesture requires the matching AxisMeld interaction build.'
     if command in {SLIDE_OFF, SPACING, NORMALS, PICK_ROWS['off']}:
         return True, ''
-    if (context.mode != 'EDIT_MESH' or view.axismeld_isolate_session or
-            sum(context.tool_settings.mesh_select_mode) != 1):
-        return False, 'Use one mesh selection mode outside component isolation.'
-    if command not in _MODES and len(context.objects_in_mode) != 1:
+    if context.mode != 'EDIT_MESH' or sum(context.tool_settings.mesh_select_mode) != 1:
+        return False, 'Choose one mesh component mode.'
+    isolated = view.axismeld_isolate_session
+    if isolated and command in _MODES and len(context.objects_in_mode) != 1:
+        return False, 'Component isolation needs a single edit mesh.'
+    if command not in _MODES and (isolated or len(context.objects_in_mode) != 1):
         return False, 'Edit one mesh in a single component mode outside component isolation.'
     _, edges, faces = context.tool_settings.mesh_select_mode
     if command in {SLIDE_EDGE, SLIDE_SURFACE} and faces:

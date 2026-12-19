@@ -40,7 +40,7 @@ def _source(context):
             return (context.window.as_pointer(), context.workspace.session_uid, context.screen.session_uid,
                     context.scene.session_uid, context.view_layer.as_pointer(), context.area.as_pointer(),
                     context.region.as_pointer(), context.space_data.as_pointer(), context.space_data.axismeld_pick_angle,
-                    context.edit_object.session_uid,
+                    context.space_data.axismeld_isolate_session, context.edit_object.session_uid,
                     tuple(sorted((obj.session_uid, obj.data.session_uid) for obj in context.objects_in_mode)))
     except _ERRORS:
         pass

@@ -3392,17 +3392,34 @@ void MESH_OT_select_interior_faces(wmOperatorType *ot)
  * Gets called via generic mouse select operator.
  * \{ */
 
+static bool axismeld_pick_in_mask(BMesh *bm, BMElem *ele, const ed::mesh::isolate::Mask &mask)
+{
+  if (!ele || BM_elem_flag_test(ele, BM_ELEM_HIDDEN)) {
+    return false;
+  }
+  BM_mesh_elem_index_ensure(bm, BM_VERT | BM_EDGE | BM_FACE);
+  const auto &bits = ele->head.htype == BM_VERT ? mask.verts :
+                     ele->head.htype == BM_EDGE ? mask.edges : mask.faces;
+  const int index = BM_elem_index_get(ele);
+  return index >= 0 && index < bits.size() && bits[index];
+}
+
 static bool edbm_select_linked_pick_ex(bContext *C,
                                        Object *obedit,
                                        BMesh *bm,
                                        short selectmode,
                                        BMElem *ele,
                                        bool sel,
-                                       int delimit);
+                                       int delimit,
+                                       const ed::mesh::isolate::Mask *pick_mask = nullptr);
 
 /* Use the same normal test and last threshold as Select Linked Flat Faces. The seed is
  * this click only, so existing islands in an extended selection remain untouched. */
-static void axismeld_pick_flat(const View3D *view, BMesh *bm, BMFace *seed, const bool select)
+static void axismeld_pick_flat(const View3D *view,
+                               BMesh *bm,
+                               BMFace *seed,
+                               const bool select,
+                               const BMWalkFilter *filter)
 {
   float angle = ED_view3d_axismeld_pick_angle(view);
   const bool follow = angle < 0.0f;
@@ -3425,7 +3442,9 @@ static void axismeld_pick_flat(const View3D *view, BMesh *bm, BMFace *seed, cons
     BMIter loops, radial;
     BMLoop *loop, *other;
     BM_ITER_ELEM (loop, &loops, face, BM_LOOPS_OF_FACE) {
-      if (BM_elem_flag_test(loop->e, BM_ELEM_HIDDEN)) {
+      if (BM_elem_flag_test(loop->e, BM_ELEM_HIDDEN) ||
+          (filter && !filter->edge(filter->data, loop->e)))
+      {
         continue;
       }
       BM_ITER_ELEM (other, &radial, loop, BM_LOOPS_OF_LOOP) {
@@ -3435,7 +3454,8 @@ static void axismeld_pick_flat(const View3D *view, BMesh *bm, BMFace *seed, cons
         const bool within = follow ? dot > threshold :
                                      !is_zero_v3(face->no) && !is_zero_v3(next->no) &&
                                          dot >= threshold - 2.0f * FLT_EPSILON;
-        if (within && !BM_elem_flag_test(next, BM_ELEM_HIDDEN) && seen.add(next))
+        if (within && !BM_elem_flag_test(next, BM_ELEM_HIDDEN) &&
+            (!filter || filter->face(filter->data, next)) && seen.add(next))
         {
           pending.append(next);
         }
@@ -3451,7 +3471,9 @@ static void axismeld_expand_pick(bContext *C,
                                  const int constraint,
                                  BMVert *vert,
                                  BMEdge *edge,
-                                 BMFace *face)
+                                 BMFace *face,
+                                 const ed::mesh::isolate::Mask *mask,
+                                 const BMWalkFilter *filter)
 {
   BMElem *seed = face ? reinterpret_cast<BMElem *>(face) :
                  edge ? reinterpret_cast<BMElem *>(edge) :
@@ -3462,10 +3484,10 @@ static void axismeld_expand_pick(bContext *C,
   /* The regular pick above already resolved extend/subtract/toggle and the active element. */
   const bool select = BM_elem_flag_test(seed, BM_ELEM_SELECT);
   if (constraint == V3D_AXIS_PICK_SHELL) {
-    edbm_select_linked_pick_ex(C, object, bm, mode, seed, select, 0);
+    edbm_select_linked_pick_ex(C, object, bm, mode, seed, select, 0, mask);
   }
   else if (mode == SCE_SELECT_FACE && face && constraint == V3D_AXIS_PICK_ANGLE) {
-    axismeld_pick_flat(CTX_wm_view3d(C), bm, face, select);
+    axismeld_pick_flat(CTX_wm_view3d(C), bm, face, select, filter);
   }
   else if (mode == SCE_SELECT_EDGE && edge &&
            ELEM(constraint, V3D_AXIS_PICK_BORDER, V3D_AXIS_PICK_LOOP, V3D_AXIS_PICK_RING))
@@ -3473,7 +3495,7 @@ static void axismeld_expand_pick(bContext *C,
     const int walker = constraint == V3D_AXIS_PICK_LOOP ? BMW_EDGELOOP :
                        constraint == V3D_AXIS_PICK_RING ? BMW_EDGERING :
                                                           BMW_EDGEBOUNDARY;
-    walker_select(bm, walker, edge, select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, nullptr);
+    walker_select(bm, walker, edge, select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, nullptr, filter);
   }
   else {
     return;
@@ -3504,10 +3526,38 @@ bool EDBM_select_pick(bContext *C,
   bool found = unified_findnearest(&vc, bases, &base_index_active, &eve, &eed, &efa);
   /* unified_findnearest supplies a single owning Base even in multi-object edit mode.
    * Expand only inside that Base's BMesh, after the native selection operation. */
-  const int constraint = use_view_constraints && found && vc.v3d &&
-                                 !ed::mesh::isolate::active_session(vc.v3d) ?
-                             (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) :
-                             V3D_AXIS_PICK_OFF;
+  int constraint = use_view_constraints && found && vc.v3d ?
+                       (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) :
+                       V3D_AXIS_PICK_OFF;
+  const ed::mesh::isolate::Mask *pick_mask = nullptr;
+  if (constraint != V3D_AXIS_PICK_OFF && ed::mesh::isolate::active_session(vc.v3d)) {
+    const short mode = vc.scene->toolsettings->selectmode;
+    const bool applicable = (mode == SCE_SELECT_VERTEX && constraint == V3D_AXIS_PICK_SHELL) ||
+                            (mode == SCE_SELECT_EDGE &&
+                             ELEM(constraint, V3D_AXIS_PICK_SHELL, V3D_AXIS_PICK_LOOP,
+                                  V3D_AXIS_PICK_RING, V3D_AXIS_PICK_BORDER)) ||
+                            (mode == SCE_SELECT_FACE &&
+                             ELEM(constraint, V3D_AXIS_PICK_SHELL, V3D_AXIS_PICK_ANGLE));
+    if (!applicable) {
+      constraint = V3D_AXIS_PICK_OFF;
+    }
+    else {
+      /* Validate before SEL_OP_SET can clear the previous selection. */
+      if (bases.size() != 1 || base_index_active != 0 ||
+          bases[0]->object != CTX_data_edit_object(C) || !BKE_base_is_visible(vc.v3d, bases[0]))
+      {
+        return false;
+      }
+      pick_mask = ed::mesh::isolate::current_mask(C, vc.v3d);
+      BMesh *bm = BKE_editmesh_bmesh_get_for_write(bases[0]->object);
+      BMElem *seed = mode == SCE_SELECT_FACE ? reinterpret_cast<BMElem *>(efa) :
+                     mode == SCE_SELECT_EDGE ? reinterpret_cast<BMElem *>(eed) :
+                                               reinterpret_cast<BMElem *>(eve);
+      if (!pick_mask || !bm || !axismeld_pick_in_mask(bm, seed, *pick_mask)) {
+        return false;
+      }
+    }
+  }
   /* Interior edges must not clear a previous boundary selection on a plain click. */
   if (constraint == V3D_AXIS_PICK_BORDER && eed &&
       vc.scene->toolsettings->selectmode == SCE_SELECT_EDGE && !BM_edge_is_boundary(eed))
@@ -3707,10 +3757,12 @@ bool EDBM_select_pick(bContext *C,
       }
     }
 
+    const BMWalkFilter filter = ed::mesh::isolate::walk_filter(pick_mask);
     if (constraint != V3D_AXIS_PICK_OFF) {
-      axismeld_expand_pick(C, obedit, bm, em->selectmode, constraint, eve, eed, efa);
+      axismeld_expand_pick(C, obedit, bm, em->selectmode, constraint, eve, eed, efa,
+                           pick_mask, pick_mask ? &filter : nullptr);
     }
-    EDBM_selectmode_flush(bm, em->selectmode);
+    edbm_selectmode_flush_filtered(bm, em->selectmode, pick_mask ? &filter : nullptr);
 
     if (efa) {
       ed::object::material_active_index_set(obedit, efa->mat_nr);
@@ -5114,23 +5166,18 @@ static bool edbm_select_linked_pick_ex(bContext *C,
                                        const short selectmode,
                                        BMElem *ele,
                                        bool sel,
-                                       int delimit)
+                                       int delimit,
+                                       const ed::mesh::isolate::Mask *pick_mask)
 {
   BMWalker walker;
   const View3D *view = CTX_wm_view3d(C);
-  const bool isolated = ed::mesh::isolate::active_session(view) != 0;
-  const auto *mask = isolated ? ed::mesh::isolate::current_mask(C, view) : nullptr;
-  if (isolated) {
-    if (!mask || !ele || obedit != CTX_data_edit_object(C) ||
-        bm != BKE_editmesh_bmesh_get(obedit) || BM_elem_flag_test(ele, BM_ELEM_HIDDEN))
+  /* An interactive constraint pick already validated its seed before native selection. */
+  const auto *mask = pick_mask;
+  if (!mask && ed::mesh::isolate::active_session(view)) {
+    mask = ed::mesh::isolate::current_mask(C, view);
+    if (!mask || obedit != CTX_data_edit_object(C) || bm != BKE_editmesh_bmesh_get(obedit) ||
+        !axismeld_pick_in_mask(bm, ele, *mask))
     {
-      return false;
-    }
-    BM_mesh_elem_index_ensure(bm, BM_VERT | BM_EDGE | BM_FACE);
-    const auto &bits = ele->head.htype == BM_VERT ? mask->verts :
-                       ele->head.htype == BM_EDGE ? mask->edges : mask->faces;
-    const int index = BM_elem_index_get(ele);
-    if (index < 0 || index >= bits.size() || !bits[index]) {
       return false;
     }
   }
@@ -5260,7 +5307,8 @@ static bool edbm_select_linked_pick_ex(bContext *C,
     BMW_end(&walker);
   }
 
-  if (ele->head.htype != BM_FACE) {
+  /* The outer pick does one filtered flush after expanding the whole shell. */
+  if (!pick_mask && ele->head.htype != BM_FACE) {
     const BMWalkFilter filter = ed::mesh::isolate::walk_filter(mask);
     edbm_selectmode_flush_filtered(bm, selectmode, mask ? &filter : nullptr);
   }

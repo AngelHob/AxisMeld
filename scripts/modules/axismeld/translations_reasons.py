@@ -7,6 +7,8 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Choose one mesh component mode.': '请在网格编辑中只选择一种组件类型。',
+    'Component isolation needs a single edit mesh.': '组件独立显示中请只编辑一个网格。',
     'Use one mesh selection mode outside component isolation.': '请退出组件独立显示，再选择一种网格组件模式。',
     'Unknown UV viewport command': '未识别的 3D 视图 UV 操作',
     'Use the original Maya 3D viewport': '请在原 Maya 布局的 3D 视图中操作',
