@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R12 多物体预览、雕刻布局和 NURBS 权重
+
+已接入多选变换预览、雕刻预设、视区几何组和控制点有理权重。接下来细化通道盒上下分区的拖动和恢复，下半区补原生 NLA 操作。继续用 Blender 已有布局和参数实现建模工作流，保留全部原入口。
+
 ## 2026-12-19 · R11 显示层右键与当前类型点菜单
 
 [显示层行操作](development/2026-12-19-layer-row-context.md)、[点遮罩](development/2026-12-19-component-masks.md)、[视频序列窗口](development/2026-12-19-sequencer-window.md)、[交换形态键](development/2026-12-19-remaining-options.md)已经整合。接下来处理视区分组开关、常用工作区和通道盒交互。

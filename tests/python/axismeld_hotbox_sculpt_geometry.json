@@ -1,0 +1,32 @@
+{
+  "versions": [
+    "0ca32519800",
+    "bdbac00410f"
+  ],
+  "roots": [
+    ["pane", "e254ba1241a4382cfc5a6520685e4134135cd079ce56b5f7ec7a53197b3834bc"],
+    ["modeling", "cecb03f01636757cd9bf2bfeb9db28af275dec6fbdabd70189d98ed790259031"],
+    ["internal", "fb3b2bb48c5fd8917c0d4762651ec2b498efdfa55588f44c902ef84e2f6e8473"]
+  ],
+  "prior_tree": "d2190adbacd9151b6167d4982b6f1902afb5109e46b4a7325c2be356f43e88b2",
+  "new_commands": [
+    "curve.nurbs_weight",
+    "display.viewport_geometry",
+    "surface.nurbs_weight"
+  ],
+  "new_rows": [
+    "m3.curve.nurbs_weight",
+    "m3.display.viewport_geometry",
+    "m3.surface.nurbs_weight"
+  ],
+  "moves": [],
+  "previous_rows": [
+    ["maya.pane.show.viewport", 0, {"id": "maya.pane.show.viewport.curves_surfaces", "kind": "disabled", "label": "Curves && Surfaces", "command": "", "enabled": false, "reason": "Maya command adapter not implemented", "indicator": "checkbox", "checked": false}]
+  ],
+  "restore": [
+    [{"reason": "Maya command adapter not implemented"}, ["maya.modeling.mesh_display.set_keyframe_for_vertex_color", "maya.modeling.mesh_display.assign_new_set", "maya.modeling.mesh_display.edit_assigned_set"]],
+    [{"label": "Smooth Weight"}, ["m3.curve.smooth_weight"]],
+    [{"label": "Set NURBS Weight"}, ["m3.curve.weight"]],
+    [{"label": "Smooth Control Points", "reason": "Native Blender control-point operation; NURBS parameterization follows Blender."}, ["m3.surface.smooth"]]
+  ]
+}

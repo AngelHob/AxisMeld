@@ -85,6 +85,7 @@ HOTBOX_LABELS = {
     'display.viewport_hair': 'Hair Curves (Curves Objects)',
     'display.viewport_empty': 'Empties (Including Images)',
     'display.viewport_annotation': 'Viewport Annotations',
+    'display.viewport_geometry': 'Curves, Surfaces and Meshes',
     'view.renderer_menu': 'Scene Renderer...',
     'view.flat_shade_all': 'Flat Shade All (Mesh Triangles)',
     'view.cycle_rig_display': 'Cycle Bone Display',
