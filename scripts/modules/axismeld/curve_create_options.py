@@ -89,7 +89,8 @@ class AXISMELD_OT_curve_create_options(bpy.types.Operator):
         self._source = _stamp(context)
         if not self._source[0]:
             return {'CANCELLED'}
-        self.resolution_u = 12 if self.command == _EP else 16
+        if not self.properties.is_property_set("resolution_u"):
+            self.resolution_u = 12 if self.command == _EP else 16
         return context.window_manager.invoke_props_dialog(
             self, width=390, title=iface(_TITLES[self.command]), confirm_text=iface('Start Tool'),
             translate=False)

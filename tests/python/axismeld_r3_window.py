@@ -1,0 +1,150 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Run selected viewport cases sequentially on one private Windows desktop."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import traceback
+
+
+def launch():
+    from axismeld_monitor_runner import isolated_environment, run_private
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--blender', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--only', nargs='+', required=True)
+    args = parser.parse_args()
+    if len(args.only) != len(set(args.only)):
+        parser.error('Run each case once per session')
+    root = args.output.resolve()
+    root.mkdir(parents=True, exist_ok=False)
+    env = isolated_environment(root)
+    env['AXM_R3_CASES'] = json.dumps(args.only)
+    command = [str(args.blender.resolve(strict=True)), '--factory-startup', '--offline-mode', '--disable-autoexec',
+               '--enable-event-simulate', '--window-border', '--window-geometry', '30', '30', '1920', '1017',
+               '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
+    log = root / 'events.log'
+    info = run_private(command, env, log, timeout=65 + 18 * len(args.only))
+    (root / 'process.json').write_text(json.dumps(info, default=str, indent=2), encoding='utf8')
+    text = log.read_text('utf8', errors='replace')
+    print(text[-1450:])
+    passed = [line[8:] for line in text.splitlines() if line.startswith('R3_PASS ')]
+    print('Passed in order:', ', '.join(passed))
+    assert info['foreground'] == info['returncode'] == 0 and info['samples'] > 0
+    assert passed == args.only and text.rstrip().endswith('Blender quit')
+    assert not any(key in text for key in ('Traceback', 'BLI_assert', 'ERROR runtime property',
+                                          'Not freed memory blocks', 'RNA_def_', 'Error: Python:'))
+
+
+assert __debug__
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+if 'bpy' not in sys.modules:
+    launch()
+    raise SystemExit(0)
+
+import bpy
+from axismeld import hotbox_runtime
+from axismeld_r3_camera_cases import cases as cameras
+from axismeld_r3_curve_cases import cases as curves
+from axismeld_r3_deform_cases import cases as deform
+from axismeld_r3_file_cases import cases as files
+from axismeld_r3_key_cases import cases as keys
+from axismeld_r3_primitive_cases import cases as primitives
+from axismeld_r3_lighting_cases import cases as lightings
+from axismeld_r3_bone_cases import cases as bones
+from axismeld_r3_display_cases import cases as displays
+
+ctx = bpy.context
+root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
+assert os.environ['AXISMELD_TEST_DESKTOP'].startswith('AxisMeldTest_')
+assert Path(bpy.app.tempdir).resolve().is_relative_to(root)
+
+
+def wait(count):
+    for _ in range(count):
+        yield
+
+
+def suite():
+    tests = [*files(), *cameras(), *curves(), *deform(),
+             *keys(), *primitives(), *lightings(), *bones(), *displays()]
+    cases = dict(tests)
+    selected = json.loads(os.environ['AXM_R3_CASES'])
+    assert len(cases) == len(tests) and set(selected) <= cases.keys(), selected
+    ctx.preferences.view.show_tooltips = False
+    ctx.preferences.view.language = 'en_US'
+    win, = ctx.window_manager.windows
+    preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
+                  if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
+    assert bpy.utils.keyconfig_set(str(preset))
+    yield from wait(12)
+    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    yield from wait(25)
+
+    def loc():
+        area = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
+        return area, next(r for r in area.regions if r.type == 'WINDOW')
+
+    def view():
+        area, region = loc()
+        return ctx.temp_override(window=win, area=area, region=region)
+
+    def mid():
+        _, region = loc()
+        return region.x + region.width // 2, region.y + region.height // 2
+
+    def put(key, value='PRESS', pt=None, **kw):
+        x, y = pt or mid()
+        win.event_simulate(type=key, value=value, x=round(x), y=round(y), **kw)
+
+    def tap(key, pt=None, count=5, **kw):
+        pt = pt or mid()
+        put('MOUSEMOVE', 'NOTHING', pt)
+        yield from wait(3)
+        put(key, 'PRESS', pt, **kw)
+        yield from wait(3)
+        put(key, 'RELEASE', pt, **kw)
+        yield from wait(count)
+
+    def dispatch(command):
+        with view():
+            return hotbox_runtime.dispatch(ctx, command)
+
+    def log(*args):
+        print(*args, flush=True)
+
+    def grab(name):
+        with view():
+            bpy.ops.screen.screenshot(filepath=str(root / (name + '.png')))
+
+    api = dict(view=view, tap=tap, put=put, wait=wait, log=log, dispatch=dispatch, grab=grab,
+               win=win, mid=mid, loc=loc, root=root)
+    put('MOUSEMOVE', 'NOTHING')
+    yield from wait(5)
+    for key in selected:
+        log('R3_START', key)
+        yield from cases[key](api)
+        yield from wait(4)
+        log('R3_PASS', key)
+
+
+def tick():
+    try:
+        next(steps)
+        return .025
+    except StopIteration:
+        pass
+    except Exception:
+        traceback.print_exc()
+        sys.stderr.flush()
+    bpy.ops.wm.quit_blender()
+
+
+ctx.preferences.use_preferences_save = False
+ctx.preferences.view.show_splash = False
+steps = suite()
+bpy.app.timers.register(tick, first_interval=1)
