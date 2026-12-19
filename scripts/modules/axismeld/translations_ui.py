@@ -6,6 +6,15 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Slice Along Plane': '沿平面剖分',
+    'Slice parallel to world YZ': '沿世界 YZ 平面剖分',
+    'Slice parallel to world ZX': '沿世界 ZX 平面剖分',
+    'Slice parallel to world XY': '沿世界 XY 平面剖分',
+    'Finish the current cut and use one mesh outside face isolation': '请完成当前刀线，在面级独显之外编辑单个网格',
+    'Use a local, unshared mesh without shape keys or zero scale': '请选择未共享、不带形态键、各轴缩放均非零的本地网格',
+    'No visible faces in the slice scope': '切片范围中没有可见面',
+    'Fill or remove one side only when slicing the entire mesh': '仅可在完整网格上填充或移除单侧几何',
+    'The center plane does not cross any target face': '中心平面未穿过目标面',
     'Two-Click Slice': '两点切片',
     'Click Opposite Empty Space to Slice': '单击对侧空白处切片',
     'Click empty space on opposite sides of the mesh to place a slice plane': '在网格两侧的空白处各单击一次，放置可调整的切片平面。',

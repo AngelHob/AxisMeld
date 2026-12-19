@@ -1378,6 +1378,26 @@ class _defs_edit_mesh:
                                     text=_t(bpy.context, "Two-Click Slice", "两点切片"), translate=False)
                     layout.prop(props, "axismeld_slice_visible_only",
                                 text=_t(bpy.context, "Slice Visible Faces Only", "切片仅限可见面"), translate=False)
+                    if stock and bpy.context.area and bpy.context.area.type == "VIEW_3D":
+                        from .space_axismeld_layout import is_maya_panel
+                        if is_maya_panel(bpy.context):
+                            cut = layout.column(align=True)
+                            title = (_t(bpy.context, "Slice Selected Faces Along Plane", "沿平面剖分选中面")
+                                     if props.only_selected else
+                                     _t(bpy.context, "Slice Visible Mesh Along Plane", "沿平面剖分未隐藏网格"))
+                            cut.label(text=title, translate=False)
+                            planes = cut.row(align=True)
+                            planes.use_property_split = False
+                            planes.operator_context = 'INVOKE_REGION_WIN'
+                            for axis in ("YZ", "ZX", "XY"):
+                                button = planes.row(align=True)
+                                button.context_string_set(
+                                    'axismeld_help', _t(bpy.context, "Slice through center, then drag to adjust",
+                                                        "穿过中心剖分，可拖动手柄调整"))
+                                op = button.operator("mesh.bisect", text=axis, translate=False)
+                                op.axismeld_plane, op.axismeld_selected_faces = axis, props.only_selected
+                                op.use_fill = op.clear_inner = op.clear_outer = False
+                                op.threshold = 0.00001
                     tool_map = bpy.context.window_manager.keyconfigs.user.keymaps.get(
                         "3D View Tool: Edit Mesh, Knife")
                     if tool_map:

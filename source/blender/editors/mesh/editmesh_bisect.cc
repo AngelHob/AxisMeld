@@ -10,6 +10,10 @@
 
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
 
 #include "BLT_translation.hh"
 
@@ -17,7 +21,10 @@
 #include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
+#include "BKE_library.hh"
+#include "BKE_mesh_types.hh"
 #include "BKE_report.hh"
+#include "BKE_screen.hh"
 #include "BKE_workspace.hh"
 
 #include "BLI_math_geom_c.hh"
@@ -31,12 +38,16 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_gizmo_utils.hh"
 #include "ED_mesh.hh"
 #include "ED_screen.hh"
 #include "ED_view3d.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_resources.hh"
+
+#include "bmesh.hh"
 
 #include "mesh_intern.hh" /* own include */
 
@@ -107,12 +118,145 @@ static void mesh_bisect_interactive_calc(bContext *C,
   ED_view3d_win_to_3d(v3d, region, co_ref, co_a_ss, plane_co);
 }
 
+/* The preset only supplies an initial plane and an explicit face scope. Keep
+ * Bisect's undo operator, BMesh interpolation, redo controls and gizmo together. */
+static bool axismeld_bisect_scope(bContext *C,
+                                   wmOperator *op,
+                                   const Vector<Object *> &objects,
+                                   const int axis,
+                                   const bool initial,
+                                   float plane_co[3],
+                                   float plane_no[3])
+{
+  wmWindow *win = CTX_wm_window(C);
+  const View3D *view = CTX_wm_view3d(C);
+  const ScrArea *area = CTX_wm_area(C);
+  const wmOperatorType *knife = WM_operatortype_find("MESH_OT_knife_tool", true);
+  if (!win || !view || !area || !screen_maya_view_interface(win) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !area->runtime.tool ||
+      !STREQ(area->runtime.tool->idname, "builtin.knife") || !ED_operator_editmesh_view3d(C) ||
+      ed::mesh::isolate::active_session(view) || objects.size() != 1 ||
+      objects[0] != CTX_data_edit_object(C) || (knife && WM_operator_find_modal_by_type(win, knife)))
+  {
+    BKE_report(op->reports, RPT_WARNING, "Finish the current cut and use one mesh outside face isolation");
+    return false;
+  }
+  Object *ob = objects[0];
+  Mesh *mesh = id_cast<Mesh *>(ob->data);
+  float inverse[4][4];
+  if (!mesh || mesh->key || mesh->id.us != 1 || !ID_IS_EDITABLE(mesh) || !ID_IS_EDITABLE(ob) ||
+      ID_IS_OVERRIDE_LIBRARY(mesh) || ID_IS_OVERRIDE_LIBRARY(ob) ||
+      !invert_m4_m4(inverse, ob->object_to_world().ptr()))
+  {
+    BKE_report(op->reports, RPT_WARNING, "Use a local, unshared mesh without shape keys or zero scale");
+    return false;
+  }
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
+  const bool selected = RNA_boolean_get(op->ptr, "axismeld_selected_faces");
+  float lower[3], upper[3];
+  INIT_MINMAX(lower, upper);
+  BM_mesh_elem_hflag_disable_all(bm, BM_VERT | BM_EDGE | BM_FACE, BM_ELEM_TAG, false);
+  BMIter iter;
+  BMFace *face;
+  int faces = 0, edges = 0, verts = 0;
+  BM_ITER_MESH (face, &iter, bm, BM_FACES_OF_MESH) {
+    if (BM_elem_flag_test(face, BM_ELEM_HIDDEN) ||
+        (selected && !BM_elem_flag_test(face, BM_ELEM_SELECT)))
+    {
+      continue;
+    }
+    BM_elem_flag_enable(face, BM_ELEM_TAG);
+    faces++;
+    BMLoop *loop;
+    BMIter loops;
+    BM_ITER_ELEM (loop, &loops, face, BM_LOOPS_OF_FACE) {
+      if (!BM_elem_flag_test(loop->e, BM_ELEM_TAG)) {
+        BM_elem_flag_enable(loop->e, BM_ELEM_TAG);
+        edges++;
+      }
+      if (!BM_elem_flag_test(loop->v, BM_ELEM_TAG)) {
+        BM_elem_flag_enable(loop->v, BM_ELEM_TAG);
+        verts++;
+        if (initial) {
+          float point[3];
+          mul_v3_m4v3(point, ob->object_to_world().ptr(), loop->v->co);
+          if (!is_finite_v3(point)) {
+            return false;
+          }
+          minmax_v3v3_v3(lower, upper, point);
+        }
+      }
+    }
+  }
+  if (!faces) {
+    BKE_report(op->reports, RPT_WARNING, "No visible faces in the slice scope");
+    return false;
+  }
+  const bool inner = RNA_boolean_get(op->ptr, "clear_inner");
+  const bool outer = RNA_boolean_get(op->ptr, "clear_outer");
+  const bool complete = (faces == bm->totface && edges == bm->totedge && verts == bm->totvert);
+  if ((inner && outer) || (!complete && (inner || outer || RNA_boolean_get(op->ptr, "use_fill")))) {
+    BKE_report(op->reports, RPT_WARNING, "Fill or remove one side only when slicing the entire mesh");
+    return false;
+  }
+  if (initial) {
+    mid_v3_v3v3(plane_co, lower, upper);
+    zero_v3(plane_no);
+    plane_no[axis] = 1.0f;
+    RNA_float_set_array(op->ptr, "plane_co", plane_co);
+    RNA_float_set_array(op->ptr, "plane_no", plane_no);
+  }
+  if (!is_finite_v3(plane_co) || !is_finite_v3(plane_no) || is_zero_v3(plane_no)) {
+    return false;
+  }
+  /* Two disjoint islands can straddle the center without either being cut.
+   * Do not clear selection, split loose edges or add an empty undo step then. */
+  if (initial) {
+    const float eps = RNA_float_get(op->ptr, "threshold");
+    BM_ITER_MESH (face, &iter, bm, BM_FACES_OF_MESH) {
+      if (!BM_elem_flag_test(face, BM_ELEM_TAG)) {
+        continue;
+      }
+      bool below = false, above = false;
+      BMLoop *loop;
+      BMIter loops;
+      BM_ITER_ELEM (loop, &loops, face, BM_LOOPS_OF_FACE) {
+        float point[3];
+        mul_v3_m4v3(point, ob->object_to_world().ptr(), loop->v->co);
+        below |= point[axis] < plane_co[axis] - eps;
+        above |= point[axis] > plane_co[axis] + eps;
+        if (below && above) {
+          return true;
+        }
+      }
+    }
+    BKE_report(op->reports, RPT_WARNING, "The center plane does not cross any target face");
+    return false;
+  }
+  return true;
+}
+
 static wmOperatorStatus mesh_bisect_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   const Main *bmain = CTX_data_main(C);
   const Scene *scene = CTX_data_scene(C);
   ViewLayer *view_layer = CTX_data_view_layer(C);
   int valid_objects = 0;
+
+  if (RNA_enum_get(op->ptr, "axismeld_plane") != 0) {
+    /* Never inherit destructive options from a previous ordinary Bisect. */
+    RNA_boolean_set(op->ptr, "clear_inner", false);
+    RNA_boolean_set(op->ptr, "clear_outer", false);
+    RNA_boolean_set(op->ptr, "use_fill", false);
+    const wmOperatorStatus status = mesh_bisect_exec(C, op);
+#ifdef USE_GIZMO
+    const View3D *view = CTX_wm_view3d(C);
+    if ((status & OPERATOR_FINISHED) && view && !(view->gizmo_flag & V3D_GIZMO_HIDE)) {
+      WM_gizmo_group_type_ensure("MESH_GGT_bisect");
+    }
+#endif
+    return status;
+  }
 
   /* If the properties are set or there is no rv3d,
    * skip modal and exec immediately. */
@@ -249,6 +393,9 @@ static wmOperatorStatus mesh_bisect_exec(bContext *C, wmOperator *op)
   PropertyRNA *prop_plane_co;
   PropertyRNA *prop_plane_no;
 
+  const int preset = RNA_enum_get(op->ptr, "axismeld_plane");
+  const bool initial = preset && (!RNA_struct_property_is_set(op->ptr, "plane_co") ||
+                                  !RNA_struct_property_is_set(op->ptr, "plane_no"));
   prop_plane_co = RNA_struct_find_property(op->ptr, "plane_co");
   if (RNA_property_is_set(op->ptr, prop_plane_co)) {
     RNA_property_float_get_array(op->ptr, prop_plane_co, plane_co);
@@ -293,6 +440,9 @@ static wmOperatorStatus mesh_bisect_exec(bContext *C, wmOperator *op)
   const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode_unique_data(
       *bmain, scene, CTX_data_view_layer(C), CTX_wm_view3d(C));
 
+  if (preset && !axismeld_bisect_scope(C, op, objects, preset - 1, initial, plane_co, plane_no)) {
+    return OPERATOR_CANCELLED;
+  }
   for (const int ob_index : objects.index_range()) {
     Object *obedit = objects[ob_index];
     BMEditMesh *em = BKE_editmesh_from_object(obedit);
@@ -305,7 +455,7 @@ static wmOperatorStatus mesh_bisect_exec(bContext *C, wmOperator *op)
       }
     }
 
-    if (bm->totedgesel == 0) {
+    if (!preset && bm->totedgesel == 0) {
       continue;
     }
 
@@ -330,7 +480,7 @@ static wmOperatorStatus mesh_bisect_exec(bContext *C, wmOperator *op)
         &bmop,
         op,
         "bisect_plane geom=%hvef plane_co=%v plane_no=%v dist=%f clear_inner=%b clear_outer=%b",
-        BM_ELEM_SELECT,
+        preset ? BM_ELEM_TAG : BM_ELEM_SELECT,
         plane_co_local,
         plane_no_local,
         thresh,
@@ -419,6 +569,18 @@ void MESH_OT_bisect(wmOperatorType *ot)
 
   /* flags */
   ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
+
+  static const EnumPropertyItem plane_items[] = {
+      {0, "OFF", 0, "Off", "Use native Bisect inputs"},
+      {1, "YZ", 0, "YZ", "Slice parallel to world YZ"},
+      {2, "ZX", 0, "ZX", "Slice parallel to world ZX"},
+      {3, "XY", 0, "XY", "Slice parallel to world XY"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_enum(ot->srna, "axismeld_plane", plane_items, 0, "Slice Along Plane", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "axismeld_selected_faces", false, "Selected Faces Only", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 
   prop = RNA_def_float_vector_xyz(ot->srna,
                                   "plane_co",

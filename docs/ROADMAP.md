@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R176 · 多切割的 YZ、ZX、XY 剖分（开发中）
+
+- [沿固定平面剖分](development/2026-12-20-slice-planes.md) 接入 Blender 原生剖分与操纵器，避免对局部选择执行整侧删除。
+
 ## 2026-12-20 · R173–R175 · 热盒中心键、工具架恢复和非网格物体单轴拖动（开发中）
 
 - [热盒个人菜单](development/2026-12-20-boxmotion.md)、[工具架恢复](development/2026-12-20-shelfmanage.md)、[物体单轴续拖](development/2026-12-20-axisinteraction.md) 已完成本地实现。
