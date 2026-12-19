@@ -62,9 +62,11 @@ def _capture(context):
     x = max(1, render.resolution_x * render.resolution_percentage // 100)
     y = max(1, render.resolution_y * render.resolution_percentage // 100)
     camera = view.camera if rv.view_perspective == 'CAMERA' else None
+    from .modeling_common_ops import image_filter_supported
+    hide_images = not getattr(view, 'axismeld_show_image_empties', True) and image_filter_supported(context)
     return dict(token=token, workspace=context.workspace.session_uid, scene=scene.session_uid,
                 name=scene.name, mode=context.mode, source=view.as_pointer(), pane=rv.as_pointer(),
-                display=playblast_display.capture(context),
+                display=playblast_display.capture(context), hide_images=hide_images,
                 camera=camera.session_uid if camera else 0, perspective=rv.view_perspective,
                 shading=view.shading.type, file=bpy.data.filepath, prefix=prefix, raw=render.filepath,
                 start=start, end=end, preview=scene.use_preview_range, step=scene.frame_step,
@@ -117,6 +119,8 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
         title = iface('Follow Viewport Types' if override < 0 else 'Playblast Type Override')
         layout.label(text=f"{title}   {bits.bit_count()} / {len(playblast_display.TYPES)}",
                      icon='HIDE_ON' if not bits else 'HIDE_OFF', translate=False)
+        if source['hide_images'] and bits & (1 << playblast_display.TYPES.index('empty')):
+            layout.label(text='Image empties stay hidden by the source viewport.', icon='INFO')
         if override >= 0:
             layout.label(text='Only the Playblast changes. The source viewport is unchanged.', icon='INFO')
             if quad:

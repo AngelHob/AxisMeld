@@ -62,6 +62,9 @@ COMMANDS = MappingProxyType({
     'display.hud_viewcube': (
         'ViewCube', 'ViewCube Navigation (Global)',
         'Global preference for the Blender navigation gizmo. Replaces simple axes when enabled.'),
+    'display.hud_in_view_messages': (
+        'In-view Messages', 'In-view Messages (Window Tips)',
+        'Briefly show supported snap, handle, X-ray and clipboard tips from this window in this viewport.'),
     'display.hud_in_view_editors': (
         'In-View Editors', 'In-View Editors (Last Operation)',
         'Allow the Adjust Last Operation panel in this viewport after supported operations.'),
@@ -78,6 +81,7 @@ _READOUTS = {
     'display.hud_particle_count': 1 << 6,
     'display.hud_caps_lock': 1 << 7,
     'display.hud_current_asset': 1 << 8,
+    'display.hud_in_view_messages': 1 << 9,
 }
 _OVERLAYS = {
     'display.hud_evaluation': 'show_performance',
@@ -105,7 +109,8 @@ def _target(context, command):
         return None, ()
     if command == 'display.hud_caps_lock' and sys.platform != 'win32':
         return None, ()
-    if command in {'display.hud_caps_lock', 'display.hud_particle_count', 'display.hud_current_asset'}:
+    if command in {'display.hud_caps_lock', 'display.hud_particle_count',
+                   'display.hud_current_asset', 'display.hud_in_view_messages'}:
         # Older hosts can clamp new bits to their maximum, enabling unrelated readouts.
         properties = getattr(getattr(view, 'bl_rna', None), 'properties', {})
         required = (_READOUTS[command] << 1) - 1  # Include every lower bit already enabled.

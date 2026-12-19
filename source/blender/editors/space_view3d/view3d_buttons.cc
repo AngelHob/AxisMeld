@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cmath>
 #include <cstring>
+#include <mutex>
 #include <optional>
 #include <string>
 
@@ -223,6 +224,7 @@ struct TransformProperties {
   axismeld::ViewToolbarState toolbar;
   AxisMeldIsolation isolation;
   int hud_readouts = 0;
+  const char *hud_tip_id = nullptr; /* Static source literal only. */
   int dock_regular_width = 0;
   int dock_attribute_width = dock_attribute_default_width;
   int dock_applied_width = 0;
@@ -619,6 +621,56 @@ int ED_axismeld_hud_readouts_get(const View3D *view)
 void ED_axismeld_hud_readouts_set(View3D *view, const int flags)
 {
   v3d_transform_props_ensure(view)->hud_readouts = flags;
+}
+
+/* Never forward arbitrary report text (including file names and multi-line reports).
+ * Match the same latest visible report as the status bar while holding its list lock. */
+static const char *axismeld_window_tip(const wmWindow *window, ReportList *reports)
+{
+  if (!window || !reports || !reports->reporttimer || reports->reporttimer->win != window) {
+    return nullptr;
+  }
+  std::scoped_lock lock(*reports->lock);
+  for (const Report &report : reports->list.items_reversed()) {
+    if (!ELEM(report.type, RPT_INFO, RPT_WARNING, RPT_ERROR)) {
+      continue;
+    }
+    if (report.type != RPT_INFO || report.len <= 0 || report.len > 192 ||
+        std::strpbrk(report.message, "\r\n\t/\\"))
+    {
+      return nullptr;
+    }
+    static const char *const tips[] = {
+        "Move snap target cleared",
+        "Move another selection to snap to this mesh. Click again to clear",
+        "Select objects to display their selection handles",
+        "Use Select with overlays on to pick the crosses",
+        "X-Ray not available in current mode",
+        "No objects selected to copy",
+        "No objects to paste",
+    };
+    for (const char *tip : tips) {
+      if (STREQ(report.message, tip) || STREQ(report.message, RPT_(tip))) {
+        return tip;
+      }
+    }
+    break;
+  }
+  return nullptr;
+}
+
+const char *ED_axismeld_hud_tip(View3D *view,
+                               const wmWindow *window,
+                               ReportList *reports,
+                               bool *r_changed)
+{
+  TransformProperties *state = v3d_transform_props_ensure(view);
+  const char *tip = axismeld_window_tip(window, reports);
+  if (r_changed) {
+    *r_changed = tip != state->hud_tip_id;
+  }
+  state->hud_tip_id = tip;
+  return tip ? RPT_(tip) : nullptr;
 }
 
 void ED_axismeld_sidebar_widths(const View3D *view, int &regular, int &attribute)

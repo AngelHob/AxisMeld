@@ -162,6 +162,12 @@ SAFE_AREAS = 'view.safe_areas'
 THIRDS = 'view.camera_thirds'
 FRAME_CENTER = 'view.camera_frame_center'
 COMPOSITION_GUIDES = (THIRDS, FRAME_CENTER)
+FILM_FITS = MappingProxyType({
+    'view.film_fit_fill': (1, 'fill', 'Film Fit Preview: Fill'),
+    'view.film_fit_horizontal': (2, 'horizontal', 'Film Fit Preview: Horizontal'),
+    'view.film_fit_vertical': (3, 'vertical', 'Film Fit Preview: Vertical'),
+    'view.film_fit_overscan': (4, 'overscan', 'Film Fit Preview: Overscan'),
+})
 _CAMERA_GUIDES = MappingProxyType({FILM_GATE: 'show_sensor', SAFE_AREAS: 'show_safe_areas',
                                    THIRDS: 'show_composition_thirds', FRAME_CENTER: 'show_composition_center'})
 DEFAULT_MATERIAL = 'view.use_default_material'
@@ -198,6 +204,8 @@ CAMERA_ROWS = MappingProxyType({CAMERA_ATTRIBUTES: 'maya.pane.view.camera_attrib
                                 NO_GATE: 'maya.pane.view.camera_settings.no_gate',
                                 RESOLUTION_GATE: 'maya.pane.view.camera_settings.resolution_gate',
                                 GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
+                                **{key: 'maya.pane.view.camera_settings.' + suffix
+                                   for key, (_, suffix, _) in FILM_FITS.items()},
                                 THIRDS: 'maya.pane.view.camera_settings.field_chart',
                                 FRAME_CENTER: 'maya.pane.view.camera_settings.film_origin',
                                 SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
@@ -296,6 +304,9 @@ COMMANDS = MappingProxyType({
                 'Toggle the shared camera sensor outline without changing framing. Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
     GATE_MASK: (GATE_MASK, ('View', 'Camera Settings', 'Gate Mask'),
                 'Requires camera view with camera Passepartout enabled and opacity above 0.000001. Only this viewport changes.'),
+    **{key: (key, ('View', 'Camera Settings', label),
+             'Preview the cyan frame against the sensor in this viewport. Choose again to hide. Camera and output stay unchanged.')
+       for key, (_, _, label) in FILM_FITS.items()},
     THIRDS: (THIRDS, ('View', 'Camera Settings', 'Rule of Thirds (Shared Camera)'),
              'Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
     FRAME_CENTER: (FRAME_CENTER, ('View', 'Camera Settings', 'Frame Center Cross (Shared Camera)'),
@@ -426,7 +437,7 @@ def insert_lists(context, menus):
         rows = settings[0]['children']
         # The sensor setting belongs to the camera. The two frame presets gate all
         # camera guides in the viewport without changing that shared setting.
-        frame_rows = {CAMERA_ROWS[key]: key for key in FRAME_CHOICES}
+        frame_rows = {CAMERA_ROWS[key]: key for key in (*FRAME_CHOICES, *FILM_FITS)}
         guides = {CAMERA_ROWS[key]: key for key in (FILM_GATE, *COMPOSITION_GUIDES)}
         for row in rows:
             if row['id'] in frame_rows and row['kind'] == 'disabled' and not row['children']:
@@ -742,6 +753,9 @@ def _view_toggle(command):
 def command_state(context, command):
     if command in playblast_display.ROWS:
         return 'checkbox', playblast_display.checked(context, command)
+    if command in FILM_FITS:
+        value = getattr(getattr(context, 'space_data', None), 'axismeld_film_fit_preview', None)
+        return ('radio', value == FILM_FITS[command][0]) if value is not None else None
     if command in FRAME_CHOICES:
         target = _camera_display(context, command)
         return ('radio', getattr(*target) == FRAME_CHOICES[command]) if target else None
@@ -847,6 +861,18 @@ _VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, *SELECTION_LABELS, LOCK_CAMER
 def available(context, command):
     if command in playblast_display.ROWS:
         return playblast_display.available(context, command)
+    if command in FILM_FITS:
+        from bl_ui.space_axismeld_layout import is_maya
+        from .commands import PRESET_NAME
+        view = getattr(context, 'space_data', None)
+        if (not _viewport_context(context) or context.area.spaces.active != view or
+                not hasattr(view, 'axismeld_film_fit_preview') or not _camera_display(context, NO_GATE) or
+                view.camera.data.type != 'PERSP' or not is_maya(context) or context.screen.show_fullscreen or
+                getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
+            return False, 'Use a perspective camera view in a Maya layout'
+        if not (view.overlay.show_overlays and view.overlay.show_camera_guides):
+            return False, 'Enable overlays and the resolution frame with camera guides'
+        return True, ''
     if command in FRAME_CHOICES:
         if (not _viewport_context(context) or context.area.spaces.active != context.space_data or
                 not _camera_display(context, command)):
@@ -979,6 +1005,13 @@ def available(context, command):
 def run(context, command):
     if command in playblast_display.ROWS:
         return playblast_display.run(context, command)
+    if command in FILM_FITS:
+        if not available(context, command)[0]:
+            return {'CANCELLED'}
+        view = context.space_data
+        value = FILM_FITS[command][0]
+        view.axismeld_film_fit_preview = 0 if view.axismeld_film_fit_preview == value else value
+        return {'FINISHED'}
     if command in FRAME_CHOICES:
         if not available(context, command)[0]:
             return {'CANCELLED'}

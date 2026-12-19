@@ -160,6 +160,10 @@ constexpr char gate_mask[] = "view.gate_mask";
 constexpr char safe_areas[] = "view.safe_areas";
 constexpr char camera_thirds[] = "view.camera_thirds";
 constexpr char camera_frame_center[] = "view.camera_frame_center";
+constexpr char fit_fill[] = "view.film_fit_fill";
+constexpr char fit_horizontal[] = "view.film_fit_horizontal";
+constexpr char fit_vertical[] = "view.film_fit_vertical";
+constexpr char fit_overscan[] = "view.film_fit_overscan";
 constexpr char default_material[] = "view.use_default_material";
 constexpr char hardware_texturing[] = "view.hardware_texturing";
 constexpr char apply_shading[] = "view.apply_shading";
@@ -233,6 +237,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "display.hud_poly_count",
                                                   "display.hud_view_axis",
                                                   "display.hud_viewcube",
+                                                  "display.hud_in_view_messages",
                                                   "display.hud_in_view_editors",
                                                   "display.hud_animation_details",
                                                   "display.hud_focal_length",
@@ -499,6 +504,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   safe_areas,
                                                   camera_thirds,
                                                   camera_frame_center,
+                                                  fit_fill,
+                                                  fit_horizontal,
+                                                  fit_vertical,
+                                                  fit_overscan,
                                                   default_material,
                                                   hardware_texturing,
                                                   apply_shading,
@@ -1067,7 +1076,13 @@ struct Parser {
             !panel_matches(resolution_gate, "maya.pane.view.camera_settings.resolution_gate") ||
             !panel_matches(camera_thirds, "maya.pane.view.camera_settings.field_chart") ||
             !panel_matches(camera_frame_center, "maya.pane.view.camera_settings.film_origin") ||
-            ((out.command == film_gate || out.command == no_gate || out.command == resolution_gate ||
+            !panel_matches(fit_fill, "maya.pane.view.camera_settings.fill") ||
+            !panel_matches(fit_horizontal, "maya.pane.view.camera_settings.horizontal") ||
+            !panel_matches(fit_vertical, "maya.pane.view.camera_settings.vertical") ||
+            !panel_matches(fit_overscan, "maya.pane.view.camera_settings.overscan") ||
+            ((out.command == fit_fill || out.command == fit_horizontal ||
+              out.command == fit_vertical || out.command == fit_overscan ||
+              out.command == film_gate || out.command == no_gate || out.command == resolution_gate ||
               out.command == camera_thirds || out.command == camera_frame_center) &&
              parent_id != "maya.pane.view.camera_settings") ||
             !panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||

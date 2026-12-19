@@ -9,8 +9,10 @@
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_utildefines.hh"
 
 #include "BKE_context.hh"
+#include "BKE_global.hh"
 #include "BKE_image.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
@@ -19,9 +21,11 @@
 #include "DEG_depsgraph.hh"
 
 #include "DNA_object_types.h"
+#include "DNA_userdef_types.h"
 
 #include "ED_gizmo_library.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_resources.hh"
 
 #include "MEM_guardedalloc.h"
@@ -100,6 +104,12 @@ static bool WIDGETGROUP_empty_image_poll(const bContext *C, wmGizmoGroupType * /
   RegionView3D *rv3d = CTX_wm_region_view3d(C);
 
   if (v3d->gizmo_flag & (V3D_GIZMO_HIDE | V3D_GIZMO_HIDE_CONTEXT)) {
+    return false;
+  }
+  if ((v3d->runtime.axismeld_view_options & V3D_AXIS_HIDE_IMAGE_EMPTIES) &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_window(C) &&
+      screen_maya_layout(CTX_wm_window(C)))
+  {
     return false;
   }
   if ((v3d->gizmo_show_empty & V3D_GIZMO_SHOW_EMPTY_IMAGE) == 0) {

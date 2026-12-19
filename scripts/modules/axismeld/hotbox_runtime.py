@@ -880,6 +880,7 @@ def validate_snapshot(value):
                 if (cameras.get(node['command']) != identifier or children or
                         ((node['command'] == viewport_actions.FILM_GATE or
                           node['command'] in viewport_actions.COMPOSITION_GUIDES or
+                          node['command'] in viewport_actions.FILM_FITS or
                           node['command'] in viewport_actions.FRAME_CHOICES) and
                          parent_id != 'maya.pane.view.camera_settings') or
                         (node['command'] in {viewport_actions.CAMERA_ATTRIBUTES, viewport_actions.LOCK_CAMERA} and
@@ -1251,12 +1252,12 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
               node['command'] in viewport_actions.IMAGE_ROWS or
               node['command'] == viewport_actions.CAMERA_ATTRIBUTES):
             enabled, reason = viewport_actions.available(context, node['command'])
-        elif node['command'] == mask_menu.IMAGES:
-            enabled, reason = adapter.available(context, mask_menu.IMAGES)
+        elif node['command'] in mask_menu.PICK_FIELDS:
+            enabled, reason = adapter.available(context, node['command'])
             if enabled:
                 from .translations import iface
-                node['label'] = iface('Ignore Image Empties' if context.space_data.axismeld_pick_image_empties
-                                      else 'Pick Image Empties')
+                field, pick, ignore = mask_menu.PICK_FIELDS[node['command']]
+                node['label'] = iface(ignore if getattr(context.space_data, field) else pick)
         elif node['command'] == TOOL_SETTINGS:
             enabled, reason = adapter.available(context, TOOL_SETTINGS, source_id=identifier)
         else:
@@ -1343,7 +1344,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                     node['enabled'] = False
                     node['reason'] = 'Maya state adapter not implemented; current state is unavailable'
             if node['enabled']:
-                if (node['command'] in viewport_actions.FRAME_CHOICES or
+                if (node['command'] in viewport_actions.FILM_FITS or
+                        node['command'] in viewport_actions.FRAME_CHOICES or
                         node['command'] in viewport_actions.COMPOSITION_GUIDES):
                     node['reason'] = viewport_actions.COMMANDS[node['command']][2]
                 else:

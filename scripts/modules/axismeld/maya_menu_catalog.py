@@ -148,6 +148,7 @@ _VIEWPORT_SETTINGS = {
 LIVE_INDICATORS = {
     VIEWPORT_HUD: 'checkbox',
     'display.origins': 'checkbox',
+    'display.handle_visibility': 'checkbox',
     **{'display.viewport_' + key.lower(): 'checkbox' for key in ADAPTED_VIEWPORT_FILTERS},
     'display.bone_names': 'checkbox',
     'display.surface_hulls': 'checkbox',
@@ -526,9 +527,13 @@ def rebuild_maya_menus(roots, node):
                 # This alias may not steal the original Display row's ID or menu position.
                 command, label = setting
                 reused_setting = True
+                if command == 'display.handle_visibility':
+                    # This setting only lives here. Marking the objects is a separate command.
+                    used_commands.add(command)
                 unavailable = SPECS[command].difference
-            elif (root_id == 'pane.show' and reference.get('maya_command') == '' and
-                  (filter_key := _VIEWPORT_ADAPTATIONS.get((identifier, tuple(reference.get('path', ())))))):
+            elif (root_id == 'pane.show' and
+                  (filter_key := _VIEWPORT_ADAPTATIONS.get((identifier, tuple(reference.get('path', ()))))) and
+                  reference.get('maya_command') == ('ToggleImagePlaneOptionCmd' if filter_key == 'IMAGE_PLANES' else '')):
                 command = 'display.viewport_' + filter_key.lower()
                 label = VIEWPORT_FILTERS[filter_key][0]
                 unavailable = SPECS[command].difference

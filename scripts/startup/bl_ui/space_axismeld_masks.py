@@ -101,8 +101,13 @@ class AXISMELD_MT_pick_mask(Menu):
             if (hasattr(view, 'axismeld_pick_image_empties') and
                     getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME):
                 images = layout.row()
-                images.enabled = view.show_object_viewport_empty and view.show_object_select_empty
+                images.enabled = (view.show_object_viewport_empty and view.show_object_select_empty and
+                                  getattr(view, 'axismeld_show_image_empties', True))
                 images.prop(view, 'axismeld_pick_image_empties', text='Pick Image Empties')
+                if hasattr(view, 'axismeld_pick_selection_handles'):
+                    handles = layout.row()
+                    handles.enabled = view.axismeld_show_selection_handles
+                    handles.prop(view, 'axismeld_pick_selection_handles', text='Pick Selection Handles')
             _item(layout, context, token, 'selection.parent', 'Select Parent', icon='TRIA_UP')
             _item(layout, context, token, 'selection.child', 'Select Child', icon='TRIA_DOWN')
             layout.separator()

@@ -290,6 +290,7 @@ SETTINGS = {
     'display.face_orientation': ('OVERLAY', 'show_face_orientation', None, 'checkbox'),
     'display.origins': ('OVERLAY', 'show_object_origins', None, 'checkbox'),
     'display.transform_center': ('SPACE', 'axismeld_transform_center', None, 'checkbox'),
+    'display.handle_visibility': ('SPACE', 'axismeld_show_selection_handles', None, 'checkbox'),
     'display.relationships': ('OVERLAY', 'show_relationship_lines', None, 'checkbox'),
     'display.surface_hulls': ('OVERLAY', 'show_surface_hulls', None, 'checkbox'),
     'display.surface_cvs': ('SPACE', 'axismeld_surface_cvs', None, 'checkbox'),
@@ -332,6 +333,13 @@ for kind, maya in (('mesh', 'PolygonSurfaces'), ('curve', 'NURBSCurves'), ('surf
 for verb, value in (('hide', False), ('show', True)):
     SETTINGS['display.' + verb + '_type_armature'] = ('SPACE', 'show_object_viewport_armature', value, 'radio')
 for identifier in SETTINGS:
+    if identifier == 'display.handle_visibility':
+        _specs.append(op(identifier, 'Show Selection Handles', 'Display', 'axismeld.m3_setting',
+                         modes=O, kwargs={'action': identifier}, undo=False, replayable=False,
+                         section=('Viewport Settings',), source='Maya createModelPanelMenu.mel',
+                         difference='Show marked selection crosses for the Select tool in this view. '
+                                    'Use Transform Display to mark objects.'))
+        continue
     if identifier == 'display.transform_center':
         _specs.append(op(identifier, 'Transform Center (Rotation and Scale)',
                          'Display', 'axismeld.m3_setting', modes=O, kwargs={'action': identifier},
@@ -1048,6 +1056,7 @@ VIEWPORT_FILTERS = {
     'FX': ('Hair Curves, Point Clouds and Volumes', None),
     'RIGGING': ('Armatures, Lattices and Empties', None),
     'LIGHTING': ('Cameras, Lights and Light Probes', None),
+    'IMAGE_PLANES': ('Image Empties', 'axismeld_show_image_empties'),
 }
 # Show > Viewport identities, distinct from the same names under Playblast Display.
 # Reuse the original Display settings and their mode checks, including in the compact menu.
@@ -1055,6 +1064,7 @@ VIEWPORT_SETTINGS = {
     'nurbs_cvs': ('NURBS CVs', 'display.surface_cvs', 'Surface Control Points', '曲面控制点'),
     'nurbs_hulls': ('NURBS Hulls', 'display.surface_hulls', 'Surface Hulls', '曲面控制网格'),
     'pivots': ('Pivots', 'display.origins', 'Object Origins', '物体原点'),
+    'handles': ('Handles', 'display.handle_visibility', 'Show Selection Handles', '显示选择手柄'),
 }
 _GROUP_HINT = 'Hide these three object types if all are enabled. Otherwise show all three in this viewport.'
 ADAPTED_VIEWPORT_FILTERS = {
@@ -1070,7 +1080,9 @@ ADAPTED_VIEWPORT_FILTERS = {
     'HAIR': ('hair_systems', 'Hair Systems', '毛发曲线（Curves 物体）',
              'Show hair curve objects in this viewport. Legacy curves and particle systems stay unchanged.'),
     'EMPTY': ('locators', 'Locators', '空物体（含图像）',
-              'Show all empties in this viewport, including image and controller empties.'),
+              'Toggle the parent Empty filter. The Image Empties setting is preserved.'),
+    'IMAGE_PLANES': ('image_planes', 'Image Planes', '图像空物体',
+                     'Show image empties when Empties are visible. Camera backgrounds and meshes stay unchanged.'),
     'ANNOTATION': ('blue_pencil', 'Blue Pencil', '视区批注',
                    'Show Blender annotations when overlays are visible. Grease Pencil objects stay unchanged.'),
 }

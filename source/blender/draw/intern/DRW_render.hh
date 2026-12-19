@@ -339,6 +339,8 @@ struct DRWContext {
   Object *axismeld_surface_cage = nullptr;
   /** Shared by interactive Solid drawing, mesh wires and their selection/depth passes. */
   bool axismeld_shade_selected = false;
+  /** Source viewport filter, also used by its Playblast view copy. */
+  bool axismeld_hide_image_empties = false;
   bool axismeld_wire_unselected(const Object &ob) const;
 
   eObjectMode object_mode = OB_MODE_OBJECT;

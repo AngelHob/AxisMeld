@@ -178,7 +178,8 @@ bool axismeld_image_empty(const Object &object)
 
 static bool ignore_image_empties(const bContext *C, const View3D *view)
 {
-  return view && (view->runtime.flag & V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES) &&
+  return view && ((view->runtime.flag & V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES) ||
+                  (view->runtime.axismeld_view_options & V3D_AXIS_HIDE_IMAGE_EMPTIES)) &&
          STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_window(C) &&
          screen_maya_layout(CTX_wm_window(C)) && CTX_data_mode_enum(C) == CTX_MODE_OBJECT;
 }

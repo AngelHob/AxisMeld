@@ -266,7 +266,21 @@ def draw_camera_display(layout, context):
     for key in (actions.UNDOABLE_MOVEMENT, actions.IGNORE_PAN_ZOOM, actions.FILM_GATE,
                 actions.GATE_MASK, actions.SAFE_AREAS, *actions.COMPOSITION_GUIDES):
         _view_command(layout, context, key, token, checked=True)
+    layout.menu('AXISMELD_MT_film_fit_preview',
+                text=iface('Film Fit Guides (Preview Only)', MENU_CONTEXT), translate=False)
     layout.separator()
+
+
+class AXISMELD_MT_film_fit_preview(Menu):
+    bl_label = 'Film Fit Guides (Preview Only)'
+
+    def draw(self, context):
+        from axismeld import viewport_actions
+        if not _compact_view_source(context):
+            return
+        token = menubar_runtime.source_token(context)
+        for key in viewport_actions.FILM_FITS:
+            _view_command(self.layout, context, key, token, checked=True)
 
 
 class AXISMELD_MT_view_pies(Menu):
@@ -1405,6 +1419,7 @@ classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_l
             *recent_projects.classes, *scene_archive.classes, *selection_relationships.classes,
             AXISMELD_MT_export_selection,
             AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
+            AXISMELD_MT_film_fit_preview,
             AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_pies, AXISMELD_MT_view_more,
             AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
             AXISMELD_OT_quick_set, *space_axismeld_partitions.classes, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,

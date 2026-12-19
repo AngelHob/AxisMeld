@@ -48,6 +48,7 @@
 #include "BKE_screen.hh"
 #include "BKE_vfont.hh"
 #include "BKE_viewer_path.hh"
+#include "BKE_wm_runtime.hh"
 
 #include "ED_asset_shelf.hh"
 #include "ED_axismeld_isolate.hh"
@@ -909,6 +910,19 @@ static void view3d_main_region_listener(const wmRegionListenerParams *params)
       }
       break;
     case NC_SPACE:
+      if (ELEM(wmn->data, ND_SPACE_INFO, ND_SPACE_INFO_REPORT) &&
+          (ED_axismeld_hud_readouts_get(v3d) & HUD_IN_VIEW_MESSAGES) &&
+          (region->alignment != RGN_ALIGN_QSPLIT ||
+           region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopLeft))
+      {
+        /* Report flash and collapse notifications should not redraw a 3D view every tick. */
+        wmWindowManager *wm = G_MAIN->wm.first();
+        bool changed;
+        ED_axismeld_hud_tip(v3d, window, wm ? &wm->runtime->reports : nullptr, &changed);
+        if (changed) {
+          ED_region_tag_redraw(region);
+        }
+      }
       if (wmn->data == ND_SPACE_VIEW3D) {
         if (wmn->subtype == NS_VIEW3D_GPU) {
           rv3d->rflag |= RV3D_GPULIGHT_UPDATE;

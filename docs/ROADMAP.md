@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R26 · 视区显隐与拾取、画幅参考和操作提示（开发中）
+
+- [选择手柄](development/2026-12-19-selection-handle-masks.md)、[图像空物体](development/2026-12-19-show-image-planes.md)、[画幅参考](development/2026-12-19-camera-film-guide.md)与[视图内消息](development/2026-12-19-hud-in-view-messages.md) 使用视区会话状态。
+
 ## 2026-12-19 · R25 · 活动项自定义通道、选中着色和图像拾取（开发中）
 
 - [自定义通道](development/2026-12-19-channel-custom-attributes.md)、[选中项着色](development/2026-12-19-viewport-selected-shading.md)与[图像拾取](development/2026-12-19-mask-image-planes.md) 均保留原生数据和菜单路径。

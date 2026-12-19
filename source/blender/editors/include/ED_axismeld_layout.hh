@@ -7,6 +7,7 @@
 namespace blender {
 struct bContext;
 struct bScreen;
+struct ReportList;
 struct ScrArea;
 struct Scene;
 struct wmOperatorType;
@@ -26,9 +27,14 @@ enum AxisMeldHudReadout {
   HUD_PARTICLE_COUNT = 1 << 6,
   HUD_CAPS_LOCK = 1 << 7,
   HUD_CURRENT_ASSET = 1 << 8,
+  HUD_IN_VIEW_MESSAGES = 1 << 9,
 };
 int ED_axismeld_hud_readouts_get(const View3D *view);
 void ED_axismeld_hud_readouts_set(View3D *view, int flags);
+const char *ED_axismeld_hud_tip(View3D *view,
+                               const wmWindow *window,
+                               ReportList *reports,
+                               bool *r_changed = nullptr);
 
 /* Runtime only. Session zero means the viewport is outside Local View. */
 int ED_axismeld_isolate_session_get(const View3D *view);

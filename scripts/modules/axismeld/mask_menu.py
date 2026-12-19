@@ -14,7 +14,12 @@ POINTS = 'selection.mask_points'
 LINES = 'selection.mask_lines'
 LATTICE = 'selection.mask_lattice'
 IMAGES = 'selection.mask_image_planes'
-COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, IMAGES))
+HANDLES = 'selection.mask_selection_handles'
+PICK_FIELDS = {
+    IMAGES: ('axismeld_pick_image_empties', 'Pick Image Empties', 'Ignore Image Empties'),
+    HANDLES: ('axismeld_pick_selection_handles', 'Pick Selection Handles', 'Ignore Selection Handles'),
+}
+COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, *PICK_FIELDS))
 
 ROWS = {
     _COMPONENT + '.points.all': POINTS,
@@ -33,6 +38,7 @@ ROWS = {
     _COMPONENT + '.lines.isoparms': 'selection.isoparm',
     _COMPONENT + '.hulls': 'selection.surface_hull',
     _COMPONENT + '.misc.images': IMAGES,
+    _COMPONENT + '.handles': HANDLES,
 }
 
 _MIXED = 'These component types cannot share a single picking mask'
@@ -48,7 +54,7 @@ _RINGS = {
         ('faces', 'SE', 'Polygon Faces'),
         ('hulls', 'S', 'Hulls'),
         ('pivots', 'SW', 'Pivots'),
-        ('handles', 'W', 'Selection Handles', 'No separate selection handle picking mask'),
+        ('handles', 'W', 'Pick Selection Handles'),
         ('misc', 'NW', 'Miscellaneous'),
     ),
     _COMPONENT + '.points': (

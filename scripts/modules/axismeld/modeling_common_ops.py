@@ -618,6 +618,13 @@ def _setting_available(context, identifier):
                     view and context.area.spaces.active == view and context.screen.is_editable and
                     hasattr(view, 'show_object_viewport_armature') and
                     not view.is_property_readonly('show_object_viewport_armature'))
+    if identifier == 'display.handle_visibility':
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        from .commands import PRESET_NAME
+        view = _setting_owner(context, 'SPACE')
+        return bool(context.mode == 'OBJECT' and hasattr(view, 'axismeld_show_selection_handles') and
+                    is_maya_panel(context) and context.area.spaces.active == view and
+                    getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME)
     if identifier == 'display.transform_center':
         from bl_ui.space_axismeld_layout import is_maya_panel
         view = _setting_owner(context, 'SPACE')
@@ -671,7 +678,22 @@ def _filter_target(view, action):
     return target, VIEWPORT_FILTERS[action][1]
 
 
+def image_filter_supported(context):
+    from bl_ui.space_axismeld_layout import is_maya
+    from .commands import PRESET_NAME
+    return (hasattr(context.space_data, 'axismeld_show_image_empties') and
+            getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME and is_maya(context))
+
+
+def image_filter_available(context):
+    return image_filter_supported(context) and context.space_data.show_object_viewport_empty
+
+
 def viewport_filter_checked(view, action):
+    if action == 'IMAGE_PLANES':
+        return view.show_object_viewport_empty and getattr(view, 'axismeld_show_image_empties', False)
+    if action == 'ALL' and not getattr(view, 'axismeld_show_image_empties', True):
+        return False
     target, attribute = _filter_target(view, action)
     if attribute:
         return getattr(target, attribute)
@@ -691,6 +713,8 @@ class AXISMELD_OT_viewport_filter(Operator):
 
     def execute(self, context):
         view = context.space_data
+        if self.action == 'IMAGE_PLANES' and not image_filter_available(context):
+            return {'CANCELLED'}
         target, attribute = _filter_target(view, self.action)
         if attribute:
             setattr(target, attribute, not getattr(target, attribute))
@@ -700,6 +724,8 @@ class AXISMELD_OT_viewport_filter(Operator):
             for prop in _FILTER_GROUPS[self.action]:
                 if getattr(view, prop) != visible:
                     setattr(view, prop, visible)
+            if self.action == 'ALL' and image_filter_supported(context) and not view.axismeld_show_image_empties:
+                view.axismeld_show_image_empties = True
         context.area.tag_redraw()
         return {'FINISHED'}
 
@@ -1996,6 +2022,7 @@ COMMAND_POLLS = {
     **parameter_pick.COMMAND_POLLS,
     **euler_order.COMMAND_POLLS,
     'selection.component_boundary': _component_boundary_poll,
+    'display.viewport_image_planes': image_filter_available,
     'object.group_lods': manual_lods.can_create,
     'object.group_lods.options': manual_lods.has_groups,
     'object.ungroup_lods': manual_lods.has_groups,

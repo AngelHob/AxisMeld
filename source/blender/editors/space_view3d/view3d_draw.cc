@@ -414,7 +414,8 @@ void ED_view3d_draw_setup_view(const wmWindowManager *wm,
 /** \name Draw View Border
  * \{ */
 
-static void drawviewborder(Scene *scene, Depsgraph *depsgraph, ARegion *region, View3D *v3d)
+static void drawviewborder(
+    Scene *scene, Depsgraph *depsgraph, ARegion *region, View3D *v3d, const int film_fit)
 {
   float x1, x2, y1, y2;
   float x1i, x2i, y1i, y2i;
@@ -606,7 +607,8 @@ static void drawviewborder(Scene *scene, Depsgraph *depsgraph, ARegion *region, 
       }
     }
 
-    if (ca->flag & CAM_SHOWSENSOR) {
+    const bool preview = ca->type == CAM_PERSP && film_fit >= 1 && film_fit <= 4;
+    if ((ca->flag & CAM_SHOWSENSOR) || preview) {
       /* determine sensor fit, and get sensor x/y, for auto fit we
        * assume and square sensor and only use sensor_x */
       float sizex = scene->r.xsch * scene->r.xasp;
@@ -645,6 +647,23 @@ static void drawviewborder(Scene *scene, Depsgraph *depsgraph, ARegion *region, 
        * We'll probably need a new imm_draw_line_roundbox_dashed or that - though in practice the
        * 2.0f round corner effect was nearly not visible anyway. */
       imm_draw_box_wire_2d(shdr_pos, rect.xmin, rect.ymin, rect.xmax, rect.ymax);
+
+      /* Camera guides only. Keep the actual camera projection and output frame intact. */
+      if (preview && sizex > 0 && sizey > 0) {
+        const float aspect = sizex / sizey;
+        const float width = BLI_rctf_size_x(&rect);
+        const float height = BLI_rctf_size_y(&rect);
+        /* Fill inscribes the reference frame. Overscan circumscribes the sensor. */
+        const bool fit_width = film_fit == 2 || (film_fit == 1 && width <= height * aspect) ||
+                               (film_fit == 4 && width > height * aspect);
+        const float half_x = (fit_width ? width : height * aspect) * 0.5f;
+        const float half_y = (fit_width ? width / aspect : height) * 0.5f;
+        const float x = BLI_rctf_cent_x(&rect);
+        const float y = BLI_rctf_cent_y(&rect);
+        immUniformColor3f(0.1f, 0.85f, 1.0f);
+        immUniform1f("dash_width", 11.0f);
+        imm_draw_box_wire_2d(shdr_pos, x - half_x, y - half_y, x + half_x, y + half_y);
+      }
     }
 
     GPU_blend(GPU_BLEND_NONE);
@@ -1043,7 +1062,14 @@ static void view3d_draw_border(const bContext *C, ARegion *region)
   View3D *v3d = CTX_wm_view3d(C);
 
   if (rv3d->persp == RV3D_CAMOB) {
-    drawviewborder(scene, depsgraph, region, v3d);
+    int film_fit = (v3d->runtime.axismeld_view_options & V3D_AXIS_FILM_FIT_MASK) >>
+                   V3D_AXIS_FILM_FIT_SHIFT;
+    if (film_fit && (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_window(C) ||
+                     !screen_maya_layout(CTX_wm_window(C))))
+    {
+      film_fit = 0;
+    }
+    drawviewborder(scene, depsgraph, region, v3d, film_fit);
   }
   else if (v3d->flag2 & V3D_RENDER_BORDER) {
     drawrenderborder(region, v3d);
@@ -1585,7 +1611,7 @@ static void draw_performance_stats(Depsgraph *depsgraph,
 }
 
 static void draw_axismeld_readouts(const bContext *C,
-                                   const View3D *v3d,
+                                   View3D *v3d,
                                    const RegionView3D *rv3d,
                                    const int flags,
                                    const int x,
@@ -1712,6 +1738,14 @@ static void draw_axismeld_readouts(const bContext *C,
     const char *name = active && active->id.asset_data ? active->id.name + 2 : "—";
     line(fmt::format("{} {}", IFACE_("Object Asset"), name));
   }
+  if (flags & HUD_IN_VIEW_MESSAGES) {
+    if (const char *tip = ED_axismeld_hud_tip(v3d, CTX_wm_window(C), CTX_wm_reports(C))) {
+      const std::string text(tip);
+      if (BLF_width(BLF_default(), text.c_str(), text.size()) <= float(width)) {
+        line(text);
+      }
+    }
+  }
 }
 
 static bool axismeld_transform_gizmo_visible(const ScrArea &area, const View3D &view)
@@ -1801,11 +1835,16 @@ static void draw_axismeld_transform_center(const bContext *C,
  * participates in selection, never its leader, the origin or a bounding square. */
 static Base *selection_handles_draw_or_pick(const bContext *C, const int *mouse)
 {
+  const View3D *view = CTX_wm_view3d(C);
+  if (!view || (view->runtime.axismeld_view_options & V3D_AXIS_HIDE_HANDLES) ||
+      (mouse && (view->runtime.axismeld_view_options & V3D_AXIS_IGNORE_HANDLES)))
+  {
+    return nullptr;
+  }
   const Set<unsigned int> *handles = axismeld_selection_handles(C);
   if (!handles) {
     return nullptr;
   }
-  const View3D *view = CTX_wm_view3d(C);
   ARegion *region = CTX_wm_region(C);
   const RegionView3D *rv = CTX_wm_region_view3d(C);
   const wmWindow *win = CTX_wm_window(C);
@@ -1835,7 +1874,8 @@ static Base *selection_handles_draw_or_pick(const bContext *C, const int *mouse)
   for (Base &base : *BKE_view_layer_object_bases_get(layer)) {
     if (!handles->contains(base.object->id.session_uid) || base.object->mode != OB_MODE_OBJECT ||
         !BASE_SELECTABLE(view, &base) ||
-        ((view->runtime.flag & V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES) &&
+        (((view->runtime.flag & V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES) ||
+          (view->runtime.axismeld_view_options & V3D_AXIS_HIDE_IMAGE_EMPTIES)) &&
          axismeld_image_empty(*base.object)))
     {
       continue;
@@ -2054,6 +2094,9 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
                            region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopRight;
     if (show_hud && show_text && (region_ok || quad_user)) {
       int flags = ED_axismeld_hud_readouts_get(v3d);
+      if ((flags & HUD_IN_VIEW_MESSAGES) && !axismeld_draw_in_maya_panel(C)) {
+        flags &= ~HUD_IN_VIEW_MESSAGES;
+      }
       if (region->alignment == RGN_ALIGN_QSPLIT) {
         flags = quad_user ? (flags & HUD_LENS) : (flags & ~HUD_LENS);
       }

@@ -5,7 +5,7 @@
 {"tools.component_mask.faces", "tools.component_mask", "SE", "command", "selection.mask_faces", 0},
 {"tools.component_mask.hulls", "tools.component_mask", "S", "command", "selection.surface_hull", 0},
 {"tools.component_mask.pivots", "tools.component_mask", "SW", "menu", "", 4},
-{"tools.component_mask.handles", "tools.component_mask", "W", "disabled", "", 0},
+{"tools.component_mask.handles", "tools.component_mask", "W", "command", "selection.mask_selection_handles", 0},
 {"tools.component_mask.misc", "tools.component_mask", "NW", "menu", "", 3},
 {"tools.component_mask.points.all", "tools.component_mask.points", "N", "command", "selection.mask_points", 0},
 {"tools.component_mask.points.cvs", "tools.component_mask.points", "E", "command", "selection.control_points", 0},
