@@ -1520,6 +1520,38 @@ static void rna_SpaceView3D_axismeld_film_fit_preview_set(PointerRNA *ptr, int v
          ((value << V3D_AXIS_FILM_FIT_SHIFT) & V3D_AXIS_FILM_FIT_MASK);
 }
 
+static void rna_SpaceView3D_axismeld_guides_update(Main *, Scene *, PointerRNA *ptr)
+{
+  ScrArea *area = rna_area_from_space(ptr);
+  if (area && area->spacedata.first() == ptr->data) {
+    ED_area_tag_redraw(area);
+  }
+}
+
+static bool rna_SpaceView3D_axismeld_field_chart_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.axismeld_field_guides & V3D_AXIS_FIELD_CHART) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_field_chart_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.axismeld_field_guides, value, V3D_AXIS_FIELD_CHART);
+}
+
+static bool rna_SpaceView3D_axismeld_film_origin_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.axismeld_field_guides & V3D_AXIS_FILM_ORIGIN) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_film_origin_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.axismeld_field_guides, value, V3D_AXIS_FILM_ORIGIN);
+}
+
 static bool rna_SpaceView3D_axismeld_highlight_affected_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
@@ -6958,6 +6990,26 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                            "Flat Shade All Mesh Triangles",
                            "Use drawn triangle normals in this Solid viewport without editing meshes");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_field_chart", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_field_chart_get",
+                                 "rna_SpaceView3D_axismeld_field_chart_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NO_DEG_UPDATE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(
+      prop, "Field Chart", "Show the 12-field animation chart in this viewport");
+  RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_guides_update");
+
+  prop = RNA_def_property(srna, "axismeld_film_origin", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_film_origin_get",
+                                 "rna_SpaceView3D_axismeld_film_origin_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NO_DEG_UPDATE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(
+      prop, "Film Origin", "Show the optical axis reference point in this viewport");
+  RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_guides_update");
 
   prop = RNA_def_property(srna, "axismeld_film_fit_preview", PROP_INT, PROP_NONE);
   RNA_def_property_int_funcs(prop,

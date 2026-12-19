@@ -419,8 +419,59 @@ void ED_view3d_draw_setup_view(const wmWindowManager *wm,
 /** \name Draw View Border
  * \{ */
 
-static void drawviewborder(
-    Scene *scene, Depsgraph *depsgraph, ARegion *region, View3D *v3d, const int film_fit)
+static bool axismeld_valid_camera_border(const rctf &border)
+{
+  return BLI_rctf_size_x(&border) > 0.0f && BLI_rctf_size_y(&border) > 0.0f &&
+         std::isfinite(BLI_rctf_size_x(&border)) && std::isfinite(BLI_rctf_size_y(&border)) &&
+         std::isfinite(BLI_rctf_cent_x(&border)) && std::isfinite(BLI_rctf_cent_y(&border));
+}
+
+/* Draw upright labels between the frames, after popping the camera transform. */
+static void axismeld_field_numbers(ARegion *region,
+                                    const rctf &border,
+                                    const float roll,
+                                    const bool flip)
+{
+  const float dx = BLI_rctf_size_x(&border) / 24.0f;
+  const float dy = BLI_rctf_size_y(&border) / 24.0f;
+  const int font = BLF_set_default();
+  const float height = BLF_height(font, "0123456789", 10);
+  const float width = BLF_width(font, "12", 2);
+  const float padding = 4.0f * UI_SCALE_FAC;
+  const float span = std::hypot(width, height) + padding;
+  if (std::max(dx, dy) < span || std::min(dx, dy) < span * 0.5f) {
+    return;
+  }
+
+  /* Match drawviewborder's integer rotation center, even for odd region sizes. */
+  const float2 pivot(region->winx / 2, region->winy / 2);
+  const float2 center(BLI_rctf_cent_x(&border), BLI_rctf_cent_y(&border));
+  const rcti &visible = *ED_region_visible_rect(region);
+  ui::theme::font_theme_color_set(font, TH_TEXT_HI);
+  for (int i = 1; i <= 12; i++) {
+    const float step = float(i) - 0.5f;
+    const float2 offset = dx >= dy ? float2(step * dx, 0.25f * step * dy) :
+                                    float2(0.25f * step * dx, step * dy);
+    const float2 screen = pivot +
+                          BKE_camera_viewplane_offset_transform(roll, flip, center + offset - pivot);
+    const std::string text = std::to_string(i);
+    const float w = BLF_width(font, text.c_str(), text.size());
+    const float x = screen.x - 0.5f * w;
+    const float y = screen.y - 0.5f * height;
+    if (x >= visible.xmin + padding && x + w <= visible.xmax - padding &&
+        y >= visible.ymin + padding && y + height <= visible.ymax - padding)
+    {
+      BLF_draw_default(x, y, 0.0f, text.c_str(), text.size());
+    }
+  }
+}
+
+static void drawviewborder(Scene *scene,
+                           Depsgraph *depsgraph,
+                           ARegion *region,
+                           View3D *v3d,
+                           const int film_fit,
+                           const int field_guides)
 {
   float x1, x2, y1, y2;
   float x1i, x2i, y1i, y2i;
@@ -445,6 +496,11 @@ static void drawviewborder(
 
   const float roll = rv3d->camroll;
   const bool is_flipped_x = (rv3d->rflag & RV3D_FLIP_X) != 0;
+  const bool fields = field_guides && ca && ELEM(ca->type, CAM_PERSP, CAM_ORTHO) &&
+                      !(scene->r.scemode & R_MULTIVIEW) && !(v3d->flag2 & V3D_HIDE_OVERLAYS) &&
+                      (v3d->flag2 & V3D_SHOW_CAMERA_GUIDES) && std::isfinite(roll) &&
+                      axismeld_valid_camera_border(viewborder);
+  const bool chart = fields && (field_guides & V3D_AXIS_FIELD_CHART);
   GPU_line_width(1.0f);
 
   /* apply offsets so the real 3D camera shows through */
@@ -525,6 +581,26 @@ static void drawviewborder(
       imm_draw_box_wire_2d(shdr_pos, x1i, y1i, x2i, y2i);
     }
 
+    if (fields && (field_guides & V3D_AXIS_FILM_ORIGIN)) {
+      /* Only zero the image-plane shift. The viewport plane keeps its actual shift,
+       * zoom and pan, so the optical axis need not pass through the frame center. */
+      const rctf axial = BKE_camera_view_border(
+          scene, depsgraph, v3d, rv3d, region->winx, region->winy, true, false, true);
+      if (axismeld_valid_camera_border(axial)) {
+        const float x = BLI_rctf_cent_x(&axial);
+        const float y = BLI_rctf_cent_y(&axial);
+        const float radius = 7.0f * UI_SCALE_FAC;
+        immUniformColor3f(1.0f, 0.65f, 0.1f);
+        imm_draw_circle_wire_2d(shdr_pos, x, y, radius * 0.65f, 24);
+        immBegin(GPU_PRIM_LINES, 4);
+        immVertex2f(shdr_pos, x - radius, y);
+        immVertex2f(shdr_pos, x + radius, y);
+        immVertex2f(shdr_pos, x, y - radius);
+        immVertex2f(shdr_pos, x, y + radius);
+        immEnd();
+      }
+    }
+
 #ifdef VIEW3D_CAMERA_BORDER_HACK
     if (view3d_camera_border_hack_test == true) {
       immUniformColor3ubv(view3d_camera_border_hack_col);
@@ -582,6 +658,18 @@ static void drawviewborder(
   /* safety border */
   if (ca && (v3d->flag2 & V3D_SHOW_CAMERA_GUIDES)) {
     GPU_blend(GPU_BLEND_ALPHA);
+
+    if (chart) {
+      /* The native output border already draws field 12. Do not duplicate its outline. */
+      const float x = BLI_rctf_cent_x(&viewborder);
+      const float y = BLI_rctf_cent_y(&viewborder);
+      immUniformThemeColorAlpha(TH_VIEW_OVERLAY, 0.55f);
+      for (int i = 1; i < 12; i++) {
+        const float dx = BLI_rctf_size_x(&viewborder) * (float(i) / 24.0f);
+        const float dy = BLI_rctf_size_y(&viewborder) * (float(i) / 24.0f);
+        imm_draw_box_wire_2d(shdr_pos, x - dx, y - dy, x + dx, y + dy);
+      }
+    }
 
     ED_draw_composition_guides(
         shdr_pos, ca->composition_guide_flags, &viewborder, ca->composition_guide_color);
@@ -689,6 +777,11 @@ static void drawviewborder(
 
   if (roll != 0.0f || is_flipped_x) {
     GPU_matrix_pop();
+  }
+  if (chart && !(v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) &&
+      !(v3d->runtime.axismeld_display_options & V3D_AXIS_HIDE_HUD))
+  {
+    axismeld_field_numbers(region, viewborder, roll, is_flipped_x);
   }
 }
 
@@ -1069,12 +1162,15 @@ static void view3d_draw_border(const bContext *C, ARegion *region)
   if (rv3d->persp == RV3D_CAMOB) {
     int film_fit = (v3d->runtime.axismeld_view_options & V3D_AXIS_FILM_FIT_MASK) >>
                    V3D_AXIS_FILM_FIT_SHIFT;
-    if (film_fit && (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_window(C) ||
-                     !screen_maya_layout(CTX_wm_window(C))))
+    int field_guides = v3d->runtime.axismeld_field_guides;
+    if ((film_fit || field_guides) &&
+        (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_window(C) ||
+         !screen_maya_layout(CTX_wm_window(C))))
     {
       film_fit = 0;
+      field_guides = 0;
     }
-    drawviewborder(scene, depsgraph, region, v3d, film_fit);
+    drawviewborder(scene, depsgraph, region, v3d, film_fit, field_guides);
   }
   else if (v3d->flag2 & V3D_RENDER_BORDER) {
     drawrenderborder(region, v3d);

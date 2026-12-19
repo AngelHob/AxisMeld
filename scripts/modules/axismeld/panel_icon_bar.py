@@ -6,7 +6,8 @@
 GROUPS = (
     ('Camera', '相机', ('camera', 'projection', 'select_camera', 'lock_camera',
                      'camera_properties', 'views', 'pan_zoom', 'image')),
-    ('Guides', '构图辅助', ('grid', 'overlays', 'gizmos', 'film', 'resolution', 'mask', 'thirds', 'center', 'safe')),
+    ('Guides', '构图辅助', ('grid', 'overlays', 'gizmos', 'film', 'resolution', 'mask',
+                         'chart', 'origin', 'thirds', 'center', 'safe')),
     ('Shading', '着色', ('shading', 'default_material', 'wire', 'textures', 'lights', 'shadows')),
     ('Effects', '显示效果', ('cavity', 'dof')),
     ('Isolate Select', '独立显示', ('isolate',)),
@@ -46,11 +47,17 @@ BUTTONS = {
     'exposure': (28, 'Exposure', '曝光'),
     'gamma': (29, 'Gamma', '伽马'),
     'transform': (30, 'View Transform', '视图变换'),
+    'chart': (31, 'Field Chart (12 Fields)', '区域图（12 档）'),
+    'origin': (32, 'Film Origin (Optical Axis)', '胶片原点（光轴）'),
 }
 
 COLLAPSED = 'axismeld_panel_collapsed'
 CUSTOM = 'axismeld_panel_buttons'
-MASKS = {COLLAPSED: (1 << len(GROUPS)) - 1, CUSTOM: (1 << len(BUTTONS)) - 1}
+# Older files already use all 31 positive bits of the first ID property.
+EXTRA = 'axismeld_panel_buttons_extra'
+_SPLIT = 31
+_ALL = (1 << len(BUTTONS)) - 1
+MASKS = {COLLAPSED: (1 << len(GROUPS)) - 1, CUSTOM: (1 << _SPLIT) - 1, EXTRA: _ALL >> _SPLIT}
 _DEFAULT_CLOSED = 1 << 3
 
 
@@ -82,7 +89,8 @@ def restore(workspace, settings):
 
 
 def state(workspace):
-    return (_DEFAULT_CLOSED ^ _value(workspace, COLLAPSED), _DEFAULT ^ _value(workspace, CUSTOM))
+    changes = _value(workspace, CUSTOM) | (_value(workspace, EXTRA) << _SPLIT)
+    return _DEFAULT_CLOSED ^ _value(workspace, COLLAPSED), _DEFAULT ^ changes
 
 
 def change(workspace, action, index, slot=''):
@@ -110,10 +118,12 @@ def change(workspace, action, index, slot=''):
         visible = (visible & ~group) | (_DEFAULT & group)
         fold &= ~(1 << index)
     elif action == 'ALL':
-        fold, visible = 0, MASKS[CUSTOM]
+        fold, visible = 0, _ALL
     elif action == 'RESET':
         fold, visible = _DEFAULT_CLOSED, _DEFAULT
     else:
         return False
-    restore(workspace, {COLLAPSED: fold ^ _DEFAULT_CLOSED, CUSTOM: visible ^ _DEFAULT})
+    changes = visible ^ _DEFAULT
+    restore(workspace, {COLLAPSED: fold ^ _DEFAULT_CLOSED,
+                        CUSTOM: changes & MASKS[CUSTOM], EXTRA: changes >> _SPLIT})
     return True

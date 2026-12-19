@@ -190,7 +190,10 @@ FRAME_CHOICES = MappingProxyType({NO_GATE: False, RESOLUTION_GATE: True})
 SAFE_AREAS = 'view.safe_areas'
 THIRDS = 'view.camera_thirds'
 FRAME_CENTER = 'view.camera_frame_center'
-COMPOSITION_GUIDES = (THIRDS, FRAME_CENTER)
+FIELD_CHART = 'view.field_chart'
+FILM_ORIGIN = 'view.film_origin'
+VIEW_GUIDES = MappingProxyType({FIELD_CHART: 'axismeld_field_chart', FILM_ORIGIN: 'axismeld_film_origin'})
+COMPOSITION_GUIDES = (*VIEW_GUIDES, THIRDS, FRAME_CENTER)
 FILM_FITS = MappingProxyType({
     'view.film_fit_fill': (1, 'fill', 'Film Fit Preview: Fill'),
     'view.film_fit_horizontal': (2, 'horizontal', 'Film Fit Preview: Horizontal'),
@@ -235,8 +238,10 @@ CAMERA_ROWS = MappingProxyType({CAMERA_ATTRIBUTES: 'maya.pane.view.camera_attrib
                                 GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
                                 **{key: 'maya.pane.view.camera_settings.' + suffix
                                    for key, (_, suffix, _) in FILM_FITS.items()},
-                                THIRDS: 'maya.pane.view.camera_settings.field_chart',
-                                FRAME_CENTER: 'maya.pane.view.camera_settings.film_origin',
+                                FIELD_CHART: 'maya.pane.view.camera_settings.field_chart',
+                                FILM_ORIGIN: 'maya.pane.view.camera_settings.film_origin',
+                                THIRDS: 'axismeld.pane.view.camera_settings.thirds',
+                                FRAME_CENTER: 'axismeld.pane.view.camera_settings.frame_center',
                                 SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
 AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_new': ('axismeld_isolate_auto_new', 'Auto Load New Objects', '自动加载新对象'),
@@ -344,6 +349,10 @@ COMMANDS = MappingProxyType({
     **{key: (key, ('View', 'Camera Settings', label),
              'Choose the checked guide again to turn off the preview in this viewport, even when hidden. Camera and output stay unchanged.')
        for key, (_, _, label) in FILM_FITS.items()},
+    FIELD_CHART: (FIELD_CHART, ('View', 'Camera Settings', 'Field Chart (12 Fields)'),
+                  'Show 12 proportional fields in this viewport. Field 12 matches the output resolution gate.'),
+    FILM_ORIGIN: (FILM_ORIGIN, ('View', 'Camera Settings', 'Film Origin (Optical Axis)'),
+                  'Mark the optical axis in this viewport, accounting for camera lens shift.'),
     THIRDS: (THIRDS, ('View', 'Camera Settings', 'Rule of Thirds (Shared Camera)'),
              'Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
     FRAME_CENTER: (FRAME_CENTER, ('View', 'Camera Settings', 'Frame Center Cross (Shared Camera)'),
@@ -916,6 +925,9 @@ def command_state(context, command):
         return 'checkbox', bool(target and getattr(*target))
     if command in playblast_display.ROWS:
         return 'checkbox', playblast_display.checked(context, command)
+    if command in VIEW_GUIDES:
+        value = getattr(getattr(context, 'space_data', None), VIEW_GUIDES[command], None)
+        return ('checkbox', value) if type(value) is bool else None
     if command in FILM_FITS:
         value = getattr(getattr(context, 'space_data', None), 'axismeld_film_fit_preview', None)
         return ('radio', value == FILM_FITS[command][0]) if value is not None else None
@@ -1032,20 +1044,32 @@ def available(context, command):
         return _extra_available(context, command)
     if command in playblast_display.ROWS:
         return playblast_display.available(context, command)
-    if command in FILM_FITS:
+    if command in FILM_FITS or command in VIEW_GUIDES:
         from bl_ui.space_axismeld_layout import is_maya
         from .commands import PRESET_NAME
         view = getattr(context, 'space_data', None)
+        guide = VIEW_GUIDES.get(command)
+        reason = ('Use a perspective or orthographic camera view in a Maya layout' if guide else
+                  'Use a perspective camera view in a Maya layout')
         if (not _viewport_context(context) or context.area.spaces.active != view or
-                not hasattr(view, 'axismeld_film_fit_preview') or not is_maya(context) or
+                not hasattr(view, guide or 'axismeld_film_fit_preview') or not is_maya(context) or
                 context.screen.show_fullscreen or
                 getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
-            return False, 'Use a perspective camera view in a Maya layout'
+            return False, reason
         # The current choice only clears the viewport flag, even if drawing is suspended.
-        if view.axismeld_film_fit_preview == FILM_FITS[command][0]:
+        if guide:
+            value = getattr(view, guide)
+            if type(value) is not bool or view.is_property_readonly(guide):
+                return False, 'This viewport guide is unavailable'
+            if value:
+                return True, ''
+            if context.scene.render.use_multiview:
+                return False, 'Camera guides require single-view output'
+        elif view.axismeld_film_fit_preview == FILM_FITS[command][0]:
             return True, ''
-        if not _camera_display(context, NO_GATE) or view.camera.data.type != 'PERSP':
-            return False, 'Use a perspective camera view in a Maya layout'
+        types = {'PERSP', 'ORTHO'} if guide else {'PERSP'}
+        if not _camera_display(context, NO_GATE) or view.camera.data.type not in types:
+            return False, reason
         if not (view.overlay.show_overlays and view.overlay.show_camera_guides):
             return False, 'Enable overlays and the resolution frame with camera guides'
         return True, ''
@@ -1190,10 +1214,15 @@ def run(context, command):
         return _run_extra(context, command)
     if command in playblast_display.ROWS:
         return playblast_display.run(context, command)
-    if command in FILM_FITS:
+    if command in FILM_FITS or command in VIEW_GUIDES:
         if not available(context, command)[0]:
             return {'CANCELLED'}
         view = context.space_data
+        if command in VIEW_GUIDES:
+            guide = VIEW_GUIDES[command]
+            value = not getattr(view, guide)
+            setattr(view, guide, value)
+            return {'FINISHED'} if getattr(view, guide) == value else {'CANCELLED'}
         value = FILM_FITS[command][0]
         view.axismeld_film_fit_preview = 0 if view.axismeld_film_fit_preview == value else value
         return {'FINISHED'}

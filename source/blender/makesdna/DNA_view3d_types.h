@@ -86,6 +86,12 @@ enum eAxisMeldViewOptions : uint8_t {
   V3D_AXIS_HIGHLIGHT_AFFECTED = (1 << 7),
 };
 
+/** Independent camera guides in one viewport. */
+enum eAxisMeldFieldGuides : uint8_t {
+  V3D_AXIS_FIELD_CHART = (1 << 0),
+  V3D_AXIS_FILM_ORIGIN = (1 << 1),
+};
+
 /** Session-only object categories. Match Show > Viewport, presets and the Playblast mask. */
 enum eAxisMeldHiddenRole : int {
   V3D_AXIS_HIDE_CONSTRUCTION_PLANES = 1 << 0,
@@ -838,6 +844,8 @@ struct View3D_Runtime {
   char axismeld_history_stale = 0;
   uint8_t axismeld_display_options = 0;
   uint8_t axismeld_view_options = 0;
+  uint8_t axismeld_field_guides = 0;
+  char _pad_guides[7] = {};
 
 #ifdef __cplusplus
   uint8_t axismeld_world_mirror_axis() const

@@ -769,7 +769,7 @@ def validate_snapshot(value):
 
         identifier = node['id']
         _validate_text(identifier, 'node id', ascii_only=True, nonempty=True, max_length=MAX_TEXT)
-        if identifier.startswith('@scroll:'):
+        if identifier.startswith(('@scroll:', '@tear:')):
             raise ValueError('node id uses reserved layout control prefix')
         if identifier in identifiers:
             raise ValueError(f'duplicate menu node id: {identifier}')
@@ -1564,7 +1564,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             # The reference supplies the affordance, never Maya's captured state.
             # Blender-only state embellishments do not belong on plain Maya rows.
             indicator = MAYA_ROW_INDICATORS.get(identifier)
-            if node['command'] == viewport_actions.FILM_GATE:
+            if node['command'] in viewport_actions.COMPOSITION_GUIDES or node['command'] == viewport_actions.FILM_GATE:
                 indicator = 'checkbox'
             if not indicator:
                 node.pop('indicator', None)

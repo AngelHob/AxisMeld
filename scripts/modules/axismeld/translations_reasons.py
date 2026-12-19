@@ -7,6 +7,13 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Show 12 proportional fields in this viewport. Field 12 matches the output resolution gate.': '在当前视区显示 12 档等比例区域图。第 12 档与输出分辨率框重合。',
+    'Mark the optical axis in this viewport, accounting for camera lens shift.': '在当前视区标出光轴参考点，计入镜头移轴。',
+    'Use a perspective or orthographic camera view in a Maya layout': '需要在 Maya 布局中使用透视或正交摄影机视图',
+    'This viewport guide is unavailable': '当前视区无法使用此辅助线',
+    'Camera guides require single-view output': '此摄影机辅助线需使用单视图输出',
+    'Show the 12-field animation chart in this viewport': '在当前视区显示 12 档动画区域图',
+    'Show the optical axis reference point in this viewport': '在当前视区显示光轴参考点',
     'Shift-click or Shift-drag value fields for a range. Ctrl-Shift adds or removes fields. Type in a selected field to set the group': 'Shift 单击或拖过数值框连选，Ctrl＋Shift 增减。在选中的框内输入可同时修改整组',
     'Enter a number or use +=, -=, *=, /= for each value. Alt-click edits the active object only': '输入数值，或用 +=、-=、*=、/= 分别调整。Alt 单击只改活动物体',
     'Show the main shelf before adding an item.': '请先显示主工具架。',

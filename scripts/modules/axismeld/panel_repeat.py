@@ -25,7 +25,7 @@ _OVERLAYS = {'show_text', 'show_stats', 'show_relationship_lines'}
 _PREVIEW = {'use_scene_lights', 'use_scene_world', 'use_scene_lights_render', 'use_scene_world_render'}
 _FLAT = {'axismeld_flat_triangles', 'axismeld_shade_selected'}
 _FRAME = frozenset({'view.focus_selected', 'view.frame_all'})
-_CAMERA = frozenset({view.GATE_MASK, *view.FRAME_CHOICES, *view.FILM_FITS})
+_CAMERA = frozenset({view.GATE_MASK, *view.FRAME_CHOICES, *view.FILM_FITS, *view.VIEW_GUIDES})
 _FREE = _FRAME | frozenset({view.PERSP_ORTHO, view.VIEW_HOME, *view.AXIS_VIEWS,
                            *view.VIEW_STEPS, view.LOOK_AT_SELECTION, view.CENTER_SELECTED,
                            view.FRAME_CHILDREN})

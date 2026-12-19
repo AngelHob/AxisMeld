@@ -1459,6 +1459,8 @@ def draw_buttons(layout, context):
     bar.command(row, slots, 'resolution', viewport_actions.RESOLUTION_GATE, 'RESTRICT_RENDER_OFF',
                 off=viewport_actions.NO_GATE)
     bar.command(row, slots, 'mask', viewport_actions.GATE_MASK, 'MOD_MASK')
+    bar.command(row, slots, 'chart', viewport_actions.FIELD_CHART, 'SNAP_GRID')
+    bar.command(row, slots, 'origin', viewport_actions.FILM_ORIGIN, 'OBJECT_ORIGIN')
     bar.command(row, slots, 'thirds', viewport_actions.THIRDS, 'MESH_GRID')
     bar.command(row, slots, 'center', viewport_actions.FRAME_CENTER, 'SNAP_FACE_CENTER')
     bar.command(row, slots, 'safe', viewport_actions.SAFE_AREAS, 'FULLSCREEN_EXIT')

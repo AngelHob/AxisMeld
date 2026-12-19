@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Field Chart (12 Fields)': '区域图（12 档）',
+    'Film Origin (Optical Axis)': '胶片原点（光轴）',
     'Select Channel Values': '选择通道数值框',
     'Custom Transform Filter': '自定义变换筛选',
     'Custom Transform Filters': '自定义变换筛选',

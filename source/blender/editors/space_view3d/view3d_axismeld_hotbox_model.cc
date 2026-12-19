@@ -158,6 +158,8 @@ constexpr char no_gate[] = "view.no_gate";
 constexpr char resolution_gate[] = "view.resolution_gate";
 constexpr char gate_mask[] = "view.gate_mask";
 constexpr char safe_areas[] = "view.safe_areas";
+constexpr char field_chart[] = "view.field_chart";
+constexpr char film_origin[] = "view.film_origin";
 constexpr char camera_thirds[] = "view.camera_thirds";
 constexpr char camera_frame_center[] = "view.camera_frame_center";
 constexpr char fit_fill[] = "view.film_fit_fill";
@@ -544,6 +546,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   resolution_gate,
                                                   gate_mask,
                                                   safe_areas,
+                                                  field_chart,
+                                                  film_origin,
                                                   camera_thirds,
                                                   camera_frame_center,
                                                   fit_fill,
@@ -818,7 +822,8 @@ struct Parser {
             {"value", "direction", "presentation", "indicator", "checked", "tear_off"}))
       return false;
     std::string kind;
-    if (!text(*dict, "id", out.id, true) || !ids.insert(out.id).second ||
+    if (!text(*dict, "id", out.id, true) || out.id.starts_with("@tear:") ||
+        !ids.insert(out.id).second ||
         !text(*dict, "kind", kind) || !text(*dict, "label", out.label, false, true) ||
         !text(*dict, "command", out.command) || !text(*dict, "reason", out.reason))
       return false;
@@ -1466,8 +1471,10 @@ struct Parser {
             !panel_matches(film_gate, "maya.pane.view.camera_settings.film_gate") ||
             !panel_matches(no_gate, "maya.pane.view.camera_settings.no_gate") ||
             !panel_matches(resolution_gate, "maya.pane.view.camera_settings.resolution_gate") ||
-            !panel_matches(camera_thirds, "maya.pane.view.camera_settings.field_chart") ||
-            !panel_matches(camera_frame_center, "maya.pane.view.camera_settings.film_origin") ||
+            !panel_matches(field_chart, "maya.pane.view.camera_settings.field_chart") ||
+            !panel_matches(film_origin, "maya.pane.view.camera_settings.film_origin") ||
+            !panel_matches(camera_thirds, "axismeld.pane.view.camera_settings.thirds") ||
+            !panel_matches(camera_frame_center, "axismeld.pane.view.camera_settings.frame_center") ||
             !panel_matches(fit_fill, "maya.pane.view.camera_settings.fill") ||
             !panel_matches(fit_horizontal, "maya.pane.view.camera_settings.horizontal") ||
             !panel_matches(fit_vertical, "maya.pane.view.camera_settings.vertical") ||
@@ -1475,6 +1482,7 @@ struct Parser {
             ((out.command == fit_fill || out.command == fit_horizontal ||
               out.command == fit_vertical || out.command == fit_overscan ||
               out.command == film_gate || out.command == no_gate || out.command == resolution_gate ||
+              out.command == field_chart || out.command == film_origin ||
               out.command == camera_thirds || out.command == camera_frame_center) &&
              parent_id != "maya.pane.view.camera_settings") ||
             !panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||

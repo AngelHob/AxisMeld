@@ -19,7 +19,7 @@ from . import edit_by_type, edit_keys, file_workflows, hotbox_files, hotbox_sets
 from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY, VERTEX_BAKE
 from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
-from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
+from .viewport_actions import (CAMERA_ROWS, THIRDS, FRAME_CENTER, COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
                                PANE_ACTIONS, PANEL_LAYOUTS, PANEL_OBJECT_DIALOGS, PANEL_ROWS,
                                PANEL_STEREO, CYCLE_RIG, FLAT_MESH, FLAT_MESH_LABEL,
@@ -512,6 +512,19 @@ def rebuild_maya_menus(roots, node):
             reason = 'Dynamic Maya members are not connected to Blender'
         if kind == 'menu':
             children = [convert(child, root_id, identifier) for child in visible_children(reference)]
+            if identifier == 'maya.pane.view.camera_settings':
+                # Keep Blender's shared camera guides after restoring the two
+                # original Maya positions to independent viewport guides.
+                for key in (THIRDS, FRAME_CENTER):
+                    row = CAMERA_ROWS[key]
+                    _, path, hint = PANEL_ACTIONS[key]
+                    if row in used_ids:
+                        raise ValueError('Duplicate camera guide row')
+                    children.append(node(row, 'command', path[-1], command=key, reason=hint))
+                    used_ids.add(row)
+                    MAYA_ROW_IDS.add(row)
+                    MAYA_ROW_INDICATORS[row] = 'checkbox'
+                    MAYA_ADAPTATION_REASONS[row] = hint
             extra = {'maya.modeling.mesh.smooth_proxy': (*SMOOTH_DISPLAY, 'mesh.mirror_smooth_proxy'),
                      'modeling.edit_mesh': ('mesh.create_crease_set',)}.get(identifier)
             if extra:

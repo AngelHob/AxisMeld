@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R330–R333 · 恢复区域图和移轴光轴参考（开发中）
+
+- [相机菜单](development/2026-12-20-camera-gate-guides.md)贯通[作用域](development/2026-12-20-guideactions.md)、[视区标记](development/2026-12-20-guideflags.md)和[相机框绘制](development/2026-12-20-filmchart.md)。
+
 ## 2026-12-20 · R325–R329 · 通道盒组合筛选与多格录入（开发中）
 
 - [显示筛选](development/2026-12-20-channeltypes.md)、[个人条目](development/2026-12-20-channelpresets.md)和[值框选择](development/2026-12-20-channel-value-field.md)共用固定上下区。[点击](development/2026-12-20-valuepick.md)与[数值提交](development/2026-12-20-valueapply.md)分开。
