@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R27 · 参数点混选、变形权重和曲面雕刻副本（开发中）
+
+- [所有参数点](development/2026-12-19-all-parameter-points.md)、[修改器权重绘制](development/2026-12-19-deform-paint-membership.md)和[曲面雕刻副本](development/2026-12-19-surface-sculpt-tool.md) 复用已有采样器、绘制会话及原生模式。
+
 ## 2026-12-19 · R26 · 视区显隐与拾取、画幅参考和操作提示（开发中）
 
 - [选择手柄](development/2026-12-19-selection-handle-masks.md)、[图像空物体](development/2026-12-19-show-image-planes.md)、[画幅参考](development/2026-12-19-camera-film-guide.md)与[视图内消息](development/2026-12-19-hud-in-view-messages.md) 使用视区会话状态。

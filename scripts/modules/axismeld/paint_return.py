@@ -27,6 +27,9 @@ def remember(context):
     # Never make a successful native mode change depend on keyboard integration.
     try:
         if context.mode in _MODES and _maya(context):
+            if not context.window.axismeld_paint_session(action='CHECK'):
+                from . import surface_sculpt
+                surface_sculpt.forget()
             return context.window.axismeld_paint_session(action='SET')
     except _ERRORS:
         pass
@@ -76,6 +79,8 @@ def switch(context, command, operator, *, keyboard=False):
             operator.report({'WARNING'}, iface('Could not leave the current paint mode'))
             return {'CANCELLED'}
         if context.active_object == obj:
+            from . import surface_sculpt
+            surface_sculpt.restore(context, obj)
             adapter.run(context, command, keyboard_tool_session=keyboard)
             active_tool = context.workspace.tools.from_space_view3d_mode('OBJECT', create=False)
             if active_tool and active_tool.idname == item.idname:

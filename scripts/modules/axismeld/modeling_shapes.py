@@ -376,6 +376,17 @@ for _pause, _name, _title, _rtc, _path in (
                                     'Pause or resume the viewport modifier on a trim copy. Keep the original.',
                          source='scripts/modules/axismeld/surface_trim.py'))
 
+CURVE_OPTIONS['surface.sculpt_mesh_copy.options'] = (
+    'surface.sculpt_mesh_copy', 'maya.modeling.surfaces.sculpt_geometry_tool', 'SculptGeometryTool')
+for _options in (False, True):
+    _specs.append(op('surface.sculpt_mesh_copy' + ('.options' if _options else ''),
+                     'Sculpt on a Mesh Copy Options...' if _options else 'Sculpt on a Mesh Copy...',
+                     'Surfaces', 'axismeld.surface_sculpt_copy', kwargs={'show_options': _options},
+                     requires='object', section=('Edit',), invoke=True, replayable=False,
+                     maya=('SculptGeometryTool' + ('Options' if _options else ''),),
+                     difference='Sculpt a non-rendering mesh copy at viewport resolution. Keep the NURBS surface.',
+                     source='scripts/modules/axismeld/surface_sculpt.py'))
+
 CURVE_OPTIONS['surface.edit_handles.options'] = (
     'surface.edit_handles', 'maya.modeling.surfaces.surface_editing.surface_editing_tool', 'SurfaceEditingTool')
 for _options in (False, True):
@@ -696,6 +707,18 @@ _specs.extend(deformer_options.SPECS)
 CURVE_OPTIONS.update(deformer_options.OPTIONS)
 _specs.extend(deformer_paint_entries.SPECS)
 CURVE_OPTIONS.update(deformer_paint_entries.OPTIONS)
+CURVE_OPTIONS['deform.paint_membership.options'] = (
+    'deform.paint_membership', 'maya.modeling.deform.paint_membership', 'PaintSetMembershipTool')
+for _options in (False, True):
+    _specs.append(op('deform.paint_membership' + ('.options' if _options else ''),
+                     'Paint Modifier Mask Weights' + (' Options…' if _options else '…'),
+                     'Deform', 'axismeld.paint_membership', requires='mesh',
+                     kwargs={'show_options': _options}, invoke=True, replayable=False,
+                     maya=('PaintSetMembershipTool' + ('Options' if _options else ''),),
+                     difference=('Choose one existing modifier mask and open Weight Paint with Tool Settings.'
+                                 if _options else
+                                 'Choose one existing modifier mask for Weight Paint. Zero does not remove membership.'),
+                     source='scripts/modules/axismeld/paint_membership.py'))
 _specs.extend(shape_target_entries.SPECS)
 CURVE_OPTIONS.update(shape_target_entries.OPTIONS)
 _specs.extend(hook_weight_entries.SPECS)

@@ -100,6 +100,11 @@ def available(context, command, *, source_id=None, cache=None):
         if not getattr(context.space_data, 'axismeld_show_image_empties', True):
             return False, 'Enable Image Empties in Show > Viewport first'
         return True, ''
+    if command == mask_menu.PARAMETERS:
+        from . import parameter_pick
+        if parameter_pick.all_mode(context):
+            return True, ''
+        return False, 'Select one static open NURBS curve or surface with overlays in Object Mode'
     if command == mask_menu.LINES:
         from . import mask_select
         return mask_select.lines_available(context)
@@ -403,6 +408,10 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         setattr(view, field, not getattr(view, field))
         context.area.tag_redraw()
         return {'FINISHED'}
+    if command == mask_menu.PARAMETERS:
+        from . import parameter_pick
+        mode = parameter_pick.all_mode(context) if invoke else None
+        return bpy.ops.axismeld.parameter_pick('INVOKE_DEFAULT', True, mode=mode) if mode else {'CANCELLED'}
     if command == mask_menu.LINES:
         return bpy.ops.axismeld.mask_lines('EXEC_DEFAULT', True) if invoke else {'CANCELLED'}
     if command in {mask_menu.POINTS, mask_menu.LATTICE}:

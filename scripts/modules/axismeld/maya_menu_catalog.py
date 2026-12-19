@@ -347,7 +347,7 @@ ADAPTED_LABELS = frozenset({
     'deform.shrinkwrap_inner', 'deform.shrinkwrap_inner_clear',
     'surface.circular_fillet', 'surface.freeform_fillet', 'surface.fillet_blend',
     'surface.round_seam', 'display.attribute_samples',
-    'surface.edit_handles',
+    'surface.edit_handles', 'surface.sculpt_mesh_copy',
     'surface.break_tangent', 'surface.smooth_tangent', 'curve.cv_hardness',
     'surface.project_curve', 'curve.offset_on_surface', 'curve.extend_on_surface', 'surface.trim',
     'surface.untrim', 'deform.import_weights', 'deform.export_weights',

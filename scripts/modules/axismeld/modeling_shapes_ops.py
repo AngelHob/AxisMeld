@@ -10,9 +10,10 @@ from mathutils import Matrix, Vector
 from . import curve_value_options, deformer_options, nurbs_point_weight, wire_choice
 from . import inner_shrinkwrap, rigid_translation, tension_copy, tweak_layer, weight_io, wire_controls, wire_rest, wrap_influences
 from . import intermediate_source, stitch_evaluation, surface_tangent, surface_tangent_edit, wire_holder
+from . import paint_membership
 from . import deformer_members, deformer_paint, hook_weight_options, shape_target_options, soft_mod
 from . import surface_blend, surface_curve_edit, surface_fillet, surface_handles
-from . import surface_project, surface_round, surface_section, surface_trim
+from . import surface_project, surface_round, surface_sculpt, surface_section, surface_trim
 from . import subdiv_copy
 from . import subdiv_surface
 from . import shape_bake, shape_mask_groups, shape_swap, surface_boundary, surface_copy, surface_rails, surface_seams, surface_solid
@@ -860,6 +861,7 @@ for _id in ('spline_bezier', 'spline_nurbs', 'spline_poly', 'smooth_tilt', 'smoo
 COMMAND_POLLS.update(wrap_influences.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_fillet.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_round.COMMAND_POLLS)
+COMMAND_POLLS.update(surface_sculpt.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_blend.COMMAND_POLLS)
 COMMAND_POLLS.update(wire_controls.COMMAND_POLLS)
 COMMAND_POLLS.update(wire_choice.COMMAND_POLLS)
@@ -887,6 +889,7 @@ COMMAND_POLLS.update(surface_tangent_edit.COMMAND_POLLS)
 COMMAND_POLLS.update(soft_mod.COMMAND_POLLS)
 COMMAND_POLLS.update(deformer_members.COMMAND_POLLS)
 COMMAND_POLLS.update(deformer_paint.COMMAND_POLLS)
+COMMAND_POLLS.update(paint_membership.COMMAND_POLLS)
 COMMAND_POLLS.update(hook_weight_options.COMMAND_POLLS)
 COMMAND_POLLS.update(shape_target_options.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_hardness.COMMAND_POLLS)
@@ -926,11 +929,12 @@ classes = (*curve_value_options.classes, *nurbs_point_weight.classes, *wrap_infl
            *curve_edit_options.classes, *curve_shape_options.classes,
            *curve_direction_options.classes, *curve_endpoint_options.classes, *target_choice_options.classes,
            *sweep_curve.classes, *curve_warp.classes,
-           *curve_join_options.classes,
+           *curve_join_options.classes, *surface_sculpt.classes,
            *subdiv_copy.classes, *surface_fillet.classes, *surface_blend.classes, *surface_round.classes, *surface_section.classes, *surface_project.classes,
            *surface_curve_edit.classes, *surface_trim.classes, *surface_handles.classes, *surface_solid.classes, *surface_seams.classes, *subdiv_surface.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
+           *paint_membership.classes,
            *deformer_members.classes, *deformer_paint.classes, *hook_weight_options.classes,
            *shape_target_options.classes, *soft_mod.classes, *tweak_layer.classes, *weight_io.classes,
            *tension_copy.classes, *rigid_translation.classes, *inner_shrinkwrap.classes, *shape_mask_groups.classes, *shape_bake.classes,

@@ -273,6 +273,8 @@ _SELECTION_HINTS = {
     'surface.fillet_blend.options': 'Select open projected paths on two surfaces (one to four paths per surface)',
     'surface.freeform_fillet': 'Select two static clamped NURBS surfaces with matching boundaries',
     'surface.freeform_fillet.options': 'Select two static clamped NURBS surfaces with matching boundaries',
+    **{key: 'Select one static open NURBS patch. Use Maya controls and enable undo.'
+       for key in ('surface.sculpt_mesh_copy', 'surface.sculpt_mesh_copy.options')},
     'surface.edit_handles': 'Select one local unshared open static NURBS patch. Enable overlays and undo.',
     'surface.edit_handles.options': 'Select one local unshared open static NURBS patch. Enable overlays and undo.',
     'color.link_preview': 'Select two independent matching meshes, with the color source active',
@@ -366,6 +368,10 @@ def available(context, command, *, cache=None, panel_preview=False):
         from .object_modeling_hotbox import snapshot_targets
         from .object_modeling_ops import surface_available
         return surface_available(context, _OBJECT_CONVERSIONS[command], snapshot_targets(context, cache))
+    if call.operator == 'axismeld.paint_membership':
+        from . import paint_membership
+        return _cached(cache, ('paint_membership', command),
+                       lambda: paint_membership.available(context, command.endswith('.options')))
     if call.operator == 'axismeld.deformer_paint':
         from . import deformer_paint
         return _cached(cache, ('deformer_paint', command), lambda: deformer_paint.available(context, command))
@@ -466,7 +472,7 @@ def run(context, command, *, invoke=True):
     if not invoke and command in {'display.nurbs_custom_smoothness', 'selection.object_partition', 'selection.vertex_face_pick', 'selection.vertex_face_convert',
                                   'surface.edit_handles', 'surface.break_tangent', 'surface.smooth_tangent',
                                   'surface.project_curve', 'surface.circular_fillet', 'surface.freeform_fillet',
-                                  'surface.round_seam', 'surface.fillet_blend',
+                                  'surface.round_seam', 'surface.fillet_blend', 'surface.sculpt_mesh_copy',
                                   'surface.trim', 'surface.untrim', 'curve.offset_on_surface', 'curve.extend_on_surface',
                                   'deform.import_weights', 'deform.export_weights',
                                   'modify.pause_modifiers', 'modify.resume_modifiers',

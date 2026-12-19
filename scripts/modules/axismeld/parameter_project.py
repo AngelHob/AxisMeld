@@ -86,8 +86,8 @@ class ParameterProjector:
 
     def __init__(self, context, obj, mode):
         self.mode = mode
-        self._curve = mode in {'CURVE', 'KNOT'}
-        if (mode not in {'CURVE', 'KNOT', 'SURFACE', 'ISO_U', 'ISO_V'} or
+        self._curve = mode in {'CURVE', 'KNOT', 'CURVE_ALL'}
+        if (mode not in {'CURVE', 'KNOT', 'CURVE_ALL', 'SURFACE', 'ISO_U', 'ISO_V'} or
                 obj.type != ('CURVE' if self._curve else 'SURFACE') or obj.modifiers or
                 len(obj.data.splines) != 1):
             raise ValueError('Expected a single unmodified NURBS spline')
@@ -103,7 +103,10 @@ class ParameterProjector:
             raise ValueError('Singular object matrix')
         self._steps = 128 if self._curve else 64
         self._grid = self._samples('KNOTS' if mode == 'KNOT' else 'GRID')
-        self.knot_records = tuple(self._grid) if mode == 'KNOT' else ()
+        if mode == 'CURVE_ALL':
+            self.knot_records = tuple(self._samples('KNOTS'))
+        else:
+            self.knot_records = tuple(self._grid) if mode == 'KNOT' else ()
         self.knots = tuple(p.copy() for _, _, p in self.knot_records)
         if self._curve:
             if (mode != 'KNOT' and len(self._grid) != self._steps + 1) or not any(
@@ -222,6 +225,17 @@ class ParameterProjector:
                     break
             else:
                 break
+
+    @staticmethod
+    def marker(context, xy, radius, rows):
+        """Return the original record, never a reprojected neighbor of a selected point."""
+        view = _View(context, xy)
+        best = result = None
+        for row in rows:
+            score = view.score(row[1:])
+            if score is not None and score[0] <= radius * radius and (best is None or score < best):
+                best, result = score, row
+        return result
 
     def pick(self, context, xy, radius):
         region, rv = context.region, context.region_data

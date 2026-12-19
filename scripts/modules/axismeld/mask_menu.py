@@ -12,6 +12,7 @@ DOMAINS = {'selection.mask_vertices': 'VERT', 'selection.mask_edges': 'EDGE', 's
 
 POINTS = 'selection.mask_points'
 LINES = 'selection.mask_lines'
+PARAMETERS = 'selection.mask_parameters'
 LATTICE = 'selection.mask_lattice'
 IMAGES = 'selection.mask_image_planes'
 HANDLES = 'selection.mask_selection_handles'
@@ -19,7 +20,7 @@ PICK_FIELDS = {
     IMAGES: ('axismeld_pick_image_empties', 'Pick Image Empties', 'Ignore Image Empties'),
     HANDLES: ('axismeld_pick_selection_handles', 'Pick Selection Handles', 'Ignore Selection Handles'),
 }
-COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, *PICK_FIELDS))
+COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, *PICK_FIELDS))
 
 ROWS = {
     _COMPONENT + '.points.all': POINTS,
@@ -32,6 +33,7 @@ ROWS = {
     _COMPONENT + '.lines.edges': 'selection.mask_edges',
     _COMPONENT + '.faces': 'selection.mask_faces',
     _COMPONENT + '.points.cvs': 'selection.control_points',
+    _COMPONENT + '.parameters.all': PARAMETERS,
     _COMPONENT + '.parameters.edit': 'selection.edit_point',
     _COMPONENT + '.parameters.curve': 'selection.curve_point',
     _COMPONENT + '.parameters.surface': 'selection.surface_point',
@@ -66,7 +68,7 @@ _RINGS = {
         ('subdiv', 'SW', 'Subdivision Mesh Points', _SUBDIV),
     ),
     _COMPONENT + '.parameters': (
-        ('all', 'NE', 'All Parameter Points', _MIXED),
+        ('all', 'NE', 'All Parameter Points (Current NURBS)…'),
         ('edit', 'E', 'Pick Curve Edit Points…'),
         ('curve', 'S', 'Pick Curve Points…'),
         ('surface', 'W', 'Pick Surface Points…'),

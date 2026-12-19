@@ -8,6 +8,7 @@ _TITLES = {
     'CURVE': ('Curve Point', '曲线点'), 'KNOT': ('Edit Point', '编辑点'),
     'SURFACE': ('Surface Point', '曲面点'), 'ISO_U': ('Isoparm U', '等参线 U'),
     'ISO_V': ('Isoparm V', '等参线 V'),
+    'CURVE_ALL': ('Curve + Edit Points', '曲线点和编辑点'),
 }
 _BUTTONS = {
     'CURSOR': ('3D Cursor', '定位游标'), 'LOCATORS': ('Point Markers', '创建定位标记'),
@@ -158,7 +159,9 @@ def _controls(s, context):
     active = s.hover or (next(reversed(s.selected.values())) if s.selected else None)
     if active:
         values = f'    U {active[1]:.5f}'
-        if s.mode not in {'CURVE', 'KNOT'}:
+        if s.mode == 'CURVE_ALL':
+            values = '  ' + _t(context, *_TITLES[active[0]]) + values
+        if s.mode not in {'CURVE', 'KNOT', 'CURVE_ALL'}:
             values += f'    V {active[2]:.5f}'
         if width(summary + values) + 2 * pad <= available:
             summary += values
@@ -178,7 +181,7 @@ def controls_draw(s):
     try:
         gpu.state.blend_set('ALPHA')
         gpu.state.depth_test_set('NONE')
-        if s.anchor is not None and s.mode == 'KNOT':
+        if s.anchor is not None and s.mode in {'KNOT', 'CURVE_ALL'}:
             x, y = s.anchor
             u, v = s.pos
             _line([(x, y, 0), (x, v, 0), (u, v, 0), (u, y, 0), (x, y, 0)], _CYAN, s.scale)

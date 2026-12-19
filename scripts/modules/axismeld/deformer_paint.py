@@ -49,7 +49,10 @@ def _control(context, obj, control, kind):
 def _modifier(context, obj, types):
     if obj.data.shape_keys or len(obj.modifiers) != 1:
         raise ValueError(_MOD)
-    mod = obj.modifiers[0]
+    return _binding(context, obj, types, obj.modifiers[0])
+
+
+def _binding(context, obj, types, mod):
     kind = mod.type
     if kind not in types or not mod.show_viewport:
         raise ValueError(_MOD)
@@ -86,7 +89,7 @@ def _modifier(context, obj, types):
     return mod, (kind, mod.persistent_uid, mod.as_pointer(), binding)
 
 
-def _target(context, target, show_options):
+def _mesh(context):
     obj = context.active_object
     view = context.space_data
     if (context.mode != 'OBJECT' or not obj or obj.type != 'MESH' or obj.mode != 'OBJECT' or
@@ -102,8 +105,11 @@ def _target(context, target, show_options):
     if (not all(_local(item) for item in (context.scene, obj, mesh)) or mesh.users != 1 or
             mesh.is_editmode or mesh.animation_data or not mesh.polygons):
         raise ValueError(_MESH)
-    types = TARGETS[target][2]
-    owner, identity = _modifier(context, obj, types) if types else _shape(obj)
+    return obj
+
+
+def _checked_group(context, obj, owner, show_options):
+    mesh = obj.data
     group = obj.vertex_groups.get(owner.vertex_group)
     ts = context.tool_settings
     # No armature modifier or parent: no selected pose bones or deform groups to normalize.
@@ -114,7 +120,14 @@ def _target(context, target, show_options):
         raise ValueError(_MASK)
     if show_options and not paint._panel(context, False):
         raise ValueError('Tool Settings unavailable in this view')
-    return obj, owner, group, identity
+    return group
+
+
+def _target(context, target, show_options):
+    obj = _mesh(context)
+    types = TARGETS[target][2]
+    owner, identity = _modifier(context, obj, types) if types else _shape(obj)
+    return obj, owner, _checked_group(context, obj, owner, show_options), identity
 
 
 def available(context, command):

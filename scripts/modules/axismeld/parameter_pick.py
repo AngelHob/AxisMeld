@@ -40,7 +40,7 @@ def _source(context, mode):
         return None
     obj = context.active_object
     view = context.space_data
-    curve = mode in {'CURVE', 'KNOT'}
+    curve = mode in {'CURVE', 'KNOT', 'CURVE_ALL'}
     flag = 'curve' if curve else 'surf'
     if (view.local_view or not view.overlay.show_overlays or
             not getattr(view, 'show_object_viewport_' + flag) or
@@ -75,6 +75,14 @@ def _source(context, mode):
             obj.session_uid, data.session_uid, s.as_pointer(),
             s.point_count_u, s.point_count_v, s.order_u, s.order_v, s.use_endpoint_u, s.use_endpoint_v,
             tuple(value for row in obj.matrix_world for value in row))
+
+
+def all_mode(context):
+    """Use the active NURBS domain. Only a curve also has discrete edit-point markers."""
+    if _live is not None:
+        return None
+    mode = 'SURFACE' if getattr(context.active_object, 'type', '') == 'SURFACE' else 'CURVE_ALL'
+    return mode if _source(context, mode) else None
 
 
 def _geometry(obj):
@@ -140,6 +148,9 @@ def _visible(context, point):
 
 def _key(record):
     mode, u, v = record[:3]
+    # The same U on a knot and a continuous curve is one location.
+    if mode == 'KNOT':
+        mode = 'CURVE'
     return (mode, None if mode == 'ISO_V' else round(u, 6),
             None if mode == 'ISO_U' else round(v, 6))
 
@@ -147,14 +158,26 @@ def _key(record):
 def _box(context, session, pos):
     x0, x1 = sorted((pos[0], session.anchor[0]))
     y0, y1 = sorted((pos[1], session.anchor[1]))
-    seen = 0
-    for u, v, p in session.projector.knot_records:
-        xy = view3d_utils.location_3d_to_region_2d(context.region, context.region_data, p)
-        if xy is not None and x0 <= xy.x <= x1 and y0 <= xy.y <= y1 and _visible(context, p):
-            yield ('KNOT', u, v, p)
-            seen += 1
-            if seen > MAX_SELECTED:
-                break
+    seen = set()
+
+    def samples():
+        if session.mode == 'CURVE_ALL':
+            yield from (r for r in session.selected.values() if r[0] == 'CURVE')
+        for sample in session.projector.knot_records:
+            yield ('KNOT', *sample)
+
+    for row in samples():
+        point = row[-1]
+        xy = view3d_utils.location_3d_to_region_2d(context.region, context.region_data, point)
+        if xy is None or not (x0 <= xy.x <= x1 and y0 <= xy.y <= y1):
+            continue
+        key = _key(row)
+        if key in seen or not _visible(context, point):
+            continue
+        seen.add(key)
+        yield row
+        if len(seen) > MAX_SELECTED:
+            break
 
 
 def _handoff(context, event):
@@ -221,16 +244,29 @@ class _Session:
                         parameter_actions.available(context, context.active_object, records, action)}
         line = _t(context, 'LMB pick   Shift toggle   Ctrl remove   Ctrl+Shift add   ',
                            '左键选择   Shift 切换   Ctrl 移除   Ctrl+Shift 添加   ')
-        if self.mode == 'KNOT':
-            line += _t(context, 'Drag box   ', '拖动框选   ')
+        if self.mode in {'KNOT', 'CURVE_ALL'}:
+            line += _t(context, 'Box edit points   ', '框选编辑点   ')
         if self.mode in _ISO:
             line += _t(context, 'U/V direction   ', 'U/V 方向   ')
         self.workspace.status_text_set(line + _t(context, 'Enter keep   Esc cancel', 'Enter 保留   Esc 取消'))
         context.area.tag_redraw()
 
     def hit(self, context, pos):
+        if not (0 <= pos[0] < context.region.width and 0 <= pos[1] < context.region.height):
+            return None
+        if self.mode not in _ISO and self.selected:
+            row = self.projector.marker(context, pos, self.scale * 5, self.selected.values())
+            if row and _visible(context, row[-1]):
+                return row
+        mode = self.mode
+        if mode == 'CURVE_ALL':
+            row = self.projector.marker(context, pos, self.scale * 7,
+                                        (('KNOT', *sample) for sample in self.projector.knot_records))
+            if row and _visible(context, row[-1]):
+                return row
+            mode = 'CURVE'
         result = self.projector.pick(context, pos, self.scale * 10)
-        return (self.mode, *result) if result and _visible(context, result[-1]) else None
+        return (mode, *result) if result and _visible(context, result[-1]) else None
 
     def combine(self, rows):
         before = self.rows()
@@ -283,7 +319,7 @@ class AXISMELD_OT_parameter_pick(bpy.types.Operator):
     bl_description = 'Pick temporary points or isoparms without changing the control cage'
     bl_options = {'UNDO', 'BLOCKING'}
 
-    mode: EnumProperty(items=tuple((m, m, '') for m in MODES.values()),
+    mode: EnumProperty(items=tuple((m, m, '') for m in (*MODES.values(), 'CURVE_ALL')),
                        default='CURVE', options={'SKIP_SAVE', 'HIDDEN'})
 
     @classmethod
@@ -391,7 +427,7 @@ class AXISMELD_OT_parameter_pick(bpy.types.Operator):
                 elif s.anchor is not None:
                     if not s.current(context):
                         return self._finish(context)
-                    if (s.mode == 'KNOT' and
+                    if (s.mode in {'KNOT', 'CURVE_ALL'} and
                             max(abs(x - y) for x, y in zip(pos, s.anchor)) > s.scale * 4):
                         rows = tuple(_box(context, s, pos))
                     else:
