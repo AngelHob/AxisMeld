@@ -215,8 +215,9 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
     }
     const int i = section_for(&panel);
     if (i == -1) {
-      /* Instanced lists and native reordering use their own layout. */
-      if (!panel_can_be_pinned(&panel)) {
+      /* The native layout supplies active roots, including one block per list item.
+       * Child panels are positioned recursively after this pass. */
+      if (panel.type->parent || !panel.runtime->block) {
         return false;
       }
       extras.append(&panel);
@@ -241,9 +242,15 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
   int extra_height = extras.is_empty() ? 0 : gap;
   for (const Panel *panel : extras) {
     const char *category = panel->type->category;
-    if (category[0] && !STREQ(category, parts[Channels]->type->category) &&
-        !(panel->flag & PNL_PIN))
-    {
+    const bool same_category = STREQ(category, parts[Channels]->type->category);
+    if (panel->type->flag & PANEL_TYPE_INSTANCED) {
+      /* Unlike regular panels, instances cannot be pinned across tabs. Keep the native
+       * layout until the list has been rebuilt after a drag-and-drop reorder. */
+      if (!category[0] || !same_category || (panel->flag & PNL_INSTANCED_LIST_ORDER_CHANGED)) {
+        return false;
+      }
+    }
+    else if (category[0] && !same_category && !(panel->flag & PNL_PIN)) {
       return false;
     }
     const bool background = panel_should_show_background(region, panel->type);
