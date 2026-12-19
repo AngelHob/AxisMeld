@@ -60,6 +60,7 @@ struct ChannelStack {
   std::array<int, 2> scroll{};
   int other_layer_scroll = 0;
   bool animation_page = false;
+  bool reveal_input = false;
   std::array<int, 2> limit{};
   rcti grip{};
   int split_min = 0;
@@ -121,6 +122,12 @@ bool channel_stack_active(const ARegion *region)
   return stack && stack->active;
 }
 
+void channel_stack_reveal_input(ARegion *region)
+{
+  region->runtime->channel_stack->reveal_input = true;
+  ED_region_tag_redraw(region);
+}
+
 static const rcti *block_clip(const ARegion *region, const Block *block)
 {
   const auto &stack = region->runtime->channel_stack;
@@ -142,8 +149,9 @@ bool channel_stack_hit(const ARegion *region, const Block *block, const int xy[2
 }
 
 /* offset_panel_block already expressed the button rectangle relative to the panel bottom.
- * Only the layout immediately following a link jump has a reveal request. */
+ * Use the newly laid-out field, not a cached rectangle or a retained button pointer. */
 static int reveal_channel_scroll(Panel &panel,
+                                 const bool reveal_input,
                                  const int header,
                                  const float scale,
                                  const int height,
@@ -155,12 +163,19 @@ static int reveal_channel_scroll(Panel &panel,
     return scroll;
   }
   const auto requested = button_context_string_get(first, "axismeld_reveal_channel");
-  if (!requested) {
+  if (!requested && !reveal_input) {
     return scroll;
   }
   for (const Button &button : block->buttons()) {
-    const auto row = button_context_string_get(&button, "axismeld_channel_row");
-    if (!row || *row != *requested) {
+    if (requested) {
+      const auto row = button_context_string_get(&button, "axismeld_channel_row");
+      if (!row || *row != *requested) {
+        continue;
+      }
+    }
+    else if (!button.active || !button.editstr ||
+             !button_context_string_get(&button, "axismeld_channel"))
+    {
       continue;
     }
     const float origin = float(header + panel.sizey);
@@ -178,6 +193,7 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
 {
   auto &storage = region->runtime->channel_stack;
   const bool was_active = storage && storage->active;
+  const bool reveal_input = storage && std::exchange(storage->reveal_input, false);
   if (storage) {
     storage->active = false;
   }
@@ -310,6 +326,7 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
        * either panel is positioned so the two cannot separate for a frame. */
       if (i == (compact ? ChannelBar : Channels) && s.limit[0] > 0) {
         s.scroll[0] = reveal_channel_scroll(*parts[Channels],
+                                            reveal_input,
                                             compact ? parts[ChannelBar]->sizey : 0,
                                             s.scale,
                                             BLI_rcti_size_y(&box),

@@ -13,6 +13,7 @@ namespace ui {
 struct Block;
 
 bool channel_stack_active(const ARegion *region);
+void channel_stack_reveal_input(ARegion *region);
 bool channel_stack_layout(const bContext *C, ARegion *region, int offset_x, int *x, int *y);
 bool channel_stack_hit(const ARegion *region, const Block *block, const int xy[2]);
 void channel_stack_draw_block(const bContext *C, ARegion *region, Block *block);

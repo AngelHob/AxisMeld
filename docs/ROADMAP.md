@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R59 · 通道盒连续录入（开发中）
+
+- [键盘连续输入](development/2026-12-19-channel-keyboard.md)复用原生文本提交和循环。Maya 本机记录支持 Tab 提交，首尾沿用 Blender 循环。
+
 ## 2026-12-19 · R58 · 相连面选择角度（开发中）
 
 - [角度约束](development/2026-12-19-pick-angle.md)沿用 Blender 相连面法线判断和视区会话缓存，不给工程增加数据。

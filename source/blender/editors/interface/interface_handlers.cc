@@ -4279,7 +4279,9 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
   else if ((but->block->flag & BLOCK_CLIP_EVENTS) == 0) {
     /* Blocks with BLOCK_CLIP_EVENTS are overlapping their region, so scrolling
      * that region to ensure it is in view can't work and causes issues. #97530 */
-    but_ensure_in_view(C, data->region, but);
+    if (!channel_stack_active(data->region) || !button_context_string_get(but, "axismeld_channel")) {
+      but_ensure_in_view(C, data->region, but);
+    }
   }
   /* Text buttons already shows text exit cursor. */
   if (but->type != ButtonType::TextBox) {
@@ -4373,6 +4375,25 @@ static void textedit_end(bContext *C, Button *but, HandleButtonData *data)
 #endif
 }
 
+static bool textedit_cycle_target(const Button *source, Button &candidate,
+                                  const HandleButtonData *data)
+{
+  if (!button_is_editable_as_text(&candidate) || (candidate.flag & (BUT_DISABLED | UI_HIDDEN))) {
+    return false;
+  }
+#ifdef USE_ALLSELECT
+  if (data->select_others.channel_text) {
+    return candidate.rnapoin.data == source->rnapoin.data &&
+           ELEM(candidate.type, ButtonType::Num, ButtonType::NumSlider) &&
+           !(candidate.flag & BUT_DRIVEN) && axismeld_channel_field(&candidate) &&
+           axismeld_channel_writable(candidate.rnapoin, candidate.rnaprop, candidate.rnaindex);
+  }
+#else
+  UNUSED_VARS(source, data);
+#endif
+  return true;
+}
+
 static void textedit_next_but(Block *block, Button *actbut, HandleButtonData *data)
 {
   /* Label and round-box can overlap real buttons (backdrops...). */
@@ -4387,24 +4408,20 @@ static void textedit_next_but(Block *block, Button *actbut, HandleButtonData *da
   }
 
   for (Button &but : block->buttons() | std::views::drop(block->but_index(actbut) + 1)) {
-    if (button_is_editable_as_text(&but)) {
-      if (!(but.flag & (BUT_DISABLED | UI_HIDDEN))) {
-        data->postbut = &but;
-        data->posttype = BUTTON_ACTIVATE_TEXT_EDITING;
-        return;
-      }
+    if (textedit_cycle_target(actbut, but, data)) {
+      data->postbut = &but;
+      data->posttype = BUTTON_ACTIVATE_TEXT_EDITING;
+      return;
     }
   }
   for (Button &but : block->buttons()) {
     if (&but == actbut) {
       break;
     }
-    if (button_is_editable_as_text(&but)) {
-      if (!(but.flag & (BUT_DISABLED | UI_HIDDEN))) {
-        data->postbut = &but;
-        data->posttype = BUTTON_ACTIVATE_TEXT_EDITING;
-        return;
-      }
+    if (textedit_cycle_target(actbut, but, data)) {
+      data->postbut = &but;
+      data->posttype = BUTTON_ACTIVATE_TEXT_EDITING;
+      return;
     }
   }
 }
@@ -4425,24 +4442,20 @@ static void textedit_prev_but(Block *block, Button *actbut, HandleButtonData *da
   for (Button &but :
        block->buttons() | std::views::take(block->but_index(actbut)) | std::views::reverse)
   {
-    if (button_is_editable_as_text(&but)) {
-      if (!(but.flag & (BUT_DISABLED | UI_HIDDEN))) {
-        data->postbut = &but;
-        data->posttype = BUTTON_ACTIVATE_TEXT_EDITING;
-        return;
-      }
+    if (textedit_cycle_target(actbut, but, data)) {
+      data->postbut = &but;
+      data->posttype = BUTTON_ACTIVATE_TEXT_EDITING;
+      return;
     }
   }
   for (Button &but : block->buttons() | std::views::reverse) {
     if (&but == actbut) {
       break;
     }
-    if (button_is_editable_as_text(&but)) {
-      if (!(but.flag & (BUT_DISABLED | UI_HIDDEN))) {
-        data->postbut = &but;
-        data->posttype = BUTTON_ACTIVATE_TEXT_EDITING;
-        return;
-      }
+    if (textedit_cycle_target(actbut, but, data)) {
+      data->postbut = &but;
+      data->posttype = BUTTON_ACTIVATE_TEXT_EDITING;
+      return;
     }
   }
 }
@@ -4696,7 +4709,16 @@ static int do_but_textedit(
   }
 
   if (event->val == KM_PRESS && !is_ime_composing) {
-    switch (event->type) {
+    /* Use Tab's native commit and post-activation, without synthesizing an event. */
+    int edit_key = event->type;
+#ifdef USE_ALLSELECT
+    if (data->select_others.channel_text && !event->modifier && !data->searchbox &&
+        !but->autocomplete_func && ELEM(event->type, EVT_UPARROWKEY, EVT_DOWNARROWKEY))
+    {
+      edit_key = EVT_TABKEY;
+    }
+#endif
+    switch (edit_key) {
       case EVT_VKEY:
       case EVT_XKEY:
       case EVT_CKEY:
@@ -4849,8 +4871,19 @@ static int do_but_textedit(
           }
         }
         else if ((event->modifier & ~KM_SHIFT) == 0) {
-          /* Use standard keys for cycling through buttons Tab, Shift-Tab to reverse. */
-          if (event->modifier & KM_SHIFT) {
+#ifdef USE_ALLSELECT
+          if (data->select_others.channel_text &&
+              (CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+               CTX_data_active_object(C) != but->rnapoin.data || !axismeld_channel_field(but)))
+          {
+            /* Don't broadcast to a different source after a context change. */
+            data->cancel = true;
+            button_activate_state(C, but, BUTTON_STATE_EXIT);
+            retval = WM_UI_HANDLER_BREAK;
+            break;
+          }
+#endif
+          if ((event->modifier & KM_SHIFT) || event->type == EVT_UPARROWKEY) {
             textedit_prev_but(block, but, data);
           }
           else {
@@ -11612,6 +11645,10 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 #endif
     }
 
+#ifdef USE_ALLSELECT
+    const bool channel_cycle = post_but && data->select_others.channel_text;
+    const bool channel_single = channel_cycle && data->select_others.channel_single;
+#endif
     button_activate_exit(C, but, data, (post_but == nullptr), false);
 
     /* for jumping to the next button with tab while text editing */
@@ -11622,6 +11659,15 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
       button_range_set_hard(post_but);
 
       button_activate_init(C, region, post_but, post_type);
+#ifdef USE_ALLSELECT
+      /* Carry Alt-click's active-only scope through this keyboard sequence, never to a new click. */
+      if (channel_cycle && post_but->active && post_but->active->select_others.channel_text) {
+        post_but->active->select_others.channel_single |= channel_single;
+        if (channel_stack_active(region)) {
+          channel_stack_reveal_input(region);
+        }
+      }
+#endif
     }
     else if (!((event->type == EVT_BUT_CANCEL) && (event->val == 1))) {
       /* XXX issue is because WM_event_add_mousemove(wm) is a bad hack and not reliable,
