@@ -7,6 +7,8 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Stop playback and rendering and use Object Mode in a local scene': '请停止播放和渲染，在本地场景中使用物体模式',
+    'Add a timeline marker first': '请先添加时间标记',
     'Hide or restore mesh measurements. Start with edge length and face area. Requires overlays and text in Edit Mode outside face isolation.': '隐藏或恢复网格测量值，首次显示边长和面面积。请在网格编辑模式下退出面独显，开启叠加层及文字。',
     'Choose an editable material, Geometry Nodes modifier or compositor effect. Keep pinned editors.': '需要可编辑的材质、几何节点修改器或合成效果。保留已固定的编辑器。',
     'Choose an existing node tree and open its Add menu in this panel.': '选择已有节点树并在当前面板打开它的添加菜单。',

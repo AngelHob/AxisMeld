@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R238–R241 · 多边形退点、工具架和摄影机关系（开发中）
+
+- [退回落点](development/2026-12-20-polygonundo.md)、[工具架来源](development/2026-12-20-toolboxdrag.md)、[摄影机标记](development/2026-12-20-cameraeditor.md)和[紧凑搜索](development/2026-12-20-command-compact.md)待分项验证。
+
 ## 2026-12-20 · R237 · 底部命令搜索历史（开发中）
 
 - [底部搜索历史](development/2026-12-20-command-history.md) 为当前搜索框提供最近文字和草稿恢复，待集中验证。

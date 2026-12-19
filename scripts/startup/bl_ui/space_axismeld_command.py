@@ -24,6 +24,7 @@ class _Draft:
     binding: tuple
     token: str = field(default_factory=lambda: str(next(_ids)))
     text: str = ''
+    compact_token: str = ''
 
 
 def _state(context):
@@ -104,7 +105,7 @@ class AXISMELD_OT_status_query(Operator):
         return _t(context, 'Search commands, then choose a result', '搜索命令后从列表中选择要执行的操作')
 
     def execute(self, context):
-        from .space_axismeld_layout import _BAR_BITS, _hidden_bars, _t, is_maya
+        from .space_axismeld_layout import _BAR_BITS, _hidden_bars, is_maya
         draft = _state(context)
         if not draft or not self.token or draft.token != self.token or self.field not in {'', _FIELD}:
             return {'CANCELLED'}
@@ -118,26 +119,33 @@ class AXISMELD_OT_status_query(Operator):
         if self.discard:
             dismiss(context, clear_history=False)
             return {'FINISHED'}
-        source_key = draft.binding[0]
-        if not runtime._from_token(context, source_key, False):
-            return {'CANCELLED'}
-        source = runtime._from_token(context, source_key, True)
-        query = self.text if self.field else draft.text
-        if (len(query.encode('utf-8')) > 255 or (query and not query.isprintable())):
-            self.report({'WARNING'}, _t(context, 'Use one line, up to 255 UTF-8 bytes',
-                                        '请输入单行可显示文字，UTF-8 最多 255 字节'))
-            return {'CANCELLED'}
-        args = {'initial_query': query.strip()}
-        if source:
-            with runtime._override(source):
-                result = bpy.ops.wm.search_menu('INVOKE_DEFAULT', False, **args)
-        else:
+        return _search(self, context, draft, self.text if self.field else draft.text)
+
+
+def _search(op, context, draft, query):
+    from .space_axismeld_layout import _t
+    source_key = draft.binding[0]
+    if not runtime._from_token(context, source_key, False):
+        return {'CANCELLED'}
+    source = runtime._from_token(context, source_key, True)
+    if (len(query.encode('utf-8')) > 255 or (query and not query.isprintable())):
+        op.report({'WARNING'}, _t(context, 'Use one line, up to 255 UTF-8 bytes',
+                                    '请输入单行可显示文字，UTF-8 最多 255 字节'))
+        return {'CANCELLED'}
+    args = {'initial_query': query.strip()}
+    if source:
+        with runtime._override(source):
             result = bpy.ops.wm.search_menu('INVOKE_DEFAULT', False, **args)
-        if result & {'INTERFACE', 'RUNNING_MODAL', 'FINISHED'}:
-            _remember(context, args['initial_query'])
+    else:
+        result = bpy.ops.wm.search_menu('INVOKE_DEFAULT', False, **args)
+    if result & {'INTERFACE', 'RUNNING_MODAL', 'FINISHED'}:
+        _remember(context, args['initial_query'])
+        if draft.compact_token:
+            draft.compact_token = str(next(_ids))
+        else:
             dismiss(context, clear_history=False)
-            return {'FINISHED'}
-        return result
+        return {'FINISHED'}
+    return result
 
 
 class AXISMELD_OT_status_recall(Operator):
@@ -146,23 +154,36 @@ class AXISMELD_OT_status_recall(Operator):
     bl_options = {'INTERNAL'}
 
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    index: IntProperty(default=-1, min=-1, max=_MAX_RECENT - 1, options={'HIDDEN', 'SKIP_SAVE'})
+    index: IntProperty(default=-1, min=-2, max=_MAX_RECENT - 1, options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
         from .space_axismeld_layout import _BAR_BITS, _hidden_bars, is_maya
         draft = _state(context)
-        if (not draft or not self.token or draft.token != self.token or not is_maya(context) or
+        if (not draft or not self.token or self.token != (draft.token or draft.compact_token) or
+                not is_maya(context) or
                 not context.screen.show_statusbar or _hidden_bars(context) & _BAR_BITS['COMMAND'] or
                 draft.binding != _bind(context)):
             return {'CANCELLED'}
+        compact = bool(draft.compact_token)
+        if compact != (context.window.width / context.preferences.system.ui_scale < _MIN_WIDTH):
+            return {'CANCELLED'}
+        if self.index == -2:
+            if not compact or not draft.text:
+                return {'CANCELLED'}
+            return _search(self, context, draft, draft.text)
         entries = _history(context)
         if not entries or self.index >= len(entries):
             return {'CANCELLED'}
         if self.index < 0:
             _recent.pop(context.window.as_pointer(), None)
+        elif compact:
+            return _search(self, context, draft, entries[self.index])
         else:
             draft.text = entries[self.index]
-        draft.token = str(next(_ids))
+        if compact:
+            draft.compact_token = str(next(_ids))
+        else:
+            draft.token = str(next(_ids))
         if context.area:
             context.area.tag_redraw()
         return {'FINISHED'}
@@ -172,8 +193,13 @@ def draw_history(layout, context):
     from .space_axismeld_layout import _t
     marker = getattr(context, 'axismeld_search_history_token', '')
     draft = _state(context)
-    if not marker or not draft or marker != draft.token:
+    if not marker or not draft or marker != (draft.token or draft.compact_token):
         return
+    if draft.compact_token and draft.text:
+        layout.separator()
+        op = layout.operator('axismeld.status_recall', icon='VIEWZOOM',
+                             text=_t(context, 'Continue Last Query', '继续上次输入'), translate=False)
+        op.token, op.index = marker, -2
     entries = _history(context)
     if not entries:
         return
@@ -196,15 +222,6 @@ def draw(row, context):
     width = context.region.width / context.preferences.system.ui_scale
     draft = _state(context)
     entries = _history(context)
-    if width < _MIN_WIDTH:
-        # Suspend an already committed draft, never submit it from the compact search button.
-        if draft:
-            if not draft.text or draft.binding != _bind(context):
-                dismiss(context, clear_history=False)
-            else:
-                draft.token = ''
-        row.operator('axismeld.status_search', icon='VIEWZOOM', text=title, translate=False)
-        return
     binding = _bind(context)
     if draft is None or draft.binding != binding:
         window = context.window.as_pointer()
@@ -214,7 +231,18 @@ def draw(row, context):
                 _windows.pop(old, None)
                 _recent.pop(old, None)
         draft = _windows[window] = _Draft(binding)
-    elif not draft.token:
+    if width < _MIN_WIDTH:
+        # Invalidate stale field callbacks. A plain click still opens an empty search.
+        if not draft.compact_token:
+            draft.token = ''
+            draft.compact_token = str(next(_ids))
+        cell = row.row(align=True)
+        if entries or draft.text:
+            cell.context_string_set('axismeld_search_history_token', draft.compact_token)
+        cell.operator('axismeld.status_search', icon='VIEWZOOM', text=title, translate=False)
+        return
+    if not draft.token:
+        draft.compact_token = ''
         draft.token = str(next(_ids))
     cell = row.row(align=True)
     cell.ui_units_x = 10.0 if width >= 1500 else 7.5

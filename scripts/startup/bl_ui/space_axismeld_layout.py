@@ -809,6 +809,8 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
                 if cell.enabled:
                     cell.context_string_set('axismeld_handoff_button', key)
         icon = {'icon': _PRIMITIVES[key][2]}
+    if context.region.type == 'TOOLS' and index < 0 and key in TOOLBOX.split():
+        cell.context_string_set('axismeld_toolbox_add', key)
     primary = context.region.type == 'TOOLS' and key in _toolbox_primary
     if primary and index < 0:
         cell.context_string_set('axismeld_toolbox_settings', key)
@@ -843,6 +845,12 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         op.axismeld_shelf_tip = custom_tip
 
 
+def _shelf_builtin_key(idname):
+    # Shelf tools always activate 'builtin.' + key. Never infer from an icon or label.
+    key = idname.removeprefix('builtin.')
+    return key if idname.startswith('builtin.') and key in _TOOLS else ''
+
+
 def _recent_button(layout, context, source):
     from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
     item = _recent_item(source, remember=True)
@@ -854,6 +862,9 @@ def _recent_button(layout, context, source):
     active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
     cell.context_string_set('axismeld_handoff_button', item.idname)
     cell.context_string_set('axismeld_help', _recent_title(context, item))
+    shelf_key = _shelf_builtin_key(item.idname)
+    if shelf_key:
+        cell.context_string_set('axismeld_toolbox_add', shelf_key)
     from axismeld.interaction_keys import RECENT_TOOL
     with _view(source):
         can_recall = toolbox_recent.available(bpy.context, RECENT_TOOL)[0]
@@ -864,6 +875,8 @@ def _recent_button(layout, context, source):
                        depress=active is not None and active.idname == item.idname)
     op.recent = item.idname
     op.axismeld_toolbox_button = True
+    if shelf_key:
+        op.axismeld_shelf_key = shelf_key
 
 
 class OUTLINER_PT_axismeld_toolbox(Panel):
@@ -1161,6 +1174,17 @@ def _status_context(self, context):
                  _t(context, 'Tool Settings (Active Tool Only)', '工具设置（仅限当前工具）'))
         op = row.operator('axismeld.toolbox_settings', text=label, translate=False, icon='TOOL_SETTINGS')
         op.key, op.source = key, token
+    add_key = getattr(context, 'axismeld_toolbox_add', '')
+    if add_key and (add_key in _TOOLS or add_key in _PRIMITIVES) and is_maya(context):
+        from . import space_axismeld_shelf as shelf
+        tab = shelf.active(context)
+        self.layout.separator()
+        row = self.layout.row()
+        row.enabled = not shelf._problem and len(shelf.pages()[tab]) < shelf.shelf_config.MAX_ITEMS
+        label = _t(context, 'Add to Shelf', '添加到工具架') + ' · ' + shelf._title(context, tab)
+        op = row.operator('axismeld.shelf_drop', text=label, translate=False, icon='ADD')
+        op.key, op.route, op.destination = add_key, 'add', tab
+        op.drag_token = shelf._drag_token(tab)
     if getattr(context, 'axismeld_status_live', None) == '1':
         _status_live_menu(self.layout, context)
     if getattr(context, 'axismeld_status_render', None) == '1':

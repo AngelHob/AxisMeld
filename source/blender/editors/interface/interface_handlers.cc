@@ -11456,6 +11456,20 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
   if (but->opptr && RNA_struct_find_property(but->opptr, "axismeld_shelf_key")) {
     key = RNA_string_get(but->opptr, "axismeld_shelf_key");
   }
+  else if (event->type == MIDDLEMOUSE && event->modifier == 0 && !win->parent && but->optype &&
+           but->opptr && STREQ(but->optype->idname, "WM_OT_tool_set_by_id") &&
+           CTX_wm_view3d(C) && CTX_wm_region(C) && CTX_wm_region(C)->regiontype == RGN_TYPE_TOOLS)
+  {
+    /* The toolbar resolves grouped tools before marking the displayed button.
+     * No other native tool menu or operator payload is a drag source. */
+    const auto tool = button_context_string_get(but, "axismeld_toolbox_add");
+    if (!tool || tool->is_empty() ||
+        RNA_string_get(but->opptr, "name") != std::string("builtin.") + tool->c_str())
+    {
+      return false;
+    }
+    key = tool->c_str();
+  }
   else if (but->optype) {
     /* Preserve the original shelf IDs for the two merged history rows. Keep the
      * native operators and their RNA untouched, including in Blender menus. */

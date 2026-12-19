@@ -169,6 +169,7 @@ constexpr IconMatch exact_icons[] = {
     {"deform.paint_texture_deformer", ICON_MOD_DISPLACE},
     {"window.display_layers", ICON_OUTLINER_COLLECTION},
     {"window.animation_layers", ICON_NLA_PUSHDOWN},
+    {"window.camera_markers", ICON_CAMERA_DATA},
     {"window.collection_membership", ICON_GROUP},
     {"window.partition_membership", ICON_GROUP_VERTEX},
     {"workspace.delete_current_workspace", ICON_TRASH},

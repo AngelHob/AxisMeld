@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Camera Markers (Frame Switching)...': '摄影机与时间标记（按帧切换）…',
+    'Camera Markers (Frame Switching)': '摄影机与时间标记（按帧切换）',
+    'Go to a timeline marker or bind the active camera for scene and render camera cuts': '定位到时间标记，或绑定活动摄影机以按帧切换场景和渲染镜头',
+    'Continue Last Query': '继续上次输入',
+    'Click corners, Backspace/Delete or Ctrl-Z to undo a corner, Enter to create, Esc to cancel': '单击放置顶点，退格键、Delete 或 Ctrl+Z 撤回上一点，回车创建，Esc 取消',
     'Recall Command Search': '调回命令搜索文字',
     'Recent Searches': '最近搜索',
     'Clear Search History': '清空搜索历史',

@@ -510,6 +510,25 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
     axismeld_polygon_cancel(C, op);
     return OPERATOR_CANCELLED;
   }
+  /* Only raw presses reach this branch. Respect remapped Gesture Polyline actions.
+   * Space-move needs its last point as a stable translation anchor until release. */
+  if (event->val == KM_PRESS && event->keymodifier == EVENT_NONE &&
+      ((!event->modifier && ELEM(event->type, EVT_BACKSPACEKEY, EVT_DELKEY)) ||
+       (event->modifier == KM_CTRL && event->type == EVT_ZKEY)))
+  {
+    if (!gesture || gesture->move || (event->flag & WM_EVENT_IS_REPEAT)) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    if (gesture->points <= 1) {
+      /* Free the contour, not the operator. A new first click starts a fresh gesture. */
+      WM_gesture_polyline_cancel(C, op);
+    }
+    else {
+      gesture->points--;
+      CTX_wm_screen(C)->do_draw_gesture = true;
+    }
+    return OPERATOR_RUNNING_MODAL;
+  }
   const int limit = RNA_int_get(op->ptr, "close_after");
   bool third_click = false;
   if (action == GESTURE_MODAL_SELECT) {
@@ -572,7 +591,8 @@ void MESH_OT_axismeld_create_polygon(wmOperatorType *ot)
 {
   ot->name = "Create Polygon";
   ot->idname = "MESH_OT_axismeld_create_polygon";
-  ot->description = "Click corners on the view plane at the 3D cursor, Enter to create, Esc to cancel";
+  ot->description = "Click corners, Backspace/Delete or Ctrl-Z to undo a corner, Enter to create, "
+                    "Esc to cancel";
   ot->poll = axismeld_polygon_poll;
   ot->invoke = axismeld_polygon_invoke;
   ot->modal = axismeld_polygon_modal;

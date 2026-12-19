@@ -704,6 +704,12 @@ class ToolSelectPanelHelper:
             ui_gen = ToolSelectPanelHelper._layout_generator_single_column(layout, scale_y)
             show_text = True
 
+        shelf_key = None
+        if space_type == 'VIEW_3D' and context.region and context.region.type == 'TOOLS':
+            from bl_ui import space_axismeld_layout
+            if space_axismeld_layout.is_maya(context):
+                shelf_key = space_axismeld_layout._shelf_builtin_key
+
         # Start iteration
         ui_gen.send(None)
 
@@ -740,6 +746,10 @@ class ToolSelectPanelHelper:
             icon_value = ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon)
 
             sub = ui_gen.send(False)
+            if shelf_key:
+                # The layout generator can reuse a column. Clear the previous
+                # button's key even on a tool that has no shelf equivalent.
+                sub.context_string_set('axismeld_toolbox_add', shelf_key(item.idname))
 
             if use_menu:
                 sub.operator_menu_hold(

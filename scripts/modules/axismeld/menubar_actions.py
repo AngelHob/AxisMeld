@@ -92,6 +92,7 @@ WINDOW_ADAPTERS = {
     'window.stereo_editor': ('maya.common.windows.rendering_editors.custom_stereo_rig_editor',
                              'OpenStereoRigManager'),
     **GRAPH_WINDOWS,
+    'window.camera_markers': ('maya.common.windows.relationship_editors.camera_sets', 'CameraSetEditor'),
     'window.collection_membership': ('maya.common.windows.relationship_editors.display_layers',
                                      'LayerRelationshipEditor'),
     'window.partition_membership': ('maya.common.windows.relationship_editors.partitions',
@@ -136,6 +137,8 @@ for _key, _label, _icon, _hint in (
          'Review and edit selected objects in mutually exclusive local quick sets'),
         ('window.animation_layers', 'Animation Layers (Object NLA Tracks)', 'NLA_PUSHDOWN',
          'Show NLA tracks for the selected active object without changing the sidebar'),
+        ('window.camera_markers', 'Camera Markers (Frame Switching)...', 'CAMERA_DATA',
+         'Go to a timeline marker or bind the active camera for scene and render camera cuts'),
         ('window.pose_assets', 'Armature Pose Assets...', 'POSE_HLT',
          'Open the Blender Pose Library in Pose Mode. Click to apply a pose or right-click for editing options'),
         ('window.motion_trail', 'Motion Paths (Object)', 'CURVE_PATH',
@@ -334,6 +337,7 @@ _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
 _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
 OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
+    'window.camera_markers',
     'window.motion_trail', 'window.pose_assets', *STEREO_EDITS,
     *GRAPH_WINDOWS, *GRAPH_OPTIONS, 'window.asset_editor', 'window.modifier_profiler',
     'window.channel_control', 'window.animation_layers', 'window.connection_editor', 'window.namespace_editor',
@@ -341,6 +345,9 @@ OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
 
 
 def _object_editor(key):
+    if key == 'window.camera_markers':
+        from . import window_camera_markers
+        return window_camera_markers
     if key in STEREO_EDITS:
         from . import window_stereo
         return window_stereo
