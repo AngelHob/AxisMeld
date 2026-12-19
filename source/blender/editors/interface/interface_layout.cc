@@ -3007,7 +3007,11 @@ static Button *item_menu(Layout *layout,
   }
 
   TextIconPadFactor pad_factor = text_pad_compact;
-  if (layout->root()->type == LayoutType::Header) { /* Ugly! */
+  /* The docked Channel Box uses a horizontal menu bar inside an ordinary sidebar panel.
+   * Use header sizing and retain pulldowns so the four titles fit the native sidebar. */
+  const bool channel_bar = block->panel && block->panel->type &&
+                           STREQ(block->panel->type->idname, "VIEW3D_PT_axismeld_channel_bar");
+  if (layout->root()->type == LayoutType::Header || channel_bar) {
     if (icon == ICON_NONE && force_menu) {
       /* pass */
     }
@@ -3051,7 +3055,7 @@ static Button *item_menu(Layout *layout,
     but->func_argN_copy_fn = func_argN_copy_fn;
   }
 
-  if (ELEM(layout->root()->type, LayoutType::Panel, LayoutType::Toolbar) ||
+  if ((!channel_bar && ELEM(layout->root()->type, LayoutType::Panel, LayoutType::Toolbar)) ||
       /* We never want a drop-down in menu! */
       (force_menu && layout->root()->type != LayoutType::Menu))
   {

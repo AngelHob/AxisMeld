@@ -1004,7 +1004,11 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
         layout.context_string_set('axismeld_sidebar', _CHANNEL)
         target = _target(context)
         if target is None:
-            layout.label(text='Select an object or bone')
+            from .space_axismeld_layout import _t
+            empty = layout.column(align=True)
+            empty.alignment = 'CENTER'
+            empty.label(text=_t(context, 'Select an object or bone', '请选择物体或骨骼'), translate=False)
+            empty.label(text=_t(context, 'to edit and key its channels.', '以编辑通道并设置关键帧。'), translate=False)
             return
         layout.prop(target, 'name', text='', icon='BONE_DATA' if target != context.active_object else 'OBJECT_DATA')
         if context.mode == 'EDIT_MESH':
@@ -1169,6 +1173,70 @@ def _draw_layer_members(row, layer, icon):
     return 'NONE'
 
 
+_anim_views = set()
+
+
+class AXISMELD_OT_layer_tab(Operator):
+    bl_idname = 'axismeld.layer_tab'
+    bl_label = 'Layer Editor'
+    bl_options = {'INTERNAL'}
+
+    animation: bpy.props.BoolProperty(options={'SKIP_SAVE'})
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        return (_t(context, 'Show NLA tracks of the active object', '查看活动物体的 NLA 轨道')
+                if properties.animation else
+                _t(context, 'Show collections in the current view layer', '查看当前视图层的集合'))
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.area and context.area.type == 'VIEW_3D' and is_maya(context))
+
+    def execute(self, context):
+        if not self.token or self.token != _panel_token(context, context.area):
+            return {'CANCELLED'}
+        key = _attribute_view(context)
+        if self.animation:
+            live = {(screen.session_uid, space.as_pointer()) for screen in bpy.data.screens
+                    for area in screen.areas for space in area.spaces if space.type == 'VIEW_3D'}
+            _anim_views.intersection_update(live)
+            _anim_views.add(key)
+        else:
+            _anim_views.discard(key)
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def _animation_layers(layout, context):
+    from .space_axismeld_layout import _t
+    obj = context.active_object
+    if not obj or not obj.select_get(view_layer=context.view_layer):
+        layout.label(text=_t(context, 'Select an object to view NLA tracks',
+                             '请选择物体以查看 NLA 轨道'), translate=False)
+        return
+    data = obj.animation_data
+    layout.label(text=obj.name, icon='OBJECT_DATA', translate=False)
+    if not data or not data.nla_tracks:
+        layout.label(text=_t(context, 'No NLA tracks', '没有 NLA 轨道'), translate=False)
+        return
+    tracks = layout.column(align=True)
+    tracks.enabled = (obj.is_editable and not obj.library and not obj.override_library and
+                      not data.use_tweak_mode and not context.scene.is_nla_tweakmode)
+    tracks.prop(data, 'use_nla', text=_t(context, 'Evaluate NLA Tracks', '启用 NLA 轨道'), translate=False)
+    # Match the vertical order of the native NLA Editor. Keep RNA owners on the
+    # buttons, not in the tab state. Never create an Action or push a strip here.
+    for track in reversed(data.nla_tracks[:]):
+        row = tracks.row(align=True)
+        row.enabled = data.use_nla
+        row.prop(track, 'is_solo', text='', icon='SOLO_ON' if track.is_solo else 'SOLO_OFF', emboss=False)
+        row.prop(track, 'name', text='', emboss=False)
+        row.prop(track, 'mute', text='', icon='HIDE_ON' if track.mute else 'HIDE_OFF', emboss=False)
+        row.prop(track, 'lock', text='', icon='LOCKED' if track.lock else 'UNLOCKED', emboss=False)
+
+
 class VIEW3D_PT_axismeld_layer_bar(_DockPanel, Panel):
     bl_category = _CHANNEL
     bl_label = 'Layer Editor'
@@ -1176,12 +1244,23 @@ class VIEW3D_PT_axismeld_layer_bar(_DockPanel, Panel):
 
     def draw(self, context):
         from .space_axismeld_layout import _t
-        row = self.layout.row(align=True)
-        row.context_string_set('axismeld_sidebar', _CHANNEL)
-        width = context.region.width / context.preferences.system.ui_scale
-        title = _t(context, 'Layer Editor', '层编辑器') if width >= 160 else _t(context, 'Layers', '层')
-        row.label(text=title, translate=False)
-        row.operator('axismeld.layer_create', text='', icon='COLLECTION_NEW')
+        bar = self.layout.row(align=True)
+        bar.context_string_set('axismeld_sidebar', _CHANNEL)
+        row = bar.row(align=True)
+        row.alignment = 'LEFT'
+        animation = _attribute_view(context) in _anim_views
+        compact = context.region.width / context.preferences.system.ui_scale < 175
+        for target, en, zh in ((False, 'Display', '显示'), (True, 'Anim', '动画')):
+            icon = ('NLA' if target else 'RENDERLAYERS') if compact else 'NONE'
+            op = row.operator('axismeld.layer_tab', text='' if compact else _t(context, en, zh),
+                              translate=False, icon=icon, depress=target == animation)
+            op.animation, op.token = target, _panel_token(context, context.area)
+        row = bar.row(align=True)
+        row.alignment = 'RIGHT'
+        if animation:
+            row.operator('axismeld.open_editor', text='NLA', icon='NLA', translate=False).editor = 'NLA_EDITOR'
+        else:
+            row.operator('axismeld.layer_create', text='', icon='COLLECTION_NEW')
 
 
 class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
@@ -1198,6 +1277,9 @@ class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
     def draw(self, context):
         from .space_view3d import VIEW3D_PT_collections
         self.layout.context_string_set('axismeld_sidebar', _CHANNEL)
+        if _attribute_view(context) in _anim_views:
+            _animation_layers(self.layout, context)
+            return
         self.layout.template_search(context.window, 'view_layer', context.scene, 'view_layers',
                                     new='scene.view_layer_add', unlink='scene.view_layer_remove')
         VIEW3D_PT_collections.draw(self, context)
@@ -2309,6 +2391,7 @@ def _reset(_unused):
     _pending.clear()
     _panel_requests.clear()
     _attribute_tabs.clear()
+    _anim_views.clear()
     _channel_selection.clear()
     _channel_filters.clear()
     _scrub_targets.clear()
@@ -2351,6 +2434,7 @@ classes = (
     AXISMELD_OT_properties_window,
     AXISMELD_OT_attribute_tab,
     AXISMELD_OT_layer_members,
+    AXISMELD_OT_layer_tab,
     AXISMELD_OT_channel_filter,
     VIEW3D_MT_axismeld_channel_filter,
     AXISMELD_OT_select_channel,

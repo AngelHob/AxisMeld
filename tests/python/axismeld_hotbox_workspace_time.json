@@ -1,0 +1,48 @@
+{
+  "versions": [
+    "7458fe12b16",
+    "f7d3ac195a8"
+  ],
+  "roots": [
+    ["common", "2d103853f8ed6afd95b32b35fe27a6158fd1b80ff82d46a1dc2a33c470a260c0"],
+    ["pane", "b362d1ac4ba56d9b67fdbebc3f2a8ae5567ccccaf9416b974f35a98494e06c23"],
+    ["modeling", "0116f9d1854fd6bc5e8fa3f81577b6e8865c0dd376c74531fe2ade7aa4ea3dbb"]
+  ],
+  "prior_tree": "655535a5b488c6e1294e6a2fd120a61ef4b014ba156c6dcf7067c5a8df2c01a1",
+  "new_commands": [
+    "curve.attach_segments.options",
+    "curve.fillet_segments.options",
+    "curve.fit_bspline.options",
+    "display.viewport_lattices",
+    "display.viewport_strokes",
+    "object.strokes_to_curves",
+    "object.strokes_to_curves.options",
+    "object.strokes_to_mesh",
+    "object.strokes_to_mesh.options",
+    "surface.attach_segments.options",
+    "time.virtual_slider"
+  ],
+  "new_rows": [
+    "m3.display.viewport_lattices",
+    "m3.display.viewport_strokes",
+    "m3.object.strokes_to_curves",
+    "m3.object.strokes_to_mesh"
+  ],
+  "moves": [
+    
+  ],
+  "previous_rows": [
+    ["maya.common.modify.convert", 10, {"id": "maya.common.modify.convert.paint_effects_to_polygons", "kind": "disabled", "label": "Paint Effects to Polygons", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.common.modify.convert.paint_effects_to_polygons", 0, {"id": "maya.common.modify.convert.paint_effects_to_polygons.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}],
+    ["maya.common.modify.convert", 12, {"id": "maya.common.modify.convert.paint_effects_to_curves", "kind": "disabled", "label": "Paint Effects to Curves", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.common.modify.convert.paint_effects_to_curves", 0, {"id": "maya.common.modify.convert.paint_effects_to_curves.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}],
+    ["maya.pane.show.viewport", 24, {"id": "maya.pane.show.viewport.deformers", "kind": "disabled", "label": "Deformers", "command": "", "enabled": false, "reason": "Maya command adapter not implemented", "indicator": "radio", "checked": false}],
+    ["maya.pane.show.viewport", 36, {"id": "maya.pane.show.viewport.strokes", "kind": "disabled", "label": "Strokes", "command": "", "enabled": false, "reason": "Maya command adapter not implemented", "indicator": "radio", "checked": false}]
+  ],
+  "restore": [
+    [{"command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "label": "NURBS CVs", "reason": "Maya command adapter not implemented"}, ["maya.pane.show.viewport.nurbs_cvs"]],
+    [{"command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "label": "NURBS Hulls", "reason": "Maya command adapter not implemented"}, ["maya.pane.show.viewport.nurbs_hulls"]],
+    [{"command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "label": "Pivots", "reason": "Maya command adapter not implemented"}, ["maya.pane.show.viewport.pivots"]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya parameter adapter not implemented; main action is not invoked"}, ["m3.curve.attach_segments.options", "m3.curve.fillet_segments.options", "m3.curve.fit_bspline.options", "m3.surface.attach_segments.options"]]
+  ]
+}

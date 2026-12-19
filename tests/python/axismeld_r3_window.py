@@ -63,6 +63,9 @@ from axismeld_r3_option_cases import cases as options
 from axismeld_r3_target_cases import cases as targets
 from axismeld_r3_panel_cases import cases as panels
 from axismeld_r4_uv_cases import cases as uv_cases
+from axismeld_r4_channel_cases import cases as channel_cases
+from axismeld_r4_filter_cases import cases as filter_cases
+from axismeld_r4_floating_cases import cases as floating_cases
 from axismeld_r4_virtual_cases import cases as virtual_cases
 from axismeld_r4_workspace_cases import cases as workspace_cases
 from axismeld_r4_shape_cases import cases as shape_cases
@@ -82,7 +85,8 @@ def suite():
     tests = [*files(), *cameras(), *curves(), *deform(),
              *keys(), *primitives(), *lightings(), *bones(), *displays(),
              *navigation(), *conversions(), *options(), *targets(), *panels(), *uv_cases(),
-             *virtual_cases(), *workspace_cases(), *shape_cases()]
+             *virtual_cases(), *workspace_cases(), *shape_cases(), *channel_cases(),
+             *filter_cases(), *floating_cases()]
     cases = dict(tests)
     selected = json.loads(os.environ['AXM_R3_CASES'])
     assert len(cases) == len(tests) and set(selected) <= cases.keys(), selected

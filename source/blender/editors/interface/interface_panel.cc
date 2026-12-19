@@ -1597,7 +1597,15 @@ void panel_category_tabs_draw_all(const bContext *C,
   for (auto [i, pc_dyn] : region->runtime->panels_category.enumerate()) {
     Button *button = nullptr;
     const char *category_id = pc_dyn.idname;
-    const char *category_id_draw = IFACE_(category_id);
+    /* The saved category and every docking command keep the stable 'Channel Box' ID. */
+    const bool channel_pair = !compact && STREQ(category_id, "Channel Box") &&
+                              region->regiontype == RGN_TYPE_UI && CTX_wm_area(C) &&
+                              CTX_wm_area(C)->spacetype == SPACE_VIEW3D &&
+                              screen_maya_layout(CTX_wm_window(C));
+    const char *category_id_draw = channel_pair ?
+                                       CTX_IFACE_("AxisMeld Maya Workspace",
+                                                  "Channel Box / Layer Editor") :
+                                       IFACE_(category_id);
     const int category_width = round_fl_to_int(
         compact ? 0 : BLF_width(fontid, category_id_draw, BLF_DRAW_STR_DUMMY_MAX));
 

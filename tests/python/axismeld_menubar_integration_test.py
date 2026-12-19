@@ -163,6 +163,24 @@ class MenubarIsolationTests(unittest.TestCase):
                for d in ('up', 'down', 'left', 'right')},
         })
 
+        self._restore_added_rows(tree, delta, 135)
+        return command_ids - additions
+
+    def _restore_workspace_time_catalog(self, tree, command_ids, added_commands):
+        """Check the R4 aliases, options and time slider before replaying the R3 boundary."""
+        from axismeld.commands import COMMANDS
+
+        delta = json.loads(Path(__file__).with_name('axismeld_hotbox_workspace_time.json').read_text('utf-8'))
+        self.assertEqual(delta['versions'], ['7458fe12b16', 'f7d3ac195a8'])
+        additions = set(delta['new_commands'])
+        self.assertTrue(additions <= command_ids)
+        added_commands.update(additions)
+        self.assertEqual({k: (COMMANDS[k].key, COMMANDS[k].ctrl, COMMANDS[k].alt, COMMANDS[k].shift)
+                          for k in additions if COMMANDS[k].key}, {'time.virtual_slider': ('K', False, False, False)})
+        self._restore_added_rows(tree, delta, 13)
+        return command_ids - additions
+
+    def _restore_added_rows(self, tree, delta, count):
         def digest(value):
             return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
@@ -180,9 +198,8 @@ class MenubarIsolationTests(unittest.TestCase):
         self._reverse_rows(delta, index, rows)
         self.assertEqual(digest(tree), delta['prior_tree'])
         previous = enabled(walk(tree))
-        self.assertEqual(len(before) - len(previous), 135)
+        self.assertEqual(len(before) - len(previous), count)
         self.assertFalse(set(previous) - set(before))
-        return command_ids - additions
 
     def _restore_december_catalog(self, tree, command_ids, added_commands):
         """Check live routes before reversing the reviewed changes on a fresh tree."""
@@ -191,6 +208,7 @@ class MenubarIsolationTests(unittest.TestCase):
         def digest(data):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
+        command_ids = self._restore_workspace_time_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_viewport_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_interaction_catalog(tree, command_ids, added_commands)
         delta = json.loads(Path(__file__).with_name('axismeld_hotbox_delta.json').read_text(encoding='utf-8'))

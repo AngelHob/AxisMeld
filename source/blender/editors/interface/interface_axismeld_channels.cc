@@ -231,11 +231,10 @@ void channel_stack_draw_grip(ARegion *region)
     immRectf(pos, xmin, ymin, xmax, ymax);
   };
   float color[4];
-  theme::get_color_4fv(TH_PANEL_OUTLINE, color);
-  immUniformColor3fv(color);
-  rect(grip.xmin, mid, grip.xmax, mid + step);
   theme::get_color_4fv(TH_TEXT, color);
   GPU_blend(GPU_BLEND_ALPHA);
+  immUniformColor4f(color[0], color[1], color[2], 0.09f);
+  rect(grip.xmin, mid, grip.xmax, mid + step);
   immUniformColor4f(color[0], color[1], color[2], 0.48f);
   for (int x = center - extent; x < center + extent; x += 4 * step) {
     rect(x, mid - step, x + step, mid + step);

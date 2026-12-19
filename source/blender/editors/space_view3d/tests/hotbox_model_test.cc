@@ -117,6 +117,8 @@ TEST(hotbox_model, WorkspaceCommandsBelongToOneRowAndCloseBeforeDispatch)
                                    "rendering_standard",
                                    "disable_docking_undocking",
                                    "reset_current_workspace_to_factory_default",
+                                   "import_workspace_files",
+                                   "export_workspace_file",
                                    "save_current_workspace_as"}) {
     ASSERT_TRUE(parse_menu_snapshot(workspace(leaf(name, name)), out, error)) << name << error;
     EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf(name, name)), out, error));
