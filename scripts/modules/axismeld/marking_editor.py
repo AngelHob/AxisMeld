@@ -30,6 +30,8 @@ _ASSIGN_TOOLS = (
     ('revert_assign', 'As Opened', '恢复打开时分配'),
     ('default_assign', 'Factory Assignments', '恢复出厂分配'),
 )
+_ITEM_TOOLS = tuple((f'{verb}_item_{direction}', verb, direction)
+                    for direction in DIRECTIONS for verb in ('copy', 'paste'))
 _ORGANIZE = ('rotate_left', 'rotate_right', 'defaults', 'undo_ring',
              *(f'copy_from_{i}' for i in range(1, len(CUSTOM) + 1)))
 _DIRECTION_NAMES = dict(zip(('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'),
@@ -148,6 +150,9 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         for prop, _, _ in _ASSIGN_TOOLS:
             setattr(self, prop, False)
         self._history = {i: [self._snapshot(i)] for i in range(1, len(CUSTOM) + 1)}
+        self._copied_item = None
+        for prop, _, _ in _ITEM_TOOLS:
+            setattr(self, prop, False)
         for action in _ORGANIZE:
             setattr(self, action, False)
         return context.window_manager.invoke_props_dialog(
@@ -212,6 +217,20 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
             setattr(self, f'item_{i}_{direction}', value)
         self._remember(i)
 
+    def _edit_item(self, i, verb, direction):
+        names, lookup, _ = _choices('action', self._chinese)
+        field = f'item_{i}_{direction}'
+        current = lookup.get(getattr(self, field))
+        if verb == 'copy':
+            if current and current in hotbox_zones.PARENTS:
+                # Snapshot the command, not a live reference to the source slot.
+                self._copied_item = (i, direction, current)
+        elif verb == 'paste' and self._copied_item:
+            key = self._copied_item[2]
+            if key in names and key in hotbox_zones.PARENTS and key != current:
+                setattr(self, field, names[key])
+                self._remember(i)
+
     def check(self, context):
         if not hasattr(self, '_history'):
             return True
@@ -224,6 +243,11 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                     self._edit_assignments(prop)
         for i in self._history:
             self._remember(i)
+        for prop, verb, direction in _ITEM_TOOLS:
+            if getattr(self, prop):
+                setattr(self, prop, False)
+                if self.page != 'ASSIGN':
+                    self._edit_item(int(self.page), verb, direction)
         for action in _ORGANIZE:
             if getattr(self, action):
                 setattr(self, action, False)
@@ -312,16 +336,33 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
             cell = tools.row(align=True)
             cell.enabled = prop != 'undo_ring' or len(self._history[i]) > 1
             cell.prop(self, prop, text=cn if zh else en, toggle=True, translate=False)
+        names, lookup, _ = _choices('action', zh)
+        copied = self._copied_item
         grid = layout.grid_flow(row_major=True, columns=3, even_columns=True, even_rows=True)
         for row in _COMPASS:
             for direction in row:
                 cell = grid.column(align=True)
                 if direction is None:
                     cell.alignment = 'CENTER'
-                    cell.label(text=('个人菜单 ' if zh else 'Personal ') + str(i), translate=False)
+                    if copied:
+                        source, slot, key = copied
+                        caption = f'已复制 {source} · {_DIRECTION_NAMES[slot]}' if zh else f'Copied {source} · {slot}'
+                        cell.label(text=caption, translate=False)
+                        cell.label(text=names[key], translate=False)
+                    else:
+                        cell.label(text=('个人菜单 ' if zh else 'Personal ') + str(i), translate=False)
                 else:
-                    cell.label(text=_DIRECTION_NAMES[direction] if zh else direction, translate=False)
-                    cell.prop(self, f'item_{i}_{direction}', text='')
+                    field = f'item_{i}_{direction}'
+                    current = lookup.get(getattr(self, field))
+                    header = cell.row(align=True)
+                    header.label(text=_DIRECTION_NAMES[direction] if zh else direction, translate=False)
+                    copy_button = header.row(align=True)
+                    copy_button.enabled = bool(current and current in hotbox_zones.PARENTS)
+                    copy_button.prop(self, f'copy_item_{direction}', text='', icon='COPYDOWN', toggle=True)
+                    paste_button = header.row(align=True)
+                    paste_button.enabled = bool(copied and copied[2] != current)
+                    paste_button.prop(self, f'paste_item_{direction}', text='', icon='PASTEDOWN', toggle=True)
+                    cell.prop(self, field, text='')
         layout.label(text=('点击搜索操作，选择“留空”清除方向。每套至少保留一个操作。' if zh else
                            'Search for an action or choose Empty. Keep at least one action per menu.'),
                      translate=False)
@@ -358,6 +399,10 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
 
 # Distinct RNA fields keep all five pages intact while the dialog is open.
 _props = AXISMELD_OT_marking_editor.__annotations__
+for _action, _verb, _slot in _ITEM_TOOLS:
+    _props[_action] = BoolProperty(
+        name='Copy Action / 复制操作' if _verb == 'copy' else 'Paste Action / 粘贴操作',
+        options={'SKIP_SAVE'})
 for _action, _, _ in _ASSIGN_TOOLS:
     _props[_action] = BoolProperty(options={'SKIP_SAVE'})
 for _action in _ORGANIZE:

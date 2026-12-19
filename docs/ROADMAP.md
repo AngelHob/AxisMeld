@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R169–R171 · 焊接目标提示、右栏切换和标记菜单单项复制（开发中）
+
+- [目标焊接](development/2026-12-20-weld-target.md)、[属性页切换](development/2026-12-20-righttabs.md) 和 [标记菜单单项复制](development/2026-12-20-markitems.md) 按已有工具、当前页和本次弹窗作用域接入。
+
 ## 2026-12-20 · R168 · 视窗按钮按组收放（开发中）
 
 - [视窗按钮分组](development/2026-12-20-panel-icon-bar.md) 接入七组 31 个按钮槽和工作区配置，保持上方六个菜单与右栏上下两区。

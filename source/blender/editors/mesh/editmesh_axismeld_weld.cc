@@ -10,12 +10,14 @@
 
 #include "DNA_layer_types.h"
 #include "DNA_mesh_types.h"
+#include "DNA_modifier_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 
+#include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_rect.hh"
 #include "BLI_vector.hh"
@@ -30,7 +32,10 @@
 
 #include "ED_mesh.hh"
 #include "ED_screen.hh"
+#include "ED_space_api.hh"
 #include "ED_view3d.hh"
+
+#include "GPU_state.hh"
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
@@ -54,6 +59,11 @@ struct WeldDrag {
   int verts, edges, faces, source_index;
   bool edge_mode;
   float source_co[3], end_co[3];
+  ARegionType *region_type = nullptr;
+  void *draw_handle = nullptr;
+  EditMesh_PreSelElem *outline = nullptr;
+  bool hit = false;
+  float world[4][4], projection[4][4];
 };
 
 static bool weld_poll(bContext *C)
@@ -261,8 +271,136 @@ static wmOperatorStatus merge_borders_exec(bContext *C, wmOperator *op)
   return count == 2 ? weld_edges(bm, op, vc.obedit, pair[0], pair[1], true) : OPERATOR_CANCELLED;
 }
 
-static void weld_preview(bContext *C, wmGesture &gesture, const wmEvent &event)
+static bool weld_vertex_pair(BMVert *source, BMVert *target)
 {
+  return source && target && source != target &&
+         (BM_edge_exists(source, target) || !BM_vert_pair_share_face_check(source, target));
+}
+
+/* The native preselection outline copies base coordinates. Do not show it on
+ * a potentially deformed edit cage, or while the view is being navigated. */
+static bool weld_outline_allowed(const bContext *C, const WeldDrag &drag)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  const RegionView3D *rv = CTX_wm_region_view3d(C);
+  const Object *ob = CTX_data_edit_object(C);
+  if (!view || !rv || !ob || ob->type != OB_MESH || ob->id.session_uid != drag.object_uid ||
+      !ob->data || ob->data->session_uid != drag.mesh_uid || ob != CTX_data_active_object(C) ||
+      view->localvd || XRAY_FLAG_ENABLED(view) || (view->flag2 & V3D_HIDE_OVERLAYS) ||
+      RV3D_CLIPPING_ENABLED(view, rv) || rv->smooth_timer || (rv->rflag & RV3D_NAVIGATING) ||
+      !ELEM(view->shading.type, OB_SOLID, OB_WIRE, OB_MATERIAL))
+  {
+    return false;
+  }
+  for (const ModifierData &md : ob->modifiers) {
+    if ((md.mode & eModifierMode_Realtime) && (md.mode & eModifierMode_Editmode)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static void weld_draw(const bContext *C, ARegion *region, void *arg)
+{
+  const WeldDrag &drag = *static_cast<const WeldDrag *>(arg);
+  if (region != drag.region || !drag.hit || !weld_outline_allowed(C, drag) ||
+      !equals_m4m4(drag.projection, CTX_wm_region_view3d(C)->persmat))
+  {
+    return;
+  }
+  const GPUDepthTest depth = GPU_depth_test_get();
+  const float width = GPU_line_width_get();
+  EDBM_preselect_elem_draw(drag.outline, drag.world);
+  GPU_depth_test(depth);
+  GPU_line_width(width);
+  GPU_point_size(1.0f);
+}
+
+static void weld_drag_free(void *arg)
+{
+  WeldDrag *drag = static_cast<WeldDrag *>(arg);
+  if (drag->draw_handle) {
+    ED_region_draw_cb_exit(drag->region_type, drag->draw_handle);
+  }
+  if (drag->outline) {
+    EDBM_preselect_elem_destroy(drag->outline);
+  }
+  MEM_delete(drag);
+}
+
+static bool weld_update_outline(bContext *C,
+                                wmOperator *op,
+                                const wmGesture &gesture,
+                                const wmEvent &event,
+                                WeldDrag &drag)
+{
+  if (CTX_wm_region(C) != drag.region || !weld_poll(C) || !weld_outline_allowed(C, drag) ||
+      !BLI_rcti_compare(&gesture.winrct, &CTX_wm_region(C)->winrct) ||
+      BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event.xy) != drag.region)
+  {
+    return false;
+  }
+  ViewContext vc = em_setup_viewcontext(C);
+  if (!vc.em || drag.edge_mode != (vc.em->selectmode == SCE_SELECT_EDGE)) {
+    return false;
+  }
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
+  if (bm != drag.bm || bm->totvert != drag.verts || bm->totedge != drag.edges ||
+      bm->totface != drag.faces || drag.source_index < 0 ||
+      drag.source_index >= (drag.edge_mode ? bm->totedge : bm->totvert))
+  {
+    return false;
+  }
+
+  /* One current depth pick per mouse move. The original press is picked
+   * again only on release, which remains authoritative for the weld. */
+  view3d_operator_needs_gpu(C);
+  BMElem *hit = nullptr;
+  if (drag.edge_mode) {
+    BMEdge *target = weld_pick_edge(vc, op, event.mval[0], event.mval[1]);
+    if (!target) {
+      return false;
+    }
+    BM_mesh_elem_table_ensure(bm, BM_EDGE);
+    BMEdge *source = BM_edge_at_index(bm, drag.source_index);
+    if (source == target || !equals_v3v3(source->v1->co, drag.source_co) ||
+        !equals_v3v3(source->v2->co, drag.end_co) ||
+        !weld_compatible(source, target, RNA_boolean_get(op->ptr, "merge_to_center")))
+    {
+      return false;
+    }
+    hit = reinterpret_cast<BMElem *>(target);
+  }
+  else {
+    BMVert *target = weld_pick(vc, op, event.mval[0], event.mval[1]);
+    if (!target) {
+      return false;
+    }
+    BM_mesh_elem_table_ensure(bm, BM_VERT);
+    BMVert *source = BM_vert_at_index(bm, drag.source_index);
+    if (!equals_v3v3(source->co, drag.source_co) || !weld_visible(source) ||
+        !weld_vertex_pair(source, target))
+    {
+      return false;
+    }
+    hit = reinterpret_cast<BMElem *>(target);
+  }
+  EDBM_preselect_elem_update_from_single(drag.outline, bm, hit, {});
+  copy_m4_m4(drag.world, vc.obedit->object_to_world().ptr());
+  copy_m4_m4(drag.projection, vc.rv3d->persmat);
+  return true;
+}
+
+static void weld_preview(bContext *C, wmOperator *op, wmGesture &gesture, const wmEvent &event)
+{
+  WeldDrag &drag = *static_cast<WeldDrag *>(gesture.user_data.data);
+  if (drag.draw_handle) {
+    const bool previous = drag.hit;
+    drag.hit = weld_update_outline(C, op, gesture, event, drag);
+    if ((previous || drag.hit) && CTX_wm_region(C) == drag.region) {
+      ED_region_tag_redraw_editor_overlays(CTX_wm_region(C));
+    }
+  }
   rcti &line = *static_cast<rcti *>(gesture.customdata);
   line.xmax = event.mval[0];
   line.ymax = event.mval[1];
@@ -297,6 +435,7 @@ static wmOperatorStatus weld_invoke(bContext *C, wmOperator *op, const wmEvent *
   gesture->is_active = true;
   WeldDrag *drag = MEM_new<WeldDrag>(__func__);
   gesture->user_data.data = drag;
+  gesture->user_data.free_fn = weld_drag_free;
   drag->object_uid = vc.obedit->id.session_uid;
   drag->mesh_uid = id_cast<Mesh *>(vc.obedit->data)->id.session_uid;
   drag->region = vc.region;
@@ -314,8 +453,14 @@ static wmOperatorStatus weld_invoke(bContext *C, wmOperator *op, const wmEvent *
     drag->source_index = BM_elem_index_get(source);
     copy_v3_v3(drag->source_co, source->co);
   }
+  drag->region_type = vc.region->runtime->type;
+  if (drag->region_type && weld_outline_allowed(C, *drag)) {
+    drag->outline = EDBM_preselect_elem_create();
+    drag->draw_handle = ED_region_draw_cb_activate(
+        drag->region_type, weld_draw, drag, REGION_DRAW_POST_VIEW);
+  }
   op->customdata = gesture;
-  weld_preview(C, *gesture, *event);
+  weld_preview(C, op, *gesture, *event);
   WM_modal_tool_handoff_set(WM_event_add_modal_handler(C, op),
                             [](wmOperator *, int) { return wmToolHandoff::Discard; });
   return OPERATOR_RUNNING_MODAL;
@@ -365,9 +510,8 @@ static wmOperatorStatus weld_release(bContext *C,
   BMVert *source = weld_pick(vc, op, line.xmin, line.ymin);
   BMVert *target = weld_pick(vc, op, event.mval[0], event.mval[1]);
   BM_mesh_elem_index_ensure(bm, BM_VERT);
-  if (!source || !target || source == target || BM_elem_index_get(source) != drag.source_index ||
-      !equals_v3v3(source->co, drag.source_co) ||
-      (!BM_edge_exists(source, target) && BM_vert_pair_share_face_check(source, target)))
+  if (!weld_vertex_pair(source, target) || BM_elem_index_get(source) != drag.source_index ||
+      !equals_v3v3(source->co, drag.source_co))
   {
     return OPERATOR_CANCELLED;
   }
@@ -413,7 +557,7 @@ static wmOperatorStatus weld_modal(bContext *C, wmOperator *op, const wmEvent *e
     return OPERATOR_CANCELLED;
   }
   if (event->type == MOUSEMOVE) {
-    weld_preview(C, gesture, *event);
+    weld_preview(C, op, gesture, *event);
   }
   return OPERATOR_RUNNING_MODAL;
 }

@@ -1026,7 +1026,7 @@ class AXISMELD_OT_channel_scrub(Operator):
         return _channel_result(self, context, 'OFFSET', result)
 
 
-def _channel_leads(context):
+def _channel_leads(context, attribute_page=''):
     """Compute only for Object menu open/commit. Blender exposes Base order, not click order."""
     from hashlib import sha256
     if context.mode != 'OBJECT' or not context.window or context.window.view_layer != context.view_layer:
@@ -1035,6 +1035,9 @@ def _channel_leads(context):
     active = context.view_layer.objects.active
     if (not token or active != context.active_object or context.window.screen != context.screen or
             context.window.scene != context.scene or context.space_data != context.area.spaces.active):
+        return '', ()
+    if attribute_page and (_current(context.area) != _ATTRIBUTE or
+                           _attribute_page(context, _attribute_pages(context)) != attribute_page):
         return '', ()
     editable = context.selected_editable_objects or ()
     if len(editable) < 2:
@@ -1045,7 +1048,7 @@ def _channel_leads(context):
         return '', ()
     choices.remove(active)
     choices.insert(0, active)
-    source = (token, context.workspace.session_uid, context.space_data.as_pointer(),
+    source = (token, context.workspace.session_uid, context.space_data.as_pointer(), attribute_page,
               _channel_view(context, token), tuple(o.session_uid for o in context.selected_objects),
               tuple((o.session_uid, o.name_full) for o in choices))
     return sha256(repr(source).encode('utf8')).hexdigest(), choices
@@ -1062,6 +1065,7 @@ class AXISMELD_OT_channel_lead(Operator):
 
     source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     target_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    attribute_page: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     choice: bpy.props.EnumProperty(items=popup_choices.items('choice'), options={'SKIP_SAVE'},
                                   translation_context='AXISMELD_CHANNEL_OBJECT_NAME')
@@ -1075,7 +1079,7 @@ class AXISMELD_OT_channel_lead(Operator):
     def invoke(self, context, event):
         if self.target_uid:
             return self.execute(context)
-        stamp, choices = _channel_leads(context)
+        stamp, choices = _channel_leads(context, self.attribute_page)
         if not stamp or self.source != stamp:
             return {'CANCELLED'}
         popup_choices.bind(self, choice=[
@@ -1091,7 +1095,7 @@ class AXISMELD_OT_channel_lead(Operator):
         return {'INTERFACE'}
 
     def execute(self, context):
-        stamp, choices = _channel_leads(context)
+        stamp, choices = _channel_leads(context, self.attribute_page)
         if not stamp or self.source != stamp:
             return {'CANCELLED'}
         uid = self.target_uid
@@ -1110,15 +1114,18 @@ class AXISMELD_OT_channel_lead(Operator):
         context.view_layer.objects.active = target
         if context.view_layer.objects.active != target:
             return {'CANCELLED'}
+        if self.attribute_page:
+            # _attribute_page falls back to the target's default for an unavailable tab.
+            _remember_attribute_page(context, target, self.attribute_page)
         _scrub_targets.pop(old, None)
         _scrub_targets.pop(_channel_token(context), None)
         context.area.tag_redraw()
         return {'FINISHED'}
 
 
-def _channel_lead_menu(layout, context):
+def _channel_lead_menu(layout, context, attribute_page=''):
     from .space_axismeld_layout import _t
-    stamp, choices = _channel_leads(context)
+    stamp, choices = _channel_leads(context, attribute_page)
     if not stamp:
         return
     layout.separator()
@@ -1128,10 +1135,11 @@ def _channel_lead_menu(layout, context):
         text = _t(context, 'Search All Eligible Objects', '搜索全部可切换物体')
         op = layout.operator('axismeld.channel_lead', text=f'{text} ({len(choices) - 1})',
                              icon='VIEWZOOM', translate=False)
-        op.source = stamp
+        op.source, op.attribute_page = stamp, attribute_page
     for obj in choices[1:10]:
         op = layout.operator('axismeld.channel_lead', text=obj.name_full, icon='OBJECT_DATA', translate=False)
         op.source, op.target_uid = stamp, str(obj.session_uid)
+        op.attribute_page = attribute_page
 
 
 def _channel_menu(layout, context, clicked=None, *, section='ALL'):
@@ -1321,6 +1329,16 @@ class VIEW3D_MT_axismeld_channel_actions(Menu):
 
 
 def _channel_context(self, context):
+    page = getattr(context, 'axismeld_attribute_current_page', '')
+    if page and _channel_token(context):
+        button = getattr(context, 'button_operator', None)
+        if button is not None and (button.bl_rna.identifier != 'AXISMELD_OT_attribute_tab' or
+                                   button.token != _attribute_token(context)):
+            return
+        column = self.layout.column()
+        column.operator_context = 'INVOKE_REGION_WIN'
+        _channel_lead_menu(column, context, page)
+        return
     if getattr(context, 'axismeld_control_action', None):
         from .space_axismeld_channel_controls import draw_button_menu
         draw_button_menu(self.layout, context)
@@ -2021,6 +2039,17 @@ def _attribute_page(context, pages):
     return 'OBJECT'
 
 
+def _remember_attribute_page(context, obj, page):
+    key = _attribute_view(context)
+    if key not in _attribute_tabs:
+        # Discard views closed since the previous selection, including inactive editor tabs.
+        live = {(screen.session_uid, space.as_pointer()) for screen in bpy.data.screens
+                for area in screen.areas for space in area.spaces if space.type == 'VIEW_3D'}
+        for stale in _attribute_tabs.keys() - live:
+            del _attribute_tabs[stale]
+    _attribute_tabs[key] = (obj.session_uid, context.mode, page)
+
+
 class AXISMELD_OT_attribute_tab(Operator):
     bl_idname = 'axismeld.attribute_tab'
     bl_label = 'Attribute Editor'
@@ -2038,7 +2067,11 @@ class AXISMELD_OT_attribute_tab(Operator):
             return _t(context, 'Show this data-block in the Shape tab of this Attribute Editor',
                       '在本视区的属性编辑器中查看此形状数据块')
         en, zh, _ = _ATTRIBUTE_LABELS.get(properties.page, ('Attribute Editor', '属性编辑器', ''))
-        return _t(context, en, zh)
+        label = _t(context, en, zh)
+        if context.mode == 'OBJECT' and not properties.channel_source:
+            label += _t(context, '\nRight-click to switch the active object in a multi-selection',
+                        '\n多选时右键切换活动物体')
+        return label
 
     def execute(self, context):
         if (not context.area or context.area.type != 'VIEW_3D' or not is_maya(context) or
@@ -2058,14 +2091,7 @@ class AXISMELD_OT_attribute_tab(Operator):
                 return {'CANCELLED'}
             _pending.pop((context.window.as_pointer(), context.screen.as_pointer(),
                           context.area.as_pointer(), context.space_data.as_pointer()), None)
-        key = _attribute_view(context)
-        if key not in _attribute_tabs:
-            # Discard views closed since the previous selection, including inactive editor tabs.
-            live = {(screen.session_uid, space.as_pointer()) for screen in bpy.data.screens
-                    for area in screen.areas for space in area.spaces if space.type == 'VIEW_3D'}
-            for stale in _attribute_tabs.keys() - live:
-                del _attribute_tabs[stale]
-        _attribute_tabs[key] = (context.active_object.session_uid, context.mode, self.page)
+        _remember_attribute_page(context, context.active_object, self.page)
         context.area.tag_redraw()
         return {'FINISHED'}
 
@@ -2123,6 +2149,8 @@ class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
         width = context.region.width / context.preferences.system.ui_scale
         if len(pages) > 1:
             row = layout.grid_flow(columns=len(pages), even_columns=True, align=True)
+            if context.mode == 'OBJECT':
+                row.context_string_set('axismeld_attribute_current_page', page)
             token = _attribute_token(context)
             for key in pages:
                 en, zh, icon = _ATTRIBUTE_LABELS[key]
