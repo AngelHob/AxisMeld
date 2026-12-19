@@ -7,6 +7,11 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Follow camera cuts in this viewport. Turn off to restore the previous view or keep the current camera here.': '此视区跟随场景摄影机切镜。关闭后返回原视角，无法恢复时固定当前摄影机。',
+    'Use a single unlocked 3D viewport in Object Mode with the Maya layout and keymap': '请在 Maya 布局和键位的物体模式下使用未锁定的单个 3D 视区',
+    'Use a scene camera visible in this viewport': '请选择在此视区可见的场景摄影机',
+    'Use a local camera visible in this viewport': '请使用在此视区可见的局部摄影机',
+    'Wait for the viewport to synchronize with the scene camera': '请等待此视区与场景摄影机同步',
     'Mark the fixed roll pivot at the center of this viewport without changing the camera.': '标出当前视区中心的固定滚转轴心，不改变相机。',
     'Select an edge between two visible rows of quads': '请选择位于两排可见四边面之间的边',
     'Offset the existing selection with native edge slide': '使用原生边滑移偏移当前选区',

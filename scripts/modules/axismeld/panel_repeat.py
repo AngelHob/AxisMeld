@@ -30,7 +30,7 @@ _FREE = _FRAME | frozenset({view.PERSP_ORTHO, view.VIEW_HOME, *view.AXIS_VIEWS,
                            *view.VIEW_STEPS, view.LOOK_AT_SELECTION, view.CENTER_SELECTED,
                            view.FRAME_CHILDREN})
 ACTIONS = {
-    VIEW: _CAMERA | _FREE,
+    VIEW: _CAMERA | _FREE | {view.SEQUENCE_TIME},
     SHADING: _COMMANDS | _FLAT | {'shading.type.' + key for key in _TYPES},
     LIGHTING: frozenset({'view.shadows', *_PREVIEW, *('light.' + key for key in _LIGHTS),
                          *(mode + '.' + key for mode in _MODES for key in _LAMPS)}),
@@ -70,6 +70,8 @@ def _view_scope(context, action):
     pane = space.region_3d
     if not pane or space.region_quadviews or getattr(space, 'mirror_xr_session', False):
         return False
+    if action == view.SEQUENCE_TIME:
+        return pane.view_perspective in {'PERSP', 'ORTHO', 'CAMERA'}
     if action in _CAMERA:
         return pane.view_perspective == 'CAMERA'
     return (action in _FREE and pane.view_perspective in {'PERSP', 'ORTHO'} and

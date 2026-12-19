@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R362–R363 · 视区可独立跟随场景摄影机（开发中）
+
+- [视图菜单与序列摄影机](development/2026-12-20-sequence-panel.md) 通过 [视区返回位置](development/2026-12-20-sequenceview.md) 恢复原视角，区分按面板跟随与实际跳帧。
+
 ## 2026-12-20 · R358–R361 · 在相机视图显示真实滚转轴心（开发中）
 
 - [胶片轴心](development/2026-12-20-film-pivot.md) 的[当前视区标记](development/2026-12-20-rollpivot.md)、[菜单命令](development/2026-12-20-rollaction.md)和[滚转中心绘制](development/2026-12-20-rollguide.md)已接入。

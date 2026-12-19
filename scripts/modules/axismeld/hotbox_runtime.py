@@ -963,7 +963,8 @@ def validate_snapshot(value):
                 row = viewport_actions.VIEW_CONTROL_ROWS.get(node['command'])
                 if (not row or (identifier, parent_id) != row or
                         (node['command'] == viewport_actions.PREVIEW_MATERIAL and node.get('indicator') != 'radio') or
-                        (node['command'] == viewport_actions.SCENE_WORLD and node.get('indicator') != 'checkbox') or
+                        (node['command'] in {viewport_actions.SCENE_WORLD, viewport_actions.SEQUENCE_TIME} and
+                         node.get('indicator') != 'checkbox') or
                         (node['command'] == viewport_actions.ISOLATION_PREVIOUS and 'indicator' in node) or
                         (node['command'] == viewport_actions.PAN_ZOOM and
                          (len(children) != 1 or children[0].get('command') != viewport_actions.PAN_ZOOM_VALUES)) or

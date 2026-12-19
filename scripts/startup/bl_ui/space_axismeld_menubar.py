@@ -359,6 +359,7 @@ def draw_compact_view(layout, context):
     layout.separator()
     layout.menu('VIEW3D_MT_view_cameras', text=iface('Camera Settings', MENU_CONTEXT), translate=False)
     _view_camera_editors(layout, context, source)
+    _view_command(layout, context, actions.SEQUENCE_TIME, token, checked=True)
     layout.separator()
     _view_pies(layout)
     layout.menu('AXISMELD_MT_view_more', text=iface('More View Options'), translate=False)
@@ -380,6 +381,7 @@ def draw_viewport_menu_choice(layout, context, *, additional=False):
             token = menubar_runtime.source_token(context)
             layout.separator()
             _view_camera_editors(layout, context, source)
+            _view_command(layout, context, actions.SEQUENCE_TIME, token, checked=True)
             layout.menu('AXISMELD_MT_view_along_axis', text=iface('View Along Axis'), translate=False)
             for key in (actions.CREATE_CAMERA, actions.CYCLE_CAMERAS, *actions.VIEW_STEPS, actions.VIEW_HOME,
                         actions.LOOK_AT_SELECTION, actions.ALIGN_TO_FACE):

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import bpy
 from bpy.types import Menu, Operator
-from axismeld import view_bookmarks as views
+from axismeld import sequence_view, view_bookmarks as views
 from axismeld import view_isolation as isolation
 from axismeld import component_sets, face_isolation, set_management
 from axismeld import viewport_presets as presets
@@ -348,6 +348,7 @@ class AXISMELD_OT_isolation_bookmark(Operator):
 @bpy.app.handlers.persistent
 def _reset_isolation(_file):
     _view_searches.clear()
+    sequence_view.clear()
     isolation.clear_previous()
     face_isolation.reset()
     presets.forget()
@@ -357,6 +358,7 @@ def _reset_isolation(_file):
 @bpy.app.handlers.persistent
 def _reset_checks(_scene):
     _view_searches.clear()
+    sequence_view.clear()
     isolation.clear_checks()
     face_isolation.reset()
 
@@ -1443,6 +1445,7 @@ def draw_buttons(layout, context):
                                            depress=view.region_3d.view_perspective == 'CAMERA')
     bar.command(row, slots, 'projection', viewport_actions.PERSP_ORTHO, 'VIEW_ORTHO')
     bar.command(row, slots, 'select_camera', viewport_actions.SELECT_CAMERA, 'OUTLINER_OB_CAMERA')
+    bar.command(row, slots, 'sequence', viewport_actions.SEQUENCE_TIME, 'MARKER_HLT')
     bar.camera(row, slots)
     if 'views' in slots:
         bar.button(row, 'views').menu('VIEW3D_MT_axismeld_view_bookmarks', text='', icon='BOOKMARKS')

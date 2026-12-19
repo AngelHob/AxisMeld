@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Follow Scene Camera (Sequence Time)': '跟随场景摄影机（序列时间）',
     'Film Pivot (Viewport Center)': '胶片轴心（视区中心）',
     'Extend Slide': '临时越界',
     'Slide Tool Drag': '滑动边工具拖动',

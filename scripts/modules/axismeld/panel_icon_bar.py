@@ -4,7 +4,7 @@
 
 # Keep the bit for each slot stable across workspace exchanges.
 GROUPS = (
-    ('Camera', '相机', ('camera', 'projection', 'select_camera', 'lock_camera',
+    ('Camera', '相机', ('camera', 'projection', 'select_camera', 'sequence', 'lock_camera',
                      'camera_properties', 'views', 'pan_zoom', 'image')),
     ('Guides', '构图辅助', ('grid', 'overlays', 'gizmos', 'film', 'resolution', 'mask',
                          'chart', 'origin', 'roll_pivot', 'thirds', 'center', 'safe')),
@@ -50,6 +50,7 @@ BUTTONS = {
     'chart': (31, 'Field Chart (12 Fields)', '区域图（12 档）'),
     'origin': (32, 'Film Origin (Optical Axis)', '胶片原点（光轴）'),
     'roll_pivot': (33, 'Film Pivot (Viewport Center)', '胶片轴心（视区中心）'),
+    'sequence': (34, 'Follow Scene Camera (Sequence Time)', '跟随场景摄影机（序列时间）'),
 }
 
 COLLAPSED = 'axismeld_panel_collapsed'

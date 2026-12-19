@@ -520,6 +520,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.undo_view_change",
                                                   "view.redo_view_change",
                                                   "view.default_view",
+                                                  "view.sequence_time",
                                                   "view.viewport_hud",
                                                   "view.clip_range",
                                                   "view.undoable_movement",
@@ -1417,6 +1418,9 @@ struct Parser {
         }
         if (!panel_matches("view.default_view", "maya.pane.view.default_view") ||
             (out.command == "view.default_view" && parent_id != "pane.view") ||
+            !panel_matches("view.sequence_time", "maya.pane.view.view_sequence_time") ||
+            (out.command == "view.sequence_time" &&
+             (parent_id != "pane.view" || out.indicator != "checkbox")) ||
             !panel_matches("view.find_perspective_camera", "panel.find.perspective") ||
             (out.command == "view.find_perspective_camera" &&
              parent_id != "maya.pane.panels.perspective") ||
