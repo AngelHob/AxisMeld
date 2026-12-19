@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R132–R134 · 伴随菜单、工具架状态和关联键位（开发中）
+
+- [W/E/R 斜划](development/2026-12-20-marking-input.md)、[工具架放置反馈](development/2026-12-20-shelf-ui.md)、[按命令和按键反查](development/2026-12-20-hotkey-ui.md) 接入现有菜单和原生键图。
+
 ## 2026-12-20 · R131 · 多切割起刀前插环（开发中）
 
 - [多切割起刀前插环](development/2026-12-20-knife-loop-input.md) 复用边拾取、刀具预览和切面，连续插环无需切走工具。

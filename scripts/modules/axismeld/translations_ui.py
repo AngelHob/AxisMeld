@@ -6,6 +6,13 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Related Bindings': '关联绑定',
+    'Same command': '同一命令',
+    'Same key': '同一按键',
+    'Changes apply to one row at a time': '每次仅编辑当前行',
+    'All keymaps. Different contexts may not conflict.': '显示所有键图，不同使用场景不一定冲突',
+    'Restore Entire Keymap': '恢复整张键图',
+    'No matching bindings remain': '已无匹配的绑定',
     'Loop at Pointer': '指针位置插环',
     'Loop at Midpoint': '中点插环',
     'Loop at Edge Step': '按步长插环',

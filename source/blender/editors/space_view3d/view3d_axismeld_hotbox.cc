@@ -20,6 +20,7 @@
 #include "BKE_screen.hh"
 #include "BKE_wm_runtime.hh"
 #include "BLI_listbase.hh"
+#include "BLI_math_geom_c.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_time.hh"
@@ -96,6 +97,8 @@ struct HotboxPlayback {
 struct HotboxData : HotboxVisual {
   HotboxState state;
   RadialDwell dwell;
+  float companion_start[2] = {};
+  double companion_deadline = 0;
   wmWindow *window;
   bScreen *screen;
   ScrArea *area;
@@ -1099,6 +1102,7 @@ static void rearm_tool(bContext *C, HotboxData &data)
 {
   remove_draw_callback(C, data);
   data.dwell.clear();
+  data.companion_deadline = 0;
   data.radial_centers.clear();
   data.tool_shown = false;
   data.active_mouse = 0;
@@ -2346,30 +2350,107 @@ static bool open_menu(bContext *C, HotboxData &data, const MenuRect &rect)
   return try_menu_path(C, data, std::move(next), data.companion_path, data.marking);
 }
 
-/* The companion shares the original held mouse and keeps genuine submenu navigation. */
-static bool companion_navigation(HotboxData &data, const wmEvent *event)
+/* Like native popup menus, allow a diagonal stroke to cross sibling rows on its
+ * way to a child. Only a flush side-by-side cascade has an unambiguous near edge. */
+static bool towards_companion_child(HotboxData &data,
+                                    const MenuRect &row,
+                                    const std::string &child,
+                                    const float previous[2])
 {
-  if ((data.modeling_session || data.creation_session || data.component_session || data.direct_context_session) && event->modifier != data.required_modifiers) { return false; }
+  const double now = BLI_time_now_seconds();
+  if (!data.companion_deadline) {
+    copy_v2_v2(data.companion_start, previous);
+  }
+  else if (now >= data.companion_deadline) {
+    return false;
+  }
+  const float *start = data.companion_start;
+  const MenuRect *parent = hit_menu_rect(data.menu_layout, start[0], start[1]);
+  if (!parent || !parent->companion || parent->id != child || parent->owner != row.owner ||
+      parent->column != row.column || row.id == child)
+  {
+    return false;
+  }
+  const float *point = data.pointer_position;
+  for (const MenuRect &column : data.menu_layout.native_columns) {
+    if (!column.companion || column.owner != child) {
+      continue;
+    }
+    const bool right = std::abs(column.x - (parent->x + parent->width)) < 0.5f;
+    const float edge = right ? column.x : column.x + column.width;
+    if (!right && std::abs(edge - parent->x) >= 0.5f) {
+      continue;
+    }
+    const float direction = right ? 1.0f : -1.0f;
+    if ((point[0] - previous[0]) * direction < 0 || (point[0] - start[0]) * direction <= 0 ||
+        (edge - point[0]) * direction <= 0)
+    {
+      return false;
+    }
+    const float bottom[2] = {edge, column.y};
+    const float top[2] = {edge, column.y + column.height};
+    if (isect_point_tri_v2(point, start, bottom, top)) {
+      if (!data.companion_deadline) {
+        data.companion_deadline = now + 0.140;
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+/* The companion shares the original held mouse and keeps genuine submenu navigation. */
+static bool companion_navigation(bContext *C, HotboxData &data, const wmEvent *event)
+{
   const bool motion = ISMOUSE_MOTION(event->type);
+  const bool expired = event->type == TIMER && event->customdata == data.timer &&
+                       data.companion_deadline && BLI_time_now_seconds() >= data.companion_deadline;
+  if (!data.active_mouse || (event->type == data.active_mouse && event->val == KM_RELEASE)) {
+    data.companion_deadline = 0;
+    return false;
+  }
+  if (!motion && !expired) {
+    return false;
+  }
+  if (!data.tool_root.empty() && event->modifier != data.required_modifiers) {
+    data.companion_deadline = 0;
+    return false;
+  }
+  float previous[2];
+  copy_v2_v2(previous, data.pointer_position);
   if (motion) {
     data.pointer_position[0] = (event->xy[0] - data.region->winrct.xmin) / data.scale;
     data.pointer_position[1] = (event->xy[1] - data.region->winrct.ymin) / data.scale;
   }
   const auto *hit = hit_menu_rect(data.menu_layout, data.pointer_position[0], data.pointer_position[1]);
-  if (!hit || !hit->companion || hit->owner.empty()) {
+  if (!hit || !hit->companion || hit->owner.empty() || (expired && hit->id != data.hover_id)) {
+    data.companion_deadline = 0;
     return false;
   }
-  const MenuRect rect = *hit;
-  if (motion) {
-    const auto *node = hotbox_find_node(data.snapshot.menus, rect.id);
-    const auto owner = std::find(data.companion_path.begin(), data.companion_path.end(), rect.owner);
-    if (node && node->kind != MenuKind::Menu && owner != data.companion_path.end() &&
-        owner + 1 != data.companion_path.end()) {
-      data.companion_path.erase(owner + 1, data.companion_path.end());
-      hotbox_layout(data);
-    }
+  const auto owner = std::find(data.companion_path.begin(), data.companion_path.end(), hit->owner);
+  if (owner == data.companion_path.end() || owner + 1 == data.companion_path.end()) {
+    data.companion_deadline = 0;
+    return false;
   }
-  return false;
+  if (motion && data.tool_shown && towards_companion_child(data, *hit, *(owner + 1), previous)) {
+    /* Keep normal hover and release handling. Only switching the cascade waits. */
+    return false;
+  }
+  data.companion_deadline = 0;
+  const MenuNode *node = hotbox_find_node(data.snapshot.menus, hit->id);
+  if (node && node->kind != MenuKind::Menu) {
+    data.companion_path.erase(owner + 1, data.companion_path.end());
+    hotbox_layout(data);
+  }
+  else if (expired && node && node->enabled) {
+    /* Reuse the last real motion, never the timer's own coordinates. */
+    const MenuRect rect = *hit;
+    open_menu(C, data, rect);
+  }
+  if (expired) {
+    ED_region_tag_redraw(data.region);
+  }
+  return expired;
 }
 
 static std::string direction_id(const HotboxAction action)
@@ -3029,7 +3110,7 @@ static void track_menu_motion(bContext *C, HotboxData &data, const MenuRect &rec
     return;
   }
   data.dwell.clear();
-  if (directory) {
+  if (directory && !(rect.companion && data.companion_deadline)) {
     const bool posting_list = rect.direction_label && node->presentation == "list" &&
                               active_radial_menu(data);
     if (open_menu(C, data, rect) && posting_list) {
@@ -3263,7 +3344,7 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     }
     return OPERATOR_RUNNING_MODAL;
   }
-  if (companion_navigation(data, event)) { return OPERATOR_RUNNING_MODAL; }
+  if (companion_navigation(C, data, event)) { return OPERATOR_RUNNING_MODAL; }
   if (event->type == data.trigger && !data.component_session && !data.creation_session &&
       !data.modeling_session && !data.direct_context_session) {
     if (event->val == KM_RELEASE) {

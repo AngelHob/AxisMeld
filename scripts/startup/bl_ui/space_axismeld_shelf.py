@@ -1390,6 +1390,42 @@ def draw_tabs(layout, context):
         op.tab = name
 
 
+def _placement_feedback(context, source):
+    """Read the actual modal once per shelf draw, independent of how it was invoked."""
+    if not source or context.window != source.window or not is_maya(context):
+        return '', ''
+    from axismeld import primitive_workflow
+    if not primitive_workflow._maya(context):
+        return '', ''
+    result = ('', '')
+    for op in context.window.modal_operators:
+        if op is None or op.bl_idname != 'VIEW3D_OT_interactive_add':
+            continue
+        props = op.properties
+        shape = getattr(props, 'axismeld_shape', 'NONE')
+        if shape == 'NONE' or not props.wait_for_input:
+            continue
+        if result[0]:
+            return '', ''
+        if shape == 'STANDARD':
+            shape = props.primitive_type
+        if props.axismeld_nurbs == 'NONE':
+            command = next((key for key, (kind, _) in primitive_workflow.PLACEMENT.items()
+                            if kind == shape), '')
+            repeat = props.axismeld_repeat
+        else:
+            from axismeld import nurbs_primitives
+            command = next((key for key, kind in nurbs_primitives.PLACEMENT.items()
+                            if kind == shape), '')
+            repeat = props.axismeld_nurbs == 'REPEAT'
+        if not command:
+            return '', ''
+        hint = (_t(context, ' · Placing repeatedly', ' · 连续放置中') if repeat else
+                _t(context, ' · Placing once', ' · 单次放置中'))
+        result = command, hint
+    return result
+
+
 def draw_items(layout, context, source):
     row = layout.row(align=True)
     row.scale_x = 1.7
@@ -1399,6 +1435,7 @@ def draw_items(layout, context, source):
     row.context_string_set('axismeld_shelf_tab', tab)
     row.context_string_set('axismeld_shelf_drag', _drag_token(tab))
     items = pages()[tab]
+    feedback = _placement_feedback(context, source)
     if not items:
         row.label(text=_t(context, 'Middle-drag tools here', '用鼠标中键将工具拖到这里'), icon='ADD')
     for index, item in enumerate(items):
@@ -1427,25 +1464,31 @@ def draw_items(layout, context, source):
             help_text = style.get('tip') or title
             if style and not available and reason:
                 help_text = bar.tip(reason, 'Operator')
+            placing = bool(feedback[0] and kind == 'command' and command == feedback[0])
+            if placing:
+                help_text += feedback[1]
             cell.context_string_set('axismeld_help', help_text)
             icon = style.get('icon') if _view_style != 'TEXT' else None
             caption = '' if icon and _view_style == 'ICONS' else title
             op = cell.operator('axismeld.menubar_execute', text=caption, translate=False,
-                               icon=icon or 'NONE')
+                               icon=icon or 'NONE', depress=placing)
             op.kind, op.key, op.token, op.reason = kind, command, token, reason or node.get('reason', '')
             op.axismeld_shelf_index, op.axismeld_shelf_key = index, key
             op.axismeld_shelf_revision = _drag_token(tab)
             if style:
                 op.axismeld_shelf_tip = '\n'.join(filter(None, (_label(key, context), custom)))
+            if placing:
+                op.axismeld_shelf_tip = (op.axismeld_shelf_tip + feedback[1]).lstrip(' ·')
         else:
             if style:
                 cell = row.row(align=True)
                 if style['badge'] and _view_style != 'TEXT':
                     cell.context_string_set('axismeld_shelf_badge', style['badge'])
                 _button(cell, context, source, key, index=index, appearance=style, custom_tip=custom,
-                        shelf_view=_view_style)
+                        shelf_view=_view_style, placement_feedback=feedback)
             else:
-                _button(row, context, source, key, index=index, shelf_view=_view_style)
+                _button(row, context, source, key, index=index, shelf_view=_view_style,
+                        placement_feedback=feedback)
 
 
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,

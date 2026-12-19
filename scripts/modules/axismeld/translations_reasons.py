@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Show this exact key in all keymaps. Different contexts may not conflict.': '在所有键图中查看相同组合键，不同使用场景不一定冲突',
+    'Show all bindings for this command, including disabled entries. Edit each row separately.': '查看此命令的所有绑定（含禁用项），各行分别编辑',
+    'Return to the previous binding list without undoing edits': '返回上一级绑定列表，保留已做的修改',
     'Placement requires visible selectable meshes and an editable visible collection': '放置时需要网格可见且可选，并使用可编辑的可见集合。',
     'Add objects of the active type or choose a mesh component criterion.': '追加与活动物体同类型的物体，或选择网格组件的匹配条件。',
     'Add objects of the active type or choose a mesh component criterion': '追加与活动物体同类型的物体，或选择网格组件的匹配条件',

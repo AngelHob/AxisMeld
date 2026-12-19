@@ -233,6 +233,7 @@ class AXISMELD_OT_hotkey_lookup(bpy.types.Operator):
         event = self.event
         if event not in _EVENTS and event not in _MODS and event != 'clear':
             return {'CANCELLED'}
+        clear_related(context)
         if held:
             for mod, value in zip(_MODS, held):
                 setattr(prefs, 'hotkey_' + mod, bool(value))
@@ -304,4 +305,123 @@ def draw(context, layout, display_keymaps):
     return scope if current else 'ALL'
 
 
-classes = (AXISMELD_OT_hotkey_lookup,)
+# Per Preferences editor, retain only the original filter and at most two query strings.
+# The native filter buffer is only 64 bytes. Never put a command ID or history into it.
+_routes = {}
+
+
+def _source(context):
+    prefs = _active(context)
+    space = context.space_data
+    if not prefs or not space.filter_text.strip():
+        return None
+    return (context.window.as_pointer(), context.area.as_pointer(), prefs.as_pointer(),
+            space.filter_type, space.filter_text, prefs.hotkey_scope, prefs.hotkey_keyboard)
+
+
+def _route(context):
+    key = context.space_data.as_pointer()
+    source, path = _routes.get(key, (None, ()))
+    if source is not None and source != _source(context):
+        _routes.pop(key, None)
+        return ()
+    return path
+
+
+def _exact_key(item):
+    if (item.map_type not in {'KEYBOARD', 'MOUSE'} or item.type == 'NONE' or
+            item.any or item.key_modifier != 'NONE'):
+        return ''
+    mods = (*_MODS, 'oskey', 'hyper')
+    if any(getattr(item, mod) not in {0, 1} for mod in mods):
+        return ''
+    return '+'.join([*(mod.title() for mod in mods if getattr(item, mod)), item.type])
+
+
+def related_match(path, km, item):
+    if len(path) == 2:
+        return _exact_key(item) == path[1]
+    command = binding_command(km, item)
+    return command is not None and command.id == path[0]
+
+
+class AXISMELD_OT_hotkey_related(bpy.types.Operator):
+    bl_idname = 'axismeld.hotkey_related'
+    bl_label = 'Related Bindings'
+    bl_options = {'INTERNAL'}
+
+    command: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
+    chord: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
+
+    @classmethod
+    def poll(cls, context):
+        return AXISMELD_OT_hotkey_lookup.poll(context) and bool(context.space_data.filter_text.strip())
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.chord:
+            return tip('Show this exact key in all keymaps. Different contexts may not conflict.')
+        if properties.command:
+            return tip('Show all bindings for this command, including disabled entries. Edit each row separately.')
+        return tip('Return to the previous binding list without undoing edits')
+
+    def execute(self, context):
+        from .commands import COMMANDS
+
+        path = _route(context)
+        if self.chord:
+            if len(path) != 1 or self.command != path[0]:
+                return {'CANCELLED'}
+            path = (*path, self.chord)
+        elif self.command:
+            if path or self.command not in COMMANDS:
+                return {'CANCELLED'}
+            path = (self.command,)
+        else:
+            path = path[:-1]
+        key = context.space_data.as_pointer()
+        _routes.pop(key, None)
+        if path:
+            if len(_routes) >= 8:
+                _routes.pop(next(iter(_routes)))
+            _routes[key] = (_source(context), path)
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def clear_related(context):
+    _routes.pop(context.space_data.as_pointer(), None)
+
+
+def draw_related_header(context, layout):
+    path = _route(context)
+    if path:
+        row = layout.row(align=True)
+        row.operator('axismeld.hotkey_related', text='Back', icon='BACK')
+        if len(path) == 1:
+            from .commands import COMMANDS
+            command = COMMANDS.get(path[0])
+            title = iface(command.label, 'Operator') if command else path[0]
+            row.label(text=iface('Same command') + '  ·  ' + title, translate=False)
+            layout.label(text='Changes apply to one row at a time', icon='INFO')
+        else:
+            row.label(text=iface('Same key') + '  ·  ' + path[1], translate=False)
+            layout.label(text='All keymaps. Different contexts may not conflict.', icon='INFO')
+    return path
+
+
+def draw_related_item(row, path, km, item):
+    if not path:
+        command = binding_command(km, item)
+        if command:
+            row.operator('axismeld.hotkey_related', text='', icon='LINKED').command = command.id
+        return
+    phase = bpy.types.KeyMapItem.bl_rna.properties['value'].enum_items.get(item.value)
+    row.label(text=iface(phase.name, 'WindowManager') if phase else item.value, translate=False)
+    if len(path) == 1 and (chord := _exact_key(item)):
+        op = row.operator('axismeld.hotkey_related', text='', icon='VIEWZOOM')
+        op.command = path[0]
+        op.chord = chord
+
+
+classes = (AXISMELD_OT_hotkey_lookup, AXISMELD_OT_hotkey_related)

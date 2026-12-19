@@ -749,7 +749,7 @@ class AXISMELD_OT_shelf_action(Operator):
 
 
 def _button(layout, context, source, key, *, index=-1, appearance=None, custom_tip='',
-            shelf_view='DEFAULT'):
+            shelf_view='DEFAULT', placement_feedback=('', '')):
     from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
     if key == '|':
         layout.separator(type='LINE')
@@ -762,6 +762,7 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     cell = layout.column(align=True) if context.region.type == 'TOOLS' else layout.row(align=True)
     depressed = False
     placement_token = ''
+    placement_hint = ''
     if key in _TOOLS:
         item = _tool_item(source, key, index)
         cell.enabled = item is not None
@@ -792,6 +793,9 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
                 else:
                     cell.enabled = _op(key).poll()
             if placement:
+                if placement == placement_feedback[0]:
+                    depressed = True
+                    placement_hint = placement_feedback[1]
                 cell.enabled = bool(placement_token and menubar_runtime.available(
                     context, 'command', placement, placement_token)[0])
                 if cell.enabled:
@@ -810,6 +814,9 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         if appearance['icon']:
             icon = {'icon': appearance['icon']}
         title = appearance['tip'] or appearance['label'] or title
+    if placement_hint:
+        title += placement_hint
+        custom_tip = (custom_tip + placement_hint) if custom_tip else placement_hint.lstrip(' ·')
     cell.context_string_set('axismeld_help', title)
     if index >= 0 and shelf_view == 'TEXT':
         icon = {}

@@ -150,7 +150,7 @@ def draw_km(display_keymaps, kc, km, children, layout, level):
         col.separator()
 
 
-def draw_kmi(display_keymaps, kc, km, kmi, layout, level):
+def draw_kmi(display_keymaps, kc, km, kmi, layout, level, *, related=None):
     map_type = kmi.map_type
     is_op_available = _is_operator_available(kmi.idname)
 
@@ -184,6 +184,10 @@ def draw_kmi(display_keymaps, kc, km, kmi, layout, level):
         else:
             row.alert = True
             row.label(text=rpt_("{:s} (unavailable)").format(kmi.idname), icon='STATUS_WARNING', translate=False)
+
+    if related is not None:
+        from axismeld.hotkey_keyboard import draw_related_item
+        draw_related_item(row, related, km, kmi)
 
     row = split.row()
     row.prop(kmi, "map_type", text="")
@@ -452,9 +456,15 @@ def _axismeld_chord(text):
     return tests
 
 
-def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld=False, visual=None):
+def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld=False, visual=None, related=None):
 
-    if visual is not None:
+    if related:
+        from axismeld.hotkey_keyboard import related_match
+        visual = None
+
+        def filter_func(kmi):
+            return related_match(related, km, kmi)
+    elif visual is not None:
         from axismeld.hotkey_keyboard import item_matches, map_visible
         scope, event, modifiers = visual
 
@@ -571,6 +581,7 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld
 
             return True
 
+    found = False
     for km, kc in display_keymaps:
         km = km.active()
         if visual is not None and not map_visible(km, scope):
@@ -580,6 +591,7 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld
         filtered_items = [kmi for kmi in km.keymap_items if filter_func(kmi)]
 
         if filtered_items:
+            found = True
             col = layout.column()
 
             row = col.row(align=True)
@@ -591,12 +603,14 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld
             if km.is_user_modified:
                 subrow = row.row()
                 subrow.alignment = 'RIGHT'
-                subrow.operator("preferences.keymap_restore", text="Restore")
+                subrow.operator("preferences.keymap_restore", text="Restore Entire Keymap" if related else "Restore")
                 # Add margin to space the button from the scroll-bar.
                 subrow.separator()
 
             for kmi in filtered_items:
-                draw_kmi(display_keymaps, kc, km, kmi, col, 1)
+                draw_kmi(display_keymaps, kc, km, kmi, col, 1, related=related)
+    if related and not found:
+        layout.label(text="No matching bindings remain", icon='INFO')
     return True
 
 
@@ -646,17 +660,23 @@ def draw_keymaps(context, layout):
     display_keymaps = keyconfig_merge(kc_user, kc_user)
     axismeld = kc_active.name == PRESET_NAME
     visual = None
+    related = None
     if axismeld:
         from axismeld import hotkey_keyboard
         scope = hotkey_keyboard.draw(context, col, display_keymaps)
+        related = hotkey_keyboard.draw_related_header(context, layout)
         current, held = hotkey_keyboard.selected(spref)
         if current:
             visual = (scope, current, held)
+    else:
+        from axismeld.hotkey_keyboard import clear_related
+        clear_related(context)
     filter_type = spref.filter_type
     filter_text = spref.filter_text.strip()
     if filter_text:
         filter_text = filter_text.lower()
-        ok = draw_filtered(display_keymaps, filter_type, filter_text, layout, axismeld=axismeld, visual=visual)
+        ok = draw_filtered(display_keymaps, filter_type, filter_text, layout, axismeld=axismeld,
+                           visual=visual, related=related)
     else:
         draw_hierarchy(display_keymaps, layout)
         ok = True

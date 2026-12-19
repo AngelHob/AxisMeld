@@ -29,6 +29,7 @@
 #include "BKE_screen.hh"
 #include "DNA_collection_types.h"
 #include "DNA_userdef_types.h"
+#include "DNA_windowmanager_types.h"
 
 #include "BLT_translation.hh"
 
@@ -1712,6 +1713,18 @@ static wmToolHandoff placement_handoff(wmOperator *op, const int action)
   return ipd && placement_can_finish(ipd) ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
 }
 
+static void placement_shelf_redraw(bContext *C, const InteractivePlaceData *ipd)
+{
+  wmWindow *window = CTX_wm_window(C);
+  if (window && ipd->shape != AX_SHAPE_NONE) {
+    for (ScrArea &area : window->global_areas.areabase) {
+      if (area.spacetype == SPACE_TOPBAR) {
+        ED_area_tag_redraw(&area);
+      }
+    }
+  }
+}
+
 static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
                                                       wmOperator *op,
                                                       const wmEvent *event)
@@ -1771,6 +1784,7 @@ static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
   wmEventHandler_Op *handler = WM_event_add_modal_handler(C, op);
   if (ipd->maya_handoff) {
     WM_modal_tool_handoff_set(handler, placement_handoff);
+    placement_shelf_redraw(C, ipd);
   }
 
   view3d_interactive_add_status(op, C);
@@ -1780,9 +1794,8 @@ static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
 
 static void view3d_interactive_add_exit(bContext *C, wmOperator *op)
 {
-  UNUSED_VARS(C);
-
   InteractivePlaceData *ipd = static_cast<InteractivePlaceData *>(op->customdata);
+  placement_shelf_redraw(C, ipd);
   axismeld::completion_end(ipd->completion_ring);
   if (ipd->snap_state) {
     ED_view3d_cursor_snap_state_free(ipd->snap_state);
