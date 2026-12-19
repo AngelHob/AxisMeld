@@ -32,6 +32,8 @@ struct Placement {
   bool flipped = false;
   float flow = 0.0f;
   bool auto_complete = true;
+  bool offset = false;
+  float offset_factor = 0.5f;
   bool set_smoothing = false;
   float smoothing_angle = DEG2RADF(180.0f);
 };

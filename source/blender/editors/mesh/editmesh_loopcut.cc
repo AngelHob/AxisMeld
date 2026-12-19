@@ -61,6 +61,8 @@
 #include "DEG_depsgraph_query.hh"
 
 #include "editmesh_axismeld_complete.hh"
+#include "editmesh_axismeld_loop_distance.hh"
+#include "editmesh_axismeld_loop_offset.hh"
 #include "editmesh_axismeld_loop_path.hh"
 #include "mesh_intern.hh" /* own include */
 
@@ -81,13 +83,21 @@ Placement placement_settings(const bContext *C, const wmEvent *event)
     return {};
   }
   bToolRef *ref = WM_toolsystem_ref_from_context(C);
-  wmOperatorType *macro = WM_operatortype_find("MESH_OT_loopcut_slide", true);
-  if (!ref || !STREQ(ref->idname, "builtin.loop_cut") || !macro) {
+  const bool offset = ref && STREQ(ref->idname, "builtin.offset_edge_loop_cut");
+  if (!ref || (!offset && !STREQ(ref->idname, "builtin.loop_cut")) || (offset && !event)) {
+    return {};
+  }
+  wmOperatorType *macro = WM_operatortype_find(
+      offset ? "MESH_OT_offset_edge_loops_slide" : "MESH_OT_loopcut_slide", true);
+  if (!macro) {
     return {};
   }
   /* A keymap override must affect hover as well as the actual mouse press. */
   const wmKeyMap *map = WM_keymap_find_all(
-      CTX_wm_manager(C), "3D View Tool: Edit Mesh, Loop Cut", SPACE_VIEW3D, RGN_TYPE_WINDOW);
+      CTX_wm_manager(C),
+      offset ? "3D View Tool: Edit Mesh, Offset Edge Loop Cut" : "3D View Tool: Edit Mesh, Loop Cut",
+      SPACE_VIEW3D,
+      RGN_TYPE_WINDOW);
   const wmEvent *state = event ? event : CTX_wm_window(C)->runtime->eventstate;
   if (!map || !state) {
     return {};
@@ -99,7 +109,8 @@ Placement placement_settings(const bContext *C, const wmEvent *event)
   for (const wmKeyMapItem &item : map->items) {
     if (!(item.flag & KMI_INACTIVE) && WM_event_match(&press, &item)) {
       bound = item.ptr && STREQ(item.idname, "MESH_OT_loopcut") &&
-              RNA_boolean_get(item.ptr, "axismeld_place");
+              RNA_boolean_get(item.ptr, "axismeld_place") &&
+              RNA_boolean_get(item.ptr, "axismeld_offset") == offset;
       break;
     }
   }
@@ -109,6 +120,7 @@ Placement placement_settings(const bContext *C, const wmEvent *event)
 
   Placement settings;
   settings.mode = 1;
+  settings.offset = offset;
   const bool shift = (press.modifier & KM_SHIFT) != 0;
   settings.flow = shift ? 1.0f : 0.0f;
   PointerRNA props;
@@ -118,11 +130,16 @@ Placement placement_settings(const bContext *C, const wmEvent *event)
       PropertyRNA *property = RNA_struct_find_property(&props, name);
       return property ? RNA_property_pointer_get_never_create(&props, property) : PointerRNA{};
     };
-    PointerRNA cut = child("MESH_OT_loopcut");
+    PointerRNA cut = child(offset ? "MESH_OT_offset_edge_loops" : "MESH_OT_loopcut");
     PointerRNA slide = child("TRANSFORM_OT_edge_slide");
     if (cut) {
       settings.mode = RNA_enum_get(&cut, "axismeld_position");
-      settings.cuts = RNA_int_get(&cut, "number_cuts");
+      if (offset) {
+        settings.offset_factor = RNA_float_get(&cut, "axismeld_offset_factor");
+      }
+      else {
+        settings.cuts = RNA_int_get(&cut, "number_cuts");
+      }
       if (settings.mode == 0) {
         return {};
       }
@@ -132,7 +149,7 @@ Placement placement_settings(const bContext *C, const wmEvent *event)
       if (settings.cuts > 1) {
         settings.mode = 3;
       }
-      if (settings.mode == 2 && slide) {
+      if (!offset && settings.mode == 2 && slide) {
         settings.flipped = RNA_boolean_get(&slide, "flipped");
       }
       if (settings.mode == 3) {
@@ -255,6 +272,7 @@ struct RingSelOpData {
   Vector<BMEdge *> path;
   BMEdge *drag_edge = nullptr;
   int press_xy[2] = {};
+  int press_mval[2] = {};
   bool dragging = false;
   bool reposition = false;
   std::optional<ed::mesh::isolate::Mask> scope;
@@ -451,6 +469,15 @@ static scoped_ring::Result placement_strip(RingSelOpData &data,
                                            scoped_ring::Ring &strip)
 {
   const auto *mask = data.scope ? &*data.scope : nullptr;
+  if (data.placement.offset) {
+    Vector<BMEdge *> full;
+    if (path.is_empty() &&
+        scoped_ring::offset_path(bm, seed, mask, full) != scoped_ring::Result::Ready)
+    {
+      return scoped_ring::Result::Invalid;
+    }
+    return scoped_ring::offset_strip(bm, seed, path.is_empty() ? full.as_span() : path, mask, strip);
+  }
   if (path.is_empty()) {
     return scoped_ring::gather(bm, seed, mask, strip);
   }
@@ -525,12 +552,15 @@ static bool ringsel_finish(bContext *C, wmOperator *op)
         return false;
       }
       if (cuts == 1 && place.mode != 3) {
-        if (scoped_ring::position(lcd->eed,
-                                  RNA_float_get(op->ptr, "axismeld_factor"),
-                                  place.mode == 2,
-                                  RNA_boolean_get(op->ptr, "axismeld_flip"),
-                                  ring) != scoped_ring::Result::Ready)
-        {
+        const float factor = RNA_float_get(op->ptr, "axismeld_factor");
+        const bool ok = place.offset ?
+                            scoped_ring::offset_position(ring, factor, place.mode == 2) :
+                            scoped_ring::position(lcd->eed,
+                                                  factor,
+                                                  place.mode == 2,
+                                                  RNA_boolean_get(op->ptr, "axismeld_flip"),
+                                                  ring) == scoped_ring::Result::Ready;
+        if (!ok) {
           return false;
         }
         if (place.flow > 0.0f && RNA_boolean_get(op->ptr, "axismeld_edge_flow") &&
@@ -779,7 +809,7 @@ static bool placement_begin(RingSelOpData &data)
   }
   BM_mesh_elem_index_ensure(bm, BM_EDGE | BM_VERT);
   data.dragging = true;
-  data.reposition = true;
+  data.reposition = !data.placement.offset;
   data.drag_edge = data.eed;
   data.placement_mesh = bm;
   data.placement_size = int3(bm->totvert, bm->totedge, bm->totface);
@@ -820,7 +850,24 @@ static bool placement_preview(bContext *C, RingSelOpData &data, wmOperator *op, 
   const auto &place = data.placement;
   const Span<float3> coords = data.geom_cache[data.base_index].vert_positions;
   float factor = RNA_float_get(op->ptr, "axismeld_factor");
-  if (place.mode != 3) {
+  if (place.offset) {
+    if (mval && data.reposition &&
+        !scoped_ring::offset_factor(data.region,
+                                    data.ob,
+                                    data.drag_edge,
+                                    data.strip,
+                                    coords,
+                                    data.press_mval,
+                                    mval,
+                                    factor))
+    {
+      return false;
+    }
+    if (!scoped_ring::offset_position(data.strip, factor, place.mode == 2)) {
+      return false;
+    }
+  }
+  else if (place.mode != 3) {
     if (mval) {
       BMEdge *edge = data.drag_edge;
       if (!edge || !scoped_ring::placement_factor(data.region, data.ob, edge, coords, mval, factor)) {
@@ -871,6 +918,15 @@ static bool placement_preview(bContext *C, RingSelOpData &data, wmOperator *op, 
   char label[UI_MAX_DRAW_STR];
   if (!place.auto_complete && data.strip.pairs.is_empty()) {
     SNPRINTF_UTF8(label, "%s", IFACE_("Pick an end edge or double-click for the full ring"));
+  }
+  else if (place.offset) {
+    const int64_t i = data.strip.edges.as_span().first_index_try(data.strip.seed);
+    if (i >= 0) {
+      factor = data.strip.reversed[i] ? 1.0f - data.strip.factors[i] : data.strip.factors[i];
+    }
+    SNPRINTF_UTF8(label,
+                  fitted ? IFACE_("Offset with Edge Flow: %.2f%%") : IFACE_("Edge Offset: %.2f%%"),
+                  factor * 100.0f);
   }
   else if (place.mode == 3) {
     SNPRINTF_UTF8(label, IFACE_("Evenly Spaced Loops: %d"), place.cuts);
@@ -954,6 +1010,7 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
   RingSelOpData *lcd = static_cast<RingSelOpData *>(op->customdata);
   if (RNA_boolean_get(op->ptr, "axismeld_place")) {
     lcd->placement.mode = RNA_enum_get(op->ptr, "axismeld_position");
+    lcd->placement.offset = RNA_boolean_get(op->ptr, "axismeld_offset");
     lcd->placement.cuts = RNA_int_get(op->ptr, "number_cuts");
     lcd->placement.flipped = RNA_boolean_get(op->ptr, "axismeld_flip");
     lcd->placement.auto_complete = RNA_boolean_get(op->ptr, "axismeld_auto_complete");
@@ -962,6 +1019,10 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
     lcd->placement.smoothing_angle = RNA_float_get(op->ptr, "axismeld_smoothing_angle");
     if (RNA_boolean_get(op->ptr, "axismeld_edge_flow")) {
       lcd->placement.flow = RNA_float_get(op->ptr, "axismeld_flow_strength");
+    }
+    if (lcd->placement.offset && (lcd->placement.cuts != 1 || lcd->placement.mode == 3)) {
+      ringsel_exit(C, op);
+      return OPERATOR_CANCELLED;
     }
     if (!lcd->placement.mode || lcd->placement.cuts > SUBD_CUTS_MAX) {
       BKE_report(op->reports, RPT_WARNING, "Reduce the loop count or use Loop Cut and Slide");
@@ -990,12 +1051,18 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
     if (lcd->placement.mode) {
       if (!placement_begin(*lcd) || !placement_preview(C, *lcd, op, event->mval)) {
         if (lcd->eed) {
-          BKE_report(op->reports, RPT_INFO, "Choose a simple edge ring or use Loop Cut and Slide");
+          if (lcd->placement.offset) {
+            BKE_report(op->reports, RPT_INFO, "Select an edge between two visible rows of quads");
+          }
+          else {
+            BKE_report(op->reports, RPT_INFO, "Choose a simple edge ring or use Loop Cut and Slide");
+          }
         }
         ringsel_exit(C, op);
         return OPERATOR_CANCELLED;
       }
       copy_v2_v2_int(lcd->press_xy, event->xy);
+      copy_v2_v2_int(lcd->press_mval, event->mval);
       if (!lcd->placement.auto_complete) {
         lcd->complete_handle = ED_region_draw_cb_activate(
             lcd->region->runtime->type, placement_menu_draw, lcd, REGION_DRAW_POST_PIXEL);
@@ -1098,11 +1165,17 @@ static wmOperatorStatus ringcut_invoke(bContext *C, wmOperator *op, const wmEven
 {
   if (RNA_boolean_get(op->ptr, "axismeld_place")) {
     const auto settings = scoped_ring::placement_settings(C, event);
-    if (settings.mode == 0 || event->type != LEFTMOUSE || event->val != KM_PRESS || op->opm) {
+    if (settings.mode == 0 || settings.offset != RNA_boolean_get(op->ptr, "axismeld_offset") ||
+        event->type != LEFTMOUSE || event->val != KM_PRESS || op->opm)
+    {
       return OPERATOR_PASS_THROUGH;
     }
     /* Copy only once. A later settings change must not redirect a drag or a redo. */
     RNA_enum_set(op->ptr, "axismeld_position", settings.mode);
+    RNA_string_set(op->ptr, "axismeld_path", "");
+    if (settings.offset) {
+      RNA_float_set(op->ptr, "axismeld_factor", settings.offset_factor);
+    }
     RNA_boolean_set(op->ptr, "axismeld_flip", settings.flipped);
     RNA_boolean_set(op->ptr, "axismeld_edge_flow", settings.flow > 0.0f);
     RNA_float_set(op->ptr, "axismeld_flow_strength", settings.flow);
@@ -1271,7 +1344,7 @@ static bool placement_change_path(RingSelOpData &data,
     return false;
   }
   /* Re-anchor the existing placement when Ctrl-click removes the first edge. */
-  if (seed != data.eed && !data.strip.factors.is_empty()) {
+  if (!data.placement.offset && seed != data.eed && !data.strip.factors.is_empty()) {
     const int64_t index = data.strip.edges.as_span().first_index_try(seed);
     if (index >= 0) {
       RNA_float_set(op->ptr, "axismeld_factor", data.strip.factors[index]);
@@ -1307,14 +1380,35 @@ static PickResult placement_pick(bContext *C,
   }
   const bool remove = (event.modifier & KM_CTRL) != 0;
   const bool full = !remove && event.val == KM_DBL_CLICK;
-  const bool selected = data.strip.edges.contains(hit);
+  bool selected = data.strip.edges.contains(hit);
+  if (data.placement.offset) {
+    /* Offset picks its centerline. The actual subdivided edges in strip are perpendicular. */
+    selected = false;
+    for (const BMLoop *loop : data.strip.pairs) {
+      if (loop->next->e == hit) {
+        selected = true;
+        break;
+      }
+    }
+  }
   if (remove) {
     if (!selected) {
       return PickResult::Keep;
     }
     Vector<BMEdge *> path(data.path);
-    if (path.is_empty() && !placement_order(data.strip, hit, path)) {
-      return PickResult::Keep;
+    if (path.is_empty()) {
+      if (data.placement.offset) {
+        if (scoped_ring::offset_path(data.placement_mesh,
+                                     data.eed,
+                                     data.scope ? &*data.scope : nullptr,
+                                     path) != scoped_ring::Result::Ready)
+        {
+          return PickResult::Keep;
+        }
+      }
+      else if (!placement_order(data.strip, hit, path)) {
+        return PickResult::Keep;
+      }
     }
     placement_remove(path, hit);
     if (path.is_empty()) {
@@ -1332,17 +1426,22 @@ static PickResult placement_pick(bContext *C,
   else if (!selected) {
     Vector<BMEdge *> next(data.path);
     const auto *mask = data.scope ? &*data.scope : nullptr;
-    if (next.is_empty() || !scoped_ring::extend_path(data.placement_mesh, hit, mask, next) ||
-        !placement_change_path(data, op, std::move(next), nullptr))
-    {
-      ED_area_status_text(CTX_wm_area(C), IFACE_("Pick an opposite edge or a neighboring corner"));
+    const bool extended = !next.is_empty() &&
+                          (data.placement.offset ?
+                               scoped_ring::extend_offset(data.placement_mesh, hit, mask, next) :
+                               scoped_ring::extend_path(data.placement_mesh, hit, mask, next));
+    if (!extended || !placement_change_path(data, op, std::move(next), nullptr)) {
+      ED_area_status_text(CTX_wm_area(C),
+                          data.placement.offset ? IFACE_("Pick another edge on the same loop") :
+                                                  IFACE_("Pick an opposite edge or a neighboring corner"));
       return PickResult::Keep;
     }
   }
   data.dragging = true;
   data.drag_edge = hit;
-  data.reposition = full;
+  data.reposition = full && !data.placement.offset;
   copy_v2_v2_int(data.press_xy, event.xy);
+  copy_v2_v2_int(data.press_mval, event.mval);
   return PickResult::Selected;
 }
 
@@ -1439,11 +1538,12 @@ static wmOperatorStatus placement_modal(bContext *C, wmOperator *op, const wmEve
     return OPERATOR_RUNNING_MODAL;
   }
   if (manual && !data.path.is_empty()) {
-    const Vector<BMEdge *> path = placement_connected_path(data.path);
+    const Vector<BMEdge *> path = data.placement.offset ? data.path :
+                                                         placement_connected_path(data.path);
     if (path.is_empty()) {
       return cancel();
     }
-    if (path.first() != data.eed && !data.strip.factors.is_empty()) {
+    if (!data.placement.offset && path.first() != data.eed && !data.strip.factors.is_empty()) {
       const int64_t index = data.strip.edges.as_span().first_index_try(path.first());
       if (index < 0) {
         return cancel();
@@ -1638,10 +1738,64 @@ static wmOperatorStatus loopcut_modal(bContext *C, wmOperator *op, const wmEvent
   return OPERATOR_RUNNING_MODAL;
 }
 
+/* Extra properties only for the AxisMeld tool settings. Standalone calls to the original
+ * offset operator and its slide macro keep their existing behavior. */
+void edbm_axismeld_offset_properties(wmOperatorType *ot)
+{
+  static const EnumPropertyItem position_items[] = {
+      {1, "RELATIVE", 0, "Relative Distance", "Follow the same proportion along the edge ring"},
+      {2, "EQUAL", 0, "Equal Distance", "Measure from the reference side in local mesh units"},
+      {0, "SLIDE", 0, "Native Slide", "Offset the existing selection with native edge slide"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  const auto setting = [](PropertyRNA *prop) {
+    RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  };
+  setting(RNA_def_enum(ot->srna, "axismeld_position", position_items, 1, "Maintain Position", ""));
+  setting(RNA_def_float_factor(ot->srna,
+                               "axismeld_offset_factor",
+                               0.5f,
+                               0.0001f,
+                               0.9999f,
+                               "Edge Offset",
+                               "Offset on a click without dragging",
+                               0.0001f,
+                               0.9999f));
+  setting(RNA_def_boolean(ot->srna, "axismeld_auto_complete", true, "Auto Complete", ""));
+  setting(RNA_def_boolean(ot->srna, "axismeld_edge_flow", false, "Insert with Edge Flow", ""));
+  setting(RNA_def_float_factor(ot->srna,
+                               "axismeld_flow_strength",
+                               1.0f,
+                               0.0f,
+                               1.0f,
+                               "Adjust Edge Flow",
+                               "Match the curvature of the surrounding quads",
+                               0.0f,
+                               1.0f));
+  setting(RNA_def_boolean(
+      ot->srna, "axismeld_set_cut_smoothing", false, "Set New Edge Smoothing", ""));
+  PropertyRNA *angle = RNA_def_float(ot->srna,
+                                     "axismeld_smoothing_angle",
+                                     DEG2RADF(180.0f),
+                                     0.0f,
+                                     DEG2RADF(180.0f),
+                                     "Smoothing Angle",
+                                     "",
+                                     0.0f,
+                                     DEG2RADF(180.0f));
+  RNA_def_property_subtype(angle, PROP_ANGLE);
+  setting(angle);
+}
+
 static bool loopcut_property_poll(const bContext * /*C*/, wmOperator *op, const PropertyRNA *prop)
 {
   const char *name = RNA_property_identifier(prop);
   const bool placed = RNA_boolean_get(op->ptr, "axismeld_place");
+  if (placed && RNA_boolean_get(op->ptr, "axismeld_offset") &&
+      STR_ELEM(name, "axismeld_flip", "number_cuts"))
+  {
+    return false;
+  }
   if (STR_ELEM(name, "smoothness", "falloff")) {
     return !placed;
   }
@@ -1721,6 +1875,8 @@ void MESH_OT_loopcut(wmOperatorType *ot)
   prop = RNA_def_boolean(ot->srna, "axismeld_place", false, "Place on Press", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_enum(ot->srna, "axismeld_position", position_items, 1, "Maintain Position", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "axismeld_offset", false, "Offset Edge Loop", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "axismeld_auto_complete", true, "Auto Complete", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);

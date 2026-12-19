@@ -1213,14 +1213,9 @@ class _defs_edit_mesh:
             props = tool.operator_properties("mesh.loopcut_slide")
             cut = props.MESH_OT_loopcut
             props_macro = props.TRANSFORM_OT_edge_slide
-            maya = False
-            if (_context and _context.mode == 'EDIT_MESH' and _context.region and
-                    _context.region.type in {'UI', 'HEADER', 'TOOL_HEADER'} and
-                    _context.space_data.type == 'VIEW_3D'):
-                from axismeld.commands import PRESET_NAME
-                from .space_axismeld_layout import _t, is_maya_panel
-                maya = (_context.window_manager.keyconfigs.active.name == PRESET_NAME and
-                        is_maya_panel(_context))
+            maya = _defs_edit_mesh._maya_ring_ui(_context)
+            if maya:
+                from .space_axismeld_layout import _t
             sidebar = maya and _context.region.type == 'UI'
             if maya and hasattr(cut, "axismeld_position"):
                 mode = cut.axismeld_position
@@ -1242,34 +1237,8 @@ class _defs_edit_mesh:
                     elif sidebar and mode != 'MULTIPLE' and cut.number_cuts > 1:
                         layout.label(text=_t(_context, "Multiple Cuts Are Evenly Spaced", "多环自动均分"),
                                      icon='INFO', translate=False)
-                    if (sidebar and mode in {'RELATIVE', 'EQUAL'} and cut.number_cuts == 1 and
-                            hasattr(cut, "axismeld_edge_flow") and hasattr(cut, "axismeld_flow_strength")):
-                        layout.prop(cut, "axismeld_edge_flow", text=_t(_context, "Edge Flow", "边流"),
-                                    translate=False)
-                        # Also used by a temporary Shift placement when the persistent toggle is off.
-                        layout.prop(cut, "axismeld_flow_strength", text=_t(_context, "Flow Strength", "边流强度"),
-                                    slider=True, translate=False)
-                    if sidebar and hasattr(cut, "axismeld_auto_complete"):
-                        layout.prop(cut, "axismeld_auto_complete",
-                                    text=_t(_context, "Auto Complete", "自动完成"), translate=False)
-                        if not cut.axismeld_auto_complete:
-                            hint = layout.column(align=True)
-                            for en, zh in (
-                                    ("Click start and end", "单击起止点选局部"),
-                                    ("Double-click full loop", "双击选全环"),
-                                    ("Ctrl-click to remove", "Ctrl 单击移除"),
-                                    ("Enter / RMB ↑ to apply", "回车或右键上划确认"),
-                                    ("Switch tools to apply", "切换工具也会确认"),
-                                    ("Esc to cancel", "Esc 取消"),
-                            ):
-                                hint.label(text=_t(_context, en, zh), translate=False)
-                    if (sidebar and hasattr(cut, "axismeld_set_cut_smoothing") and
-                            hasattr(cut, "axismeld_smoothing_angle")):
-                        layout.prop(cut, "axismeld_set_cut_smoothing",
-                                    text=_t(_context, "Set New Edge Smoothing", "设置新边软硬"), translate=False)
-                        if cut.axismeld_set_cut_smoothing:
-                            layout.prop(cut, "axismeld_smoothing_angle",
-                                        text=_t(_context, "Smoothing Angle", "平滑角度"), translate=False)
+                    if sidebar:
+                        _defs_edit_mesh._ring_options(_context, layout, cut, offset=False)
                     return
             else:
                 layout.prop(cut, "number_cuts")
@@ -1296,10 +1265,67 @@ class _defs_edit_mesh:
             draw_settings=draw_settings,
         )
 
+    @staticmethod
+    def _maya_ring_ui(context):
+        if (not context or context.mode != 'EDIT_MESH' or not context.region or
+                context.region.type not in {'UI', 'HEADER', 'TOOL_HEADER'} or
+                context.space_data.type != 'VIEW_3D'):
+            return False
+        from axismeld.commands import PRESET_NAME
+        from .space_axismeld_layout import is_maya_panel
+        return context.window_manager.keyconfigs.active.name == PRESET_NAME and is_maya_panel(context)
+
+    @staticmethod
+    def _ring_options(context, layout, cut, *, offset):
+        from .space_axismeld_layout import _t
+        if ((offset or (cut.axismeld_position in {'RELATIVE', 'EQUAL'} and cut.number_cuts == 1)) and
+                hasattr(cut, "axismeld_edge_flow") and hasattr(cut, "axismeld_flow_strength")):
+            layout.prop(cut, "axismeld_edge_flow", text=_t(context, "Edge Flow", "边流"), translate=False)
+            # Shift placement reads the same strength when the persistent toggle is off.
+            layout.prop(cut, "axismeld_flow_strength", text=_t(context, "Flow Strength", "边流强度"),
+                        slider=True, translate=False)
+        if hasattr(cut, "axismeld_auto_complete"):
+            layout.prop(cut, "axismeld_auto_complete",
+                        text=_t(context, "Auto Complete", "自动完成"), translate=False)
+            if not cut.axismeld_auto_complete:
+                hint = layout.column(align=True)
+                for en, zh in (
+                        ("Click adjacent center edges", "连续点选中心边") if offset else
+                        ("Click start and end", "单击起止点选局部"),
+                        ("Double-click full loop", "双击选全环"),
+                        ("Ctrl-click to remove", "Ctrl 单击移除"),
+                        ("Enter / RMB ↑ to apply", "回车或右键上划确认"),
+                        ("Switch tools to apply", "切换工具也会确认"),
+                        ("Esc to cancel", "Esc 取消"),
+                ):
+                    hint.label(text=_t(context, en, zh), translate=False)
+        if hasattr(cut, "axismeld_set_cut_smoothing") and hasattr(cut, "axismeld_smoothing_angle"):
+            layout.prop(cut, "axismeld_set_cut_smoothing",
+                        text=_t(context, "Set New Edge Smoothing", "设置新边软硬"), translate=False)
+            if cut.axismeld_set_cut_smoothing:
+                layout.prop(cut, "axismeld_smoothing_angle",
+                            text=_t(context, "Smoothing Angle", "平滑角度"), translate=False)
+
     @ToolDef.from_fn
     def offset_edge_loops_slide():
         def draw_settings(_context, layout, tool):
-            props = tool.operator_properties("mesh.offset_edge_loops_slide").TRANSFORM_OT_edge_slide
+            macro = tool.operator_properties("mesh.offset_edge_loops_slide")
+            cut = macro.MESH_OT_offset_edge_loops
+            if (_defs_edit_mesh._maya_ring_ui(_context) and hasattr(cut, "axismeld_position") and
+                    hasattr(cut, "axismeld_offset_factor")):
+                from .space_axismeld_layout import _t
+                sidebar = _context.region.type == 'UI'
+                layout.prop(cut, "axismeld_position", translate=False,
+                            text=_t(_context, "Placement", "放置") if sidebar else "")
+                if cut.axismeld_position != 'SLIDE':
+                    label = _t(_context, "Click Offset", "单击偏移") if sidebar else _t(_context, "Offset", "偏移")
+                    layout.prop(cut, "axismeld_offset_factor", text=label, slider=True, translate=False)
+                    if sidebar:
+                        _defs_edit_mesh._ring_options(_context, layout, cut, offset=True)
+                    return
+                layout.prop(cut, "use_cap_endpoint", text=_t(_context, "Cap Endpoint", "绕端点延伸"),
+                            translate=False)
+            props = macro.TRANSFORM_OT_edge_slide
             layout.prop(props, "use_even")
             if props.use_even:
                 layout.prop(props, "flipped")

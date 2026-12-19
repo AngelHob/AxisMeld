@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select an edge between two visible rows of quads': '请选择位于两排可见四边面之间的边',
+    'Offset the existing selection with native edge slide': '使用原生边滑移偏移当前选区',
+    'Offset on a click without dragging': '单击且未拖动时使用的偏移比例',
     'Set sharpness only on newly inserted loop edges': '仅调整本次新增循环边的软硬',
     'Follow the same proportion along the edge ring': '沿整个边环保持相同分割比例',
     'Measure from the reference side in local mesh units': '按网格局部长度从参考侧测量',

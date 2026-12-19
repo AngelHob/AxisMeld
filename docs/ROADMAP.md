@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R348–R352 · 偏移循环边沿中心边双侧定位（开发中）
+
+- [双侧偏移](development/2026-12-20-offset-drag.md) 的[中心边](development/2026-12-20-ringoffset.md)、[拖动](development/2026-12-20-ringdistance.md)、[工具设置](development/2026-12-20-ringoffsetui.md)和[标记菜单](development/2026-12-20-offsetmark.md)已接入源码。
+
 ## 2026-12-20 · R341–R347 · 插入循环边可分段选取和转向（开发中）
 
 - [待确认插环](development/2026-12-20-loop-auto.md) 覆盖[虚线](development/2026-12-20-ringstroke.md)、[平滑角](development/2026-12-20-ringsmooth.md)、[设置](development/2026-12-20-ringoptions.md)、[路径](development/2026-12-20-ringpartial.md)、[右键完成](development/2026-12-20-ringcomplete.md)和[工具包](development/2026-12-20-ringkit.md)。

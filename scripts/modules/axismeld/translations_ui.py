@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Edge Offset': '边偏移',
+    'Native Slide': '原生滑移',
+    'Offset with Edge Flow: %.2f%%': '跟随边流偏移：%.2f%%',
+    'Edge Offset: %.2f%%': '边偏移：%.2f%%',
+    'Pick another edge on the same loop': '请选择同一循环上的另一条边',
     'Auto Complete': '自动完成',
     'Pick Path': '点选路径',
     'Finish or Cancel': '完成或取消',

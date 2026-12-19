@@ -315,9 +315,12 @@ def generate_keymaps(base, bindings):
                 content['items'].append(('axismeld.' + direction + '_camera_cut',
                                          {'type': arrow, 'value': 'PRESS', 'ctrl': True},
                                          {'active': False}))
-        if (name == '3D View Tool: Edit Mesh, Loop Cut' and not args.get('modal') and
+        if (name in {'3D View Tool: Edit Mesh, Loop Cut', '3D View Tool: Edit Mesh, Offset Edge Loop Cut'} and
+                not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
             # Native Slide passes through to the original macro. Leave MMB and Ctrl+R alone.
+            offset = name == '3D View Tool: Edit Mesh, Offset Edge Loop Cut'
+            macro = 'mesh.offset_edge_loops_slide' if offset else 'mesh.loopcut_slide'
             items = content['items']
             press = {'type': 'LEFTMOUSE', 'value': 'PRESS'}
             matches = [i for i, (_, event, _) in enumerate(items)
@@ -325,12 +328,15 @@ def generate_keymaps(base, bindings):
             if len(matches) == 1:
                 index = matches[0]
                 operator, event, data = items[index]
-                if operator == 'mesh.loopcut_slide' and event == press and (data or {}).get('active', True):
-                    items.insert(index, ('mesh.loopcut', press, {'properties': [('axismeld_place', True)]}))
+                if operator == macro and event == press and (data or {}).get('active', True):
+                    props = [('axismeld_place', True)]
+                    if offset:
+                        props.append(('axismeld_offset', True))
+                    items.insert(index, ('mesh.loopcut', press, {'properties': props}))
                     # Respect existing Shift clicks and drags too. The native invoke reads Shift once.
                     shift = dict(press, shift=True)
                     if not any(overlaps(other, shift) for _, other, _ in items):
-                        items.insert(index + 1, ('mesh.loopcut', shift, {'properties': [('axismeld_place', True)]}))
+                        items.insert(index + 1, ('mesh.loopcut', shift, {'properties': props.copy()}))
         if (name == '3D View Tool: Edit Mesh, Knife' and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
             # The running Knife keeps its own modal map. These gestures are for an idle tool.

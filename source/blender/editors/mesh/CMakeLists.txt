@@ -26,6 +26,8 @@ set(SRC
   editmesh_axismeld_slice.cc
   editmesh_axismeld_connect.cc
   editmesh_axismeld_loop.cc
+  editmesh_axismeld_loop_distance.cc
+  editmesh_axismeld_loop_offset.cc
   editmesh_axismeld_loop_path.cc
   editmesh_axismeld_vertex_extrude.cc
   editmesh_axismeld_walk.cc
@@ -71,6 +73,8 @@ set(SRC
   meshtools.cc
 
   editmesh_axismeld_complete.hh
+  editmesh_axismeld_loop_distance.hh
+  editmesh_axismeld_loop_offset.hh
   editmesh_axismeld_loop_path.hh
   editmesh_axismeld_partition.hh
   editmesh_axismeld_slice.hh

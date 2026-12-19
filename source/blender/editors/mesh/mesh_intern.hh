@@ -305,6 +305,7 @@ void MESH_OT_face_make_planar(wmOperatorType *ot);
 void MESH_OT_edge_split(wmOperatorType *ot);
 void MESH_OT_bridge_edge_loops(wmOperatorType *ot);
 void MESH_OT_offset_edge_loops(wmOperatorType *ot);
+void edbm_axismeld_offset_properties(wmOperatorType *ot);
 void MESH_OT_wireframe(wmOperatorType *ot);
 void MESH_OT_convex_hull(wmOperatorType *ot);
 void MESH_OT_symmetrize(wmOperatorType *ot);

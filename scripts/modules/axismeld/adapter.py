@@ -13,7 +13,7 @@ from .object_modeling_hotbox import (EDGE_DISPLAY, OBJECT_ROOT, OBJECT_TOOLS, OB
 from .commands import COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME
 from . import control_hotbox, mask_menu
 from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, AXIS_ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX,
-                          TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, TRANSFORM_OPTIONS, current_tool_root)
+                          TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, TRANSFORM_OPTIONS, DIRECT_TOOL_MENUS, current_tool_root)
 from .history_hotbox import HISTORY_ROOT, HISTORY_TRIGGER
 from . import modeling_adapter
 from . import viewport_actions, viewport_hud
@@ -395,7 +395,7 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         root = CONVERSION_ROOT if command == CONVERSION_HOTBOX else current_tool_root(context)
         if not root:
             return {'CANCELLED'}
-        if root in {'tools.knife', 'tools.loopcut'}:
+        if root in DIRECT_TOOL_MENUS.values():
             return bpy.ops.view3d.axismeld_hotbox(
                 'INVOKE_DEFAULT', tool_menu=root, direct_context=True)
         from . import hotbox_runtime

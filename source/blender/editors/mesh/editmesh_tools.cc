@@ -8487,6 +8487,7 @@ void MESH_OT_offset_edge_loops(wmOperatorType *ot)
 
   RNA_def_boolean(
       ot->srna, "use_cap_endpoint", false, "Cap Endpoint", "Extend loop around end-points");
+  edbm_axismeld_offset_properties(ot);
 }
 
 /** \} */
