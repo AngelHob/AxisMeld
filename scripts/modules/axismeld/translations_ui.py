@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Edge Divisions': '边等分数',
+    'Snap to the nearest interior division without adding extra cuts': '吸附到最近的内部等分点，不额外增加切割线',
     'Select Similar Objects': '选择相似物体',
     'Jump to Sidebar Tab': '跳转到侧栏页签',
     'Find a visible sidebar tab in this 3D View': '查找当前 3D 视图可见的侧栏页签',

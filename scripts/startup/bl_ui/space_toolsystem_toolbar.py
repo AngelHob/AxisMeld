@@ -1327,6 +1327,12 @@ class _defs_edit_mesh:
                         if shortcut:
                             label = f"{label} ({shortcut})"
                     layout.prop(props, "axismeld_snap_step", text=label, translate=False)
+                    if props.axismeld_snap_step == 'CUSTOM':
+                        divisions = props.axismeld_snap_divisions
+                        step = f"{100 / divisions:.2f}".rstrip('0').rstrip('.')
+                        title = _t(bpy.context, "Edge Divisions", "边等分数")
+                        layout.prop(props, "axismeld_snap_divisions",
+                                    text=f"{title} ({step}%)", translate=False)
                     layout.prop(props, "axismeld_snap_first",
                                 text=_t(bpy.context, "Snap First Point to Step", "首点按步长吸附"), translate=False)
             if show_extra:

@@ -5299,12 +5299,19 @@ static bool knife_preview_poll(bContext *C)
          !(rv3d->rflag & RV3D_NAVIGATING) && ED_operator_editmesh_view3d(C);
 }
 
+/* Preset values are denominators >= 2. Zero means native behavior. */
+static constexpr int KNIFE_AXISMELD_CUSTOM_STEP = 1;
+
 static void knife_axismeld_step_init(KnifeTool_OpData &data,
                                       PointerRNA *props,
                                       const bool first_click)
 {
   if (data.axismeld_edge_snap && !(U.flag & USER_AXISMELD_BLENDER_UI)) {
-    data.axismeld_snap_divisions = RNA_enum_get(props, "axismeld_snap_step");
+    const int step = RNA_enum_get(props, "axismeld_snap_step");
+    data.axismeld_snap_divisions = step;
+    if (step == KNIFE_AXISMELD_CUSTOM_STEP) {
+      data.axismeld_snap_divisions = RNA_int_get(props, "axismeld_snap_divisions");
+    }
     data.axismeld_snap_first = first_click && RNA_boolean_get(props, "axismeld_snap_first");
   }
 }
@@ -5549,6 +5556,7 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
       {5, "FIFTH", 0, "20%", ""},
       {10, "TENTH", 0, "10%", ""},
       {20, "TWENTIETH", 0, "5%", ""},
+      {KNIFE_AXISMELD_CUSTOM_STEP, "CUSTOM", 0, "Custom", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
   static const EnumPropertyItem visible_measurements_items[] = {
@@ -5583,6 +5591,16 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
                       2,
                       "Edge Snap Step",
                       "Snap to equal divisions of each edge while holding the midpoint snap key");
+  RNA_def_property_flag(prop, PROP_HIDDEN);
+  prop = RNA_def_int(ot->srna,
+                     "axismeld_snap_divisions",
+                     3,
+                     2,
+                     100,
+                     "Edge Divisions",
+                     "Snap to the nearest interior division without adding extra cuts",
+                     2,
+                     100);
   RNA_def_property_flag(prop, PROP_HIDDEN);
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_snap_first",
