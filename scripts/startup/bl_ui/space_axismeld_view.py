@@ -1183,6 +1183,12 @@ class VIEW3D_MT_axismeld_show(Menu):
         _draw_presets(layout, context)
         layout.separator()
         layout.popover(panel='VIEW3D_PT_overlay', text=_t(context, 'Overlays', '叠加层'))
+        edit_overlay = viewport_actions.EDIT_OVERLAYS.get(context.mode)
+        if edit_overlay:
+            _, panel, english, chinese = viewport_actions.POPOVERS[edit_overlay]
+            row = layout.row()
+            row.enabled = context.space_data.overlay.show_overlays
+            row.popover(panel=panel, text=_t(context, english, chinese), translate=False)
         layout.popover(panel='VIEW3D_PT_gizmo_display', text=_t(context, 'Gizmos', '操纵器'))
         view = context.space_data
         layout.prop(view.overlay, 'show_text')

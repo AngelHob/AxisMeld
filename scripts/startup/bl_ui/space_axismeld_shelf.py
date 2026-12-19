@@ -209,9 +209,10 @@ def _transfer(op, context, tab):
     return _publish_transfer(op, context, tab, op.route, value)
 
 
-def _publish_transfer(op, context, tab, route, value):
+def _publish_transfer(op, context, tab, route, value, *, move_from=None):
     global _last_transfer
-    origin = active(context)
+    # An explicit source can differ from the active page. Moves must restore both lists.
+    origin = move_from if move_from is not None else active(context)
     current = pages()
     if route == 'move' and origin == tab and value[tab] == current[tab]:
         return {'CANCELLED'}
@@ -307,12 +308,15 @@ class AXISMELD_OT_shelf_drop(_Shelf, Operator):
                     return {'CANCELLED'}
                 source = (self.origin, self.copy_index)
                 value = shelf_config.insert(pages(), tab, index, self.key, source, copy=True)
+                route = 'copy'
             else:
                 value = shelf_config.insert(pages(), tab, index, self.key, source)
+                route = 'move' if source else 'insert'
         except ValueError as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
-        return _save(self, context, value, tab)
+        return _publish_transfer(self, context, tab, route, value,
+                                 move_from=source[0] if route == 'move' else None)
 
 
 class AXISMELD_OT_shelf_tab(_Shelf, Operator):
@@ -735,6 +739,7 @@ def _restore_option(layout, context, tab):
             'move': ('Undo Move to Shelf', '撤回工具架移动'),
             'copy': ('Undo Shelf Item Copy', '撤回工具架单项复制'),
             'add': ('Undo Add to Shelf Tab', '撤回拖入工具架页签'),
+            'insert': ('Undo Add to Shelf', '撤回添加到工具架'),
         }[_last_transfer['route']]
         if _last_transfer.get('count', 1) > 1:
             if _last_transfer['route'] == 'copy':
@@ -1159,8 +1164,8 @@ class AXISMELD_MT_shelf_copy(Menu):
             for index, item in keys:
                 op = self.layout.operator('axismeld.shelf_drop', text=_label(item, context), translate=False)
                 op.key = shelf_config.action(item)
-                if isinstance(item, dict):
-                    op.origin, op.copy_index = tab, index
+                # Keep the source slot even for plain buttons, so undo describes a copy.
+                op.origin, op.copy_index = tab, index
                 op.drag_token = _drag_token(active(context))
 
 

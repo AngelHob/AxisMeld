@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Connect Vertices': '连接顶点',
     'Flat Colors': '平面色块',
     'Group pixels by RGB and use alpha for the background': '按 RGB 分组，用透明度排除背景',
     'Move Tool Options': '移动工具选项',

@@ -4,7 +4,7 @@
 
 import bmesh
 import bpy
-from bpy.props import IntProperty, StringProperty
+from bpy.props import EnumProperty, IntProperty, StringProperty
 
 from . import menubar_runtime
 from .cleanup_selection import _text
@@ -51,9 +51,14 @@ def draw_settings(context, layout, tool):
     row.use_property_split = False
     row.prop(box, 'mode', text='', expand=True, icon_only=True)
 
+    props = tool.operator_properties('axismeld.connect_tool_commit')
     cuts = 1
-    if domain in {'EDGE', 'FACE'}:
-        props = tool.operator_properties('axismeld.connect_tool_commit')
+    if domain == 'VERT':
+        row = layout.row(align=True)
+        row.use_property_split = False
+        row.prop_enum(props, 'method', 'PATH', text=_text(context, 'Vertex Path', '顶点路径'), translate=False)
+        row.prop_enum(props, 'method', 'PAIRS', text=_text(context, 'Within Faces', '面内连接'), translate=False)
+    elif domain in {'EDGE', 'FACE'}:
         layout.prop(props, 'cuts', text=_text(context, 'Equal Cuts', '等分切线数'), translate=False)
         cuts = props.cuts
     target = _target(context)
@@ -66,6 +71,7 @@ def draw_settings(context, layout, tool):
     button.source = source
     button.target = target
     button.cuts = cuts
+    button.method = props.method if domain == 'VERT' else 'PATH'
 
 
 def _multi_safe(bm, cuts):
@@ -91,7 +97,34 @@ def _multi_safe(bm, cuts):
     return True
 
 
-def _commit(context, domain, cuts):
+def _quad_pairs(bm):
+    # The native two-vertex operator can also connect across faces. Require
+    # real shared diagonals and account for every selected vertex first.
+    covered = set()
+    pairs = set()
+    for face in bm.faces:
+        selected = [v for v in face.verts if v.select]
+        if len(selected) < 2:
+            continue
+        if len(selected) != 2:
+            return False
+        a, b = selected
+        edge = bm.edges.get((a, b))
+        if edge is not None:
+            if edge in face.edges:
+                continue
+            return False
+        pair = frozenset(selected)
+        if (pair in pairs or len(face.verts) != 4 or not face.calc_area() > 0 or
+                not all(loop.is_convex for loop in face.loops) or
+                not (a.co - b.co).length_squared > 0):
+            return False
+        pairs.add(pair)
+        covered.update(selected)
+    return bool(pairs) and all(not v.select or v in covered for v in bm.verts)
+
+
+def _commit(context, domain, cuts, method='PATH'):
     from .modeling_mesh_ops import _connect_path
 
     obj = context.edit_object
@@ -105,7 +138,11 @@ def _commit(context, domain, cuts):
             any(item.hide for items in (bm.verts, bm.edges, bm.faces) for item in items)):
         return {'CANCELLED'}
 
-    if domain == 'VERT':
+    if domain == 'VERT' and method == 'PAIRS':
+        if obj.data.total_vert_sel < 2 or not _quad_pairs(bm):
+            return {'CANCELLED'}
+        op = bpy.ops.mesh.vert_connect
+    elif domain == 'VERT':
         if obj.data.total_vert_sel != 2 or not _connect_path(context):
             return {'CANCELLED'}
         op = bpy.ops.mesh.vert_connect_path
@@ -122,11 +159,15 @@ def _commit(context, domain, cuts):
 class AXISMELD_OT_connect_tool_commit(bpy.types.Operator):
     bl_idname = 'axismeld.connect_tool_commit'
     bl_label = 'Connect'
-    bl_description = 'Connect two vertices, opposite edges or adjacent faces along one quad strip'
+    bl_description = 'Connect a vertex path, diagonals within quads, opposite edges or adjacent faces'
     bl_options = {'INTERNAL', 'UNDO'}
 
     source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     target: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    method: EnumProperty(name='Connect Vertices', items=(
+        ('PATH', 'Vertex Path', 'Connect two unconnected vertices along a path'),
+        ('PAIRS', 'Within Faces', 'Connect selected opposite corners within convex quads')),
+        default='PATH', options={'SKIP_SAVE'})
     cuts: IntProperty(name='Equal Cuts', min=1, max=32, default=1, options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
@@ -145,7 +186,10 @@ class AXISMELD_OT_connect_tool_commit(bpy.types.Operator):
         self.target = _target(context)
         if not self.source or not self.target:
             return {'PASS_THROUGH'}
-        self.cuts = tool.operator_properties(self.bl_idname).cuts if _domain(context) in {'EDGE', 'FACE'} else 1
+        props = tool.operator_properties(self.bl_idname)
+        domain = _domain(context)
+        self.cuts = props.cuts if domain in {'EDGE', 'FACE'} else 1
+        self.method = props.method if domain == 'VERT' else 'PATH'
         return self.execute(context)
 
     def execute(self, context):
@@ -159,8 +203,12 @@ class AXISMELD_OT_connect_tool_commit(bpy.types.Operator):
             if (not tool or tool.idname != TOOL or not domain or _target(ctx) != self.target or
                     ctx.window_manager.is_interface_locked):
                 return {'CANCELLED'}
-            result = _commit(ctx, domain, self.cuts)
-            if 'FINISHED' not in result:
+            result = _commit(ctx, domain, self.cuts, self.method)
+            if 'FINISHED' not in result and domain == 'VERT' and self.method == 'PAIRS':
+                self.report({'INFO'}, _text(ctx,
+                    'Show the complete mesh. Select one unconnected diagonal per convex quad, with no extra vertices.',
+                    '请显示完整网格，每个待切凸四边面只选一对未连接的对角点，不要多选其他点。'))
+            elif 'FINISHED' not in result:
                 self.report({'INFO'}, _text(ctx,
                     'Show the complete mesh. Select two unconnected vertices or one continuous quad strip.',
                     '请显示完整网格，选择两个未直接相连的点，或一条连续四边面带上的对边或面。'))

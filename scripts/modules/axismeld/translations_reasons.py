@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Connect two unconnected vertices along a path': '沿路径连接两个尚未相连的顶点',
+    'Connect selected opposite corners within convex quads': '在凸四边面内连接选中的对角点',
+    'Connect a vertex path, diagonals within quads, opposite edges or adjacent faces': '连接顶点路径、四边面对角点、对边或相邻面',
     'Create a new mesh from contours or flat colors, at the origin or on the selected UV surface.': '从轮廓或平面色块生成新网格，放在原点或贴合选中物体的 UV 表面。',
     'Use at most 64 colors or reduce the color levels': '最多支持 64 组颜色，请降低色阶或简化图像',
     'Use fewer color boundaries or a smaller image': '颜色边界过多，请简化色块或减小图像',

@@ -260,6 +260,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.shading_settings",
                                                   "view.lighting_settings",
                                                   "view.overlay_settings",
+                                                  "view.mesh_edit_overlays",
+                                                  "view.curve_edit_overlays",
                                                   "view.gizmo_settings",
                                                   "view.object_types",
                                                   "edit.cut_keys",
@@ -1328,6 +1330,10 @@ struct Parser {
             (out.command == "view.gizmo_settings" && parent_id != "pane.show") ||
             !panel_matches("view.overlay_settings", "panel.view.overlay_settings") ||
             (out.command == "view.overlay_settings" && parent_id != "pane.show") ||
+            !panel_matches("view.mesh_edit_overlays", "panel.view.mesh_edit_overlays") ||
+            (out.command == "view.mesh_edit_overlays" && parent_id != "pane.show") ||
+            !panel_matches("view.curve_edit_overlays", "panel.view.curve_edit_overlays") ||
+            (out.command == "view.curve_edit_overlays" && parent_id != "pane.show") ||
             !panel_matches("view.viewport_hud", "maya.pane.show.viewport.hud") ||
             (out.command == "view.viewport_hud" && parent_id != "maya.pane.show.viewport") ||
             !panel_matches("view.object_types", "panel.view.object_types") ||

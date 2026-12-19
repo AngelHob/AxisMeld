@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R153–R155 · 编辑叠加层、工具架撤回与连续连接（开发中）
+
+- [编辑叠加层](development/2026-12-20-viewops.md)、[工具架撤回](development/2026-12-20-shelfops.md)和[持续连接](development/2026-12-20-meshops.md)待交互验收。
+
 ## 2026-12-20 · R152 · 纹理平面分色（开发中）
 
 - [平面分色输出](development/2026-12-20-texture-colors.md) 对图标、标牌和像素画增加边界与颜色输出，保留原图和材质。

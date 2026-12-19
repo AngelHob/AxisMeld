@@ -358,11 +358,21 @@ LISTS = MappingProxyType({
 })
 
 
+EDIT_OVERLAYS = MappingProxyType({
+    'EDIT_MESH': 'view.mesh_edit_overlays',
+    'EDIT_CURVE': 'view.curve_edit_overlays',
+})
+
+
 # Same native panels as the compact viewport menus. Panel names never enter the snapshot.
 POPOVERS = MappingProxyType({
     'view.shading_settings': ('pane.shading', 'VIEW3D_PT_shading', 'Shading Settings', '着色设置'),
     'view.lighting_settings': ('pane.lighting', 'VIEW3D_PT_shading_lighting', 'Lighting Settings', '照明设置'),
     'view.overlay_settings': ('pane.show', 'VIEW3D_PT_overlay', 'Overlays', '叠加层'),
+    'view.mesh_edit_overlays': ('pane.show', 'VIEW3D_PT_overlay_edit_mesh',
+                                'Mesh Edit Overlays', '网格编辑叠加层'),
+    'view.curve_edit_overlays': ('pane.show', 'VIEW3D_PT_overlay_edit_curve',
+                                 'Curve Edit Overlays', '曲线编辑叠加层'),
     'view.gizmo_settings': ('pane.show', 'VIEW3D_PT_gizmo_display', 'Gizmos', '操纵器'),
     'view.object_types': ('maya.pane.show.viewport', 'VIEW3D_PT_object_type_visibility', 'Object Types', '对象类型'),
 })
@@ -388,6 +398,11 @@ def _popover_ready(context, command):
         import bpy
         if not bpy.ops.wm.call_panel.poll():
             return False
+        if command in EDIT_OVERLAYS.values():
+            from bl_ui import space_view3d
+            panel = getattr(space_view3d, PANEL_NAMES[command], None)
+            return bool(command == EDIT_OVERLAYS.get(context.mode) and
+                        context.space_data.overlay.show_overlays and panel and panel.poll(context))
         if command == SMOOTH_WIRE:
             system = context.preferences.system
             return (hasattr(bpy.types, PANEL_NAMES[command]) and hasattr(system, 'use_overlay_smooth_wire') and
@@ -462,6 +477,8 @@ def insert_lists(context, menus):
                   PREVIEW_MATERIAL: 'maya.pane.shading.flat_shade_all'}.get(key)
         items.insert(next((i for i, item in enumerate(items) if item['id'] == before), len(items)), row)
     for key, (parent, _, en, zh) in POPOVERS.items():
+        if key in EDIT_OVERLAYS.values() and key != EDIT_OVERLAYS.get(getattr(context, 'mode', None)):
+            continue
         menu = destinations.get(parent)
         if (menu and menu['kind'] == 'menu' and
                 not any(item.get('command') == key for item in menu['children'])):
@@ -1062,6 +1079,9 @@ def available(context, command):
     if command in PANEL_NAMES:
         if _popover_ready(context, command):
             return True, ''
+        if (command in EDIT_OVERLAYS.values() and _viewport_context(context) and
+                not context.space_data.overlay.show_overlays):
+            return False, 'Enable overlays in this viewport first'
         if command == 'view.lighting_settings':
             return False, 'Use Solid, Material Preview or EEVEE Rendered shading'
         return False, 'Requires a 3D viewport'
