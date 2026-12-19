@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R61 · 窗口菜单的修改器耗时（开发中）
+
+- [修改器耗时](development/2026-12-19-performance-window.md)使用 Blender 已有视口计时。仅在常规编辑器菜单和对应热盒开放。
+
 ## 2026-12-19 · R60 · 独立显示中的选择约束（开发中）
 
 - [独显拾取约束](development/2026-12-19-isolate-pick.md)共用现有 BMesh 遍历过滤与选择刷新。

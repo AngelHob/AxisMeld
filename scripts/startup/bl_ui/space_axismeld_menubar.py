@@ -16,7 +16,7 @@ from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import viewport_hud, object_partitions, vertex_bake_sets
 from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor, menubar_actions, window_channel_control,
-                       asset_editor, namespace_editor, object_graph, window_layers, window_light_linking, window_lights, window_node_choice,
+                       asset_editor, namespace_editor, modifier_profiler, object_graph, window_layers, window_light_linking, window_lights, window_node_choice,
                        window_playblast, window_render_properties)
 from axismeld import edit_by_type_ui, edit_keys_ui, file_format_options, file_reference_options, file_save_options
 from axismeld import project_folder, recent_projects, scene_archive, selection_relationships
@@ -1431,7 +1431,7 @@ def unregister_props():
 
 
 classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
-            *asset_editor.classes, *namespace_editor.classes, *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
+            *asset_editor.classes, *namespace_editor.classes, *modifier_profiler.classes, *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
             *window_playblast.classes, *window_node_choice.classes,
             *edit_by_type_ui.classes, *edit_keys_ui.classes, *file_format_options.classes, *file_reference_options.classes,
             *file_save_options.classes,

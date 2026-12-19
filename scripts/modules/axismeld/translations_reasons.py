@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Refresh Modifier Timings': '刷新修改器耗时',
+    'Modifier Timings (Active Object)…': '修改器耗时（活动物体）…',
+    'Read the latest viewport modifier timings for the active object without forcing an update': '读取活动物体最近一次视口求值的修改器耗时，不强制重算。',
     'Choose one mesh component mode.': '请在网格编辑中只选择一种组件类型。',
     'Component isolation needs a single edit mesh.': '组件独立显示中请只编辑一个网格。',
     'Use one mesh selection mode outside component isolation.': '请退出组件独立显示，再选择一种网格组件模式。',

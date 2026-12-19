@@ -172,6 +172,7 @@ constexpr IconMatch exact_icons[] = {
     {"window.hypergraph_connections", ICON_NODETREE},
     {"window.connection_editor", ICON_DRIVER},
     {"window.namespace_editor", ICON_SORTALPHA},
+    {"window.modifier_profiler", ICON_MOD_TIME},
     {"window.asset_editor", ICON_OUTLINER_OB_GROUP_INSTANCE},
     {"asset.add_members", ICON_LINKED},
     {"asset.remove_members", ICON_UNLINKED},
