@@ -670,8 +670,8 @@ def _visibility_rows(context, state):
     return sha256(repr(source).encode()).hexdigest(), rows
 
 
-def _branch_plans(context, state):
-    """Compute both actions once when a menu opens. Never retain an RNA reference."""
+def _branch_plans(context, state, *, include_all=False):
+    """Compute branch actions once when a menu opens. Never retain an RNA reference."""
     from hashlib import sha256
 
     if not _can_choose(context):
@@ -679,7 +679,7 @@ def _branch_plans(context, state):
     view_layer = context.view_layer
     owner = context.scene.session_uid, view_layer.as_pointer()
     saved = _eye_history.get(owner)
-    if not state.selected and not saved:
+    if not include_all and not state.selected and not saved:
         return {}
     rows = {}
     chosen = set()
@@ -731,6 +731,18 @@ def _branch_plans(context, state):
 
     if restore:
         plan('RESTORE', base)
+    if include_all and any(live.values()):
+        # Keep the first isolation baseline, including hidden eyes under hidden parents.
+        # Parents precede their children. A closed read-only branch cannot be made visible.
+        desired = live.copy()
+        blocked = set()
+        for path, row in rows.items():
+            if path[:-1] in blocked or (live[path] and (
+                    not _writable(row.collection) or row.is_property_readonly('hide_viewport'))):
+                blocked.add(path)
+            else:
+                desired[path] = False
+        plan('SHOW_ALL', desired)
     if chosen and len(chosen) == len(state.selected):
         required = {path[:size] for path in chosen for size in range(len(path) + 1)}
         desired = base.copy()
@@ -743,13 +755,18 @@ def _branch_plans(context, state):
     return plans
 
 
-def _draw_branches(layout, context, state):
-    plans = _branch_plans(context, state)
+def _draw_branches(layout, context, state, *, include_all=False):
+    plans = _branch_plans(context, state, include_all=include_all)
+    restores_all = ('SHOW_ALL' in plans and 'RESTORE' in plans and
+                    plans['SHOW_ALL'][1] == plans['RESTORE'][1])
     for action, icon, en, zh in (
-            ('ONLY', 'HIDE_OFF', 'Show Only Selected Layers (View Layer)', '仅显示所选层（当前视图层）'),
+            ('SHOW_ALL', 'HIDE_OFF', 'Show All Layers (View Layer)', '显示所有层（当前视图层）'),
+            ('ONLY', 'SOLO_ON', 'Show Only Selected Layers (View Layer)', '仅显示所选层（当前视图层）'),
             ('RESTORE', 'LOOP_BACK', 'Restore Layer Visibility', '恢复原来的层显隐')):
-        if action not in plans:
+        if action not in plans or (restores_all and action == 'SHOW_ALL'):
             continue
+        if restores_all and action == 'RESTORE':
+            en, zh = 'Restore Layer Visibility (Show All)', '恢复原来的层显隐（显示所有层）'
         op = layout.operator('axismeld.layer_visibility', text=_t(context, en, zh), icon=icon, translate=False)
         op.action, op.source = action, plans[action][0]
 
@@ -761,7 +778,8 @@ class AXISMELD_OT_layer_visibility(Operator):
 
     source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     action: EnumProperty(items=(('SHOW', 'Show', ''), ('HIDE', 'Hide', ''),
-                                ('ONLY', 'Show Only Selected Layers', ''), ('RESTORE', 'Restore Layer Visibility', '')),
+                                ('ONLY', 'Show Only Selected Layers', ''), ('RESTORE', 'Restore Layer Visibility', ''),
+                                ('SHOW_ALL', 'Show All Layers', '')),
                          options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
@@ -771,22 +789,26 @@ class AXISMELD_OT_layer_visibility(Operator):
 
     @classmethod
     def description(cls, context, properties):
+        if properties.action == 'SHOW_ALL':
+            return _t(context, 'Open all eligible collection eyes in this view layer, including nested rows. '
+                      'Shared by its viewports and saved in the file. Hidden objects remain hidden',
+                      '开启当前视图层所有可用集合和子集合的眼睛。共用此视图层的视口同步，随文件保存，保留物体自身隐藏')
         if properties.action == 'ONLY':
             return _t(context, 'Change the visibility in this view layer. Keep ancestor paths and existing child '
                       'visibility. This can affect other views and is saved in the file',
                       '仅显示选中分支，保留父级路径和子层原显隐。影响共用此视图层的视口，会随文件保存')
         if properties.action == 'RESTORE':
-            return _t(context, 'Restore the changed eyes from before the first isolation in this session',
-                      '恢复本次打开工程后首次层独显前的眼睛状态，仅处理由此功能改过的行')
+            return _t(context, 'Restore changed eyes to their state before the first isolation or Show All',
+                      '恢复首次层独显或显示所有层之前的眼睛状态，仅处理由此功能改过的行')
         return _t(context, 'Set the selected eyes in this view layer. Children follow their parent. '
                   'Rendering is unchanged',
                   '切换当前视图层所选行的眼睛。子层跟随父层，不改变渲染')
 
     def execute(self, context):
         state = _display(context)
-        branch = self.action in {'ONLY', 'RESTORE'}
+        branch = self.action in {'ONLY', 'RESTORE', 'SHOW_ALL'}
         if branch:
-            plan = _branch_plans(context, state).get(self.action)
+            plan = _branch_plans(context, state, include_all=self.action == 'SHOW_ALL').get(self.action)
             if not plan or plan[0] != self.source:
                 return {'CANCELLED'}
             _, changes, owner, record = plan
@@ -882,7 +904,7 @@ class VIEW3D_MT_axismeld_layers(Menu):
         _draw_current(layout, context, context.view_layer.layer_collection, root=True)
         _button(layout, repr(_source(context)), 'SELECT_EMPTY', _menu_row(state),
                 text=_t(context, 'Select Empty Collection Rows', '选择空集合行'), icon='OUTLINER_COLLECTION')
-        _draw_branches(layout, context, state)
+        _draw_branches(layout, context, state, include_all=True)
         layout.separator()
         if len(state.selected) > 1:
             _draw_member_batch(layout, context, state)
