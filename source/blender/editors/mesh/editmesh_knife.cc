@@ -1302,6 +1302,7 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
   status.opmodal(IFACE_("Cut"), op->type, KNF_MODAL_ADD_CUT);
   if (kcd->reposition.enabled) {
     status.item(IFACE_("Adjust Last Cut Point"), ICON_MOUSE_MMB_DRAG);
+    status.item(IFACE_("Remove Last Cut Point"), ICON_EVENT_BACKSPACE);
   }
   status.opmodal(IFACE_("Close"), op->type, KNF_MODAL_ADD_CUT_CLOSED);
   status.opmodal(IFACE_("Stop"), op->type, KNF_MODAL_NEW_CUT);
@@ -5270,6 +5271,21 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   /* Handle modal keymap. */
   int action = event->type == EVT_MODAL_MAP ? int(event->val) :
                                               knife_axismeld_step_transition(C, op, *kcd, *event);
+  /* Numeric input and any explicit modal binding take priority. Use the original
+   * Knife undo frame: all automatic intersections of a click belong together. */
+  const bool back_point = action == -1 && kcd->reposition.enabled &&
+                          ELEM(event->type, EVT_BACKSPACEKEY, EVT_DELKEY) &&
+                          event->val == KM_PRESS && !event->modifier &&
+                          event->keymodifier == EVENT_NONE && !hasNumInput(&kcd->num) &&
+                          !ED_numinput_is_editing_expression(kcd->num);
+  if (back_point) {
+    if ((event->flag & WM_EVENT_IS_REPEAT) || kcd->is_drag_hold ||
+        (kcd->mode != MODE_DRAGGING && !kcd->reposition.button))
+    {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    action = KNF_MODAL_UNDO;
+  }
   if (knife_point_event(*kcd, *event, action, mval)) {
     ED_region_tag_redraw(kcd->region);
     return OPERATOR_RUNNING_MODAL;
@@ -5333,6 +5349,23 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
       case KNF_MODAL_UNDO:
         if (BLI_stack_is_empty(kcd->undostack)) {
           ED_region_tag_redraw(kcd->region);
+          if (back_point) {
+            kcd->mode = MODE_IDLE;
+            kcd->no_cuts = true;
+            kcd->undo = nullptr;
+            kcd->is_drag_undo = false;
+            kcd->reposition.anchors.clear();
+            kcd->reposition.hover = -1;
+            kcd->mdata.is_stored = false;
+            kcd->snap_ref_edge = nullptr;
+            kcd->snap_edge = kcd->snap_ref_edges_count = 0;
+            knife_finish_cut(kcd);
+            knife_pos_data_clear(&kcd->init);
+            knife_pos_data_clear(&kcd->prev);
+            knife_update_active(kcd, mval);
+            knife_update_header(C, op, kcd);
+            return OPERATOR_RUNNING_MODAL;
+          }
           return knife_discard_stroke(C, op);
         }
         if (!kcd->reposition.anchors.is_empty()) {
@@ -5340,6 +5373,10 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
           kcd->reposition.hover = -1;
         }
         knifetool_undo(kcd);
+        if (kcd->reposition.enabled) {
+          kcd->is_drag_undo = false;
+          kcd->undo = nullptr;
+        }
         knife_update_active(kcd, mval);
         ED_region_tag_redraw(kcd->region);
         handled = true;
