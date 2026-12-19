@@ -4,11 +4,14 @@
 
 from . import cycle_background, cycle_rig, file_references, hotbox_rows_key, manipulator_size, menubar_visibility
 from . import mask_menu, pixel_move_entries, select_bones_entries, viewport_time
+from .tool_hotbox import TRANSFORM_OPTIONS
 
 CREATE_CAMERA = 'view.create_camera_from_view'
 VIEW_HOME = 'view.default_view'
 SEARCH = 'view.search_commands'
-VIEW_FALLBACKS = frozenset({VIEW_HOME, SEARCH})
+# Share a viewport binding across Object and Mesh, without taking the held tool keys.
+TOOL_OPTION_KEYS = tuple(TRANSFORM_OPTIONS)
+VIEW_FALLBACKS = frozenset({VIEW_HOME, SEARCH, *TOOL_OPTION_KEYS})
 # Unassigned until the user edits the inactive Maya template or binds a profile key.
 ARRANGEMENTS = {
     'panel.previous_arrangement': ('LEFT_BRACKET', 'Previous Arrangement', 'PreviousViewArrangement'),
@@ -39,10 +42,11 @@ VIEW = (menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS |
         {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | VIEW_FALLBACKS | SIZE_KEYS | VIEW_TIME)
 KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED, VIRTUAL_TIME}
 ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS, CAMERA_ACTIONS,
-                         {VIRTUAL_TIME, VIEW_HOME})
+                         TOOL_OPTION_KEYS, {VIRTUAL_TIME, VIEW_HOME})
 ALIASES = {
     'SearchEngine': SEARCH,
     'GoToDefaultView': VIEW_HOME,
+    **{rtc + 'Options': key for key, (_, _, rtc) in TRANSFORM_OPTIONS.items()},
     'CycleThroughCameras': 'view.cycle_through_cameras',
     **{rtc: key for key, (_, _, rtc) in ARRANGEMENTS.items()},
     'TimeDraggerToolActivate': VIRTUAL_TIME,

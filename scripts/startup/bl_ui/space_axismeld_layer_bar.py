@@ -29,22 +29,24 @@ class _Display:
     @row.setter
     def row(self, token):
         # Creation and non-interactive callers also establish a new single focus.
-        self._row = self.anchor = token
+        self._row = self.anchor = self.extend_anchor = token
         self.selected = frozenset((token,)) if token else frozenset()
         self.same_parent = True
         self.revision = ''
 
-    def choose(self, context, token, *, span):
+    def choose(self, context, token, *, span, extend=False):
         parents = dict(_listed(context, self))
         if token not in parents:
             return False
         if span:
-            if self.anchor not in parents:
-                self.row = token
-                return True
+            start = self.extend_anchor if extend else self.anchor
+            if start not in parents:
+                start = token
             order = list(parents)
-            lo, hi = sorted((order.index(self.anchor), order.index(token)))
+            lo, hi = sorted((order.index(start), order.index(token)))
             chosen = frozenset(order[lo:hi + 1])
+            if extend:
+                chosen |= self.selected.intersection(parents)
         else:
             chosen = (self.selected.intersection(parents)) ^ {token}
         if len(chosen) < 2:
@@ -57,6 +59,8 @@ class _Display:
             self._row = next(item for item in parents if item in chosen)
         if self.anchor not in chosen:
             self.anchor = self.row
+        # A Ctrl-click can seed a second range without moving the plain Shift anchor.
+        self.extend_anchor = start if span else self.row
         self.same_parent = len({parents[item] for item in chosen}) == 1
         self.revision = str(next(_revisions))
         return True
@@ -159,8 +163,8 @@ def _move(state, parent, step):
 
 
 _ACTIONS = {
-    'FOCUS': ('Choose rows only. Shift selects a range, Ctrl toggles a row',
-              '仅选行。Shift 选择区间，Ctrl 增减单行'),
+    'FOCUS': ('Choose rows only. Shift selects a range, Ctrl toggles a row, Ctrl+Shift adds a range',
+              '仅选行。Shift 选择区间，Ctrl 增减单行，Ctrl＋Shift 追加区间'),
     'UP': ('Move selected sibling rows up in this view', '在本视图的同级列表中上移所选行'),
     'DOWN': ('Move selected sibling rows down in this view', '在本视图的同级列表中下移所选行'),
     'MANUAL': ('Manual Order', '手动顺序'),
@@ -258,8 +262,9 @@ class AXISMELD_OT_layer_name(Operator):
     def description(cls, context, properties):
         return _t(context,
                   'Select a layer and make it current for new objects if available. '
-                  'Shift selects a range, Ctrl toggles, double-click edits. Alt isolates, Alt+Shift extends',
-                  '选中此层，条件允许时将新物体建在此集合。Shift 连选，Ctrl 增减，双击编辑。'
+                  'Shift selects a range, Ctrl toggles, Ctrl+Shift adds a range. '
+                  'Double-click edits. Alt isolates, Alt+Shift extends',
+                  '选中此层，条件允许时将新物体建在此集合。Shift 连选，Ctrl 增减，Ctrl＋Shift 追加区间，双击编辑。'
                   'Alt 独显，Alt＋Shift 扩展独显')
 
     def invoke(self, context, event):
@@ -286,9 +291,9 @@ class AXISMELD_OT_layer_name(Operator):
                 return {'CANCELLED'}
             return bpy.ops.object.hide_collection('EXEC_DEFAULT', True, collection_index=index, extend=event.shift)
         if event.ctrl or event.shift:
-            if event.ctrl == event.shift or not state.choose(context, self.token, span=event.shift):
+            if not state.choose(context, self.token, span=event.shift, extend=event.ctrl and event.shift):
                 return {'CANCELLED'}
-            if (event.ctrl and self.token not in state.selected and
+            if (event.ctrl and not event.shift and self.token not in state.selected and
                     context.view_layer.active_layer_collection == layer):
                 root = context.view_layer.layer_collection
                 _make_current(context, _destination(context, _identity(root)))
@@ -320,11 +325,11 @@ class AXISMELD_OT_layer_row(Operator):
 
     def invoke(self, context, event):
         if (self.action == 'FOCUS' and not event.alt and not event.oskey and
-                event.shift != event.ctrl):
+                (event.shift or event.ctrl)):
             if self.source != repr(_source(context)):
                 return {'CANCELLED'}
             state = _display(context, write=True)
-            if not state.choose(context, self.token, span=event.shift):
+            if not state.choose(context, self.token, span=event.shift, extend=event.ctrl and event.shift):
                 return {'CANCELLED'}
             context.area.tag_redraw()
             return {'FINISHED'}
@@ -969,7 +974,8 @@ class VIEW3D_MT_axismeld_layer_help(Menu):
                  'Alt 单击独显。“选项”可恢复 Blender 单击方式')))
         for icon, en, zh in (
                 ('RADIOBUT_ON', 'Circle selects a row. Arrows reorder this view only.', '圆点选行，箭头只调整本视图顺序'),
-                ('RADIOBUT_ON', 'Shift selects a range. Ctrl toggles a row.', 'Shift 选连续行，Ctrl 增减单行'),
+                ('RADIOBUT_ON', 'Shift selects a range. Ctrl toggles. Ctrl+Shift adds a range.',
+                 'Shift 连选，Ctrl 增减，Ctrl＋Shift 追加区间'),
                 ('LAYER_USED', 'Select members. Shift-click adds to selection.', '成员图标选择物体，Shift 单击追加'),
                 ('RESTRICT_SELECT_OFF', 'Right-click a selected row to select members of all selected layers.',
                  '右键单击已选行可选择所有选中层的成员'),

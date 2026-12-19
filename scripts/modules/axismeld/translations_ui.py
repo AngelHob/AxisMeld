@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Move Tool Options': '移动工具选项',
+    'Rotate Tool Options': '旋转工具选项',
+    'Scale Tool Options': '缩放工具选项',
     'Texture to Geometry Options': '纹理到几何体选项',
     'Dark Pixels': '暗部',
     'Light Pixels': '亮部',

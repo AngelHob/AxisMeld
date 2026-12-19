@@ -44,6 +44,12 @@ COMMANDS = MappingProxyType({command.id: command for command in (
                                      if key == 'panel.previous_arrangement' else
                                      'Requires a previous merge in this unchanged, unlocked layout.'))
       for key, (_, label, _) in interaction_keys.ARRANGEMENTS.items()),
+    *(Command(key, label, difference='Activate this tool and show its settings in the sidebar')
+      for key, label in (
+          ('transform.move.options', 'Move Tool Options'),
+          ('transform.rotate.options', 'Rotate Tool Options'),
+          ('transform.scale.options', 'Scale Tool Options'),
+      )),
     *(Command(key, 'Cycle Bone Display' if key == interaction_keys.CYCLE_RIG else path[-1],
               'A' if key == interaction_keys.CYCLE_RIG else interaction_keys.PANEL_CHORDS.get(key, VIEW_MODE_KEYS.get(key)),
               ctrl=key in interaction_keys.PANEL_CHORDS, shift=key in interaction_keys.PANEL_CHORDS,

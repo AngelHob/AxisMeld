@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R149–R151 · 滑动边、层区间和工具选项（开发中）
+
+- [滑动边设置](development/2026-12-20-weldops.md)、[显示层追加区间](development/2026-12-20-layer-extend-range.md)和[变换工具选项快捷键](development/2026-12-20-toolops.md)进入待验清单。
+
 ## 2026-12-20 · R148 · 纹理到几何体（开发中）
 
 - [纹理到几何体](development/2026-12-20-texture-to-geometry.md) 复用构建内置 Potrace 与填充算法，主行与选项共用输入处理和投影。等待集中验收。
