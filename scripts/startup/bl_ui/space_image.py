@@ -104,8 +104,10 @@ class IMAGE_MT_view(Menu):
 
             layout.separator()
 
-            layout.operator("image.cycle_render_slot", text="Render Slot Cycle Next")
-            layout.operator("image.cycle_render_slot", text="Render Slot Cycle Previous").reverse = True
+            from axismeld import render_view_keys
+            if not render_view_keys.draw(layout, context):
+                layout.operator("image.cycle_render_slot", text="Render Slot Cycle Next")
+                layout.operator("image.cycle_render_slot", text="Render Slot Cycle Previous").reverse = True
             layout.separator()
 
         if paint.brush and (context.image_paint_object or sima.mode == 'PAINT'):

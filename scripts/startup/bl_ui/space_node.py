@@ -409,7 +409,7 @@ class NODE_MT_view(Menu):
 class NODE_MT_select(Menu):
     bl_label = "Select"
 
-    def draw(self, _context):
+    def draw(self, context):
         layout = self.layout
 
         layout.operator("node.select_all", text="All").action = 'SELECT'
@@ -425,6 +425,8 @@ class NODE_MT_select(Menu):
         layout.separator()
         layout.operator("node.select_linked_from", text="Linked from")
         layout.operator("node.select_linked_to", text="Linked to")
+        from axismeld import node_editor_ops
+        node_editor_ops.draw(layout, context)
 
         layout.separator()
 
@@ -679,6 +681,8 @@ class NODE_MT_context_menu_show_hide_menu(Menu):
         layout.operator("node.hide_socket_toggle", text="Unconnected Sockets")
         layout.operator("node.hide_toggle", text="Collapse")
         layout.operator("node.collapse_hide_unused_toggle")
+        from axismeld import node_editor_ops
+        node_editor_ops.draw(layout, context, attributes=True)
 
 
 class NODE_MT_context_menu_select_menu(Menu):
@@ -693,6 +697,8 @@ class NODE_MT_context_menu_select_menu(Menu):
 
         layout.operator("node.select_linked_from")
         layout.operator("node.select_linked_to")
+        from axismeld import node_editor_ops
+        node_editor_ops.draw(layout, context)
 
         layout.separator()
 

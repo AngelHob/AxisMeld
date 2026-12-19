@@ -7,6 +7,14 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Collapse selected nodes without changing their socket display choices': '折叠选定节点，保留各插口的显示设置',
+    'Expand selected nodes and hide their unused sockets': '展开选定节点并隐藏未连接的插口',
+    'Expand selected nodes and show all available sockets': '展开选定节点并显示所有可用插口',
+    'Extend selection through all upstream links in this node tree': '将选择扩展到当前节点树的所有上游节点',
+    'Extend selection through all downstream links in this node tree': '将选择扩展到当前节点树的所有下游节点',
+    'Select all upstream and downstream nodes from the original selection': '从原选区出发选择所有上游和下游节点',
+    'Make links using Blender socket matching without replacing existing links': '按 Blender 的插口匹配规则建立连接，保留已有连线',
+    'Cycle through all non-void render slots': '循环切换有内容的渲染槽',
     'Select at least one edge': '至少选择一条边',
     'Select mesh components': '请选择网格组件',
     'Hold the assigned key and drag with the left mouse button to choose a direction.': '按住已分配的快捷键并用鼠标左键拖动，松开左键选取方向。',

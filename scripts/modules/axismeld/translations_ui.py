@@ -6,6 +6,17 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Hide Node Attributes': '隐藏节点属性',
+    'Show Connected Attributes': '显示已连接的属性',
+    'Show All Attributes': '显示全部属性',
+    'Select Upstream Nodes': '选择上游节点',
+    'Select Downstream Nodes': '选择下游节点',
+    'Select Connected Nodes': '选择相连节点',
+    'Connect Selected Nodes': '连接选定节点',
+    'Zoom In': '放大',
+    'Zoom Out': '缩小',
+    'Render Slot Cycle Next': '下一个渲染槽',
+    'Render Slot Cycle Previous': '上一个渲染槽',
     'Convert to Vertices': '转换为顶点',
     'Convert to Edges': '转换为边',
     'Convert to Faces': '转换为面',

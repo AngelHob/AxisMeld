@@ -557,7 +557,8 @@ def generate_keymaps(base, bindings):
     elif hotbox_items:
         result.append(('AxisMeld Hotbox', {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'},
                        {'items': hotbox_items}))
-    from . import paint_return_keys
+    from . import editor_keys, paint_return_keys
+    editor_keys.add_keymaps(result)
     paint_return_keys.install(result, bindings)
     # Supplemental bindings never displace native controls or invalidate a mesh profile.
     for name, args, content in result:
