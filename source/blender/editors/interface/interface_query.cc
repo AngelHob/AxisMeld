@@ -23,6 +23,7 @@
 
 #include "RNA_access.hh"
 
+#include "interface_axismeld_channels.hh"
 #include "interface_intern.hh"
 
 #include "UI_abstract_view.hh"
@@ -278,7 +279,7 @@ bool button_contains_rect(const Button *but, const rctf *rect)
 bool button_contains_point_px(const Button *but, const ARegion *region, const int xy[2])
 {
   Block *block = but->block;
-  if (!region_contains_point_px(region, xy)) {
+  if (!region_contains_point_px(region, xy) || !channel_stack_hit(region, block, xy)) {
     return false;
   }
 
@@ -350,6 +351,9 @@ Button *button_find_mouse_over_ex(const ARegion *region,
     return nullptr;
   }
   for (Block &block : region->runtime->uiblocks) {
+    if (region->runtime->channel_stack && !channel_stack_hit(region, &block, xy)) {
+      continue;
+    }
     float mx = xy[0], my = xy[1];
     window_to_block_fl(region, &block, &mx, &my);
     /* Skip when the mouse is hovering auto-scroll handlers. */
@@ -404,9 +408,15 @@ Button *button_find_rect_over(const ARegion *region, const rcti *rect_px)
   const bool labeledit = true;
   rctf rect_px_fl;
   BLI_rctf_rcti_copy(&rect_px_fl, rect_px);
+  const int clip_center[2] = {BLI_rcti_cent_x(rect_px), BLI_rcti_cent_y(rect_px)};
   Button *butover = nullptr;
 
   for (Block &block : region->runtime->uiblocks) {
+    if (region->runtime->channel_stack &&
+        !channel_stack_hit(region, &block, clip_center))
+    {
+      continue;
+    }
     rctf rect_block;
     window_to_block_rctf(region, &block, &rect_block, &rect_px_fl);
 
@@ -438,6 +448,9 @@ Button *listbox_find_mouse_over_ex(const ARegion *region, const int xy[2])
     return nullptr;
   }
   for (Block &block : region->runtime->uiblocks) {
+    if (region->runtime->channel_stack && !channel_stack_hit(region, &block, xy)) {
+      continue;
+    }
     float mx = xy[0], my = xy[1];
     window_to_block_fl(region, &block, &mx, &my);
     for (Button &but : block.buttons() | std::views::reverse) {
@@ -803,6 +816,9 @@ Block *block_find_mouse_over_ex(const ARegion *region, const int xy[2], bool onl
       if ((block.flag & BLOCK_CLIP_EVENTS) == 0) {
         continue;
       }
+    }
+    if (region->runtime->channel_stack && !channel_stack_hit(region, &block, xy)) {
+      continue;
     }
     float mx = xy[0], my = xy[1];
     window_to_block_fl(region, &block, &mx, &my);

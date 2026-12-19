@@ -792,7 +792,7 @@ class AXISMELD_OT_channel_scrub(Operator):
         return _channel_result(self, context, 'OFFSET', result)
 
 
-def _channel_menu(layout, context, clicked=None):
+def _channel_menu(layout, context, clicked=None, *, section='ALL'):
     from .space_axismeld_layout import _t
     token = _channel_token(context)
     if not token:
@@ -800,6 +800,9 @@ def _channel_menu(layout, context, clicked=None):
     targets = _channel_targets(context)
     view = _channel_view(context, token)
     mode, shown, selected, _ = view
+    if section != 'ALL' and (token != getattr(context, 'axismeld_group_source', None) or
+                             repr(view) != getattr(context, 'axismeld_channel_view', None)):
+        return
     if clicked is not None and (not shown & (1 << clicked) or
                                 getattr(context, 'axismeld_channel_token', token) != token or
                                 getattr(context, 'axismeld_channel_view', repr(view)) != repr(view)):
@@ -810,8 +813,14 @@ def _channel_menu(layout, context, clicked=None):
     paste_row = -1 if clicked is None else clicked
     values = _paste_values(context, view, paste_row)
     layout.operator_context = 'INVOKE_REGION_WIN'
-    for action in ('KEY', 'KEY_ALL', 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'):
-        if action in {'COPY', 'LOCK'}:
+    actions = {
+        'ALL': ('KEY', 'KEY_ALL', 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'),
+        'CHANNELS': ('KEY',),
+        'EDIT': ('COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'),
+        'OBJECT': ('KEY_ALL',),
+    }[section]
+    for action in actions:
+        if action == 'LOCK' or (action == 'COPY' and section == 'ALL'):
             layout.separator()
         row = layout.row()
         row.enabled = action == 'KEY_ALL' or bool(values if action == 'PASTE' else mask)
@@ -839,18 +848,23 @@ def _channel_menu(layout, context, clicked=None):
                 op.clipboard_stamp = _clipboard_stamp()
             op.targets = _all_key_targets(context, targets) if action == 'KEY_ALL' else targets
         op.token, op.mask, op.display = token, mask, repr(view)
+    if section == 'EDIT':
+        return
     target = _target(context)
-    if target.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
+    if section in {'ALL', 'OBJECT'} and target.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
         label = (_t(context, '4D Rotation Locks (Active Bone)', '4D 旋转锁定（活动骨骼）')
                  if context.mode == 'POSE' else
                  _t(context, '4D Rotation Locks (Active Object)', '4D 旋转锁定（活动物体）'))
         layout.prop(target, 'lock_rotations_4d', translate=False, text=label)
+    if section == 'OBJECT':
+        return
     layout.separator()
-    filters = layout.row()
-    filters.context_string_set('axismeld_group_source', token)
-    filters.context_string_set('axismeld_channel_view', repr(view))
-    filters.menu('VIEW3D_MT_axismeld_channel_filter', icon='FILTER',
-                 text=_t(context, 'Show Transform Channels', '显示变换通道'), translate=False)
+    if section == 'ALL':
+        filters = layout.row()
+        filters.context_string_set('axismeld_group_source', token)
+        filters.context_string_set('axismeld_channel_view', repr(view))
+        filters.menu('VIEW3D_MT_axismeld_channel_filter', icon='FILTER',
+                     text=_t(context, 'Show Transform Channels', '显示变换通道'), translate=False)
     groups = layout.row()
     groups.context_string_set('axismeld_channel_view', repr(view))
     groups.context_string_set('axismeld_group_source', token)
@@ -905,19 +919,85 @@ def _channel_context(self, context):
         _channel_menu(self.layout, context, int(row))
 
 
+class VIEW3D_MT_axismeld_channel_select(Menu):
+    bl_label = 'Channels'
+
+    def draw(self, context):
+        _channel_menu(self.layout, context, section='CHANNELS')
+
+
+class VIEW3D_MT_axismeld_channel_edit(Menu):
+    bl_label = 'Edit'
+
+    def draw(self, context):
+        _channel_menu(self.layout, context, section='EDIT')
+
+
+class VIEW3D_MT_axismeld_channel_object(Menu):
+    bl_label = 'Object'
+
+    def draw(self, context):
+        _channel_menu(self.layout, context, section='OBJECT')
+
+
+_CHANNEL_MENUS = (
+    ('VIEW3D_MT_axismeld_channel_select', 'Channels', '通道'),
+    ('VIEW3D_MT_axismeld_channel_edit', 'Edit', '编辑'),
+    ('VIEW3D_MT_axismeld_channel_object', 'Object', '对象'),
+    ('VIEW3D_MT_axismeld_channel_filter', 'Show', '显示'),
+)
+
+
+def _channel_titles(layout, context, token, view, *, compact=False, details=True):
+    from .space_axismeld_layout import _t
+    mode, _, selected, _ = view
+    layout.context_string_set('axismeld_group_source', token)
+    layout.context_string_set('axismeld_channel_view', repr(view))
+    layout.enabled = bool(token)
+    if compact:
+        layout.menu('VIEW3D_MT_axismeld_channel_bar', text=_t(context, 'Channels', '通道'),
+                    icon='FILTER' if mode != 'ALL' else 'NONE', translate=False)
+        return
+    for menu, en, zh in _CHANNEL_MENUS:
+        label = _t(context, en, zh)
+        if details and en == 'Edit' and selected:
+            label += f' ({selected.bit_count()})'
+        icon = 'FILTER' if en == 'Show' and mode != 'ALL' else 'NONE'
+        layout.menu(menu, text=label, icon=icon, translate=False)
+
+
+class VIEW3D_MT_axismeld_channel_bar(Menu):
+    bl_label = 'Channels'
+
+    def draw(self, context):
+        token = _channel_token(context)
+        if not token or token != getattr(context, 'axismeld_group_source', None):
+            return
+        view = _channel_view(context, token)
+        if repr(view) == getattr(context, 'axismeld_channel_view', None):
+            _channel_titles(self.layout, context, token, view)
+
+
+class VIEW3D_PT_axismeld_channel_bar(_DockPanel, Panel):
+    bl_category = _CHANNEL
+    bl_label = 'Channels'
+    bl_options = {'HIDE_HEADER'}
+
+    def draw(self, context):
+        token = _channel_token(context)
+        view = _channel_view(context, token) if token else ('ALL', 0, 0, -1)
+        width = context.region.width / context.preferences.system.ui_scale
+        prefs = context.preferences.view
+        minimum = 216 if prefs.use_translate_interface and prefs.language.startswith('zh') else 270
+        row = self.layout.row(align=True)
+        row.context_string_set('axismeld_sidebar', _CHANNEL)
+        _channel_titles(row, context, token, view, compact=width < minimum, details=width >= minimum + 40)
+
+
 class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
     bl_category = _CHANNEL
     bl_label = 'Channels'
-
-    def draw_header_preset(self, context):
-        from .space_axismeld_layout import _t
-        token = _channel_token(context)
-        if token:
-            mode, _, selected, _ = _channel_view(context, token)
-            count = selected.bit_count()
-            label = _t(context, 'Edit', '编辑') + (f' ({count})' if count else '')
-            self.layout.menu('VIEW3D_MT_axismeld_channel_actions', text=label, translate=False,
-                             icon='NONE' if mode == 'ALL' else 'FILTER')
+    bl_options = {'HIDE_HEADER'}
 
     def draw(self, context):
         layout = self.layout
@@ -1089,12 +1169,25 @@ def _draw_layer_members(row, layer, icon):
     return 'NONE'
 
 
+class VIEW3D_PT_axismeld_layer_bar(_DockPanel, Panel):
+    bl_category = _CHANNEL
+    bl_label = 'Layer Editor'
+    bl_options = {'HIDE_HEADER'}
+
+    def draw(self, context):
+        from .space_axismeld_layout import _t
+        row = self.layout.row(align=True)
+        row.context_string_set('axismeld_sidebar', _CHANNEL)
+        width = context.region.width / context.preferences.system.ui_scale
+        title = _t(context, 'Layer Editor', '层编辑器') if width >= 160 else _t(context, 'Layers', '层')
+        row.label(text=title, translate=False)
+        row.operator('axismeld.layer_create', text='', icon='COLLECTION_NEW')
+
+
 class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
     bl_category = _CHANNEL
     bl_label = 'Layer Editor'
-
-    def draw_header_preset(self, context):
-        self.layout.operator('axismeld.layer_create', text='', icon='COLLECTION_NEW')
+    bl_options = {'HIDE_HEADER'}
 
     def _draw_collection(self, *args):
         from .space_view3d import VIEW3D_PT_collections
@@ -2266,7 +2359,13 @@ classes = (
     AXISMELD_OT_channel_action,
     VIEW3D_MT_axismeld_channel_groups,
     VIEW3D_MT_axismeld_channel_actions,
+    VIEW3D_MT_axismeld_channel_select,
+    VIEW3D_MT_axismeld_channel_edit,
+    VIEW3D_MT_axismeld_channel_object,
+    VIEW3D_MT_axismeld_channel_bar,
+    VIEW3D_PT_axismeld_channel_bar,
     VIEW3D_PT_axismeld_channels,
+    VIEW3D_PT_axismeld_layer_bar,
     VIEW3D_PT_axismeld_layers,
     VIEW3D_PT_axismeld_attributes,
     VIEW3D_PT_axismeld_modeling,

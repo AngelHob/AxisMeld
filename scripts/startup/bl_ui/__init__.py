@@ -92,6 +92,7 @@ _modules = [
     "space_axismeld_quick",
     "space_axismeld_layout",
     "space_axismeld_workspaces",
+    "space_axismeld_workspace_exchange",
     "space_axismeld_shelf",
     "space_axismeld_view",
     "space_axismeld_exchange",

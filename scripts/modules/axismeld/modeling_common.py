@@ -4,6 +4,7 @@
 from dataclasses import replace
 
 from . import create_object_entries, curve_create_entries, gizmo_entries
+from . import stroke_convert_entries
 from . import pixel_move_entries, select_bones_entries, visibility_family_entries, volume_entries
 from .modeling_schema import NativeCall, op
 from .selection_by_type import TYPES as SELECTION_TYPES
@@ -1027,9 +1028,21 @@ VIEWPORT_FILTERS = {
     'HAIR': ('Hair Curves (Curves Objects)', 'show_object_viewport_curves'),
     'EMPTY': ('Empties (Including Images)', 'show_object_viewport_empty'),
     'ANNOTATION': ('Viewport Annotations', 'show_annotation'),
+    'STROKES': ('Grease Pencil Objects', 'show_object_viewport_grease_pencil'),
+    'LATTICES': ('Lattice Deformers', 'show_object_viewport_lattice'),
 }
 # Show > Viewport identities, distinct from the same names under Playblast Display.
+# Reuse the original Display settings and their mode checks, including in the compact menu.
+VIEWPORT_SETTINGS = {
+    'nurbs_cvs': ('NURBS CVs', 'display.surface_cvs', 'Surface Control Points', '曲面控制点'),
+    'nurbs_hulls': ('NURBS Hulls', 'display.surface_hulls', 'Surface Hulls', '曲面控制网格'),
+    'pivots': ('Pivots', 'display.origins', 'Object Origins', '物体原点'),
+}
 ADAPTED_VIEWPORT_FILTERS = {
+    'STROKES': ('strokes', 'Strokes', '蜡笔物体',
+                'Show Grease Pencil objects in this viewport. Annotations stay unchanged.'),
+    'LATTICES': ('deformers', 'Deformers', '晶格变形器',
+                 'Show lattice objects in this viewport. Their deformation effects stay unchanged.'),
     'HAIR': ('hair_systems', 'Hair Systems', '毛发曲线（Curves 物体）',
              'Show hair curve objects in this viewport. Legacy curves and particle systems stay unchanged.'),
     'EMPTY': ('locators', 'Locators', '空物体（含图像）',
@@ -1304,6 +1317,7 @@ for _restore, _key, _label, _rtc in (
 
 _specs.extend(create_object_entries.specs())
 _specs.extend(curve_create_entries.SPECS)
+_specs.extend(stroke_convert_entries.SPECS)
 _specs.extend(pixel_move_entries.SPECS)
 _specs.extend(select_bones_entries.SPECS)
 _specs.extend(gizmo_entries.SPECS)

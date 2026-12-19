@@ -6,6 +6,7 @@ from .curve_create_entries import CURVE_CREATE_OPTIONS, curve_create_option
 from .modeling_common import NURBS_OPTIONS, nurbs_option
 from . import file_workflows, mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
 from . import create_object_entries, pane_renderer, viewport_actions
+from . import stroke_convert_entries
 from .modeling_mesh import NORMAL_OPTIONS, normal_option
 from .modeling_registry import SPECS
 from .modeling_shapes import CURVE_OPTIONS, curve_option
@@ -57,6 +58,7 @@ _MATCH_BOXES = {
 
 
 _MODIFY_BOXES = {
+    **stroke_convert_entries.MODIFY_BOXES,
     'snap.together': ('snap_together_tool', 'SetSnapTogetherTool'),
     'snap.point_to_point': ('snap_align_objects.point_to_point', 'SnapPointToPoint'),
     'snap.two_points': ('snap_align_objects.2_points_to_2_points', 'Snap2PointsTo2Points'),

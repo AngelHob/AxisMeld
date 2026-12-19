@@ -95,9 +95,13 @@ def _style(context, settings):
 
 
 def shaded_3d(ctx):
-    return ctx.window_manager.axismeld_uv_fields.shade_3d and any(
-        item.get('scene') == ctx.scene.session_uid and item.get('shade') and not item.get('distortion')
-        for item in _states.values())
+    from . import visible_editors
+    if ctx.window_manager.axismeld_uv_fields.shade_3d:
+        for window, area in visible_editors(ctx):
+            item = _states.get(_id(window, area), {})
+            if item.get('scene') == ctx.scene.session_uid and item.get('shade') and not item.get('distortion'):
+                return True
+    return False
 
 
 def _grid(context, settings):

@@ -11,7 +11,8 @@ from bpy.types import Menu, Operator
 from bpy.app.handlers import persistent
 
 from axismeld import workspace_config as config
-from axismeld.workflows.workspaces import PRESETS, WORKSPACE_COMMANDS, WORKSPACE_MENU, WORKSPACE_ROWS, preset
+from axismeld.workflows.workspaces import (PRESETS, WORKSPACE_COMMANDS, WORKSPACE_FILES,
+                                              WORKSPACE_MENU, WORKSPACE_ROWS, preset)
 from . import space_axismeld_layout as general
 from . import space_axismeld_menubar as bar
 
@@ -645,8 +646,21 @@ def _route_allowed(context, action):
             (action != 'RESET' or bool(_builtin(context.workspace) and not _current(context.workspace))))
 
 
+def _file_rows(nodes):
+    # Preserve the Maya import row, and insert our single-file export only at runtime.
+    source, target = (WORKSPACE_COMMANDS[key] for key in WORKSPACE_FILES)
+    result = [node for node in nodes if node['id'] != target]
+    for index, node in enumerate(result):
+        if node['id'] == source:
+            result.insert(index + 1, dict(id=target, kind='command', label='Export Saved Workspace…',
+                                          children=[]))
+            break
+    return result
+
+
 def window_items(nodes):
     """Add the AxisMeld FX layout without claiming Maya's Bifrost module workspace."""
+    nodes = _file_rows(nodes)
     identifier = WORKSPACE_MENU + '.fx'
     if any(node['id'] == identifier for node in nodes):
         return nodes
@@ -662,7 +676,10 @@ def draw_window_item(row, context, node):
     action, target = WORKSPACE_ROWS[node['id']]
     row.operator_context = 'INVOKE_DEFAULT'
     row.enabled = _route_allowed(context, action)
-    if action == 'LOCK':
+    if action == 'FILE':
+        from . import space_axismeld_workspace_exchange as exchange
+        exchange.draw_action(row, context, target)
+    elif action == 'LOCK':
         label, checked = _layout_lock(context)
         row.operator('axismeld.layout_lock', text=label, translate=False,
                      icon='CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT')
@@ -679,12 +696,21 @@ def populate_hotbox(context, menu):
     """The captured Space menu has section dividers but no factory workspace entries."""
     if not general.is_maya(context) or not bar.enabled(context):
         return
+    from . import space_axismeld_workspace_exchange as exchange
+    menu['children'] = _file_rows(menu['children'])
     checked = _checked_preset(context)
     actions = {node['id']: node for node in menu['children']}
     factory = []
     for command, identifier in WORKSPACE_COMMANDS.items():
         action, target = WORKSPACE_ROWS[identifier]
         enabled = _route_allowed(context, action)
+        if action == 'FILE':
+            if identifier not in actions:
+                continue
+            enabled, reason = exchange.available(context, command)
+            actions[identifier].update(kind='command', label=exchange.label(context, command),
+                                       command=command, enabled=enabled, reason=reason)
+            continue
         if action == 'PRESET':
             entry = dict(id=identifier, label=_t(context, *PRESETS[target]),
                          indicator='radio', checked=checked == target, children=[])
@@ -717,6 +743,9 @@ def dispatch_hotbox(context, command):
     action, target = WORKSPACE_ROWS[identifier]
     if not _route_allowed(context, action):
         return {'CANCELLED'}
+    if action == 'FILE':
+        from . import space_axismeld_workspace_exchange as exchange
+        return exchange.run(context, target)
     if action == 'LOCK':
         return bpy.ops.axismeld.layout_lock('EXEC_DEFAULT', False)
     return bpy.ops.axismeld.workspace_profile('INVOKE_DEFAULT', False, action=action, target=target)
@@ -762,6 +791,9 @@ def draw_menu(layout, context, *, extra=False):
         _button(layout, context, 'SESSION', icon='RECOVER_LAST')
     if not extra:
         _button(layout, context, 'SAVE', icon='FILE_NEW')
+        from . import space_axismeld_workspace_exchange as exchange
+        for command in WORKSPACE_FILES:
+            exchange.draw_action(layout, context, command)
     if state and state['profiles']:
         if active in state['profiles']:
             _button(layout, context, 'UPDATE', active, icon='FILE_TICK')

@@ -21,7 +21,7 @@ from axismeld.hotbox_profiles import DEFAULT_APPEARANCE
 from axismeld.tool_hotbox import TOOL_ROOTS
 from axismeld import empty_tool_select, look_through, modeling_common_ops, modeling_mesh_ops, modeling_shapes_ops
 from axismeld import lock_camera, panel_camera_create, skin_weight_ops, stereo_camera
-from axismeld import edit_preselection
+from axismeld import edit_preselection, virtual_time
 from axismeld.history_hotbox import HISTORY_TRIGGER
 from axismeld import crash_ui, navigation_options, property_navigation, translations
 
@@ -569,7 +569,7 @@ classes = (AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_a
            *hotkey_keyboard.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_history.classes, *context_history_table.classes, *context_materials.classes, *context_metadata.classes, *context_paint.classes,
            *look_through.classes, *navigation_options.classes, *panel_camera_create.classes,
-           *stereo_camera.classes, *lock_camera.classes,
+           *stereo_camera.classes, *lock_camera.classes, *virtual_time.classes,
            *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes)
 
 

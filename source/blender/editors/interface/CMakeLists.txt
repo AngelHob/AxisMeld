@@ -31,6 +31,7 @@ set(SRC
   eyedroppers/interface_eyedropper.cc
   interface.cc
   interface_align.cc
+  interface_axismeld_channels.cc
   interface_anim.cc
   interface_button_group.cc
   interface_button_sections.cc
@@ -118,6 +119,7 @@ set(SRC
   buttons/interface_textbox.hh
   eyedroppers/eyedropper_intern.hh
   templates/interface_templates_intern.hh
+  interface_axismeld_channels.hh
   interface_intern.hh
   regions/interface_regions_intern.hh
   view2d/view2d_intern.hh

@@ -16,6 +16,26 @@ def in_editor(context):
                 and not context.preferences.view.use_axismeld_blender_ui and is_maya_panel(context))
 
 
+def visible_editors(context):
+    """Yield active UV areas, including tear-offs of this window, never saved layouts."""
+    source = context.window
+    if not source or context.preferences.view.use_axismeld_blender_ui:
+        return
+    owner = source.parent or source
+    for window in context.window_manager.windows:
+        if ((window.parent or window) != owner or window.workspace != source.workspace or
+                window.scene != source.scene or window.view_layer != source.view_layer or
+                not window.screen or window.screen.is_temporary):
+            continue
+        for area in window.screen.areas:
+            if area.type == 'IMAGE_EDITOR' and area.ui_type == 'UV' and area.spaces.active.mode == 'UV':
+                yield window, area
+
+
+def seam_field(context):
+    return 'show_uv_seams' if any(visible_editors(context)) else 'show_uv_seams_without_editor'
+
+
 def unavailable(context):
     if context.mode != 'EDIT_MESH' or not context.edit_object:
         return translate(context, 'Enter mesh Edit Mode', '请进入网格编辑模式')

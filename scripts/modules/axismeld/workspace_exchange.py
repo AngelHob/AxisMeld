@@ -1,0 +1,163 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Portable data for one saved AxisMeld layout. Native validation is mandatory."""
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path, PureWindowsPath
+import stat
+
+from . import shelf_config, workspace_config as config
+from .workflows.workspaces import PRESETS
+
+
+SUFFIX = '.axmworkspace'
+_FORMAT = 'AxisMeld.Workspace'
+_MAX_BYTES = config.MAX_LAYOUT_BYTES + 1024
+_EDITORS = frozenset("""
+    VIEW_3D OUTLINER PROPERTIES SPREADSHEET PREFERENCES UV IMAGE_EDITOR
+    GeometryNodeTree TextureNodeTree GRAPH_EDITOR DRIVERS DOPESHEET_EDITOR TIMELINE
+    NLA_EDITOR ShaderNodeTree CompositorNodeTree SEQUENCE_EDITOR CLIP_EDITOR
+    FILE_BROWSER ASSETS PROJECT TEXT_EDITOR CONSOLE INFO
+""".split())
+_DOCK = {'Channel Box', 'Attribute Editor', 'Modeling Toolkit', 'Tool'}
+_SIDEBARS = _DOCK | {'', 'Item', 'View', 'Action', 'Animation', 'Node', 'Image', 'Strip',
+                     'Cache', 'Proxy', 'Scopes', 'Mask', 'Track', 'Solve', 'Stabilization',
+                     'Options', 'Group', 'Text', 'Navigation', 'Attributes', 'Bookmarks',
+                     'Filter', 'Footage', 'Shape Key', 'Variables', 'Sets', 'General'}
+_BOOL = {'show_sidebar', 'tools', 'channels', 'header', 'bottom', 'tool_header', 'detached'}
+_SIZES = {'sidebar_width', 'attribute_width', 'tools_width', 'channels_width', 'preview_height'}
+_Q = {'q0', 'q1', 'q2', 'q3'}
+
+
+class Changed(config.WorkspaceError):
+    pass
+
+
+def _require(condition):
+    if not condition:
+        raise config.WorkspaceError('Invalid or unsupported workspace layout')
+
+
+def _fields(record, required, optional=()):
+    _require(type(record) is dict and required <= record.keys() <= required.union(optional))
+
+
+def _int(value, low=0, high=32767):
+    _require(type(value) is int and low <= value <= high)
+
+
+def _screen(screen):
+    _fields(screen, {'width', 'height', 'areas'})
+    for key in ('width', 'height'):
+        _int(screen[key], 1)
+    _require(type(screen['areas']) is list and 1 <= len(screen['areas']) <= 128)
+    for area in screen['areas']:
+        _fields(area, {'x', 'y', 'w', 'h', 'spaces'}, {'side', 'fold', 'extent', 'quad_x', 'quad_y'})
+        for key in ('x', 'y', 'w', 'h', 'side', 'fold', 'extent'):
+            _int(area.get(key, 0))
+        for key in ('quad_x', 'quad_y'):
+            value = area.get(key, 0)
+            _require(type(value) in (float, int) and 0 <= value <= 1)
+        _require(type(area['spaces']) is list and 1 <= len(area['spaces']) <= 256)
+        for page in area['spaces']:
+            _fields(page, {'type'}, _BOOL | _SIZES | {'sidebar', 'rank', 'views', 'sequencer_view'})
+            _require(page['type'] in _EDITORS and page.get('sidebar', '') in _SIDEBARS)
+            for key in _BOOL.intersection(page):
+                _require(type(page[key]) is bool)
+            for key in _SIZES.intersection(page):
+                _int(page[key])
+            _int(page.get('rank', 0))
+            if page.get('detached'):
+                _require(page['type'] == 'VIEW_3D' and page.get('sidebar') in _DOCK)
+            if 'sequencer_view' in page:
+                _require(page['sequencer_view'] in {'SEQUENCER', 'PREVIEW', 'SEQUENCER_PREVIEW'})
+            if 'views' not in page:
+                continue
+            _require(type(page['views']) is list and len(page['views']) in (1, 4))
+            for view in page['views']:
+                _fields(view, {'axis', 'roll', 'locks', 'ortho'}, _Q)
+                _require(type(view['ortho']) is bool)
+                for key in ('axis', 'roll', 'locks'):
+                    _int(view[key])
+                if _Q.intersection(view):
+                    _require(_Q <= view.keys() and
+                             all(type(view[k]) is float and -1.001 <= view[k] <= 1.001 for k in _Q) and
+                             abs(sum(view[k] ** 2 for k in _Q) - 1) < 0.001)
+
+
+def _validate(layout, *, packed, menus, shelves, status_keys, bar_mask):
+    config._check_layout(layout)
+    _fields(layout, {'main', 'windows', 'settings'}, {'builtin', 'menu', 'shelf'})
+    _require(layout.get('builtin', '') in ('', *PRESETS))
+    _require(layout.get('menu', 'MAYA') in ('MAYA', *menus))
+    _require('shelf' not in layout or layout['shelf'] in shelves)
+    settings = layout['settings']
+    masks = {'axismeld_layout_locked': 1, 'axismeld_hidden_bars': bar_mask,
+             'axismeld_status_collapsed': 0x7fffffff, 'axismeld_quick_mode': 3}
+    _fields(settings, set(), set(masks) | {'axismeld_status_hidden'})
+    for key, mask in masks.items():
+        value = settings.get(key, 0)
+        _require(type(value) is int and value & ~mask == 0)
+    hidden = settings.get('axismeld_status_hidden', '')
+    _require(type(hidden) is str and set(hidden.split()) <= set(status_keys))
+    windows = layout['windows']
+    _require(type(windows) is list and len(windows) <= 16)
+    _screen(layout['main'])
+    for item in windows:
+        _fields(item, {'x', 'y', 'width', 'height', 'screen'})
+        for key in ('x', 'y'):
+            _int(item[key], -32768)
+        for key in ('width', 'height'):
+            _int(item[key], 1)
+        _screen(item['screen'])
+    # Restore encodes each validated child as a JSON string inside the main screen.
+    packed(layout['main'])
+    children = [packed(item['screen']) for item in windows]
+    config._check_layout(dict(layout['main'], children=children))
+
+
+def _path(filepath):
+    path = Path(filepath)
+    _require(path.is_absolute() and not path.anchor.startswith(('\\\\', '//')) and
+             '..' not in path.parts and path.suffix.lower() == SUFFIX)
+    if os.name == 'nt':
+        import ctypes
+        reserved = getattr(os.path, 'isreserved', lambda part: PureWindowsPath(part).is_reserved())
+        _require(ctypes.windll.kernel32.GetDriveTypeW(path.anchor) in {2, 3, 5, 6} and
+                 all(':' not in part and not reserved(part) for part in path.parts[1:]))
+    for parent in reversed(path.parents):
+        _require(stat.S_ISDIR(shelf_config._plain_stat(parent).st_mode))
+    return path
+
+
+def read(filepath, *, expected=None, **rules):
+    path = _path(filepath)
+    _require(stat.S_ISREG(shelf_config._plain_stat(path).st_mode))
+    with path.open('rb') as stream:
+        raw = stream.read(_MAX_BYTES + 1)
+    _require(len(raw) <= _MAX_BYTES)
+    digest = sha256(raw).hexdigest()
+    if expected is not None and digest != expected:
+        raise Changed('Workspace file changed')
+    doc = json.loads(raw.decode('utf-8-sig'), object_pairs_hook=config._unique_fields)
+    _fields(doc, {'format', 'version', 'name', 'layout'})
+    _require(doc['format'] == _FORMAT and type(doc['version']) is int and doc['version'] == 1)
+    name = config.clean_name(doc['name'])
+    _require(name == doc['name'] and not any(ch in name for ch in '/\\:'))
+    _validate(doc['layout'], **rules)
+    return name, doc['layout'], digest
+
+
+def export(filepath, name, saved, **rules):
+    path = _path(filepath)
+    _require(config.clean_name(name) == name and not any(ch in name for ch in '/\\:'))
+    layout = dict(saved)
+    layout.pop('name', None)
+    if layout.get('shelf') not in rules['shelves']:
+        layout.pop('shelf', None)
+    _validate(layout, **rules)
+    data = config._encode(dict(format=_FORMAT, version=1, name=name, layout=layout)) + b'\n'
+    _require(len(data) <= _MAX_BYTES)
+    shelf_config._atomic_write(path, data, exclusive=True)

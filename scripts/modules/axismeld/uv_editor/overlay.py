@@ -6,7 +6,7 @@ import bpy
 from bpy.app.handlers import persistent
 from bpy.types import SpaceView3D
 
-from . import in_editor
+from . import in_editor, seam_field
 from .boundaries import split_edge
 from .geometry import mesh_busy, viewport_scope
 
@@ -16,6 +16,7 @@ _cache = {}
 _hidden = set()
 _live_uv = set()
 _live_path = set()
+_view_fields = {}
 
 
 def redraw(fields, context):
@@ -59,7 +60,7 @@ def _sync():
     from .viewport import _active
 
     ctx = bpy.context
-    live, scenes = set(), set()
+    live, scenes, views = set(), set(), {}
     for window in ctx.window_manager.windows:
         if not window.view_layer.objects.active or window.view_layer.objects.active.mode != 'EDIT':
             continue
@@ -85,13 +86,21 @@ def _sync():
                         _live_uv.add(key)
                         space.uv_editor.use_live_unwrap = False
                     continue
+                # A borderless floating editor can close without invalidating
+                # its parent viewport. Reuse the live-unwrap timer to repaint it.
+                field = views[key] = seam_field(ctx)
+                if _view_fields.get(key, field) != field:
+                    _cache.clear()
+                    area.tag_redraw()
                 if space.overlay.show_edge_seams:
                     _hidden.add(key)
                     space.overlay.show_edge_seams = False
+    _view_fields.clear()
+    _view_fields.update(views)
     _restore(live, scenes)
     if not live:
         _cache.clear()
-    return .25 if _hidden or _live_uv or _live_path else None
+    return .25 if views or _hidden or _live_uv or _live_path else None
 
 
 def _points(data, scope):
@@ -144,18 +153,21 @@ def _draw():
         return
     space = ctx.space_data
     # Blender forbids RNA edits from a draw callback.
-    if space.overlay.show_edge_seams or ctx.tool_settings.use_edge_path_live_unwrap:
+    if not bpy.app.timers.is_registered(_sync):
         resume()
     from .display import shaded_3d
     from .visual import draw_surface
     fields = ctx.window_manager.axismeld_uv_fields
+    field = seam_field(ctx)
+    _view_fields[_key(space)] = field
+    seams = getattr(fields, field)
     shade = shaded_3d(ctx)
-    if not space.overlay.show_overlays or not (fields.show_uv_seams or shade) or mesh_busy(ctx):
+    if not space.overlay.show_overlays or not (seams or shade) or mesh_busy(ctx):
         return
     if _shader is None:
         _shader = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
     scope = viewport_scope(ctx)
-    batches = [(obj, _batch(obj, scope) if fields.show_uv_seams else None,
+    batches = [(obj, _batch(obj, scope) if seams else None,
                 _shade(obj, scope, ctx) if shade else None)
                for obj in ctx.objects_in_mode if obj.type == 'MESH' and obj.data.uv_layers.active
                and obj.visible_get(viewport=space)]
@@ -198,6 +210,7 @@ def release(*_):
     if bpy.app.timers.is_registered(_sync):
         bpy.app.timers.unregister(_sync)
     _restore(set())
+    _view_fields.clear()
     _cache.clear()
 
 

@@ -117,6 +117,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
             difference='Cycle black, gray, light gray and the original background in this Solid or Wireframe view.'),
     Command(interaction_keys.RECENT_TOOL, 'Last Used Tool', 'Y',
             difference='Activate the recent built-in tool for this workspace and mode. Keep tool history separate from Repeat.'),
+    Command(interaction_keys.VIRTUAL_TIME, 'Virtual Time Slider', 'K',
+            difference='Hold the shortcut and middle-drag horizontally to scrub time. Esc restores the starting frame'),
     Command(interaction_keys.TOGGLE_PIVOT, 'Toggle Edit Pivot', 'INSERT',
             difference='Enter or leave pivot editing on one static mesh. Each drag keeps the mesh in place.'),
     Command(manipulator_size.LARGER, 'Increase Manipulator Size', 'EQUAL',

@@ -9,19 +9,19 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1179,
+  "command_count": 1189,
   "category_commands": {
     "Select": 133,
-    "Display": 170,
-    "Modify": 148,
+    "Display": 172,
+    "Modify": 152,
     "Edit": 38,
     "Create": 100,
     "Mesh": 96,
     "Edit Mesh": 96,
     "Mesh Tools": 75,
     "Mesh Display": 71,
-    "Curves": 72,
-    "Surfaces": 81,
+    "Curves": 75,
+    "Surfaces": 82,
     "Deform": 99
   },
   "native_commands": [
@@ -16822,6 +16822,90 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.viewport_strokes",
+      "label": "Grease Pencil Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "STROKES"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show Grease Pencil objects in this viewport. Annotations stay unchanged.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.viewport_lattices",
+      "label": "Lattice Deformers",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "LATTICES"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show lattice objects in this viewport. Their deformation effects stay unchanged.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.isolate",
       "label": "Toggle Local View",
       "category": "Display",
@@ -21561,6 +21645,182 @@
       "source": "scripts/modules/axismeld/curve_create_options.py",
       "maya": [
         "TwoPointArcToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.strokes_to_mesh",
+      "label": "Grease Pencil Strokes to Tube Mesh",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.stroke_convert",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "MESH"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Copy current-frame Grease Pencil polylines to a constant-radius tube mesh. Keep the source. No materials, animation or Maya brush conversion. The copy is excluded from renders.",
+      "source": "scripts/modules/axismeld/stroke_convert.py",
+      "maya": [
+        "PaintEffectsToPoly"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.strokes_to_mesh.options",
+      "label": "Grease Pencil Strokes to Tube Mesh Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.stroke_convert",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "MESH"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Copy current-frame Grease Pencil polylines to a constant-radius tube mesh. Keep the source. No materials, animation or Maya brush conversion. The copy is excluded from renders.",
+      "source": "scripts/modules/axismeld/stroke_convert.py",
+      "maya": [
+        "PaintEffectsToPolyOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.strokes_to_curves",
+      "label": "Grease Pencil Strokes to Poly Curve",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.stroke_convert",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "CURVE"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Copy current-frame Grease Pencil polylines to a 3D Poly curve. Keep the source. No materials, animation or Maya brush conversion. The copy is excluded from renders.",
+      "source": "scripts/modules/axismeld/stroke_convert.py",
+      "maya": [
+        "PaintEffectsToCurve"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.strokes_to_curves.options",
+      "label": "Grease Pencil Strokes to Poly Curve Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.stroke_convert",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "CURVE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Copy current-frame Grease Pencil polylines to a 3D Poly curve. Keep the source. No materials, animation or Maya brush conversion. The copy is excluded from renders.",
+      "source": "scripts/modules/axismeld/stroke_convert.py",
+      "maya": [
+        "PaintEffectsToCurveOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -46105,6 +46365,166 @@
       "source": "scripts/modules/axismeld/target_choice_options.py",
       "maya": [
         "AddWireOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.attach_segments.options",
+      "label": "Connect Endpoint Copies Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_join_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "curve.attach_segments"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Join two copied open splines at selected endpoints with a local offset.",
+      "source": "scripts/modules/axismeld/curve_join_options.py",
+      "maya": [
+        "AttachCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.attach_segments.options",
+      "label": "Connect Boundary Copies Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_join_options",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "surface.attach_segments"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Join two copied patches along selected outer U columns with a local offset.",
+      "source": "scripts/modules/axismeld/curve_join_options.py",
+      "maya": [
+        "AttachSurfacesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.fillet_segments.options",
+      "label": "Fillet Two Touching Segments Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_join_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "curve.fillet_segments"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set the radius and U resolution of a new Bézier arc. Keep both segments.",
+      "source": "scripts/modules/axismeld/curve_join_options.py",
+      "maya": [
+        "CurveFilletOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.fit_bspline.options",
+      "label": "Fit B-spline Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_join_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "curve.fit_bspline"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set local fit tolerance and U resolution of a new cubic NURBS curve. Keep the source.",
+      "source": "scripts/modules/axismeld/curve_join_options.py",
+      "maya": [
+        "FitBSplineOptions"
       ],
       "key": null,
       "ctrl": false,

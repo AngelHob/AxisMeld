@@ -40,6 +40,7 @@ class AssetRepresentation;
 namespace ui {
 struct Layout;
 struct Block;
+struct ChannelStack;
 }  // namespace ui
 
 struct ARegion;
@@ -646,6 +647,9 @@ struct ARegionRuntime {
    */
   int offset_x = 0;
   int offset_y = 0;
+
+  /** Per-sidebar UI state, allocated only for a visible AxisMeld Channel Box. */
+  std::shared_ptr<ui::ChannelStack> channel_stack;
 
   /** Panel category to use between 'layout' and 'draw'. */
   const char *category = nullptr;

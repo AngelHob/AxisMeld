@@ -11,7 +11,7 @@ from axismeld import view_isolation as isolation
 from axismeld import component_sets, face_isolation, set_management
 from axismeld import viewport_presets as presets
 from axismeld import viewport_actions
-from axismeld.modeling_common import ADAPTED_VIEWPORT_FILTERS, ISOLATE_ACTIONS, VIEWPORT_FILTERS
+from axismeld.modeling_common import ADAPTED_VIEWPORT_FILTERS, ISOLATE_ACTIONS, VIEWPORT_FILTERS, VIEWPORT_SETTINGS
 from axismeld.translations_maya import MENU_CONTEXT
 from axismeld.modeling_common_ops import viewport_filter_checked, viewport_grid_property
 from .space_axismeld_layout import is_maya_panel, _source, _t
@@ -886,11 +886,26 @@ class VIEW3D_MT_axismeld_viewport(Menu):
 
     def draw(self, context):
         layout = self.layout
-        for action, (_, attribute) in VIEWPORT_FILTERS.items():
-            if attribute:
-                if action in {'CAMERA', 'GRID'}:
-                    layout.separator()
-                _filter_item(layout, context, action)
+        from axismeld.modeling_common_ops import command_state
+        groups = (
+            ('CURVE', 'nurbs_cvs', 'SURF', 'nurbs_hulls', 'MESH'),
+            ('HAIR', 'LATTICES', 'JOINTS', 'EMPTY', 'MOTION_TRAILS', 'pivots'),
+            ('CAMERA', 'LIGHT', 'STROKES'),
+            ('GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION'),
+        )
+        for index, group in enumerate(groups):
+            if index:
+                layout.separator()
+            for action in group:
+                if action in VIEWPORT_SETTINGS:
+                    _, command, en, zh = VIEWPORT_SETTINGS[action]
+                    state = command_state(context, command)
+                    row = layout.row()
+                    row.enabled = state is not None
+                    row.operator('axismeld.m3_setting', text=_t(context, en, zh), translate=False,
+                                 icon='CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT').action = command
+                else:
+                    _filter_item(layout, context, action)
         layout.separator()
         layout.popover(panel='VIEW3D_PT_object_type_visibility', text=_t(context, 'Object Types', '对象类型'))
 

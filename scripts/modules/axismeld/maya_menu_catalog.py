@@ -28,7 +28,7 @@ from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from . import window_preview
 from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, STEREO, WINDOW_ADAPTERS
 from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, FILTER_REASON, ISOLATE_ACTIONS, ISOLATE_REASON,
-                              ISOLATE_VIEW_REASON, VIEWPORT_FILTERS)
+                              ISOLATE_VIEW_REASON, VIEWPORT_FILTERS, VIEWPORT_SETTINGS)
 
 
 # Reviewed explicitly; dictionary order is never a choice among different actions.
@@ -134,7 +134,12 @@ _VIEWPORT_ADAPTATIONS = {
     ('maya.pane.show.viewport.' + suffix, ('Show', 'Viewport', original)): action
     for action, (suffix, original, _, _) in ADAPTED_VIEWPORT_FILTERS.items()
 }
+_VIEWPORT_SETTINGS = {
+    ('maya.pane.show.viewport.' + suffix, ('Show', 'Viewport', source)): (command, label)
+    for suffix, (source, command, label, _) in VIEWPORT_SETTINGS.items()
+}
 LIVE_INDICATORS = {
+    'display.origins': 'checkbox',
     **{'display.viewport_' + key.lower(): 'checkbox' for key in ADAPTED_VIEWPORT_FILTERS},
     'display.bone_names': 'checkbox',
     'display.surface_hulls': 'checkbox',
@@ -463,6 +468,10 @@ def rebuild_maya_menus(roots, node):
                 command, unavailable = action, ACTIONS[action]['reason']
                 if action in WINDOW_ADAPTERS:
                     label = ACTIONS[action]['label'].removesuffix(' (New Window)')
+            elif (root_id == 'pane.show' and reference.get('maya_command') == '' and
+                  (setting := _VIEWPORT_SETTINGS.get((identifier, tuple(reference.get('path', ())))))):
+                command, label = setting
+                unavailable = SPECS[command].difference
             elif (root_id == 'pane.show' and reference.get('maya_command') == '' and
                   (filter_key := _VIEWPORT_ADAPTATIONS.get((identifier, tuple(reference.get('path', ())))))):
                 command = 'display.viewport_' + filter_key.lower()

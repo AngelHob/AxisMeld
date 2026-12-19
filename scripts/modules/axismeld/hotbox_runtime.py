@@ -9,7 +9,7 @@ from threading import Lock
 from .commands import COMMANDS, PRESET_NAME
 from . import create_object_entries, edit_by_type, hotbox_files, pane_renderer, window_preview
 from .menubar_native import MEDIA_ROWS
-from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
+from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_FILES, WORKSPACE_MENU
 from . import custom_axis, hotbox_sets, menubar_actions, symmetry, tool_actions, viewport_actions, viewport_hud, window_preferences
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          TRANSFORM_OPTIONS, OPTION_ROWS, TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
@@ -44,6 +44,7 @@ MAX_WORKFLOW_BYTES = 1024 * 1024
 MAX_WORKFLOW_NODES = 4096
 MAX_TEXT = 128
 NODE_KINDS = frozenset({'menu', 'command', 'separator', 'disabled', 'setting'})
+WORKSPACE_FILE_ROWS = frozenset(WORKSPACE_COMMANDS[key] for key in WORKSPACE_FILES)
 NODE_FIELDS = frozenset({'id', 'kind', 'label', 'command', 'enabled', 'reason', 'children'})
 _MARQUEE_IDS = frozenset(root + '.select.marquee' for root in TOOL_ROOTS.values())
 UNAVAILABLE_INDICATORS = {
@@ -283,6 +284,9 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
             return menubar_actions.run(context, command, hotbox=True)
         if command in window_preferences.COMMANDS:
             return window_preferences.run(context, command)
+        if command in WORKSPACE_FILES:
+            from bl_ui import space_axismeld_workspace_exchange
+            return {'CANCELLED'} if polygon_row else space_axismeld_workspace_exchange.after_release(context, command)
         if command in WORKSPACE_COMMANDS:
             from bl_ui import space_axismeld_workspaces
             return space_axismeld_workspaces.dispatch_hotbox(context, command)
@@ -895,6 +899,9 @@ def validate_snapshot(value):
                           parent_command != viewport_actions.LOOK_THROUGH)) or
                         (node['command'] != viewport_actions.LOOK_THROUGH and children)):
                     raise ValueError('Invalid Panels row')
+            elif node['command'] in WORKSPACE_FILES or identifier in WORKSPACE_FILE_ROWS:
+                if parent_id != WORKSPACE_MENU or children or WORKSPACE_COMMANDS.get(node['command']) != identifier:
+                    raise ValueError('Invalid workspace file row')
             elif node['command'] in window_preview.ROWS or identifier in window_preview.ROWS.values():
                 if not window_preview.valid_row(identifier, node['command'], parent_id, parent_command, children):
                     raise ValueError('Invalid Windows preview command')

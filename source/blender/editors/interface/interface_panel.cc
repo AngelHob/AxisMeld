@@ -56,6 +56,7 @@
 
 #include "RNA_prototypes.hh"
 
+#include "interface_axismeld_channels.hh"
 #include "interface_intern.hh"
 
 namespace blender::ui {
@@ -1046,7 +1047,7 @@ void panels_draw(const bContext *C, ARegion *region)
     if (block.active && block.panel && !panel_is_dragging(block.panel) &&
         !block_is_search_only(&block))
     {
-      block_draw(C, &block);
+      channel_stack_draw_block(C, region, &block);
     }
   }
 
@@ -1054,9 +1055,10 @@ void panels_draw(const bContext *C, ARegion *region)
     if (block.active && block.panel && panel_is_dragging(block.panel) &&
         !block_is_search_only(&block))
     {
-      block_draw(C, &block);
+      channel_stack_draw_block(C, region, &block);
     }
   }
+  channel_stack_draw_grip(region);
 }
 
 void panels_do_after_block_layout_fns(const bContext *C, ARegion *region)
@@ -2064,6 +2066,10 @@ void panels_end(const bContext *C, ARegion *region, int *r_x, int *r_y)
     }
   }
 
+  if (channel_stack_layout(C, region, int(panel_region_offset_x_get(region)), r_x, r_y)) {
+    return;
+  }
+
   /* Re-align, possibly with animation. */
   Panel *panel;
   if (panels_need_realign(area, region, &panel)) {
@@ -2175,7 +2181,9 @@ static void panel_drag_collapse(const bContext *C,
     float xy_b_block[2] = {float(xy_dst[0]), float(xy_dst[1])};
     Panel *panel = block.panel;
 
-    if (panel == nullptr) {
+    if (!panel || !channel_stack_hit(region, &block, dragcol_data->xy_init) ||
+        !channel_stack_hit(region, &block, xy_dst))
+    {
       continue;
     }
 
@@ -2741,13 +2749,19 @@ int handler_panel_region(bContext *C,
     return retval;
   }
 
+  if (region->runtime->channel_stack &&
+      channel_stack_event(C, region, event) == WM_UI_HANDLER_BREAK)
+  {
+    return WM_UI_HANDLER_BREAK;
+  }
+
   const Button *region_active_but = region_find_active_but(region);
   const bool region_has_active_button = region_active_but &&
                                         region_active_but->type != ButtonType::Label;
 
   for (Block &block : region->runtime->uiblocks) {
     Panel *panel = block.panel;
-    if (panel == nullptr || panel->type == nullptr) {
+    if (!panel || !panel->type || !channel_stack_hit(region, &block, event->xy)) {
       continue;
     }
     /* We can't expand or collapse panels without headers, they would disappear. Layout panels can
@@ -2842,7 +2856,7 @@ PointerRNA *region_panel_custom_data_under_cursor(const bContext *C, const wmEve
   if (region) {
     for (Block &block : region->runtime->uiblocks) {
       Panel *panel = block.panel;
-      if (panel == nullptr) {
+      if (!panel || !channel_stack_hit(region, &block, event->xy)) {
         continue;
       }
 

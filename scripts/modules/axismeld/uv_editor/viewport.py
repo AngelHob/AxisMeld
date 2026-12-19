@@ -145,7 +145,8 @@ def draw_item(layout, context, node, caption):
 
 
 def _draw_visibility(layout, context):
-    layout.prop(context.window_manager.axismeld_uv_fields, 'show_uv_seams',
+    from . import seam_field
+    layout.prop(context.window_manager.axismeld_uv_fields, seam_field(context),
                 text=t(context, 'Texture Border Edges', 'UV 接缝显示'), translate=False)
 
 

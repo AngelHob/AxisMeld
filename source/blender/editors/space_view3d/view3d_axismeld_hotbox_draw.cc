@@ -36,9 +36,17 @@ std::string hotbox_display_label(const MenuNode &node, const bool compact = fals
   if (tool && source == "World") {
     return CTX_IFACE_(BLT_I18NCONTEXT_EDITOR_VIEW3D, "World");
   }
+  /* These top-level titles retain their original IDs, without the maya. prefix. */
+  if (node.id == "modeling.surfaces" || node.id == "modeling.deform") {
+    const char *label = CTX_IFACE_("AxisMeld Maya Workspace", source.c_str());
+    if (source != label) {
+      return label;
+    }
+  }
   /* Keep tool coordinate labels (e.g. Parent) separate from Maya actions and
    * Blender's default vocabulary. Both measurement and drawing use this path. */
   if (tool || node.id.starts_with("context.") || node.id.starts_with("maya.") ||
+      node.id == "pane.shading" || node.id == "pane.lighting" ||
       node.id.starts_with("zone.") ||
       node.id.starts_with("m3.") || node.id.starts_with("flow.") || node.id.starts_with("center.recent."))
   {

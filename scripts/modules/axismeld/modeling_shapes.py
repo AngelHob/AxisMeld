@@ -3,6 +3,7 @@
 from .modeling_schema import op
 from . import deformer_options, deformer_paint_entries, hook_weight_entries, shape_target_entries
 from . import curve_direction_entries, curve_endpoint_entries, target_choice_entries
+from . import curve_join_entries
 from dataclasses import replace
 
 _specs = []
@@ -655,7 +656,7 @@ _specs.extend(shape_target_entries.SPECS)
 CURVE_OPTIONS.update(shape_target_entries.OPTIONS)
 _specs.extend(hook_weight_entries.SPECS)
 CURVE_OPTIONS.update(hook_weight_entries.OPTIONS)
-for _entries in (curve_direction_entries, curve_endpoint_entries, target_choice_entries):
+for _entries in (curve_direction_entries, curve_endpoint_entries, target_choice_entries, curve_join_entries):
     _specs.extend(_entries.SPECS)
     CURVE_OPTIONS.update(_entries.OPTIONS)
 

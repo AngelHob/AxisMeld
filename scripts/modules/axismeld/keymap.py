@@ -23,6 +23,7 @@ CONTEXT_TARGETS = {COMPONENT_HOTBOX: ('Object Mode', 'Mesh'),
                    CREATE_HOTBOX: ('Object Mode',), MODEL_HOTBOX: ('Object Mode', 'Mesh')}
 CONTEXT_HOTBOXES = frozenset(CONTEXT_TARGETS)
 HELD_GESTURES = {
+    interaction_keys.VIRTUAL_TIME: 'axismeld.virtual_time',
     SOFT_SELECT: 'view3d.axismeld_soft_selection',
     'transform.edit_pivot': 'view3d.axismeld_pivot',
     interaction_keys.TOGGLE_PIVOT: 'view3d.axismeld_pivot',
@@ -85,6 +86,8 @@ def command_targets(command):
         return ('3D View Generic',)
     if command in SELECTION_COMMANDS:
         return SELECTION_MAPS
+    if command == interaction_keys.VIRTUAL_TIME:
+        return (*SELECTION_MAPS, 'Curve', 'Lattice')
     if command == interaction_keys.CYCLE_RIG:
         return ('Pose',)
     if command in interaction_keys.VIEW_TIME:
@@ -142,7 +145,7 @@ def validate_global_bindings(base, bindings):
     # dispatch e.g. object.delete in place of the requested menu set.
     defaults = baseline_bindings()
     remaps = [(command, event) for command, event in bindings.items()
-              if (command in MENU_SET_COMMANDS or command in VIEW_STEP_KEYS)
+              if (command in MENU_SET_COMMANDS or command in VIEW_STEP_KEYS or command == interaction_keys.VIRTUAL_TIME)
               and event and event != defaults[command]]
     if not remaps:
         return
@@ -167,7 +170,11 @@ def validate_global_bindings(base, bindings):
                     event.get('key_modifier', 'NONE') != 'NONE' or event.get('hyper') == 1):
                 continue
             for command, owned in remaps:
-                if command in VIEW_STEP_KEYS:
+                if command == interaction_keys.VIRTUAL_TIME:
+                    if (name not in (*command_targets(command), 'Object Non-modal', '3D View Generic', '3D View')
+                            or operator == HELD_GESTURES[command]):
+                        continue
+                elif command in VIEW_STEP_KEYS:
                     if name not in {'Object Mode', 'Mesh', 'Object Non-modal', '3D View Generic', '3D View'}:
                         continue
                     if operator == 'axismeld.command' and data and ('command', command) in data.get('properties', ()):
@@ -335,7 +342,8 @@ def generate_keymaps(base, bindings):
             if command == 'hotbox.open' or ((command in MENU_SET_COMMANDS or command in VIEW_MODE_KEYS)
                                             and not menu_set_map):
                 continue
-            if command in {interaction_keys.RECENT_TOOL, interaction_keys.mask_menu.COMPONENT}:
+            if command in {interaction_keys.RECENT_TOOL, interaction_keys.mask_menu.COMPONENT,
+                           interaction_keys.VIRTUAL_TIME}:
                 if (not mode_map and (name not in {'Curve', 'Lattice'} or
                                       args.get('space_type', 'EMPTY') != 'EMPTY' or
                                       args.get('region_type', 'WINDOW') != 'WINDOW')):
@@ -355,11 +363,18 @@ def generate_keymaps(base, bindings):
                 operator = command_operator(command, name)
                 # Held gestures must see the real key PRESS, including user remaps.
                 if command in HELD_GESTURES:
-                    if mode_map or (command == SOFT_SELECT and name in {'Curve', 'Lattice'} and
+                    if mode_map or (command in {SOFT_SELECT, interaction_keys.VIRTUAL_TIME} and name in {'Curve', 'Lattice'} and
                                     args.get('space_type', 'EMPTY') == 'EMPTY' and
                                     args.get('region_type', 'WINDOW') == 'WINDOW'):
                         args_held = ({'properties': [('toggle', True)]}
                                      if command == interaction_keys.TOGGLE_PIVOT else None)
+                        if (command == interaction_keys.VIRTUAL_TIME and name == 'Mesh' and
+                                event['type'] == 'K' and not any(event.get(mod) for mod in MODIFIERS)):
+                            knife = ('wm.tool_set_by_id', {'type': 'K', 'value': 'PRESS'},
+                                     {'properties': [('name', 'builtin.knife'), ('cycle', True)]})
+                            if knife not in content['items']:
+                                continue
+                            args_held = {'properties': [('fallback', 'KNIFE')]}
                         content['items'].insert(0, (operator, dict(event), args_held))
                     continue
                 key_event = dict(event)
@@ -538,6 +553,8 @@ def interaction_key_free(context, command, event):
                 continue
             if (item.idname in {'axismeld.command', 'axismeld.bone_command'} and
                     getattr(item.properties, 'command', '') == command):
+                continue
+            if command == interaction_keys.VIRTUAL_TIME and item.idname == HELD_GESTURES[command]:
                 continue
             if not (item.is_user_defined or item.is_user_modified or item.id <= 0):
                 continue

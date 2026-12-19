@@ -102,6 +102,8 @@ TOOL_LABELS = {
 
 MENU_LABELS = {
     # Viewport and window terms from Maya 2026.2. Keep Blender's own labels separate.
+    'Shading': '着色',
+    'Lighting': '照明',
     'Backface Culling': '背面消隐',
     'Even Anchor Tangents': '平坦锚点切线',
     'Channel Box / Layer Editor': '通道盒/层编辑器',

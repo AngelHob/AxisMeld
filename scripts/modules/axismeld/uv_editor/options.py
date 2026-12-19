@@ -73,7 +73,7 @@ GROUPS = {
     'wire': 'wire_tint object_wire_color object_wire_alpha wire_color wire_alpha',
     'shade': 'shade_mode shade_seed shade_alpha front_color front_alpha back_color back_alpha shade_3d active_on_top',
     'distortion': 'distortion_mode distortion_alpha',
-    'border': 'border_color border_width show_uv_seams',
+    'border': 'border_color border_width show_uv_seams show_uv_seams_without_editor',
     'grid': 'grid_mode grid_u grid_v grid_divisions grid_subdivisions grid_numbers grid_lines grid_color grid_alpha',
     'stats': 'hud_shells hud_overlap hud_reversed hud_used hud_u hud_v',
     'assign_checker checker': 'checker_mode checker_a checker_b checker_size checker_gradient '
@@ -156,7 +156,8 @@ LABELS = {
     'shade_3d': ('Show in 3D', '在 3D 视图中显示'), 'active_on_top': ('Active Object on Top', '活动物体置顶'),
     'distortion_mode': ('Evaluation', '评估方式'), 'distortion_alpha': ('Alpha', '不透明度'),
     'border_color': ('Edge Color', '边颜色'), 'border_width': ('Edge Width', '边宽度'),
-    'show_uv_seams': ('Show in 3D', '在 3D 视图中显示'),
+    'show_uv_seams': ('3D View with UV Editor', '打开 UV 编辑器时显示'),
+    'show_uv_seams_without_editor': ('3D View without UV Editor', '关闭 UV 编辑器时显示'),
     'grid_mode': ('Grid Spacing', '栅格间隔'), 'grid_u': ('Grid Width', '栅格宽度'),
     'grid_v': ('Grid Height', '栅格高度'), 'grid_divisions': ('Lines per Unit', '每单位线数'),
     'grid_subdivisions': ('Subdivisions', '细分'), 'grid_numbers': ('Grid Numbers', '栅格编号'),

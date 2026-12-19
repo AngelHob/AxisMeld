@@ -11,6 +11,7 @@ RECENT_TOOL = 'tool.recent'
 ISOLATE_SELECTED = 'display.isolate_selected'
 CYCLE_BACKGROUND = cycle_background.KEY
 TOGGLE_PIVOT = 'transform.toggle_pivot'
+VIRTUAL_TIME = 'time.virtual_slider'
 SIZE_KEYS = frozenset({manipulator_size.LARGER, manipulator_size.SMALLER})
 CYCLE_RIG = cycle_rig.KEY
 BONE_COMMANDS = frozenset({CYCLE_RIG, select_bones_entries.BONES, select_bones_entries.NAMES})
@@ -23,9 +24,11 @@ VIEW_TIME = frozenset((*viewport_time.ACTIONS, *viewport_time.PIES))
 REPEAT = viewport_time.REPEAT | frozenset(WALK)
 OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK})
 VIEW = menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS | {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | SIZE_KEYS | VIEW_TIME
-KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED}
-ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS)
+KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED, VIRTUAL_TIME}
+ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS, {VIRTUAL_TIME})
 ALIASES = {
+    'TimeDraggerToolActivate': VIRTUAL_TIME,
+    'TimeDraggerToolDeactivate': VIRTUAL_TIME,
     **{rtc: key for key, rtc, *_ in viewport_time.BINDINGS},
     **{'PickWalk' + direction.title(): key for key, direction in WALK.items()},
     'SelectComponentToolMarkingMenu': mask_menu.COMPONENT,
