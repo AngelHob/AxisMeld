@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R225–R228 · 退空后插环、通道路径与层成员（开发中）
+
+- [多切割退空插环](development/2026-12-20-cut-restart-loop.md)、[时间轴适配显示](development/2026-12-20-timemarkmenu.md)、[复制通道路径](development/2026-12-20-dockclipboard.md)、[层成员](development/2026-12-20-layercontext.md)进入本地源码。
+
 ## 2026-12-20 · R221–R224 · 重起多切割、工具提示及拍屏图片（开发中）
 
 - [退空后重新吸附](development/2026-12-20-cutinteraction.md)、[恢复拖切与两击](development/2026-12-20-cut-restart-slice.md)、[工具提示](development/2026-12-20-mainhelp.md)及[拍屏图像空物体](development/2026-12-20-imagefilter.md)进入本地源码。

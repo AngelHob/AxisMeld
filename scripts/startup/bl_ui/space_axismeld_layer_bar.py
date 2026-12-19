@@ -4,8 +4,8 @@
 from itertools import count
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty, StringProperty
-from bpy.types import Menu, Operator
+from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
+from bpy.types import Menu, Operator, UIList
 
 from .space_axismeld_layer_edit import _source, _writable
 from .space_axismeld_layout import _t, is_maya_panel
@@ -650,6 +650,57 @@ def _draw_member_batch(layout, context, state):
     op.source = batch[0] if batch else ''
 
 
+class AXISMELD_UL_layer_members(UIList):
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
+        row = layout.row(align=True)
+        row.label(text=item.name, translate=False, icon_value=icon)
+        if item.library:
+            row.label(text=item.library.name, translate=False, icon='LINKED')
+
+
+class AXISMELD_OT_browse_layer_members(Operator):
+    bl_idname = 'axismeld.browse_layer_members'
+    bl_label = 'Browse Direct Members'
+    bl_options = {'INTERNAL'}
+
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    index: IntProperty(default=0, options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'List direct members including hidden objects without changing selection',
+                  '列出直属成员，包含隐藏物体，不改变选择')
+
+    def invoke(self, context, event):
+        layer = requested_layer(context, self.token, self.request)
+        if layer is None:
+            return {'CANCELLED'}
+        self._origin = (_source(context), context.workspace.session_uid, layer.name)
+        return context.window_manager.invoke_popup(self, width=390)
+
+    def draw(self, context):
+        layout = self.layout
+        if not context.area or context.area.type != 'VIEW_3D' or not is_maya_panel(context):
+            return
+        _, layer = _row(context, self.request.partition('|')[0])
+        if not layer or self._origin != (_source(context), context.workspace.session_uid, layer.name):
+            layout.label(text=_t(context, 'Reopen the layer menu', '请重新打开层菜单'),
+                         translate=False, icon='INFO')
+            return
+        collection = layer.collection
+        layout.label(text=layer.name, icon='OUTLINER_COLLECTION', translate=False)
+        total = len(collection.objects)
+        if not total:
+            layout.label(text=_t(context, 'No direct members', '没有直属成员'), translate=False)
+            return
+        title = _t(context, 'Direct members including hidden objects', '直属成员（含隐藏物体）')
+        layout.label(text=f'{title} · {total}', translate=False)
+        # Native list filtering and scrolling. The index belongs solely to this popup.
+        layout.template_list('AXISMELD_UL_layer_members', '', collection, 'objects',
+                             self, 'index', rows=min(8, total))
+
+
 class VIEW3D_MT_axismeld_layer_row_context(Menu):
     bl_label = 'Display Layer'
 
@@ -664,6 +715,11 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
         request = _request(context, layer)
         layout = self.layout
         _draw_members(layout, context, layer, request)
+        browse = layout.row()
+        browse.operator_context = 'INVOKE_DEFAULT'
+        op = browse.operator('axismeld.browse_layer_members', icon='VIEWZOOM',
+                             text=_t(context, 'Browse Direct Members...', '浏览直属成员…'), translate=False)
+        op.token, op.request = str(layer.collection.session_uid), request
         state = _display(context)
         if len(state.selected) > 1 and _identity(layer) in state.selected:
             _draw_member_batch(layout, context, state)
@@ -1073,6 +1129,8 @@ classes = (
     AXISMELD_OT_layer_row,
     AXISMELD_OT_layer_visibility,
     AXISMELD_OT_layer_selected_members,
+    AXISMELD_UL_layer_members,
+    AXISMELD_OT_browse_layer_members,
     VIEW3D_MT_axismeld_layers,
     VIEW3D_MT_axismeld_layer_row_context,
     VIEW3D_MT_axismeld_layer_options,

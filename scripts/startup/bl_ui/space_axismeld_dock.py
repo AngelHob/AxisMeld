@@ -637,6 +637,64 @@ class AXISMELD_OT_select_channel(Operator):
         return {'FINISHED'}
 
 
+def _path_source(context, targets):
+    owner = context.active_object
+    target = _target(context)
+    return repr((context.workspace.session_uid, owner.as_pointer(), owner.name,
+                 owner.library.filepath if owner.library else '', target.as_pointer(), targets))
+
+
+class AXISMELD_OT_copy_channel_paths(Operator):
+    bl_idname = 'axismeld.copy_channel_paths'
+    bl_label = 'Copy Channel Paths'
+    bl_options = {'INTERNAL'}
+
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    mask: IntProperty(min=0, max=1023, options={'HIDDEN', 'SKIP_SAVE'})
+    clicked: IntProperty(default=-1, min=-1, max=9, options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        return _t(context, 'Copy active object or bone paths to the system clipboard, one per line. '
+                  'Hold Shift for full bpy paths. Copied values stay available.',
+                  '将活动物体或骨骼的通道路径逐行复制到系统剪贴板。按住 Shift 复制完整 bpy 路径。保留已复制的通道数值。')
+
+    def invoke(self, context, event):
+        from .space_axismeld_layout import _t
+        if not self.token or self.token != _channel_token(context):
+            return {'CANCELLED'}
+        view = _channel_view(context, self.token)
+        if self.display != repr(view) or self.source != _path_source(context, _channel_targets(context)):
+            return {'CANCELLED'}
+        _, shown, selected, _ = view
+        clicked = 1 << self.clicked if self.clicked >= 0 else 0
+        mask = clicked if clicked and not clicked & selected else selected
+        if not mask or self.mask != mask or mask & ~shown:
+            return {'CANCELLED'}
+        target = _target(context)
+        if target.id_data != context.active_object:
+            return {'CANCELLED'}
+        try:
+            paths = []
+            for prop, index in channel_actions.fields(target, mask):
+                # Let RNA handle bone name escaping and library-qualified ID paths.
+                relative = target.path_from_id(prop)
+                path = target.path_from_module(prop, index) if event.shift else f'{relative}[{index}]'
+                if not relative or not path or '\n' in path or '\r' in path:
+                    raise ValueError
+                paths.append(path)
+            if len(paths) != mask.bit_count():
+                return {'CANCELLED'}
+            context.window_manager.clipboard = '\n'.join(paths)
+        except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+            self.report({'WARNING'}, _t(context, 'Cannot copy these channel paths', '无法复制这些通道路径'))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 class AXISMELD_OT_copy_channels(Operator):
     bl_idname = 'axismeld.copy_channels'
     bl_label = 'Copy Selected Attribute Values'
@@ -1175,9 +1233,9 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
     mute_targets = (channel_mute.plans(context, _target(context), mask, targets)
                     if section in {'ALL', 'CHANNELS'} else {})
     actions = {
-        'ALL': (*animation, 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK', 'LOCK_HIDE'),
+        'ALL': (*animation, 'COPY', 'PASTE', 'PATHS', 'RESET', 'LOCK', 'UNLOCK', 'LOCK_HIDE'),
         'CHANNELS': animation,
-        'EDIT': ('COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK', 'LOCK_HIDE'),
+        'EDIT': ('COPY', 'PASTE', 'PATHS', 'RESET', 'LOCK', 'UNLOCK', 'LOCK_HIDE'),
         'OBJECT': ('KEY_ALL',),
     }[section]
     for action in actions:
@@ -1190,7 +1248,12 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
             row.enabled = bool(mask) and token not in _scrub_preview
         else:
             row.enabled = action in {'KEY_ALL', 'BREAKDOWN_ALL'} or bool(values if action == 'PASTE' else mask)
-        if action == 'COPY':
+        if action == 'PATHS':
+            op = row.operator('axismeld.copy_channel_paths', icon='RNA', translate=False,
+                              text=_t(context, 'Copy Channel Paths (Shift for Full)', '复制通道路径（Shift 完整）'))
+            op.source = _path_source(context, targets)
+            op.clicked = paste_row
+        elif action == 'COPY':
             op = row.operator('axismeld.copy_channels', icon='COPYDOWN', translate=False,
                               text=_t(context, 'Copy Selected Attribute Values', '复制选定属性值'))
         else:
@@ -3274,6 +3337,7 @@ classes = (
     AXISMELD_OT_select_channel,
     AXISMELD_OT_channel_scrub,
     AXISMELD_OT_copy_channels,
+    AXISMELD_OT_copy_channel_paths,
     AXISMELD_OT_channel_action,
     VIEW3D_MT_axismeld_channel_freeze,
     VIEW3D_MT_axismeld_channel_groups,

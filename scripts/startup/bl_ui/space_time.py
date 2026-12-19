@@ -892,6 +892,61 @@ class TIME_MT_axismeld_bookmarks(Menu):
             op.start, op.end, op.name, op.owner = start, end, name, str(scene.session_uid)
 
 
+class ACTION_OT_axismeld_frame_time_selection(Operator):
+    """Fit the highlighted time interval without changing playback or selecting keys"""
+    bl_idname = "action.axismeld_frame_time_selection"
+    bl_label = "Frame Highlighted Time Range"
+    bl_options = {'INTERNAL'}
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return (_maya_timeline(context) and context.region and context.region.type == 'WINDOW' and
+                not context.screen.is_animation_playing and _time_owner(context) in _time_ranges and
+                bpy.ops.view2d.zoom_border.poll())
+
+    def execute(self, context):
+        owner = _time_owner(context)
+        selection = _time_ranges.get(owner)
+        region = context.region
+        if not selection or self.source != str((owner, selection)) or min(region.width, region.height) < 2:
+            return {'CANCELLED'}
+        # Keep complete endpoint cells, including a highlight without any keys.
+        # Timeline locks vertical zoom. Let View2D handle horizontal limits and syncing.
+        left, right = _range_pixels(region.view2d, selection)
+        pad = max(1, (right - left) // 20)
+        if left - pad < -2147483648 or right + pad > 2147483647:
+            return {'CANCELLED'}
+        return bpy.ops.view2d.zoom_border('EXEC_DEFAULT', False, zoom_out=False,
+                                          xmin=left - pad, xmax=right + pad,
+                                          ymin=0, ymax=region.height - 1)
+
+
+class TIME_MT_axismeld_frame_time(Menu):
+    bl_label = "Frame Timeline"
+
+    @classmethod
+    def poll(cls, context):
+        return _maya_timeline(context)
+
+    def draw(self, context):
+        from bl_ui.space_axismeld_layout import _t
+        layout = self.layout
+        layout.operator_context = 'EXEC_REGION_WIN'
+        owner = _time_owner(context)
+        selection = _time_ranges.get(owner)
+        label = _t(context, "Highlighted Time Range", "高亮选段")
+        if selection:
+            label += "  {} – {}".format(*selection)
+        op = layout.operator("action.axismeld_frame_time_selection", text=label, translate=False)
+        op.source = str((owner, selection))
+        layout.operator("anim.scene_range_frame", translate=False,
+                        text=_t(context, "Playback Range", "播放范围"))
+        layout.operator("action.view_frame", translate=False,
+                        text=_t(context, "Center Current Frame", "居中当前帧"))
+
+
 def maya_timeline_context_menu(layout, context):
     if not _maya_timeline(context):
         return
@@ -900,6 +955,7 @@ def maya_timeline_context_menu(layout, context):
     _playback_speed_menu(layout, context)
     layout.menu("TIME_MT_axismeld_loop", text=_t(context, "Playback Looping", "循环播放"), translate=False)
     layout.menu("TIME_MT_axismeld_range", text=_t(context, "Set Range To", "将范围设为"), translate=False)
+    layout.menu("TIME_MT_axismeld_frame_time", text=_t(context, "Frame Timeline", "适配显示"), translate=False)
     layout.prop(context.space_data, "show_seconds",
                 text=_t(context, "Use Timecode on Ruler", "标尺使用时间码"), translate=False)
     layout.separator()
@@ -1315,6 +1371,8 @@ classes = (
     ACTION_OT_axismeld_jump_bookmark,
     ACTION_OT_axismeld_apply_bookmark_range,
     ACTION_OT_axismeld_frame_bookmark,
+    ACTION_OT_axismeld_frame_time_selection,
+    TIME_MT_axismeld_frame_time,
     TIME_MT_axismeld_bookmarks,
     TIME_MT_axismeld_playback_speed,
     TIME_MT_axismeld_loop,

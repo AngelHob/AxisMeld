@@ -1213,10 +1213,24 @@ static void knife_draw_slice_side(const KnifeTool_OpData &data, const uint pos)
   GPU_depth_test(depth);
 }
 
+static bool knife_restart_loop(const bContext *C,
+                               const KnifeTool_OpData &data,
+                               const wmEvent &event,
+                               int button);
+
 /* Modal loop selection drawing callback. */
 static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
 {
   const KnifeTool_OpData *kcd = static_cast<const KnifeTool_OpData *>(arg);
+  if (kcd->axismeld_restarting && region->runtime->gizmo_map &&
+      WM_gizmomap_group_find(region->runtime->gizmo_map, "MESH_GGT_knife_preview"))
+  {
+    const wmWindow *window = CTX_wm_window(C);
+    const wmEvent *event = window ? window->runtime->eventstate : nullptr;
+    if (event && knife_restart_loop(C, *kcd, *event, LEFTMOUSE)) {
+      return; /* The idle tool's paint cursor owns the loop and its seed marker. */
+    }
+  }
   GPU_depth_test(GPU_DEPTH_NONE);
 
   GPU_matrix_push_projection();
@@ -6297,6 +6311,21 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
     }
   }
 
+  if (kcd->axismeld_restarting && (event->modifier & KM_CTRL)) {
+    const int button = event->type == EVT_MODAL_MAP ? event->prev_type : event->type;
+    const int value = event->type == EVT_MODAL_MAP ? event->prev_val : event->val;
+    if (value == KM_PRESS && ELEM(button, LEFTMOUSE, MIDDLEMOUSE) &&
+        knife_restart_loop(C, *kcd, *event, button) && CTX_wm_area(C) &&
+        BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) == kcd->region &&
+        !knife_has_cut_segment(kcd))
+    {
+      /* The WM restores the original mouse event before evaluating the tool keymap.
+       * Do not reuse temporary vertices invalidated by Knife undo for the next loop. */
+      ED_region_tag_redraw(kcd->region);
+      return knife_discard_stroke(C, op) | OPERATOR_PASS_THROUGH;
+    }
+  }
+
   if (knife_maya_input(C, op, *kcd, *event, mval, action)) {
     return OPERATOR_RUNNING_MODAL;
   }
@@ -7269,7 +7298,7 @@ static void knife_loop_fit(const KnifeTool_OpData &data,
   path.fitted_cage = std::move(cage);
 }
 
-static int knife_loop_hover_mode(bContext *C, const wmEvent &event)
+static int knife_loop_hover_mode(const bContext *C, const wmEvent &event, const int button = LEFTMOUSE)
 {
   if ((U.flag & USER_AXISMELD_BLENDER_UI) ||
       !ELEM(event.modifier, KM_CTRL, KM_CTRL | KM_SHIFT))
@@ -7283,7 +7312,7 @@ static int knife_loop_hover_mode(bContext *C, const wmEvent &event)
   }
   /* Do not advertise an action removed or replaced by the user's tool keymap. */
   wmEvent click = event;
-  click.type = LEFTMOUSE;
+  click.type = button;
   click.val = KM_PRESS;
   for (const wmKeyMapItem &item : map->items) {
     if (!(item.flag & KMI_INACTIVE) && WM_event_match(&click, &item)) {
@@ -7293,6 +7322,21 @@ static int knife_loop_hover_mode(bContext *C, const wmEvent &event)
     }
   }
   return KNIFE_LOOP_OFF;
+}
+
+static bool knife_restart_loop(const bContext *C,
+                               const KnifeTool_OpData &data,
+                               const wmEvent &event,
+                               const int button)
+{
+  const ScrArea *area = CTX_wm_area(C);
+  return data.axismeld_restarting && data.mode == MODE_IDLE && data.no_cuts &&
+         !data.copied_while_cutting && !data.slice.active && !data.angle_snapping &&
+         !data.axis_constrained && !data.reposition.button && !event.keymodifier &&
+         data.region == CTX_wm_region(C) && area && area->runtime.tool &&
+         STREQ(area->runtime.tool->idname, "builtin.knife") &&
+         STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && BLI_stack_is_empty(data.undostack) &&
+         knife_loop_hover_mode(C, event, button) != KNIFE_LOOP_OFF;
 }
 
 static bool knife_loop_path(KnifeTool_OpData &data,
@@ -7506,8 +7550,14 @@ static void knife_preview_draw(bContext *C,
   wmWindow *win = CTX_wm_window(C);
   const wmEvent *event = win->runtime->eventstate;
   wmOperatorType *ot = WM_operatortype_find("MESH_OT_knife_tool", false);
-  if (!event || WM_operator_find_modal_by_type(win, ot)) {
+  if (!event) {
     return;
+  }
+  if (const wmOperator *modal = WM_operator_find_modal_by_type(win, ot)) {
+    const auto *stroke = static_cast<const KnifeTool_OpData *>(modal->customdata);
+    if (!stroke || !knife_restart_loop(C, *stroke, *event, LEFTMOUSE)) {
+      return;
+    }
   }
   const int loop = event->modifier ? knife_loop_hover_mode(C, *event) : KNIFE_LOOP_OFF;
   if (event->modifier && !loop) {

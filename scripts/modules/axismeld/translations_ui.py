@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Frame Timeline': '适配显示',
+    'Frame Highlighted Time Range': '适配高亮选段',
+    'Copy Channel Paths': '复制通道路径',
+    'Browse Direct Members': '浏览直属成员',
     'Near/Mid/Far Stereo Camera Group...': '近中远立体摄影机组…',
     'Stereo Camera Settings': '立体摄影机设置',
     'Stereo Camera Group Settings': '立体摄影机组设置',

@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Fit the highlighted time interval without changing playback or selecting keys': '将高亮时间段置于视窗内，不更改播放范围或选择关键帧',
     'Image Empty overrides require an updated application and a Maya viewport': '图像空物体覆盖需要新版应用和 Maya 视区',
     'Enable Empties in Playblast first': '请先在拍屏中启用空物体',
     'Allow image empties in Playblast without changing camera backgrounds.': '允许拍屏显示图像空物体，不改变摄影机背景。',
