@@ -1,5 +1,11 @@
 # AxisMeld 整体规划与路线图
 
+[主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
+
+## 2026-12-20 · R111 · 接手入口
+
+- [交互开发接手指南](development/2026-12-20-workflow-guide.md)按主页面、工具架、侧栏、输入与建模分工。
+
 ## 2026-12-20 · R110 · 创建过程中按住 X、V、C 吸附（开发中）
 
 - [创建时临时吸附](development/2026-12-20-creation-snap.md)独立于场景设置，复用变换已有的目标顺序和曲线命中。

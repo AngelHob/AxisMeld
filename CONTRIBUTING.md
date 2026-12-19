@@ -1,6 +1,8 @@
 # 在现有 AxisMeld 上继续开发
 
-当前入口是 [Relations](docs/compatibility/2026-12-17-relations-acceptance.md)。组件集、姿态集、独立显示、外部宿主分开验收。运行 `python -B tools/axismeld/quickcheck.py --list` 查看独立检查，按[改动范围](docs/development/2026-12-17-focused-checks.md)使用 `--only`。团队共用已验结果，真实窗口和外部图形宿主在同一台机器串行运行。
+当前主线先看[主界面与建模接手指南](docs/development/2026-12-20-workflow-guide.md)，按入口找代码、设计和[待验记录](docs/development/2026-12-19-interaction-worklist.md)。交互预览 R17 和之后的源码处于不同阶段。这轮先完成功能，后续再集中逐项验证，整包长测另排。
+
+关系模块参见 [Relations](docs/compatibility/2026-12-17-relations-acceptance.md)。组件集、姿态集、独立显示、外部宿主分开验收。运行 `python -B tools/axismeld/quickcheck.py --list` 查看独立检查，按[改动范围](docs/development/2026-12-17-focused-checks.md)使用 `--only`。团队共用已验结果，真实窗口和外部图形宿主在同一台机器串行运行。
 
 面板与动画参见[面板与动画验收](docs/compatibility/2026-12-17-panels-acceptance.md)。输入改动用上一版保存的首选项再启动新版实测。时间书签除了窗口回放，还要检查存盘数据、跨场景复制、转为姿态标记和退出释放。各组使用单独的输出目录，同机图形回放按顺序执行。
 
