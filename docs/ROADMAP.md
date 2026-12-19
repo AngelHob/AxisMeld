@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R124 · 后续拖动的精细与快速调整（开发中）
+
+- [创建拖动速度](development/2026-12-20-placement-precision.md)按阶段复用原有视窗投影。
+
 ## 2026-12-20 · R120–R123 · 七种多边形的交互创建（开发中）
 
 - [多边形交互放置](development/2026-12-20-polygon-placement.md)覆盖七种补充形状，复用原生创建与已接入的网格构建。

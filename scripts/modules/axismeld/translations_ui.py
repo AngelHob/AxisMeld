@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Fine Adjustment': '精细调整',
+    'Fast Adjustment': '快速调整',
     'Drag Coil Count': '左右拖动调整圈数',
     'Drag Wall Thickness': '左右拖动调整壁厚',
     'Choose the checked guide again to turn off the preview in this viewport, even when hidden. Camera and output stay unchanged.': '再次选择已勾选的参考框即可关闭本视图预览，隐藏时也可关闭。摄影机和输出保持不变。',

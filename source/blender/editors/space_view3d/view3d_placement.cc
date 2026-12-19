@@ -215,6 +215,9 @@ struct InteractivePlaceData {
   AxisMeldSnapKeys snap_keys;
   bool default_modifiers;
   bool center_ctrl;
+  bool adjust_rate;
+  int last_xy[2];
+  float adjusted_delta[2];
   unsigned int collection_uid;
 
   /* WORKAROUND: We need to remove #SCE_SNAP_TO_GRID temporarily. */
@@ -1145,6 +1148,31 @@ static AxisMeldSnapKey placement_snap_key(const wmEventType type)
   }
 }
 
+static bool placement_adjusting(const InteractivePlaceData *ipd)
+{
+  return ipd->adjust_rate && ipd->step_index == STEP_DEPTH;
+}
+
+static void placement_drag_begin(InteractivePlaceData *ipd, const wmEvent *event)
+{
+  copy_v2_v2_int(ipd->press_xy, event->xy);
+  copy_v2_v2_int(ipd->last_xy, event->xy);
+  zero_v2(ipd->adjusted_delta);
+  ipd->dragged = false;
+}
+
+/* Scale only new travel. Changing speed at rest must not change the result. */
+static void placement_drag_advance(InteractivePlaceData *ipd, const wmEvent *event)
+{
+  const bool fine = ipd->adjust_rate && (event->modifier & KM_CTRL);
+  const bool fast = ipd->adjust_rate && (event->modifier & KM_SHIFT);
+  const float rate = fine == fast ? 1.0f : (fine ? 0.1f : 5.0f);
+  for (int i = 0; i < 2; i++) {
+    ipd->adjusted_delta[i] += rate * float(event->xy[i] - ipd->last_xy[i]);
+  }
+  copy_v2_v2_int(ipd->last_xy, event->xy);
+}
+
 static void placement_target_update(InteractivePlaceData *ipd)
 {
   if (ipd->shape == AX_SHAPE_NONE || !ipd->snap_state) {
@@ -1152,7 +1180,7 @@ static void placement_target_update(InteractivePlaceData *ipd)
   }
   auto &flags = ipd->snap_state->flag;
   flags |= V3D_SNAPCURSOR_AXISMELD_PLACEMENT;
-  if (ipd->center_ctrl) {
+  if (ipd->center_ctrl || placement_adjusting(ipd)) {
     flags |= V3D_SNAPCURSOR_AXISMELD_CENTER_CTRL;
   }
   flags &= ~V3D_SNAPCURSOR_AXISMELD_TARGETS;
@@ -1414,19 +1442,19 @@ static void placement_modifier_setup(bContext *C, wmOperator *op, InteractivePla
     return;
   }
   ipd->default_modifiers = true;
-  if (ipd->nurbs == NURBS_DISABLED && ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE &&
-      ipd->shape != AX_SHAPE_DISC)
-  {
+  if (ipd->nurbs == NURBS_DISABLED) {
     const wmKeyMap *cursor_map = WM_keymap_find_all(
         wm, "Generic Gizmo Tweak Modal Map", SPACE_EMPTY, RGN_TYPE_WINDOW);
-    ipd->center_ctrl = cursor_map && !(cursor_map->flag & KEYMAP_USER_MODIFIED);
+    ipd->adjust_rate = cursor_map && !(cursor_map->flag & KEYMAP_USER_MODIFIED);
+    ipd->center_ctrl = ipd->adjust_rate && ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE &&
+                       ipd->shape != AX_SHAPE_DISC;
   }
 }
 
 /* A swap is its own inverse. Use the same mapping for the event and the status hint. */
 static int placement_action(const InteractivePlaceData *ipd, const int action)
 {
-  if (ipd->center_ctrl) {
+  if (ipd->center_ctrl || placement_adjusting(ipd)) {
     switch (action) {
       case PLACE_MODAL_SNAP_ON:
         return PLACE_MODAL_PIVOT_CENTER_ON;
@@ -1445,6 +1473,10 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
 {
   InteractivePlaceData *ipd = static_cast<InteractivePlaceData *>(op->customdata);
   WorkspaceStatus status(C);
+  const auto rate_hint = [&]() {
+    status.item(IFACE_("Fine Adjustment"), ICON_EVENT_CTRL);
+    status.item(IFACE_("Fast Adjustment"), ICON_EVENT_SHIFT);
+  };
   if (ipd->detail_step) {
     char value[128];
     if (ipd->shape == AX_SHAPE_PIPE) {
@@ -1460,6 +1492,9 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
     }
     status.item(value, ICON_MOUSE_LMB_DRAG);
     status.item(IFACE_("Use Default"), ICON_MOUSE_LMB);
+    if (placement_adjusting(ipd)) {
+      rate_hint();
+    }
     status.item(IFACE_("Cancel"), ICON_EVENT_ESC);
     return;
   }
@@ -1484,7 +1519,12 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
                 ICON_MOUSE_LMB);
   }
   status.item(IFACE_("Cancel"), ICON_EVENT_ESC);
-  if (!placement_radial(ipd) || (placement_radial_depth(ipd) && ipd->step_index == STEP_DEPTH)) {
+  if (placement_adjusting(ipd)) {
+    rate_hint();
+  }
+  else if (!placement_radial(ipd) ||
+           (placement_radial_depth(ipd) && ipd->step_index == STEP_DEPTH))
+  {
     status.opmodal(IFACE_("Fixed Aspect"),
                    op->type,
                    PLACE_MODAL_FIXED_ASPECT_ON,
@@ -1976,6 +2016,90 @@ static bool placement_drag_point(InteractivePlaceData *ipd,
   return true;
 }
 
+static void placement_cursor_update(bContext *C,
+                                    InteractivePlaceData *ipd,
+                                    const wmEvent *event,
+                                    const bool second_press)
+{
+  ARegion *region = ipd->region;
+  const bool gesture = ipd->shape != AX_SHAPE_NONE;
+  float mval_fl[2];
+  WM_event_drag_start_mval_fl(event, region, mval_fl);
+  if (placement_adjusting(ipd)) {
+    placement_drag_advance(ipd, event);
+    for (int i = 0; i < 2; i++) {
+      mval_fl[i] += ipd->adjusted_delta[i] - float(event->xy[i] - ipd->press_xy[i]);
+    }
+  }
+
+  /* Calculate the snap location on mouse-move or when toggling snap. */
+  if (ipd->maya_handoff && ipd->snap_state &&
+      (gesture || (event->type == EVT_MODAL_MAP &&
+                   ELEM(event->val, PLACE_MODAL_SNAP_ON, PLACE_MODAL_SNAP_OFF))))
+  {
+    /* A key change can be followed by a click or a tool switch without any mouse motion.
+     * The cursor cache includes the held target as well as pointer coordinates. */
+    int mval[2];
+    WM_event_drag_start_mval(event, region, mval);
+    ED_view3d_cursor_snap_data_update(ipd->snap_state, C, region, mval);
+    if (gesture) {
+      const V3DSnapCursorData *snap = ED_view3d_cursor_snap_data_get();
+      ipd->use_snap = snap->is_enabled;
+      ipd->is_snap_invert = snap->is_snap_invert;
+    }
+  }
+  ipd->is_snap_found = false;
+  if (ipd->use_snap) {
+    ipd->is_snap_found = view3d_interactive_add_calc_snap(
+        C, event, ipd->snap_co, nullptr, nullptr, nullptr);
+  }
+
+  if (ipd->step_index == STEP_BASE) {
+    placement_drag_point(ipd, STEP_BASE, mval_fl, ipd->step[STEP_BASE].co_dst);
+  }
+  else if (!gesture || second_press || ipd->second_drag) {
+    const bool torus = ipd->shape == AX_SHAPE_TORUS;
+    float point[3];
+    if (placement_drag_point(ipd, torus ? STEP_BASE : STEP_DEPTH, mval_fl, point)) {
+      if (second_press) {
+        copy_v3_v3(ipd->second_origin, point);
+        ipd->second_drag = true;
+      }
+      else if (torus) {
+        const float major = len_v3v3(ipd->co_src, ipd->step[STEP_BASE].co_dst);
+        const float radius = len_v3v3(point, ipd->second_origin);
+        ipd->section_radius = min_ff(radius, major * 0.999f);
+      }
+      else {
+        if (gesture && !ipd->is_snap_found) {
+          sub_v3_v3(point, ipd->second_origin);
+          add_v3_v3(point, ipd->step[STEP_BASE].co_dst);
+        }
+        /* Keep the original height projection, including absolute snapped targets. */
+        float close[3], delta[3];
+        closest_to_plane_normalized_v3(close, ipd->step[STEP_BASE].plane, point);
+        sub_v3_v3v3(delta, close, ipd->step[STEP_BASE].co_dst);
+        float *dst = ipd->step[STEP_DEPTH].co_dst;
+        sub_v3_v3v3(dst, point, delta);
+        if (gesture && !ipd->is_snap_found && ipd->use_snap &&
+            (ipd->snap_keys.active() == AxisMeldSnapKey::Grid ||
+             (!ipd->snap_keys.size &&
+              (ipd->snap_to_restore & (SCE_SNAP_TO_GRID | SCE_SNAP_TO_INCREMENT)))))
+        {
+          const float step = ED_view3d_grid_view_scale(ipd->scene, ipd->v3d, region, nullptr);
+          if (step > FLT_EPSILON) {
+            const float *base = ipd->step[STEP_BASE].co_dst;
+            const float *axis = ipd->matrix_orient[ipd->orient_axis];
+            sub_v3_v3v3(delta, dst, base);
+            const float height = roundf(dot_v3v3(delta, axis) / step) * step;
+            madd_v3_v3v3fl(dst, base, axis, height);
+          }
+        }
+      }
+    }
+  }
+}
+
 static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
                                                      wmOperator *op,
                                                      const wmEvent *event)
@@ -2043,13 +2167,13 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     if (event->type == LEFTMOUSE && event->val == KM_PRESS && !ipd->detail_drag &&
         BKE_area_find_region_xy(ipd->area, RGN_TYPE_ANY, event->xy) == region)
     {
-      copy_v2_v2_int(ipd->press_xy, event->xy);
+      placement_drag_begin(ipd, event);
       ipd->detail_drag = true;
-      ipd->dragged = false;
     }
     if (ipd->detail_drag && ELEM(event->type, MOUSEMOVE, INBETWEEN_MOUSEMOVE, LEFTMOUSE)) {
       ipd->dragged |= WM_event_drag_test(event, ipd->press_xy);
-      const float delta = float(event->xy[0] - ipd->press_xy[0]) / max_ff(1.0f, U.pixelsize);
+      placement_drag_advance(ipd, event);
+      const float delta = ipd->adjusted_delta[0] / max_ff(1.0f, U.pixelsize);
       ipd->detail_delta = ipd->dragged ? delta : 0.0f;
       detail_done = event->type == LEFTMOUSE && event->val == KM_RELEASE;
       if (!detail_done) {
@@ -2065,6 +2189,17 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
   /* Handle modal key-map. */
   if (handoff_confirm || detail_done) {
     /* The existing depth confirmation below owns dimensions, native creation and undo. */
+  }
+  else if (event->type == EVT_MODAL_MAP && placement_adjusting(ipd) &&
+           ELEM(event->val,
+                PLACE_MODAL_SNAP_ON,
+                PLACE_MODAL_SNAP_OFF,
+                PLACE_MODAL_FIXED_ASPECT_ON,
+                PLACE_MODAL_FIXED_ASPECT_OFF))
+  {
+    /* In the default modal map these are physical Ctrl/Shift. Movement reads
+     * the modifiers directly, including modifiers held before the press. */
+    do_redraw = true;
   }
   else if (event->type == EVT_MODAL_MAP) {
     bool is_fallthrough = false;
@@ -2150,8 +2285,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     if (BKE_area_find_region_xy(ipd->area, RGN_TYPE_ANY, event->xy) != region) {
       return OPERATOR_RUNNING_MODAL;
     }
-    copy_v2_v2_int(ipd->press_xy, event->xy);
-    ipd->dragged = false;
+    placement_drag_begin(ipd, event);
     do_cursor_update = true;
   }
   if (gesture && ipd->nurbs == NURBS_DISABLED && !handoff_confirm && !ipd->detail_step &&
@@ -2160,6 +2294,11 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     /* Crossing the threshold once rules out a click, even when returning to the start. */
     if (ELEM(event->type, MOUSEMOVE, INBETWEEN_MOUSEMOVE, LEFTMOUSE)) {
       ipd->dragged |= WM_event_drag_test(event, ipd->press_xy);
+    }
+    if (event->type == LEFTMOUSE && event->val == KM_RELEASE && ipd->dragged) {
+      /* The release may be the only event carrying the final sample. */
+      placement_cursor_update(C, ipd, event, false);
+      do_cursor_update = false;
     }
     if (event->type == LEFTMOUSE && event->val == KM_RELEASE && !ipd->dragged) {
       if (BKE_area_find_region_xy(ipd->area, RGN_TYPE_ANY, event->xy) != region) {
@@ -2218,6 +2357,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
 
         copy_v3_v3(ipd->step[1].co_dst, ipd->step[0].co_dst);
         ipd->step_index = STEP_DEPTH;
+        placement_target_update(ipd);
         if (gesture && ipd->shape != AX_SHAPE_TORUS && ipd->snap_state) {
           ipd->snap_state->flag |= V3D_SNAPCURSOR_AXISMELD_HEIGHT;
         }
@@ -2230,7 +2370,9 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
         if (ipd->step[0].is_centered != ipd->step[0].is_centered_init) {
           ipd->step[1].is_centered = !ipd->step[1].is_centered;
         }
-        if (ipd->step[0].is_fixed_aspect != ipd->step[0].is_fixed_aspect_init) {
+        if (!placement_adjusting(ipd) &&
+            ipd->step[0].is_fixed_aspect != ipd->step[0].is_fixed_aspect_init)
+        {
           ipd->step[1].is_fixed_aspect = !ipd->step[1].is_fixed_aspect;
         }
       }
@@ -2390,75 +2532,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
   if (do_cursor_update && (!gesture || ipd->step_index == STEP_BASE || second_press ||
                            ipd->second_drag))
   {
-    float mval_fl[2];
-    WM_event_drag_start_mval_fl(event, region, mval_fl);
-
-    /* Calculate the snap location on mouse-move or when toggling snap. */
-    if (ipd->maya_handoff && ipd->snap_state &&
-        (gesture || (event->type == EVT_MODAL_MAP &&
-                     ELEM(event->val, PLACE_MODAL_SNAP_ON, PLACE_MODAL_SNAP_OFF))))
-    {
-      /* A key change can be followed by a click or a tool switch without any mouse motion.
-       * The cursor cache includes the held target as well as pointer coordinates. */
-      int mval[2];
-      WM_event_drag_start_mval(event, region, mval);
-      ED_view3d_cursor_snap_data_update(ipd->snap_state, C, region, mval);
-      if (gesture) {
-        const V3DSnapCursorData *snap = ED_view3d_cursor_snap_data_get();
-        ipd->use_snap = snap->is_enabled;
-        ipd->is_snap_invert = snap->is_snap_invert;
-      }
-    }
-    ipd->is_snap_found = false;
-    if (ipd->use_snap) {
-      ipd->is_snap_found = view3d_interactive_add_calc_snap(
-          C, event, ipd->snap_co, nullptr, nullptr, nullptr);
-    }
-
-    if (ipd->step_index == STEP_BASE) {
-      placement_drag_point(ipd, STEP_BASE, mval_fl, ipd->step[STEP_BASE].co_dst);
-    }
-    else if (!gesture || second_press || ipd->second_drag) {
-      const bool torus = ipd->shape == AX_SHAPE_TORUS;
-      float point[3];
-      if (placement_drag_point(ipd, torus ? STEP_BASE : STEP_DEPTH, mval_fl, point)) {
-        if (second_press) {
-          copy_v3_v3(ipd->second_origin, point);
-          ipd->second_drag = true;
-        }
-        else if (torus) {
-          const float major = len_v3v3(ipd->co_src, ipd->step[STEP_BASE].co_dst);
-          const float radius = len_v3v3(point, ipd->second_origin);
-          ipd->section_radius = min_ff(radius, major * 0.999f);
-        }
-        else {
-          if (gesture && !ipd->is_snap_found) {
-            sub_v3_v3(point, ipd->second_origin);
-            add_v3_v3(point, ipd->step[STEP_BASE].co_dst);
-          }
-          /* Keep the original height projection, including absolute snapped targets. */
-          float close[3], delta[3];
-          closest_to_plane_normalized_v3(close, ipd->step[STEP_BASE].plane, point);
-          sub_v3_v3v3(delta, close, ipd->step[STEP_BASE].co_dst);
-          float *dst = ipd->step[STEP_DEPTH].co_dst;
-          sub_v3_v3v3(dst, point, delta);
-          if (gesture && !ipd->is_snap_found && ipd->use_snap &&
-              (ipd->snap_keys.active() == AxisMeldSnapKey::Grid ||
-               (!ipd->snap_keys.size &&
-                (ipd->snap_to_restore & (SCE_SNAP_TO_GRID | SCE_SNAP_TO_INCREMENT)))))
-          {
-            const float step = ED_view3d_grid_view_scale(ipd->scene, ipd->v3d, region, nullptr);
-            if (step > FLT_EPSILON) {
-              const float *base = ipd->step[STEP_BASE].co_dst;
-              const float *axis = ipd->matrix_orient[ipd->orient_axis];
-              sub_v3_v3v3(delta, dst, base);
-              const float height = roundf(dot_v3v3(delta, axis) / step) * step;
-              madd_v3_v3v3fl(dst, base, axis, height);
-            }
-          }
-        }
-      }
-    }
+    placement_cursor_update(C, ipd, event, second_press);
     do_redraw = true;
   }
 
