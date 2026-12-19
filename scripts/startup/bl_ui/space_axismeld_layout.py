@@ -718,6 +718,8 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
                 cell.enabled = _op(key).poll()
         icon = {'icon': _PRIMITIVES[key][2]}
     primary = context.region.type == 'TOOLS' and key in _toolbox_primary
+    if primary and index < 0:
+        cell.context_string_set('axismeld_toolbox_settings', key)
     title = _t(context, *(_TOOLS.get(key) or _PRIMITIVES[key])[:2])
     caption = ''
     if index >= 0 and shelf_view in {'TEXT', 'BOTH'}:
@@ -980,7 +982,54 @@ class AXISMELD_MT_status_buttons(Menu):
                              icon='FILE_REFRESH', translate=False).key = 'RESET'
 
 
+def _toolbox_settings(context, key, *, request=None):
+    """Read or reveal the current tool. Never dispatch the tool activation operator."""
+    from axismeld import property_navigation
+    if key not in _toolbox_primary or not is_maya(context):
+        return ''
+    source = _source(context)
+    if not source:
+        return ''
+    with _view(source):
+        ctx = bpy.context
+        active = ctx.workspace.tools.from_space_view3d_mode(ctx.mode, create=False)
+        if not active or active.idname != 'builtin.' + key or paint_return.active(ctx):
+            return ''
+        token = menubar_runtime.source_token(ctx)
+        if not token:
+            return ''
+        identity = str((token, ctx.workspace.session_uid, ctx.space_data.as_pointer(),
+                        ctx.mode, active.idname))
+        if request is not None and request != identity:
+            return ''
+        ok, _reason = property_navigation.menu_panel(ctx, 'TOOL', show=request is not None, windows=True)
+        return identity if ok else ''
+
+
+class AXISMELD_OT_toolbox_settings(Operator):
+    bl_idname = 'axismeld.toolbox_settings'
+    bl_label = 'Show Tool Settings'
+    bl_options = {'INTERNAL'}
+    key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        if not self.source or not _toolbox_settings(context, self.key, request=self.source):
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 def _status_context(self, context):
+    key = getattr(context, 'axismeld_toolbox_settings', '')
+    if key in _toolbox_primary and is_maya(context):
+        token = _toolbox_settings(context, key)
+        self.layout.separator()
+        row = self.layout.row()
+        row.enabled = bool(token)
+        label = (_t(context, 'Show Tool Settings', '显示工具设置') if token else
+                 _t(context, 'Tool Settings (Active Tool Only)', '工具设置（仅限当前工具）'))
+        op = row.operator('axismeld.toolbox_settings', text=label, translate=False, icon='TOOL_SETTINGS')
+        op.key, op.source = key, token
     if getattr(context, 'axismeld_status_live', None) == '1':
         _status_live_menu(self.layout, context)
     group = getattr(context, 'axismeld_status_group', None)
@@ -1493,7 +1542,7 @@ def unregister_props():
 classes = (
     AXISMELD_MT_control_points,
     AXISMELD_OT_interface_mode, AXISMELD_OT_status_search, *command.classes, AXISMELD_OT_rename_workspace,
-    AXISMELD_OT_status_live,
+    AXISMELD_OT_toolbox_settings, AXISMELD_OT_status_live,
     *masks.classes, AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,
