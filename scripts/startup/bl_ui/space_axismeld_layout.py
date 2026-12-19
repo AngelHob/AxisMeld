@@ -861,11 +861,71 @@ class AXISMELD_OT_status_button(Operator):
         return {'FINISHED'}
 
 
+def _status_live_target(context, source):
+    if not source or not is_maya(context):
+        return None
+    with _view(source):
+        view = source.area.spaces.active
+        reference = getattr(view, 'axismeld_live_reference', None)
+        if not reference:
+            return None
+        obj = reference()
+        clear = obj is not None
+        if not clear:
+            obj = reference(candidate=True)
+        if obj is None:
+            return None
+        token = menubar_runtime.source_token(bpy.context)
+        if not token:
+            return None
+        return (str((token, view.as_pointer(), source.scene.session_uid, clear,
+                     obj.session_uid, obj.data.session_uid)), clear, obj.name)
+
+
+class AXISMELD_OT_status_live(Operator):
+    bl_idname = 'axismeld.status_live'
+    bl_label = 'Move Snap Target'
+    bl_options = {'INTERNAL'}
+    identity: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Set or clear the mesh used when moving another selection in this view',
+                  '设置或清除此视图中移动其他选中物体时使用的吸附网格')
+
+    def execute(self, context):
+        source = _source(context)
+        state = _status_live_target(context, source)
+        if not state or state[0] != self.identity:
+            return {'CANCELLED'}
+        with _view(source):
+            clear = bpy.ops.view3d.axismeld_live_clear
+            if clear.poll() != state[1]:
+                return {'CANCELLED'}
+            action = clear if state[1] else bpy.ops.view3d.axismeld_live
+            return action('EXEC_DEFAULT') if action.poll() else {'CANCELLED'}
+
+
+def _status_live_menu(layout, context):
+    state = _status_live_target(context, _source(context))
+    if not state:
+        return
+    identity, clear, name = state
+    layout.separator()
+    label = _t(context, 'Move Snap Target', '移动吸附目标') if clear else _t(context, 'Active Mesh', '活动网格')
+    layout.label(text=label + ' · ' + name, translate=False, icon='MESH_DATA')
+    text = (_t(context, 'Clear Move Snap Target', '清除移动吸附目标') if clear else
+            _t(context, 'Set Active Mesh as Move Snap Target', '设活动网格为移动吸附目标'))
+    layout.operator('axismeld.status_live', text=text, translate=False).identity = identity
+
+
 def _status_options(layout, context, index):
     hidden = _status_hidden(context.workspace)
     for key, en, zh in _STATUS_BUTTONS[index]:
         layout.operator('axismeld.status_button', text=_t(context, en, zh), translate=False,
                         icon='CHECKBOX_DEHLT' if key in hidden else 'CHECKBOX_HLT').key = key
+    if index == 3:
+        _status_live_menu(layout, context)
 
 
 def _status_menu(index):
@@ -890,6 +950,8 @@ class AXISMELD_MT_status_buttons(Menu):
 
 
 def _status_context(self, context):
+    if getattr(context, 'axismeld_status_live', None) == '1':
+        _status_live_menu(self.layout, context)
     group = getattr(context, 'axismeld_status_group', None)
     if group is not None and is_maya(context):
         for index, (en, zh) in enumerate(_STATUS_GROUPS):
@@ -1040,12 +1102,15 @@ def _status(layout, context):
                     row.prop(settings, 'mesh_select_mode', text='', index=index, icon=icon)
     if _status_group(row, context, 3, visible):
         if 'use_snap' not in hidden:
+            row.context_string_set('axismeld_status_live', '1')
             row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['use_snap']))
             row.prop(settings, 'use_snap', text='')
+            row.context_string_set('axismeld_status_live', '')
         snaps = row.row(align=True)
         omitted = [key for key, _, _ in _STATUS_BUTTONS[3][1:] if key in hidden]
         if omitted:
             snaps.context_string_set('axismeld_hidden_snap', ' '.join(omitted))
+        snaps.context_string_set('axismeld_status_live', '1')
         snaps.context_string_set('axismeld_help', _t(context, 'Snap to', '捕捉到'))
         snaps.prop(settings, 'snap_elements', expand=True, icon_only=True)
     if _status_group(row, context, 4, visible):
@@ -1397,6 +1462,7 @@ def unregister_props():
 classes = (
     AXISMELD_MT_control_points,
     AXISMELD_OT_interface_mode, AXISMELD_OT_status_search, *command.classes, AXISMELD_OT_rename_workspace,
+    AXISMELD_OT_status_live,
     *masks.classes, AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,

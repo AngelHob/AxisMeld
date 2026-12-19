@@ -76,6 +76,8 @@ bool ED_view3d_axismeld_camera_hidden(const bContext *C, const Object *object);
 bool ED_view3d_axismeld_controls_hidden(const bContext *C, const View3D *view, int object_type);
 bool ED_view3d_axismeld_lattice_shape_hidden(const bContext *C, const View3D *view);
 
+/** Read the registered target (including a selected target), or a candidate if unoccupied. */
+Object *ED_view3d_axismeld_live_reference(bContext *C, bool candidate);
 /** Borrow the active live target in this view for the duration of the current call. */
 Object *ED_view3d_axismeld_live_object(bContext *C);
 /** Per-View3D, runtime-only translation snap target. Zero leaves native snapping alone. */

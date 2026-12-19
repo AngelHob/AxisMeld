@@ -1286,6 +1286,11 @@ static bool rna_SpaceView3D_axismeld_can_edit_origin(View3D *view, bContext *C)
   return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_pivot_target(C) != 0;
 }
 
+static Object *rna_SpaceView3D_axismeld_live_reference(View3D *view, bContext *C, bool candidate)
+{
+  return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_live_reference(C, candidate) : nullptr;
+}
+
 static Object *rna_SpaceView3D_axismeld_live_object(View3D *view, bContext *C)
 {
   return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_live_object(C) : nullptr;
@@ -6660,6 +6665,13 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Check the cached menu state without retrieving a collection");
   prop = RNA_def_boolean(func, "available", false, "", "A current collection asset is set");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(srna, "axismeld_live_reference", "rna_SpaceView3D_axismeld_live_reference");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Read the registered move snap target without changing it");
+  RNA_def_boolean(func, "candidate", false, "", "Return a candidate only if no target is registered");
+  prop = RNA_def_pointer(func, "object", "Object", "", "Mesh object, or None if unavailable");
   RNA_def_function_return(func, prop);
 
   func = RNA_def_function(srna, "axismeld_live_object", "rna_SpaceView3D_axismeld_live_object");

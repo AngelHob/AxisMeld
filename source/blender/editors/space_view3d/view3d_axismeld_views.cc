@@ -1969,6 +1969,39 @@ static bool live_poll(bContext *C)
   return true;
 }
 
+Object *ED_view3d_axismeld_live_reference(bContext *C, const bool candidate)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!view || view->localvd || !scene || !layer || !CTX_wm_window(C) ||
+      !axismeld_view_context_poll(C) || !screen_maya_layout(CTX_wm_window(C)))
+  {
+    return nullptr;
+  }
+
+  /* Do not run the snap getter while drawing UI. It can invalidate the registration. */
+  const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
+  if (!cache || !cache->live_object) {
+    /* Only the unoccupied branch of live_poll is read-only and checks the selection. */
+    return candidate && live_poll(C) ? BKE_view_layer_active_object_get(layer) : nullptr;
+  }
+  if (candidate || cache->scene_uid != scene->id.session_uid) {
+    return nullptr;
+  }
+
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), scene, layer);
+  for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    Object *ob = base.object;
+    if (ob->id.session_uid == cache->live_object) {
+      return ob->type == OB_MESH && ob->data && ob->data->session_uid == cache->live_mesh ?
+                 ob :
+                 nullptr;
+    }
+  }
+  return nullptr;
+}
+
 static wmOperatorStatus live_clear_exec(bContext *C, wmOperator *op)
 {
   ViewCache *cache = live_cache(C);
