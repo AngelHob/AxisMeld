@@ -356,7 +356,7 @@ DIALOGS = frozenset({
     'transform.align.options',
     *(body + '.options' for body in NORMAL_OPTIONS),
 })
-OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS, {window_preview.OPTIONS, edit_keys.SNAP_OPTIONS}, file_workflows.OPTIONS)
+OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS, {window_preview.OPTIONS, edit_keys.SNAP_OPTIONS, edit_keys.SCALE_OPTIONS}, file_workflows.OPTIONS)
 
 
 def extension_options(used):
@@ -367,6 +367,9 @@ def extension_options(used):
 
 
 def resolve(root, reference, command):
+    if (root == 'common.edit' and command == edit_keys.SCALE and
+            _fixed_pair(reference, edit_keys.ROWS[edit_keys.SCALE], 'ScaleKeys')):
+        return edit_keys.SCALE_OPTIONS, 'Scale selected Graph Editor key times around a chosen frame'
     if (root == 'common.edit' and command == edit_keys.SNAP and
             _fixed_pair(reference, edit_keys.ROWS[edit_keys.SNAP], 'SnapKeys')):
         return edit_keys.SNAP_OPTIONS, 'Snap selected Graph Editor keys to whole frames or whole seconds'

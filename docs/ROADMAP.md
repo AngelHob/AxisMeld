@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R20 · 相机构图、时间缩放和颜色集编辑器（开发中）
+
+- [相机构图](development/2026-12-19-camera-composition.md)、[关键帧缩放](development/2026-12-19-scale-keys.md)及[颜色集编辑器](development/2026-12-19-color-set-editor.md)已接线。继续拍屏显示过滤和选择交互，不改原生渲染或变形内核。
+
 ## 2026-12-19 · R19 · 插件分区、骨骼透显与曲线扭曲（开发中）
 
 - [同栏插件](development/2026-12-19-channel-addons.md)、[X 射线按钮](development/2026-12-19-viewport-bar-xray.md)和[曲线扭曲](development/2026-12-19-curve-warp-copy.md)已进入开发分支。下一步完善相机辅助、颜色集入口和编辑菜单的关键帧操作。

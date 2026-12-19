@@ -872,14 +872,19 @@ for name, label, identity, invoke in (
         ('add', 'Create Color Attribute...', 'CreateEmptySet', True),
         ('remove', 'Delete Active Color Attribute', 'DeleteCurrentSet', False),
         ('rename', 'Rename Active Color Attribute...', 'RenameCurrentSet', True),
-        ('active', 'Choose Active Color Attribute...', 'OpenColorSetEditor', True),
+        ('active', 'Choose Active Color Attribute...', '', True),
         ('set', 'Set Color Value...', 'PolygonApplyColor', True)):
     _add('color.attribute_' + name if name != 'set' else 'color.set_value', label, 'Mesh Display',
          'axismeld.m3_color_' + name, requires='mesh', section=('Color Attributes',),
          modes=('OBJECT', 'EDIT_MESH') if name == 'set' else ('OBJECT',),
-         invoke=invoke, maya=(identity,),
+         invoke=invoke, maya=(identity,) if identity else (),
          difference='Blender POINT/CORNER color attributes, not Maya per-instance color sets. '
                     'Management uses Object mode; Set Color affects the active object or selected Edit-domain elements.')
+_add('color.attribute_editor', 'Color Set Editor', 'Mesh Display', 'wm.call_panel',
+     requires='mesh', section=('Color Attributes',), undo=False, replayable=False,
+     kwargs={'name': 'VIEW3D_PT_slots_color_attributes', 'keep_open': True},
+     maya=('OpenColorSetEditor',), source='scripts/startup/bl_ui/space_view3d_toolbar.py',
+     difference='Manage active and render colors on the selected unshared mesh. For shared data use Mesh Data Properties.')
 _add('color.link_preview', 'Create One-Way Color Preview Copy...', 'Mesh Display',
      'axismeld.color_link_preview', requires='mesh', section=('Per Instance Sharing',),
      invoke=True, replayable=False, maya=('ShareColorInstances',),

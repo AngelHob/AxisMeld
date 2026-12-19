@@ -188,6 +188,9 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
                         (scope == 'ALL' and context.selected_objects)):
                     return {'CANCELLED'}
                 return bpy.ops.axismeld.polygon_guides('EXEC_DEFAULT', False, command=command, scope=scope)
+        if command == 'color.attribute_editor':
+            from . import context_colors
+            return {'CANCELLED'} if polygon_row else context_colors.hotbox_editor(context)
         if command in edit_keys.ROWS:
             return {'CANCELLED'} if polygon_row else edit_keys.hotbox(context, command)
         if command in edit_by_type.COMMANDS:
@@ -783,12 +786,14 @@ def validate_snapshot(value):
                 key = node['command']
                 if edit_keys.ROWS.get(key) != identifier:
                     raise ValueError('Invalid Edit Keys command')
-                if key == edit_keys.SNAP_OPTIONS:
-                    if parent_id != edit_keys.ROWS[edit_keys.SNAP] or parent_command != edit_keys.SNAP or children:
-                        raise ValueError('Invalid Snap Keys options')
+                options = {edit_keys.SNAP: edit_keys.SNAP_OPTIONS, edit_keys.SCALE: edit_keys.SCALE_OPTIONS}
+                if key in options.values():
+                    if (options.get(parent_command) != key or
+                            parent_id != edit_keys.ROWS[parent_command] or children):
+                        raise ValueError('Invalid Edit Keys options')
                 elif (parent_id != edit_keys.PARENT or len(children) != 1 or
-                      (key == edit_keys.SNAP and children[0].get('command') != edit_keys.SNAP_OPTIONS) or
-                      (key != edit_keys.SNAP and children[0]['kind'] != 'disabled')):
+                      (key in options and children[0].get('command') != options[key]) or
+                      (key not in options and children[0]['kind'] != 'disabled')):
                     raise ValueError('Invalid Edit Keys row')
             elif node['command'] in edit_by_type.ROWS or identifier in edit_by_type.ROWS.values():
                 if (parent_id != 'maya.common.edit.delete_by_type' or children or
@@ -874,6 +879,7 @@ def validate_snapshot(value):
             elif node['command'] in cameras or identifier in cameras.values():
                 if (cameras.get(node['command']) != identifier or children or
                         ((node['command'] == viewport_actions.FILM_GATE or
+                          node['command'] in viewport_actions.COMPOSITION_GUIDES or
                           node['command'] in viewport_actions.FRAME_CHOICES) and
                          parent_id != 'maya.pane.view.camera_settings') or
                         (node['command'] in {viewport_actions.CAMERA_ATTRIBUTES, viewport_actions.LOCK_CAMERA} and
@@ -1327,7 +1333,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                     node['enabled'] = False
                     node['reason'] = 'Maya state adapter not implemented; current state is unavailable'
             if node['enabled']:
-                if node['command'] in viewport_actions.FRAME_CHOICES:
+                if (node['command'] in viewport_actions.FRAME_CHOICES or
+                        node['command'] in viewport_actions.COMPOSITION_GUIDES):
                     node['reason'] = viewport_actions.COMMANDS[node['command']][2]
                 else:
                     node['reason'] = MAYA_ADAPTATION_REASONS.get(identifier, '')

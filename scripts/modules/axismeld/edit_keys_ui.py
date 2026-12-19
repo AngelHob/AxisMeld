@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
-from bpy.props import EnumProperty, StringProperty
+from bpy.props import EnumProperty, FloatProperty, StringProperty
 
-from . import edit_keys, menubar_runtime
+from . import edit_keys, menubar_runtime, scale_keys
 from .translations import iface
 
 
@@ -22,18 +22,32 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    factor: FloatProperty(name='Time Scale Factor', min=0.001, max=1000.0, default=1.0,
+                          soft_min=0.1, soft_max=4.0, precision=4, options={'SKIP_SAVE'})
+    pivot: EnumProperty(name='Time Pivot', items=(('CURRENT', 'Current Frame', ''),
+                                                 ('FIRST', 'First Selected Key', ''),
+                                                 ('CUSTOM', 'Custom Frame', '')),
+                        default='CURRENT', options={'SKIP_SAVE'})
+    custom_frame: FloatProperty(name='Custom Frame', min=-1048574.0, max=1048574.0,
+                                precision=4, options={'SKIP_SAVE'})
     grid: EnumProperty(items=(('NEAREST_FRAME', 'Whole Frames', ''),
                               ('NEAREST_SECOND', 'Whole Seconds', '')),
                        default='NEAREST_FRAME', options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
-        if self.command not in {edit_keys.CUT, edit_keys.PASTE, edit_keys.DELETE, edit_keys.SNAP, edit_keys.SNAP_OPTIONS}:
+        if self.command not in edit_keys.ROWS or self.command == edit_keys.COPY:
             return {'CANCELLED'}
         self._source = menubar_runtime.source_token(context)
         target, _reason = edit_keys.targets(context, self.command)
         if not target or not menubar_runtime._from_token(context, self._source, True):
             return {'CANCELLED'}
         self._signature = target[0]
+        if self.command in edit_keys.SCALING:
+            if not self.properties.is_property_set('custom_frame'):
+                self.custom_frame = self._signature[-4]
+            return context.window_manager.invoke_props_dialog(
+                self, width=495, title=iface('Scale Selected Key Times'),
+                confirm_text=iface('Scale Keys'), translate=False)
         if self.command == edit_keys.SNAP_OPTIONS:
             title = 'Snap Selected Keys'
             if (not self.properties.is_property_set('grid') and _issue(self._signature, self.grid) and
@@ -52,6 +66,9 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
             self, width=460, title=iface(title), confirm_text=iface(title), translate=False)
 
     def draw(self, context):
+        if self.command in edit_keys.SCALING:
+            scale_keys.draw(self)
+            return
         if self.command == edit_keys.PASTE:
             count, frame, obj, action, path, index = self._signature[-6:]
             self.layout.label(text=obj, icon='OBJECT_DATA', translate=False)
@@ -102,6 +119,8 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
                 target, _reason = edit_keys.targets(bpy.context, self.command)
                 if target and target[0] == expected:
                     with bpy.context.temp_override(area=target[1], region=target[2]):
+                        if self.command in edit_keys.SCALING:
+                            return scale_keys.apply(self, bpy.context, expected)
                         if self.command == edit_keys.SNAP_OPTIONS:
                             issue = _issue(expected, self.grid)
                             if issue:

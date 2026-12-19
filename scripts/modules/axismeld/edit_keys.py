@@ -6,6 +6,9 @@ from math import floor
 from struct import Struct
 
 _FLOAT = Struct('f')
+SCALE = 'edit.scale_keys'
+SCALE_OPTIONS = SCALE + '.options'
+SCALING = {SCALE, SCALE_OPTIONS}
 SNAP = 'edit.snap_keys'
 SNAP_OPTIONS = SNAP + '.options'
 COPY = 'edit.copy_keys'
@@ -13,9 +16,11 @@ PASTE = 'edit.paste_keys'
 CUT = 'edit.cut_keys'
 DELETE = 'edit.delete_keys'
 PARENT = 'maya.common.edit.keys'
-ROWS = {key: PARENT + '.' + key.split('.')[1] for key in (COPY, CUT, DELETE, SNAP, PASTE)}
+ROWS = {key: PARENT + '.' + key.split('.')[1] for key in (COPY, CUT, DELETE, SNAP, PASTE, SCALE)}
 ROWS[SNAP_OPTIONS] = ROWS[SNAP] + '.options'
+ROWS[SCALE_OPTIONS] = ROWS[SCALE] + '.options'
 BINDINGS = {
+    (ROWS[SCALE], 'ScaleKeys'): (SCALE, 'Scale selected Graph Editor key times around the current frame'),
     (ROWS[PASTE], 'PasteKeys'): (PASTE, 'Paste one matching location or scale channel at the current frame without overwriting keys'),
     (ROWS[SNAP], 'SnapKeys'): (SNAP, 'Snap selected Graph Editor keys to the nearest whole frames'),
     (ROWS[COPY], 'CopyKeys'): (COPY, 'Copy selected keys from selected channels in the same window’s Graph Editor'),
@@ -162,6 +167,9 @@ def _inspect(context, command, snapshot):
         if not (rate[0] > 0 and 0 < rate[1] < float('inf')):
             return None, _GRAPH
         grids = {'NEAREST_FRAME': (1.0, ''), 'NEAREST_SECOND': (_float32(rate[0] / rate[1]), '')}
+    scaling = command in SCALING
+    if scaling:
+        from . import scale_keys
     snapping = command in {SNAP, SNAP_OPTIONS}
     snap_state = [] if snapping and snapshot else None
     writing = command != COPY
@@ -170,12 +178,17 @@ def _inspect(context, command, snapshot):
                     action.users - int(action.use_fake_user) != 1 or len(obj.users_scene) != 1 or
                     any(x.library or x.override_library or not x.is_editable for x in (obj, action))):
         return None, ('Use an unshared editable action with Global Undo and no NLA tracks'
-                      if snapping or command == PASTE else _UNSAFE)
+                      if snapping or scaling or command == PASTE else _UNSAFE)
 
     with context.temp_override(area=area, region=regions[0]):
         if command == PASTE:
             return _paste_target(context, obj, action, data, bag, snapshot)
-        if snapping:
+        if scaling:
+            # No native Graph transform: user pivot, proportional editing and auto-merge
+            # must not silently change the selected domain or delete neighbours.
+            if not context.selected_editable_fcurves:
+                return None, _TARGET
+        elif snapping:
             if not bpy.ops.graph.snap.poll():
                 return None, _GRAPH
         elif ((command != DELETE and not bpy.ops.graph.copy.poll()) or
@@ -196,7 +209,7 @@ def _inspect(context, command, snapshot):
             if snapping and fc in editable and (
                     fc not in owned or fc.hide or not keys or len(keys) > 4096):
                 return None, 'Isolate editable curves of this object with 1 to 4096 keys per channel'
-            if writing and fc in editable and not keys:
+            if writing and not scaling and fc in editable and not keys:
                 return None, _UNSAFE
             flags = bytearray(len(keys))
             if flags:
@@ -205,10 +218,18 @@ def _inspect(context, command, snapshot):
                 problem = _snap_check(fc, flags, snap_state, grids)
                 if problem:
                     return None, problem
+            if scaling and flags and scale_keys.isolated_handle(keys, flags):
+                return None, 'Select keyframe control points instead of handles alone'
             if not any(flags):
                 continue
             if fc not in owned or fc not in selected or (writing and fc not in editable):
                 return None, _TARGET
+            if scaling:
+                row, reason = scale_keys.channel(fc, data, flags, snapshot)
+                if not row:
+                    return None, reason
+                rows.append(row)
+                continue
             if writing and not snapping and all(flags):
                 return None, _UNSAFE
             points = ()
@@ -228,6 +249,9 @@ def _inspect(context, command, snapshot):
                  area.spaces.active.as_pointer(), regions[0].as_pointer(),
                  obj.session_uid, action.session_uid, data.action_slot.as_pointer(),
                  obj.name, action.name, tuple(sorted(rows)))
+    if scaling:
+        frame = context.scene.frame_current + context.scene.frame_subframe
+        signature = (*signature[:-3], frame, *signature[-3:])
     if snap_state is not None:
         signature = (*signature[:-3], tuple(sorted(snap_state)), *signature[-3:])
     if grids is not None:

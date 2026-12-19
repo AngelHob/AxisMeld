@@ -157,7 +157,11 @@ NO_GATE = 'view.no_gate'
 RESOLUTION_GATE = 'view.resolution_gate'
 FRAME_CHOICES = MappingProxyType({NO_GATE: False, RESOLUTION_GATE: True})
 SAFE_AREAS = 'view.safe_areas'
-_CAMERA_GUIDES = MappingProxyType({FILM_GATE: 'show_sensor', SAFE_AREAS: 'show_safe_areas'})
+THIRDS = 'view.camera_thirds'
+FRAME_CENTER = 'view.camera_frame_center'
+COMPOSITION_GUIDES = (THIRDS, FRAME_CENTER)
+_CAMERA_GUIDES = MappingProxyType({FILM_GATE: 'show_sensor', SAFE_AREAS: 'show_safe_areas',
+                                   THIRDS: 'show_composition_thirds', FRAME_CENTER: 'show_composition_center'})
 DEFAULT_MATERIAL = 'view.use_default_material'
 TEXTURES = 'view.hardware_texturing'
 SOLID_COLORS = MappingProxyType({DEFAULT_MATERIAL: 'SINGLE', TEXTURES: 'TEXTURE'})
@@ -184,6 +188,8 @@ CAMERA_ROWS = MappingProxyType({CAMERA_ATTRIBUTES: 'maya.pane.view.camera_attrib
                                 NO_GATE: 'maya.pane.view.camera_settings.no_gate',
                                 RESOLUTION_GATE: 'maya.pane.view.camera_settings.resolution_gate',
                                 GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
+                                THIRDS: 'maya.pane.view.camera_settings.field_chart',
+                                FRAME_CENTER: 'maya.pane.view.camera_settings.film_origin',
                                 SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
 AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_new': ('axismeld_isolate_auto_new', 'Auto Load New Objects', '自动加载新对象'),
@@ -274,6 +280,10 @@ COMMANDS = MappingProxyType({
                 'Toggle the shared camera sensor outline without changing framing. Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
     GATE_MASK: (GATE_MASK, ('View', 'Camera Settings', 'Gate Mask'),
                 'Requires camera view with camera Passepartout enabled and opacity above 0.000001. Only this viewport changes.'),
+    THIRDS: (THIRDS, ('View', 'Camera Settings', 'Rule of Thirds (Shared Camera)'),
+             'Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
+    FRAME_CENTER: (FRAME_CENTER, ('View', 'Camera Settings', 'Frame Center Cross (Shared Camera)'),
+                   'Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
     SAFE_AREAS: (SAFE_AREAS, ('View', 'Camera Settings', 'Safe Action and Title (Shared Camera)'),
                  'Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
     'display.preset_save': ('SAVE', ('Show', 'Save Current Selection...'),
@@ -399,14 +409,16 @@ def insert_lists(context, menus):
         # The sensor setting belongs to the camera. The two frame presets gate all
         # camera guides in the viewport without changing that shared setting.
         frame_rows = {CAMERA_ROWS[key]: key for key in FRAME_CHOICES}
+        guides = {CAMERA_ROWS[key]: key for key in (FILM_GATE, *COMPOSITION_GUIDES)}
         for row in rows:
             if row['id'] in frame_rows and row['kind'] == 'disabled' and not row['children']:
                 key = frame_rows[row['id']]
                 row.update(kind='command', command=key, enabled=True, reason='',
                            label=COMMANDS[key][1][-1], indicator='radio', checked=False)
-            if row['id'] == CAMERA_ROWS[FILM_GATE] and row['kind'] == 'disabled':
-                row.update(kind='command', command=FILM_GATE, enabled=True, reason='',
-                           label=COMMANDS[FILM_GATE][1][-1], indicator='checkbox', checked=False)
+            if row['id'] in guides and row['kind'] == 'disabled' and not row['children']:
+                key = guides[row['id']]
+                row.update(kind='command', command=key, enabled=True, reason='',
+                           label=COMMANDS[key][1][-1], indicator='checkbox', checked=False)
         for i, (action, title) in enumerate(zip(rows, rows[1:])):
             if (action['id'] == CAMERA_ROWS[SAFE_AREAS] and
                     title['id'] == 'maya.pane.view.camera_settings.safe_title' and

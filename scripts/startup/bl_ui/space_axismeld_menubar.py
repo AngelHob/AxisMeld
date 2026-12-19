@@ -264,7 +264,7 @@ def draw_camera_display(layout, context):
     projection.operator("view3d.view_persportho", text="Perspective/Orthographic")
     _view_command(layout, context, actions.VIEW_CLIP, token)
     for key in (actions.UNDOABLE_MOVEMENT, actions.IGNORE_PAN_ZOOM, actions.FILM_GATE,
-                actions.GATE_MASK, actions.SAFE_AREAS):
+                actions.GATE_MASK, actions.SAFE_AREAS, *actions.COMPOSITION_GUIDES):
         _view_command(layout, context, key, token, checked=True)
     layout.separator()
 

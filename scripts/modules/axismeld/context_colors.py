@@ -62,6 +62,29 @@ def available(context, command, *, cache=None):
     return True, ''
 
 
+def _editor_target(context):
+    if not available(context, EDITOR)[0]:
+        return None
+    obj = context.active_object
+    return (context.scene.session_uid, context.view_layer.as_pointer(),
+            obj.session_uid, obj.data.session_uid)
+
+
+def hotbox_editor(context):
+    from bl_ui import space_axismeld_dock as dock
+
+    target = _editor_target(context)
+    if not target or not dock.hotbox_editor_available(context):
+        return {'CANCELLED'}
+
+    def after_release(ctx, _token):
+        if _editor_target(ctx) != target:
+            return {'CANCELLED'}
+        return run(ctx, EDITOR)
+
+    return dock._after_hotbox_release(context, after_release, defer=True)
+
+
 def run(context, command):
     valid, reason = available(context, command)
     if not valid:

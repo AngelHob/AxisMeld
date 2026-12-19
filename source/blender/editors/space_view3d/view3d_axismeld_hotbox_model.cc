@@ -157,6 +157,8 @@ constexpr char no_gate[] = "view.no_gate";
 constexpr char resolution_gate[] = "view.resolution_gate";
 constexpr char gate_mask[] = "view.gate_mask";
 constexpr char safe_areas[] = "view.safe_areas";
+constexpr char camera_thirds[] = "view.camera_thirds";
+constexpr char camera_frame_center[] = "view.camera_frame_center";
 constexpr char default_material[] = "view.use_default_material";
 constexpr char hardware_texturing[] = "view.hardware_texturing";
 constexpr char apply_shading[] = "view.apply_shading";
@@ -251,6 +253,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.copy_keys",
                                                   "edit.paste_keys",
                                                   "edit.delete_keys",
+                                                  "edit.scale_keys",
+                                                  "edit.scale_keys.options",
                                                   "edit.snap_keys",
                                                   "edit.snap_keys.options",
                                                   "edit.clear_object_constraints",
@@ -490,6 +494,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   resolution_gate,
                                                   gate_mask,
                                                   safe_areas,
+                                                  camera_thirds,
+                                                  camera_frame_center,
                                                   default_material,
                                                   hardware_texturing,
                                                   apply_shading,
@@ -630,6 +636,7 @@ struct Parser {
         !key_matches("edit.copy_keys", "maya.common.edit.keys.copy_keys") ||
         !key_matches("edit.paste_keys", "maya.common.edit.keys.paste_keys") ||
         !key_matches("edit.delete_keys", "maya.common.edit.keys.delete_keys") ||
+        !key_matches("edit.scale_keys", "maya.common.edit.keys.scale_keys") ||
         !key_matches("edit.snap_keys", "maya.common.edit.keys.snap_keys"))
     {
       return false;
@@ -639,6 +646,15 @@ struct Parser {
         !(kind == "command" && out.command == "edit.snap_keys.options" &&
           out.id == "maya.common.edit.keys.snap_keys.options" &&
           parent_id == "maya.common.edit.keys.snap_keys" && parent_command == "edit.snap_keys" &&
+          children->elements().is_empty()))
+    {
+      return false;
+    }
+    if ((out.command == "edit.scale_keys.options" ||
+         out.id == "maya.common.edit.keys.scale_keys.options") &&
+        !(kind == "command" && out.command == "edit.scale_keys.options" &&
+          out.id == "maya.common.edit.keys.scale_keys.options" &&
+          parent_id == "maya.common.edit.keys.scale_keys" && parent_command == "edit.scale_keys" &&
           children->elements().is_empty()))
     {
       return false;
@@ -998,7 +1014,10 @@ struct Parser {
             !panel_matches(film_gate, "maya.pane.view.camera_settings.film_gate") ||
             !panel_matches(no_gate, "maya.pane.view.camera_settings.no_gate") ||
             !panel_matches(resolution_gate, "maya.pane.view.camera_settings.resolution_gate") ||
-            ((out.command == film_gate || out.command == no_gate || out.command == resolution_gate) &&
+            !panel_matches(camera_thirds, "maya.pane.view.camera_settings.field_chart") ||
+            !panel_matches(camera_frame_center, "maya.pane.view.camera_settings.film_origin") ||
+            ((out.command == film_gate || out.command == no_gate || out.command == resolution_gate ||
+              out.command == camera_thirds || out.command == camera_frame_center) &&
              parent_id != "maya.pane.view.camera_settings") ||
             !panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||
             !panel_matches(safe_areas, "maya.pane.view.camera_settings.safe_action") ||
@@ -1151,8 +1170,8 @@ struct Parser {
             (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
            (!create_option.empty() && (next.kind != MenuKind::Command || next.command != create_option)) ||
            (parent_id == "maya.common.edit.keys" &&
-            (out.command == "edit.snap_keys" ?
-                 next.kind != MenuKind::Command || next.command != "edit.snap_keys.options" :
+            ((out.command == "edit.snap_keys" || out.command == "edit.scale_keys") ?
+                 next.kind != MenuKind::Command || next.command != out.command + ".options" :
                  next.kind != MenuKind::Disabled)) ||
            (file_action && !file_options && next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||

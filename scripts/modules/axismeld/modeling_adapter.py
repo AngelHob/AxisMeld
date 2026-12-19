@@ -302,6 +302,9 @@ _SELECTION_HINTS = {
 def available(context, command, *, cache=None, panel_preview=False):
     """Per-draw cache and cheap topology preview must never be used for dispatch."""
     command = _mode_command(context, command)
+    if command == 'color.attribute_editor':
+        from . import context_colors
+        return context_colors.available(context, context_colors.EDITOR)
     if command in sculpt_targets.DELEGATES:
         delegate = sculpt_targets.DELEGATES[command]
         if delegate.startswith('sculpt.') and not sculpt_targets.smooth_target(context):
@@ -420,6 +423,9 @@ def command_state(context, command):
 
 def run(context, command, *, invoke=True):
     command = _mode_command(context, command)
+    if command == 'color.attribute_editor':
+        from . import context_colors
+        return context_colors.run(context, context_colors.EDITOR) if invoke else {'CANCELLED'}
     if context.mode == 'OBJECT' and (command in sculpt_brushes.BRUSHES or command in sculpt_brushes.OPTIONS):
         from . import sculpt_entry
         return sculpt_entry.run(context, command) if invoke else {'CANCELLED'}
