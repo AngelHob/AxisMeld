@@ -9,12 +9,14 @@ _FLOAT = Struct('f')
 SNAP = 'edit.snap_keys'
 SNAP_OPTIONS = SNAP + '.options'
 COPY = 'edit.copy_keys'
+PASTE = 'edit.paste_keys'
 CUT = 'edit.cut_keys'
 DELETE = 'edit.delete_keys'
 PARENT = 'maya.common.edit.keys'
-ROWS = {key: PARENT + '.' + key.split('.')[1] for key in (COPY, CUT, DELETE, SNAP)}
+ROWS = {key: PARENT + '.' + key.split('.')[1] for key in (COPY, CUT, DELETE, SNAP, PASTE)}
 ROWS[SNAP_OPTIONS] = ROWS[SNAP] + '.options'
 BINDINGS = {
+    (ROWS[PASTE], 'PasteKeys'): (PASTE, 'Paste one matching location or scale channel at the current frame without overwriting keys'),
     (ROWS[SNAP], 'SnapKeys'): (SNAP, 'Snap selected Graph Editor keys to the nearest whole frames'),
     (ROWS[COPY], 'CopyKeys'): (COPY, 'Copy selected keys from selected channels in the same window’s Graph Editor'),
     (ROWS[CUT], 'CutKeys'): (CUT, 'Confirm cutting selected keys in the same window’s Graph Editor'),
@@ -98,6 +100,37 @@ def _snap_check(fc, flags, snapshot, grids=None):
     return ''
 
 
+def _paste_target(context, obj, action, data, bag, snapshot):
+    import bpy
+
+    area = context.area
+    graph = area.spaces.active
+    scene = context.scene
+    selected = tuple(context.selected_visible_fcurves)
+    if (len(selected) != 1 or tuple(context.selected_editable_fcurves) != selected or
+            scene.frame_subframe or graph.use_normalization):
+        return None, 'Select one editable location or scale channel at a whole frame without normalization'
+    fc = selected[0]
+    revision, count = graph.axismeld_paste_token
+    if (not revision or fc.hide or fc.lock or fc.mute or not fc.is_valid or
+            fc not in set(bag.fcurves) or fc.data_path not in {'location', 'scale'} or
+            any(d.data_path == fc.data_path and d.array_index == fc.array_index for d in data.drivers) or
+            not bpy.ops.graph.axismeld_paste_keys.poll()):
+        return None, 'Copy one matching axis in the Graph Editor and leave the destination interval empty'
+    points = ()
+    if snapshot:
+        points = tuple((tuple(p.co), tuple(p.handle_left), tuple(p.handle_right),
+                        p.handle_left_type, p.handle_right_type, p.interpolation,
+                        p.select_control_point, p.select_left_handle, p.select_right_handle)
+                       for p in fc.keyframe_points)
+    signature = (PASTE, context.screen.session_uid, context.workspace.session_uid,
+                 scene.session_uid, context.view_layer.as_pointer(), area.as_pointer(),
+                 graph.as_pointer(), context.region.as_pointer(), obj.session_uid,
+                 action.session_uid, data.action_slot.as_pointer(), fc.as_pointer(), points,
+                 revision, count, scene.frame_current, obj.name, action.name, fc.data_path, fc.array_index)
+    return (signature, area, context.region), ''
+
+
 def _inspect(context, command, snapshot):
     import bpy
     from bpy_extras.anim_utils import action_get_channelbag_for_slot
@@ -137,9 +170,11 @@ def _inspect(context, command, snapshot):
                     action.users - int(action.use_fake_user) != 1 or len(obj.users_scene) != 1 or
                     any(x.library or x.override_library or not x.is_editable for x in (obj, action))):
         return None, ('Use an unshared editable action with Global Undo and no NLA tracks'
-                      if snapping else _UNSAFE)
+                      if snapping or command == PASTE else _UNSAFE)
 
     with context.temp_override(area=area, region=regions[0]):
+        if command == PASTE:
+            return _paste_target(context, obj, action, data, bag, snapshot)
         if snapping:
             if not bpy.ops.graph.snap.poll():
                 return None, _GRAPH

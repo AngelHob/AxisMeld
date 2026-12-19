@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <climits>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -1349,6 +1350,79 @@ void KeyframeCopyBuffer::debug_print() const
 
 }  // namespace ed::animation
 
+/* Never inspect an animated ID stored in the clipboard after its owner may have gone away. */
+static int axismeld_copy_revision = 0;
+static bool axismeld_copy_usable = false;
+
+void ANIM_axismeld_paste_token(int r_token[2])
+{
+  using namespace blender::ed::animation;
+  r_token[0] = r_token[1] = 0;
+  if (!axismeld_copy_usable || !keyframe_copy_buffer || !keyframe_copy_buffer->is_single_fcurve()) {
+    return;
+  }
+  const FCurve *src = keyframe_copy_buffer->keyframe_data.channelbag(0)->fcurve(0);
+  if (src && src->bezt && src->totvert > 0 && src->totvert <= 4096) {
+    r_token[0] = axismeld_copy_revision;
+    r_token[1] = src->totvert;
+  }
+}
+
+bool ANIM_axismeld_paste_safe(const FCurve &dst, const int frame)
+{
+  using namespace blender::ed::animation;
+  int token[2];
+  ANIM_axismeld_paste_token(token);
+  if (!token[0] || !dst.bezt || dst.totvert < 1 || dst.totvert > 4096 || dst.driver ||
+      dst.fpt || !dst.modifiers.is_empty() || dst.array_index < 0 || dst.array_index > 2 ||
+      (dst.rna_path() != "location" && dst.rna_path() != "scale"))
+  {
+    return false;
+  }
+  const FCurve &src = *keyframe_copy_buffer->keyframe_data.channelbag(0)->fcurve(0);
+  const float first = keyframe_copy_buffer->first_frame;
+  if (src.rna_path() != dst.rna_path() || src.array_index != dst.array_index ||
+      src.bezt[0].vec[1][0] != first)
+  {
+    return false;
+  }
+
+  /* Match KEYFRAME_PASTE_OFFSET_CFRA_START, including native float rounding. MIX would
+   * overwrite a coincident key, so require an empty interval including a safety margin. */
+  const float shift = float(frame) - first;
+  const auto valid = [](const BezTriple &key, const float offset) {
+    for (const auto &p : key.vec) {
+      if (!std::isfinite(p[0] + offset) || !std::isfinite(p[1])) {
+        return false;
+      }
+    }
+    return std::abs(key.vec[1][0]) <= 1048574.0f;
+  };
+  float last = -FLT_MAX;
+  for (int i = 0; i < src.totvert; i++) {
+    const float start = src.bezt[i].vec[1][0];
+    const float end = start + shift;
+    if (!valid(src.bezt[i], shift) || std::abs(end) > 1048574.0f || end - last <= 0.01f ||
+        (i == 0 && end != float(frame)) ||
+        std::abs(double(end) - (double(start) - first + frame)) > 0.001)
+    {
+      return false;
+    }
+    last = end;
+  }
+  float previous = -FLT_MAX;
+  for (int i = 0; i < dst.totvert; i++) {
+    const float time = dst.bezt[i].vec[1][0];
+    if (!valid(dst.bezt[i], 0.0f) || time - previous <= 0.01f ||
+        (time - float(frame) >= -0.01f && time - last <= 0.01f))
+    {
+      return false;
+    }
+    previous = time;
+  }
+  return true;
+}
+
 void ANIM_fcurves_copybuf_reset()
 {
   using namespace blender::ed::animation;
@@ -1358,6 +1432,7 @@ void ANIM_fcurves_copybuf_reset()
 
 void ANIM_fcurves_copybuf_free()
 {
+  axismeld_copy_usable = false;
   using namespace blender::ed::animation;
   if (keyframe_copy_buffer) {
     MEM_delete(keyframe_copy_buffer);
@@ -1498,6 +1573,11 @@ bool copy_animedit_keys(bAnimContext *ac, ListBaseT<bAnimListElem> *anim_data)
 
   ANIM_fcurves_copybuf_reset();
 
+  const SpaceGraph *graph = ac->spacetype == SPACE_GRAPH ?
+                                reinterpret_cast<const SpaceGraph *>(ac->sl) :
+                                nullptr;
+  bool plain_source = graph && graph->mode == SIPO_MODE_ANIMATION &&
+                      !(graph->flag & SIPO_NORMALIZE);
   SlotMapper slot_mapper{*keyframe_copy_buffer};
 
   for (const bAnimListElem &ale : *anim_data) {
@@ -1522,6 +1602,9 @@ bool copy_animedit_keys(bAnimContext *ac, ListBaseT<bAnimListElem> *anim_data)
       continue;
     }
 
+    plain_source = plain_source && ale.id && GS(ale.id->name) == ID_OB &&
+                   ale.type == ANIMTYPE_FCURVE && ale.adt && ale.adt->nla_tracks.is_empty() &&
+                   !(ale.adt->flag & ADT_NLA_EDIT_ON) && !fcu->driver && fcu->modifiers.is_empty();
     Channelbag &channelbag = slot_mapper.channelbag_for_ale(&ale);
 
     /* Create an F-Curve on this ChannelBag. */
@@ -1562,6 +1645,8 @@ bool copy_animedit_keys(bAnimContext *ac, ListBaseT<bAnimListElem> *anim_data)
   }
 
   keyframe_copy_buffer->current_frame = ac->scene->r.cfra;
+  axismeld_copy_revision = axismeld_copy_revision == INT_MAX ? 1 : axismeld_copy_revision + 1;
+  axismeld_copy_usable = plain_source;
 
 #ifndef NDEBUG
   /* TODO: remove this call completely when slot-aware copy-pasting has been implemented. */

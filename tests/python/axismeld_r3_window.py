@@ -124,6 +124,7 @@ from axismeld_r15_model_cases import cases as r15_model
 from axismeld_r16_edge_cases import cases as r16_edge
 from axismeld_r16_channel_cases import cases as r16_channel
 from axismeld_r16_model_cases import cases as r16_model
+from axismeld_r16_keys_cases import cases as r16_keys
 
 ctx = bpy.context
 root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
@@ -154,7 +155,7 @@ def suite():
              *r13_divider(), *r13_anim(), *r13_work(), *r13_model(),
              *r14_work(), *r14_mask(), *r14_model(),
              *r15_layer(), *r15_channel(), *r15_keys(), *r15_model(),
-             *r16_edge(), *r16_channel(), *r16_model()]
+             *r16_edge(), *r16_channel(), *r16_model(), *r16_keys()]
     cases = dict(tests)
     selected = json.loads(os.environ['AXM_R3_CASES'])
     assert len(cases) == len(tests) and set(selected) <= cases.keys(), selected

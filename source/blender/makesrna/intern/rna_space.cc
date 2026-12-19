@@ -752,6 +752,7 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 #  include "DEG_depsgraph_build.hh"
 
 #  include "ED_anim_api.hh"
+#  include "ED_keyframes_edit.hh"
 #  include "ED_asset.hh"
 #  include "ED_buttons.hh"
 #  include "ED_clip.hh"
@@ -3190,6 +3191,11 @@ static void rna_SpaceGraphEditor_normalize_update(bContext *C, PointerRNA * /*pt
 
   ANIM_frame_channel_y_extents(C, &ac);
   ED_area_tag_refresh(ac.area);
+}
+
+static void rna_SpaceGraphEditor_axismeld_paste_token_get(PointerRNA * /*ptr*/, int *values)
+{
+  ANIM_axismeld_paste_token(values);
 }
 
 static bool rna_SpaceGraphEditor_has_ghost_curves_get(PointerRNA *ptr)
@@ -8591,6 +8597,13 @@ static void rna_def_space_graph(BlenderRNA *brna)
   RNA_def_property_ui_text(prop, "Dope Sheet", "Settings for filtering animation data");
 
   /* Read-only state info. */
+  prop = RNA_def_property(srna, "axismeld_paste_token", PROP_INT, PROP_NONE);
+  RNA_def_property_array(prop, 2);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE | PROP_ANIMATABLE);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_int_funcs(prop, "rna_SpaceGraphEditor_axismeld_paste_token_get", nullptr, nullptr);
+  RNA_def_property_ui_text(prop, "Key Paste Token", "Session clipboard revision and key count");
+
   prop = RNA_def_property(srna, "has_ghost_curves", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop, "rna_SpaceGraphEditor_has_ghost_curves_get", nullptr);
   RNA_def_property_clear_flag(prop, PROP_EDITABLE);

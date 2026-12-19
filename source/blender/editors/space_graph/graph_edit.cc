@@ -9,6 +9,7 @@
  */
 
 #include <cfloat>
+#include <climits>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -25,6 +26,7 @@
 #include "BLI_utildefines.hh"
 
 #include "DNA_anim_types.h"
+#include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 
 #include "RNA_access.hh"
@@ -572,6 +574,73 @@ void GRAPH_OT_copy(wmOperatorType *ot)
 
   /* Flags */
   ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
+}
+
+/* Never fall back to an unselected or hidden channel. Share exactly the same filter
+ * between poll and exec, and pass only the resulting single channel to native paste. */
+static bool axismeld_graph_paste(bContext *C, const bool apply)
+{
+  bAnimContext ac{};
+  const Object *object = CTX_data_active_object(C);
+  if (!object || !ANIM_animdata_get_context(C, &ac) || ac.spacetype != SPACE_GRAPH ||
+      !ac.sl || reinterpret_cast<SpaceGraph *>(ac.sl)->mode != SIPO_MODE_ANIMATION ||
+      (reinterpret_cast<SpaceGraph *>(ac.sl)->flag & SIPO_NORMALIZE) ||
+      ac.scene->r.subframe != 0.0f)
+  {
+    return false;
+  }
+  ListBaseT<bAnimListElem> channels = {nullptr, nullptr};
+  const eAnimFilter_Flags filter = ANIMFILTER_DATA_VISIBLE | ANIMFILTER_CURVE_VISIBLE |
+                                   ANIMFILTER_FCURVESONLY | ANIMFILTER_NODUPLIS |
+                                   ANIMFILTER_SEL | ANIMFILTER_FOREDIT;
+  ANIM_animdata_filter(&ac, &channels, filter, ac.data, eAnimCont_Types(ac.datatype));
+  const bAnimListElem *ale = channels.is_single() ? channels.first() : nullptr;
+  bool ok = ale && ale->type == ANIMTYPE_FCURVE && ale->id == &object->id && ale->adt &&
+            ale->fcurve_owner_id && GS(ale->fcurve_owner_id->name) == ID_AC &&
+            ID_REAL_USERS(ale->fcurve_owner_id) == 1 && !ID_IS_LINKED(ale->fcurve_owner_id) &&
+            !ID_IS_OVERRIDE_LIBRARY(ale->fcurve_owner_id) && !ID_IS_LINKED(ale->id) &&
+            !ID_IS_OVERRIDE_LIBRARY(ale->id) &&
+            ale->adt->nla_tracks.is_empty() && !(ale->adt->flag & ADT_NLA_EDIT_ON) &&
+            ale->data && ANIM_axismeld_paste_safe(*static_cast<const FCurve *>(ale->data),
+                                                  ac.scene->r.cfra);
+  if (ok && apply) {
+    KeyframePasteContext paste{};
+    paste.offset_mode = KEYFRAME_PASTE_OFFSET_CFRA_START;
+    paste.value_offset_mode = KEYFRAME_PASTE_VALUE_OFFSET_NONE;
+    paste.merge_mode = KEYFRAME_PASTE_MERGE_MIX;
+    paste.num_fcurves_selected = 1;
+    ok = paste_animedit_keys(&ac, &channels, paste) == KEYFRAME_PASTE_OK;
+  }
+  ANIM_animdata_freelist(&channels);
+  return ok;
+}
+
+static bool axismeld_graph_paste_poll(bContext *C)
+{
+  return axismeld_graph_paste(C, false);
+}
+
+static wmOperatorStatus axismeld_graph_paste_exec(bContext *C, wmOperator *op)
+{
+  int token[2];
+  ANIM_axismeld_paste_token(token);
+  if (!token[0] || token[0] != RNA_int_get(op->ptr, "revision") || !axismeld_graph_paste(C, true)) {
+    return OPERATOR_CANCELLED;
+  }
+  WM_event_add_notifier(C, NC_ANIMATION | ND_KEYFRAME | NA_EDITED, nullptr);
+  return OPERATOR_FINISHED;
+}
+
+void GRAPH_OT_axismeld_paste_keys(wmOperatorType *ot)
+{
+  ot->name = "Paste Single Channel Keys";
+  ot->idname = "GRAPH_OT_axismeld_paste_keys";
+  ot->poll = axismeld_graph_paste_poll;
+  ot->exec = axismeld_graph_paste_exec;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+  PropertyRNA *prop = RNA_def_int(
+      ot->srna, "revision", 0, 0, INT_MAX, "Clipboard Revision", "", 0, INT_MAX);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static wmOperatorStatus graphkeys_paste_exec(bContext *C, wmOperator *op)

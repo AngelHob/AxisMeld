@@ -546,6 +546,10 @@ void ANIM_fcurves_copybuf_free();
  */
 bool copy_animedit_keys(bAnimContext *ac, ListBaseT<bAnimListElem> *anim_data);
 
+/** Native Graph clipboard revision and key count, or zeroes if not suitable for 1:1 paste. */
+void ANIM_axismeld_paste_token(int r_token[2]);
+bool ANIM_axismeld_paste_safe(const FCurve &dst, int frame);
+
 struct KeyframePasteContext {
   eKeyPasteOffset offset_mode;
   eKeyPasteValueOffset value_offset_mode;

@@ -120,6 +120,7 @@ void GRAPH_OT_keyframe_insert(wmOperatorType *ot);
 
 void GRAPH_OT_copy(wmOperatorType *ot);
 void GRAPH_OT_paste(wmOperatorType *ot);
+void GRAPH_OT_axismeld_paste_keys(wmOperatorType *ot);
 
 void GRAPH_OT_duplicate(wmOperatorType *ot);
 void GRAPH_OT_delete(wmOperatorType *ot);

@@ -27,7 +27,7 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
                        default='NEAREST_FRAME', options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
-        if self.command not in {edit_keys.CUT, edit_keys.DELETE, edit_keys.SNAP, edit_keys.SNAP_OPTIONS}:
+        if self.command not in {edit_keys.CUT, edit_keys.PASTE, edit_keys.DELETE, edit_keys.SNAP, edit_keys.SNAP_OPTIONS}:
             return {'CANCELLED'}
         self._source = menubar_runtime.source_token(context)
         target, _reason = edit_keys.targets(context, self.command)
@@ -39,6 +39,8 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
             if (not self.properties.is_property_set('grid') and _issue(self._signature, self.grid) and
                     not _issue(self._signature, 'NEAREST_SECOND')):
                 self.grid = 'NEAREST_SECOND'
+        elif self.command == edit_keys.PASTE:
+            title = 'Paste Single Channel Keys'
         elif self.command == edit_keys.SNAP:
             if all(p[1][0].is_integer() for row in self._signature[-1] for p in row[-1]):
                 self.report({'INFO'}, iface('Selected keys are already on whole frames.'))
@@ -50,6 +52,15 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
             self, width=460, title=iface(title), confirm_text=iface(title), translate=False)
 
     def draw(self, context):
+        if self.command == edit_keys.PASTE:
+            count, frame, obj, action, path, index = self._signature[-6:]
+            self.layout.label(text=obj, icon='OBJECT_DATA', translate=False)
+            self.layout.label(text=action, icon='ACTION', translate=False)
+            self.layout.label(text=f"{path}[{'XYZ'[index]}]  × {count}   " +
+                              iface('Starting at frame') + f' {frame}', translate=False)
+            self.layout.label(text=iface('Pasted keys become selected. Blender recalculates handles.'),
+                              translate=False)
+            return
         obj, action, rows = self._signature[-3:]
         if self.command == edit_keys.SNAP_OPTIONS:
             grids = dict(self._signature[-4])
@@ -99,6 +110,9 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
                             return bpy.ops.graph.snap('EXEC_DEFAULT', False, type=self.grid)
                         if self.command == edit_keys.SNAP:
                             return bpy.ops.graph.snap('EXEC_DEFAULT', False, type='NEAREST_FRAME')
+                        if self.command == edit_keys.PASTE:
+                            return bpy.ops.graph.axismeld_paste_keys('EXEC_DEFAULT', False,
+                                                                     revision=expected[-7])
                         if self.command == edit_keys.CUT:
                             if 'FINISHED' not in bpy.ops.graph.copy('EXEC_DEFAULT', False):
                                 return {'CANCELLED'}

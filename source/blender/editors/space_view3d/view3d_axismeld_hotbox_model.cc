@@ -249,6 +249,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.object_types",
                                                   "edit.cut_keys",
                                                   "edit.copy_keys",
+                                                  "edit.paste_keys",
                                                   "edit.delete_keys",
                                                   "edit.snap_keys",
                                                   "edit.snap_keys.options",
@@ -627,6 +628,7 @@ struct Parser {
     };
     if (!key_matches("edit.cut_keys", "maya.common.edit.keys.cut_keys") ||
         !key_matches("edit.copy_keys", "maya.common.edit.keys.copy_keys") ||
+        !key_matches("edit.paste_keys", "maya.common.edit.keys.paste_keys") ||
         !key_matches("edit.delete_keys", "maya.common.edit.keys.delete_keys") ||
         !key_matches("edit.snap_keys", "maya.common.edit.keys.snap_keys"))
     {
