@@ -100,7 +100,8 @@ def category(view, page):
     region = sidebar(view)
     scale = bpy.context.preferences.system.ui_scale
     chinese = bpy.context.preferences.view.language.startswith('zh')
-    distance = {'Channel Box': 72, 'Attribute Editor': 134 if chinese else 178}[page]
+    # The combined Channel Box / Layer Editor tab is followed by Item, then Attribute Editor.
+    distance = {'Channel Box': 72, 'Attribute Editor': 190 if chinese else 253}[page]
     return region.x + region.width - round(12 * scale), region.y + region.height - round(distance * scale)
 
 

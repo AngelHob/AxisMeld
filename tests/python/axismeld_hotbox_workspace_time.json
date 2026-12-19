@@ -28,9 +28,7 @@
     "m3.object.strokes_to_curves",
     "m3.object.strokes_to_mesh"
   ],
-  "moves": [
-    
-  ],
+  "moves": [],
   "previous_rows": [
     ["maya.common.modify.convert", 10, {"id": "maya.common.modify.convert.paint_effects_to_polygons", "kind": "disabled", "label": "Paint Effects to Polygons", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
     ["maya.common.modify.convert.paint_effects_to_polygons", 0, {"id": "maya.common.modify.convert.paint_effects_to_polygons.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}],

@@ -1,5 +1,5 @@
 # R4 曲线连接和蜡笔转换接线
 
-以正式仓库 HEAD 的五个模块为补丁基准，只补导入、声明、选项行、可用性与操作器注册。先放入 shape 和 strokes 两目录的四个独立业务模块，再从仓库根应用 model-integration.patch。沿用 CURVE_OPTIONS 与 _MODIFY_BOXES 对原行和选项 RTC 的双向检查，DIALOGS 从这两张表自动收集。正文保留，Attach Without Moving 与 Paint Effects to NURBS 不参与。公共生成清单和覆盖表由集成方处理。
+曲线参数由 `curve_join_entries` 和 `curve_join_options` 提供，蜡笔当前帧转换由 `stroke_convert_entries` 和 `stroke_convert` 提供。`modeling_shapes`、`modeling_common` 与对应操作器模块注册命令。`maya_options` 按菜单行和 Maya 命令名核对正文与选项。连接时不移动和笔刷转 NURBS 仍保留原入口。
 
 窗口脚本沿用 R3 的 cases() 与 api。单个工厂启动的 Maya 工作区可逐项执行。只清理本次构造的 ID 并恢复先前选择。曲线检验连接副本、局部偏移、原件、取消和无效接边。曲面检验两列实际合并与权重。圆角和拟合分别核对几何与两级 U 采样。蜡笔用两层可见、一层隐藏和另一帧，正文与选项分别断言可见层、当前层、开闭、管面、半径、偏移及源数据保护。用例不生成菜单清单，不重复旧正文及压力测试。

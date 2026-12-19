@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R4 面板与操作衔接
+
+[右侧常驻双区](development/2026-12-19-channel-layer-split.md)、[UV 边界开关](development/2026-12-19-uv-seam-visibility.md)、[工作区文件](development/2026-12-19-workspace-exchange.md)、[K 拖动时间](development/2026-12-19-virtual-time.md)与建模选项已接入。[逐项结果](compatibility/2026-12-19-workspace-time-display.md)区分开发期实测、人工复核和待做的整包任务。后续继续整理主界面中可直接复用的原生入口、热盒与右键操作，再处理建模参数。UV 专项开发和外部格式保持原有分工。
+
 ## 2026-12-19 · R3 按键、选择遮罩与建模选项
 
 [导航和操作](development/2026-12-19-mask-navigation.md)与[逐项结果](compatibility/2026-12-19-viewport-modeling.md)包含默认键、原生入口、适用范围和实测。下一阶段优先完成按住 K 拖动时间、单工作区文件交换、视图显示菜单、中文热盒与曲线选项，再集中逐项检查。UV 专项与外部文件桥接保留原分工。
