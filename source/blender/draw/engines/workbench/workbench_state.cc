@@ -145,6 +145,30 @@ void SceneState::init(const DRWContext *context,
   const View3DShading previous_shading = shading;
   shading = is_render_mode ? scene->display.shading : v3d->shading;
 
+  int vertex_blend = 0;
+  if (v3d && rv3d && context->mode == DRWContext::VIEWPORT && !context->is_image_render() &&
+      !context->is_viewport_image_render() && ELEM(object_mode, CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) &&
+      shading.type == OB_SOLID && shading.color_type == V3D_SHADING_VERTEX_COLOR &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && context->evil_C)
+  {
+    const wmWindow *win = CTX_wm_window(context->evil_C);
+    if (win && screen_maya_layout(win)) {
+      const uint8_t bits = v3d->runtime.axismeld_display_options;
+      vertex_blend = (bits & V3D_AXIS_VERTEX_BLEND_MASK) >> V3D_AXIS_VERTEX_BLEND_SHIFT;
+      const int lighting = (bits & V3D_AXIS_VERTEX_LIGHTING_MASK) >> V3D_AXIS_VERTEX_LIGHTING_SHIFT;
+      /* Work on the frame copy. Keep both native light choices intact. */
+      if (lighting == 1) {
+        shading.light = V3D_LIGHTING_FLAT;
+      }
+      else if (lighting == 2) {
+        shading.light = V3D_LIGHTING_STUDIO;
+      }
+    }
+  }
+  if (assign_if_different(axismeld_vertex_blend, vertex_blend)) {
+    reset_taa = true;
+  }
+
   int triangle_mode = 0;
   if (v3d && rv3d && (v3d->runtime.flag & V3D_RUNTIME_AXIS_FLAT_TRIANGLES) &&
       (!(v3d->runtime.axismeld_view_options & V3D_AXIS_SHADE_SELECTED) ||

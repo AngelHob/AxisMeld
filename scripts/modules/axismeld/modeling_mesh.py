@@ -9,7 +9,7 @@ from .polygon_display_keys import (CULLING_ACTIONS, CULLING_HINT,
                                    POLYGON_ACTIONS, RESET, POLYGON_HINT, RESET_HINT,
                                    ATTRIBUTE_HINT, ATTRIBUTE_SAMPLES)
 from .sculpt_brushes import ASSET_PATH, BRUSHES, BRUSH_HINTS, BRUSH_LABELS
-from . import sculpt_brushes, sculpt_targets
+from . import color_preview, sculpt_brushes, sculpt_targets
 from .modifier_options import OPTIONS as MODIFIER_OPTIONS
 
 _M = ('EDIT_MESH',)
@@ -900,7 +900,16 @@ _add('color.select_shared_instances', 'Select Mesh Instances Sharing the Active 
 _add('color.display_active', 'Display Active Vertex Colors', 'Mesh Display', 'axismeld.m3_color_display',
      modes=('OBJECT', 'EDIT_MESH'), requires='mesh', section=('Vertex Colors',), undo=False,
      replayable=False, maya=('ToggleDisplayColorsAttr',),
-     difference='Current solid viewport color source toggles VERTEX/MATERIAL; not Maya color-material blend modes.')
+     difference='Toggle vertex and material colors. Turning vertex colors off restores viewport lighting.')
+for _preview_key, (_value, _rtc, _label) in color_preview.CHOICES.items():
+    _lighting = _preview_key in color_preview.LIGHTING
+    _add(_preview_key, _label, 'Mesh Display', 'axismeld.m3_color_display',
+         modes=('OBJECT', 'EDIT_MESH'), requires='mesh', undo=False, replayable=False,
+         section=('Color Material Channel' if _lighting else 'Material Blend Setting',),
+         maya=(_rtc,), kwargs={'command': _preview_key},
+         source='scripts/modules/axismeld/color_preview.py; Maya defaultRunTimeCommands.mel',
+         difference=(color_preview.LIGHT_HINT if _lighting else
+                     color_preview.BLEND_HINT if _value else color_preview.OVERWRITE_HINT))
 _add('color.attribute_convert', 'Convert Active Color Attribute...', 'Mesh Display',
      'geometry.color_attribute_convert', requires='mesh', section=('Color Attributes',),
      invoke=True, maya=('ModifyCurrentSet',),

@@ -19,7 +19,7 @@ from . import connect_tool, create_polygon_options, transform_components, wedge_
 from . import boolean_copy_options, boolean_options, combine_options, connect_options, extrude_options
 from . import color_set_options, face_output_options, mesh_display_tools, mesh_transfer_options, modifier_options
 from . import mesh_parameters, normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
-from . import color_link, face_material_clipboard
+from . import color_link, color_preview, face_material_clipboard
 from . import primitive_workflow
 from .modeling_mesh import MESH_TOOL_IDS
 from .pick_walk import AXISMELD_OT_pick_walk_loop
@@ -734,17 +734,49 @@ class AXISMELD_OT_m3_color_display(Operator):
     bl_label = 'Display Active Vertex Colors'
     bl_options = {'INTERNAL'}
 
+    command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
     @classmethod
     def poll(cls, context):
         return _view(context) and _editable_mesh(context, ('OBJECT', 'EDIT_MESH')) and bool(_active_color(context))
 
     def execute(self, context):
+        if self.command:
+            return color_preview.apply(context, self.command)
         shading = context.space_data.shading
         shading.color_type = 'MATERIAL' if shading.color_type == 'VERTEX' else 'VERTEX'
+        if shading.color_type == 'MATERIAL' and color_preview.view(context):
+            context.space_data.axismeld_vertex_lighting = 0
         return {'FINISHED'}
 
 
+class AXISMELD_OT_restore_vertex_lighting(Operator):
+    bl_idname = 'axismeld.restore_vertex_lighting'
+    bl_label = 'Use Original Viewport Lighting'
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        space = color_preview.view(context)
+        return bool(space and space.axismeld_vertex_lighting)
+
+    def execute(self, context):
+        context.space_data.axismeld_vertex_lighting = 0
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def _vertex_preview(context):
+    return color_preview.allowed(context, 'color.blend_overwrite')
+
+
+def _material_preview(context):
+    return color_preview.allowed(context, 'color.blend_add')
+
+
 def command_state(context, command):
+    if command in color_preview.CHOICES:
+        return color_preview.state(context, command)
     if command in subdiv_components.COMMAND_POLLS:
         return subdiv_components.state(context, command)
     if command in subdiv_smoothness.COMMAND_POLLS:
@@ -1155,6 +1187,8 @@ COMMAND_POLLS = {
     'color.link_preview': color_link.AXISMELD_OT_color_link_preview.poll,
     'color.select_shared_instances': _shared_color_instances,
     'color.display_active': AXISMELD_OT_m3_color_display.poll,
+    **{key: _material_preview if color_preview.needs_material(key) else _vertex_preview
+       for key in color_preview.CHOICES},
     'color.attribute_convert': lambda c: _editable_mesh(c) and _active_color(c) is not None,
     'color.paint_mode': lambda c: _editable_mesh(c) and bool(c.object.data.polygons),
     'mesh.colors_rotate': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
@@ -1184,7 +1218,8 @@ classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.clas
            AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,
            AXISMELD_OT_m3_remesh_faces,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
-           *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
+           *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_restore_vertex_lighting,
+           AXISMELD_OT_m3_separate_shells,
            *_component_classes, *mesh_parameters.classes, *normal_options.classes, *vertex_normal.classes, *explicit_normals.classes,
            *sculpt_detail_filter.classes, *sculpt_strokes.classes, *target_vertices.classes, *transfer_attributes.classes,
            AXISMELD_OT_m3_modeling_toolkit, *cleanup_selection.classes, *object_cleanup.classes,

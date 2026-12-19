@@ -1355,13 +1355,41 @@ static void rna_SpaceView3D_axismeld_view_history_set(PointerRNA *ptr, bool valu
 static bool rna_SpaceView3D_axismeld_viewport_hud_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
-  return !view->runtime.axismeld_hide_viewport_hud;
+  return (view->runtime.axismeld_display_options & V3D_AXIS_HIDE_HUD) == 0;
 }
 
 static void rna_SpaceView3D_axismeld_viewport_hud_set(PointerRNA *ptr, bool value)
 {
   auto *view = static_cast<View3D *>(ptr->data);
-  view->runtime.axismeld_hide_viewport_hud = !value;
+  SET_FLAG_FROM_TEST(view->runtime.axismeld_display_options, !value, V3D_AXIS_HIDE_HUD);
+}
+
+static int rna_SpaceView3D_axismeld_vertex_blend_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.axismeld_display_options & V3D_AXIS_VERTEX_BLEND_MASK) >>
+         V3D_AXIS_VERTEX_BLEND_SHIFT;
+}
+
+static void rna_SpaceView3D_axismeld_vertex_blend_set(PointerRNA *ptr, int value)
+{
+  auto &bits = static_cast<View3D *>(ptr->data)->runtime.axismeld_display_options;
+  bits = (bits & ~V3D_AXIS_VERTEX_BLEND_MASK) |
+         ((value << V3D_AXIS_VERTEX_BLEND_SHIFT) & V3D_AXIS_VERTEX_BLEND_MASK);
+}
+
+static int rna_SpaceView3D_axismeld_vertex_lighting_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.axismeld_display_options & V3D_AXIS_VERTEX_LIGHTING_MASK) >>
+         V3D_AXIS_VERTEX_LIGHTING_SHIFT;
+}
+
+static void rna_SpaceView3D_axismeld_vertex_lighting_set(PointerRNA *ptr, int value)
+{
+  auto &bits = static_cast<View3D *>(ptr->data)->runtime.axismeld_display_options;
+  bits = (bits & ~V3D_AXIS_VERTEX_LIGHTING_MASK) |
+         ((value << V3D_AXIS_VERTEX_LIGHTING_SHIFT) & V3D_AXIS_VERTEX_LIGHTING_MASK);
 }
 
 static bool rna_SpaceView3D_axismeld_flat_triangles_get(PointerRNA *ptr)
@@ -6529,6 +6557,32 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_ui_text(prop,
                            "Viewport HUD",
                            "Allow viewport text, statistics, performance and AxisMeld readouts");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_vertex_blend", PROP_INT, PROP_NONE);
+  RNA_def_property_int_funcs(prop,
+                             "rna_SpaceView3D_axismeld_vertex_blend_get",
+                             "rna_SpaceView3D_axismeld_vertex_blend_set",
+                             nullptr);
+  RNA_def_property_range(prop, 0, 6);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Vertex Color Blend",
+                           "Preview the active color attribute with the viewport material color");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_vertex_lighting", PROP_INT, PROP_NONE);
+  RNA_def_property_int_funcs(prop,
+                             "rna_SpaceView3D_axismeld_vertex_lighting_get",
+                             "rna_SpaceView3D_axismeld_vertex_lighting_set",
+                             nullptr);
+  RNA_def_property_range(prop, 0, 2);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Vertex Color Lighting",
+                           "Temporarily use flat or studio lighting for solid vertex color views");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_flat_triangles", PROP_BOOLEAN, PROP_NONE);

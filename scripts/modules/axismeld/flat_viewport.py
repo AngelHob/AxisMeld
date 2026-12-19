@@ -47,6 +47,8 @@ def run(context, key=KEY):
     if not available(context, key)[0]:
         return {'CANCELLED'}
     view = context.space_data
+    if getattr(view, 'axismeld_vertex_lighting', 0):
+        view.axismeld_vertex_lighting = 0
     if hasattr(view, 'axismeld_shade_selected') and view.axismeld_shade_selected != (key != KEY):
         view.axismeld_shade_selected = key != KEY
     if view.axismeld_flat_triangles != (key != SHADED_SELECTION):

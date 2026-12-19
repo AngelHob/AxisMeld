@@ -86,6 +86,15 @@ enum eAxisMeldViewOptions : uint8_t {
   V3D_AXIS_HIGHLIGHT_AFFECTED = (1 << 7),
 };
 
+/** #View3D_Runtime.axismeld_display_options. Keep the HUD and color overrides independent. */
+enum eAxisMeldDisplayOptions : uint8_t {
+  V3D_AXIS_HIDE_HUD = (1 << 0),
+  V3D_AXIS_VERTEX_BLEND_SHIFT = 1,
+  V3D_AXIS_VERTEX_BLEND_MASK = 0x0e,
+  V3D_AXIS_VERTEX_LIGHTING_SHIFT = 4,
+  V3D_AXIS_VERTEX_LIGHTING_MASK = 0x30,
+};
+
 /** #View3D_Runtime.flag */
 enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_PICK_MASK = (7 << 12),
@@ -797,7 +806,7 @@ struct View3D_Runtime {
    * Navigation history defaults on. A transition invalidates every quad slot. */
   char axismeld_history_disabled = 0;
   char axismeld_history_stale = 0;
-  char axismeld_hide_viewport_hud = 0;
+  uint8_t axismeld_display_options = 0;
   uint8_t axismeld_view_options = 0;
 };
 

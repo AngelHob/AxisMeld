@@ -8,7 +8,7 @@ from .modeling_registry import SPECS
 from .modeling_common import WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
 from . import sculpt_targets
-from . import sculpt_brushes, select_bones_entries
+from . import color_preview, sculpt_brushes, select_bones_entries
 
 MODES = frozenset({'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'})
 
@@ -148,6 +148,8 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    **{key: color_preview.MATERIAL_REQUIRED if color_preview.needs_material(key) else color_preview.COLOR_REQUIRED
+       for key in color_preview.CHOICES},
     select_bones_entries.BONES: 'Use Pose Mode or edit one armature with bones visible and selectable',
     select_bones_entries.TARGETS: 'Use Object Mode to select IK target objects',
     select_bones_entries.NAMES: 'Select one local single-user armature with bone and text overlays in Object or Pose Mode',

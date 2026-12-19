@@ -255,6 +255,13 @@ gpu::Batch *DRW_cache_mesh_surface_texpaint_single_get(Object *ob)
       *ob, DRW_object_get_data_for_drawing<Mesh>(*ob));
 }
 
+Span<gpu::Batch *> DRW_cache_mesh_surface_color_materials_get(Object *ob)
+{
+  BLI_assert(ob->type == OB_MESH);
+  return DRW_mesh_batch_cache_get_surface_color_materials(
+      *ob, DRW_object_get_data_for_drawing<Mesh>(*ob));
+}
+
 gpu::Batch *DRW_cache_mesh_surface_vertpaint_get(Object *ob)
 {
   BLI_assert(ob->type == OB_MESH);

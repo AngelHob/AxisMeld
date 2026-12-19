@@ -12,7 +12,7 @@ from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .panel_camera_entries import HINTS as PANEL_CAMERA_HINTS
-from . import mask_menu
+from . import color_preview, mask_menu
 from .tool_hotbox import TOOL_ROOTS
 from . import edit_by_type, edit_keys, file_workflows, hotbox_files, hotbox_sets, maya_options, pane_renderer
 from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY
@@ -146,6 +146,8 @@ _VIEWPORT_SETTINGS = {
     for suffix, (source, command, label, _) in VIEWPORT_SETTINGS.items()
 }
 LIVE_INDICATORS = {
+    'color.display_active': 'checkbox',
+    **{key: 'radio' for key in color_preview.CHOICES},
     VIEWPORT_HUD: 'checkbox',
     'display.origins': 'checkbox',
     'display.handle_visibility': 'checkbox',
@@ -327,6 +329,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    *color_preview.CHOICES,
     'curve.lock_length', 'curve.unlock_length',
     'display.camera_light_controls', 'display.highlight_affected',
     'selection.visible_bones', 'selection.ik_targets', 'display.bone_names',

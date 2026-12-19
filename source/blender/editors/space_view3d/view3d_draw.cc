@@ -2049,7 +2049,7 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
                       region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopLeft);
 
     /* Presentation only. Keep the overlay bits, engine messages and other draw handlers intact. */
-    const bool show_hud = !v3d->runtime.axismeld_hide_viewport_hud ||
+    const bool show_hud = !(v3d->runtime.axismeld_display_options & V3D_AXIS_HIDE_HUD) ||
                           !axismeld_draw_in_maya_panel(C);
     const bool show_text = (v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) == 0;
     if (show_hud && show_text) {

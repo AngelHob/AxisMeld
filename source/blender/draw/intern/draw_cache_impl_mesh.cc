@@ -799,30 +799,32 @@ gpu::Batch *DRW_mesh_batch_cache_get_surface_texpaint_single(Object &object, Mes
   return axismeld_isolate_batch(mesh, cache.batch.surface, IsolateElements::Triangles);
 }
 
-gpu::Batch *DRW_mesh_batch_cache_get_surface_vertpaint(Object &object, Mesh &mesh)
+static MeshBatchCache &request_color_surface_batches(Object &object, Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
-
   VectorSet<std::string> attrs_needed{};
   request_active_and_default_color_attributes(object, mesh, attrs_needed);
-
   drw_attributes_merge(&cache.attr_needed, &attrs_needed);
-
   mesh_batch_cache_request_surface_batches(mesh, cache);
+  return cache;
+}
+
+/* Keep the native attribute aliases and isolated face ranges on each material batch. */
+Span<gpu::Batch *> DRW_mesh_batch_cache_get_surface_color_materials(Object &object, Mesh &mesh)
+{
+  MeshBatchCache &cache = request_color_surface_batches(object, mesh);
+  return axismeld_isolate_materials(mesh, cache.surface_per_mat);
+}
+
+gpu::Batch *DRW_mesh_batch_cache_get_surface_vertpaint(Object &object, Mesh &mesh)
+{
+  MeshBatchCache &cache = request_color_surface_batches(object, mesh);
   return axismeld_isolate_batch(mesh, cache.batch.surface, IsolateElements::Triangles);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_surface_sculpt(Object &object, Mesh &mesh)
 {
-  MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
-
-  VectorSet<std::string> attrs_needed{};
-  request_active_and_default_color_attributes(object, mesh, attrs_needed);
-
-  drw_attributes_merge(&cache.attr_needed, &attrs_needed);
-
-  mesh_batch_cache_request_surface_batches(mesh, cache);
-  return axismeld_isolate_batch(mesh, cache.batch.surface, IsolateElements::Triangles);
+  return DRW_mesh_batch_cache_get_surface_vertpaint(object, mesh);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_sculpt_overlays(Mesh &mesh)

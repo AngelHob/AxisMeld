@@ -7,6 +7,7 @@ from bpy.types import Menu, Operator, Panel
 from axismeld import channel_actions, channel_mute, menubar_runtime, popup_choices
 from . import space_axismeld_channel_attributes as channel_attributes
 from . import space_axismeld_channel_editors as channel_editors
+from . import space_axismeld_channel_links as channel_links
 from . import space_axismeld_channel_sync as channel_sync
 from axismeld.translations import iface, tip
 
@@ -1434,6 +1435,7 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             if 'SHAPE' in _attribute_pages(context):
                 _channel_shape(layout, context, target)
             _channel_inputs(layout, context, target)
+            channel_links.draw(layout, context, token)
 
 
 # One open input per view, with no persistent RNA references or modifier activation.
@@ -2967,6 +2969,7 @@ def _reset(_unused):
     _channel_selection.clear()
     channel_sync.reset()
     channel_attributes.reset()
+    channel_links.reset()
     _channel_filters.clear()
     _scrub_targets.clear()
     _scrub_preview.clear()
@@ -3018,6 +3021,7 @@ classes = (
     *channel_sync.classes,
     *channel_attributes.classes,
     *channel_editors.classes,
+    *channel_links.classes,
     AXISMELD_OT_select_channel,
     AXISMELD_OT_channel_scrub,
     AXISMELD_OT_copy_channels,

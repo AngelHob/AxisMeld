@@ -291,11 +291,31 @@ class Instance : public DrawEngine {
   {
     bool has_transparent_material = false;
 
-    if (object_state.use_per_material_batches) {
+    /* Only the interactive mesh path needs both active colors and material-slot colors.
+     * Keep the vertex mode's original roughness, metallic and opacity. */
+    const bool blend_vertex_colors = scene_state_.axismeld_vertex_blend != 0 &&
+                                     object_state.color_type == V3D_SHADING_VERTEX_COLOR;
+    const int slot_count = blend_vertex_colors ? BKE_object_material_count_eval(ob_ref.object) : 0;
+    const auto mesh_material = [&](const int slot) {
+      Material mat = this->get_material(ob_ref, object_state.color_type, slot);
+      if (slot < slot_count) {
+        if (const blender::Material *source = BKE_object_material_get_eval(ob_ref.object, slot + 1))
+        {
+          mat.base_color = float3(&source->r);
+          mat.packed_data |= uint32_t(scene_state_.axismeld_vertex_blend) << 24u;
+        }
+      }
+      return mat;
+    };
+
+    if (object_state.use_per_material_batches || slot_count > 1) {
       const int material_count = BKE_object_material_used_with_fallback_eval(*ob_ref.object);
 
       Span<gpu::Batch *> batches;
-      if (object_state.color_type == V3D_SHADING_TEXTURE_COLOR) {
+      if (blend_vertex_colors) {
+        batches = DRW_cache_mesh_surface_color_materials_get(ob_ref.object);
+      }
+      else if (object_state.color_type == V3D_SHADING_TEXTURE_COLOR) {
         batches = DRW_cache_mesh_surface_texpaint_get(ob_ref.object);
       }
       else {
@@ -310,7 +330,7 @@ class Instance : public DrawEngine {
           }
 
           int material_slot = i;
-          Material mat = this->get_material(ob_ref, object_state.color_type, material_slot);
+          Material mat = mesh_material(material_slot);
           has_transparent_material = has_transparent_material || mat.is_transparent();
 
           MaterialTexture texture;
@@ -341,7 +361,7 @@ class Instance : public DrawEngine {
       }
 
       if (batch) {
-        Material mat = this->get_material(ob_ref, object_state.color_type);
+        Material mat = mesh_material(0);
         has_transparent_material = has_transparent_material || mat.is_transparent();
 
         this->draw_mesh(ob_ref, mat, batch, handle, &object_state.image_paint_override);

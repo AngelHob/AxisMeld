@@ -635,6 +635,11 @@ class VIEW3D_PT_slots_color_attributes(Panel):
 
         col.menu("MESH_MT_color_attribute_context_menu", icon='DOWNARROW_HLT', text="")
 
+        if (getattr(context.space_data, "axismeld_vertex_lighting", 0) and
+                hasattr(bpy.types, "AXISMELD_OT_restore_vertex_lighting") and
+                bpy.ops.axismeld.restore_vertex_lighting.poll()):
+            layout.operator("axismeld.restore_vertex_lighting", icon='LIGHT')
+
 
 class VIEW3D_PT_slots_vertex_groups(Panel):
     bl_space_type = 'VIEW_3D'
