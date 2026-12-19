@@ -1,0 +1,21 @@
+{
+  "versions": [
+    "64c5e1b2590",
+    "1650bb65bcd"
+  ],
+  "roots": [
+    ["internal", "9087ff80c30db093bbce3551e5c25f2a6f8ae9e1bcbdbcc8869cc946091f8a5a"]
+  ],
+  "prior_tree": "48d05d523fce58e5f7f63102109701eac5d8bfa7ac82bb92409bcf1d9014e013",
+  "new_commands": [
+    "curve.radius.options",
+    "curve.weight.options"
+  ],
+  "new_rows": [
+    "m3.curve.radius.options",
+    "m3.curve.weight.options"
+  ],
+  "moves": [],
+  "previous_rows": [],
+  "restore": []
+}
