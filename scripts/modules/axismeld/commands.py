@@ -99,7 +99,7 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     Command(CREATE_HOTBOX, 'Empty Context Create Hotbox', 'RIGHTMOUSE', shift=True,
             difference='Object-only empty-selection creation menu; direct mouse entry requires empty pointer space.'),
     Command(MODEL_HOTBOX, 'Context Modeling Hotbox', 'RIGHTMOUSE', shift=True,
-            difference='Selected Mesh Objects or empty-selection pointer Mesh tools; single selected Edit domain modeling.'),
+            difference='Context modeling on meshes or selected Bezier anchors and handles.'),
     *(Command(identifier, label,
               difference='Uses a persistent Blender selection tool; Paint is circle selection, not Maya brush semantics.')
       for identifier, label in (('selection.marquee', 'Marquee Select'),
@@ -110,7 +110,7 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     Command(interaction_keys.mask_menu.POLYGON, 'Select Tool with Polygon Mask Menu', 'Q', alt=True,
             difference='Hold and press the left mouse button for vertices, edges or faces. Clear component selection.'),
     Command('selection.clear', 'Clear Selection', 'D', alt=True,
-            difference='Native deselect in the current Object or Mesh Edit set; no mode switching.'),
+            difference='Use native deselection for objects, mesh components, control points or bones in the current mode.'),
     *(Command(identifier, orientation.title(),
               difference='Blender per-tool transform orientation; Normal uses Blender selection normals and Gimbal uses Euler semantics.')
       for identifier, (_, orientation) in ORIENTATIONS.items()),
@@ -146,7 +146,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     Command('view.swap_attribute_channel', 'Swap Attribute Editor and Channel Box', 'A', ctrl=True,
             difference='Uses the existing Properties editor and the 3D View Item sidebar.'),
     Command('selection.select_all', 'Select All', 'A', ctrl=True, shift=True,
-            difference=('Blender selects eligible objects, mesh components, edit bones or pose bones. '
+            difference=('Blender selects eligible objects, mesh components, curve, surface or lattice points, '
+                        'edit bones or pose bones. '
                         'Maya DAG/UFE rules are not reproduced.')),
     Command('selection.grow', 'Grow Selection', 'PERIOD', shift=True,
             difference=('Uses Blender native topology traversal; Maya '

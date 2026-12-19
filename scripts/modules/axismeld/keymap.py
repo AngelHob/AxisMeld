@@ -36,6 +36,12 @@ MASK_TOGGLE = 'selection.toggle_component'
 MASK_RETURN = 'axismeld.mask_return'
 CONTROL_MAPS = {'EDIT_CURVE': 'Curve', 'EDIT_SURFACE': 'Curve', 'EDIT_LATTICE': 'Lattice'}
 CONTROL_CLEAR = 'axismeld.control_clear'
+CONTROL_SELECT = 'axismeld.control_select'
+CONTROL_SELECTION = {
+    'Curve': ('selection.select_all', 'selection.grow', 'selection.shrink'),
+    'Lattice': ('selection.select_all',),
+}
+CONTROL_DESELECT = {'Curve': 'curve.select_all', 'Lattice': 'lattice.select_all'}
 MASK_MAPS = {'EDIT_ARMATURE': 'Armature', 'PARTICLE': 'Particle', **CONTROL_MAPS}
 BONE_MAPS = ('Armature', 'Pose')
 SELECTION_MAPS = ('Object Mode', 'Mesh', *BONE_MAPS)
@@ -61,6 +67,8 @@ def command_operator(command, keymap):
         return MASK_RETURN
     if command == 'selection.clear' and keymap in CONTROL_MAPS.values():
         return CONTROL_CLEAR
+    if command in CONTROL_SELECTION.get(keymap, ()):
+        return CONTROL_SELECT
     if command in PIVOT_KEYS and keymap == 'Mesh':
         return COMPONENT_PIVOT
     if command in HELD_GESTURES:
@@ -480,13 +488,24 @@ def generate_keymaps(base, bindings):
                 args.get('region_type', 'WINDOW') != 'WINDOW'):
             continue
         items = content['items']
-        items[:] = [item for item in items if item[0] not in {MASK_RETURN, CONTROL_CLEAR}]
-        commands = (MASK_TOGGLE, 'selection.clear') if name in CONTROL_MAPS.values() else (MASK_TOGGLE,)
+        items[:] = [item for item in items if item[0] not in {MASK_RETURN, CONTROL_CLEAR, CONTROL_SELECT}]
+        commands = (MASK_TOGGLE,)
+        if name in CONTROL_SELECTION:
+            commands += ('selection.clear', *CONTROL_SELECTION[name])
         for command in commands:
             event = bindings.get(command)
-            if (event and not event['type'].endswith('MOUSE') and
-                    not any(overlaps(item[1], event) for item in items)):
-                items.append((command_operator(command, name), dict(event), {'properties': [('command', command)]}))
+            if not event or event['type'].endswith('MOUSE'):
+                continue
+            hits = [i for i, item in enumerate(items) if overlaps(item[1], event)]
+            if hits:
+                # Retain Industry's exact Ctrl+Shift+A clear as the native fallback.
+                if (command != 'selection.select_all' or len(hits) != 1 or
+                        items[hits[0]] != (CONTROL_DESELECT[name],
+                                           {'type': 'A', 'value': 'PRESS', 'ctrl': True, 'shift': True},
+                                           {'properties': [('action', 'DESELECT')]})):
+                    continue
+            item = (command_operator(command, name), dict(event), {'properties': [('command', command)]})
+            items.insert(hits[0] if hits else len(items), item)
     return result
 
 

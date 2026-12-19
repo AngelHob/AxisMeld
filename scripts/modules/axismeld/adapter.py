@@ -59,6 +59,8 @@ def _control_tool_command(context, command):
     from bl_ui.space_axismeld_layout import is_maya_panel
     if not is_maya_panel(context):
         return False
+    if command in {'selection.grow', 'selection.shrink'}:
+        return context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'}
     if command in TOOLS or command in {TOOL_SETTINGS, CURRENT_TOOL_HOTBOX,
                                        'selection.select_all', 'selection.clear'}:
         return True
@@ -76,6 +78,8 @@ def _selection_operation(context, command):
     if command in {'selection.select_all', 'selection.clear'}:
         operation = bpy.ops.mesh.select_all if context.mode == 'EDIT_MESH' else bpy.ops.object.select_all
         return operation, {'action': 'DESELECT' if command == 'selection.clear' else 'SELECT'}
+    if context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'} and command in {'selection.grow', 'selection.shrink'}:
+        return (bpy.ops.curve.select_more if command == 'selection.grow' else bpy.ops.curve.select_less), {}
     if context.mode == 'EDIT_MESH' and command in {'selection.grow', 'selection.shrink'}:
         operation = bpy.ops.mesh.select_more if command == 'selection.grow' else bpy.ops.mesh.select_less
         return operation, {'use_face_step': True}

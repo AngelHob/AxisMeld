@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use native deselection for objects, mesh components, control points or bones in the current mode.': '使用原生操作清除当前模式下的对象、网格组件、控制点或骨骼选择。',
+    'Context modeling on meshes or selected Bezier anchors and handles.': '适用于网格或选中的贝塞尔锚点和手柄。',
+    'Blender selects eligible objects, mesh components, curve, surface or lattice points, edit bones or pose bones. Maya DAG/UFE rules are not reproduced.': '按 Blender 选择当前可选的对象、网格组件、曲线、曲面或晶格控制点、编辑骨骼或姿态骨骼。Maya DAG 和 UFE 范围规则不适用。',
     'Point to a visible editable curve, surface or lattice in the main Maya viewport': '请将指针放在 Maya 主视窗内可见、可编辑的曲线、曲面或晶格上',
     'Activate the control object first': '请先激活该控制对象',
     'Resolve protected selections before editing another object': '当前选区包含受保护对象，无法安全切换编辑目标',
@@ -708,7 +711,7 @@ ZH_HANS = {
  'Decimate modifier on the captured Mesh; default ratio 50 percent': '在已捕获网格上使用精简修改器；默认比例为 50%。',
  'Decimate modifier on the captured Mesh; default ratio 50 percent; confirmation applies parameters': '在已捕获网格上使用精简修改器；默认比例为 '
                                                                                                       '50%；确认后应用参数。',
- 'Deselect eligible Blender objects or mesh components in the source context': '在源上下文中取消选择符合条件的 Blender 对象或网格组件。',
+ 'Deselect eligible objects, components or control points in the source viewport': '在原视区中取消选择符合条件的对象、组件或控制点。',
  'Destructive Blender voxel remeshing using the mesh voxel-size setting; attributes may be lost.': '使用网格体素尺寸设置执行破坏式 '
                                                                                                    'Blender '
                                                                                                    '体素重构；属性可能丢失。',
@@ -753,7 +756,7 @@ ZH_HANS = {
  'Frames selected Blender elements across quad regions; child handling follows native selection.': '在四视图区域中框显选中的 '
                                                                                                    'Blender '
                                                                                                    '元素；子级处理遵循原生选择。',
- 'Grow with Blender mesh topology traversal': '按 Blender 网格拓扑遍历扩大选区',
+ 'Grow across mesh elements or curve and surface control points': '沿网格拓扑或曲线、曲面的控制点扩大选区',
  'Hierarchy prefix naming and target scope adaptation not implemented': '尚未适配层级前缀命名及目标范围',
  "Higher domains select incident components; lower domains retain the source components' vertices or edges.": '较高选择域选取相邻组件；较低选择域保留源组件的顶点或边。',
  'Hotbox unavailable': '热盒不可用',
@@ -1145,7 +1148,7 @@ ZH_HANS = {
  'Sets selected Blender object colors and the current viewport wireframe-color source to Object; the same color is shared by solid Object color mode.': '设置选中 '
                                                                                                                                                         'Blender '
                                                                                                                                                         '对象的颜色，并将当前视窗线框颜色来源设为对象；实体对象颜色模式共享同一颜色。',
- 'Shrink with Blender mesh topology traversal': '按 Blender 网格拓扑遍历缩小选区',
+ 'Shrink across mesh elements or curve and surface control points': '沿网格拓扑或曲线、曲面的控制点缩小选区',
  'Simple Deform uses the object local axis and bounding-box limits. Parameters: Edit > Adjust Last Operation and native Modifier properties.': '简易形变使用对象局部轴和包围盒范围。参数位于“编辑 '
                                                                                                                                                '> '
                                                                                                                                                '调整上一步操作”及原生修改器属性。',
@@ -1166,7 +1169,7 @@ ZH_HANS = {
  'Target-bound Maya operation not implemented': '尚未实现绑定到目标的 Maya 操作',
  'Target-bound UV selection adapter not implemented': '尚未实现绑定到目标的 UV 选择适配',
  'Target-bound parameter editor not implemented': '尚未实现绑定到目标的参数编辑器',
- 'Toggle Blender Object and Mesh Edit modes on the active mesh': '在活动网格上切换 Blender 对象与网格编辑模式。',
+ 'Toggle Object and Edit modes on the active mesh, curve, surface or lattice': '在活动网格、曲线、曲面或晶格的对象与编辑模式间切换。',
  'Toggle one current 3D View overlay; mesh measurements/normals are visible in Edit Mesh.': '切换当前三维视图的一项叠加；网格测量/法向在网格编辑模式下可见。',
  'Toggle the current Blender 3D View toolbar; does not reproduce the Maya Modeling Toolkit panel.': '切换当前 Blender '
                                                                                                     '三维视图工具栏；不复现 Maya '
