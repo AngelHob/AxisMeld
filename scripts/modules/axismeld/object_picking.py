@@ -65,6 +65,42 @@ def available(context, preset):
     return not kinds or any(getattr(view, 'show_object_viewport_' + kind) for kind in kinds)
 
 
+_PICK_DEFAULTS = {
+    'axismeld_pick_root': False,
+    'axismeld_pick_asset': False,
+    'axismeld_pick_image_empties': True,
+    'axismeld_pick_selection_handles': True,
+}
+
+
+def reset_fields(view):
+    """Return a stable snapshot of just the restrictions that Reset would change."""
+    changes = tuple(name for name in _fields(view) if not getattr(view, name))
+    changes += tuple(name for name, default in _PICK_DEFAULTS.items() if getattr(view, name, default) != default)
+    return () if any(view.is_property_readonly(name) for name in changes) else changes
+
+
+def reset_defaults(context, fields):
+    view = _view(context)
+    if not view or not fields or reset_fields(view) != fields:
+        return {'CANCELLED'}
+    written = []
+    try:
+        for name in fields:
+            if name in _PICK_DEFAULTS:
+                setattr(view, name, _PICK_DEFAULTS[name])
+                written.append(name)
+        # ALL is a toggle. Never invoke it on an already unrestricted type mask.
+        if len(written) == len(fields) or 'FINISHED' in bpy.ops.axismeld.m3_object_picking(
+                'EXEC_DEFAULT', False, preset='ALL'):
+            return {'FINISHED'}
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        pass
+    for name in reversed(written):
+        setattr(view, name, not _PICK_DEFAULTS[name])
+    return {'CANCELLED'}
+
+
 class AXISMELD_OT_m3_object_picking(Operator):
     bl_idname = 'axismeld.m3_object_picking'
     bl_label = 'Object Picking'

@@ -6,6 +6,12 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Reset Object Picking Defaults': '重置物体拾取默认值',
+    'Replace the custom picking mask in this viewport. Type presets can be reapplied': '替换本视图的自定义拾取遮罩。可重新套用类型预设',
+    'Replace this view’s custom picking mask?': '替换本视图的自定义拾取遮罩？',
+    'You can reapply type presets.': '可重新套用类型预设。',
+    'Allow every type, image empty and selection handle.': '允许拾取所有物体类型、图像空物体和选择手柄。',
+    'Turn off root and asset picking. Keep visibility.': '关闭选根和资产拾取，保留显隐状态。',
     'Drag Section Radius': '拖动设置截面半径',
     'Drag Height': '拖动设置高度',
     'Drag Major Radius': '拖动设置主半径',
