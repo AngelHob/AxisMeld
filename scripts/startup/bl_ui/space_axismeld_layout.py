@@ -614,6 +614,17 @@ def _target(key, recent='', index=-1):
     return key in _TOOLS and _tool_item(_source(bpy.context), key, index) is not None
 
 
+def _shelf_target(props):
+    if not props.axismeld_placement_source:
+        return _target(props.key, props.recent, props.axismeld_shelf_index)
+    context = bpy.context
+    token = menubar_runtime.shelf_handoff_origin(props)
+    if not token or token != (props.axismeld_handoff_source or props.axismeld_placement_source):
+        return False
+    command = _placement_command(context, props.key, props.axismeld_shelf_index)
+    return bool(command and menubar_runtime.is_tool_target(context, 'command', command, token))
+
+
 class AXISMELD_OT_shelf_action(Operator):
     bl_idname = 'axismeld.shelf_action'
     bl_label = 'Maya Shelf'
@@ -632,7 +643,7 @@ class AXISMELD_OT_shelf_action(Operator):
     axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     recent: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_tool_target: BoolProperty(
-        options={'HIDDEN', 'SKIP_SAVE'}, get=lambda p: _target(p.key, p.recent, p.axismeld_shelf_index))
+        options={'HIDDEN', 'SKIP_SAVE'}, get=_shelf_target)
 
     @classmethod
     def description(cls, context, properties):
@@ -667,7 +678,7 @@ class AXISMELD_OT_shelf_action(Operator):
         if self.axismeld_placement_source:
             from . import space_axismeld_shelf as shelf
             from axismeld import shelf_config
-            token = self.axismeld_placement_source
+            token = self.axismeld_handoff_source or self.axismeld_placement_source
             source = menubar_runtime._from_token(context, token, True)
             tab = shelf.active(context)
             items = shelf.pages().get(tab, ())
@@ -783,6 +794,8 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
             if placement:
                 cell.enabled = bool(placement_token and menubar_runtime.available(
                     context, 'command', placement, placement_token)[0])
+                if cell.enabled:
+                    cell.context_string_set('axismeld_handoff_button', key)
         icon = {'icon': _PRIMITIVES[key][2]}
     primary = context.region.type == 'TOOLS' and key in _toolbox_primary
     if primary and index < 0:

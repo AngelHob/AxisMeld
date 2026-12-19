@@ -45,12 +45,13 @@ def placement(context, command):
 
 
 def can_place(context, primitive):
-    from .primitive_workflow import placement_args
-    if primitive in PLANAR | {'TORUS'} and not placement_args(primitive):
+    from .primitive_workflow import modal_state, placement_args
+    state = modal_state(context)
+    if state == 'BLOCKED' or ((primitive in PLANAR | {'TORUS'} or state == 'REPLACE') and
+                              not placement_args(primitive)):
         return False
     return (available(context, 'SPHERE' if primitive == 'SPHERE_UV' else primitive) and
-            bpy.ops.view3d.interactive_add.poll() and
-            all(op.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for op in context.window.modal_operators))
+            bpy.ops.view3d.interactive_add.poll())
 
 
 class AXISMELD_OT_nurbs_workflow(bpy.types.Operator):

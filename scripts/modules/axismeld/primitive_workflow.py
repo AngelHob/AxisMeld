@@ -71,11 +71,51 @@ def _leave_owned_tool(context):
     return True
 
 
+def modal_state(context):
+    """The outgoing placement can offer a destination but cannot start it."""
+    if not context.window:
+        return 'BLOCKED'
+    state = 'READY'
+    for op in context.window.modal_operators:
+        # WM clears the old operator before removing its handler on return to the event loop.
+        if op is None or op.bl_idname == 'VIEW3D_OT_axismeld_hotbox':
+            continue
+        if state != 'READY' or op.bl_idname != 'VIEW3D_OT_interactive_add':
+            return 'BLOCKED'
+        props = op.properties
+        shape = getattr(props, 'axismeld_shape', 'NONE')
+        if shape == 'NONE' or not props.wait_for_input:
+            return 'BLOCKED'
+        # AddTorus uses object_data_add, which may enter Edit Mode on completion.
+        if (shape == 'TORUS' and props.axismeld_nurbs == 'NONE' and
+                context.preferences.edit.use_enter_edit_mode):
+            return 'BLOCKED'
+        state = 'REPLACE'
+    return state
+
+
+def handoff_target(context, command):
+    """Only interactive shapes can replace an active AxisMeld placement."""
+    if command in PLACEMENT:
+        if not uses_placement(command, context):
+            return False
+        shape = PLACEMENT[command][0]
+    elif command.startswith(('surface.create_', 'curve.create_nurbs_')):
+        from . import nurbs_primitives
+        shape = nurbs_primitives.placement(context, command)
+    else:
+        return False
+    return bool(shape and _view(context) and _maya(context) and placement_args(shape) and
+                modal_state(context) == 'REPLACE')
+
+
 def available(context, command):
-    if (_view(context) and uses_placement(command, context) and
-            all(op.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for op in context.window.modal_operators)):
+    if _view(context) and uses_placement(command, context):
         shape = PLACEMENT[command][0]
         gesture = _maya(context) and placement_args(shape)
+        state = modal_state(context)
+        if state == 'BLOCKED' or (state == 'REPLACE' and not gesture):
+            return False, 'Native primitive creation is unavailable in this context'
         if gesture:
             from .set_management import writable
             view, col = context.space_data, context.collection
@@ -100,7 +140,7 @@ def available(context, command):
 
 def start(context, command):
     global _tool_owner
-    if not available(context, command)[0]:
+    if modal_state(context) != 'READY' or not available(context, command)[0]:
         return {'CANCELLED'}
     primitive, name = PLACEMENT[command]
     gesture = _maya(context) and placement_args(primitive)

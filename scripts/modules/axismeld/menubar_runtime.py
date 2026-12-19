@@ -137,6 +137,11 @@ def shelf_handoff_origin(properties):
             if (not node or node.get('kind') != 'command' or getattr(properties, 'kind', None) != 'command' or
                     node.get('command') != properties.key):
                 return ''
+        elif getattr(properties, 'axismeld_placement_source', ''):
+            from bl_ui.space_axismeld_layout import _placement_command
+            if (key != properties.key or not _from_token(context, properties.axismeld_placement_source, True) or
+                    not _placement_command(context, key, index)):
+                return ''
         elif not getattr(properties, 'axismeld_shelf_tool', False) or key != properties.key:
             return ''
     elif not getattr(properties, 'axismeld_toolbox_button', False):
@@ -257,6 +262,14 @@ def is_tool_target(context, kind, key, token):
         source = shortcut_source(context, kind, key, token)
         if source is None:
             return False
+        # WM asks from the edit owner's viewport. Never commit that placement
+        # on behalf of a command captured in another split or quad.
+        if (getattr(context.area, 'type', None) == 'VIEW_3D' and
+                getattr(context.region, 'type', None) == 'WINDOW' and
+                (not _same(source.area, context.area) or not _same(source.region, context.region))):
+            from .primitive_workflow import modal_state
+            if modal_state(context) == 'REPLACE':
+                return False
         with _override(source):
             return adapter.is_tool_target(bpy.context, key, menu=True)
     except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):

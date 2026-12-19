@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R116 · 连续创建时直接换形状（开发中）
+
+- [创建时换形状](development/2026-12-20-placement-handoff.md)复用工具交接与视窗来源，保留已完成的独立物体。
+
 ## 2026-12-20 · R115 · 新建方体和平面的中心手势（开发中）
 
 - [中心拖动和等比](development/2026-12-20-placement-modifiers.md)把状态栏提示、放置光标与实际事件对应。

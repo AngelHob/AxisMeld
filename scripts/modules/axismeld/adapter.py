@@ -275,6 +275,8 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
 
 def is_tool_target(context, command, *, menu=False):
     """Preflight the same mode-specific destinations used by run(), without activating them."""
+    if primitive_workflow.handoff_target(context, command):
+        return available(context, command)[0]
     if command == interaction_keys.RECENT_TOOL:
         return available(context, command)[0]
     if command in TRANSFORM_OPTIONS or command == 'transform.universal_tool.options':

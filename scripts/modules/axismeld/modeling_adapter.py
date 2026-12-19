@@ -508,10 +508,10 @@ def run(context, command, *, invoke=True):
         from . import nurbs_primitives
         shape = nurbs_primitives.placement(context, command)
         if shape:
-            if not invoke:
+            from .primitive_workflow import modal_state, placement_args
+            if not invoke or modal_state(context) != 'READY':
                 return {'CANCELLED'}
             repeat = not nurbs_primitives.SETTINGS[nurbs_primitives.EXIT_AFTER]
-            from .primitive_workflow import placement_args
             placement = placement_args(shape)
             if not placement:
                 if shape in nurbs_primitives.PLANAR | {'TORUS'}:
