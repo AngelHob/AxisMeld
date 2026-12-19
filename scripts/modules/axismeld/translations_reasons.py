@@ -7,6 +7,8 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Drag to slice through the mesh and release to confirm': '拖动切开网格，松开确认',
+    'Use the Knife visibility test instead of cutting through the mesh': '只切开多切割工具判定为可见的面，不穿透切割',
     'Show this exact key in all keymaps. Different contexts may not conflict.': '在所有键图中查看相同组合键，不同使用场景不一定冲突',
     'Show all bindings for this command, including disabled entries. Edit each row separately.': '查看此命令的所有绑定（含禁用项），各行分别编辑',
     'Return to the previous binding list without undoing edits': '返回上一级绑定列表，保留已做的修改',

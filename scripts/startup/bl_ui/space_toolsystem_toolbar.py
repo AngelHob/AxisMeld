@@ -1348,6 +1348,8 @@ class _defs_edit_mesh:
                                     text=f"{title} ({step}%)", translate=False)
                     layout.prop(props, "axismeld_snap_first",
                                 text=_t(bpy.context, "Snap First Point to Step", "首点按步长吸附"), translate=False)
+                    layout.prop(props, "axismeld_slice_visible_only",
+                                text=_t(bpy.context, "Slice Visible Faces Only", "切片仅限可见面"), translate=False)
                     tool_map = bpy.context.window_manager.keyconfigs.user.keymaps.get(
                         "3D View Tool: Edit Mesh, Knife")
                     if tool_map:
@@ -1356,11 +1358,16 @@ class _defs_edit_mesh:
                             'CENTER': _t(bpy.context, "Loop at Midpoint", "中点插环"),
                             'STEP': _t(bpy.context, "Loop at Edge Step", "按步长插环"),
                         }
+                        if keymap and not keymap.is_user_modified:
+                            titles['QUICK_SLICE'] = _t(bpy.context, "Quick Slice", "快速切片")
                         hints = None
                         for item in tool_map.keymap_items:
                             if not item.active or item.idname != "mesh.knife_tool":
                                 continue
                             mode = getattr(item.properties, "axismeld_insert_loop", 'OFF')
+                            if (getattr(item.properties, "axismeld_quick_slice", False) and
+                                    item.type == 'MIDDLEMOUSE' and item.value == 'CLICK_DRAG'):
+                                mode = 'QUICK_SLICE'
                             if mode not in titles:
                                 continue
                             if hints is None:

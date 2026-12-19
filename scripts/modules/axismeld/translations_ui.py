@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Quick Slice': '快速切片',
+    'Move Slice Plane': '移动切片平面',
+    'Move Slice Point': '移动切片端点',
+    'Release to Slice': '松开完成切片',
+    'Slice Visible Faces Only': '切片仅限可见面',
     'Perspective/Orthographic (Blender Quad View)': '透视/正交（Blender 四视图）',
     'Related Bindings': '关联绑定',
     'Same command': '同一命令',

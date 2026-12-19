@@ -351,9 +351,26 @@ struct KnifePointDrag {
   bool invalid = false;
 };
 
+/* Slice handles are in the invoking region. Never reproject them through a different view
+ * or reuse their hit list after a view change. */
+struct KnifeSlice {
+  float2 ends[2]{};
+  float2 original[2]{};
+  float2 press{};
+  int press_xy[2]{};
+  int button = 0;
+  int handle = -1;
+  bool pending = false;
+  bool active = false;
+  bool quick = false;
+  bool visible_only = false;
+  bool valid = false;
+};
+
 /* struct for properties used while drawing */
 struct KnifeTool_OpData : KnifeStroke {
   KnifePointDrag reposition;
+  KnifeSlice slice;
 
   ARegion *region;   /* Region that knifetool was activated in. */
   void *draw_handle; /* For drawing preview loop. */
@@ -1073,6 +1090,14 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
     immEnd();
   }
 
+  if (kcd->slice.active) {
+    immUniformColor3ub(255, 153, 45);
+    immUniform1f("size", 9 * UI_SCALE_FAC);
+    immBegin(GPU_PRIM_POINTS, 2);
+    immVertex3fv(pos, kcd->prev.cage);
+    immVertex3fv(pos, kcd->curr.cage);
+    immEnd();
+  }
   const KnifePointDrag &drag = kcd->reposition;
   if (drag.original && !drag.invalid && !drag.extra_hits.is_empty()) {
     const uchar orange[3] = {255, 153, 45};
@@ -1131,7 +1156,12 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
 
   if (kcd->mode == MODE_DRAGGING) {
-    immUniformColor3ubv(kcd->colors.line);
+    if (kcd->slice.active) {
+      immUniformColor3ub(255, 153, 45);
+    }
+    else {
+      immUniformColor3ubv(kcd->colors.line);
+    }
     GPU_line_width(2.0);
 
     immBegin(GPU_PRIM_LINES, 2);
@@ -1299,6 +1329,19 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
   };
 
   WorkspaceStatus status(C);
+  if (kcd->slice.active) {
+    if (kcd->slice.quick) {
+      status.item(IFACE_("Release to Slice"), ICON_MOUSE_MMB_DRAG);
+    }
+    else {
+      status.item(IFACE_("Move Slice Point"), ICON_MOUSE_LMB_DRAG);
+      status.item(IFACE_("Move Slice Plane"), ICON_MOUSE_MMB_DRAG);
+      status.opmodal(IFACE_("Confirm"), op->type, KNF_MODAL_CONFIRM);
+      status.opmodal(IFACE_("Confirm"), op->type, KNF_MODAL_NEW_CUT);
+    }
+    status.opmodal(IFACE_("Cancel"), op->type, KNF_MODAL_CANCEL);
+    return;
+  }
   status.opmodal(IFACE_("Cut"), op->type, KNF_MODAL_ADD_CUT);
   if (kcd->reposition.enabled) {
     status.item(IFACE_("Adjust Last Cut Point"), ICON_MOUSE_MMB_DRAG);
@@ -2200,7 +2243,10 @@ static void add_hit_to_facehits(KnifeTool_OpData *kcd,
 {
   /* Two hits on shared boundary elements must not bridge an excluded face.
    * BM_edge_split still updates every radial loop of each necessary split. */
-  if (!kcd->isolation.contains(f)) {
+  if (!kcd->isolation.contains(f) ||
+      (kcd->slice.active && (BM_elem_flag_test(f, BM_ELEM_HIDDEN) ||
+                              (kcd->only_select && !BM_elem_flag_test(f, BM_ELEM_SELECT)))))
+  {
     return;
   }
   ListBaseT<LinkData> *list = facehits.lookup_or_add_cb(f,
@@ -3172,6 +3218,29 @@ static void knife_find_line_hits(KnifeTool_OpData *kcd)
     }
   }
 
+  if (kcd->slice.active) {
+    /* Only the plane, not the two on-screen handles, bounds the cut. Extend both ways
+     * using the candidate faces from the BVH, including geometry outside the viewport.
+     * The perspective plane intersection below still determines the 3D positions. */
+    const float2 axis = math::normalize(s2 - s1);
+    float low = 0.0f, high = math::length(s2 - s1);
+    for (const KnifeVert *vert : kfvs) {
+      float2 screen;
+      if (ED_view3d_project_float_global(
+              kcd->region, vert->cageco, screen, V3D_PROJ_TEST_CLIP_NEAR) != V3D_PROJ_RET_OK)
+      {
+        /* A segment straddling the eye plane cannot be ranked in screen space. */
+        MEM_delete(results);
+        return;
+      }
+      const float along = math::dot(screen - s1, axis);
+      low = std::min(low, along);
+      high = std::max(high, along);
+    }
+    s2 = s1 + axis * (high + 2.0f);
+    s1 += axis * (low - 2.0f);
+  }
+
   /* Now go through the candidates and find intersections. */
   /* These tolerances, in screen space, are for intermediate hits,
    * as ends are already snapped to screen. */
@@ -3314,7 +3383,7 @@ static void knife_find_line_hits(KnifeTool_OpData *kcd)
   const bool use_hit_curr = ((kcd->curr.vert == nullptr && kcd->curr.edge == nullptr) ||
                              kcd->cut_through) &&
                             !kcd->is_drag_hold;
-  if (use_hit_prev || use_hit_curr) {
+  if (!kcd->slice.active && (use_hit_prev || use_hit_curr)) {
     float3 v3, v4;
 
     /* Unproject screen line. */
@@ -4697,7 +4766,8 @@ static bool knife_workspace_change(
     wmOperator *op, wmWindow *win, View3D *view, ARegion *region, const bool apply)
 {
   auto *data = static_cast<KnifeTool_OpData *>(op->customdata);
-  if (!data || !data->is_interactive || data->reposition.button || !view ||
+  if (!data || !data->is_interactive || data->reposition.button || data->slice.active ||
+      data->slice.pending || !view ||
       data->isolation.session || view->localvd ||
       !data->vc.v3d || data->vc.v3d->localvd || data->vc.win != win ||
       data->scene != WM_window_get_active_scene(win) ||
@@ -5214,6 +5284,130 @@ static bool knife_point_event(KnifeTool_OpData &data,
   return true;
 }
 
+static void knife_slice_update(KnifeTool_OpData &data)
+{
+  KnifeSlice &slice = data.slice;
+  data.linehits.clear();
+  slice.valid = false;
+  /* A common depth plane gives both handles stable, finite world positions. */
+  const RegionView3D &view = *data.vc.rv3d;
+  const float3 ref = float3(view.viewinv[3]) -
+                     float3(view.viewinv[2]) * std::max(1.0f, data.vc.v3d->clip_start * 2.0f);
+  auto project = [&](KnifePosData &point, const float2 &screen) {
+    knife_pos_data_clear(&point);
+    point.mval = screen;
+    ED_view3d_win_to_3d(data.vc.v3d, data.region, ref, screen, point.cage);
+  };
+  project(data.prev, slice.ends[0]);
+  project(data.curr, slice.ends[1]);
+  if (math::length_squared(slice.ends[1] - slice.ends[0]) < 4.0f * UI_SCALE_FAC * UI_SCALE_FAC ||
+      !is_finite_v3(data.prev.cage) || !is_finite_v3(data.curr.cage) ||
+      !data.bvh.tree || BLI_bvhtree_get_len(data.bvh.tree) == 0)
+  {
+    return;
+  }
+  knife_find_line_hits(&data);
+  slice.valid = data.linehits.size() >= 2;
+}
+
+static void knife_slice_begin(KnifeTool_OpData &data,
+                              const float2 &start,
+                              const float2 &end,
+                              const bool quick)
+{
+  KnifeSlice &slice = data.slice;
+  slice.pending = false;
+  slice.active = true;
+  slice.quick = quick;
+  slice.button = quick ? MIDDLEMOUSE : LEFTMOUSE;
+  slice.handle = 1;
+  slice.ends[0] = slice.original[0] = start;
+  slice.ends[1] = slice.original[1] = end;
+  slice.press = end;
+
+  data.reposition.anchors.clear();
+  data.reposition.hover = -1;
+  data.is_drag_hold = data.is_drag_undo = false;
+  data.snap_midpoints = false;
+  data.ignore_vert_snapping = data.ignore_edge_snapping = false;
+  data.cut_through = !slice.visible_only;
+  data.angle_snapping = false;
+  data.is_angle_snapping = false;
+  data.axis_constrained = false;
+  data.show_dist_angle = false;
+  data.mode = MODE_DRAGGING;
+  knife_recalc_ortho(&data);
+  knife_slice_update(data);
+}
+
+/* While slicing use the native Knife confirm, duplicate and cancel actions. No graph
+ * mutations until an actual commit. Return -1 for a consumed pointer or modifier event. */
+static int knife_slice_action(KnifeTool_OpData &data,
+                              const wmEvent &event,
+                              const float2 &mval,
+                              const int action)
+{
+  KnifeSlice &slice = data.slice;
+  if (!knife_points_same_view(data) || event.type == WINDEACTIVATE ||
+      ELEM(action, KNF_MODAL_CANCEL, KNF_MODAL_UNDO))
+  {
+    return KNF_MODAL_CANCEL;
+  }
+  if (action == KNF_MODAL_DUPLICATE_OBJECT) {
+    return action;
+  }
+  if (action == KNF_MODAL_CONFIRM || action == KNF_MODAL_NEW_CUT) {
+    return slice.valid ? KNF_MODAL_CONFIRM : KNF_MODAL_CANCEL;
+  }
+  const bool left = action == KNF_MODAL_ADD_CUT && event.prev_type == LEFTMOUSE;
+  const bool middle = event.type == MIDDLEMOUSE;
+  const bool inside = BLI_rcti_isect_pt_v(&data.region->winrct, event.xy);
+  if (!slice.button) {
+    if (!event.modifier && event.keymodifier == EVENT_NONE && inside &&
+        ((left && event.prev_val == KM_PRESS) || (middle && event.val == KM_PRESS)))
+    {
+      const float a = math::length_squared(mval - slice.ends[0]);
+      const float b = math::length_squared(mval - slice.ends[1]);
+      if (left && std::min(a, b) > 64.0f * UI_SCALE_FAC * UI_SCALE_FAC) {
+        return -1;
+      }
+      slice.press = mval;
+      slice.original[0] = slice.ends[0];
+      slice.original[1] = slice.ends[1];
+      slice.button = left ? LEFTMOUSE : MIDDLEMOUSE;
+      slice.handle = left ? (a < b ? 0 : 1) : -1;
+    }
+    return -1;
+  }
+
+  const bool release = slice.button == LEFTMOUSE ? (left && event.prev_val == KM_RELEASE) :
+                                                  (middle && event.val == KM_RELEASE);
+  if (!ISMOUSE_MOTION(event.type) && !release) {
+    return -1;
+  }
+  if (inside) {
+    for (int i = 0; i < 2; i++) {
+      if (slice.handle == -1 || slice.handle == i) {
+        slice.ends[i] = slice.original[i] + (mval - slice.press);
+      }
+    }
+    knife_slice_update(data);
+  }
+  if (!release) {
+    return -1;
+  }
+  slice.button = 0;
+  if (slice.quick) {
+    return inside && slice.valid ? KNF_MODAL_CONFIRM : KNF_MODAL_CANCEL;
+  }
+  if (!inside) {
+    slice.ends[0] = slice.original[0];
+    slice.ends[1] = slice.original[1];
+    knife_slice_update(data);
+  }
+  return -1;
+}
+
 static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   KnifeTool_OpData *kcd = static_cast<KnifeTool_OpData *>(op->customdata);
@@ -5244,6 +5438,21 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   float snapping_increment_temp;
   const float2 mval = {float(event->mval[0]), float(event->mval[1])};
 
+  if (kcd->slice.pending) {
+    if (ISMOUSE_MOTION(event->type) && !event->modifier && knife_points_same_view(*kcd)) {
+      if (!WM_event_drag_test(event, kcd->slice.press_xy)) {
+        return OPERATOR_RUNNING_MODAL;
+      }
+      knife_slice_begin(*kcd, kcd->slice.press, mval, false);
+      ED_region_tag_redraw(kcd->region);
+      knife_update_header(C, op, kcd);
+      return OPERATOR_RUNNING_MODAL;
+    }
+    if (event->type != TIMER) {
+      kcd->slice.pending = false;
+    }
+  }
+
   if (kcd->angle_snapping) {
     if (kcd->num.str_cur >= 3 ||
         kcd->angle_snapping_increment > KNIFE_MAX_ANGLE_SNAPPING_INCREMENT / 10)
@@ -5271,6 +5480,24 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   /* Handle modal keymap. */
   int action = event->type == EVT_MODAL_MAP ? int(event->val) :
                                               knife_axismeld_step_transition(C, op, *kcd, *event);
+  if (kcd->slice.active) {
+    action = knife_slice_action(*kcd, *event, mval, action);
+    if (action == -1) {
+      if (ISMOUSE_MOTION(event->type) || event->val == KM_RELEASE ||
+          (event->type == EVT_MODAL_MAP && event->prev_val == KM_RELEASE))
+      {
+        ED_region_tag_redraw(kcd->region);
+      }
+      return OPERATOR_RUNNING_MODAL;
+    }
+    if (action == KNF_MODAL_CONFIRM) {
+      if (!knife_isolation_current(C, *kcd, true)) {
+        return knife_cancel_changed_isolation(C, op);
+      }
+      knife_add_cut(kcd);
+    }
+  }
+
   /* Numeric input and any explicit modal binding take priority. Use the original
    * Knife undo frame: all automatic intersections of a click belong together. */
   const bool back_point = action == -1 && kcd->reposition.enabled &&
@@ -5336,7 +5563,26 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
         if (kcd->copied_while_cutting) {
           WM_modal_tool_retained_undo_set(C, op, nullptr);
         }
-        knifetool_finish(op);
+        if (kcd->slice.active && !kcd->copied_while_cutting) {
+          /* An untouched edit object must not lose its selection or have UV sync cleared. */
+          Set<int> touched;
+          BLI_mempool_iter iter;
+          BLI_mempool_iternew(kcd->kedges, &iter);
+          while (const auto *edge = static_cast<KnifeEdge *>(BLI_mempool_iterstep(&iter))) {
+            if (edge->is_cut && !edge->is_invalid && edge->basef) {
+              touched.add(edge->v1->ob_index);
+            }
+          }
+          for (const int i : touched) {
+            knifetool_finish_single_pre(kcd, i);
+          }
+          for (const int i : touched) {
+            knifetool_finish_single_post(kcd, kcd->objects[i]);
+          }
+        }
+        else {
+          knifetool_finish(op);
+        }
         knifetool_exit(op);
         ED_workspace_status_text(C, nullptr);
 
@@ -5910,9 +6156,11 @@ static bool knife_loop_path(KnifeTool_OpData &data,
   }
   knife_start_cut(&data, mval);
   KnifeEdge *seed = data.curr.edge;
-  if (!seed || !seed->e || data.curr.ob_index < 0) {
+  if (!seed || !seed->e || seed->v1->ob_index < 0) {
     return false;
   }
+  /* A hit just outside the silhouette may have an edge but no face owner. */
+  data.curr.ob_index = seed->v1->ob_index;
 
   const float3 delta = seed->v2->cageco - seed->v1->cageco;
   const float len_sq = math::length_squared(delta);
@@ -6178,8 +6426,11 @@ static void MESH_GGT_knife_preview(wmGizmoGroupType *type)
 static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   const int loop = RNA_enum_get(op->ptr, "axismeld_insert_loop");
-  if (loop && ((U.flag & USER_AXISMELD_BLENDER_UI) || !knife_preview_poll(C) ||
-               WM_operator_find_modal_by_type(CTX_wm_window(C), op->type)))
+  const bool quick_slice = RNA_boolean_get(op->ptr, "axismeld_quick_slice");
+  if ((loop || quick_slice) &&
+      ((U.flag & USER_AXISMELD_BLENDER_UI) || !knife_preview_poll(C) ||
+       WM_operator_find_modal_by_type(CTX_wm_window(C), op->type) ||
+       (quick_slice && (loop || event->type != MIDDLEMOUSE || event->val != KM_CLICK_DRAG))))
   {
     return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
   }
@@ -6240,6 +6491,11 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
     kcd->reposition.enabled = map && !(map->flag & KEYMAP_USER_MODIFIED);
   }
 
+  kcd->slice.visible_only = RNA_boolean_get(op->ptr, "axismeld_slice_visible_only");
+  if (quick_slice && !kcd->reposition.enabled) {
+    knifetool_exit(op);
+    return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+  }
   if (only_select) {
     bool faces_selected = false;
     for (Object *obedit : kcd->objects) {
@@ -6269,6 +6525,13 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
         {
           return wmToolHandoff::Keep;
         }
+        if (data->slice.active) {
+          if (data->slice.button) {
+            return wmToolHandoff::Keep;
+          }
+          return data->slice.valid && knife_points_same_view(*data) ? wmToolHandoff::Confirm :
+                                                                     wmToolHandoff::Discard;
+        }
         if (data->reposition.original) {
           return data->reposition.anchors.size() > 1 ? wmToolHandoff::Confirm :
                                                         wmToolHandoff::Discard;
@@ -6289,7 +6552,15 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
       },
       {knife_workspace_change, knife_workspace_refresh});
 
-  if (wait_for_input == false) {
+  if (quick_slice) {
+    float2 start;
+    WM_event_drag_start_mval_fl(event, kcd->region, start);
+    copy_m4_m4(kcd->reposition.matrix, kcd->vc.rv3d->persmat);
+    kcd->reposition.width = kcd->region->winx;
+    kcd->reposition.height = kcd->region->winy;
+    knife_slice_begin(*kcd, start, float2(float(event->mval[0]), float(event->mval[1])), true);
+  }
+  else if (!wait_for_input) {
     /* Avoid copy-paste logic. */
     wmEvent event_modal{};
     event_modal.prev_val = KM_NOTHING;
@@ -6302,6 +6573,15 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
     OPERATOR_RETVAL_CHECK(retval);
     if (retval != OPERATOR_RUNNING_MODAL) {
       return retval;
+    }
+    /* A bare click in empty space still starts the ordinary Knife. Only crossing
+     * the drag threshold before releasing this first button changes the gesture. */
+    if (first_click && kcd->reposition.enabled && !kcd->angle_snapping &&
+        !kcd->prev.vert && !kcd->prev.edge && !kcd->prev.bmface && kcd->prev.is_space())
+    {
+      kcd->slice.pending = true;
+      kcd->slice.press = float2(float(event->mval[0]), float(event->mval[1]));
+      copy_v2_v2_int(kcd->slice.press_xy, event->xy);
     }
   }
 
@@ -6342,6 +6622,18 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
                       "Insert Edge Loop",
                       "Insert a loop before placing cut points");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_quick_slice",
+                         false,
+                         "Quick Slice",
+                         "Drag to slice through the mesh and release to confirm");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_slice_visible_only",
+                         false,
+                         "Slice Visible Faces Only",
+                         "Use the Knife visibility test instead of cutting through the mesh");
+  RNA_def_property_flag(prop, PROP_HIDDEN);
   static const EnumPropertyItem axismeld_snap_steps[] = {
       {2, "HALF", 0, "50%", ""},
       {4, "QUARTER", 0, "25%", ""},
