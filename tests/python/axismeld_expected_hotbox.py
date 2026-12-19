@@ -67,6 +67,7 @@ MENUBAR_LABELS = {
     'file.recent_projects': 'Recent Projects (This Session)',
 }
 HOTBOX_LABELS = {
+    'panel.camera_sequencer': 'Video Sequencer',
     'view.undoable_movement': 'Undoable Movement (Free View)',
     **SHARED_LABELS, **EDITOR_LABELS,
     'editor.trax': 'Trax · Nonlinear Animation',

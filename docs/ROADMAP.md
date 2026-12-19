@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R9 通道与面板操作
+
+[拖选](development/2026-12-19-channel-range.md)、[变换预览](development/2026-12-19-channel-preview.md)、[面板切换](development/2026-12-19-pane-native.md)和[曲线绑定](development/2026-12-19-curve-compatibility.md)已接入。[逐项结果](compatibility/2026-12-19-channel-range.md)记录剩余边界。下一步补通道拖动中的选择反馈、视区取景辅助、关键帧吸附和原生增强细节选项。
+
 ## 2026-12-19 · R8 主要操作入口
 
 [工作区齿轮](development/2026-12-19-workspace-options.md)、[Ctrl+F](development/2026-12-19-view-keys.md)、[相机和灯光操纵器](development/2026-12-19-camera-light-handles.md)与[保形副本选项](development/2026-12-19-model-curve-commands.md)已接入，[逐项结果](compatibility/2026-12-19-search-menu-links.md)保留适用限制。接下来做通道名称拖选和视图反馈、面板选择、曲线兼容性。

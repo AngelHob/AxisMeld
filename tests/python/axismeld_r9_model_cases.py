@@ -73,7 +73,16 @@ def _wires(api):
         b.select_set(False)
         assert execute(stale, ctx) == {'CANCELLED'} and b.modifiers[0].object == drive_b
         b.select_set(True)
-        assert execute(_operation(ctx, 'deform.wire_parent.options', b), ctx) == {'FINISHED'}
+        group = 'deform.wire_parent.options'
+        # Additional scene users are real dependencies. Normal view layer links are not.
+        with_extra_user = _operation(ctx, group, b)
+        ctx.scene['r9_extra_reference'] = ref
+        try:
+            assert execute(with_extra_user, ctx) == {'CANCELLED'}
+            assert drive_b.parent is None and ref.parent is None
+        finally:
+            del ctx.scene['r9_extra_reference']
+        assert execute(_operation(ctx, group, b), ctx) == {'FINISHED'}
         assert drive_b.parent and drive_b.parent == ref.parent and drive_b.parent.type == 'EMPTY'
         point = drive_b.data.splines[0].points[1]
         point.co.x = 1

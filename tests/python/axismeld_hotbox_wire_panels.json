@@ -1,0 +1,23 @@
+{
+  "versions": [
+    "8b259c421b2",
+    "5152b881edc"
+  ],
+  "roots": [
+    ["pane", "a6347006d90b4444d13602557cec170e45d3b13c2ffeb91e05a7f70e28af16ef"],
+    ["modeling", "b08f18b33db89e6f58a75922534311366537695128cc6698f8abe0e59e4277c3"]
+  ],
+  "prior_tree": "a3aca6c3857898d693a1baade6ea7db86cbf6c5e2fb93e6ef470990aba0af8af",
+  "new_commands": [
+    "deform.wire_detach.options",
+    "deform.wire_parent.options",
+    "deform.wire_reset.options"
+  ],
+  "new_rows": [],
+  "moves": [],
+  "previous_rows": [],
+  "restore": [
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Camera Sequencer", "reason": "Maya command adapter not implemented"}, ["maya.pane.panels.panel.camera_sequencer"]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya parameter adapter not implemented; main action is not invoked"}, ["m3.deform.wire_parent.options", "m3.deform.wire_detach.options", "m3.deform.wire_reset.options"]]
+  ]
+}

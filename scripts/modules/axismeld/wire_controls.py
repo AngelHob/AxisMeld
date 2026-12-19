@@ -25,6 +25,15 @@ def _can(context, action):
             mod.object.data.use_deform_bounds and 1 < len(obj.data.vertices) <= 200000)
 
 
+def _only_membership(scene, item):
+    # scene_foreach_id visits one weak object link per view-layer Base, as well
+    # as the scene's embedded root collection. Keep rejecting additional links
+    # (e.g. a custom scene property or keying set pointing to this curve).
+    bases = sum(item.name in layer.objects for layer in scene.view_layers)
+    root = int(item.name in scene.collection.objects)
+    return scene.user_of_id(item) == bases + root
+
+
 def _pair(context, rest, *, obj=None):
     if obj is None:
         obj = context.active_object
@@ -38,6 +47,8 @@ def _pair(context, rest, *, obj=None):
     owners = bpy.data.user_map(subset={target, ref})
     for item in (target, ref):
         allowed = set(item.users_collection)
+        if _only_membership(context.scene, item):
+            allowed.add(context.scene)
         if item == target:
             allowed.add(obj)
         if (len(item.users_collection) != 1 or item.users_scene != (context.scene,) or

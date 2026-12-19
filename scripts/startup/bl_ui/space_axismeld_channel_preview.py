@@ -109,8 +109,15 @@ class AXISMELD_GT_channel_preview(Gizmo):
     def draw(self, context):
         state = current(context)
         if state:
+            import gpu
+            # Follow the built-in VR preview. The default UNIFORM_COLOR path for
+            # smooth lines is deprecated, and width depends on the current view.
             if state.shape is None:
-                state.shape = self.new_custom_shape('LINES', state.points)
+                batch, _ = self.new_custom_shape('LINES', state.points)
+                state.shape = (batch, gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR'))
+            shader = state.shape[1]
+            shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
+            shader.uniform_float('lineWidth', 1.35 * context.preferences.system.ui_scale)
             self.draw_custom_shape(state.shape, matrix=state.matrix)
 
     def draw_select(self, context, select_id):
