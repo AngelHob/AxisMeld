@@ -25,8 +25,9 @@ CONTEXT_HOTBOXES = frozenset(CONTEXT_TARGETS)
 HELD_GESTURES = {
     SOFT_SELECT: 'view3d.axismeld_soft_selection',
     'transform.edit_pivot': 'view3d.axismeld_pivot',
+    interaction_keys.TOGGLE_PIVOT: 'view3d.axismeld_pivot',
 }
-_GESTURE_COMMANDS = {value: key for key, value in HELD_GESTURES.items()}
+_GESTURE_COMMANDS = {value: key for key, value in HELD_GESTURES.items() if key != interaction_keys.TOGGLE_PIVOT}
 BONE_MAPS = ('Armature', 'Pose')
 SELECTION_MAPS = ('Object Mode', 'Mesh', *BONE_MAPS)
 SELECTION_COMMANDS = frozenset({'view.swap_attribute_channel', 'selection.select_all'})
@@ -35,6 +36,14 @@ DRAG_SELECTION_OPERATORS = {
     for tool, operator in (('Select Box', 'view3d.select_box'), ('Select Lasso', 'view3d.select_lasso'))
     for suffix in ('', ' (fallback)')
 }
+
+
+def gesture_command(item):
+    """D and Insert use different modes of the same operator, including after remapping."""
+    command = _GESTURE_COMMANDS.get(item.idname)
+    if command == 'transform.edit_pivot' and getattr(getattr(item, 'properties', None), 'toggle', False):
+        return interaction_keys.TOGGLE_PIVOT
+    return command
 
 
 def command_operator(command, keymap):
@@ -46,6 +55,8 @@ def command_operator(command, keymap):
         return 'axismeld.menu_set'
     if command == 'view.swap_attribute_channel':
         return 'axismeld.swap_attribute_channel'
+    if command in interaction_keys.BONE_COMMANDS and keymap in BONE_MAPS:
+        return 'axismeld.bone_command'
     if command == 'selection.select_all' and keymap in BONE_MAPS:
         return 'axismeld.select_all_bones'
     return 'axismeld.command'
@@ -72,16 +83,19 @@ def command_targets(command):
         return ('3D View Generic',)
     if command in SELECTION_COMMANDS:
         return SELECTION_MAPS
+    if command == interaction_keys.CYCLE_RIG:
+        return ('Pose',)
     if command == 'hotbox.open':
         return ('AxisMeld Hotbox',)
     if command in MODELING_SPECS:
         return keymap_targets(command)
-    if command in TOOL_ROOTS:
+    if command in TOOL_ROOTS or command in {SOFT_SELECT, interaction_keys.RECENT_TOOL}:
         # Control point tools retain their native keymap as a fallback outside Maya panels.
         return ('Object Mode', 'Mesh', 'Curve', 'Lattice')
     if command in interaction_keys.VIEW:
         return ('3D View',)
-    if command in OBJECT_BOUND_COMMANDS or command in interaction_keys.OBJECT or command == 'transform.edit_pivot':
+    if (command in OBJECT_BOUND_COMMANDS or command in interaction_keys.OBJECT or
+            command in {'transform.edit_pivot', interaction_keys.TOGGLE_PIVOT}):
         return ('Object Mode',)
     if command in CONTEXT_TARGETS:
         return CONTEXT_TARGETS[command]
@@ -305,7 +319,7 @@ def generate_keymaps(base, bindings):
             local_owned.extend(event for key, event in bindings.items() if event and key in SELECTION_COMMANDS)
         content['items'] = [item for item in content['items']
                              if item[0] not in {*_GESTURE_COMMANDS, 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
-                                                'axismeld.select_all_bones', 'axismeld.panel_display'}
+                                                'axismeld.select_all_bones', 'axismeld.bone_command', 'axismeld.panel_display'}
                              and not (item[0] == 'axismeld.command' and item[2] and
                                      any(('command', command) in item[2].get('properties', ())
                                          for command in (*CONTEXT_HOTBOXES, *OBJECT_BOUND_COMMANDS,
@@ -315,7 +329,12 @@ def generate_keymaps(base, bindings):
             if command == 'hotbox.open' or ((command in MENU_SET_COMMANDS or command in VIEW_MODE_KEYS)
                                             and not menu_set_map):
                 continue
-            if command in interaction_keys.KEYS and not (menu_set_map if command in interaction_keys.VIEW else mode_map):
+            if command == interaction_keys.RECENT_TOOL:
+                if (not mode_map and (name not in {'Curve', 'Lattice'} or
+                                      args.get('space_type', 'EMPTY') != 'EMPTY' or
+                                      args.get('region_type', 'WINDOW') != 'WINDOW')):
+                    continue
+            elif command in interaction_keys.KEYS and not (menu_set_map if command in interaction_keys.VIEW else mode_map):
                 continue
             if command in SELECTION_COMMANDS and not mode_map:
                 continue
@@ -327,8 +346,12 @@ def generate_keymaps(base, bindings):
                 operator = command_operator(command, name)
                 # Held gestures must see the real key PRESS, including user remaps.
                 if command in HELD_GESTURES:
-                    if mode_map:
-                        content['items'].insert(0, (operator, dict(event), None))
+                    if mode_map or (command == SOFT_SELECT and name in {'Curve', 'Lattice'} and
+                                    args.get('space_type', 'EMPTY') == 'EMPTY' and
+                                    args.get('region_type', 'WINDOW') == 'WINDOW'):
+                        args_held = ({'properties': [('toggle', True)]}
+                                     if command == interaction_keys.TOGGLE_PIVOT else None)
+                        content['items'].insert(0, (operator, dict(event), args_held))
                     continue
                 item = (operator, dict(event), {'properties': [('command', command)]})
                 # Generic also serves non-content regions. Keep the native asset shelf after our poll.
@@ -500,7 +523,8 @@ def interaction_key_free(context, command, event):
         for item in km.keymap_items:
             if not item.active or item.type != event.type or item.value not in {'ANY', 'PRESS'}:
                 continue
-            if item.idname == 'axismeld.command' and getattr(item.properties, 'command', '') == command:
+            if (item.idname in {'axismeld.command', 'axismeld.bone_command'} and
+                    getattr(item.properties, 'command', '') == command):
                 continue
             if not (item.is_user_defined or item.is_user_modified or item.id <= 0):
                 continue
@@ -624,7 +648,7 @@ def live_conflicts(keyconfigs):
                 continue
             command = None
             if item.idname in _GESTURE_COMMANDS:
-                command = _GESTURE_COMMANDS[item.idname]
+                command = gesture_command(item)
             elif item.idname.startswith('axismeld.'):
                 command = getattr(item.properties, 'command', None)
                 if command not in COMMANDS or item.idname != command_operator(command, km.name):

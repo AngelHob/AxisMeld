@@ -27,7 +27,10 @@ def source(context):
     return (context.view_layer.as_pointer(), frozenset(obj.session_uid for obj in context.selected_objects))
 
 
-def formats(context, ops):
+_SELECTION = frozenset({'use_selection', 'export_selected_objects', 'selected', 'selected_objects_only'})
+
+
+def formats(context, ops, *, selected=True):
     for identifier, label, preset in _FORMATS:
         group, name = identifier.split('.')
         try:
@@ -36,6 +39,10 @@ def formats(context, ops):
         except (AttributeError, KeyError, RuntimeError):
             continue  # Optional native module or disabled add-on.
         values = dict(preset, collection='', check_existing=True)
+        selectors = _SELECTION.intersection(values)
+        if len(selectors) != 1:
+            continue
+        values[next(iter(selectors))] = selected
         if not all(key in properties for key in values):
             continue
         # The bundled glTF exporter reloads saved scene settings in invoke(),

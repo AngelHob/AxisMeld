@@ -77,7 +77,7 @@ class AXISMELD_OT_surface_loft_linear(bpy.types.Operator):
         return build_rows(self, context, inputs, 'Linear Loft')
 
 
-def build_rows(self, context, inputs, title, *, v_order=None, preview_matrix=None):
+def build_rows(self, context, inputs, title, *, v_order=None, preview_matrix=None, resolution=None):
     """Build on the new surface only. Existing two-profile callers keep native V defaults."""
     layer = context.view_layer
     sources, (order, endpoint), rows = inputs
@@ -88,6 +88,8 @@ def build_rows(self, context, inputs, title, *, v_order=None, preview_matrix=Non
         data.dimensions = '3D'
         if preview_matrix is not None:
             data.resolution_u = data.resolution_v = 6
+        elif resolution:
+            data.resolution_u, data.resolution_v = resolution
         row = data.splines.new('NURBS')
         row.points.add(len(a) - 1)
         row.order_u, row.use_endpoint_u = order, endpoint
@@ -128,6 +130,8 @@ def build_rows(self, context, inputs, title, *, v_order=None, preview_matrix=Non
             patch.resolution_u = patch.resolution_v = 6
             if not result.hide_render:
                 raise RuntimeError('Could not exclude the surface copy from rendering')
+        elif resolution:
+            patch.resolution_u, patch.resolution_v = resolution
         controls = tuple(point for row in rows for point in row)
         for index, (co, weight) in enumerate(controls[len(a):], len(a)):
             p = patch.points[index]

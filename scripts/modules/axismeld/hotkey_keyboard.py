@@ -60,12 +60,12 @@ def binding_command(km, item):
     if km.is_modal or not (item.idname.startswith('axismeld.') or '.axismeld_' in item.idname):
         return None
     from .commands import COMMANDS
-    from .keymap import HELD_GESTURES, command_operator
+    from .keymap import HELD_GESTURES, command_operator, gesture_command
 
     if item.idname in HELD_GESTURES.values():
-        return next((COMMANDS.get(key) for key, op in HELD_GESTURES.items() if op == item.idname), None)
+        return COMMANDS.get(gesture_command(item))
     if item.idname not in {'axismeld.command', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
-                           'axismeld.select_all_bones', 'axismeld.panel_display'}:
+                           'axismeld.select_all_bones', 'axismeld.bone_command', 'axismeld.panel_display'}:
         return None
     try:
         command = COMMANDS.get(item.properties.command)

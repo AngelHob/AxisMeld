@@ -1813,6 +1813,97 @@ class AXISMELD_OT_find_panel_camera(Operator):
         return {'CANCELLED'}
 
 
+def _draw_camera_link(layout, context, obj, source):
+    view = context.space_data
+    current = view.region_3d.view_perspective == 'CAMERA' and view.camera == obj
+    row = layout.operator('axismeld.panel_camera', text=_camera_label(context, obj),
+                          translate=False, icon='CHECKMARK' if current else 'CAMERA_DATA')
+    row.source = source
+    from axismeld.camera_views import panel_identity
+    row.target = panel_identity(obj)
+
+
+def _draw_camera_create(layout, context, projection):
+    from axismeld import panel_camera_create, panel_camera_entries
+    from .space_axismeld_view import _view_origin
+    source = _view_origin(context)
+    origin = menubar_runtime.resolve_source(context)
+    layout.operator_context = 'EXEC_REGION_WIN'
+    for command, (_, label) in panel_camera_entries.ROWS.items():
+        if (command == 'panel.new_perspective') != (projection == 'PERSP'):
+            continue
+        row = layout.row()
+        row.enabled = False
+        if source and origin and origin.area == context.area:
+            with menubar_runtime._override(origin):
+                row.enabled = panel_camera_create.available(bpy.context, command)[0]
+        op = row.operator('axismeld.panel_camera_create', text=iface(label),
+                          translate=False, icon='CAMERA_DATA')
+        op.command, op.source = command, source
+
+
+def _draw_camera_projection(layout, context, projection):
+    from axismeld import camera_views, view_bookmarks
+    from axismeld.hotbox_catalog import _view_items
+    from .space_axismeld_layout import _t
+    from .space_axismeld_view import _view_origin
+    if not is_maya(context):
+        return
+    axes = _view_items('panel.axis')
+    layout.operator_context = 'EXEC_REGION_WIN'
+    for entry in (axes[:1] if projection == 'PERSP' else axes[1:]):
+        op = layout.operator('axismeld.command', text=iface(entry['label']), translate=False)
+        op.command = entry['command']
+
+    source = _view_origin(context)
+    view = context.space_data
+    if (source and context.mode == 'OBJECT' and view_bookmarks.available(view) and
+            not view.local_view and not getattr(view, 'mirror_xr_session', False)):
+        cameras = sorted((obj for obj in camera_views.panel_targets(context) if obj.data.type == projection),
+                         key=lambda obj: (obj.name_full.casefold(), obj.session_uid))
+        if cameras:
+            layout.separator()
+        if len(cameras) >= 2:
+            search = layout.row()
+            search.operator_context = 'INVOKE_REGION_WIN'
+            op = search.operator('axismeld.find_panel_camera', translate=False, icon='VIEWZOOM',
+                                 text=_t(context, 'Find Camera by Name...', '按名查找摄影机…'))
+            op.source, op.projection = source, projection
+        # The filtered search includes every camera. Keep this flyout short on production shots.
+        if len(cameras) <= 12:
+            for obj in cameras:
+                _draw_camera_link(layout, context, obj, source)
+        elif view.region_3d.view_perspective == 'CAMERA' and view.camera in cameras:
+            _draw_camera_link(layout, context, view.camera, source)
+    layout.separator()
+    if projection == 'PERSP':
+        _draw_camera_create(layout, context, projection)
+    else:
+        layout.menu('VIEW3D_MT_axismeld_new_orthographic',
+                    text=_t(context, 'New', '新建'), translate=False, icon='CAMERA_DATA')
+
+
+class VIEW3D_MT_axismeld_perspective(Menu):
+    bl_label = 'Perspective'
+
+    def draw(self, context):
+        _draw_camera_projection(self.layout, context, 'PERSP')
+
+
+class VIEW3D_MT_axismeld_orthographic(Menu):
+    bl_label = 'Orthographic'
+
+    def draw(self, context):
+        _draw_camera_projection(self.layout, context, 'ORTHO')
+
+
+class VIEW3D_MT_axismeld_new_orthographic(Menu):
+    bl_label = 'New Orthographic Camera'
+
+    def draw(self, context):
+        _draw_camera_create(self.layout, context, 'ORTHO')
+
+
 class VIEW3D_MT_axismeld_panel_cameras(Menu):
     bl_label = 'Look Through Camera'
 
@@ -1849,12 +1940,7 @@ class VIEW3D_MT_axismeld_panel_cameras(Menu):
                 continue
             layout.label(text=_t(context, en, zh), translate=False)
             for obj in group:
-                label = _camera_label(context, obj)
-                current = view.region_3d.view_perspective == 'CAMERA' and view.camera == obj
-                row = layout.operator('axismeld.panel_camera', text=label, translate=False,
-                                      icon='CHECKMARK' if current else 'CAMERA_DATA')
-                row.source = source
-                row.target = camera_views.panel_identity(obj)
+                _draw_camera_link(layout, context, obj, source)
 
 
 class AXISMELD_OT_look_through_selected(Operator):
@@ -1999,8 +2085,24 @@ class VIEW3D_MT_axismeld_panels(Menu):
         layout.separator()
         view = layout.column()
         view.operator_context = 'INVOKE_REGION_WIN'
-        view.menu('VIEW3D_MT_view_viewpoint', text=_t(context, 'Viewpoint', '视向'), translate=False)
-        view.menu('VIEW3D_MT_view_cameras', text=_t(context, 'Cameras', '摄影机'), translate=False)
+        if context.mode in {'OBJECT', 'EDIT_MESH'}:
+            # The View menu still hosts Blender's full Viewpoint and Cameras menus.
+            view.menu('VIEW3D_MT_axismeld_perspective', text=_t(context, 'Perspective', '透视'),
+                      translate=False, icon='VIEW_PERSPECTIVE')
+            view.menu('VIEW3D_MT_axismeld_orthographic', text=_t(context, 'Orthographic', '正交'),
+                      translate=False, icon='VIEW_ORTHO')
+            from axismeld import menubar_actions
+            key = menubar_actions.STEREO
+            token = menubar_runtime.source_token(context)
+            stereo = view.row()
+            stereo.enabled, reason = menubar_runtime.available(context, 'action', key, token)
+            op = stereo.operator('axismeld.menubar_execute',
+                                 text=_t(context, 'Create Stereo Camera...', '创建立体摄影机…'),
+                                 translate=False, icon='CAMERA_DATA')
+            op.kind, op.key, op.token, op.reason = 'action', key, token, reason
+        else:
+            view.menu('VIEW3D_MT_view_viewpoint', text=_t(context, 'Viewpoint', '视向'), translate=False)
+            view.menu('VIEW3D_MT_view_cameras', text=_t(context, 'Cameras', '摄影机'), translate=False)
         camera = look_target(context)
         row = view.row(align=True)
         row.operator_context = 'INVOKE_REGION_WIN'
@@ -2140,6 +2242,9 @@ classes = (
     AXISMELD_OT_panel_copy,
     AXISMELD_OT_panel_camera,
     AXISMELD_OT_find_panel_camera,
+    VIEW3D_MT_axismeld_perspective,
+    VIEW3D_MT_axismeld_orthographic,
+    VIEW3D_MT_axismeld_new_orthographic,
     VIEW3D_MT_axismeld_panel_cameras,
     AXISMELD_OT_look_through_selected,
     *_panel_groups(),

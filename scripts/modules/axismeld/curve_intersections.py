@@ -122,6 +122,10 @@ class AXISMELD_OT_poly_crossing(bpy.types.Operator):
 
     action: EnumProperty(items=(('MARK', 'Mark Intersection', ''), ('CUT', 'Cut Copies', '')),
                          default='MARK', options={'SKIP_SAVE'})
+    active_only: bpy.props.BoolProperty(options={'SKIP_SAVE'})
+    marker: EnumProperty(items=(('PLAIN_AXES', 'Plain Axes', ''), ('SPHERE', 'Sphere', ''),
+                                ('CUBE', 'Cube', '')), options={'SKIP_SAVE'})
+    size: bpy.props.FloatProperty(default=1.0, min=0.001, max=1000, options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -137,7 +141,7 @@ class AXISMELD_OT_poly_crossing(bpy.types.Operator):
         try:
             point, params, eps = _crossing(*sources)
             if cut:
-                for source, (index, factor) in zip(sources, params):
+                for source, (index, factor) in zip(sources[:1] if self.active_only else sources, params):
                     for data in _fragments(source, index, factor, created):
                         obj = bpy.data.objects.new(data.name, data)
                         objects.append(obj)
@@ -148,7 +152,9 @@ class AXISMELD_OT_poly_crossing(bpy.types.Operator):
                 objects.append(obj)
                 context.collection.objects.link(obj)
                 obj.location = point
-                obj.empty_display_type = 'PLAIN_AXES'
+                obj.empty_display_type = self.marker
+                if self.properties.is_property_set('size'):
+                    obj.empty_display_size = self.size
             layer.update()
             if not set(objects).issubset(context.selectable_objects):
                 raise ValueError('Create results in a visible selectable collection')

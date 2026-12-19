@@ -1706,6 +1706,12 @@ static void draw_axismeld_readouts(const bContext *C,
     line(fmt::format("{} {}", IFACE_("Caps Lock"), enabled ? IFACE_("On") : IFACE_("Off")));
   }
 #endif
+  if (flags & HUD_CURRENT_ASSET) {
+    /* Match selection.assets: an asset on a material, collection or object data is distinct. */
+    const Object *active = CTX_data_active_object(C);
+    const char *name = active && active->id.asset_data ? active->id.name + 2 : "—";
+    line(fmt::format("{} {}", IFACE_("Object Asset"), name));
+  }
 }
 
 static bool axismeld_transform_gizmo_visible(const ScrArea &area, const View3D &view)

@@ -1336,6 +1336,43 @@ static bool rna_SpaceView3D_axismeld_clear_isolated_faces(View3D *view, bContext
   return true;
 }
 
+static bool rna_SpaceView3D_axismeld_flat_triangles_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_FLAT_TRIANGLES) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_flat_triangles_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_FLAT_TRIANGLES);
+}
+
+static float rna_SpaceView3D_axismeld_manipulator_size_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  const float size = view->runtime.axismeld_manipulator_size;
+  return size >= 0.5f && size <= 2.0f ? size : 1.0f;
+}
+
+static void rna_SpaceView3D_axismeld_manipulator_size_set(PointerRNA *ptr, float value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  view->runtime.axismeld_manipulator_size = value >= 0.5f && value <= 2.0f ? value : 1.0f;
+}
+
+static bool rna_SpaceView3D_axismeld_xray_components_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_XRAY_COMPONENTS) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_xray_components_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_XRAY_COMPONENTS);
+}
+
 static bool rna_SpaceView3D_axismeld_transform_center_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
@@ -6352,6 +6389,42 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   prop = RNA_def_boolean(func, "success", false, "", "Removed the active face filter");
   RNA_def_function_return(func, prop);
 
+  prop = RNA_def_property(srna, "axismeld_flat_triangles", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_flat_triangles_get",
+                                 "rna_SpaceView3D_axismeld_flat_triangles_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Flat Shade All Mesh Triangles",
+                           "Use drawn triangle normals in this Solid viewport without editing meshes");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_manipulator_size", PROP_FLOAT, PROP_NONE);
+  RNA_def_property_float_funcs(prop,
+                               "rna_SpaceView3D_axismeld_manipulator_size_get",
+                               "rna_SpaceView3D_axismeld_manipulator_size_set",
+                               nullptr);
+  RNA_def_property_range(prop, 0.5f, 2.0f);
+  RNA_def_property_float_default(prop, 1.0f);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Manipulator Size",
+                           "Scale the transform tool handles in this viewport only");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_xray_components", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_xray_components_get",
+                                 "rna_SpaceView3D_axismeld_xray_components_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "X-Ray Active Components",
+                           "Show occluded selected mesh components without changing picking");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
   prop = RNA_def_property(srna, "axismeld_transform_center", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop,
                                  "rna_SpaceView3D_axismeld_transform_center_get",
@@ -6658,7 +6731,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                              "rna_SpaceView3D_axismeld_hud_readouts_get",
                              "rna_SpaceView3D_axismeld_hud_readouts_set",
                              nullptr);
-  RNA_def_property_range(prop, 0, 255);
+  RNA_def_property_range(prop, 0, 511);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "AxisMeld HUD", "Session readouts for this viewport");

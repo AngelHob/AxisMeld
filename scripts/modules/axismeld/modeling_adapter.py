@@ -7,7 +7,7 @@ from .polygon_display_keys import POLYGON_COMMANDS
 from .modeling_registry import SPECS
 from .modeling_common import WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
-from . import sculpt_brushes
+from . import sculpt_brushes, select_bones_entries
 
 MODES = frozenset({'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'})
 
@@ -147,6 +147,9 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    select_bones_entries.BONES: 'Use Pose Mode or edit one armature with bones visible and selectable',
+    select_bones_entries.TARGETS: 'Use Object Mode to select IK target objects',
+    select_bones_entries.NAMES: 'Select one local single-user armature with bone and text overlays in Object or Pose Mode',
     'mesh.conform': 'Select a static mesh and set another mesh Live in this view',
     'mesh.conform.options': 'Select a static mesh and set another mesh Live in this view',
     'mesh.flip': 'Select components on a mesh with topology mirror and one local symmetry axis',
@@ -298,6 +301,11 @@ def available(context, command, *, cache=None, panel_preview=False):
     if command in sculpt_brushes.BRUSHES:
         if not sculpt_brushes.available(context, command):
             return False, 'Requires a sculpt mesh in Sculpt Mode'
+    elif (command in {select_bones_entries.BONES, select_bones_entries.NAMES} and
+          context.mode in {'POSE', 'EDIT_ARMATURE'}):
+        from .adapter import bone_tool_context
+        if not bone_tool_context(context):
+            return False, _SELECTION_HINTS[command]
     elif command not in WINDOW_UI_COMMANDS and not menu_context(context):
         return False, 'Requires a supported modeling mode in a 3D View window'
     call = resolve(context, command)
@@ -328,6 +336,9 @@ def available(context, command, *, cache=None, panel_preview=False):
         from .object_modeling_hotbox import snapshot_targets
         from .object_modeling_ops import surface_available
         return surface_available(context, _OBJECT_CONVERSIONS[command], snapshot_targets(context, cache))
+    if call.operator == 'axismeld.deformer_paint':
+        from . import deformer_paint
+        return _cached(cache, ('deformer_paint', command), lambda: deformer_paint.available(context, command))
     if call.operator == 'axismeld.paint_transfer_attributes':
         from . import transfer_weight_paint
         return transfer_weight_paint.available(context, options=command.endswith('.options'))
@@ -390,6 +401,8 @@ def run(context, command, *, invoke=True):
         raise ValueError(reason)
     if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
         return {'CANCELLED'}
+    if not invoke and command.startswith('deform.paint_'):
+        return {'CANCELLED'}
     if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight', 'mesh.paint_reduce_weights',
                                   'mesh.paint_transfer_attributes',
                                   'mesh.mirror_smooth_proxy', 'mesh.unmirror_smooth_proxy'}:
@@ -442,6 +455,7 @@ def run(context, command, *, invoke=True):
                                   'transform.match_pivots', 'transform.bake_pivot',
                                   'display.show_hook_controls', 'display.show_nonlinear_controls',
                                   'display.show_deformer_controls',
+                                  'display.show_fluid_domains', 'display.show_cloth_objects', 'display.show_hair_curves',
                                   'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.
         return {'CANCELLED'}

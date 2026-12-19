@@ -29,10 +29,7 @@ ROWS = {value[0]: row for (row, _), value in BINDINGS.items()}
 SELECTORS = file_workflows.SELECTORS
 ROWS.update(SELECTORS)
 ROWS.update(file_workflows.OPTIONS)
-WITH_OPTIONS = frozenset({
-    *(key.removesuffix('.options') for key in file_workflows.OPTIONS),
-    'file.import', 'file.export', 'file.export_selection',
-})
+WITH_OPTIONS = frozenset(key.removesuffix('.options') for key in file_workflows.OPTIONS)
 _CONFIRM = {
     'file.new_scene': ('New Scene', 'FILE_NEW'),
     'file.save': ('Save Scene', 'FILE_TICK'),
@@ -52,10 +49,7 @@ def valid_row(identifier, command, parent_id, parent_command, children):
         return False
     if not children:
         return True
-    option = command + '.options'
-    if option in file_workflows.OPTIONS:
-        return children[0].get('kind') == 'command' and children[0].get('command') == option
-    return children[0].get('kind') == 'disabled'
+    return children[0].get('kind') == 'command' and children[0].get('command') == command + '.options'
 
 
 def available(context, command):
@@ -86,7 +80,8 @@ def run(context, command):
     from .translations import iface
 
     origin = _source(context)
-    selection = export_selection.source(context) if command == 'file.export_selection' else None
+    selected = command in {'file.export_selection', 'file.export_selection.options'}
+    selection = export_selection.source(context) if selected else None
 
     def after_release(ctx, _token):
         if origin != _source(ctx) or not available(ctx, command)[0]:

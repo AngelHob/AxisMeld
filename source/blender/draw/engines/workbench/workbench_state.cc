@@ -11,6 +11,7 @@
 #include "DNA_userdef_types.h"
 
 #include "BKE_camera.h"
+#include "BKE_context.hh"
 #include "BKE_customdata.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_mesh.hh"
@@ -25,6 +26,7 @@
 
 #include "ED_paint.hh"
 #include "ED_view3d.hh"
+#include "UI_axismeld_dock.hh"
 
 #include "GPU_capabilities.hh"
 
@@ -142,6 +144,22 @@ void SceneState::init(const DRWContext *context,
 
   const View3DShading previous_shading = shading;
   shading = is_render_mode ? scene->display.shading : v3d->shading;
+
+  int triangle_mode = 0;
+  if (v3d && rv3d && (v3d->runtime.flag & V3D_RUNTIME_AXIS_FLAT_TRIANGLES) &&
+      context->mode == DRWContext::VIEWPORT && !context->is_image_render() &&
+      !context->is_viewport_image_render() && shading.type == OB_SOLID &&
+      ELEM(shading.light, V3D_LIGHTING_STUDIO, V3D_LIGHTING_MATCAP) &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && context->evil_C)
+  {
+    const wmWindow *win = CTX_wm_window(context->evil_C);
+    if (win && screen_maya_layout(win)) {
+      triangle_mode = rv3d->is_persp ? 1 : 2;
+    }
+  }
+  if (assign_if_different(flat_triangles, triangle_mode)) {
+    reset_taa = true;
+  }
 
   cull_state = shading.flag & V3D_SHADING_BACKFACE_CULLING ? DRW_STATE_CULL_BACK :
                                                              DRW_STATE_NO_DRAW;

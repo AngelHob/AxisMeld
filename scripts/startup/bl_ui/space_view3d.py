@@ -6942,6 +6942,15 @@ class VIEW3D_PT_gizmo_display(Panel):
         colsub = col.column()
         colsub.prop(view, "show_gizmo_navigate", text="Navigate")
         colsub.prop(view, "show_gizmo_tool", text="Active Tools")
+        from .space_axismeld_layout import is_maya_panel
+        if is_maya_panel(context) and hasattr(view, "axismeld_manipulator_size"):
+            from axismeld.commands import PRESET_NAME
+            if context.window_manager.keyconfigs.active.name == PRESET_NAME:
+                size = colsub.row(align=True)
+                size.active = view.show_gizmo_tool
+                size.prop(view, "axismeld_manipulator_size", slider=True)
+                reset = size.operator("wm.context_set_float", text="", icon='LOOP_BACK')
+                reset.data_path, reset.value = "space_data.axismeld_manipulator_size", 1.0
         colsub.prop(view, "show_gizmo_modifier", text="Active Modifier")
         colsub.prop(view, "show_gizmo_context", text="Active Object")
 

@@ -11,6 +11,7 @@ from .context_hotbox import COMPONENT_ROOT
 from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
 from .object_modeling_hotbox import OBJECT_ROOT
+from .panel_camera_entries import HINTS as PANEL_CAMERA_HINTS
 from .tool_hotbox import TOOL_ROOTS
 from . import edit_by_type, file_workflows, hotbox_files, hotbox_sets, maya_options, pane_renderer
 from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY
@@ -18,12 +19,13 @@ from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
 from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
-                               PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS)
+                               PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS, PANEL_STEREO, CYCLE_RIG, FLAT_MESH, FLAT_MESH_LABEL,
+                               SMOOTH_WIRE, SMOOTH_WIRE_LABEL)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .sculpt_brushes import BRUSH_LABELS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from . import window_preview
-from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, WINDOW_ADAPTERS
+from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, STEREO, WINDOW_ADAPTERS
 from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, FILTER_REASON, ISOLATE_ACTIONS, ISOLATE_REASON,
                               ISOLATE_VIEW_REASON, VIEWPORT_FILTERS)
 
@@ -131,6 +133,7 @@ _VIEWPORT_ADAPTATIONS = {
 }
 LIVE_INDICATORS = {
     **{'display.viewport_' + key.lower(): 'checkbox' for key in ADAPTED_VIEWPORT_FILTERS},
+    'display.bone_names': 'checkbox',
     'display.surface_hulls': 'checkbox',
     'display.surface_origin': 'checkbox',
     'display.surface_cvs': 'checkbox',
@@ -262,6 +265,11 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'selection.visible_bones', 'selection.ik_targets', 'display.bone_names',
+    'object.volume_sphere', 'object.volume_cube', 'object.volume_cone',
+    'display.hide_fluid_domains', 'display.show_fluid_domains',
+    'display.hide_cloth_objects', 'display.show_cloth_objects',
+    'display.hide_hair_curves', 'display.show_hair_curves',
     'selection.fluid_domains', 'selection.particle_emitters', 'selection.rigid_bodies',
     'selection.rigid_constraints', 'selection.cloth_objects',
     *BRUSH_LABELS, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
@@ -307,6 +315,7 @@ ADAPTED_LABELS = frozenset({
     'mesh.subdiv_hole_copy',
     'surface.intersect_polyline',
     'surface.boolean_union', 'surface.boolean_difference', 'surface.boolean_intersection',
+    *(key for key in SPECS if key.startswith('deform.paint_') and not key.endswith('.options')),
     'curve.duplicate_surface_curves', 'deform.edit_members', 'display.hide_wrap_influences',
     'display.show_wrap_influences',
     'select.polygon_filter', 'transform.reorder_rotation',
@@ -382,7 +391,12 @@ def rebuild_maya_menus(roots, node):
                 action = bindings.get((identifier, reference.get('maya_command')))
             if root_id == 'pane.panels' and identifier in panel_commands:
                 command = panel_commands[identifier]
-                if command in {'panel.time_editor', 'panel.reference_editor', 'panel.edit_layouts'}:
+                if command in PANEL_CAMERA_HINTS or command == PANEL_STEREO:
+                    if (parent_id != identifier.rpartition('.')[0] or kind != 'item' or
+                            reference.get('maya_command') or reference.get('children') or reference.get('options')):
+                        raise ValueError('Invalid new panel camera action')
+                    unavailable = PANEL_CAMERA_HINTS.get(command, ACTIONS[STEREO]['reason'])
+                elif command in {'panel.time_editor', 'panel.reference_editor', 'panel.edit_layouts'}:
                     if (parent_id != identifier.rpartition('.')[0] or reference.get('maya_command') or
                             reference.get('children') or reference.get('options') or kind != 'item'):
                         raise ValueError('Invalid fixed panel action')
@@ -437,6 +451,9 @@ def rebuild_maya_menus(roots, node):
                 label, command = 'Scene Renderer...', pane_renderer.MENU
                 unavailable = 'Open the scene renderer menu. Changing the engine affects the scene.'
             elif action:
+                if action == STEREO and (kind != 'item' or parent_id != identifier.rpartition('.')[0] or
+                                         reference.get('options') or reference.get('children')):
+                    raise ValueError('Invalid Create Stereo Camera action')
                 command, unavailable = action, ACTIONS[action]['reason']
                 if action in WINDOW_ADAPTERS:
                     label = ACTIONS[action]['label'].removesuffix(' (New Window)')
@@ -460,6 +477,12 @@ def rebuild_maya_menus(roots, node):
                 command, unavailable = _binding(reference, root_id, candidates)
             if root_id == 'common.file':
                 label = file_workflows.LABELS.get(command, label)
+            if command == CYCLE_RIG:
+                label = 'Cycle Bone Display'
+            if command == FLAT_MESH:
+                label = FLAT_MESH_LABEL
+            if command == SMOOTH_WIRE:
+                label = SMOOTH_WIRE_LABEL
             if command in edit_by_type.COMMANDS:
                 label = edit_by_type.LABELS[command]
             if command in SPECS:
@@ -475,7 +498,7 @@ def rebuild_maya_menus(roots, node):
             if command:
                 MAYA_ADAPTATION_REASONS[identifier] = unavailable
             indicator = LIVE_INDICATORS.get(command) or reference.get('indicator', '')
-            if indicator and command != pane_renderer.MENU:
+            if indicator and command not in {pane_renderer.MENU, SMOOTH_WIRE}:
                 result.update(indicator=indicator, checked=False)
                 MAYA_ROW_INDICATORS[identifier] = indicator
             options = reference.get('options')

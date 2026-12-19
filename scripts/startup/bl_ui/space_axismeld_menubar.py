@@ -15,8 +15,9 @@ from axismeld.workflows.workspaces import WORKSPACE_MENU, WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import viewport_hud, object_partitions
-from axismeld import attribute_spreadsheet, file_path_editor, menubar_actions, window_layers, window_node_choice, window_playblast
-from axismeld import edit_by_type_ui, file_reference_options, file_save_options, recent_projects, scene_archive
+from axismeld import attribute_spreadsheet, file_path_editor, menubar_actions, window_layers, window_lights, window_node_choice, window_playblast
+from axismeld import edit_by_type_ui, file_format_options, file_reference_options, file_save_options
+from axismeld import recent_projects, scene_archive
 from . import space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
 from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
@@ -211,6 +212,17 @@ def _view_command(layout, context, key, token, *, checked=False, label=None):
 def _view_camera_editors(layout, context, source):
     from axismeld import viewport_actions
     if context.mode == 'OBJECT':
+        from axismeld import lock_camera
+        with menubar_runtime._override(source):
+            can_lock, _ = lock_camera.available(context)
+            snapshot = lock_camera.snapshot(context) if can_lock else ''
+            locked = lock_camera.state(context)
+        row = layout.row()
+        row.enabled = can_lock
+        row.operator_context = 'EXEC_REGION_WIN'
+        op = row.operator('axismeld.lock_camera', text=iface('Lock Camera Transforms'), translate=False,
+                          icon='CHECKBOX_HLT' if locked else 'CHECKBOX_DEHLT')
+        op.source = snapshot
         with menubar_runtime._override(source):
             valid = viewport_actions.available(context, viewport_actions.CAMERA_ATTRIBUTES)[0]
             camera = source.area.spaces.active.camera if valid else None
@@ -1353,9 +1365,10 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes,
+classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
             *window_playblast.classes, *window_node_choice.classes,
-            *edit_by_type_ui.classes, *file_reference_options.classes, *file_save_options.classes,
+            *edit_by_type_ui.classes, *file_format_options.classes, *file_reference_options.classes,
+            *file_save_options.classes,
             *recent_projects.classes, *scene_archive.classes,
             AXISMELD_MT_export_selection,
             AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,

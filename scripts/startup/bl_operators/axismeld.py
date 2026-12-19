@@ -20,7 +20,7 @@ from axismeld.media_preview import AXISMELD_OT_view_media
 from axismeld.hotbox_profiles import DEFAULT_APPEARANCE
 from axismeld.tool_hotbox import TOOL_ROOTS
 from axismeld import empty_tool_select, look_through, modeling_common_ops, modeling_mesh_ops, modeling_shapes_ops
-from axismeld import skin_weight_ops
+from axismeld import lock_camera, panel_camera_create, skin_weight_ops, stereo_camera
 from axismeld import edit_preselection
 from axismeld.history_hotbox import HISTORY_TRIGGER
 from axismeld import crash_ui, navigation_options, property_navigation, translations
@@ -133,6 +133,29 @@ class AXISMELD_OT_select_all_bones(Operator):
         return adapter.run(context, self.command, invoke=False)
 
 
+class AXISMELD_OT_bone_command(Operator):
+    """Limit the shared Pose keymap to dedicated, non-modal bone commands."""
+    bl_idname = 'axismeld.bone_command'
+    bl_label = 'AxisMeld Bone Command'
+    bl_options = {'INTERNAL'}
+
+    command: StringProperty(name='Semantic command', options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        return adapter.bone_tool_context(context) and is_maya_panel(context)
+
+    def invoke(self, context, event):
+        from axismeld.keymap import interaction_key_free
+        if (self.command not in interaction_keys.BONE_COMMANDS or event.value != 'PRESS' or
+                event.is_repeat or context.window.modal_operators or
+                not adapter.available(context, self.command)[0] or
+                not interaction_key_free(context, self.command, event)):
+            return {'PASS_THROUGH'}
+        return adapter.run(context, self.command, invoke=True)
+
+
 class AXISMELD_OT_command(Operator):
     bl_idname = 'axismeld.command'
     bl_label = 'AxisMeld Workflow Command'
@@ -182,9 +205,21 @@ class AXISMELD_OT_command(Operator):
         if self.command in interaction_keys.KEYS:
             from axismeld.keymap import interaction_key_free
             from bl_ui.space_axismeld_layout import is_maya_panel
+            if (self.command == interaction_keys.CYCLE_BACKGROUND and event.type == 'B' and
+                    event.alt and not (event.ctrl or event.shift or event.oskey or event.hyper) and
+                    getattr(context.region_data, 'use_clip_planes', False)):
+                # Alt+B must still clear a native clipping region in this view.
+                return {'PASS_THROUGH'}
             if (event.value != 'PRESS' or event.is_repeat or not is_maya_panel(context) or
-                    context.window.modal_operators or not adapter.available(context, self.command)[0] or
-                    not interaction_key_free(context, self.command, event)):
+                    context.window.modal_operators or not interaction_key_free(context, self.command, event)):
+                return {'PASS_THROUGH'}
+            allowed, hint = adapter.available(context, self.command)
+            if not allowed:
+                if self.command == interaction_keys.ISOLATE_SELECTED:
+                    # Never replay an invalid selection or stale isolation into a different command.
+                    if hint:
+                        self.report({'INFO'}, translations.tip(hint))
+                    return {'CANCELLED'}
                 return {'PASS_THROUGH'}
         # Keep native Curve and Lattice actions available when the Maya tool cannot run.
         if self.command in TOOL_ROOTS and context.mode in adapter.CONTROL_MODES:
@@ -523,11 +558,13 @@ class AXISMELD_Preferences(KeyConfigPreferences):
 
 classes = (AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
            AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
-           AXISMELD_OT_select_all_bones, AXISMELD_OT_command, AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
+           AXISMELD_OT_select_all_bones, AXISMELD_OT_bone_command, AXISMELD_OT_command,
+           AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
            *hotkey_keyboard.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_history.classes, *context_history_table.classes, *context_materials.classes, *context_metadata.classes, *context_paint.classes,
-           *look_through.classes, *navigation_options.classes,
+           *look_through.classes, *navigation_options.classes, *panel_camera_create.classes,
+           *stereo_camera.classes, *lock_camera.classes,
            *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes)
 
 

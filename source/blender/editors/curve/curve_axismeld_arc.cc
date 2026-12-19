@@ -82,6 +82,8 @@ struct CurveStroke {
   float3 hover = float3(0);
   /* Arcs require exactly two or three points. EP is open-ended. */
   int required = 0;
+  int minimum_spans = 1;
+  int resolution_u = 12;
   bool ep() const
   {
     return required == 0;
@@ -167,7 +169,8 @@ static bool arc_geometry(const CurveStroke &state, CircularArc &arc)
 
 static Nurb *arc_spline(const CurveStroke &state, const CircularArc &arc)
 {
-  const int spans = std::clamp(int(std::ceil(std::abs(arc.sweep) / (arc_pi / 2))), 1, 4);
+  const int automatic = std::clamp(int(std::ceil(std::abs(arc.sweep) / (arc_pi / 2))), 1, 4);
+  const int spans = std::max(automatic, state.minimum_spans);
   const float step = arc.sweep / (2 * spans);
   Nurb *nu = MEM_new<Nurb>(__func__);
   nu->type = CU_NURBS;
@@ -176,7 +179,7 @@ static Nurb *arc_spline(const CurveStroke &state, const CircularArc &arc)
   nu->orderv = 1;
   nu->pntsu = 2 * spans + 1;
   nu->pntsv = 1;
-  nu->resolu = 16;
+  nu->resolu = state.resolution_u;
   nu->resolv = 1;
   nu->bp = MEM_new_array_zeroed<BPoint>(nu->pntsu, __func__);
   for (int i = 0; i < nu->pntsu; i++) {
@@ -240,7 +243,7 @@ static Vector<float3> ep_controls(const Span<float3> points)
   return controls;
 }
 
-static Nurb *ep_spline(const Span<float3> controls)
+static Nurb *ep_spline(const Span<float3> controls, const int resolution_u)
 {
   Nurb *nu = MEM_new<Nurb>(__func__);
   nu->type = CU_NURBS;
@@ -249,7 +252,7 @@ static Nurb *ep_spline(const Span<float3> controls)
   nu->orderv = 1;
   nu->pntsu = int(controls.size());
   nu->pntsv = 1;
-  nu->resolu = 12;
+  nu->resolu = resolution_u;
   nu->resolv = 1;
   nu->bp = MEM_new_array_zeroed<BPoint>(nu->pntsu, __func__);
   for (int i = 0; i < nu->pntsu; i++) {
@@ -406,6 +409,10 @@ static wmOperatorStatus stroke_invoke(bContext *C, wmOperator *op, const int req
 {
   CurveStroke *state = MEM_new<CurveStroke>(__func__);
   state->required = required;
+  state->resolution_u = RNA_int_get(op->ptr, "resolution_u");
+  if (!state->ep()) {
+    state->minimum_spans = RNA_int_get(op->ptr, "minimum_spans");
+  }
   state->region = CTX_wm_region(C);
   state->type = state->region->runtime->type;
   state->collection_uid = CTX_data_collection(C)->id.session_uid;
@@ -436,6 +443,7 @@ static wmOperatorStatus stroke_finish(
       C, OB_CURVES_LEGACY, name, origin, nullptr, false, 0);
   Curve *curve = id_cast<Curve *>(obj->data);
   curve->flag |= CU_3D;
+  curve->resolu = spline->resolu;
   BLI_addtail(&curve->nurb, spline);
   DEG_id_tag_update(&curve->id, ID_RECALC_GEOMETRY);
   DEG_id_tag_update(&obj->id, ID_RECALC_TRANSFORM | ID_RECALC_GEOMETRY);
@@ -540,7 +548,8 @@ static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent 
     if (state.ep()) {
       const Vector<float3> controls = ep_controls(state.points);
       if (!controls.is_empty()) {
-        return stroke_finish(C, op, ep_spline(controls), controls.first(), "EP Curve");
+        return stroke_finish(
+            C, op, ep_spline(controls, state.resolution_u), controls.first(), "EP Curve");
       }
       BKE_report(op->reports, RPT_WARNING, "Place at least two distinct edit points");
       return OPERATOR_RUNNING_MODAL;
@@ -608,6 +617,18 @@ void CURVE_OT_axismeld_create_arc(wmOperatorType *ot)
   ot->cancel = stroke_cancel;
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
   RNA_def_boolean(ot->srna, "three_points", true, "Three Points", "Place a point on the arc between the endpoints");
+  RNA_def_property_flag(
+      RNA_def_int(ot->srna, "resolution_u", 16, 1, 64, "Resolution U", "", 1, 64), PROP_SKIP_SAVE);
+  RNA_def_property_flag(RNA_def_int(ot->srna,
+                                    "minimum_spans",
+                                    1,
+                                    1,
+                                    32,
+                                    "Minimum Arc Spans",
+                                    "Use more spans as needed to keep each within 90 degrees",
+                                    1,
+                                    32),
+                        PROP_SKIP_SAVE);
 }
 
 void CURVE_OT_axismeld_create_ep(wmOperatorType *ot)
@@ -619,6 +640,8 @@ void CURVE_OT_axismeld_create_ep(wmOperatorType *ot)
   ot->invoke = [](bContext *C, wmOperator *op, const wmEvent *) {
     return stroke_invoke(C, op, 0);
   };
+  RNA_def_property_flag(
+      RNA_def_int(ot->srna, "resolution_u", 12, 1, 64, "Resolution U", "", 1, 64), PROP_SKIP_SAVE);
   ot->modal = stroke_modal;
   ot->cancel = stroke_cancel;
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;

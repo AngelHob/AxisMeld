@@ -2976,6 +2976,13 @@ static wmToolHandoff wm_event_tool_handoff(bContext *C,
       return Action::Keep;
     }
     wmKeyMapItem *item = wm_tool_binding(C, event);
+    /* Leave Y-axis constraints and other modal options intact. A recent tool
+     * or a per-object manipulator can claim the key only outside these bindings. */
+    if (mapped && item && item->ptr && STREQ(item->idname, "AXISMELD_OT_command") &&
+        ELEM(RNA_string_get(item->ptr, "command"), "tool.recent", "transform.show_manipulator"))
+    {
+      return Action::Keep;
+    }
     if (!item || !item->ptr ||
         !wm_tool_target(WM_operatortype_find(item->idname, true), item->ptr, mapped != nullptr))
     {

@@ -26,6 +26,11 @@ for _key, _label, _icon in (
         'reason': 'Navigate native Blender properties in an existing editor; preserve pins and scene data',
     }
 
+MINIMIZE = 'window.minimize_application'
+ACTIONS[MINIMIZE] = {
+    'label': 'Minimize Application', 'category': 'Windows', 'section': (), 'icon': 'WINDOW',
+    'reason': "Minimize this application's main windows and their owned windows",
+}
 _RAISE_WINDOWS = {'window.raise_main_window': False, 'window.raise_application_windows': True}
 for _key, _all in _RAISE_WINDOWS.items():
     ACTIONS[_key] = {
@@ -39,6 +44,7 @@ _PANEL_TARGETS = {'properties.attribute': 'ATTRIBUTE', 'properties.channel': 'CH
                   'properties.tool_settings': 'TOOL'}
 _PANEL_PREFIX = 'maya.common.windows.general_editors.'
 PANEL_ROWS = {
+    MINIMIZE: 'maya.common.windows.minimize_application',
     'window.raise_main_window': 'maya.common.windows.raise_main_window',
     'window.raise_application_windows': 'maya.common.windows.raise_application_windows',
     'properties.attribute': _PANEL_PREFIX + 'attribute_editor',
@@ -48,7 +54,12 @@ PANEL_ROWS = {
 }
 # Use the captured row and the runtime command together. Other menu sets can
 # contain identically named commands with a different window or panel target.
+RENDER_TABS = {'properties.render': 'RENDER', 'window.render_layers': 'VIEW_LAYER'}
 WINDOW_ADAPTERS = {
+    'window.home': ('maya.common.windows.home', 'AppHome'),
+    'window.drivers': ('maya.common.windows.animation_editors.expression_editor', 'ExpressionEditor'),
+    'window.render_layers': ('maya.common.windows.rendering_editors.render_setup', 'RenderSetupWindow'),
+    'window.light_editor': ('maya.common.windows.rendering_editors.light_editor', 'OpenLightEditor'),
     'window.file_paths': (_PANEL_PREFIX + 'file_path_editor', 'FilePathEditor'),
     'window.display_layers': (_PANEL_PREFIX + 'display_layer_editor', 'DisplayLayerEditorWindow'),
     'window.component_editor': (_PANEL_PREFIX + 'component_editor', 'ComponentEditor'),
@@ -64,6 +75,14 @@ WINDOW_ADAPTERS = {
 }
 LEGACY_EDITORS = ('editor.text', 'editor.console', 'editor.nla', 'editor.shader')
 for _key, _label, _icon, _hint in (
+        ('window.home', 'Home (Splash Screen)', 'HOME',
+         'Show startup templates and recent files without changing startup preferences'),
+        ('window.drivers', 'Driver Expression Editor', 'DRIVER',
+         'Open the Blender Drivers Editor to view or edit driver expressions'),
+        ('window.render_layers', 'Render Setup (View Layer)', 'RENDERLAYERS',
+         'Open View Layer Properties for render passes without changing the render engine'),
+        ('window.light_editor', 'Light Editor', 'OUTLINER_OB_LIGHT',
+         'Find lights and adjust color and power in the current view layer'),
         ('window.display_layers', 'Display Layer Editor (Collections)', 'OUTLINER_COLLECTION',
          'Manage collections in the current view layer without changing the layout'),
         ('window.file_paths', 'File Path Editor (Read Only)', 'FILE_FOLDER',
@@ -89,16 +108,21 @@ WINDOW_EDITOR_ROWS = {
     'editor.dopesheet': 'maya.common.windows.animation_editors.dope_sheet',
 }
 HOTBOX_WINDOWS = {**PANEL_ROWS, **WINDOW_EDITOR_ROWS}
+STEREO = 'create.stereo_camera'
+ACTIONS[STEREO] = dict(label='Stereo Camera', category='Create', section=('Cameras',), icon='CAMERA_DATA',
+                       reason='Create a native stereo camera in a Stereo 3D scene without changing render settings')
 HOTBOX_CREATES = {
+    STEREO: 'maya.common.create.cameras.stereo_camera',
     'create.camera': 'maya.common.create.cameras.camera',
     'create.light_sun': 'maya.common.create.lights.directional_light',
     'create.light_point': 'maya.common.create.lights.point_light',
     'create.light_spot': 'maya.common.create.lights.spot_light',
     'create.light_area': 'maya.common.create.lights.area_light',
 }
-CREATE_BINDINGS = {(row, ACTIONS[key]['maya_command']): key for key, row in HOTBOX_CREATES.items()}
+CREATE_BINDINGS = {(row, ACTIONS[key].get('maya_command', '')): key for key, row in HOTBOX_CREATES.items()}
 PANEL_BINDINGS = {
     **{pair: key for key, pair in WINDOW_ADAPTERS.items()},
+    (PANEL_ROWS[MINIMIZE], 'MinimizeApplication'): MINIMIZE,
     (PANEL_ROWS['window.raise_main_window'], 'RaiseMainWindow'): 'window.raise_main_window',
     (PANEL_ROWS['window.raise_application_windows'], 'RaiseApplicationWindows'): 'window.raise_application_windows',
     (WINDOW_EDITOR_ROWS['editor.outliner'], 'OutlinerWindow'): 'editor.outliner',
@@ -129,12 +153,13 @@ ACTIONS['properties.render'] = {
 }
 
 
-def _render_editor(context):
+def _render_editor(context, key='properties.render'):
     from . import menubar_runtime
     windows = [context.window]
     windows.extend(w for w in context.window_manager.windows if w.parent == context.window and
                    not w.screen.is_temporary and w.scene == context.scene and
-                   w.workspace == context.window.workspace)
+                   w.workspace == context.window.workspace and
+                   (key != 'window.render_layers' or w.view_layer == context.view_layer))
     for window in windows:
         for area in window.screen.areas:
             if (area.type != 'PROPERTIES' or not menubar_runtime._visible(area) or
@@ -146,9 +171,9 @@ def _render_editor(context):
     return None
 
 
-def render_target(context):
+def render_target(context, key='properties.render'):
     """Keep a deferred request from falling back to window creation after target loss."""
-    editor = _render_editor(context)
+    editor = _render_editor(context, key)
     if not editor:
         return ()
     source, area = editor
@@ -182,6 +207,13 @@ def available(context, key, *, hotbox=False):
         if not _live_window(context):
             return False, 'Source window is unavailable'
         import bpy
+        if key == MINIMIZE:
+            import sys
+            if sys.platform != 'win32' or 'axismeld_minimize_application' not in dir(bpy.ops.wm):
+                return False, 'Minimize Application requires the Windows desktop build'
+            with bpy.context.temp_override(window=context.window):
+                return ((True, '') if bpy.ops.wm.axismeld_minimize_application.poll()
+                        else (False, 'Exit full screen and finish other operations before minimizing'))
         if key in _RAISE_WINDOWS:
             import sys
             if sys.platform != 'win32':
@@ -195,12 +227,24 @@ def available(context, key, *, hotbox=False):
         if key in _PROPERTY_TARGETS:
             from . import property_navigation
             return property_navigation.available(context, _PROPERTY_TARGETS[key])
+        if key == STEREO:
+            from . import stereo_camera
+            return stereo_camera.available(context, key)
         if hotbox and key not in HOTBOX_CREATES:
             if key not in WINDOW_EDITOR_ROWS and key != 'properties.render':
                 return False, 'Unknown menubar action'
             from bl_ui import space_axismeld_dock
             if not space_axismeld_dock.hotbox_editor_available(context):
                 return False, 'Source window is unavailable'
+        if key == 'window.light_editor':
+            from . import window_lights
+            return window_lights.available(context)
+        if key in {'window.home', 'window.drivers'}:
+            if bpy.app.background:
+                return False, 'Editor windows require the graphical application'
+            op = bpy.ops.wm.splash if key == 'window.home' else bpy.ops.screen.drivers_editor_show
+            with bpy.context.temp_override(window=context.window):
+                return (True, '') if op.poll() else (False, 'Native operation is unavailable')
         if key == 'window.file_paths':
             from . import file_path_editor
             return file_path_editor.available(context)
@@ -210,7 +254,7 @@ def available(context, key, *, hotbox=False):
         if key == 'window.component_editor':
             from . import component_editor
             return component_editor.available(context)
-        if key.startswith('editor.') or key in {'properties.render', 'window.attribute_spreadsheet'}:
+        if key.startswith('editor.') or key in RENDER_TABS or key == 'window.attribute_spreadsheet':
             if bpy.app.background:
                 return False, 'Editor windows require the graphical application'
             if key == 'window.attribute_spreadsheet':
@@ -221,7 +265,7 @@ def available(context, key, *, hotbox=False):
                 return window_node_choice.available(context)
             if key == 'editor.shape' and not shape_target(context):
                 return False, 'The active object has no shape keys'
-            if key == 'properties.render' and _render_editor(context):
+            if key in RENDER_TABS and _render_editor(context, key):
                 return True, ''
             with bpy.context.temp_override(window=context.window):
                 return (True, '') if bpy.ops.wm.window_new.poll() else (False, 'Cannot create a new window')
@@ -258,8 +302,8 @@ def _open_editor(context, key):
         if result != {'FINISHED'} or _identity(target.screen) in existing_screens or len(target.screen.areas) != 1:
             raise RuntimeError('New editor window did not own an independent single-area screen')
         area = target.screen.areas[0]
-        if key == 'properties.render':
-            area_type, subtype = 'PROPERTIES', 'RENDER'
+        if key in RENDER_TABS:
+            area_type, subtype = 'PROPERTIES', RENDER_TABS[key]
         elif key == 'editor.shape':
             area_type, subtype = 'DOPESHEET_EDITOR', 'SHAPEKEY'
         else:
@@ -292,10 +336,46 @@ def _open_editor(context, key):
         return {'CANCELLED'}
 
 
+def _schedule_minimize(context):
+    """Let the native menu close before changing the OS window state."""
+    import bpy
+    from . import menubar_runtime
+
+    token = menubar_runtime.source_token(context)
+    window_id = _identity(context.window)
+    workspace_uid = context.workspace.session_uid
+    if not token:
+        return {'CANCELLED'}
+
+    def minimize():
+        try:
+            ctx = bpy.context
+            source = next((w for w in ctx.window_manager.windows if _identity(w) == window_id), None)
+            if not source or source.workspace.session_uid != workspace_uid or source.modal_operators:
+                return
+            with ctx.temp_override(window=source):
+                if (menubar_runtime._from_token(ctx, token, False) and
+                        available(ctx, MINIMIZE)[0]):
+                    bpy.ops.wm.axismeld_minimize_application('EXEC_DEFAULT', False)
+        except (AttributeError, ReferenceError, RuntimeError, ValueError, TypeError):
+            return
+
+    bpy.app.timers.register(minimize, first_interval=0.02)
+    return {'FINISHED'}
+
+
 def run(context, key, *, hotbox=False):
     import bpy
     if not available(context, key, hotbox=hotbox)[0]:
         return {'CANCELLED'}
+    if key == STEREO:
+        from . import stereo_camera
+        return stereo_camera.run(context, key)
+    if key == MINIMIZE:
+        # The hotbox has already waited for both button and Space release.
+        if hotbox:
+            return bpy.ops.wm.axismeld_minimize_application('EXEC_DEFAULT', False)
+        return _schedule_minimize(context)
     if key in _RAISE_WINDOWS:
         with bpy.context.temp_override(window=context.window):
             return bpy.ops.wm.axismeld_raise_windows('EXEC_DEFAULT', False, all_windows=_RAISE_WINDOWS[key])
@@ -307,11 +387,18 @@ def run(context, key, *, hotbox=False):
     if key in _PROPERTY_TARGETS:
         from . import property_navigation
         return property_navigation.run(context, _PROPERTY_TARGETS[key])
-    if key == 'properties.render':
-        editor = _render_editor(context)
+    if key == 'window.home':
+        return bpy.ops.wm.splash('INVOKE_DEFAULT', False)
+    if key == 'window.drivers':
+        return bpy.ops.screen.drivers_editor_show('EXEC_DEFAULT', False)
+    if key == 'window.light_editor':
+        from . import window_lights
+        return window_lights.run(context)
+    if key in RENDER_TABS:
+        editor = _render_editor(context, key)
         if editor:
             from . import property_navigation
-            return property_navigation._set_tab(*editor, 'RENDER')
+            return property_navigation._set_tab(*editor, RENDER_TABS[key])
         return _open_editor(context, key)
     if key == 'window.file_paths':
         from . import file_path_editor

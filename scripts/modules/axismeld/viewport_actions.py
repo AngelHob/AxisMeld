@@ -3,6 +3,9 @@
 """Fixed hotbox actions. User names, paths and revisions stay in the panel."""
 from types import MappingProxyType
 
+from .cycle_rig import KEY as CYCLE_RIG
+from .panel_camera_entries import ROWS as NEW_CAMERAS
+
 
 SCENE_LIGHTS = 'view.scene_lights'
 _LIGHTING = {'view.default_lighting': 'STUDIO', 'view.flat_lighting': 'FLAT'}
@@ -13,6 +16,7 @@ BOOKMARK_OPTIONS = BOOKMARK + '.options'
 BOOKMARK_ROW = 'maya.pane.show.isolate_select.bookmarks.bookmark_current_objects'
 SELECT_CAMERA = 'view.select_camera'
 CAMERA_ATTRIBUTES = 'view.camera_attribute_editor'
+LOCK_CAMERA = 'view.lock_camera'
 IMAGE_PARENT = 'maya.pane.view.image_plane'
 IMAGE_ATTRIBUTES = 'view.image_plane_attributes'
 IMAGE_ROWS = MappingProxyType({
@@ -66,7 +70,10 @@ PANEL_LAYOUTS = MappingProxyType({
     'panel.single_pane': (1, 'SingleViewArrangement'),
     'panel.four_panes': (4, 'FourViewArrangement'),
 })
+PANEL_STEREO = 'panel.create_stereo_camera'
 PANEL_ROWS = MappingProxyType({
+    PANEL_STEREO: 'maya.pane.panels.stereo.create_stereo_camera',
+    **{key: row for key, (row, _) in NEW_CAMERAS.items()},
     **{key: 'maya.pane.panels.layouts.' + key.split('.')[1] for key in PANEL_LAYOUTS},
     **{key: 'maya.pane.panels.' + key for key in PANEL_EDITORS},
     REFERENCE_PANEL: 'maya.pane.panels.panel.reference_editor',
@@ -140,14 +147,24 @@ DEFAULT_MATERIAL = 'view.use_default_material'
 TEXTURES = 'view.hardware_texturing'
 SOLID_COLORS = MappingProxyType({DEFAULT_MATERIAL: 'SINGLE', TEXTURES: 'TEXTURE'})
 XRAY_JOINTS = 'view.x_ray_joints'
+XRAY_COMPONENTS = 'view.x_ray_active_components'
+FLAT_MESH = 'view.flat_shade_all'
+FLAT_MESH_LABEL = 'Flat Shade All (Mesh Triangles)'
+SMOOTH_WIRE = 'view.smooth_wireframe'
+SMOOTH_WIRE_LABEL = 'Smooth Wireframe (Preferences)...'
 DEPTH_OF_FIELD = 'view.depth_of_field'
 APPLY_SHADING = 'view.apply_shading'
-SHADING_ROWS = MappingProxyType({DEFAULT_MATERIAL: 'maya.pane.shading.use_default_material',
+SHADING_ROWS = MappingProxyType({FLAT_MESH: 'maya.pane.shading.flat_shade_all',
+                                 DEFAULT_MATERIAL: 'maya.pane.shading.use_default_material',
                                  XRAY_JOINTS: 'maya.pane.shading.x_ray_joints',
+                                 XRAY_COMPONENTS: 'maya.pane.shading.x_ray_active_components',
+                                 CYCLE_RIG: 'maya.pane.shading.cycle_rig_display_mode',
+                                 SMOOTH_WIRE: 'maya.pane.shading.smooth_wireframe',
                                  TEXTURES: 'maya.pane.shading.hardware_texturing',
                                  DEPTH_OF_FIELD: 'maya.pane.shading.depth_of_field',
                                  APPLY_SHADING: 'maya.pane.shading.apply_current_to_all'})
 CAMERA_ROWS = MappingProxyType({CAMERA_ATTRIBUTES: 'maya.pane.view.camera_attribute_editor',
+                                LOCK_CAMERA: 'maya.pane.view.lock_camera',
                                 FILM_GATE: 'maya.pane.view.camera_settings.film_gate',
                                 GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
                                 SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
@@ -165,8 +182,16 @@ COMMANDS = MappingProxyType({
                        'Show one color in Solid mode. Toggle again to restore the previous source.'),
     TEXTURES: (TEXTURES, ('Shading', 'Hardware Texturing'),
                'Show active image textures in Solid mode. Turn off Use default material first.'),
+    XRAY_COMPONENTS: (XRAY_COMPONENTS, ('Shading', 'X-Ray Active Components'),
+                      'Show occluded selected mesh components in this view without enabling selection through surfaces.'),
     XRAY_JOINTS: (XRAY_JOINTS, ('Shading', 'X-Ray Joints'),
                   'Toggle bone selection X-Ray in Pose Mode with overlays and bones visible.'),
+    CYCLE_RIG: (CYCLE_RIG, ('Shading', 'Cycle rig display mode'),
+                'Cycle bone selection X-Ray, normal display and hidden bones in this Pose viewport. X-Ray affects picking.'),
+    FLAT_MESH: (FLAT_MESH, ('Shading', 'Flat Shade All'),
+                'Use triangle normals on meshes in this Solid viewport. Smooth Shade All restores native normals.'),
+    SMOOTH_WIRE: (SMOOTH_WIRE, ('Shading', 'Smooth Wireframe'),
+                  'Open global wire smoothing preferences. Edit Mode changes require a restart.'),
     DEPTH_OF_FIELD: (DEPTH_OF_FIELD, ('Shading', 'Depth of Field'),
                      'Use a single Solid camera view with camera depth of field enabled and no transparent X-Ray.'),
     'view.default_lighting': ('view.default_lighting', ('Lighting', 'Use Default Lighting'),
@@ -182,6 +207,9 @@ COMMANDS = MappingProxyType({
        for key, (_, name, _) in AUTO_LOAD.items()},
     BOOKMARK: ('BOOKMARK', ('Show', 'Isolate Select', 'Bookmarks', 'Bookmark Current Objects'),
                'Save the isolated objects from this viewport in an editable scene.'),
+    LOCK_CAMERA: (LOCK_CAMERA, ('View', 'Lock Camera'),
+                  'Lock or unlock all transform channels of the camera object in every view and scene that uses it. '
+                  'Animation, constraints and parent motion still apply.'),
     CREATE_CAMERA: (CREATE_CAMERA, ('View', 'Create Camera From View'),
                     'Create a local camera from a free view or a static camera. The render camera stays unchanged.'),
     CYCLE_CAMERAS: (CYCLE_CAMERAS, ('View', 'Cycle Through Cameras'),
@@ -243,9 +271,15 @@ POPOVERS = MappingProxyType({
     'view.shading_settings': ('pane.shading', 'VIEW3D_PT_shading', 'Shading Settings', '着色设置'),
     'view.lighting_settings': ('pane.lighting', 'VIEW3D_PT_shading_lighting', 'Lighting Settings', '照明设置'),
     'view.overlay_settings': ('pane.show', 'VIEW3D_PT_overlay', 'Overlays', '叠加层'),
+    'view.gizmo_settings': ('pane.show', 'VIEW3D_PT_gizmo_display', 'Gizmos', '操纵器'),
     'view.object_types': ('maya.pane.show.viewport', 'VIEW3D_PT_object_type_visibility', 'Object Types', '对象类型'),
 })
 POPOVER_IDS = frozenset('panel.' + key for key in POPOVERS)
+# Smooth Wireframe already has its own captured Maya row.
+PANEL_NAMES = MappingProxyType({
+    **{key: item[1] for key, item in POPOVERS.items()},
+    SMOOTH_WIRE: 'VIEW3D_PT_axismeld_smooth_wire',
+})
 
 
 def _popover_ready(context, command):
@@ -262,6 +296,10 @@ def _popover_ready(context, command):
         import bpy
         if not bpy.ops.wm.call_panel.poll():
             return False
+        if command == SMOOTH_WIRE:
+            system = context.preferences.system
+            return (hasattr(bpy.types, PANEL_NAMES[command]) and hasattr(system, 'use_overlay_smooth_wire') and
+                    hasattr(system, 'use_edit_mode_smooth_wire'))
         if command == 'view.lighting_settings':
             from bl_ui.space_view3d import VIEW3D_PT_shading_lighting
             return VIEW3D_PT_shading_lighting.poll(context)
@@ -279,7 +317,7 @@ def _open_popover(context, command):
         if not _popover_ready(ctx, command):
             return {'CANCELLED'}
         import bpy
-        return bpy.ops.wm.call_panel('EXEC_DEFAULT', False, name=POPOVERS[command][1], keep_open=True)
+        return bpy.ops.wm.call_panel('EXEC_DEFAULT', False, name=PANEL_NAMES[command], keep_open=True)
 
     return space_axismeld_dock._after_hotbox_release(context, open_panel, defer=True)
 
@@ -622,12 +660,25 @@ def _call(context, command, *, execute):
     return panel_action(context, COMMANDS[command][0], execute=execute)
 
 
+def _view_toggle(command):
+    if command == LOCK_CAMERA:
+        from . import lock_camera
+        return lock_camera
+    from . import xray_components
+    return xray_components
+
+
 def command_state(context, command):
+    if command == FLAT_MESH:
+        from . import flat_viewport
+        return 'radio', flat_viewport.state(context)
+    if command in {LOCK_CAMERA, XRAY_COMPONENTS}:
+        return 'checkbox', _view_toggle(command).state(context)
     if command == IGNORE_PAN_ZOOM:
         from . import panel_views
         state = panel_views.ignore_camera_frame(context)
         return ('checkbox', state) if state is not None else None
-    if command == APPLY_SHADING:
+    if command in {APPLY_SHADING, SMOOTH_WIRE, CYCLE_RIG}:
         return None
     if command in SOLID_COLORS:
         shading = getattr(getattr(context, 'space_data', None), 'shading', None)
@@ -711,9 +762,23 @@ def background_target(context, *, attributes=False):
 
 
 def available(context, command):
+    if command == CYCLE_RIG:
+        from . import cycle_rig
+        return cycle_rig.available(context)
+    if command == FLAT_MESH:
+        from . import flat_viewport
+        return flat_viewport.available(context)
+    if command in {LOCK_CAMERA, XRAY_COMPONENTS}:
+        return _view_toggle(command).available(context)
+    if command == PANEL_STEREO:
+        from . import stereo_camera
+        return stereo_camera.available(context)
+    if command in NEW_CAMERAS:
+        from . import panel_camera_create
+        return panel_camera_create.available(context, command)
     if command == BOOKMARK_OPTIONS:
         return available(context, BOOKMARK)
-    if command in POPOVERS:
+    if command in PANEL_NAMES:
         if _popover_ready(context, command):
             return True, ''
         if command == 'view.lighting_settings':
@@ -806,10 +871,24 @@ def available(context, command):
 
 
 def run(context, command):
+    if command == CYCLE_RIG:
+        from . import cycle_rig
+        return cycle_rig.run(context)
+    if command == FLAT_MESH:
+        from . import flat_viewport
+        return flat_viewport.run(context)
+    if command in {LOCK_CAMERA, XRAY_COMPONENTS}:
+        return _view_toggle(command).run(context)
+    if command == PANEL_STEREO:
+        from . import stereo_camera
+        return stereo_camera.run(context)
+    if command in NEW_CAMERAS:
+        from . import panel_camera_create
+        return panel_camera_create.run(context, command)
     if command == BOOKMARK_OPTIONS:
         from bl_ui.space_axismeld_view import panel_action
         return panel_action(context, 'BOOKMARK_OPTIONS', execute=True)
-    if command in POPOVERS:
+    if command in PANEL_NAMES:
         return _open_popover(context, command)
     if command in {COPY_PANEL, DETACH_PANEL} or command in PANE_ACTIONS:
         return {'CANCELLED'}  # Window creation is restricted to the native release handler.

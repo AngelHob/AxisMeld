@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed native curve, surface and deformation capabilities, with explicit differences."""
 from .modeling_schema import op
+from . import deformer_options, deformer_paint_entries, hook_weight_entries, shape_target_entries
 from dataclasses import replace
 
 _specs = []
@@ -48,6 +49,25 @@ for _surface in (False, True):
 
 # The earlier Smooth beside Straighten is a distinct command from SmoothCurve above.
 CURVE_OPTIONS = {}
+for _body, _row, _rtc, _action, _label, _hint in (
+        ('curve.subdivide', 'insert_knot', 'InsertKnot', 'CURVE', 'Subdivide Control Points',
+         'Choose cuts between selected adjacent control points. NURBS shape may change.'),
+        ('surface.subdivide', 'insert_isoparms', 'InsertIsoparms', 'SURFACE', 'Subdivide Control Rows',
+         'Select adjacent complete rows or columns, or the entire patch for both directions. Shape may change.'),
+        ('curve.smooth', 'smooth_a472376606_1', 'SmoothCurve', 'SMOOTH', 'Smooth Control Points',
+         'Repeat native smoothing on selected control points. Open endpoints stay fixed.'),
+        ('surface.revolve', 'revolve', 'Revolve', 'SPIN', 'Spin Selected NURBS Row',
+         'Select an entire open NURBS row. Choose a center for one full turn about the view axis.')):
+    _category = 'Surfaces' if _body.startswith('surface.') else 'Curves'
+    _key = _body + '.options'
+    CURVE_OPTIONS[_key] = (_body, 'maya.modeling.' + _category.lower() + '.' + _row, _rtc)
+    _specs.append(op(_key, _label + ' Options', _category, 'axismeld.curve_edit_options',
+                     modes=('EDIT_SURFACE',) if _category == 'Surfaces' else ('EDIT_CURVE',),
+                     section=('Control Points' if _action == 'SMOOTH' else
+                              'Construct' if _action == 'SPIN' else 'Topology',),
+                     kwargs={'action': _action}, invoke=True, replayable=False, maya=(_rtc + 'Options',),
+                     difference=_hint, source='scripts/modules/axismeld/curve_edit_options.py'))
+
 for _options in (False, True):
     _specs.append(op('surface.subdiv_copy' + ('.options' if _options else ''),
                      'NURBS to Subdivision Cage Copy' + (' Options...' if _options else '...'),
@@ -58,6 +78,30 @@ for _options in (False, True):
                                 'with viewport subdivision. Keep the original. No legacy subdivision history.',
                      source='scripts/modules/axismeld/subdiv_copy.py'))
 
+
+for _body, _row, _rtc, _action, _label, _section, _requires, _hint in (
+        ('curve.intersect_poly', 'intersect', 'IntersectCurve', 'MARK', 'Mark Static Poly Intersection',
+         'Edit', 'two_objects', 'Choose the display shape and size of the static intersection Empty.'),
+        ('curve.cut_poly', 'cut', 'CutCurve', 'CUT', 'Cut Poly Copies at Intersection',
+         'Edit', 'two_objects', 'Cut both copies or just the active curve copy. Keep both original curves.'),
+        ('curve.offset_geometry', 'offset.offset_curve', 'OffsetCurve', 'OFFSET', '2D Curve Geometry Offset',
+         'Geometry', 'object', 'Set a signed local offset on one unshared 2D curve. Affects viewport and render.'),
+        ('surface.loft_linear', 'loft', 'Loft', 'LOFT', 'Linear Loft from Two Open NURBS Profiles',
+         'Construct', 'two_objects', 'Set U and V sampling and optionally reverse V on the new linear loft.'),
+        ('surface.boundary_linear', 'boundary', 'Boundary', 'BOUNDARY', 'Four-Curve Boundary with Straight Sides',
+         'Create', 'selection', 'Set U and V sampling and optionally reverse V on the new boundary surface.'),
+        ('surface.planar_polygon', 'planar', 'Planar', 'PLANAR', 'Planar Polygon from Closed Curve',
+         'Construct', 'object', 'Flip output normals or adjust sampling on a curved boundary. Keep the original.'),
+        ('surface.sweep_profile', 'extrude', 'Extrude', 'SWEEP', 'Sweep Selected Curve Profile',
+         'Construct', 'two_objects', 'Sweep a closed profile along the active open 3D curve with optional caps. '
+         'Changes the active curve in the viewport and render.')):
+    _category = 'Surfaces' if _body.startswith('surface.') else 'Curves'
+    _key = _body + '.options'
+    CURVE_OPTIONS[_key] = (_body, 'maya.modeling.' + _category.lower() + '.' + _row, _rtc)
+    _specs.append(op(_key, _label + ' Options', _category, 'axismeld.curve_shape_options',
+                     requires=_requires, section=(_section,), kwargs={'action': _action},
+                     invoke=True, replayable=False, maya=(_rtc + 'Options',), difference=_hint,
+                     source='scripts/modules/axismeld/curve_shape_options.py'))
 
 CURVE_OPTIONS['curve.project_mesh.options'] = (
     'curve.project_mesh', 'maya.modeling.edit_mesh.project_curve_on_mesh', 'ProjectCurveOnMesh')
@@ -369,6 +413,10 @@ def curve_option(reference, command):
     key = command + '.options'
     if key in CURVE_OPTIONS:
         body, row, identity = CURVE_OPTIONS[key]
+        if command == deformer_options.SINE_OPTION[0] and reference.get('id') == deformer_options.SINE_OPTION[1]:
+            body, row, identity = deformer_options.SINE_OPTION
+        elif command == shape_target_entries.BODY:
+            body, row, identity = shape_target_entries.ALIASES.get(reference.get('id'), (body, row, identity))
         option = reference.get('options') or {}
         if (command == body and reference.get('id') == row and reference.get('maya_command') == identity and
                 option.get('id') == row + '.options' and option.get('maya_command') == identity + 'Options'):
@@ -499,7 +547,7 @@ for _id, _label, _kind, _maya, _difference in (
         ('shrinkwrap', 'Shrinkwrap to Selected Mesh', 'SHRINKWRAP', ('CreateShrinkWrap',), 'Active source, one selected mesh target; nearest surface point with 0.05 offset.'),
         ('curve', 'Deform Along Selected Curve', 'CURVE', ('WireTool',), 'Active mesh and one selected curve; native local-axis curve deformation, not multi-wire/dropoff nodes.'),
         ('surface_bind', 'Bind to Selected Surface Mesh', 'SURFACE_DEFORM', ('CreateWrap',), 'Binds active mesh to one selected target mesh. Target deformation drives source after binding; topology must remain stable.'),
-        ('mesh_bind', 'Bind to Selected Closed Mesh Cage', 'MESH_DEFORM', ('ProximityWrap',), 'Mesh Deform cage binding; one closed selected cage must enclose the active source. Not a proximity-distance wrap algorithm.'),
+        ('mesh_bind', 'Bind to Selected Closed Mesh Cage', 'MESH_DEFORM', ('ProximityWrap',), 'Select a closed mesh cage around the active mesh. Large meshes are checked at execution before binding.'),
         ('corrective_smooth', 'Bind Corrective Smooth (Smooth Only)', 'CORRECTIVE_SMOOTH', ('DeltaMush',), 'Native bind with Smooth Only initially enabled for observable smoothing; disable it in modifier settings for corrective deformation.'),
         ('laplacian', 'Bind Laplacian / Offset Anchors', 'LAPLACIANDEFORM', (), 'Selected mesh vertices become anchors; at least one unselected vertex is required. Anchors move on local Z after binding.'),
         ('smooth', 'Smooth Modifier', 'SMOOTH', (), 'Native iterative vertex smoothing.'),
@@ -597,6 +645,15 @@ for _options in (False, True):
                      difference='Bind unhidden base vertices of a single local mesh to a new Hook before the stack. '
                                 'Use selected bounds or the 3D cursor for falloff. Enter Object Mode with the controller selected.',
                      source='scripts/modules/axismeld/soft_mod.py; source/blender/modifiers/intern/MOD_hook.cc'))
+
+_specs.extend(deformer_options.SPECS)
+CURVE_OPTIONS.update(deformer_options.OPTIONS)
+_specs.extend(deformer_paint_entries.SPECS)
+CURVE_OPTIONS.update(deformer_paint_entries.OPTIONS)
+_specs.extend(shape_target_entries.SPECS)
+CURVE_OPTIONS.update(shape_target_entries.OPTIONS)
+_specs.extend(hook_weight_entries.SPECS)
+CURVE_OPTIONS.update(hook_weight_entries.OPTIONS)
 
 _specs.append(op('deform.edit_members', 'Edit Deformer Members...', 'Deform',
                  'axismeld.deformer_members', modes=('EDIT_MESH',), requires='mesh',

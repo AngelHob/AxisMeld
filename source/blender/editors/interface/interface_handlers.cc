@@ -1668,13 +1668,19 @@ static void apply_but_CURVEPROFILE(bContext *C, Button *but, HandleButtonData *d
 /** \name Button Drag Multi-Number
  * \{ */
 
-/* A row in the transform table belongs to a specific object. Neither Alt nor a
+/* A transform or light table row belongs to one target. Neither Alt nor a
  * drag across another row should turn one cell edit into a selection edit. */
 static bool axismeld_attribute_cell(const Button *but)
 {
-  if (but->rnapoin.type != RNA_Object || !but->rnaprop || but->rnaindex < 0 ||
-      RNA_property_type(but->rnaprop) != PROP_FLOAT)
-  {
+  if (!but->rnapoin.type || !but->rnaprop || RNA_property_type(but->rnaprop) != PROP_FLOAT) {
+    return false;
+  }
+  if (RNA_struct_is_a(but->rnapoin.type, &RNA_Light)) {
+    const auto marker = button_context_string_get(but, "axismeld_light_cell");
+    return marker && *marker == "1" &&
+           ELEM(StringRef(RNA_property_identifier(but->rnaprop)), "color", "energy");
+  }
+  if (but->rnapoin.type != RNA_Object || but->rnaindex < 0) {
     return false;
   }
   const auto marker = button_context_string_get(but, "axismeld_attribute_cell");

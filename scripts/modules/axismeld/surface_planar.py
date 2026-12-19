@@ -55,11 +55,15 @@ def _boundary(size):
     return {tuple(sorted((i, (i + 1) % size))) for i in range(size)}
 
 
-def _sample(source):
+def _sample(source, resolution=0):
     # Never borrow or clear an existing temporary mesh on the source.
     data = source.data.copy()
     temp = None
     try:
+        if resolution and data.splines[0].type != 'POLY':
+            if resolution * data.splines[0].point_count_u > _LIMIT:
+                raise ValueError('Lower the output resolution')
+            data.resolution_u = data.splines[0].resolution_u = resolution
         if data.dimensions == '2D':
             data.fill_mode = 'NONE'
         temp = bpy.data.objects.new('Planar Profile', data)
@@ -117,6 +121,9 @@ class AXISMELD_OT_surface_planar_polygon(bpy.types.Operator):
     bl_label = 'Planar Polygon from Closed Curve'
     bl_options = {'REGISTER', 'UNDO'}
 
+    resolution: bpy.props.IntProperty(default=0, min=0, max=1024, options={'HIDDEN', 'SKIP_SAVE'})
+    flip_normals: bpy.props.BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
     @classmethod
     def poll(cls, context):
         return _source(context) is not None
@@ -133,8 +140,10 @@ class AXISMELD_OT_surface_planar_polygon(bpy.types.Operator):
             controls = [basis @ p for p in _controls(source.data.splines[0])]
             if not all(isfinite(x) for p in controls for x in p) or not all(map(isfinite, matrix.translation)):
                 raise ValueError('Invalid profile coordinates')
-            coords = [basis @ p for p in _sample(source)]
+            coords = [basis @ p for p in _sample(source, self.resolution)]
             faces = _triangles(coords, controls)
+            if self.flip_normals:
+                faces = [(a, c, b) for a, b, c in faces]
             mesh = bpy.data.meshes.new('Planar')
             mesh.from_pydata(coords, [], faces)
             if mesh.validate(verbose=False):

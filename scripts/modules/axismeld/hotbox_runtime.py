@@ -190,19 +190,36 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
             return {'CANCELLED'} if polygon_row else edit_by_type.hotbox(context, command)
         if command in hotbox_files.ROWS and command not in hotbox_files.SELECTORS:
             return {'CANCELLED'} if polygon_row else hotbox_files.run(context, command)
+        if command in {menubar_actions.STEREO, viewport_actions.PANEL_STEREO}:
+            if polygon_row:
+                return {'CANCELLED'}
+            from bl_ui import space_axismeld_dock
+            from . import stereo_camera
+            origin = stereo_camera.snapshot(context)
+            if not origin:
+                return {'CANCELLED'}
+
+            def stereo_after_release(ctx, _token):
+                if origin != stereo_camera.snapshot(ctx):
+                    return {'CANCELLED'}
+                return stereo_camera.run(ctx)
+
+            return space_axismeld_dock._after_hotbox_release(context, stereo_after_release, defer=True)
         if command in MEDIA_ROWS:
             import bpy
             return bpy.ops.axismeld.view_media('INVOKE_DEFAULT', sequence=command == 'file.view_sequence')
         if command in {'preferences.panel_editor', 'preferences.marking_menu_editor', 'panel.panel_editor',
-                       'window.raise_application_windows', 'window.raise_main_window', 'properties.render'}:
+                       menubar_actions.MINIMIZE, 'window.raise_application_windows', 'window.raise_main_window',
+                       'window.home', 'window.drivers', 'window.light_editor', *menubar_actions.RENDER_TABS}:
             # Opening a popup or changing the active window while the originating mouse/Space
             # release handler is live can leave a stale owner or immediately close the popup.
             from bl_ui import space_axismeld_dock
 
-            render_target = menubar_actions.render_target(context) if command == 'properties.render' else None
+            render_target = (menubar_actions.render_target(context, command)
+                             if command in menubar_actions.RENDER_TABS else None)
 
             def after_release(ctx, _token):
-                if render_target is not None and render_target != menubar_actions.render_target(ctx):
+                if render_target is not None and render_target != menubar_actions.render_target(ctx, command):
                     return {'CANCELLED'}
                 if command.startswith('window.') or command == 'properties.render':
                     return menubar_actions.run(ctx, command, hotbox=True)
@@ -256,7 +273,7 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
             return space_axismeld_workspaces.dispatch_hotbox(context, command)
         if command in hotbox_sets.COMMANDS:
             return hotbox_sets.run(context, command)
-        if (command in viewport_actions.LISTS or command in viewport_actions.POPOVERS or
+        if (command in viewport_actions.LISTS or command in viewport_actions.PANEL_NAMES or
                 command in viewport_actions.PANEL_ROWS):
             return viewport_actions.run(context, command)
         if viewport_actions.shading_block(context, command):
@@ -824,8 +841,13 @@ def validate_snapshot(value):
                 if (cameras.get(node['command']) != identifier or children or
                         (node['command'] == viewport_actions.FILM_GATE and
                          parent_id != 'maya.pane.view.camera_settings') or
-                        (node['command'] == viewport_actions.CAMERA_ATTRIBUTES and parent_id != 'pane.view')):
+                        (node['command'] in {viewport_actions.CAMERA_ATTRIBUTES, viewport_actions.LOCK_CAMERA} and
+                         parent_id != 'pane.view')):
                     raise ValueError('Invalid camera display row')
+            elif node['command'] == menubar_actions.STEREO or identifier == creates[menubar_actions.STEREO]:
+                if (node['command'] != menubar_actions.STEREO or identifier != creates[menubar_actions.STEREO] or
+                        parent_id != identifier.rpartition('.')[0] or parent_command or children):
+                    raise ValueError('Invalid Stereo Camera row')
             elif node['command'] in creates or identifier in creates.values():
                 if (creates.get(node['command']) != identifier or parent_id != identifier.rpartition('.')[0] or
                         not children or children[0]['kind'] != 'command' or
@@ -838,6 +860,8 @@ def validate_snapshot(value):
                     raise ValueError('Invalid Create option')
             elif node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
+                        ((node['command'] in viewport_actions.NEW_CAMERAS or node['command'] == viewport_actions.PANEL_STEREO) and
+                         (parent_command or parent_id != identifier.rpartition('.')[0])) or
                         (node['command'] in {viewport_actions.COPY_PANEL, viewport_actions.DETACH_PANEL, 'panel.panel_editor'}
                          and parent_id != 'pane.panels') or
                         ((node['command'] in viewport_actions.PANEL_EDITOR_LABELS or
@@ -862,7 +886,8 @@ def validate_snapshot(value):
                 if target_parent == 'maya.common.windows':
                     target_parent = 'common.windows'
                 if (panels.get(node['command']) != identifier or children or
-                        (node['command'] in menubar_actions.WINDOW_EDITOR_ROWS and parent_id != target_parent) or
+                        ((node['command'] in menubar_actions.WINDOW_EDITOR_ROWS or
+                          node['command'] == menubar_actions.MINIMIZE) and parent_id != target_parent) or
                         (node['command'] == 'properties.render' and
                          parent_id != 'maya.common.windows.rendering_editors')):
                     raise ValueError('Invalid Windows editor row')
@@ -1107,6 +1132,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             node['label'] = svg_creation.label(context)
         if node['command'] in viewport_hud.COMMANDS:
             node['label'] = viewport_hud.COMMANDS[node['command']][1]
+        if node['command'] == viewport_actions.LOCK_CAMERA:
+            from .translations import iface
+            node['label'] = iface('Lock Camera Transforms')
         if node['command'] == viewport_actions.DETACH_PANEL:
             from bl_ui.space_axismeld_layout import _t
             node['label'] = _t(context, 'Tear Off...', '脱离面板…')
@@ -1240,7 +1268,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                     shading = getattr(space, 'shading', None)
                     if shading is not None:
                         expected = 'WIREFRAME' if node['command'] == 'view.wireframe' else 'SOLID'
-                        state = (indicator, shading.type == expected)
+                        flat = (expected == 'SOLID' and shading.type == 'SOLID' and
+                                viewport_actions.command_state(context, viewport_actions.FLAT_MESH)[1])
+                        state = (indicator, shading.type == expected and not flat)
                 node['indicator'] = indicator
                 node['checked'] = bool(state[1]) if state is not None and not blocked else False
                 if state is None and node['enabled']:

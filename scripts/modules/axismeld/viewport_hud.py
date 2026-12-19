@@ -32,6 +32,9 @@ COMMANDS = MappingProxyType({
     'display.hud_caps_lock': (
         'Caps Lock', 'Caps Lock (Windows)',
         'Show Caps Lock status when the viewport redraws on Windows.'),
+    'display.hud_current_asset': (
+        'Current Asset', 'Current Asset (Active Object)',
+        'Show the active object name if the object itself is marked as an asset, or a dash otherwise.'),
     'display.hud_camera_names': (
         'Camera Names', 'Camera Names (Camera Data)',
         'Show the camera name inside its view. This edits camera data shared by its users.'),
@@ -74,6 +77,7 @@ _READOUTS = {
     'display.hud_viewport_renderer': 1 << 5,
     'display.hud_particle_count': 1 << 6,
     'display.hud_caps_lock': 1 << 7,
+    'display.hud_current_asset': 1 << 8,
 }
 _OVERLAYS = {
     'display.hud_evaluation': 'show_performance',
@@ -101,10 +105,11 @@ def _target(context, command):
         return None, ()
     if command == 'display.hud_caps_lock' and sys.platform != 'win32':
         return None, ()
-    if command in {'display.hud_caps_lock', 'display.hud_particle_count'}:
-        # Older hosts clamp an unsupported high bit to 63, enabling unrelated readouts.
+    if command in {'display.hud_caps_lock', 'display.hud_particle_count', 'display.hud_current_asset'}:
+        # Older hosts can clamp new bits to their maximum, enabling unrelated readouts.
         properties = getattr(getattr(view, 'bl_rna', None), 'properties', {})
-        if getattr(properties.get('axismeld_hud_readouts'), 'hard_max', 0) < _READOUTS[command]:
+        required = (_READOUTS[command] << 1) - 1  # Include every lower bit already enabled.
+        if getattr(properties.get('axismeld_hud_readouts'), 'hard_max', 0) < required:
             return None, ()
     if command in _READOUTS:
         return view, ('axismeld_hud_readouts',)

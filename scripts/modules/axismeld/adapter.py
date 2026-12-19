@@ -218,6 +218,8 @@ def available(context, command, *, source_id=None, cache=None):
 
 def is_tool_target(context, command, *, menu=False):
     """Preflight the same mode-specific destinations used by run(), without activating them."""
+    if command == interaction_keys.RECENT_TOOL:
+        return available(context, command)[0]
     if command in TRANSFORM_OPTIONS or command == 'transform.universal_tool.options':
         return menu and available(context, command)[0]
     from bl_ui.space_toolsystem_common import item_from_id
@@ -418,6 +420,9 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
             use_trigger_event=keyboard_tool_session,
             menu_json=hotbox_runtime.snapshot(context))
     if command in {'view.wireframe', 'view.shaded'}:
+        if command == 'view.shaded':
+            from . import flat_viewport
+            flat_viewport.reset(context)
         context.space_data.shading.type = 'WIREFRAME' if command == 'view.wireframe' else 'SOLID'
         return {'FINISHED'}
     raise ValueError('No Blender adapter for this command')

@@ -10,7 +10,7 @@ from hashlib import sha256
 
 from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
                                 visible_children)
-from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, PANEL_ROWS, WINDOW_ADAPTERS
+from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, PANEL_ROWS, STEREO, WINDOW_ADAPTERS
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
 from . import edit_by_type, export_selection, file_workflows, maya_options
@@ -185,7 +185,7 @@ NATIVE_GROUPS = (
         ('render.mixdown', 'Render Audio...'), ('render.view_render', 'View Render'),
         ('render.play_animation', 'View Animation'), ('render.lock_interface', 'Lock Interface'))),
     ('menubar.help', ('Blender Help',), (
-        ('help.splash', 'Splash Screen'), ('help.about', 'About Blender'),
+        ('help.about', 'About Blender'),
         ('help.manual', 'Blender Manual'), ('help.support', 'Blender Support'),
         ('help.community', 'Blender Community'), ('help.get_involved', 'Get Involved'),
         ('help.release_notes', 'Blender Release Notes'))),
@@ -376,10 +376,21 @@ def build_menubar():
                 key, hint = resolved
                 result['options'].update(kind='command', command=key, reason=hint)
             editor = PANEL_BINDINGS.get((reference['id'], identity)) if root_id == 'common.windows' else None
-            if editor in WINDOW_ADAPTERS:
+            if option_body == STEREO and root_id == 'common.create':
+                if reference['kind'] != 'item' or reference.get('children') or reference.get('options'):
+                    raise ValueError('Invalid Stereo Camera row')
+                result.update(kind='action', command='', action_key=STEREO, icon=ACTIONS[STEREO]['icon'],
+                              reason=ACTIONS[STEREO]['reason'])
+            elif editor == 'window.home':
+                # Move the existing native entry. Keep the same operator and native identity.
+                result.update(kind='native', command='', native_key='help.splash', icon=ACTIONS[editor]['icon'],
+                              label=ACTIONS[editor]['label'], reason=ACTIONS[editor]['reason'])
+            elif editor in WINDOW_ADAPTERS:
                 result.update(kind='action', command='', action_key=editor, icon=ACTIONS[editor]['icon'],
                               label=ACTIONS[editor]['label'], reason=ACTIONS[editor]['reason'])
-            elif reference['id'] in _PANEL_ROWS:
+            elif (reference['id'] in _PANEL_ROWS and
+                  (reference['id'] != 'maya.common.windows.minimize_application' or
+                   editor == 'window.minimize_application')):
                 key = _PANEL_ROWS[reference['id']]
                 result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],
                               reason=ACTIONS[key]['reason'])
@@ -444,7 +455,7 @@ def build_menubar():
 
     used_actions = {item.get('action_key') for item in _walk(menus)}
     for key, metadata in ACTIONS.items():
-        if key in used_actions:
+        if key in used_actions or key == 'window.home':
             continue
         root = roots[CATEGORY_ROOTS[metadata['category']]]
         path = EDITOR_PATHS[key] if key.startswith('editor.') else metadata['section']

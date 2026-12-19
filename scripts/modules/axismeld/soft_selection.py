@@ -26,11 +26,12 @@ def available(context, command):
         if not getattr(view, 'axismeld_soft_colors_supported', lambda: False)():
             return False, 'Use an opaque Solid view of one plain edit mesh with up to 200,000 vertices.'
         return True, ''
-    if (command not in COMMANDS or context.mode not in {'OBJECT', 'EDIT_MESH'} or
+    if (command not in COMMANDS or context.mode not in {
+            'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'} or
             getattr(context.space_data, 'type', '') != 'VIEW_3D' or
             getattr(context.region, 'type', '') != 'WINDOW' or not context.tool_settings or
             not context.scene or not context.scene.is_editable):
-        return False, 'Requires an editable 3D view in Object or Mesh Edit Mode.'
+        return False, 'Requires an editable 3D view in Object, Mesh, Curve, Surface or Lattice Edit Mode.'
     if command == OBJECT and context.mode != 'OBJECT':
         return False, 'Object falloff requires Object Mode.'
     if command in {VOLUME, SURFACE} and context.mode != 'EDIT_MESH':

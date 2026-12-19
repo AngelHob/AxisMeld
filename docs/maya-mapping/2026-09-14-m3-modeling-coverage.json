@@ -9,20 +9,20 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1089,
+  "command_count": 1157,
   "category_commands": {
-    "Select": 130,
-    "Display": 154,
-    "Modify": 140,
-    "Edit": 37,
-    "Create": 92,
+    "Select": 132,
+    "Display": 166,
+    "Modify": 141,
+    "Edit": 38,
+    "Create": 100,
     "Mesh": 96,
     "Edit Mesh": 96,
     "Mesh Tools": 75,
     "Mesh Display": 71,
-    "Curves": 63,
-    "Surfaces": 71,
-    "Deform": 64
+    "Curves": 68,
+    "Surfaces": 77,
+    "Deform": 97
   },
   "native_commands": [
     {
@@ -19633,12 +19633,21 @@
       "maya": [
         "ShowManipulatorTool"
       ],
-      "key": null,
+      "key": "T",
       "ctrl": false,
       "shift": false,
       "alt": false,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "T",
+          "value": "PRESS",
+          "alt": false,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -19890,6 +19899,46 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_bake_history; Maya BakeAllNonDefHistory",
       "maya": [
         "BakeAllNonDefHistory"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "edit.bake_selected_non_deform.options",
+      "label": "Bake Non-Deformer History Options",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.m3_bake_history",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SELECTED_NON_DEFORM_OPTIONS"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Delete by Type"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Review and apply modeling modifiers before the first deformer on selected meshes.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [
+        "BakeNonDefHistoryOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -21151,6 +21200,963 @@
       "source": "scripts/modules/axismeld/create_set.py",
       "maya": [
         "CreateSetOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.pen.options",
+      "label": "Curve Pen Settings",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.curve_create_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "curve.pen.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the native curve tool and show its settings in the sidebar.",
+      "source": "scripts/modules/axismeld/curve_create_options.py",
+      "maya": [
+        "CVCurveToolOptions",
+        "CreateBezierCurveToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.draw.options",
+      "label": "Freehand Curve Settings",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.curve_create_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "curve.draw.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the native curve tool and show its settings in the sidebar.",
+      "source": "scripts/modules/axismeld/curve_create_options.py",
+      "maya": [
+        "PencilCurveToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.ep_curve.options",
+      "label": "EP Curve Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.curve_create_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "curve.ep_curve.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust sampling for this curve, then place points in the original view.",
+      "source": "scripts/modules/axismeld/curve_create_options.py",
+      "maya": [
+        "EPCurveToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.three_point_arc.options",
+      "label": "Three Point Arc Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.curve_create_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "curve.three_point_arc.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust sampling for this curve, then place points in the original view.",
+      "source": "scripts/modules/axismeld/curve_create_options.py",
+      "maya": [
+        "ThreePointArcToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.two_point_arc.options",
+      "label": "Two Point Arc Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.curve_create_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "curve.two_point_arc.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust sampling for this curve, then place points in the original view.",
+      "source": "scripts/modules/axismeld/curve_create_options.py",
+      "maya": [
+        "TwoPointArcToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.visible_bones",
+      "label": "Visible Bones",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.select_visible_bones",
+          "modes": [
+            "POSE",
+            "EDIT_ARMATURE"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select visible, selectable bones in Pose Mode or while editing one armature.",
+      "source": "scripts/modules/axismeld/select_bones.py",
+      "maya": [
+        "SelectAllJoints"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.ik_targets",
+      "label": "IK Target Objects",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.select_ik_targets",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select available object targets of active bone IK constraints in this view layer. Exclude bone subtargets and pole targets.",
+      "source": "scripts/modules/axismeld/select_bones.py",
+      "maya": [
+        "SelectAllIKHandles"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.bone_names",
+      "label": "Active Armature Bone Names",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.toggle_bone_names",
+          "modes": [
+            "OBJECT",
+            "POSE"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Animation"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle names for the entire local single-user armature in all views. Saved with the armature. Requires bone and text overlays.",
+      "source": "scripts/modules/axismeld/select_bones.py",
+      "maya": [
+        "ToggleJointLabels"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_light_manipulators",
+      "label": "Hide Light Manipulators",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.display_gizmos",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "LIGHT"
+            ],
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport Settings"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Disable both light size and look-at controls in this viewport. The main gizmo switches stay unchanged.",
+      "source": "scripts/modules/axismeld/display_gizmos.py",
+      "maya": [
+        "HideLightManipulators"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_camera_manipulators",
+      "label": "Hide Camera Manipulators",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.display_gizmos",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CAMERA"
+            ],
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport Settings"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Disable both camera lens and focus distance controls in this viewport. The main gizmo switches stay unchanged.",
+      "source": "scripts/modules/axismeld/display_gizmos.py",
+      "maya": [
+        "HideCameraManipulators"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_light_manipulators",
+      "label": "Show Light Manipulators",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.display_gizmos",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "LIGHT"
+            ],
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport Settings"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Enable both light size and look-at controls in this viewport. The main gizmo switches stay unchanged.",
+      "source": "scripts/modules/axismeld/display_gizmos.py",
+      "maya": [
+        "ShowLightManipulators"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_camera_manipulators",
+      "label": "Show Camera Manipulators",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.display_gizmos",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CAMERA"
+            ],
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport Settings"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Enable both camera lens and focus distance controls in this viewport. The main gizmo switches stay unchanged.",
+      "source": "scripts/modules/axismeld/display_gizmos.py",
+      "maya": [
+        "ShowCameraManipulators"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_fluid_domains",
+      "label": "Hide Fluid Domains",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_family",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "family",
+              "FLUID_DOMAIN"
+            ],
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Only meshes with a fluid domain. Flow and effector settings do not qualify.",
+      "source": "scripts/modules/axismeld/visibility_families.py",
+      "maya": [
+        "HideFluids"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_cloth_objects",
+      "label": "Hide Cloth Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_family",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "family",
+              "CLOTH"
+            ],
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Only meshes with a Cloth modifier.",
+      "source": "scripts/modules/axismeld/visibility_families.py",
+      "maya": [
+        "HideNCloths"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_hair_curves",
+      "label": "Hide Hair Curves Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_family",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "family",
+              "HAIR"
+            ],
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Only Curves objects. Keep surface meshes, particle emitters and legacy curves unchanged.",
+      "source": "scripts/modules/axismeld/visibility_families.py",
+      "maya": [
+        "HideHairSystems"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_fluid_domains",
+      "label": "Show Fluid Domains",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_family",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "family",
+              "FLUID_DOMAIN"
+            ],
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Only meshes with a fluid domain. Flow and effector settings do not qualify. Confirm the list, including manually hidden objects.",
+      "source": "scripts/modules/axismeld/visibility_families.py",
+      "maya": [
+        "ShowFluids"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_cloth_objects",
+      "label": "Show Cloth Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_family",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "family",
+              "CLOTH"
+            ],
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Only meshes with a Cloth modifier. Confirm the list, including manually hidden objects.",
+      "source": "scripts/modules/axismeld/visibility_families.py",
+      "maya": [
+        "ShowNCloths"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_hair_curves",
+      "label": "Show Hair Curves Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_family",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "family",
+              "HAIR"
+            ],
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Only Curves objects. Keep surface meshes, particle emitters and legacy curves unchanged. Confirm the list, including manually hidden objects.",
+      "source": "scripts/modules/axismeld/visibility_families.py",
+      "maya": [
+        "ShowHairSystems"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.volume_sphere",
+      "label": "Volume Sphere (Mesh)",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.volume_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "shape",
+              "SPHERE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Volume Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a closed mesh with a uniform Volume Scatter material at the 3D cursor. Use EEVEE or Cycles with lighting to see the fog. Solid view shows the boundary.",
+      "source": "scripts/modules/axismeld/volume_primitives.py",
+      "maya": [
+        "CreateVolumeSphere"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.volume_cube",
+      "label": "Volume Cube (Mesh)",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.volume_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "shape",
+              "CUBE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Volume Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a closed mesh with a uniform Volume Scatter material at the 3D cursor. Use EEVEE or Cycles with lighting to see the fog. Solid view shows the boundary.",
+      "source": "scripts/modules/axismeld/volume_primitives.py",
+      "maya": [
+        "CreateVolumeCube"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.volume_cone",
+      "label": "Volume Cone (Mesh)",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.volume_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "shape",
+              "CONE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Volume Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a closed mesh with a uniform Volume Scatter material at the 3D cursor. Use EEVEE or Cycles with lighting to see the fog. Solid view shows the boundary.",
+      "source": "scripts/modules/axismeld/volume_primitives.py",
+      "maya": [
+        "CreateVolumeCone"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.proportional.options",
+      "label": "Proportional Modification Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.proportional_options",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Proportional Editing"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Edit the current mode’s proportional radius and falloff. Changes apply immediately.",
+      "source": "scripts/startup/bl_ui/space_view3d.py: VIEW3D_PT_proportional_edit",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.attribute_samples.options",
+      "label": "Attribute Sample Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.attribute_sample_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons",
+        "Metadata"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set sample count, point size and color range for this viewport without changing visibility.",
+      "source": "scripts/modules/axismeld/attribute_sample_options.py",
+      "maya": [
+        "VisualizeMetadataOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -36280,6 +37286,166 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "curve.subdivide.options",
+      "label": "Subdivide Control Points Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_edit_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CURVE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose cuts between selected adjacent control points. NURBS shape may change.",
+      "source": "scripts/modules/axismeld/curve_edit_options.py",
+      "maya": [
+        "InsertKnotOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.subdivide.options",
+      "label": "Subdivide Control Rows Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_edit_options",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SURFACE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select adjacent complete rows or columns, or the entire patch for both directions. Shape may change.",
+      "source": "scripts/modules/axismeld/curve_edit_options.py",
+      "maya": [
+        "InsertIsoparmsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.smooth.options",
+      "label": "Smooth Control Points Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_edit_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SMOOTH"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Repeat native smoothing on selected control points. Open endpoints stay fixed.",
+      "source": "scripts/modules/axismeld/curve_edit_options.py",
+      "maya": [
+        "SmoothCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.revolve.options",
+      "label": "Spin Selected NURBS Row Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_edit_options",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SPIN"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select an entire open NURBS row. Choose a center for one full turn about the view axis.",
+      "source": "scripts/modules/axismeld/curve_edit_options.py",
+      "maya": [
+        "RevolveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "surface.subdiv_copy",
       "label": "NURBS to Subdivision Cage Copy...",
       "category": "Modify",
@@ -36340,6 +37506,286 @@
       "source": "scripts/modules/axismeld/subdiv_copy.py",
       "maya": [
         "CreateSubdivSurfaceOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.intersect_poly.options",
+      "label": "Mark Static Poly Intersection Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_shape_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "MARK"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose the display shape and size of the static intersection Empty.",
+      "source": "scripts/modules/axismeld/curve_shape_options.py",
+      "maya": [
+        "IntersectCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.cut_poly.options",
+      "label": "Cut Poly Copies at Intersection Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_shape_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CUT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Cut both copies or just the active curve copy. Keep both original curves.",
+      "source": "scripts/modules/axismeld/curve_shape_options.py",
+      "maya": [
+        "CutCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.offset_geometry.options",
+      "label": "2D Curve Geometry Offset Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_shape_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "OFFSET"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Geometry"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set a signed local offset on one unshared 2D curve. Affects viewport and render.",
+      "source": "scripts/modules/axismeld/curve_shape_options.py",
+      "maya": [
+        "OffsetCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.loft_linear.options",
+      "label": "Linear Loft from Two Open NURBS Profiles Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_shape_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "LOFT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set U and V sampling and optionally reverse V on the new linear loft.",
+      "source": "scripts/modules/axismeld/curve_shape_options.py",
+      "maya": [
+        "LoftOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.boundary_linear.options",
+      "label": "Four-Curve Boundary with Straight Sides Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_shape_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "BOUNDARY"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set U and V sampling and optionally reverse V on the new boundary surface.",
+      "source": "scripts/modules/axismeld/curve_shape_options.py",
+      "maya": [
+        "BoundaryOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.planar_polygon.options",
+      "label": "Planar Polygon from Closed Curve Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_shape_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "PLANAR"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Flip output normals or adjust sampling on a curved boundary. Keep the original.",
+      "source": "scripts/modules/axismeld/curve_shape_options.py",
+      "maya": [
+        "PlanarOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.sweep_profile.options",
+      "label": "Sweep Selected Curve Profile Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.curve_shape_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SWEEP"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sweep a closed profile along the active open 3D curve with optional caps. Changes the active curve in the viewport and render.",
+      "source": "scripts/modules/axismeld/curve_shape_options.py",
+      "maya": [
+        "ExtrudeOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -41396,7 +42842,7 @@
       "requires": "mesh",
       "replayable": true,
       "classification": "adapted",
-      "difference": "Mesh Deform cage binding; one closed selected cage must enclose the active source. Not a proximity-distance wrap algorithm. Parameters: Edit > Adjust Last Operation and native Modifier properties.",
+      "difference": "Select a closed mesh cage around the active mesh. Large meshes are checked at execution before binding. Parameters: Edit > Adjust Last Operation and native Modifier properties.",
       "source": "source/blender/makesrna/intern/rna_modifier.cc; scripts/startup/bl_ui/properties_data_modifier.py",
       "maya": [
         "ProximityWrap"
@@ -42282,6 +43728,1447 @@
       "source": "scripts/modules/axismeld/soft_mod.py; source/blender/modifiers/intern/MOD_hook.cc",
       "maya": [
         "SoftModToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.bend.options",
+      "label": "Bend Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "BEND"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Bend modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "BendOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.twist.options",
+      "label": "Twist Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "TWIST"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Twist modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "TwistOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.taper.options",
+      "label": "Linear Taper Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "TAPER"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Linear Taper modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "FlareOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.stretch.options",
+      "label": "Stretch Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "STRETCH"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Stretch modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "SquashOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wave.options",
+      "label": "Static XY Wave Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "WAVE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Static XY Wave modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "WaveOptions",
+        "SineOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.lattice.options",
+      "label": "Enclosing Lattice Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "LATTICE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Targets and Binding"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Enclosing Lattice modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "CreateLatticeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.shrinkwrap.options",
+      "label": "Shrinkwrap Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SHRINKWRAP"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Targets and Binding"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Shrinkwrap modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "CreateShrinkWrapOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.curve.options",
+      "label": "Curve Deform Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CURVE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Targets and Binding"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Curve Deform modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "WireToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.surface_bind.options",
+      "label": "Surface Deform Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SURFACE_DEFORM"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Targets and Binding"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Surface Deform modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "CreateWrapOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.mesh_bind.options",
+      "label": "Mesh Deform Cage Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "MESH_DEFORM"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Targets and Binding"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Mesh Deform Cage modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "ProximityWrapOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.corrective_smooth.options",
+      "label": "Corrective Smooth Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CORRECTIVE_SMOOTH"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Corrective Smooth modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "DeltaMushOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.displace.options",
+      "label": "Clouds Displace Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.m3_deform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "DISPLACE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure the native Clouds Displace modifier before creation on the active mesh.",
+      "source": "scripts/modules/axismeld/modeling_shapes_ops.py",
+      "maya": [
+        "CreateTextureDeformerOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_blend_shape",
+      "label": "Paint Active Relative Shape Key Weights",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "blend_shape"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Active Relative Shape Key on a single local mesh.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "ArtPaintBlendShapeWeightsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_blend_shape.options",
+      "label": "Paint Active Relative Shape Key Weights Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "blend_shape"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Active Relative Shape Key on a single local mesh and open Tool Settings.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "ArtPaintBlendShapeWeightsToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_cluster",
+      "label": "Paint Hook Weights",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "cluster"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Hook on a single local mesh.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintClusterWeightsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_cluster.options",
+      "label": "Paint Hook Weights Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "cluster"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Hook on a single local mesh and open Tool Settings.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintClusterWeightsToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_delta_mush",
+      "label": "Paint Corrective Smooth Weights",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "delta_mush"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Corrective Smooth on a single local mesh.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintDeltaMushWeightsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_delta_mush.options",
+      "label": "Paint Corrective Smooth Weights Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "delta_mush"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Corrective Smooth on a single local mesh and open Tool Settings.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintDeltaMushWeightsToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_proximity_wrap",
+      "label": "Paint Bound Mesh Deform Weights",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "proximity_wrap"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Bound Mesh Deform on a single local mesh.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintProximityWrapWeightsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_proximity_wrap.options",
+      "label": "Paint Bound Mesh Deform Weights Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "proximity_wrap"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Bound Mesh Deform on a single local mesh and open Tool Settings.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintProximityWrapWeightsToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_lattice",
+      "label": "Paint Lattice Weights",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "lattice"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Lattice on a single local mesh.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintLatticeWeightsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_lattice.options",
+      "label": "Paint Lattice Weights Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "lattice"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Lattice on a single local mesh and open Tool Settings.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintLatticeWeightsToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_shrinkwrap",
+      "label": "Paint Shrinkwrap Weights",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "shrinkwrap"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Shrinkwrap on a single local mesh.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintShrinkWrapWeightsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_shrinkwrap.options",
+      "label": "Paint Shrinkwrap Weights Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "shrinkwrap"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Shrinkwrap on a single local mesh and open Tool Settings.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintShrinkWrapWeightsToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_wire",
+      "label": "Paint Curve Deform Weights",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "wire"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Curve Deform on a single local mesh.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintWireWeightsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_wire.options",
+      "label": "Paint Curve Deform Weights Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "wire"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Curve Deform on a single local mesh and open Tool Settings.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintWireWeightsToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_nonlinear",
+      "label": "Paint Simple Deform or Wave Weights",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "nonlinear"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Simple Deform or Wave on a single local mesh.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintNonlinearWeightsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_nonlinear.options",
+      "label": "Paint Simple Deform or Wave Weights Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "nonlinear"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Simple Deform or Wave on a single local mesh and open Tool Settings.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintNonlinearWeightsToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_texture_deformer",
+      "label": "Paint Texture Displace Weights",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "texture_deformer"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Texture Displace on a single local mesh.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintTextureDeformerWeightsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.paint_texture_deformer.options",
+      "label": "Paint Texture Displace Weights Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_paint",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "texture_deformer"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Paint Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint one existing vertex group for Texture Displace on a single local mesh and open Tool Settings.",
+      "source": "scripts/modules/axismeld/deformer_paint.py",
+      "maya": [
+        "PaintTextureDeformerWeightsToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.shape_key_join.options",
+      "label": "Selected Targets to Shape Keys Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.shape_target_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Shape Keys"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Copy original mesh coordinates to relative shape keys in local or world space. Matching vertex order is required. Only the first new target starts with the chosen influence.",
+      "source": "scripts/modules/axismeld/shape_target_options.py",
+      "maya": [
+        "CreateBlendShapeOptions",
+        "MorphOptions",
+        "AddBlendShapeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.hook_selected.options",
+      "label": "Hook Selected Points Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.hook_weight_options",
+          "modes": [
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "deform.hook_selected.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Membership and Hooks"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Bind selected points to a new Empty and move it along world Z.",
+      "source": "scripts/modules/axismeld/hook_weight_options.py",
+      "maya": [
+        "CreateClusterOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.vertex_group_mirror.options",
+      "label": "Mirror Active Group Weights Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.hook_weight_options",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "deform.vertex_group_mirror.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Membership and Hooks"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Swap paired weights of one unlocked group by local X position or topology.",
+      "source": "scripts/modules/axismeld/hook_weight_options.py",
+      "maya": [
+        "MirrorDeformerWeightsOptions"
       ],
       "key": null,
       "ctrl": false,

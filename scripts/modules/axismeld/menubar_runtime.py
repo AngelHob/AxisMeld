@@ -172,7 +172,9 @@ def _prepare(context, kind, key, token):
         return None, None
     needs_viewport = not (backend in (window_preferences, file_workflows) or key in WINDOW_UI_COMMANDS or
                           (kind == 'action' and (key.startswith('editor.') or key in {
-                              'properties.render', 'window.attribute_spreadsheet', 'window.file_paths'})))
+                              'properties.render', 'window.render_layers', 'window.drivers', 'window.home',
+                              'window.attribute_spreadsheet', 'window.file_paths',
+                              'window.minimize_application'})))
     captured = token if token else source_token(context)
     return backend, _from_token(context, captured, needs_viewport)
 

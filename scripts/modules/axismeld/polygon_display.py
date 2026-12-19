@@ -25,6 +25,7 @@ class _View:
     preset: tuple = ()
     revision: int = 0
     attribute_owner: tuple | None = None
+    sample_settings: attributes.SampleSettings = attributes.DEFAULT
 
     @property
     def active(self):
@@ -501,6 +502,10 @@ def _reset(_unused):
 @persistent
 def _forget_geometry(_unused):
     for view in _views.values():
+        if view.sample_settings.mode == 'MANUAL':
+            settings = view.sample_settings
+            view.sample_settings = attributes.SampleSettings(settings.limit, settings.size)
+        view.revision += 1
         view.cache.clear()
         view.culling_cache.clear()
         view.tangent_cache = None
@@ -514,7 +519,8 @@ def _hooks():
 
 def commit(context, view):
     key = _key(context)
-    if view.active or view.attribute_owner or not view.limit or view.preset:
+    if (view.active or view.attribute_owner or not view.limit or view.preset or
+            view.sample_settings != attributes.DEFAULT):
         _views[key] = view
     else:
         _views.pop(key, None)

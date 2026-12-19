@@ -38,6 +38,7 @@ struct Resources {
   [[push_constant]] bool wire_shading;
   [[push_constant]] bool select_face;
   [[push_constant]] bool select_edge;
+  [[push_constant]] bool selected_only;
   [[push_constant]] float alpha;
   [[push_constant]] float retopology_offset;
   [[push_constant]] int4 data_mask;
@@ -210,6 +211,10 @@ void vert_main([[resource_table]] const Resources &srt,
   ObjectMatrices model = srt.models.get(id);
   ViewMatrices view = srt.views.get(0);
   EditVertData edit = srt.unpack_vert_data(v_in.data);
+  if (srt.selected_only && !flag_test(edit.vert_edge_flag, VERT_SELECTED)) {
+    out_pos = float4(NAN_FLT);
+    return;
+  }
 
   float3 ws_N = model.normal_object_to_world(v_in.vnor);
   float3 ws_P = model.point_object_to_world(v_in.pos);
@@ -231,7 +236,7 @@ void vert_main([[resource_table]] const Resources &srt,
   v_out.vertex_crease = edit.vertex_crease;
   v_out.color = srt.vertex_color(edit);
   /* Occluded geometry fading. */
-  v_out.color.a *= srt.test_occlusion(out_pos) ? srt.alpha : 1.0f;
+  v_out.color.a *= (srt.selected_only || srt.test_occlusion(out_pos)) ? srt.alpha : 1.0f;
   /* Viewing angle dependent (aka "Fresnel") coloring. */
   v_out.color = srt.facing_coloring(v_out.color, vs_N, view.view_incident_vector(vs_P));
 
@@ -556,6 +561,11 @@ void vert_main([[resource_table]] const EditEdge &srt,
 
   EditEdge::VertIn vert_in[input_primitive_vertex_count];
   vert_in[0] = srt.input_assembly(in_primitive_first_vertex + 0u);
+  /* Only the first loop carries this edge's flags. Reject all six output vertices together. */
+  if (srt.res.selected_only && !flag_test(vert_in[0].data.y, EDGE_SELECTED)) {
+    out_pos = float4(NAN_FLT);
+    return;
+  }
   vert_in[1] = srt.input_assembly(in_primitive_first_vertex + 1u);
 
   EditEdge::VertOut vert_out[input_primitive_vertex_count];
@@ -600,7 +610,9 @@ void frag_main([[resource_table]] const EditEdge &srt,
   /* Line edges shape. */
   frag_out.color.a *= 1.0f - (v_out.color_outer.a > 0.0f ? mix_w_outer : mix_w);
 
-  frag_out.color.a *= srt.res.test_fragment_occlusion(frag_co) ? srt.res.alpha : 1.0f;
+  frag_out.color.a *= (srt.res.selected_only || srt.res.test_fragment_occlusion(frag_co)) ?
+                          srt.res.alpha :
+                          1.0f;
   frag_out.line_output = pack_line_data_no_aa();
 }
 
@@ -640,6 +652,10 @@ void vert_main([[resource_table]] const Resources &srt,
   ObjectMatrices model = srt.models.get(id);
   ViewMatrices view = srt.views.get(0);
   EditVertData edit = srt.unpack_vert_data(v_in.data);
+  if (srt.selected_only && !flag_test(edit.face_uv_flag, FACE_SELECTED)) {
+    out_pos = float4(NAN_FLT);
+    return;
+  }
 
   float3 ws_P = model.point_object_to_world(v_in.pos);
   float3 vs_P = view.point_world_to_view(ws_P);

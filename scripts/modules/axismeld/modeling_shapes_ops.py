@@ -1,16 +1,22 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Bounded curve and deformation operations; each composite owns one undo."""
+from array import array
+from math import isfinite
+
 import bpy
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, IntVectorProperty, StringProperty
 from mathutils import Matrix, Vector
+
+from . import deformer_options
 from . import inner_shrinkwrap, rigid_translation, tension_copy, tweak_layer, weight_io, wire_controls, wire_rest, wrap_influences
 from . import intermediate_source, stitch_evaluation, surface_tangent, surface_tangent_edit, wire_holder
-from . import deformer_members, soft_mod
+from . import deformer_members, deformer_paint, hook_weight_options, shape_target_options, soft_mod
 from . import surface_blend, surface_curve_edit, surface_fillet, surface_handles
 from . import surface_project, surface_round, surface_section, surface_trim
 from . import subdiv_copy
 from . import subdiv_surface
 from . import shape_bake, shape_mask_groups, shape_swap, surface_boundary, surface_copy, surface_rails, surface_seams, surface_solid
+from . import curve_edit_options, curve_shape_options
 from . import curve_hardness, curve_align, curve_fillet, curve_intersections, curve_smoothing, point_on_curve, project_curve, surface_bevel, surface_loft, surface_planar
 
 
@@ -25,15 +31,21 @@ def _targets(context, kind):
 
 
 def _closed_mesh(obj):
-    counts = {}
-    for face in obj.data.polygons:
-        for edge in face.edge_keys:
-            edge = tuple(sorted(edge))
-            counts[edge] = counts.get(edge, 0) + 1
-    return bool(counts) and all(count == 2 for count in counts.values())
+    mesh = obj.data
+    if not mesh.loops or not mesh.edges:
+        return False
+    indices = array('i', [0]) * len(mesh.loops)
+    mesh.loops.foreach_get('edge_index', indices)
+    uses = bytearray(len(mesh.edges))
+    for edge in indices:
+        if edge < 0 or edge >= len(uses) or uses[edge] >= 2:
+            return False
+        uses[edge] += 1
+    # Loose edges did not participate in the polygon edge-key check either.
+    return 1 not in uses
 
 
-def _can_deform(context, kind):
+def _can_deform(context, kind, *, preview=False):
     obj = _source(context)
     if not obj or not obj.data.vertices:
         return False
@@ -44,14 +56,25 @@ def _can_deform(context, kind):
         if len(targets) != 1 or not targets[0].data.polygons:
             return False
         if kind == 'MESH_DEFORM':
-            if not _closed_mesh(targets[0]) or abs(targets[0].matrix_world.determinant()) < 1e-10:
+            cage = targets[0]
+            det = cage.matrix_world.determinant()
+            if not isfinite(det) or abs(det) < 1e-10:
                 return False
-            # Reject obviously invalid cages before allocating/binding. Native binding
-            # remains authoritative for non-convex geometry inside these bounds.
-            matrix = targets[0].matrix_world.inverted() @ obj.matrix_world
-            bounds = [Vector(v) for v in targets[0].bound_box]
-            return all(min(v[i] for v in bounds) <= (matrix @ vertex.co)[i] <= max(v[i] for v in bounds)
-                       for vertex in obj.data.vertices for i in range(3))
+            # Large meshes must not make every unrelated hotbox opening a full cage scan.
+            # _apply always calls the exact version before creating any modifier.
+            if preview and (len(cage.data.loops) > 8192 or len(cage.data.edges) > 8192 or
+                            len(obj.data.vertices) > 2048):
+                return True
+            if not _closed_mesh(cage):
+                return False
+            # Native binding remains authoritative for non-convex cages.
+            matrix = cage.matrix_world.inverted() @ obj.matrix_world
+            (xmin, xmax), (ymin, ymax), (zmin, zmax) = (
+                (min(values), max(values)) for values in zip(*cage.bound_box))
+            for vertex in obj.data.vertices:
+                x, y, z = matrix @ vertex.co
+                if not (xmin <= x <= xmax and ymin <= y <= ymax and zmin <= z <= zmax):
+                    return False
         return True
     if kind == 'WARP':
         targets = _targets(context, 'EMPTY')
@@ -203,6 +226,49 @@ class AXISMELD_OT_fit_bspline(bpy.types.Operator):
             return bpy.ops.curve.axismeld_fit_bspline('EXEC_DEFAULT', False, tolerance=self.tolerance)
 
 
+def _deform_option_objects(context, kind):
+    obj = _source(context)
+    if (kind not in deformer_options.KINDS or not obj or not obj.data.vertices or
+            context.mode != 'OBJECT' or getattr(context.space_data, 'type', None) != 'VIEW_3D' or
+            context.window_manager.is_interface_locked or context.screen.is_animation_playing or
+            not context.scene.is_editable or not context.preferences.edit.use_global_undo or
+            not context.preferences.edit.undo_steps):
+        return ()
+    selected = tuple(context.selected_objects)
+    paired = kind in {'CURVE', 'SHRINKWRAP', 'SURFACE_DEFORM', 'MESH_DEFORM'}
+    if len(selected) != (2 if paired else 1) or obj not in selected:
+        return ()
+    if kind == 'LATTICE':
+        layer = context.view_layer.active_layer_collection
+        if (not context.collection or context.collection != layer.collection or not layer.visible_get() or
+                not context.collection.is_editable or context.space_data.local_view):
+            return ()
+    if not paired:
+        return (obj,)
+    target = next(item for item in selected if item != obj)
+    if target.mode != 'OBJECT' or target.data == obj.data:
+        return ()
+    if kind == 'CURVE':
+        if target.type != 'CURVE' or not target.data.splines:
+            return ()
+    elif target.type != 'MESH' or not target.data.polygons:
+        return ()
+    # The existing _can_deform checks cage closure and containment once, at commit.
+    return obj, target
+
+
+def _deform_option_stamp(context, kind):
+    objects = _deform_option_objects(context, kind)
+    if not objects:
+        return ''
+    ids = tuple((obj.session_uid, obj.data.session_uid, obj.name, tuple(map(tuple, obj.matrix_world)),
+                 tuple((mod.persistent_uid, mod.type, mod.show_viewport) for mod in obj.modifiers))
+                for obj in objects)
+    collection = context.collection.session_uid if kind == 'LATTICE' else None
+    return repr((kind, context.workspace.session_uid, context.scene.session_uid,
+                 context.scene.frame_current_final, collection, ids))
+
+
 class AXISMELD_OT_m3_deform(bpy.types.Operator):
     bl_idname = 'axismeld.m3_deform'
     bl_label = 'Configure Deformation'
@@ -213,11 +279,109 @@ class AXISMELD_OT_m3_deform(bpy.types.Operator):
     iterations: IntProperty(name='Iterations', default=3, min=1, max=100)
     axis: EnumProperty(items=[(axis, axis, '') for axis in 'XYZ'], default='Z')
 
+    # Keep the direct operator's previous parameters separate from the option box.
+    show_options: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    stamp: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    local_axis: EnumProperty(items=[(axis, axis, '') for axis in 'XYZ'], default='Z', options={'SKIP_SAVE'})
+    reverse_axis: BoolProperty(options={'SKIP_SAVE'})
+    angle: FloatProperty(subtype='ANGLE', default=0.5, min=-10.0, max=10.0, options={'SKIP_SAVE'})
+    amount: FloatProperty(default=0.5, min=-10.0, max=10.0, options={'SKIP_SAVE'})
+    wave_width: FloatProperty(default=1.5, min=0.001, max=1000.0, options={'SKIP_SAVE'})
+    narrowness: FloatProperty(default=1.0, min=0.01, max=10.0, options={'SKIP_SAVE'})
+    grid: IntVectorProperty(size=3, default=(3, 3, 3), min=2, max=12, options={'SKIP_SAVE'})
+    nearest_vertex: BoolProperty(options={'SKIP_SAVE'})
+    offset: FloatProperty(subtype='DISTANCE', default=0.05, min=-1000, max=1000, options={'SKIP_SAVE'})
+    falloff: FloatProperty(default=4.0, min=2.0, max=16.0, options={'SKIP_SAVE'})
+    influence: FloatProperty(default=1.0, min=0.0, max=1.0, options={'SKIP_SAVE'})
+    precision: IntProperty(default=4, min=2, max=5, options={'SKIP_SAVE'})
+    smoothing: FloatProperty(default=0.5, min=0.0, max=1.0, options={'SKIP_SAVE'})
+    repeats: IntProperty(default=3, min=1, max=100, options={'SKIP_SAVE'})
+    smooth_only: BoolProperty(default=True, options={'SKIP_SAVE'})
+    noise_size: FloatProperty(default=0.37, min=0.001, max=1000.0, options={'SKIP_SAVE'})
+
     @classmethod
     def poll(cls, context):
         return bool(_source(context))
 
+    def invoke(self, context, _event):
+        if not self.show_options:
+            return self.execute(context)
+        from . import menubar_runtime
+        from .cleanup_selection import _text
+        self.source = menubar_runtime.source_token(context)
+        self.stamp = _deform_option_stamp(context, self.kind)
+        if not self.source or not self.stamp:
+            return {'CANCELLED'}
+        en, zh = deformer_options.KINDS[self.kind][-2:]
+        self._names = tuple(item.name for item in _deform_option_objects(context, self.kind))
+        return context.window_manager.invoke_props_dialog(
+            self, width=360, title=_text(context, en + ' Options', zh + '选项'),
+            confirm_text=_text(context, 'Create', '创建'), translate=False)
+
+    def draw(self, context):
+        layout = self.layout
+        if not self.show_options:
+            for key in ('kind', 'strength', 'iterations', 'axis'):
+                layout.prop(self, key)
+            return
+        from .cleanup_selection import _text
+
+        def field(key, en, zh, **kwargs):
+            layout.prop(self, key, text=_text(context, en, zh), translate=False, **kwargs)
+
+        for label, name in zip((('Mesh', '网格'), ('Target', '目标')), getattr(self, '_names', ())):
+            layout.label(text=f"{_text(context, *label)} · {name}", translate=False)
+        kind = self.kind
+        if kind in {'BEND', 'TWIST', 'TAPER', 'STRETCH', 'CURVE'}:
+            field('local_axis', 'Local Axis', '局部轴', expand=True)
+        if kind in {'BEND', 'TWIST'}:
+            field('angle', 'Angle', '角度')
+        elif kind in {'TAPER', 'STRETCH'}:
+            field('amount', 'Factor', '系数')
+        elif kind == 'WAVE':
+            field('amount', 'Height', '高度')
+            field('wave_width', 'Width', '宽度')
+            field('narrowness', 'Narrowness', '陡峭度')
+        elif kind == 'LATTICE':
+            for index, axis in enumerate('UVW'):
+                field('grid', axis + ' Points', axis + ' 控制点数', index=index)
+            field('amount', 'Top X Offset (Cage Space)', '顶部 X 偏移（晶格空间）')
+        elif kind == 'SHRINKWRAP':
+            field('nearest_vertex', 'Use Nearest Vertex Instead of Surface', '改用最近顶点')
+            field('offset', 'Offset', '偏移')
+        elif kind == 'CURVE':
+            field('reverse_axis', 'Negative Axis', '负轴')
+        elif kind == 'SURFACE_DEFORM':
+            field('falloff', 'Interpolation Falloff', '插值衰减')
+            field('influence', 'Strength', '强度')
+        elif kind == 'MESH_DEFORM':
+            field('precision', 'Cage Bind Precision', '变形笼绑定精度')
+            layout.label(text=_text(context, 'Higher precision uses more memory.',
+                                    '提高精度会增加内存用量。'), icon='INFO', translate=False)
+        elif kind == 'CORRECTIVE_SMOOTH':
+            field('smoothing', 'Factor', '系数')
+            field('repeats', 'Iterations', '迭代次数')
+            field('smooth_only', 'Only Smooth', '仅平滑')
+        elif kind == 'DISPLACE':
+            field('amount', 'Strength', '强度')
+            field('noise_size', 'Cloud Noise Size', '云噪波尺寸')
+
     def execute(self, context):
+        if not self.show_options:
+            return self._apply(context)
+        from . import menubar_runtime as runtime
+        from .cleanup_selection import _text
+        origin = runtime._from_token(context, self.source, True)
+        if origin and self.stamp:
+            with runtime._override(origin):
+                if self.stamp == _deform_option_stamp(bpy.context, self.kind):
+                    return self._apply(bpy.context)
+        self.report({'WARNING'}, _text(context, 'View, mesh or deformation target changed',
+                                       '来源视图、网格或变形目标已改变'))
+        return {'CANCELLED'}
+
+    def _apply(self, context):
         if not _can_deform(context, self.kind):
             self.report({'WARNING'}, 'Select an editable mesh and the required valid target(s)')
             return {'CANCELLED'}
@@ -225,21 +389,24 @@ class AXISMELD_OT_m3_deform(bpy.types.Operator):
         modifier = None
         cage = cage_data = texture = group = None
         coordinates = None
+        options = self.show_options
+        axis = self.local_axis if options else self.axis
+        amount = self.amount if options else self.strength
         try:
             modifier = obj.modifiers.new('AxisMeld ' + self.kind.replace('_', ' ').title(),
                                          'SIMPLE_DEFORM' if self.kind in {'BEND', 'TWIST', 'TAPER', 'STRETCH'} else self.kind)
             if self.kind in {'BEND', 'TWIST', 'TAPER', 'STRETCH'}:
                 modifier.deform_method = self.kind
-                modifier.deform_axis = self.axis
-                modifier.factor = self.strength
+                modifier.deform_axis = axis
+                modifier.factor = self.angle if options and self.kind in {'BEND', 'TWIST'} else amount
             elif self.kind == 'WAVE':
-                modifier.height = self.strength
-                modifier.width = 1.5
+                modifier.height = amount
+                modifier.width = self.wave_width if options else 1.5
                 modifier.speed = 0.0
-                modifier.narrowness = 1.0
+                modifier.narrowness = self.narrowness if options else 1.0
             elif self.kind == 'LATTICE':
                 cage_data = bpy.data.lattices.new('AxisMeld Lattice')
-                cage_data.points_u = cage_data.points_v = cage_data.points_w = 3
+                cage_data.points_u, cage_data.points_v, cage_data.points_w = self.grid if options else (3, 3, 3)
                 cage = bpy.data.objects.new('AxisMeld Lattice', cage_data)
                 context.collection.objects.link(cage)
                 bounds = [Vector(v) for v in obj.bound_box]
@@ -254,20 +421,23 @@ class AXISMELD_OT_m3_deform(bpy.types.Operator):
                                                            for i in range(3)) + (1.0,)))
                 modifier.object = cage
                 for point in cage_data.points:
-                    point.co_deform.x += self.strength * (point.co_deform.z + 0.5) ** 2
+                    point.co_deform.x += amount * (point.co_deform.z + 0.5) ** 2
             elif self.kind in {'SHRINKWRAP', 'SURFACE_DEFORM', 'MESH_DEFORM'}:
                 target = _targets(context, 'MESH')[0]
                 if self.kind == 'SHRINKWRAP':
                     modifier.target = target
-                    modifier.wrap_method = 'NEAREST_SURFACEPOINT'
-                    modifier.offset = 0.05
+                    modifier.wrap_method = 'NEAREST_VERTEX' if options and self.nearest_vertex else 'NEAREST_SURFACEPOINT'
+                    modifier.offset = self.offset if options else 0.05
                 else:
                     if self.kind == 'MESH_DEFORM':
                         modifier.object = target
-                        modifier.precision = 4
+                        modifier.precision = self.precision if options else 4
                         bind = bpy.ops.object.meshdeform_bind
                     else:
                         modifier.target = target
+                        if options:
+                            modifier.falloff = self.falloff
+                            modifier.strength = self.influence
                         bind = bpy.ops.object.surfacedeform_bind
                     context.view_layer.update()
                     result = bind('EXEC_DEFAULT', False, modifier=modifier.name)
@@ -275,12 +445,12 @@ class AXISMELD_OT_m3_deform(bpy.types.Operator):
                         raise ValueError('Native binding failed; check target topology and enclosure')
             elif self.kind == 'CURVE':
                 modifier.object = _targets(context, 'CURVE')[0]
-                modifier.deform_axis = 'POS_' + self.axis
+                modifier.deform_axis = ('NEG_' if options and self.reverse_axis else 'POS_') + axis
             elif self.kind == 'CORRECTIVE_SMOOTH':
-                modifier.factor = self.strength
-                modifier.iterations = self.iterations
+                modifier.factor = self.smoothing if options else self.strength
+                modifier.iterations = self.repeats if options else self.iterations
                 modifier.rest_source = 'BIND'
-                modifier.use_only_smooth = True
+                modifier.use_only_smooth = self.smooth_only if options else True
                 context.view_layer.update()
                 result = bpy.ops.object.correctivesmooth_bind('EXEC_DEFAULT', False, modifier=modifier.name)
                 if result != {'FINISHED'} or not modifier.is_bind:
@@ -314,10 +484,10 @@ class AXISMELD_OT_m3_deform(bpy.types.Operator):
                 texture = bpy.data.textures.new('AxisMeld Deformation Noise', type='CLOUDS')
                 # Default .25 samples the regular .5-unit Cube grid at noise lattice
                 # points, all exactly midlevel .5. Avoid a neutral default result.
-                texture.noise_scale = 0.37
+                texture.noise_scale = self.noise_size if options else 0.37
                 modifier.texture = texture
                 modifier.texture_coords = 'GLOBAL'
-                modifier.strength = self.strength
+                modifier.strength = amount
             elif self.kind == 'WARP':
                 targets = sorted(_targets(context, 'EMPTY'), key=lambda item: item.name)
                 modifier.object_from, modifier.object_to = targets
@@ -417,25 +587,8 @@ class AXISMELD_OT_m3_shape_targets(bpy.types.Operator):
     def execute(self, context):
         if not self.poll(context):
             return {'CANCELLED'}
-        obj = context.active_object
-        created = []
-        try:
-            if not obj.data.shape_keys:
-                created.append(obj.shape_key_add(name='Basis', from_mix=False))
-            for index, target in enumerate(_targets(context, 'MESH')):
-                key = obj.shape_key_add(name=target.name, from_mix=False)
-                created.append(key)
-                matrix = obj.matrix_world.inverted() @ target.matrix_world
-                for point, vertex in zip(key.data, target.data.vertices):
-                    point.co = matrix @ vertex.co
-                key.value = self.value if index == 0 else 0.0
-            obj.active_shape_key_index = len(obj.data.shape_keys.key_blocks) - len(_targets(context, 'MESH'))
-            return {'FINISHED'}
-        except (RuntimeError, ValueError) as exc:
-            for key in reversed(created):
-                obj.shape_key_remove(key)
-            self.report({'WARNING'}, str(exc))
-            return {'CANCELLED'}
+        from .shape_target_options import append_targets
+        return append_targets(self, context, context.active_object, _targets(context, 'MESH'), self.value)
 
 
 def _valid_cyclic_axis(count, order, bezier, endpoint):
@@ -655,8 +808,11 @@ DEFORM_IDS = {'bend': 'BEND', 'twist': 'TWIST', 'taper': 'TAPER', 'stretch': 'ST
               'corrective_smooth': 'CORRECTIVE_SMOOTH', 'laplacian': 'LAPLACIANDEFORM',
               'smooth': 'SMOOTH', 'laplacian_smooth': 'LAPLACIANSMOOTH', 'cast': 'CAST',
               'displace': 'DISPLACE', 'warp': 'WARP', 'solidify': 'SOLIDIFY'}
-COMMAND_POLLS = {'deform.' + key: (lambda context, kind=kind: _can_deform(context, kind))
+COMMAND_POLLS = {'deform.' + key: (lambda context, kind=kind: _can_deform(context, kind, preview=True))
                  for key, kind in DEFORM_IDS.items()}
+for _kind, (_key, *_) in deformer_options.KINDS.items():
+    COMMAND_POLLS['deform.' + _key + '.options'] = (
+        lambda context, kind=_kind: bool(_deform_option_objects(context, kind)))
 COMMAND_POLLS.update({
     'deform.wire_reference': wire_rest.AXISMELD_OT_wire_rest.poll,
     'deform.wire_reset': wire_rest.AXISMELD_OT_wire_rest.poll,
@@ -725,11 +881,16 @@ COMMAND_POLLS.update(surface_tangent.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_tangent_edit.COMMAND_POLLS)
 COMMAND_POLLS.update(soft_mod.COMMAND_POLLS)
 COMMAND_POLLS.update(deformer_members.COMMAND_POLLS)
+COMMAND_POLLS.update(deformer_paint.COMMAND_POLLS)
+COMMAND_POLLS.update(hook_weight_options.COMMAND_POLLS)
+COMMAND_POLLS.update(shape_target_options.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_hardness.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_align.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_fillet.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_intersections.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_smoothing.COMMAND_POLLS)
+COMMAND_POLLS.update(curve_edit_options.COMMAND_POLLS)
+COMMAND_POLLS.update(curve_shape_options.COMMAND_POLLS)
 COMMAND_POLLS['surface.open_close_v'] = _selected_points
 COMMAND_POLLS['surface.revolve'] = lambda c: bool(c.active_object and c.active_object.type == 'SURFACE') and _selected_points(c) and any(
     s.type == 'NURBS' and s.point_count_v == 1 and any(p.select for p in s.points)
@@ -751,11 +912,13 @@ def command_state(context, command):
 
 
 classes = (*wrap_influences.classes, *wire_rest.classes, *wire_controls.classes, *shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *surface_tangent_edit.classes, *curve_hardness.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
+           *curve_edit_options.classes, *curve_shape_options.classes,
            *subdiv_copy.classes, *surface_fillet.classes, *surface_blend.classes, *surface_round.classes, *surface_section.classes, *surface_project.classes,
            *surface_curve_edit.classes, *surface_trim.classes, *surface_handles.classes, *surface_solid.classes, *surface_seams.classes, *subdiv_surface.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
-           *deformer_members.classes, *soft_mod.classes, *tweak_layer.classes, *weight_io.classes,
+           *deformer_members.classes, *deformer_paint.classes, *hook_weight_options.classes,
+           *shape_target_options.classes, *soft_mod.classes, *tweak_layer.classes, *weight_io.classes,
            *tension_copy.classes, *rigid_translation.classes, *inner_shrinkwrap.classes, *shape_mask_groups.classes, *shape_bake.classes,
            *intermediate_source.classes, *wire_holder.classes, *stitch_evaluation.classes,
            AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

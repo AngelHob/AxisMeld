@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Display > Hide / Show object families in the current view layer."""
+from .modeling_schema import op
+
+
+FAMILIES = {
+    'FLUID_DOMAIN': ('fluid_domains', 'Fluid Domains', 'Fluids',
+                     'Only meshes with a fluid domain. Flow and effector settings do not qualify.'),
+    'CLOTH': ('cloth_objects', 'Cloth Objects', 'NCloths',
+              'Only meshes with a Cloth modifier.'),
+    'HAIR': ('hair_curves', 'Hair Curves Objects', 'HairSystems',
+             'Only Curves objects. Keep surface meshes, particle emitters and legacy curves unchanged.'),
+}
+
+SPECS = tuple(
+    op('display.' + verb.lower() + '_' + suffix, verb + ' ' + label, 'Display',
+       'axismeld.visibility_family', section=('Object Visibility',),
+       kwargs={'family': family, 'show': verb == 'Show'}, maya=(verb + rtc,),
+       invoke=verb == 'Show', replayable=False,
+       difference='Current view layer only. ' + scope + (
+           ' Confirm the list, including manually hidden objects.' if verb == 'Show' else ''),
+       source='scripts/modules/axismeld/visibility_families.py')
+    for verb in ('Hide', 'Show')
+    for family, (suffix, label, rtc, scope) in FAMILIES.items()
+)

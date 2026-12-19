@@ -11,6 +11,7 @@ from .modeling_schema import op
 # native bodies and use the same modeling option command for the two menu surfaces.
 ACTION_OPTIONS = MappingProxyType({
     body: 'object.' + body.replace('.', '_') + '.options' for body in HOTBOX_CREATES
+    if ACTIONS[body].get('maya_command')
 })
 _OTHER = {
     'object.create_camera_aim': ('cameras.camera_and_aim', 'CreateCameraAim'),
@@ -22,7 +23,7 @@ OPTIONS = frozenset((*ACTION_OPTIONS.values(), *(key + '.options' for key in _OT
 
 
 def resolve(reference, body):
-    if body in HOTBOX_CREATES:
+    if body in ACTION_OPTIONS:
         row = HOTBOX_CREATES[body]
         rtc = ACTIONS[body]['maya_command']
         key = ACTION_OPTIONS[body]

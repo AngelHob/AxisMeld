@@ -159,14 +159,33 @@ constexpr char default_material[] = "view.use_default_material";
 constexpr char hardware_texturing[] = "view.hardware_texturing";
 constexpr char apply_shading[] = "view.apply_shading";
 constexpr char x_ray_joints[] = "view.x_ray_joints";
+constexpr char x_ray_active[] = "view.x_ray_active_components";
+constexpr char cycle_rig[] = "view.cycle_rig_display";
+constexpr char flat_mesh[] = "view.flat_shade_all";
+constexpr char smooth_wire[] = "view.smooth_wireframe";
+constexpr char lock_camera[] = "view.lock_camera";
 constexpr char depth_of_field[] = "view.depth_of_field";
-/* Independent Windows actions have no option cells. The same Maya RTC can
- * mean "replace this area" in Panels, so also pin the exact parent. */
+/* Pin the exact parent of editor and panel commands without option cells.
+ * A Windows action may share its Maya RTC with a Panels command. */
 struct WindowEditorRow {
   const char *command;
   const char *row;
 };
 constexpr WindowEditorRow window_editors[] = {
+    {"create.stereo_camera", "maya.common.create.cameras.stereo_camera"},
+    {"panel.create_stereo_camera", "maya.pane.panels.stereo.create_stereo_camera"},
+    {"panel.new_perspective", "maya.pane.panels.perspective.new"},
+    {"panel.new_front", "maya.pane.panels.orthographic.new.front"},
+    {"panel.new_back", "maya.pane.panels.orthographic.new.back"},
+    {"panel.new_right", "maya.pane.panels.orthographic.new.right"},
+    {"panel.new_left", "maya.pane.panels.orthographic.new.left"},
+    {"panel.new_top", "maya.pane.panels.orthographic.new.top"},
+    {"panel.new_bottom", "maya.pane.panels.orthographic.new.bottom"},
+    {"window.minimize_application", "maya.common.windows.minimize_application"},
+    {"window.home", "maya.common.windows.home"},
+    {"window.drivers", "maya.common.windows.animation_editors.expression_editor"},
+    {"window.render_layers", "maya.common.windows.rendering_editors.render_setup"},
+    {"window.light_editor", "maya.common.windows.rendering_editors.light_editor"},
     {"window.display_layers", "maya.common.windows.general_editors.display_layer_editor"},
     {"window.file_paths", "maya.common.windows.general_editors.file_path_editor"},
     {"window.render_view", "maya.common.windows.rendering_editors.render_view"},
@@ -188,6 +207,7 @@ constexpr WindowEditorRow window_editors[] = {
 
 const std::unordered_set<std::string> commands = {"tool.select",
                                                   "display.hud_camera_names",
+                                                  "display.hud_current_asset",
                                                   "display.hud_current_frame",
                                                   "display.hud_evaluation",
                                                   "display.hud_frame_rate",
@@ -213,12 +233,22 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.shading_settings",
                                                   "view.lighting_settings",
                                                   "view.overlay_settings",
+                                                  "view.gizmo_settings",
                                                   "view.object_types",
                                                   "edit.clear_object_constraints",
                                                   "edit.clear_motion_paths",
                                                   "sets.quick_create",
                                                   "sets.quick_select",
                                                   "sets.editor",
+                                                  "create.stereo_camera",
+                                                  "panel.create_stereo_camera",
+                                                  "panel.new_perspective",
+                                                  "panel.new_front",
+                                                  "panel.new_back",
+                                                  "panel.new_right",
+                                                  "panel.new_left",
+                                                  "panel.new_top",
+                                                  "panel.new_bottom",
                                                   "panel.tear_off",
                                                   "panel.tear_off_copy",
                                                   "panel.single_pane",
@@ -245,6 +275,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.edit_layouts",
                                                   "view.look_through_selected",
                                                   "view.look_through_selected.options",
+                                                  "window.home",
+                                                  "window.drivers",
+                                                  "window.render_layers",
+                                                  "window.light_editor",
                                                   "window.display_layers",
                                                   "window.file_paths",
                                                   "window.render_view",
@@ -274,6 +308,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "preferences.marking_menu_editor",
                                                   "preferences.panel_editor",
                                                   "panel.panel_editor",
+                                                  "window.minimize_application",
                                                   "window.raise_main_window",
                                                   "window.raise_application_windows",
                                                   "preferences.shelf_editor",
@@ -417,6 +452,11 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   hardware_texturing,
                                                   apply_shading,
                                                   x_ray_joints,
+                                                  x_ray_active,
+                                                  cycle_rig,
+                                                  flat_mesh,
+                                                  smooth_wire,
+                                                  lock_camera,
                                                   depth_of_field,
                                                   "view.side",
                                                   "view.front",
@@ -521,9 +561,9 @@ struct Parser {
           {"file.archive_scene", "maya.common.file.archive_scene", Option::Active},
           {"file.save_preferences", "maya.common.file.save_preferences", Option::None},
           {"file.cleanup", "maya.common.file.optimize_scene_size", Option::Active},
-          {"file.import", "maya.common.file.import", Option::Disabled},
-          {"file.export", "maya.common.file.export_all", Option::Disabled},
-          {"file.export_selection", "maya.common.file.export_selection", Option::Disabled},
+          {"file.import", "maya.common.file.import", Option::Active},
+          {"file.export", "maya.common.file.export_all", Option::Active},
+          {"file.export_selection", "maya.common.file.export_selection", Option::Active},
           {"file.create_reference", "maya.common.file.create_reference", Option::Active},
           {"file.reference_editor", "maya.common.file.reference_editor", Option::None},
           {"file.project_window", "maya.common.file.project_window", Option::None},
@@ -738,7 +778,9 @@ struct Parser {
             const std::string_view row = editor.row;
             const std::string_view parent = row.substr(0, row.rfind('.'));
             const std::string_view expected = parent == "maya.common.windows" ? "common.windows" : parent;
-            if (!panel_matches(editor.command, editor.row) || parent_id != expected) {
+            if (!panel_matches(editor.command, editor.row) || parent_id != expected ||
+                !parent_command.empty())
+            {
               return false;
             }
           }
@@ -787,6 +829,8 @@ struct Parser {
             (out.command == "view.shading_settings" && parent_id != "pane.shading") ||
             !panel_matches("view.lighting_settings", "panel.view.lighting_settings") ||
             (out.command == "view.lighting_settings" && parent_id != "pane.lighting") ||
+            !panel_matches("view.gizmo_settings", "panel.view.gizmo_settings") ||
+            (out.command == "view.gizmo_settings" && parent_id != "pane.show") ||
             !panel_matches("view.overlay_settings", "panel.view.overlay_settings") ||
             (out.command == "view.overlay_settings" && parent_id != "pane.show") ||
             !panel_matches("view.object_types", "panel.view.object_types") ||
@@ -833,6 +877,8 @@ struct Parser {
             (out.command == look_at_selection && parent_id != "pane.view") ||
             !panel_matches(align_to_face, "maya.pane.view.align_camera_to_polygon") ||
             (out.command == align_to_face && parent_id != "pane.view") ||
+            !panel_matches(lock_camera, "maya.pane.view.lock_camera") ||
+            (out.command == lock_camera && parent_id != "pane.view") ||
             !panel_matches(camera_attribute_editor, "maya.pane.view.camera_attribute_editor") ||
             (out.command == camera_attribute_editor && parent_id != "pane.view") ||
             !panel_matches(view_image, "maya.common.file.view_image") ||
@@ -853,9 +899,15 @@ struct Parser {
             !panel_matches(hardware_texturing, "maya.pane.shading.hardware_texturing") ||
             !panel_matches(apply_shading, "maya.pane.shading.apply_current_to_all") ||
             !panel_matches(x_ray_joints, "maya.pane.shading.x_ray_joints") ||
+            !panel_matches(x_ray_active, "maya.pane.shading.x_ray_active_components") ||
+            !panel_matches(cycle_rig, "maya.pane.shading.cycle_rig_display_mode") ||
+            !panel_matches(flat_mesh, "maya.pane.shading.flat_shade_all") ||
+            !panel_matches(smooth_wire, "maya.pane.shading.smooth_wireframe") ||
             !panel_matches(depth_of_field, "maya.pane.shading.depth_of_field") ||
             ((out.command == default_material || out.command == hardware_texturing ||
-              out.command == x_ray_joints || out.command == depth_of_field || out.command == apply_shading) &&
+              out.command == x_ray_joints || out.command == x_ray_active ||
+              out.command == flat_mesh || out.command == cycle_rig || out.command == smooth_wire ||
+              out.command == depth_of_field || out.command == apply_shading) &&
              parent_id != "pane.shading") ||
             !panel_matches("panel.tear_off", "maya.pane.panels.tear_off") ||
             (out.command == "panel.tear_off" && parent_id != "pane.panels") ||

@@ -26,4 +26,5 @@ def keymap_targets(identifier):
     modes = {mode for call in SPECS[identifier].calls for mode in call.modes}
     return tuple(name for mode, name in (
         ('OBJECT', 'Object Mode'), ('EDIT_MESH', 'Mesh'), ('EDIT_CURVE', 'Curve'),
-        ('EDIT_SURFACE', 'Curve'), ('EDIT_LATTICE', 'Lattice'), ('SCULPT', 'Sculpt')) if mode in modes)
+        ('EDIT_SURFACE', 'Curve'), ('EDIT_LATTICE', 'Lattice'), ('SCULPT', 'Sculpt'),
+        ('EDIT_ARMATURE', 'Armature'), ('POSE', 'Pose')) if mode in modes)

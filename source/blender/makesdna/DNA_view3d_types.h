@@ -122,6 +122,8 @@ enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_DISABLE_KEEP_SPACING = (1 << 11),
   /** Redirect completed object clicks to the topmost selectable hierarchy root. */
   V3D_RUNTIME_AXIS_PICK_ROOT = (1 << 18),
+  V3D_RUNTIME_AXIS_XRAY_COMPONENTS = (1 << 19),
+  V3D_RUNTIME_AXIS_FLAT_TRIANGLES = (1 << 20),
 };
 ENUM_OPERATORS(eView3D_Runtime_Flag)
 
@@ -775,6 +777,10 @@ struct View3D_Runtime {
   /* Times recorded for performance overlay. */
   float last_sync_time = 0;
   float last_submission_time = 0;
+
+  /** A zeroed runtime uses the native scale. */
+  float axismeld_manipulator_size = 0;
+  char _pad_axismeld[4] = {};
 };
 
 /** 3D ViewPort Struct. */

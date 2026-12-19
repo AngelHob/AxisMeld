@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Depth-tested scalar samples for an explicitly chosen active mesh."""
 
+from dataclasses import dataclass
 from math import ceil, isfinite
 
 import bpy
@@ -21,6 +22,33 @@ _handles = []
 _legend = None
 
 
+@dataclass(frozen=True)
+class SampleSettings:
+    limit: int = 96
+    size: int = 8
+    mode: str = 'AUTO'
+    bounds: tuple | None = None
+    target: tuple | None = None
+
+
+DEFAULT = SampleSettings()
+
+
+def target_key(obj):
+    mesh = obj.data
+    attr = mesh.attributes.active
+    return (obj.session_uid, mesh.session_uid, attr.as_pointer(), attr.name, attr.domain,
+            attr.data_type, len(getattr(mesh, _DOMAINS[attr.domain])))
+
+
+def color_mode(obj, settings):
+    if obj.data.attributes.active.data_type == 'BOOLEAN':
+        return 'AUTO'
+    if settings.mode == 'MANUAL' and target_key(obj) != settings.target:
+        return 'AUTO'
+    return settings.mode
+
+
 def _position(mesh, domain, index):
     if domain == 'POINT':
         return mesh.vertices[index].co
@@ -31,7 +59,7 @@ def _position(mesh, domain, index):
     return face.center if 3 <= face.loop_total <= 256 else None
 
 
-def _samples(context, expected=None):
+def _samples(context, expected=None, settings=DEFAULT):
     from . import polygon_display as guides
     view, obj = context.space_data, context.active_object
     if (not obj or obj.type != 'MESH' or context.mode != 'OBJECT' or obj.mode != 'OBJECT' or
@@ -55,7 +83,7 @@ def _samples(context, expected=None):
     total = len(getattr(mesh, _DOMAINS[attr.domain]))
     if not total:
         return None
-    count = min(total, 96)
+    count = min(total, settings.limit, 96)
     ints, floats = mesh.axismeld_attribute_samples(attr.name, start=-1, count=count)
     values = floats if attr.data_type == 'FLOAT' else ints
     if len(values) != count:
@@ -74,16 +102,24 @@ def _samples(context, expected=None):
                 pairs.append((world, value))
     if not pairs:
         return None
+    mode = color_mode(obj, settings)
     if attr.data_type == 'BOOLEAN':
         low, high = 0, 1
+    elif mode == 'MANUAL':
+        low, high = settings.bounds
     else:
         low, high = min(v for _, v in pairs), max(v for _, v in pairs)
+        if mode == 'SYMMETRIC':
+            high = max(abs(low), abs(high))
+            low = -high
     return identity, pairs, (attr.name, attr.domain, len(pairs), total, low, high)
 
 
 def owner(context):
+    from . import polygon_display as guides
     try:
-        sampled = _samples(context)
+        view = guides._views.get(guides._key(context))
+        sampled = _samples(context, settings=view.sample_settings if view else DEFAULT)
         return sampled[0] if sampled else None
     except _ERRORS:
         return None
@@ -94,7 +130,7 @@ def _enabled(ctx):
     if guides.in_maya(ctx):
         view = guides._views.get(guides._key(ctx))
         if view and view.attribute_owner:
-            return view.attribute_owner
+            return view.attribute_owner, view.sample_settings
     return None
 
 
@@ -105,15 +141,16 @@ def _draw():
     _legend = None
     try:
         target = _enabled(ctx)
-        data = _samples(ctx, target) if target else None
+        data = _samples(ctx, *target) if target else None
         if not data:
             return
         _, pairs, legend = data
+        settings = target[1]
         low, high = legend[-2:]
         groups = [[] for _ in _COLORS]
         for point, value in pairs:
             bucket = 2 if high == low else round(4 * (value - low) / (high - low))
-            groups[bucket].append(point)
+            groups[max(0, min(4, bucket))].append(point)
         depth, write = gpu.state.depth_test_get(), gpu.state.depth_mask_get()
         try:
             gpu.state.depth_test_set('LESS_EQUAL')
@@ -126,8 +163,9 @@ def _draw():
                 gpu.matrix.load_projection_matrix(projection)
                 for points, color in zip(groups, _COLORS):
                     if points:
-                        draw._points(points, color, 8 * ctx.preferences.system.ui_scale)
-            _legend = ctx.region.as_pointer(), target, legend
+                        draw._points(points, color, settings.size * ctx.preferences.system.ui_scale)
+            _legend = (ctx.region.as_pointer(), target, legend,
+                       color_mode(ctx.active_object, settings) == 'MANUAL')
         finally:
             gpu.state.program_point_size_set(False)
             gpu.state.depth_mask_set(write)
@@ -140,7 +178,7 @@ def _number(value):
     return str(value) if isinstance(value, int) else format(value, '.9g')
 
 
-def _caption(context, legend):
+def _caption(context, legend, manual=False):
     import blf
     from bl_ui.space_axismeld_layout import _t
     name, domain, count, total, low, high = legend
@@ -152,6 +190,8 @@ def _caption(context, legend):
     ramp = len(colors) * pad * 2
     start, end = _number(low), _number(high) if low != high else ''
     sample = _t(context, 'Samples', '抽样') + f' {count}/{total}'
+    if manual:
+        sample += _t(context, ' · Manual', ' · 手动')
     for label in (f'{_t(context, *_LABELS[domain])} · {name}   {sample}', sample):
         text = label + '    ' + start
         before = ceil(blf.dimensions(0, text)[0]) + 2 * pad
@@ -179,7 +219,7 @@ def _draw_caption():
         gpu.state.depth_mask_set(False)
         gpu.state.depth_test_set('NONE')
         gpu.state.blend_set('ALPHA')
-        _caption(ctx, _legend[2])
+        _caption(ctx, _legend[2], _legend[3])
     except _ERRORS:
         pass
     finally:

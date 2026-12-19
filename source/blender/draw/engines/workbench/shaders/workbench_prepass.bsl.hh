@@ -133,6 +133,7 @@ struct MeshIn {
 };
 
 [[vertex]] void vert_mesh([[resource_table]] color::Materials &materials,
+                          [[resource_table]] World &world,
                           [[resource_table]] draw::View &views,
                           [[resource_table]] draw::Model &models,
                           [[resource_table]] draw::ResourceCustomID &resources,
@@ -164,9 +165,16 @@ struct MeshIn {
 
   v_out.uv = v_in.au;
 
-  v_out.normal = normalize(obj.normal_object_to_view(view, v_in.nor));
-
   v_out.object_id = int(id.resource_id<1>() & 0xFFFFu) + 1;
+  if (world.world_data.flat_triangles != 0) {
+    /* Only mesh vertices replace the interpolated normal. IDs start at one, so the
+     * sign can distinguish this payload without allocating a second varying. */
+    v_out.normal = view.point_world_to_view(world_pos);
+    v_out.object_id = -v_out.object_id;
+  }
+  else {
+    v_out.normal = normalize(obj.normal_object_to_view(view, v_in.nor));
+  }
 
   materials.material_data_get(
       custom_id, v_in.ac.rgb, v_out.color, v_out.alpha, v_out.roughness, v_out.metallic);
@@ -366,6 +374,19 @@ struct Resources {
   sampler2DArray matcap_tx;
 };
 
+/* Call from a uniform branch before texture alpha tests and per-primitive branches.
+ * The derivatives are taken in view space and oriented towards the viewer. */
+float3 triangle_normal(float3 position, int mode)
+{
+  float3 n = cross(gpu_dfdx(position), gpu_dfdy(position));
+  float length_squared = dot(n, n);
+  if (!(length_squared > 0.0f)) {
+    return float3(0.0f, 0.0f, 1.0f);
+  }
+  float side = mode == 1 ? dot(n, -position) : n.z;
+  return (side < 0.0f ? -n : n) / sqrt(length_squared);
+}
+
 struct OpaqueOut {
   [[frag_color(0)]] float4 material;
   [[frag_color(1)]] float2 normal;
@@ -373,12 +394,24 @@ struct OpaqueOut {
 };
 
 [[fragment]] void frag_opaque([[resource_table]] Resources &srt,
+                              [[resource_table]] World &world,
                               [[in]] const VertOut &v_out,
                               [[front_facing]] const bool facing,
                               [[out]] OpaqueOut &frag_out)
 {
-  frag_out.object_id = uint(v_out.object_id);
-  frag_out.normal = normal_encode(facing, v_out.normal);
+  float3 normal = v_out.normal;
+  bool front = facing;
+  int object_id = v_out.object_id;
+  if (world.world_data.flat_triangles != 0) {
+    float3 geometric = triangle_normal(v_out.normal, world.world_data.flat_triangles);
+    if (object_id < 0) {
+      object_id = -object_id;
+      normal = geometric;
+      front = true; /* Already oriented. Preserve actual facing for the MatCap channel. */
+    }
+  }
+  frag_out.object_id = uint(object_id);
+  frag_out.normal = normal_encode(front, normal);
 
   frag_out.material = float4(v_out.color, float_pair_encode(v_out.roughness, v_out.metallic));
 
@@ -418,7 +451,16 @@ struct TransparentOut {
   float2 uv_viewport = frag_co.xy * world.world_data.viewport_size_inv;
   float3 vP = view.point_screen_to_view(float3(uv_viewport, 0.5f));
   float3 I = view.view_incident_vector(vP);
-  float3 N = normalize(v_out.normal);
+  int object_id = v_out.object_id;
+  float3 normal = v_out.normal;
+  if (world.world_data.flat_triangles != 0) {
+    float3 geometric = triangle_normal(v_out.normal, world.world_data.flat_triangles);
+    if (object_id < 0) {
+      object_id = -object_id;
+      normal = geometric;
+    }
+  }
+  float3 N = normalize(normal);
 
   float3 color = v_out.color;
 
@@ -455,7 +497,7 @@ struct TransparentOut {
   frag_out.transparent_accum = float4(shaded_color * weight, alpha);
   frag_out.revealage_accum = float4(weight);
 
-  frag_out.object_id = uint(v_out.object_id);
+  frag_out.object_id = uint(object_id);
 }
 
 /* clang-format off */

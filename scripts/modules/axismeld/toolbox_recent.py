@@ -20,6 +20,36 @@ def held(context, name):
     return False
 
 
+def _candidate(context):
+    from bl_ui import space_axismeld_layout as layout
+    if not layout.is_maya_panel(context):
+        return None
+    source = layout._source(context)
+    if not source or source.area != context.area or source.region != context.region:
+        return None
+    item = layout._recent_item(source)
+    # A file or workspace change can remove the old tool from this mode.
+    if (not item or not item.idname.startswith('builtin.') or item.idname in layout._toolbox_fixed or
+            held(context, item.idname)):
+        return None
+    return item.idname if bpy.ops.wm.tool_set_by_id.poll() else None
+
+
+def available(context, key):
+    from .interaction_keys import RECENT_TOOL
+    if key == RECENT_TOOL and _candidate(context):
+        return True, ''
+    return False, 'No recent tool available in this viewport and mode'
+
+
+def run(context, key):
+    from .interaction_keys import RECENT_TOOL
+    name = _candidate(context) if key == RECENT_TOOL else None
+    if not name:
+        return {'CANCELLED'}
+    return bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', False, name=name, cycle=False, space_type='VIEW_3D')
+
+
 def _changed():
     from bl_ui import space_axismeld_layout as layout
     context = bpy.context
@@ -28,10 +58,10 @@ def _changed():
     # Message delivery need not be in the window that activated the tool.
     for window in context.window_manager.windows:
         try:
-            if window.parent or not layout._tagged(window.workspace) or window.screen.is_temporary:
+            if not layout._tagged(window.workspace) or window.screen.is_temporary:
                 continue
             with context.temp_override(window=window):
-                if layout.is_maya(context):
+                if layout.is_maya_panel(context):
                     layout._recent_item(layout._source(context), remember=True)
         except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
             # Screen replacement may temporarily leave no usable source.

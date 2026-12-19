@@ -4,7 +4,7 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 from .tool_hotbox import CURRENT_TOOL_HOTBOX, ORIENTATIONS, TOOL_SETTINGS
-from . import interaction_keys, soft_selection
+from . import interaction_keys, manipulator_size, soft_selection
 from .context_conversion_hotbox import CONVERSION_HOTBOX
 from .creation_hotbox import CREATE_HOTBOX, PRIMITIVES, PLACEMENT, PLACEMENT_HINT
 from .context_modeling_hotbox import MODEL_HOTBOX
@@ -39,9 +39,10 @@ class Command:
 
 COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(key, label, difference=reason) for key, (_, label, reason) in HUD_COMMANDS.items()),
-    *(Command(key, path[-1], interaction_keys.PANEL_CHORDS.get(key, VIEW_MODE_KEYS.get(key)),
+    *(Command(key, 'Cycle Bone Display' if key == interaction_keys.CYCLE_RIG else path[-1],
+              'A' if key == interaction_keys.CYCLE_RIG else interaction_keys.PANEL_CHORDS.get(key, VIEW_MODE_KEYS.get(key)),
               ctrl=key in interaction_keys.PANEL_CHORDS, shift=key in interaction_keys.PANEL_CHORDS,
-              alt=key == PERSP_ORTHO, difference=reason)
+              alt=key in {PERSP_ORTHO, interaction_keys.CYCLE_RIG}, difference=reason)
       for key, (_, path, reason) in PANEL_ACTIONS.items()),
     Command('file.create_reference', 'Create Reference (Link)...', 'R', ctrl=True,
             difference='Open the Blender library selector in Object Mode.'),
@@ -99,6 +100,18 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(identifier, orientation.title(),
               difference='Blender per-tool transform orientation; Normal uses Blender selection normals and Gimbal uses Euler semantics.')
       for identifier, (_, orientation) in ORIENTATIONS.items()),
+    Command(interaction_keys.ISOLATE_SELECTED, 'Isolate Current Selection', 'I', shift=True,
+            difference='Isolate or reload selected objects or faces in this view. Clear the selection to leave isolation.'),
+    Command(interaction_keys.CYCLE_BACKGROUND, 'Cycle Viewport Background Color', 'B', alt=True,
+            difference='Cycle black, gray, light gray and the original background in this Solid or Wireframe view.'),
+    Command(interaction_keys.RECENT_TOOL, 'Last Used Tool', 'Y',
+            difference='Activate the recent built-in tool for this workspace and mode. Keep tool history separate from Repeat.'),
+    Command(interaction_keys.TOGGLE_PIVOT, 'Toggle Edit Pivot', 'INSERT',
+            difference='Enter or leave pivot editing on one static mesh. Each drag keeps the mesh in place.'),
+    Command(manipulator_size.LARGER, 'Increase Manipulator Size', 'EQUAL',
+            difference='Enlarge transform handles in this viewport only.'),
+    Command(manipulator_size.SMALLER, 'Decrease Manipulator Size', 'MINUS',
+            difference='Shrink transform handles in this viewport only.'),
     Command('tool.select', 'Select Tool', 'Q', difference='Native box select. Hold the Select Tool shortcut and press LMB for four directions. Marquee and Clear Selection are under Select.'),
     Command('transform.move', 'Move Tool', 'W', difference='Native Move tool with classic held-LMB menu; same-tool tap does not reset the active axis.'),
     Command('transform.rotate', 'Rotate Tool', 'E', difference='Native Rotate tool with classic held-LMB menu; same-tool tap does not reset the active axis.'),
@@ -177,6 +190,7 @@ def baseline_bindings():
 # Maya redo and view navigation aliases from hotkeySetup.mel. Remapping or
 # disabling the primary also removes these aliases. Native Screen Ctrl+Z/G stay native.
 DEFAULT_ALIASES = {
+    manipulator_size.LARGER: ({'type': 'EQUAL', 'value': 'PRESS', 'shift': True},),
     'edit.redo': ({'type': 'Y', 'value': 'PRESS', 'ctrl': True},),
     VIEW_BACK: ({'type': 'Z', 'value': 'PRESS', 'alt': True},),
     VIEW_FORWARD: ({'type': 'Y', 'value': 'PRESS', 'alt': True},),
@@ -192,6 +206,6 @@ def binding_events(bindings):
             for alias in DEFAULT_ALIASES.get(command, ()):
                 event = {'ctrl': False, 'shift': False, 'alt': False, 'oskey': False} | alias
                 # A saved primary chord can predate the secondary view shortcuts.
-                if command in VIEW_STEP_KEYS and event in bindings.values():
+                if (command in VIEW_STEP_KEYS or command in interaction_keys.SIZE_KEYS) and event in bindings.values():
                     continue
                 yield command, event

@@ -55,7 +55,17 @@ SELECTORS = {
     'file.open': 'maya.common.file.open_scene',
     'file.save_as': 'maya.common.file.save_scene_as',
 }
+_FORMAT_BOXES = {
+    ('maya.common.file.import', 'Import'): (
+        'file.import', 'Choose import settings before browsing for a file'),
+    ('maya.common.file.export_all', 'Export'): (
+        'file.export', 'Choose export settings with Selected Objects off'),
+    ('maya.common.file.export_selection', 'ExportSelection'): (
+        'file.export_selection', 'Choose export settings with Selected Objects on'),
+}
+_FORMAT_OPTIONS = frozenset(body + '.options' for body, _ in _FORMAT_BOXES.values())
 _BOXES = {
+    **_FORMAT_BOXES,
     ('maya.common.file.new_scene', 'NewScene'): (
         'file.new_scene', 'Choose a Blender startup template'),
     (SELECTORS['file.open'], 'OpenScene'): (
@@ -79,7 +89,8 @@ def option(reference, command):
     row, rtc = reference.get('id'), reference.get('maya_command')
     body, hint = _BOXES.get((row, rtc), ('', ''))
     target = reference.get('options') or {}
-    if not body or (command != body and not (not command and body in {'file.new_scene', 'file.save'})):
+    native = body in {'file.new_scene', 'file.save'} or (row, rtc) in _FORMAT_BOXES
+    if not body or (command != body and not (not command and native)):
         return None
     if target.get('id') == row + '.options' and target.get('maya_command') == rtc + 'Options':
         return body + '.options', hint
@@ -105,6 +116,9 @@ def available(context, command):
     if command in {_ARCHIVE, _ARCHIVE + '.options'}:
         from . import scene_archive
         return scene_archive.available(context)
+    if command in _FORMAT_OPTIONS:
+        from . import file_format_options
+        return file_format_options.available(context, command)
     if command in {'file.save.options', 'file.save_as.options'}:
         from . import file_save_options
         return file_save_options.available(context, command)
@@ -150,6 +164,9 @@ def run(context, command):
     if command in {_ARCHIVE, _ARCHIVE + '.options'}:
         from . import scene_archive
         return scene_archive.run(context, options=command.endswith('.options'))
+    if command in _FORMAT_OPTIONS:
+        from . import file_format_options
+        return file_format_options.run(context, command)
     if command in {'file.save.options', 'file.save_as.options'}:
         from . import file_save_options
         return file_save_options.run(context, command)

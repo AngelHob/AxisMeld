@@ -10,6 +10,7 @@
 
 #include <string>
 
+#include "BKE_context.hh"
 #include "BKE_customdata.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_image_gpu.hh"
@@ -27,9 +28,11 @@
 #include "DNA_userdef_types.h"
 
 #include "ED_view3d.hh"
+#include "UI_axismeld_dock.hh"
 
 #include "GPU_capabilities.hh"
 
+#include "DRW_render.hh"
 #include "draw_cache.hh"
 #include "draw_cache_impl.hh"
 #include "draw_manager_text.hh"
@@ -63,6 +66,9 @@ class Meshes : Overlay {
   PassSimple edit_mesh_verts_ps_ = {"Verts"};
   PassSimple edit_mesh_facedots_ps_ = {"FaceDots"};
   PassSimple edit_mesh_skin_roots_ps_ = {"SkinRoots"};
+  PassSimple selected_occluded_ps_ = {"Occluded Selected Components"};
+  bool show_occluded_ = false;
+  bool has_occluded_batch_ = false;
 
   /* Depth pre-pass to cull edit cage in case the object is not opaque. */
   PassSimple edit_mesh_prepass_ps_ = {"Prepass"};
@@ -224,7 +230,10 @@ class Meshes : Overlay {
       pass.bind_texture("weight_tx", res.weight_ramp_tx);
     }
 
-    auto mesh_edit_common_resource_bind = [&](PassSimple &pass, float alpha, float ndc_offset) {
+    auto mesh_edit_common_resource_bind = [&](PassSimple &pass,
+                                              float alpha,
+                                              float ndc_offset,
+                                              bool selected_only = false) {
       pass.bind_texture("depth_tx", depth_tex);
       /* TODO(fclem): UBO. */
       pass.push_constant("wire_shading", is_wire_shading_mode);
@@ -234,11 +243,47 @@ class Meshes : Overlay {
       pass.push_constant("retopology_offset", retopology_offset);
       pass.push_constant("ndc_offset_factor", &state.ndc_offset_factor);
       pass.push_constant("ndc_offset", ndc_offset);
-      pass.push_constant("data_mask", int4(data_mask));
+      pass.push_constant("selected_only", selected_only);
+      const int4 selection_mask(VFLAG_FACE_SELECTED, VFLAG_EDGE_SELECTED | VFLAG_VERT_SELECTED, 0, 0);
+      pass.push_constant("data_mask", selected_only ? selection_mask : int4(data_mask));
       pass.bind_ubo(OVERLAY_GLOBALS_SLOT, &res.globals_buf);
       pass.bind_ubo(DRW_CLIPPING_UBO_SLOT, &res.clip_planes_buf);
     };
 
+    show_occluded_ = has_occluded_batch_ = false;
+    if ((state.v3d->runtime.flag & V3D_RUNTIME_AXIS_XRAY_COMPONENTS) &&
+        state.ctx_mode == CTX_MODE_EDIT_MESH && state.v3d->shading.type == OB_SOLID &&
+        !state.hide_overlays && !state.xray_flag_enabled && !show_retopology_ &&
+        !res.is_selection() && !state.is_depth_only_drawing && !state.is_material_select &&
+        !state.is_image_render && !state.is_viewport_image_render &&
+        ELEM(tsettings->selectmode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE, SCE_SELECT_FACE) &&
+        (!select_face_ || show_face_overlay_) && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+    {
+      const DRWContext *ctx = DRW_context_get();
+      const wmWindow *win = ctx->evil_C ? CTX_wm_window(ctx->evil_C) : nullptr;
+      show_occluded_ = ctx->mode == DRWContext::VIEWPORT && win && screen_maya_layout(win);
+    }
+    if (show_occluded_) {
+      /* Complement the normal edit overlay depth test. Never modify depth or selection IDs. */
+      auto &pass = selected_occluded_ps_;
+      pass.init();
+      DRWState flags = DRW_STATE_WRITE_COLOR | DRW_STATE_DEPTH_GREATER | DRW_STATE_BLEND_ALPHA;
+      if (select_edge_) {
+        flags |= DRW_STATE_FIRST_VERTEX_CONVENTION;
+      }
+      pass.state_set(flags, state.clipping_plane_count);
+      if (select_edge_) {
+        pass.shader_set(res.shaders->mesh_edit_edge.get());
+        pass.push_constant("do_smooth_wire", do_smooth_wire);
+        pass.push_constant("use_vertex_selection", false);
+      }
+      else {
+        pass.shader_set(select_vert_ ? res.shaders->mesh_edit_vert.get() :
+                                       res.shaders->mesh_edit_face.get());
+      }
+      const float offset = select_vert_ ? vert_ndc_offset_ : (select_edge_ ? edge_ndc_offset_ : 0.0f);
+      mesh_edit_common_resource_bind(pass, 0.55f, offset, true);
+    }
     {
       auto &pass = edit_mesh_edges_ps_;
       pass.init();
@@ -317,6 +362,10 @@ class Meshes : Overlay {
     const bool use_gpu_subdiv = BKE_subsurf_modifier_has_gpu_subdiv(&mesh);
     const bool draw_as_solid = (ob->dt > OB_WIRE) && !state.xray_enabled;
     const bool has_edit_cage = mesh_has_edit_cage(ob);
+    const BMesh *selected = (show_occluded_ && draw_as_solid && !has_edit_cage &&
+                             !(ob->dtx & OB_DRAW_IN_FRONT)) ?
+                                BKE_editmesh_bmesh_get(&mesh) :
+                                nullptr;
 
     if (show_retopology_) {
       gpu::Batch *geom = DRW_mesh_batch_cache_get_edit_triangles(mesh);
@@ -356,10 +405,18 @@ class Meshes : Overlay {
     {
       gpu::Batch *geom = DRW_mesh_batch_cache_get_edit_edges(mesh);
       edit_mesh_edges_ps_.draw_expand(geom, GPU_PRIM_TRIS, 2, 1, res_handle);
+      if (selected && select_edge_ && selected->totedgesel) {
+        selected_occluded_ps_.draw_expand(geom, GPU_PRIM_TRIS, 2, 1, res_handle);
+        has_occluded_batch_ = true;
+      }
     }
     {
       gpu::Batch *geom = DRW_mesh_batch_cache_get_edit_triangles(mesh);
       (has_edit_cage ? &edit_mesh_cages_ps_ : &edit_mesh_faces_ps_)->draw(geom, res_handle);
+      if (selected && select_face_ && selected->totfacesel) {
+        selected_occluded_ps_.draw(geom, res_handle);
+        has_occluded_batch_ = true;
+      }
     }
     /* Display only. Keep vertex selection, edge shading and pick/depth passes independent. */
     const bool extra_dots = (state.v3d->overlay.edit_flag & V3D_OVERLAY_EDIT_VERTEX_DOTS) &&
@@ -368,6 +425,10 @@ class Meshes : Overlay {
     if (select_vert_ || extra_dots) {
       gpu::Batch *geom = DRW_mesh_batch_cache_get_edit_vertices(mesh);
       edit_mesh_verts_ps_.draw(geom, res_handle);
+      if (selected && select_vert_ && selected->totvertsel) {
+        selected_occluded_ps_.draw(geom, res_handle);
+        has_occluded_batch_ = true;
+      }
     }
     if (select_face_dots_) {
       gpu::Batch *geom = DRW_mesh_batch_cache_get_edit_facedots(mesh);
@@ -408,6 +469,9 @@ class Meshes : Overlay {
       return;
     }
 
+    if (has_occluded_batch_) {
+      manager.submit(selected_occluded_ps_, view);
+    }
     manager.submit(edit_mesh_normals_ps_, view);
     manager.submit(edit_mesh_edges_ps_, view);
     manager.submit(edit_mesh_verts_ps_, view);

@@ -431,6 +431,7 @@ struct GizmoGroup {
   float rotation;
 
   wmGizmo *gizmos[MAN_AXIS_LAST];
+  float axismeld_size;
   axismeld::TransformAxisState axismeld_axis;
   SurfaceFrame surface;
   bool surface_active;
@@ -1847,9 +1848,18 @@ static void gizmo_3d_setup_default_matrix(wmGizmo *axis, const int axis_idx)
   copy_m4_m3(axis->matrix_offset, matrix);
 }
 
-static void gizmo_3d_setup_draw_default(wmGizmo *axis, const int axis_idx)
+static float gizmo_default_scale(const int axis_idx)
+{
+  if (ELEM(axis_idx, MAN_AXIS_TRANS_C, MAN_AXIS_SCALE_C)) {
+    return 0.2f;
+  }
+  return axis_idx == MAN_AXIS_ROT_C ? 1.2f : 1.0f;
+}
+
+static void gizmo_3d_setup_draw_default(wmGizmo *axis, const int axis_idx, const float size)
 {
   gizmo_3d_setup_default_matrix(axis, axis_idx);
+  WM_gizmo_set_scale(axis, gizmo_default_scale(axis_idx) * size);
 
   switch (axis_idx) {
     /* Arrow. */
@@ -1879,7 +1889,6 @@ static void gizmo_3d_setup_draw_default(wmGizmo *axis, const int axis_idx)
     case MAN_AXIS_TRANS_C:
       RNA_enum_set(axis->ptr, "draw_style", ED_GIZMO_PRIMITIVE_STYLE_CIRCLE);
       RNA_boolean_set(axis->ptr, "draw_inner", false);
-      WM_gizmo_set_scale(axis, 0.2f);
 
       /* Prevent axis gizmos overlapping the center point, see: #63744. */
       axis->select_bias = 2.0f;
@@ -1890,7 +1899,6 @@ static void gizmo_3d_setup_draw_default(wmGizmo *axis, const int axis_idx)
 
       /* Use 6 since this is '1.2' if the main scale is 0.2. */
       RNA_float_set(axis->ptr, "arc_inner_factor", 6.0f);
-      WM_gizmo_set_scale(axis, 0.2f);
 
       /* Prevent axis gizmos overlapping the center point, see: #63744. */
       axis->select_bias = -2.0f;
@@ -1906,7 +1914,6 @@ static void gizmo_3d_setup_draw_default(wmGizmo *axis, const int axis_idx)
     case MAN_AXIS_ROT_C:
       RNA_enum_set(axis->ptr, "draw_options", ED_GIZMO_DIAL_DRAW_FLAG_NOP);
       WM_gizmo_set_flag(axis, WM_GIZMO_DRAW_VALUE, true);
-      WM_gizmo_set_scale(axis, 1.2f);
       break;
     case MAN_AXIS_ROT_T:
       RNA_enum_set(axis->ptr, "draw_options", ED_GIZMO_DIAL_DRAW_FLAG_FILL);
@@ -2051,6 +2058,7 @@ static void gizmo_3d_setup_draw_modal(wmGizmo *axis, const int axis_idx, const i
 static GizmoGroup *gizmogroup_init(wmGizmoGroup *gzgroup)
 {
   GizmoGroup *ggd = MEM_new_zeroed<GizmoGroup>(__func__);
+  ggd->axismeld_size = 1.0f;
 
   const wmGizmoType *gzt_arrow = WM_gizmotype_find("GIZMO_GT_arrow_3d", true);
   const wmGizmoType *gzt_dial = WM_gizmotype_find("GIZMO_GT_dial_3d", true);
@@ -2109,7 +2117,7 @@ static GizmoGroup *gizmogroup_init(wmGizmoGroup *gzgroup)
   GIZMO_NEW_ARROW(MAN_AXIS_TRANS_ZX);
 
   MAN_ITER_AXES_BEGIN (axis, axis_idx) {
-    gizmo_3d_setup_draw_default(axis, axis_idx);
+    gizmo_3d_setup_draw_default(axis, axis_idx, ggd->axismeld_size);
   }
   MAN_ITER_AXES_END;
 
@@ -2357,7 +2365,8 @@ static void gizmo_refresh_from_matrix(wmGizmo *axis,
     case MAN_AXIS_SCALE_C:
       WM_gizmo_set_matrix_location(axis, twmat[3]);
       if (scale) {
-        WM_gizmo_set_scale(axis, 0.2f * scale[0]);
+        const auto *ggd = static_cast<const GizmoGroup *>(axis->parent_gzgroup->customdata);
+        WM_gizmo_set_scale(axis, gizmo_default_scale(axis_idx) * scale[0] * ggd->axismeld_size);
       }
       break;
     case MAN_AXIS_ROT_X:
@@ -2495,6 +2504,26 @@ static bool surface_gizmo_update(const bContext *C, GizmoGroup &ggd, const bool 
   return true;
 }
 
+static float axismeld_manipulator_size(const bContext *C)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  const float size = view ? view->runtime.axismeld_manipulator_size : 0.0f;
+  if (!(size >= 0.5f && size <= 2.0f) || size == 1.0f ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    return 1.0f;
+  }
+  const ScrArea *area = CTX_wm_area(C);
+  const bToolRef *tool = area ? area->runtime.tool : nullptr;
+  if (tool &&
+      STR_ELEM(tool->idname, "builtin.move", "builtin.rotate", "builtin.scale", "builtin.transform") &&
+      CTX_wm_window(C) && screen_maya_layout(CTX_wm_window(C)))
+  {
+    return size;
+  }
+  return 1.0f;
+}
+
 static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgroup)
 {
   GizmoGroup *ggd = static_cast<GizmoGroup *>(gzgroup->customdata);
@@ -2509,6 +2538,18 @@ static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgr
 
   /* Re-calculate hidden unless modal. */
   const bool is_modal = WM_gizmo_group_is_modal(gzgroup);
+
+  /* WM derives drawing and picking matrices from scale_basis after draw_prepare. */
+  if (!is_modal && gzgroup->type == g_GGT_xform_gizmo) {
+    const float size = axismeld_manipulator_size(C);
+    if (size != ggd->axismeld_size) {
+      ggd->axismeld_size = size;
+      MAN_ITER_AXES_BEGIN (axis, axis_idx) {
+        WM_gizmo_set_scale(axis, gizmo_default_scale(axis_idx) * size);
+      }
+      MAN_ITER_AXES_END;
+    }
+  }
 
   const bool had_surface = ggd->surface_active;
   const bool was_scale = ggd->surface_scale;
@@ -2665,7 +2706,7 @@ static void gizmo_3d_draw_invoke(wmGizmoGroup *gzgroup,
       wmGizmo *axis = ggd->gizmos[axis_idx];
       WM_gizmo_set_flag(axis, WM_GIZMO_HIDDEN, false);
       gizmo_refresh_from_matrix(axis, axis_idx, ggd->twtype, rv3d->twmat, nullptr);
-      gizmo_3d_setup_draw_default(axis, axis_idx);
+      gizmo_3d_setup_draw_default(axis, axis_idx, ggd->axismeld_size);
       gizmo_3d_setup_draw_from_twtype(axis, axis_idx, ggd->twtype);
       RNA_enum_set(axis->ptr, "draw_options", ED_GIZMO_ARROW_DRAW_FLAG_STEM);
     }
@@ -3078,7 +3119,7 @@ void transform_gizmo_3d_model_from_constraint_and_mode_restore(TransInfo *t)
 
   /* #wmGizmoGroup::draw_prepare will handle the rest. */
   MAN_ITER_AXES_BEGIN (axis, axis_idx) {
-    gizmo_3d_setup_draw_default(axis, axis_idx);
+    gizmo_3d_setup_draw_default(axis, axis_idx, ggd->axismeld_size);
     gizmo_3d_setup_draw_from_twtype(axis, axis_idx, ggd->twtype);
   }
   MAN_ITER_AXES_END;

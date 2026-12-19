@@ -2645,6 +2645,90 @@ static void WM_OT_axismeld_raise_windows(wmOperatorType *ot)
   RNA_def_boolean(ot->srna, "all_windows", false, "All Windows", "Include regular floating windows");
 }
 
+static bool wm_axismeld_minimize_ready(bContext *C, const bool drawing_menu)
+{
+  wmWindowManager *wm = CTX_wm_manager(C);
+  wmWindow *source = CTX_wm_window(C);
+  GHOST_ISystem *system = GHOST_ISystem::getSystem();
+  if (G.background || !wm || !source || !system || wm->runtime->is_interface_locked) {
+    return false;
+  }
+  for (wmWindow &win : wm->windows) {
+    auto *ghost = win.runtime ? static_cast<GHOST_IWindow *>(win.runtime->ghostwin) : nullptr;
+    /* Win32 setState restores WS_CAPTION even when minimizing a full-screen window. */
+    if (!ghost || !system->validWindow(ghost) || !ghost->getValid() || !win.workspace_hook ||
+        !WM_window_get_active_screen(&win) || WM_window_is_fullscreen(&win) ||
+        ghost->getState() == GHOST_kWindowStateFullScreen)
+    {
+      return false;
+    }
+    for (const wmEventHandler &handler : win.runtime->modalhandlers) {
+      if (handler.flag & WM_HANDLER_DO_FREE) {
+        continue;
+      }
+      /* The menu and hotbox query availability before releasing their own handlers. */
+      const bool querying = drawing_menu && &win == source;
+      if (handler.type == WM_HANDLER_TYPE_UI && !querying) {
+        return false;
+      }
+      if (handler.type == WM_HANDLER_TYPE_OP) {
+        const auto *op = reinterpret_cast<const wmEventHandler_Op *>(&handler)->op;
+        if (!querying || !op || !op->type ||
+            !STREQ(op->type->idname, "VIEW3D_OT_axismeld_hotbox"))
+        {
+          return false;
+        }
+      }
+    }
+  }
+  return wm_axismeld_raise_windows_poll(C);
+}
+
+static bool wm_axismeld_minimize_application_poll(bContext *C)
+{
+  return wm_axismeld_minimize_ready(C, true);
+}
+
+static wmOperatorStatus wm_axismeld_minimize_application_exec(bContext *C, wmOperator *op)
+{
+  if (!wm_axismeld_minimize_ready(C, false)) {
+    return OPERATOR_CANCELLED;
+  }
+  wmWindowManager &wm = *CTX_wm_manager(C);
+  wmWindow *source = CTX_wm_window(C);
+  wmWindow *owner = wm_axismeld_owner(wm, source);
+  /* Leave owned tool windows to the OS. Minimize the foreground family last. */
+  for (const bool source_last : {false, true}) {
+    for (wmWindow &win : wm.windows) {
+      if ((&win == owner) != source_last || !WM_window_is_main_top_level(&win)) {
+        continue;
+      }
+      auto *ghost = static_cast<GHOST_IWindow *>(win.runtime->ghostwin);
+      if (ghost->getState() == GHOST_kWindowStateMinimized) {
+        continue;
+      }
+      if (!wm_axismeld_regular_window(win) || !wm_axismeld_raise_windows_poll(C) ||
+          ghost->setState(GHOST_kWindowStateMinimized) != GHOST_kSuccess ||
+          ghost->getState() != GHOST_kWindowStateMinimized)
+      {
+        BKE_report(op->reports, RPT_WARNING, "Some application windows could not be minimized");
+        return OPERATOR_CANCELLED;
+      }
+    }
+  }
+  return OPERATOR_FINISHED;
+}
+
+static void WM_OT_axismeld_minimize_application(wmOperatorType *ot)
+{
+  ot->name = "Minimize Application";
+  ot->idname = "WM_OT_axismeld_minimize_application";
+  ot->description = "Minimize this application's main windows and their owned windows";
+  ot->exec = wm_axismeld_minimize_application_exec;
+  ot->poll = wm_axismeld_minimize_application_poll;
+  ot->flag = OPTYPE_INTERNAL;
+}
+
 #endif
 
 static bool wm_axismeld_layout_window_poll(bContext *C)
@@ -4652,6 +4736,7 @@ void wm_operatortypes_register()
   WM_operatortype_append(WM_OT_window_new);
 #ifdef WIN32
   WM_operatortype_append(WM_OT_axismeld_raise_windows);
+  WM_operatortype_append(WM_OT_axismeld_minimize_application);
 #endif
   WM_operatortype_append(WM_OT_axismeld_layout_window);
   WM_operatortype_append(WM_OT_axismeld_layout_position);

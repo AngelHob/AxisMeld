@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Resolve an option box once for both the menu bar and the hotbox."""
 from .creation_hotbox import POLYGON_OPTIONS, polygon_option
+from .curve_create_entries import CURVE_CREATE_OPTIONS, curve_create_option
 from .modeling_common import NURBS_OPTIONS, nurbs_option
 from . import file_workflows, mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
 from . import create_object_entries, pane_renderer, viewport_actions
@@ -12,6 +13,7 @@ from .tool_hotbox import OPTION_REASON, TRANSFORM_OPTIONS, transform_option
 
 
 _EDIT_BOXES = {
+    'edit.bake_selected_non_deform': ('maya.common.edit.delete_by_type.non_deformer_history', 'BakeNonDefHistory'),
     'edit.group': ('maya.common.edit.group', 'Group'),
     'edit.ungroup': ('maya.common.edit.ungroup', 'Ungroup'),
     'edit.parent': ('maya.common.edit.parent', 'Parent'),
@@ -73,6 +75,10 @@ _MODIFY_BOXES = {
 
 
 def _modify_option(reference, command):
+    if command == 'transform.proportional' and _fixed_pair(
+            reference, 'maya.common.modify.transformation_tools.proportional_modification_tool',
+            'ProportionalModificationTool', ''):
+        return command + '.options'
     if command in _MODIFY_BOXES:
         leaf, rtc = _MODIFY_BOXES[command]
         if _fixed_pair(reference, 'maya.common.modify.' + leaf, rtc):
@@ -99,7 +105,7 @@ def _modify_option(reference, command):
 
 
 def _primitive_option(reference, command):
-    entry = create_object_entries.resolve(reference, command)
+    entry = create_object_entries.resolve(reference, command) or curve_create_option(reference, command)
     if entry:
         return entry
     if command == 'selection.object_partition' and _fixed_pair(
@@ -252,6 +258,10 @@ _DISPLAY_BOXES = {
 
 
 def _display_option(reference, command):
+    if command == 'display.attribute_samples' and _fixed_pair(
+            reference, 'maya.common.display.polygons.metadata.visualize_metadata',
+            'ToggleMetadata', 'VisualizeMetadataOptions'):
+        return command + '.options'
     if command in _DISPLAY_BOXES:
         leaf, rtc = _DISPLAY_BOXES[command]
         if _fixed_pair(reference, 'maya.common.display.' + leaf, rtc):
@@ -288,7 +298,8 @@ _RESOLVERS = {
     'modeling.mesh_display': _mesh_display_option,
 }
 DIALOGS = frozenset({
-    *create_object_entries.OPTIONS,
+    *create_object_entries.OPTIONS, *CURVE_CREATE_OPTIONS,
+    'transform.proportional.options', 'display.attribute_samples.options',
     'mesh.make_hole_copy.options',
     *(body + '.options' for body in _MESH_DISPLAY_BOXES),
     *(body + '.options' for body in _DISPLAY_BOXES),

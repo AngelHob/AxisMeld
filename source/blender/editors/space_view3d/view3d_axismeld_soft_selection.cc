@@ -20,6 +20,7 @@
 #include "BLT_translation.hh"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
@@ -65,7 +66,15 @@ struct SoftRadius {
 static bool soft_poll(bContext *C)
 {
   const Scene *scene = CTX_data_scene(C);
-  return axismeld_view_context_poll(C) && CTX_wm_window(C) &&
+  /* Extend only this gesture. The mesh picker and pivot shortcut keep their mode gates. */
+  const bool controls = ELEM(CTX_data_mode_enum(C),
+                             CTX_MODE_EDIT_CURVE,
+                             CTX_MODE_EDIT_SURFACE,
+                             CTX_MODE_EDIT_LATTICE) &&
+                        STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_area(C) &&
+                        CTX_wm_area(C)->spacetype == SPACE_VIEW3D && CTX_wm_region(C) &&
+                        CTX_wm_region(C)->regiontype == RGN_TYPE_WINDOW && CTX_wm_region_view3d(C);
+  return (axismeld_view_context_poll(C) || controls) && CTX_wm_window(C) &&
          screen_maya_layout(CTX_wm_window(C)) && CTX_wm_workspace(C) && scene &&
          scene->toolsettings && ID_IS_EDITABLE(scene);
 }

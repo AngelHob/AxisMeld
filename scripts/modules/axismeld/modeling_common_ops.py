@@ -19,7 +19,8 @@ from . import custom_axis_ops
 from . import group_options, manual_lods, model_lods, parent_options, transfer_attribute_options
 from . import align_objects_options, align_tool, normal_move_options, point_to_point
 from . import bounds_options, convert_preview, display_options, edges_to_curve, pivot_options
-from . import create_camera, create_light, create_set, free_image_plane
+from . import create_camera, create_light, create_set, curve_create_options, free_image_plane
+from . import attribute_sample_options, display_gizmos, select_bones, visibility_families, volume_primitives
 from . import component_visibility, nurbs_display_options, visibility_options
 from . import replace_options, snap_together_options, universal_options
 from .translations import iface
@@ -557,6 +558,50 @@ def _edit_points_available(context, identifier):
     return False
 
 
+def _setting_for_mode(context, identifier):
+    # The shared header and B act on objects outside Edit Mode.
+    if identifier == 'transform.proportional' and context.mode == 'OBJECT':
+        identifier = 'transform.proportional_objects'
+    return SETTINGS[identifier]
+
+
+class AXISMELD_OT_proportional_options(Operator):
+    bl_idname = 'axismeld.proportional_options'
+    bl_label = 'Proportional Modification Options'
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        from . import soft_selection
+        return soft_selection.available(context, soft_selection.TOGGLE)[0]
+
+    def invoke(self, context, event):
+        from . import menubar_runtime
+        self._source = menubar_runtime.source_token(context)
+        self._mode = context.mode
+        self._workspace = context.workspace.session_uid
+        if not self._source or not self.poll(context):
+            return {'CANCELLED'}
+        return context.window_manager.invoke_popup(self, width=265)
+
+    def draw(self, context):
+        from . import menubar_runtime
+        from bl_ui.space_view3d import VIEW3D_PT_proportional_edit
+        source = menubar_runtime._from_token(context, self._source, True)
+        if (not source or context.mode != self._mode or context.workspace.session_uid != self._workspace or
+                not context.scene.is_editable):
+            self.layout.label(text=iface('Source view changed.'), translate=False)
+            return
+        attr = _setting_for_mode(context, 'transform.proportional')[1]
+        self.layout.prop(context.tool_settings, attr, text=iface('Soft Select'), translate=False)
+        self.layout.separator()
+        # Native disabled state, distance units, falloff and connected/projected rules.
+        VIEW3D_PT_proportional_edit.draw(self, context)
+
+    def execute(self, context):
+        return {'FINISHED'}
+
+
 def _setting_available(context, identifier):
     if identifier == 'display.transform_center':
         from bl_ui.space_axismeld_layout import is_maya_panel
@@ -578,7 +623,7 @@ def _setting_available(context, identifier):
         return _surface_hulls_available(context)
     if identifier == 'display.xray':
         return bool(context.space_data and context.space_data.type == 'VIEW_3D')
-    owner, attribute, _value, _kind = SETTINGS[identifier]
+    owner, attribute, _value, _kind = _setting_for_mode(context, identifier)
     target = _setting_owner(context, owner)
     return target is not None and hasattr(target, attribute)
 
@@ -644,6 +689,8 @@ def _workspace_bars_editable(context):
 
 
 def command_state(context, identifier):
+    if identifier == select_bones.NAMES:
+        return select_bones.command_state(context, identifier)
     if identifier == 'display.surface_cage_only' and context.mode == 'EDIT_SURFACE':
         return 'checkbox', bpy.ops.view3d.axismeld_surface_cage_clear.poll()
     if identifier in object_picking.COMMANDS:
@@ -681,7 +728,7 @@ def command_state(context, identifier):
         return ('checkbox', shading.show_xray_wireframe if shading.type == 'WIREFRAME' else shading.show_xray)
     if identifier not in SETTINGS or not _setting_available(context, identifier):
         return None
-    owner, attribute, value, kind = SETTINGS[identifier]
+    owner, attribute, value, kind = _setting_for_mode(context, identifier)
     if kind is None:
         return None  # Explicit On/Off actions are ordinary rows, not toggle indicators.
     current = getattr(_setting_owner(context, owner), attribute)
@@ -708,7 +755,7 @@ class AXISMELD_OT_m3_setting(Operator):
             attribute = 'show_xray_wireframe' if target.type == 'WIREFRAME' else 'show_xray'
             setattr(target, attribute, not getattr(target, attribute))
         else:
-            owner, attribute, value, _kind = SETTINGS[self.action]
+            owner, attribute, value, _kind = _setting_for_mode(context, self.action)
             target = _setting_owner(context, owner)
             setattr(target, attribute, not getattr(target, attribute) if value is None else (
                 set(value) if isinstance(value, tuple) else value))
@@ -1304,14 +1351,38 @@ ONLY_DEFORM = frozenset({'ARMATURE', 'CAST', 'CLOTH', 'COLLISION', 'CORRECTIVE_S
     'WARP', 'WAVE'})
 
 
+_BAKE_OPTIONS = 'SELECTED_NON_DEFORM_OPTIONS'
+
+
 def _bake_targets(context, action):
     objects = context.scene.objects if action.startswith('ALL') else _selected(context)
     return tuple(obj for obj in objects if obj.type == 'MESH' and obj.modifiers)
 
 
 def _bake_names(obj, action):
+    if action == _BAKE_OPTIONS:
+        names = []
+        for modifier in obj.modifiers:
+            if modifier.type in ONLY_DEFORM:
+                break
+            names.append(modifier.name)
+        return tuple(names)
     return tuple(modifier.name for modifier in obj.modifiers
                  if not action.endswith('NON_DEFORM') or modifier.type not in ONLY_DEFORM)
+
+
+def _bake_index_dependency(mod):
+    kind = mod.type
+    if kind in {'MESH_DEFORM', 'SURFACE_DEFORM'}:
+        return mod.is_bound
+    if kind == 'CORRECTIVE_SMOOTH':
+        return mod.rest_source == 'BIND' or mod.is_bind
+    if kind == 'LAPLACIANDEFORM':
+        return mod.is_bind
+    if kind == 'HOOK':
+        return len(mod.vertex_indices) != 0
+    return kind in {'MESH_CACHE', 'MESH_SEQUENCE_CACHE', 'CLOTH', 'SOFT_BODY', 'PARTICLE_SYSTEM',
+                    'PARTICLE_INSTANCE', 'DYNAMIC_PAINT', 'FLUID', 'SURFACE', 'NODES', 'MULTIRES'}
 
 
 def _bake_poll(context, action):
@@ -1325,9 +1396,18 @@ def _bake_poll(context, action):
         if (not obj.data.is_editable or obj.data.users > 1 or obj.data.shape_keys or obj.override_library or
                 _has_animation(obj)):
             return False
+        if action == _BAKE_OPTIONS:
+            # Skip wholly retained stacks. For a changed mesh inspect even
+            # disabled and downstream bindings before making a temporary copy.
+            if obj.modifiers[0].type in ONLY_DEFORM:
+                continue
+            if any(_bake_index_dependency(mod) for mod in obj.modifiers):
+                return False
         deform_seen = False
         for modifier in obj.modifiers:
             is_deform = modifier.type in ONLY_DEFORM
+            if action == _BAKE_OPTIONS and is_deform:
+                break
             if action.endswith('NON_DEFORM') and is_deform:
                 deform_seen = True
                 continue
@@ -1335,6 +1415,22 @@ def _bake_poll(context, action):
                 return False
             has_target = True
     return has_target
+
+
+def _bake_snapshot(context):
+    from .context_history import _identity
+    active = context.view_layer.objects.active
+    stacks = []
+    for obj in _bake_targets(context, _BAKE_OPTIONS):
+        # The shared signature excludes viewport enablement. Also keep modifier
+        # target identities so swapping a cage or controller invalidates this dialog.
+        refs = tuple((mod.show_viewport, tuple(
+            (prop.identifier, value.as_pointer() if value else 0)
+            for prop in mod.bl_rna.properties if prop.type == 'POINTER' and not prop.is_readonly
+            for value in (getattr(mod, prop.identifier),))) for mod in obj.modifiers)
+        stacks.append((node_evaluation._signature(obj), refs))
+    return (context.scene.frame_current_final, _identity(active) if active else None,
+            tuple(_identity(obj) for obj in _selected(context)), tuple(stacks))
 
 
 def _apply_modifier(context, obj, name):
@@ -1402,14 +1498,84 @@ class AXISMELD_OT_m3_bake_history(Operator):
     bl_label = 'Bake Mesh Modifier History'
     bl_options = {'REGISTER', 'UNDO'}
     action: EnumProperty(items=[(key, key.replace('_', ' ').title(), '') for key in (
-        'SELECTED', 'ALL', 'SELECTED_NON_DEFORM', 'ALL_NON_DEFORM')])
+        'SELECTED', 'ALL', 'SELECTED_NON_DEFORM', 'ALL_NON_DEFORM', _BAKE_OPTIONS)])
+    before_only: bpy.props.BoolProperty(options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
         return _object_mode(context)
 
+    def invoke(self, context, event):
+        if self.action != _BAKE_OPTIONS:
+            return self.execute(context)
+        from . import menubar_runtime
+        from .context_history import _text
+        self._token = menubar_runtime.source_token(context)
+        if not self._token or not _bake_poll(context, _BAKE_OPTIONS):
+            return {'CANCELLED'}
+        try:
+            self._snapshot = _bake_snapshot(context)
+        except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+            return {'CANCELLED'}
+        targets = _bake_targets(context, _BAKE_OPTIONS)
+        counts = [len(_bake_names(obj, _BAKE_OPTIONS)) for obj in targets]
+        self._counts = (len(targets) - counts.count(0), sum(counts),
+                        sum(len(obj.modifiers) for obj in targets) - sum(counts), counts.count(0))
+        self._strict_available = _bake_poll(context, 'SELECTED_NON_DEFORM')
+        self.before_only = not self._strict_available
+        return context.window_manager.invoke_props_dialog(
+            self, width=470, translate=False,
+            title=_text(context, 'Non-Deformer History', '非变形器历史'),
+            confirm_text=_text(context, 'Bake', '烘焙'))
+
+    def draw(self, context):
+        if self.action != _BAKE_OPTIONS:
+            self.layout.prop(self, 'action')
+            return
+        if not hasattr(self, '_counts'):
+            return
+        from .context_history import _text
+        ui = self.layout
+        row = ui.row()
+        row.enabled = self._strict_available
+        row.prop(self, 'before_only', translate=False,
+                 text=_text(context, 'Only before the first deformer', '仅首个变形器之前'))
+        if not self._strict_available:
+            ui.label(text=_text(context, 'Later modeling modifiers must remain in the stack.',
+                                '变形器之后还有建模修改器，只能保留后续堆栈。'), icon='INFO', translate=False)
+        ui.label(text=_text(context, 'Without deformers the entire stack is baked.',
+                            '没有变形器时烘焙整个堆栈。'), translate=False)
+        ui.label(text=_text(context, 'Meshes: {}    Apply: {}    Keep: {}    No prefix: {}',
+                            '处理网格 {}    应用修改器 {}    保留修改器 {}    无前缀跳过 {}').format(*self._counts),
+                 translate=False)
+        ui.label(text=_text(context, 'Topology changes can invalidate existing binds and caches.',
+                            '拓扑变化可能使现有绑定和缓存失效。'), icon='ERROR', translate=False)
+
     def execute(self, context):
-        if not _bake_poll(context, self.action):
+        if self.action != _BAKE_OPTIONS:
+            if hasattr(self, '_snapshot'):
+                return {'CANCELLED'}
+            return self._apply(context, self.action)
+        from . import menubar_runtime
+        from .context_history import _text
+        source = menubar_runtime._from_token(context, getattr(self, '_token', ''), True)
+        if not source or not hasattr(self, '_snapshot'):
+            return {'CANCELLED'}
+        with menubar_runtime._override(source):
+            action = _BAKE_OPTIONS if self.before_only else 'SELECTED_NON_DEFORM'
+            try:
+                unchanged = (_bake_poll(context, _BAKE_OPTIONS) and _bake_poll(context, action) and
+                             self._snapshot == _bake_snapshot(context))
+            except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+                unchanged = False
+            if not unchanged:
+                self.report({'WARNING'}, _text(context, 'Selection or modifier stack changed. Reopen options.',
+                                               '选区或修改器堆栈已变化，请重新打开选项。'))
+                return {'CANCELLED'}
+            return self._apply(context, action)
+
+    def _apply(self, context, action):
+        if not _bake_poll(context, action):
             return {'CANCELLED'}
         selected = set(_selected_flags(context))
         active = context.view_layer.objects.active
@@ -1419,8 +1585,8 @@ class AXISMELD_OT_m3_bake_history(Operator):
         try:
             # Every native application happens on an isolated copy first. A
             # cancelled/failed Apply leaves all original objects and stacks intact.
-            for obj in _bake_targets(context, self.action):
-                names = _bake_names(obj, self.action)
+            for obj in _bake_targets(context, action):
+                names = _bake_names(obj, action)
                 if not names:
                     continue
                 duplicate = obj.copy()
@@ -1432,6 +1598,10 @@ class AXISMELD_OT_m3_bake_history(Operator):
                 context.scene.collection.objects.link(backup)
                 context.view_layer.update()
                 for name in names:
+                    if self.action == _BAKE_OPTIONS and (
+                            not duplicate.modifiers or duplicate.modifiers[0].name != name or
+                            duplicate.modifiers[0].type in ONLY_DEFORM):
+                        raise RuntimeError('Unexpected modifier order: ' + name)
                     if _apply_modifier(context, duplicate, name) != {'FINISHED'}:
                         raise RuntimeError('Native modifier Apply cancelled: ' + name)
                     if duplicate.modifiers.get(name) is not None:
@@ -1779,6 +1949,9 @@ def _frame_hierarchy(context):
 
 
 COMMAND_POLLS = {
+    **curve_create_options.COMMAND_POLLS, **volume_primitives.COMMAND_POLLS,
+    **attribute_sample_options.COMMAND_POLLS, **display_gizmos.COMMAND_POLLS,
+    **visibility_families.COMMAND_POLLS, **select_bones.COMMAND_POLLS,
     **create_camera.COMMAND_POLLS, **create_light.COMMAND_POLLS,
     **create_set.COMMAND_POLLS, **free_image_plane.COMMAND_POLLS,
     **nurbs_display_options.COMMAND_POLLS, **visibility_options.COMMAND_POLLS,
@@ -1861,6 +2034,9 @@ for spec in SPECS:
 
 
 classes = (*create_camera.classes, *create_light.classes, *create_set.classes, *free_image_plane.classes,
+           *curve_create_options.classes, *volume_primitives.classes, *display_gizmos.classes,
+           *attribute_sample_options.classes, *visibility_families.classes, *select_bones.classes,
+           AXISMELD_OT_proportional_options,
            *component_visibility.classes, *nurbs_display_options.classes, *visibility_options.classes,
            *node_evaluation.classes, *cluster_curve.classes, *contiguous_options.classes,
            *face_corners.classes, *similar_options.classes, *transform_options.classes,

@@ -165,6 +165,7 @@ struct SceneState {
   View3DShading shading = {};
   eLightingType lighting_type = eLightingType::STUDIO;
   bool xray_mode = false;
+  int flat_triangles = 0;
 
   DRWState cull_state = DRW_STATE_NO_DRAW;
   Vector<float4> clip_planes;

@@ -1133,6 +1133,7 @@ class VIEW3D_MT_axismeld_show(Menu):
         _draw_presets(layout, context)
         layout.separator()
         layout.popover(panel='VIEW3D_PT_overlay', text=_t(context, 'Overlays', '叠加层'))
+        layout.popover(panel='VIEW3D_PT_gizmo_display', text=_t(context, 'Gizmos', '操纵器'))
         view = context.space_data
         layout.prop(view.overlay, 'show_text')
         layout.prop(view.overlay, 'show_stats')
@@ -1146,6 +1147,10 @@ class VIEW3D_MT_axismeld_shading(Menu):
         from axismeld import menubar_runtime
         from axismeld.translations import iface
         self.layout.prop(context.space_data.shading, 'type', expand=True)
+        from axismeld import flat_viewport
+        if flat_viewport.available(context)[0]:
+            self.layout.prop(context.space_data, 'axismeld_flat_triangles',
+                             text=iface(viewport_actions.FLAT_MESH_LABEL, MENU_CONTEXT), translate=False)
         self.layout.separator()
         token = menubar_runtime.source_token(context)
         toggles = {
@@ -1154,8 +1159,22 @@ class VIEW3D_MT_axismeld_shading(Menu):
             'display.backface_culling': ('Backface Culling', 'Toggle backface culling in Solid mode.'),
         }
         for key in (viewport_actions.DEFAULT_MATERIAL, 'display.wire_overlay', 'display.xray',
-                    viewport_actions.XRAY_JOINTS, 'display.backface_culling',
-                    viewport_actions.TEXTURES, viewport_actions.DEPTH_OF_FIELD, viewport_actions.APPLY_SHADING):
+                    viewport_actions.XRAY_JOINTS, viewport_actions.XRAY_COMPONENTS, viewport_actions.CYCLE_RIG,
+                    'display.backface_culling',
+                    viewport_actions.SMOOTH_WIRE, viewport_actions.TEXTURES,
+                    viewport_actions.DEPTH_OF_FIELD, viewport_actions.APPLY_SHADING):
+            if key == viewport_actions.CYCLE_RIG:
+                if context.mode == 'POSE':
+                    row = self.layout.row()
+                    row.enabled = bool(token and menubar_runtime.available(context, 'command', key, token)[0])
+                    op = row.operator('axismeld.menubar_execute', text=iface('Cycle Bone Display', MENU_CONTEXT),
+                                      translate=False, icon='ARMATURE_DATA')
+                    op.kind, op.key, op.token, op.reason = 'command', key, token, viewport_actions.COMMANDS[key][2]
+                continue
+            if key == viewport_actions.SMOOTH_WIRE:
+                self.layout.popover(panel=viewport_actions.PANEL_NAMES[key],
+                                    text=iface(viewport_actions.SMOOTH_WIRE_LABEL, MENU_CONTEXT), translate=False)
+                continue
             if key in toggles:
                 label, hint = toggles[key]
             else:
@@ -1266,6 +1285,21 @@ class AXISMELD_OT_camera_from_view(Operator):
         return camera_views.create(context, self)
 
 
+class VIEW3D_PT_axismeld_smooth_wire(bpy.types.Panel):
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'HEADER'
+    bl_label = 'Smooth Wireframe'
+    bl_ui_units_x = 18
+
+    def draw(self, context):
+        system = context.preferences.system
+        layout = self.layout
+        layout.label(text=_t(context, 'Applies to all viewports', '影响所有视窗'), icon='PREFERENCES')
+        layout.prop(system, 'use_overlay_smooth_wire', text=_t(context, 'Overlays', '叠加层'))
+        layout.prop(system, 'use_edit_mode_smooth_wire', text=_t(context, 'Edit Mode', '编辑模式'))
+        layout.label(text=_t(context, 'Edit Mode changes require a restart', '编辑模式的更改需重启生效'), icon='INFO')
+
+
 class VIEW3D_PT_axismeld_mesh_mirror(bpy.types.Panel):
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'HEADER'
@@ -1281,7 +1315,7 @@ class VIEW3D_PT_axismeld_mesh_mirror(bpy.types.Panel):
         symmetry.draw_options(context, self.layout)
 
 
-classes = (VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
+classes = (VIEW3D_PT_axismeld_smooth_wire, VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
            AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_find_view_bookmark,
            AXISMELD_UL_view_bookmark_order, AXISMELD_OT_order_view_bookmarks,
            AXISMELD_OT_view_bookmark,

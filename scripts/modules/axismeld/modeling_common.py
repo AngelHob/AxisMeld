@@ -3,7 +3,8 @@
 """Fixed Common menu commands; executable names and RNA paths never come from profiles."""
 from dataclasses import replace
 
-from . import create_object_entries
+from . import create_object_entries, curve_create_entries, gizmo_entries
+from . import select_bones_entries, visibility_family_entries, volume_entries
 from .modeling_schema import NativeCall, op
 from .selection_by_type import TYPES as SELECTION_TYPES
 
@@ -1209,7 +1210,7 @@ for choice in MANIPULATOR_TOOLS:
 _specs.append(_multi('transform.show_manipulator', 'Show Manipulator Tool', 'Modify',
                      tuple(NativeCall('wm.tool_set_by_id', O, (('name', name), ('cycle', False)), undo=False)
                            for name in MANIPULATOR_TOOLS.values() if name),
-                     section=('Transformation Tools',), maya=('ShowManipulatorTool',), replayable=False,
+                     section=('Transformation Tools',), maya=('ShowManipulatorTool',), key='T', replayable=False,
                      difference='Activate the tool shared by selected objects for this session only'))
 _specs.append(_entry('transform.universal_tool', 'Universal Transform Tool', 'Modify', 'wm.tool_set_by_id',
                     modes=ALL, kwargs={'name': 'builtin.transform'}, undo=False, replayable=False,
@@ -1229,6 +1230,12 @@ for action, label, maya in (
                         key='D' if action == 'SELECTED' else None,
                         alt=action == 'SELECTED', shift=action == 'SELECTED',
                         difference='Bakes local single-user static mesh modifier stacks with native Apply. Non-deformer baking preserves OnlyDeform modifiers and requires topology modifiers to precede them; shared data, shape keys, animation/drivers/NLA, overrides, Collision application, disabled modifiers and interleaved stacks are unavailable. No Maya DG nodes are deleted.'))
+_specs.append(op('edit.bake_selected_non_deform.options', 'Bake Non-Deformer History Options', 'Edit',
+                 'axismeld.m3_bake_history', section=('Delete by Type',), requires='selection',
+                 kwargs={'action': 'SELECTED_NON_DEFORM_OPTIONS'}, invoke=True, replayable=False,
+                 maya=('BakeNonDefHistoryOptions',),
+                 difference='Review and apply modeling modifiers before the first deformer on selected meshes.',
+                 source='scripts/modules/axismeld/modeling_common_ops.py'))
 _specs.append(op('display.toggle_visibility.options', 'Toggle Show/Hide Options', 'Display',
                  'axismeld.visibility_options', section=('Object Display',), invoke=True, replayable=False,
                  maya=('ToggleVisibilityAndKeepSelectionOptions',),
@@ -1285,5 +1292,20 @@ for _restore, _key, _label, _rtc in (
                      source='scripts/modules/axismeld/node_evaluation.py'))
 
 _specs.extend(create_object_entries.specs())
+_specs.extend(curve_create_entries.SPECS)
+_specs.extend(select_bones_entries.SPECS)
+_specs.extend(gizmo_entries.SPECS)
+_specs.extend(visibility_family_entries.SPECS)
+_specs.extend(volume_entries.SPECS)
+_specs.append(op('transform.proportional.options', 'Proportional Modification Options', 'Modify',
+                 'axismeld.proportional_options', modes=ALL, section=('Proportional Editing',), invoke=True,
+                 undo=False, replayable=False,
+                 difference='Edit the current mode’s proportional radius and falloff. Changes apply immediately.',
+                 source='scripts/startup/bl_ui/space_view3d.py: VIEW3D_PT_proportional_edit'))
+_specs.append(op('display.attribute_samples.options', 'Attribute Sample Options', 'Display',
+                 'axismeld.attribute_sample_options', modes=O, section=('Polygons', 'Metadata'), invoke=True,
+                 undo=False, replayable=False, maya=('VisualizeMetadataOptions',),
+                 difference='Set sample count, point size and color range for this viewport without changing visibility.',
+                 source='scripts/modules/axismeld/attribute_sample_options.py'))
 SPECS = tuple(_specs)
 del _specs
