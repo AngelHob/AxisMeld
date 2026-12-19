@@ -9,16 +9,16 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 982,
+  "command_count": 1006,
   "category_commands": {
     "Select": 125,
     "Display": 144,
     "Modify": 119,
     "Edit": 32,
     "Create": 81,
-    "Mesh": 76,
-    "Edit Mesh": 90,
-    "Mesh Tools": 51,
+    "Mesh": 78,
+    "Edit Mesh": 91,
+    "Mesh Tools": 72,
     "Mesh Display": 66,
     "Curves": 63,
     "Surfaces": 71,
@@ -30541,6 +30541,197 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.conform",
+      "label": "Conform to Live Surface",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_conform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Remesh"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Project onto the Live surface with a dynamic Shrinkwrap modifier. The effect also applies to rendering.",
+      "source": "scripts/modules/axismeld/mesh_conform.py",
+      "maya": [
+        "ConformPolygon"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.paint_reduce_weights",
+      "label": "Paint Reduce Weights",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.paint_reduce_weights",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint the existing Collapse vertex group on the base mesh. View reduction in Object Mode.",
+      "source": "scripts/modules/axismeld/paint_reduce_weights.py",
+      "maya": [
+        "PaintReduceWeightsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.conform.options",
+      "label": "Conform to Live Surface Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_conform",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Remesh"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Project onto the Live surface with a dynamic Shrinkwrap modifier. The effect also applies to rendering.",
+      "source": "scripts/modules/axismeld/mesh_conform.py",
+      "maya": [
+        "ConformPolygonOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.paint_reduce_weights.options",
+      "label": "Paint Reduce Weights Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.paint_reduce_weights",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Paint the existing Collapse vertex group on the base mesh. View reduction in Object Mode.",
+      "source": "scripts/modules/axismeld/paint_reduce_weights.py",
+      "maya": [
+        "PaintReduceWeightsToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.flip",
+      "label": "Flip Components Across Symmetry Seam",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.flip_mesh",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Swap selected vertices and their opposite partners using one local mirror axis and topology",
+      "source": "scripts/modules/axismeld/mesh_flip.py",
+      "maya": [
+        "FlipMesh"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "sculpt.sculpt",
       "label": "Sculpt Tool",
       "category": "Mesh Tools",
@@ -30575,10 +30766,50 @@
       "requires": "",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "difference": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "SetMeshSculptTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.sculpt.options",
+      "label": "Sculpt Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.sculpt.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshSculptToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -30623,10 +30854,138 @@
       "requires": "",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "difference": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "SetMeshSmoothTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.smooth.options",
+      "label": "Smooth Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.smooth.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshSmoothToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.relax",
+      "label": "Relax Slide (Shift to Relax)",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Relax Slide"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode: drag to slide. Use the Smooth gesture (Shift-drag by default) to relax.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshRelaxTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.relax.options",
+      "label": "Relax Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.relax.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshRelaxToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -30671,10 +31030,50 @@
       "requires": "",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "difference": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "SetMeshGrabTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.grab.options",
+      "label": "Grab Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.grab.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshGrabToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -30719,10 +31118,50 @@
       "requires": "",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "difference": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "SetMeshPinchTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.pinch.options",
+      "label": "Pinch Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.pinch.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshPinchToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -30767,10 +31206,138 @@
       "requires": "",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "difference": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "SetMeshFlattenTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.flatten.options",
+      "label": "Flatten Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.flatten.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshFlattenToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.foamy",
+      "label": "Foamy (Clay)",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Clay"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode: build soft forms with Clay, which also flattens the surface slightly.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshFoamyTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.foamy.options",
+      "label": "Foamy Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.foamy.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshFoamyToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -30815,10 +31382,314 @@
       "requires": "",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "difference": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "SetMeshScrapeTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.scrape.options",
+      "label": "Scrape Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.scrape.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshScrapeToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.wax",
+      "label": "Wax (Clay Strips)",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Clay Strips"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode: add or remove material with the square falloff of Clay Strips.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshWaxTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.wax.options",
+      "label": "Wax Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.wax.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshWaxToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.knife",
+      "label": "Knife (Draw Sharp)",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Draw Sharp"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode: carve fine strokes with Draw Sharp, without a stamp or topology cuts.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshKnifeTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.knife.options",
+      "label": "Knife Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.knife.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshKnifeToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.smear",
+      "label": "Smear (Nudge)",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Nudge"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode: Nudge moves vertices along the brush area plane in the stroke direction.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshSmearTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.smear.options",
+      "label": "Smear Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.smear.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshSmearToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -30863,10 +31734,50 @@
       "requires": "",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "difference": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "SetMeshBulgeTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.bulge.options",
+      "label": "Bulge Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.bulge.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshBulgeToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -30911,10 +31822,50 @@
       "requires": "",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "difference": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "SetMeshFreezeTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.freeze.options",
+      "label": "Freeze Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.freeze.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshFreezeToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -30959,10 +31910,50 @@
       "requires": "",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "difference": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "SetMeshFillTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.fill.options",
+      "label": "Fill Tool Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.sculpt_tool_settings",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.fill.options"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the sculpt brush and show its settings in the right sidebar",
+      "source": "scripts/modules/axismeld/sculpt_options.py",
+      "maya": [
+        "ShowMeshFillToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -66136,14 +67127,18 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "deform.shrinkwrap"
+        "deform.shrinkwrap",
+        "mesh.conform"
       ],
-      "reason": "Blender closest-surface Shrinkwrap with an explicit selected target is the available adapted object capability; Maya live-target and along-normal component conform are not reproduced.",
+      "reason": "Project onto the Live surface with a dynamic Shrinkwrap modifier. The effect also applies to rendering.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Deform > Targets and Binding > Shrinkwrap to Selected Mesh",
-        "Mesh > Remesh > Shrinkwrap to Selected Mesh"
-      ]
+        "Mesh > Remesh > Shrinkwrap to Selected Mesh",
+        "Mesh > Conform to Live Surface"
+      ],
+      "previous_reason": "Blender closest-surface Shrinkwrap with an explicit selected target is the available adapted object capability; Maya live-target and along-normal component conform are not reproduced.",
+      "primary_command": "mesh.conform"
     },
     {
       "menu": "Mesh",
@@ -68370,9 +69365,10 @@
       "commands": [
         "transform.mirror_x",
         "transform.mirror_y",
-        "transform.mirror_z"
+        "transform.mirror_z",
+        "mesh.flip"
       ],
-      "reason": "Reuse fixed global-axis mirror transforms; Maya flip pivot/selection details remain an adaptation.",
+      "reason": "Swap selected vertices and their opposite partners using one local mirror axis and topology",
       "classification": "adapted",
       "actual_menu_paths": [
         "Modify > Mirror > Mirror X",
@@ -68380,8 +69376,11 @@
         "Modify > Mirror > Mirror Y",
         "Edit Mesh > Components > Mirror Y",
         "Modify > Mirror > Mirror Z",
-        "Edit Mesh > Components > Mirror Z"
-      ]
+        "Edit Mesh > Components > Mirror Z",
+        "Edit Mesh > Flip Components Across Symmetry Seam"
+      ],
+      "previous_reason": "Reuse fixed global-axis mirror transforms; Maya flip pivot/selection details remain an adaptation.",
+      "primary_command": "mesh.flip"
     },
     {
       "menu": "Edit Mesh",

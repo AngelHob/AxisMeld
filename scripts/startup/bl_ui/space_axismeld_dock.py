@@ -1394,7 +1394,11 @@ def hotbox_open_editor(context, command):
             not menubar_actions.available(context, command, hotbox=True)[0]):
         return {'CANCELLED'}
 
+    shape = menubar_actions.shape_target(context) if command == 'editor.shape' else None
+
     def open_window(ctx, _token):
+        if shape is not None and shape != menubar_actions.shape_target(ctx):
+            return {'CANCELLED'}
         return menubar_actions.run(ctx, command, hotbox=True)
 
     return _after_hotbox_release(context, open_window)

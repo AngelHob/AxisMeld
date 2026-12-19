@@ -3,7 +3,7 @@
 """Resolve an option box once for both the menu bar and the hotbox."""
 from .creation_hotbox import POLYGON_OPTIONS, polygon_option
 from .modeling_common import NURBS_OPTIONS, nurbs_option
-from . import mesh_parameter_entries, modeling_tool_entries
+from . import mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
 from .modeling_mesh import NORMAL_OPTIONS, normal_option
 from .modeling_registry import SPECS
 from .modeling_shapes import CURVE_OPTIONS, curve_option
@@ -66,6 +66,9 @@ def _selection_option(reference, command):
 
 
 def _mesh_option(reference, command):
+    if command == 'mesh.conform' and _fixed_pair(
+            reference, 'maya.modeling.mesh.conform', 'ConformPolygon'):
+        return command + '.options'
     if command == 'tool.mesh_crease' and _fixed_pair(
             reference, 'maya.modeling.mesh.smooth_proxy.crease_tool', 'PolyCreaseTool'):
         return command + '.options'
@@ -101,6 +104,11 @@ def _edit_mesh_option(reference, command):
 
 
 def _mesh_tools_option(reference, command):
+    if command == 'mesh.paint_reduce_weights' and _fixed_pair(
+            reference, 'maya.modeling.mesh_tools.paint_reduce_weights', 'PaintReduceWeightsTool'):
+        return command + '.options'
+    if command in sculpt_brushes.BRUSHES:
+        return sculpt_brushes.resolve(reference, command)
     if command == 'mesh.create_polygon' and _fixed_pair(
             reference, 'maya.modeling.mesh_tools.create_polygon', 'CreatePolygonTool'):
         return command + '.options'
@@ -129,6 +137,7 @@ _RESOLVERS = {
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({
+    'mesh.conform.options', 'mesh.paint_reduce_weights.options', *sculpt_brushes.OPTIONS,
     'transform.apply_all.options', 'transform.reset_all.options',
     'surface.subdiv_copy.options',
     'mesh.create_polygon.options', 'mesh.interactive_crease_edges.options',
@@ -149,7 +158,7 @@ DIALOGS = frozenset({
     'object.generate_lods.options', 'object.group_lods.options', 'deform.soft_mod.options',
     *(body + '.options' for body in NORMAL_OPTIONS),
 })
-OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS)
+OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS, {window_preview.OPTIONS})
 
 
 def extension_options(used):
@@ -160,6 +169,8 @@ def extension_options(used):
 
 
 def resolve(root, reference, command):
+    if root == 'common.windows' and window_preview.option(reference, command):
+        return window_preview.OPTIONS, window_preview.OPTION_HINT
     if root == 'pane.view' and command == 'view.camera_pan_zoom':
         identifier = 'maya.pane.view.camera_tools.2d_pan_zoom_tool'
         options = reference.get('options') or {}

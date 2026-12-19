@@ -20,8 +20,10 @@ from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PAN
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
                                PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
+from .sculpt_brushes import BRUSH_LABELS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
-from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS
+from . import window_preview
+from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, WINDOW_ADAPTERS
 from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, FILTER_REASON, ISOLATE_ACTIONS, ISOLATE_REASON,
                               ISOLATE_VIEW_REASON, VIEWPORT_FILTERS)
 
@@ -178,7 +180,10 @@ def _binding(reference, root_id, candidates):
     if selection_set:
         return selection_set
     if root_id == 'common.windows':
-        destination = PREFERENCE_BINDINGS.get((reference.get('id'), identity))
+        pair = reference.get('id'), identity
+        if pair == (window_preview.ROW, 'PlayblastWindow'):
+            return window_preview.BINDINGS[pair]
+        destination = PREFERENCE_BINDINGS.get(pair)
         if destination:
             return destination
     if identity == 'SnapPointToPoint' and candidates.get(identity) != ['snap.point_to_point']:
@@ -249,6 +254,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    *BRUSH_LABELS, 'mesh.conform', 'mesh.flip',
     *FACE_MATERIAL_COMMANDS,
     'snap.live_target', 'display.surface_hulls', 'display.surface_cvs', 'display.lattice_points',
     'display.transform_center', 'selection.hook_targets', 'mesh.crease_set_weight',
@@ -403,8 +409,13 @@ def rebuild_maya_menus(roots, node):
             elif (root_id == 'common.file' and
                   (identifier, reference.get('maya_command')) in hotbox_files.BINDINGS):
                 command, unavailable = hotbox_files.BINDINGS[identifier, reference['maya_command']]
+            elif (root_id == 'common.windows' and
+                  (identifier, reference.get('maya_command')) in window_preview.BINDINGS):
+                command, unavailable = window_preview.BINDINGS[identifier, reference['maya_command']]
             elif action:
                 command, unavailable = action, ACTIONS[action]['reason']
+                if action in WINDOW_ADAPTERS:
+                    label = ACTIONS[action]['label'].removesuffix(' (New Window)')
             elif (root_id == 'pane.show' and reference.get('maya_command') == '' and
                   (filter_key := _VIEWPORT_ADAPTATIONS.get((identifier, tuple(reference.get('path', ())))))):
                 command = 'display.viewport_' + filter_key.lower()

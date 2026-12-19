@@ -317,6 +317,8 @@ REVIEWED = {
     'PolygonBooleanHolePunch': 'mesh.boolean_hole_punch',
     'PolygonBooleanCutOut': 'mesh.boolean_cut_out',
     'TransferAttributes': 'mesh.transfer_attributes',
+    'ConformPolygon': 'mesh.conform',
+    'FlipMesh': 'mesh.flip',
     'CleanupPolygon': 'mesh.cleanup_selection',
     'DetachComponent': 'mesh.detach_components',
     'DeletePolyElements': 'mesh.delete_edge_vertex',

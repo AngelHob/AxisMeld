@@ -89,6 +89,7 @@
 #include "ED_anim_api.hh"
 #include "ED_axismeld_layout.hh"
 #include "ED_fileselect.hh"
+#include "ED_paint.hh"
 #include "ED_render.hh"
 #include "ED_scene.hh"
 #include "ED_screen.hh"
@@ -318,6 +319,7 @@ static void wm_ghostwindow_destroy(wmWindowManager *wm, wmWindow *win)
 
 void wm_window_free(bContext *C, wmWindowManager *wm, wmWindow *win)
 {
+  ed::sculpt_paint::axismeld_paint_forget_window(*win);
   /* Update context. */
   if (C) {
     WM_event_remove_handlers(C, &win->runtime->handlers);
@@ -3545,6 +3547,7 @@ Scene *WM_window_get_active_scene(const wmWindow *win)
  * back before the next redraw. No changes to the view layer or its object bits. */
 static void axismeld_window_invalidate_isolation(const wmWindow &win)
 {
+  ed::sculpt_paint::axismeld_paint_forget_window(win);
   if (!win.workspace_hook) {
     return;
   }
@@ -3657,9 +3660,11 @@ void WM_window_set_active_workspace(bContext *C, wmWindow *win, WorkSpace *works
   wmWindowManager *wm = CTX_wm_manager(C);
   wmWindow *win_parent = (win->parent) ? win->parent : win;
 
-  if (!ED_workspace_change(workspace, C, wm, win) &&
-      WM_window_get_active_workspace(win) != workspace &&
-      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  if (ED_workspace_change(workspace, C, wm, win)) {
+    ed::sculpt_paint::axismeld_paint_forget_window(*win);
+  }
+  else if (WM_window_get_active_workspace(win) != workspace &&
+           STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
   {
     /* A rejected request must not leave floating editors on the new page. */
     return;
@@ -3672,7 +3677,9 @@ void WM_window_set_active_workspace(bContext *C, wmWindow *win, WorkSpace *works
       if (screen->temp) {
         continue;
       }
-      ED_workspace_change(workspace, C, wm, &win_child);
+      if (ED_workspace_change(workspace, C, wm, &win_child)) {
+        ed::sculpt_paint::axismeld_paint_forget_window(win_child);
+      }
     }
   }
 }

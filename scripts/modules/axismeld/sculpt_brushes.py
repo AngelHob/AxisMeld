@@ -7,14 +7,50 @@ ASSET_PATH = 'brushes/essentials_brushes-mesh_sculpt.blend/Brush/'
 BRUSHES = {
     'sculpt.sculpt': ('Sculpt', 'Draw', 'DRAW'),
     'sculpt.smooth': ('Smooth', 'Smooth', 'SMOOTH'),
+    'sculpt.relax': ('Relax', 'Relax Slide', 'TOPOLOGY'),
     'sculpt.grab': ('Grab', 'Grab', 'GRAB'),
     'sculpt.pinch': ('Pinch', 'Pinch/Magnify', 'PINCH'),
     'sculpt.flatten': ('Flatten', 'Flatten/Contrast', 'PLANE'),
+    'sculpt.foamy': ('Foamy', 'Clay', 'CLAY'),
     'sculpt.scrape': ('Scrape', 'Scrape/Fill', 'PLANE'),
+    'sculpt.wax': ('Wax', 'Clay Strips', 'CLAY_STRIPS'),
+    'sculpt.knife': ('Knife', 'Draw Sharp', 'DRAW_SHARP'),
+    'sculpt.smear': ('Smear', 'Nudge', 'NUDGE'),
     'sculpt.bulge': ('Bulge', 'Inflate/Deflate', 'INFLATE'),
     'sculpt.freeze': ('Freeze', 'Mask', 'MASK'),
     'sculpt.fill': ('Fill', 'Fill/Deepen', 'PLANE'),
 }
+OPTIONS = {body + '.options': body for body in BRUSHES}
+
+# Keep the RTC stem in BRUSHES independent of the visible Blender adaptation.
+BRUSH_LABELS = {
+    'sculpt.relax': 'Relax Slide (Shift to Relax)',
+    'sculpt.foamy': 'Foamy (Clay)',
+    'sculpt.wax': 'Wax (Clay Strips)',
+    'sculpt.knife': 'Knife (Draw Sharp)',
+    'sculpt.smear': 'Smear (Nudge)',
+}
+BRUSH_HINTS = {
+    'sculpt.relax': 'Sculpt Mode: drag to slide. Use the Smooth gesture (Shift-drag by default) to relax.',
+    'sculpt.foamy': 'Sculpt Mode: build soft forms with Clay, which also flattens the surface slightly.',
+    'sculpt.wax': 'Sculpt Mode: add or remove material with the square falloff of Clay Strips.',
+    'sculpt.knife': 'Sculpt Mode: carve fine strokes with Draw Sharp, without a stamp or topology cuts.',
+    'sculpt.smear': 'Sculpt Mode: Nudge moves vertices along the brush area plane in the stroke direction.',
+}
+
+
+def resolve(reference, command):
+    """Accept only the paired Maya option belonging to this mapped brush."""
+    entry = BRUSHES.get(command)
+    if not entry:
+        return None
+    stem = entry[0]
+    row = 'maya.modeling.mesh_tools.sculpting_tools.' + stem.lower() + '_tool'
+    option = reference.get('options') or {}
+    if (reference.get('id') == row and reference.get('maya_command') == 'SetMesh' + stem + 'Tool' and
+            option.get('id') == row + '.options' and option.get('maya_command') == 'ShowMesh' + stem + 'ToolOptions'):
+        return command + '.options'
+    return None
 
 
 def available(context, key):

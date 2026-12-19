@@ -372,6 +372,8 @@ def generate_keymaps(base, bindings):
     elif hotbox_items:
         result.append(('AxisMeld Hotbox', {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'},
                        {'items': hotbox_items}))
+    from . import paint_return_keys
+    paint_return_keys.install(result, bindings)
     return result
 
 
@@ -477,7 +479,7 @@ def _command_modes(command, *, pose_space=False):
     if command in MENU_SET_COMMANDS or command in PANEL_DISPLAY_COMMANDS:
         return _VIEW_MODES
     if command == 'hotbox.open':
-        return _MODEL_MODES.union({'Pose'}) if pose_space else _MODEL_MODES
+        return _MODEL_MODES.union({'Pose', 'Sculpt'}) if pose_space else _MODEL_MODES
     targets = command_targets(command)
     return frozenset({'Object Mode', 'Mesh'}) if '3D View' in targets else frozenset(targets)
 
@@ -513,7 +515,7 @@ def addon_conflicts(keyconfig, bindings):
 
 
 def _pose_space_owner(keyconfigs):
-    """Mirror the two native Space hits in wm_axismeld_pose_space, without polling."""
+    """Mirror the shared Pose/Sculpt gate in wm_axismeld_playback_space, without polling."""
     def mapping(config, name):
         return next((km for km in config.keymaps if km.name == name and _map_modes(km)), None)
 

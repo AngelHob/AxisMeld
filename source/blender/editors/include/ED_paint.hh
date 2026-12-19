@@ -24,6 +24,7 @@ struct ImageUser;
 struct ImBuf;
 struct Main;
 struct Object;
+struct Paint;
 struct PaintModeSettings;
 struct PaintTileMap;
 struct ReportList;
@@ -32,6 +33,13 @@ struct UndoStep;
 struct UndoType;
 struct wmKeyConfig;
 struct wmOperator;
+struct wmWindow;
+
+namespace ed::sculpt_paint {
+enum class AxisMeldPaintAction : int { Check, Set, Clear };
+bool axismeld_paint_session(const bContext *C, const wmWindow &win, AxisMeldPaintAction action);
+void axismeld_paint_forget_window(const wmWindow &win);
+}  // namespace ed::sculpt_paint
 
 void ED_paint_cursor_start(Paint *paint, bool (*poll)(bContext *C));
 

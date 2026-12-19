@@ -23,6 +23,7 @@ from .modeling_mesh import MESH_TOOL_IDS
 from .pick_walk import AXISMELD_OT_pick_walk_loop
 from .make_hole_copy import AXISMELD_OT_m3_make_hole_copy
 from . import crease_sets, crease_tool, reorder_vertices, subdiv_hole, transfer_vertex_order
+from . import mesh_conform, mesh_flip, paint_reduce_weights, paint_return, sculpt_entry, sculpt_options
 from . import cleanup_selection, connect_edges, explicit_normals, polygon_filter, transfer_attributes, vertex_normal
 
 
@@ -1095,6 +1096,9 @@ COMMAND_POLLS = {
     'mesh.object_unsmooth': object_unsmooth.can_start,
     'mesh.object_unsmooth.options': object_unsmooth.can_start,
     'select.polygon_filter': polygon_filter.AXISMELD_OT_polygon_filter.poll,
+    **mesh_conform.COMMAND_POLLS,
+    **mesh_flip.COMMAND_POLLS,
+    **paint_reduce_weights.COMMAND_POLLS,
     **explicit_normals.COMMAND_POLLS,
     **smooth_display.COMMAND_POLLS,
     **subdiv_smoothness.COMMAND_POLLS,
@@ -1146,7 +1150,9 @@ COMMAND_POLLS = {
     'mesh.colors_reverse': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
 }
 
-classes = (*create_polygon_options.classes, *crease_tool.classes, *empty_poly_build.classes, *split_projected_copy.classes,
+classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.classes,
+           *paint_return.classes, *sculpt_entry.classes, *sculpt_options.classes,
+           *create_polygon_options.classes, *crease_tool.classes, *empty_poly_build.classes, *split_projected_copy.classes,
            *transform_components.classes, *object_retopology.classes, *object_unsmooth.classes,
            *bridge_faces.classes,
            nurbs_control.AXISMELD_OT_nurbs_control,

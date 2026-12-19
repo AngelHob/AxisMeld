@@ -16,6 +16,7 @@
 #include "DNA_space_types.h"
 #include "DNA_windowmanager_types.h"
 
+#include "ED_paint.hh"
 #include "ED_screen.hh"
 
 #include "UI_interface_c.hh"
@@ -857,6 +858,12 @@ static wmEvent *rna_Window_event_add_simulate(wmWindow *win,
   return WM_event_add_simulate(win, &e);
 }
 
+static bool rna_Window_axismeld_paint_session(wmWindow *win, bContext *C, const int action)
+{
+  return ed::sculpt_paint::axismeld_paint_session(
+      C, *win, ed::sculpt_paint::AxisMeldPaintAction(action));
+}
+
 static Scene *rna_Window_find_playing_scene(wmWindow *win, const bool scrub)
 {
   return ED_screen_find_playing_scene(WM_window_get_active_screen(win), scrub);
@@ -995,6 +1002,20 @@ void RNA_api_window(StructRNA *srna)
 {
   FunctionRNA *func;
   PropertyRNA *parm;
+
+  using PaintAction = ed::sculpt_paint::AxisMeldPaintAction;
+  static const EnumPropertyItem paint_actions[] = {
+      {int(PaintAction::Check), "CHECK", 0, "Check", "Check the current paint session"},
+      {int(PaintAction::Set), "SET", 0, "Set", "Remember an explicit AxisMeld paint entry"},
+      {int(PaintAction::Clear), "CLEAR", 0, "Clear", "Forget the matching paint session"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  func = RNA_def_function(srna, "axismeld_paint_session", "rna_Window_axismeld_paint_session");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Track the current AxisMeld paint tool handoff");
+  RNA_def_enum(func, "action", paint_actions, int(PaintAction::Check), "Action", "");
+  parm = RNA_def_boolean(func, "success", false, "Success", "The requested action succeeded");
+  RNA_def_function_return(func, parm);
 
   func = RNA_def_function(srna, "cursor_warp", "WM_cursor_warp");
   parm = RNA_def_int(func, "x", 0, INT_MIN, INT_MAX, "", "", INT_MIN, INT_MAX);

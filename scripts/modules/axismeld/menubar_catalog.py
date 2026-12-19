@@ -10,7 +10,7 @@ from hashlib import sha256
 
 from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
                                 visible_children)
-from .menubar_actions import ACTIONS, PANEL_ROWS
+from .menubar_actions import ACTIONS, PANEL_BINDINGS, PANEL_ROWS, WINDOW_ADAPTERS
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
 from . import export_selection, maya_options
@@ -223,6 +223,7 @@ KEY_ICONS = {
     'file.save': 'FILE_TICK', 'file.save_as': 'FILE_TICK', 'file.save_copy': 'DUPLICATE',
     'file.import': 'IMPORT', 'file.export': 'EXPORT', 'file.export_selection': 'PACKAGE', 'file.quit': 'QUIT',
     'file.view_image': 'IMAGE_DATA', 'file.view_sequence': 'FILE_MOVIE',
+    'window.playblast': 'RENDER_ANIMATION',
     'mesh.create_pipe': 'MOD_SOLIDIFY', 'mesh.create_helix': 'MOD_SCREW', 'mesh.create_gear': 'SETTINGS',
     'mesh.create_soccer_ball': 'MESH_ICOSPHERE', 'mesh.create_platonic': 'MESH_DATA',
     'snap.together': 'SNAP_FACE',
@@ -365,7 +366,11 @@ def build_menubar():
             if resolved:
                 key, hint = resolved
                 result['options'].update(kind='command', command=key, reason=hint)
-            if reference['id'] in _PANEL_ROWS:
+            editor = PANEL_BINDINGS.get((reference['id'], identity)) if root_id == 'common.windows' else None
+            if editor in WINDOW_ADAPTERS:
+                result.update(kind='action', command='', action_key=editor, icon=ACTIONS[editor]['icon'],
+                              label=ACTIONS[editor]['label'], reason=ACTIONS[editor]['reason'])
+            elif reference['id'] in _PANEL_ROWS:
                 key = _PANEL_ROWS[reference['id']]
                 result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],
                               reason=ACTIONS[key]['reason'])

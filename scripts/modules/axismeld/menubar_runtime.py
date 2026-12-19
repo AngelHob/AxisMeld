@@ -6,7 +6,7 @@ Native File/Window/Render draw entries deliberately do not use this module.
 """
 from dataclasses import dataclass, replace
 import json
-from . import hotbox_sets, viewport_actions, viewport_hud, window_preferences
+from . import hotbox_sets, viewport_actions, viewport_hud, window_preferences, window_preview
 from .modeling_common import WINDOW_UI_COMMANDS
 from .tool_hotbox import TRANSFORM_OPTIONS
 
@@ -141,6 +141,8 @@ def _backend(kind, key):
     if kind == 'command':
         if key in {hotbox_sets.CREATE, hotbox_sets.EDITOR}:
             return hotbox_sets
+        if key in {window_preview.PLAY, window_preview.OPTIONS}:
+            return window_preview
         if key in window_preferences.COMMANDS:
             return window_preferences
         if key in viewport_hud.COMMANDS:
@@ -165,7 +167,8 @@ def _prepare(context, kind, key, token):
     if backend is None:
         return None, None
     needs_viewport = not (backend is window_preferences or key in WINDOW_UI_COMMANDS or
-                          (kind == 'action' and (key.startswith('editor.') or key == 'properties.render')))
+                          (kind == 'action' and (key.startswith('editor.') or key in {
+                              'properties.render', 'window.attribute_spreadsheet', 'window.file_paths'})))
     captured = token if token else source_token(context)
     return backend, _from_token(context, captured, needs_viewport)
 
@@ -244,7 +247,7 @@ def state(context, kind, key, token=''):
         return None
     try:
         backend, source = _prepare(context, kind, key, token)
-        if backend is None or backend is window_preferences or backend is hotbox_sets or source is None:
+        if backend is None or backend in (window_preferences, window_preview, hotbox_sets) or source is None:
             return None
         with _override(source):
             value = backend.command_state(bpy.context, key)

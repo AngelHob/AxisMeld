@@ -645,6 +645,19 @@ def _route_allowed(context, action):
             (action != 'RESET' or bool(_builtin(context.workspace) and not _current(context.workspace))))
 
 
+def window_items(nodes):
+    """Add the AxisMeld FX layout without claiming Maya's Bifrost module workspace."""
+    identifier = WORKSPACE_MENU + '.fx'
+    if any(node['id'] == identifier for node in nodes):
+        return nodes
+    result = list(nodes)
+    index = next((i + 1 for i, node in enumerate(nodes) if node['id'] == WORKSPACE_MENU + '.animation'),
+                 len(result))
+    result.insert(index, dict(id=identifier, kind='command', label=PRESETS['FX'][0],
+                              indicator='radio', children=[], origin='axismeld'))
+    return result
+
+
 def draw_window_item(row, context, node):
     action, target = WORKSPACE_ROWS[node['id']]
     row.operator_context = 'INVOKE_DEFAULT'

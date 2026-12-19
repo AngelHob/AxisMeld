@@ -57,7 +57,47 @@ def _brush_ready(context, allow_default):
     return 'FINISHED' in result and sculpt_brushes.active(context, 'sculpt.sculpt')
 
 
-def run(context, obj, operator, *, options=False):
+def _brush_reference(context):
+    paint = context.tool_settings.sculpt
+    ref = paint and paint.brush_asset_reference
+    if not ref:
+        if paint and paint.brush:
+            raise ValueError
+        return None
+    if ref.asset_library_type != 'ESSENTIALS' or not ref.relative_asset_identifier:
+        raise ValueError
+    return (ref.asset_library_type, ref.asset_library_identifier, ref.relative_asset_identifier)
+
+
+def can_replace_brush(context):
+    try:
+        _brush_reference(context)
+        return True
+    except _ERRORS:
+        return False
+
+
+def _restore_brush(context, tool_id, reference):
+    tool = _tool(context)
+    if tool_id and (not tool or tool.idname != tool_id):
+        bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', False, name=tool_id, space_type='VIEW_3D')
+    if reference:
+        try:
+            unchanged = _brush_reference(context) == reference and context.tool_settings.sculpt.brush
+        except _ERRORS:
+            unchanged = False
+        if not unchanged:
+            library, identifier, asset = reference
+            bpy.ops.brush.asset_activate(
+                'EXEC_DEFAULT', False, asset_library_type=library, asset_library_identifier=identifier,
+                relative_asset_identifier=asset, use_toggle=False)
+        if _brush_reference(context) != reference or not context.tool_settings.sculpt.brush:
+            raise RuntimeError
+    if tool_id and _tool(context).idname != tool_id:
+        raise RuntimeError
+
+
+def run(context, obj, operator, *, options=False, brush_command=''):
     from bl_ui.space_axismeld_dock import menu_panel
     from bl_ui.space_axismeld_layout import _t
 
@@ -70,6 +110,13 @@ def run(context, obj, operator, *, options=False):
     layer = context.view_layer
     previous = layer.objects.active
     selected = obj.select_get(view_layer=layer)
+    if brush_command:
+        if (brush_command not in sculpt_brushes.BRUSHES or not selected or previous != obj or
+                not can_replace_brush(context)):
+            return {'CANCELLED'}
+        reference = _brush_reference(context)
+        tool = _tool(context)
+        tool_id = tool.idname if tool else ''
     paint = context.tool_settings.sculpt
     allow_default = not paint or not (paint.brush or paint.brush_asset_reference)
     toggle = bpy.ops.sculpt.sculptmode_toggle
@@ -82,11 +129,34 @@ def run(context, obj, operator, *, options=False):
                 not allowed(context, obj) or not toggle.poll()):
             raise RuntimeError
         if ('FINISHED' not in toggle('EXEC_DEFAULT', False) or obj.mode != 'SCULPT' or
-                context.sculpt_object != obj or not _brush_ready(context, allow_default)):
+                context.sculpt_object != obj):
+            raise RuntimeError
+        if brush_command:
+            from . import modeling_adapter
+            # On first entry Blender may initialize the active brush and the tool.
+            if not reference:
+                reference = _brush_reference(context)
+            if not reference or not context.tool_settings.sculpt.brush:
+                raise RuntimeError
+            if not tool_id:
+                tool = _tool(context)
+                tool_id = tool.idname if tool else ''
+            if not sculpt_brushes.active(context, brush_command):
+                result = modeling_adapter.run(context, brush_command, invoke=False)
+                if 'FINISHED' not in result or not sculpt_brushes.active(context, brush_command):
+                    raise RuntimeError
+        elif not _brush_ready(context, allow_default):
             raise RuntimeError
         if options and not menu_panel(context, 'TOOL', show=True)[0]:
             raise RuntimeError
     except _ERRORS:
+        restored = True
+        if brush_command and obj.mode == 'SCULPT' and context.active_object == obj:
+            try:
+                _restore_brush(context, tool_id, reference)
+            except _ERRORS:
+                # A failed asset lookup must not prevent restoring Object Mode.
+                restored = False
         try:
             if obj.mode == 'SCULPT' and context.active_object == obj and toggle.poll():
                 toggle('EXEC_DEFAULT', False)
@@ -96,7 +166,7 @@ def run(context, obj, operator, *, options=False):
                 obj.select_set(selected, view_layer=layer)
             if layer.objects.active != previous:
                 layer.objects.active = previous
-            if layer.objects.active != previous or obj.select_get(view_layer=layer) != selected:
+            if not restored or layer.objects.active != previous or obj.select_get(view_layer=layer) != selected:
                 raise RuntimeError
         except _ERRORS:
             operator.report({'ERROR'}, _t(context, 'Incomplete rollback. Undo this operation.',
@@ -105,4 +175,8 @@ def run(context, obj, operator, *, options=False):
         operator.report({'WARNING'}, _t(context, 'Could not activate the sculpt brush or its settings',
                                         '无法启用雕刻笔刷或打开工具设置'))
         return {'CANCELLED'}
+    # Only here has entry succeeded, including any requested sidebar. The earlier
+    # FINISHED return is reserved for recovery via Undo and is not a new session.
+    from . import paint_return
+    paint_return.remember(context)
     return {'FINISHED'}

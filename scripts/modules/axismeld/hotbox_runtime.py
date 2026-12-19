@@ -7,7 +7,7 @@ import logging
 from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
-from . import hotbox_files
+from . import hotbox_files, window_preview
 from .menubar_native import MEDIA_ROWS
 from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
 from . import custom_axis, hotbox_sets, menubar_actions, symmetry, tool_actions, viewport_actions, viewport_hud, window_preferences
@@ -88,7 +88,7 @@ SUPPORTED_COMMANDS = frozenset({
     *menubar_actions.HOTBOX_WINDOWS,
     *menubar_actions.HOTBOX_CREATES,
     *WORKSPACE_COMMANDS,
-    *window_preferences.COMMANDS,
+    *window_preferences.COMMANDS, *window_preview.ROWS,
     'file.open', 'file.save_as', 'file.import_svg', 'tool.empty_poly_build', 'tool.empty_poly_build.options',
     *MEDIA_ROWS, *hotbox_files.ROWS,
     *OBJECT_TOOLS,
@@ -205,6 +205,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
                 return window_preferences.run(ctx, key)
 
             return space_axismeld_dock._after_hotbox_release(context, after_release, defer=True)
+        if command in window_preview.ROWS:
+            return {'CANCELLED'} if polygon_row else window_preview.hotbox(context, command)
         if command in menubar_actions.WINDOW_EDITOR_ROWS:
             from bl_ui import space_axismeld_dock
             return space_axismeld_dock.hotbox_open_editor(context, command)
@@ -771,8 +773,15 @@ def validate_snapshot(value):
                         (children and (node['command'] != viewport_actions.LOOK_THROUGH or
                                        children[0]['kind'] != 'disabled'))):
                     raise ValueError('Invalid Panels row')
+            elif node['command'] in window_preview.ROWS or identifier in window_preview.ROWS.values():
+                if not window_preview.valid_row(identifier, node['command'], parent_id, parent_command, children):
+                    raise ValueError('Invalid Windows preview command')
             elif node['command'] in panels or identifier in panels.values():
+                target_parent = identifier.rpartition('.')[0]
+                if target_parent == 'maya.common.windows':
+                    target_parent = 'common.windows'
                 if (panels.get(node['command']) != identifier or children or
+                        (node['command'] in menubar_actions.WINDOW_EDITOR_ROWS and parent_id != target_parent) or
                         (node['command'] == 'properties.render' and
                          parent_id != 'maya.common.windows.rendering_editors')):
                     raise ValueError('Invalid Windows editor row')
@@ -1040,10 +1049,12 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                 context, node['command'], cache=capability_cache)
         elif (node['command'] in menubar_actions.HOTBOX_WINDOWS or
               node['command'] in menubar_actions.HOTBOX_CREATES):
-            if node['command'] in menubar_actions.WINDOW_EDITOR_ROWS:
+            if node['command'] in menubar_actions.WINDOW_EDITOR_ROWS and node['command'].startswith('editor.'):
                 from .translations import iface
                 node['label'] = iface(node['label']) + ' (' + iface('New Window') + ')'
             enabled, reason = menubar_actions.available(context, node['command'], hotbox=True)
+        elif node['command'] in window_preview.ROWS:
+            enabled, reason = window_preview.available(context, node['command'])
         elif node['command'] in hotbox_files.ROWS:
             enabled, reason = hotbox_files.available(context, node['command'])
         elif node['command'] in MEDIA_ROWS:

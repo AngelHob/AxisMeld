@@ -46,8 +46,44 @@ PANEL_ROWS = {
     'properties.tool_settings': _PANEL_PREFIX + 'tool_settings',
     'properties.render': 'maya.common.windows.rendering_editors.render_settings',
 }
-# Keep hotbox-only bindings out of the main menu's native action placement.
+# Use the captured row and the runtime command together. Other menu sets can
+# contain identically named commands with a different window or panel target.
+WINDOW_ADAPTERS = {
+    'window.file_paths': (_PANEL_PREFIX + 'file_path_editor', 'FilePathEditor'),
+    'window.display_layers': (_PANEL_PREFIX + 'display_layer_editor', 'DisplayLayerEditorWindow'),
+    'window.component_editor': (_PANEL_PREFIX + 'component_editor', 'ComponentEditor'),
+    'editor.viewport': ('maya.common.windows.general_editors.viewport', 'DisplayViewport'),
+    'window.attribute_spreadsheet': ('maya.common.windows.general_editors.attribute_spread_sheet', 'SpreadSheetEditor'),
+    'editor.text': ('maya.common.windows.general_editors.script_editor', 'ScriptEditor'),
+    'editor.console': ('maya.common.windows.general_editors.command_shell', 'CommandShell'),
+    'editor.nla': ('maya.common.windows.animation_editors.time_editor', 'TimeEditorWindow'),
+    'editor.shape': ('maya.common.windows.animation_editors.shape_editor', 'ShapeEditor'),
+    'editor.shader': ('maya.common.windows.rendering_editors.hypershade', 'HypershadeWindow'),
+    'editor.nodes': ('maya.common.windows.node_editor', 'NodeEditorWindow'),
+    'editor.assets': ('maya.common.windows.content_browser', 'OpenContentBrowser'),
+}
+LEGACY_EDITORS = ('editor.text', 'editor.console', 'editor.nla', 'editor.shader')
+for _key, _label, _icon, _hint in (
+        ('window.display_layers', 'Display Layer Editor (Collections)', 'OUTLINER_COLLECTION',
+         'Manage collections in the current view layer without changing the layout'),
+        ('window.file_paths', 'File Path Editor (Read Only)', 'FILE_FOLDER',
+         'Browse and copy referenced file paths without relinking files'),
+        ('window.component_editor', 'Component Editor · Active Vertex Weights', 'GROUP_VERTEX',
+         'Edit existing weights on the active vertex in the native Vertex Weights panel'),
+        ('editor.viewport', '3D Viewport (New Window)', 'VIEW3D',
+         "Open an independent 3D viewport and keep the current layout"),
+        ('window.attribute_spreadsheet', 'Attribute Spread Sheet (Transforms)', 'SPREADSHEET',
+         "Edit individual transform values of selected objects in a table"),
+        ('editor.shape', 'Shape Key Editor (New Window)', 'SHAPEKEY_DATA',
+         "Open the active object's existing shape keys in a new Dope Sheet"),
+        ('editor.nodes', 'Node Editor (New Window)', 'NODETREE',
+         "Choose Geometry Nodes or Compositor in a new window"),
+        ('editor.assets', 'Asset Browser (New Window)', 'ASSET_MANAGER',
+         "Browse Blender assets in a new window")):
+    ACTIONS[_key] = dict(label=_label, category='Windows', section=(), icon=_icon, reason=_hint)
+
 WINDOW_EDITOR_ROWS = {
+    **{key: row for key, (row, _) in WINDOW_ADAPTERS.items()},
     'editor.outliner': 'maya.common.windows.outliner',
     'editor.graph': 'maya.common.windows.animation_editors.graph_editor',
     'editor.dopesheet': 'maya.common.windows.animation_editors.dope_sheet',
@@ -62,6 +98,7 @@ HOTBOX_CREATES = {
 }
 CREATE_BINDINGS = {(row, ACTIONS[key]['maya_command']): key for key, row in HOTBOX_CREATES.items()}
 PANEL_BINDINGS = {
+    **{pair: key for key, pair in WINDOW_ADAPTERS.items()},
     (PANEL_ROWS['window.raise_main_window'], 'RaiseMainWindow'): 'window.raise_main_window',
     (PANEL_ROWS['window.raise_application_windows'], 'RaiseApplicationWindows'): 'window.raise_application_windows',
     (WINDOW_EDITOR_ROWS['editor.outliner'], 'OutlinerWindow'): 'editor.outliner',
@@ -132,6 +169,12 @@ def _live_window(context):
                 any(_identity(item) == _identity(window) for item in manager.windows))
 
 
+def shape_target(context):
+    obj = getattr(context, 'active_object', None)
+    keys = getattr(getattr(obj, 'data', None), 'shape_keys', None)
+    return (obj.session_uid, keys.session_uid) if keys else ()
+
+
 def available(context, key, *, hotbox=False):
     if key not in ACTIONS:
         return False, 'Unknown menubar action'
@@ -158,9 +201,26 @@ def available(context, key, *, hotbox=False):
             from bl_ui import space_axismeld_dock
             if not space_axismeld_dock.hotbox_editor_available(context):
                 return False, 'Source window is unavailable'
-        if key.startswith('editor.') or key == 'properties.render':
+        if key == 'window.file_paths':
+            from . import file_path_editor
+            return file_path_editor.available(context)
+        if key == 'window.display_layers':
+            from . import window_layers
+            return window_layers.available(context)
+        if key == 'window.component_editor':
+            from . import component_editor
+            return component_editor.available(context)
+        if key.startswith('editor.') or key in {'properties.render', 'window.attribute_spreadsheet'}:
             if bpy.app.background:
                 return False, 'Editor windows require the graphical application'
+            if key == 'window.attribute_spreadsheet':
+                from . import attribute_spreadsheet
+                return attribute_spreadsheet.available(context)
+            if key == 'editor.nodes':
+                from . import window_node_choice
+                return window_node_choice.available(context)
+            if key == 'editor.shape' and not shape_target(context):
+                return False, 'The active object has no shape keys'
             if key == 'properties.render' and _render_editor(context):
                 return True, ''
             with bpy.context.temp_override(window=context.window):
@@ -200,6 +260,8 @@ def _open_editor(context, key):
         area = target.screen.areas[0]
         if key == 'properties.render':
             area_type, subtype = 'PROPERTIES', 'RENDER'
+        elif key == 'editor.shape':
+            area_type, subtype = 'DOPESHEET_EDITOR', 'SHAPEKEY'
         else:
             _, area_type, subtype, _ = _EDITORS[key[7:]]
         with bpy.context.temp_override(window=target, area=area):
@@ -212,6 +274,10 @@ def _open_editor(context, key):
                 area.spaces.active.tree_type = subtype
                 if area.spaces.active.tree_type != subtype:
                     raise RuntimeError('Node editor subtype did not change')
+            elif subtype == 'SHAPEKEY':
+                area.spaces.active.mode = 'SHAPEKEY'
+                if area.spaces.active.mode != 'SHAPEKEY':
+                    raise RuntimeError('Shape Key Editor is unavailable')
             elif subtype == 'UV':
                 area.ui_type = 'UV'
                 if area.ui_type != 'UV':
@@ -247,6 +313,25 @@ def run(context, key, *, hotbox=False):
             from . import property_navigation
             return property_navigation._set_tab(*editor, 'RENDER')
         return _open_editor(context, key)
+    if key == 'window.file_paths':
+        from . import file_path_editor
+        return file_path_editor.run(context)
+    if key == 'window.display_layers':
+        from . import window_layers
+        return window_layers.run(context)
+    if key == 'window.component_editor':
+        from . import component_editor
+        return component_editor.run(context)
+    if key == 'window.attribute_spreadsheet':
+        from . import attribute_spreadsheet
+        return attribute_spreadsheet.run(context)
+    if key == 'editor.nodes':
+        from . import window_node_choice
+        return window_node_choice.run(context)
+    if key in {'editor.viewport', 'editor.assets'}:
+        editor = 'VIEW_3D' if key == 'editor.viewport' else 'ASSETS'
+        with bpy.context.temp_override(window=context.window):
+            return bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor=editor)
     if key.startswith('editor.'):
         return _open_editor(context, key)
     _, name, props, _, _, _ = _CREATES[key[7:]]

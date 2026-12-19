@@ -18,8 +18,10 @@ WORKSPACE_MENU = 'maya.common.windows.workspaces'
 WORKSPACE_ROWS = {
     WORKSPACE_MENU + '.general': ('PRESET', 'GENERAL'),
     WORKSPACE_MENU + '.modeling_standard': ('PRESET', 'MODELING'),
+    WORKSPACE_MENU + '.uv_editing': ('PRESET', 'UV'),
     WORKSPACE_MENU + '.rigging': ('PRESET', 'RIGGING'),
     WORKSPACE_MENU + '.animation': ('PRESET', 'ANIMATION'),
+    WORKSPACE_MENU + '.fx': ('PRESET', 'FX'),
     WORKSPACE_MENU + '.rendering_standard': ('PRESET', 'RENDERING'),
     WORKSPACE_MENU + '.reset_current_workspace_to_factory_default': ('RESET', ''),
     WORKSPACE_MENU + '.save_current_workspace_as': ('SAVE', ''),

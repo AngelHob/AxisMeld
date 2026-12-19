@@ -2897,6 +2897,15 @@ static bool view3d_panel_vgroup_poll(const bContext *C, PanelType * /*pt*/)
   return false;
 }
 
+static bool axismeld_vertex_weights_popover_poll(const bContext *C, PanelType *pt)
+{
+  const ARegion *region = CTX_wm_region(C);
+  const Object *ob = CTX_data_edit_object(C);
+  return region && region->regiontype == RGN_TYPE_WINDOW && CTX_wm_view3d(C) &&
+         axismeld_dock_workspace(C) && ob && ob->type == OB_MESH &&
+         ob == CTX_data_active_object(C) && view3d_panel_vgroup_poll(C, pt);
+}
+
 static void update_active_vertex_weight(bContext *C, void *arg1, void * /*arg2*/)
 {
   View3D *v3d = CTX_wm_view3d(C);
@@ -4083,6 +4092,18 @@ void view3d_buttons_register(ARegionType *art)
   pt->draw = view3d_panel_vgroup;
   pt->poll = view3d_panel_vgroup_poll;
   BLI_addtail(&art->paneltypes, pt);
+
+  /* The region owns this popover. Keep it out of the regular Item sidebar. */
+  pt = MEM_new_zeroed<PanelType>("AxisMeld vertex weights popover");
+  STRNCPY_UTF8(pt->idname, "VIEW3D_PT_axismeld_vertex_weights");
+  STRNCPY_UTF8(pt->label, N_("Vertex Weights"));
+  STRNCPY_UTF8(pt->context, "axismeld_vertex_weights");
+  STRNCPY_UTF8(pt->translation_context, BLT_I18NCONTEXT_DEFAULT_BPYRNA);
+  pt->ui_units_x = 22;
+  pt->draw = view3d_panel_vgroup;
+  pt->poll = axismeld_vertex_weights_popover_poll;
+  BLI_addtail(&art->paneltypes, pt);
+  WM_paneltype_add(pt);
 
   pt = MEM_new_zeroed<PanelType>("spacetype view3d panel curves");
   STRNCPY_UTF8(pt->idname, "VIEW3D_PT_curves");

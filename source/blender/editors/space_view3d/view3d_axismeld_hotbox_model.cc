@@ -160,6 +160,32 @@ constexpr char hardware_texturing[] = "view.hardware_texturing";
 constexpr char apply_shading[] = "view.apply_shading";
 constexpr char x_ray_joints[] = "view.x_ray_joints";
 constexpr char depth_of_field[] = "view.depth_of_field";
+/* Independent Windows actions have no option cells. The same Maya RTC can
+ * mean "replace this area" in Panels, so also pin the exact parent. */
+struct WindowEditorRow {
+  const char *command;
+  const char *row;
+};
+constexpr WindowEditorRow window_editors[] = {
+    {"window.display_layers", "maya.common.windows.general_editors.display_layer_editor"},
+    {"window.file_paths", "maya.common.windows.general_editors.file_path_editor"},
+    {"window.render_view", "maya.common.windows.rendering_editors.render_view"},
+    {"window.output_window", "maya.common.windows.output_window"},
+    {"editor.outliner", "maya.common.windows.outliner"},
+    {"editor.graph", "maya.common.windows.animation_editors.graph_editor"},
+    {"editor.dopesheet", "maya.common.windows.animation_editors.dope_sheet"},
+    {"window.component_editor", "maya.common.windows.general_editors.component_editor"},
+    {"editor.viewport", "maya.common.windows.general_editors.viewport"},
+    {"window.attribute_spreadsheet", "maya.common.windows.general_editors.attribute_spread_sheet"},
+    {"editor.text", "maya.common.windows.general_editors.script_editor"},
+    {"editor.console", "maya.common.windows.general_editors.command_shell"},
+    {"editor.nla", "maya.common.windows.animation_editors.time_editor"},
+    {"editor.shape", "maya.common.windows.animation_editors.shape_editor"},
+    {"editor.shader", "maya.common.windows.rendering_editors.hypershade"},
+    {"editor.nodes", "maya.common.windows.node_editor"},
+    {"editor.assets", "maya.common.windows.content_browser"},
+};
+
 const std::unordered_set<std::string> commands = {"tool.select",
                                                   "display.hud_camera_names",
                                                   "display.hud_current_frame",
@@ -211,9 +237,25 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.script_editor",
                                                   "panel.shape_editor",
                                                   "view.look_through_selected",
+                                                  "window.display_layers",
+                                                  "window.file_paths",
+                                                  "window.render_view",
+                                                  "window.output_window",
+                                                  "window.playblast",
+                                                  "window.playblast.options",
                                                   "editor.outliner",
                                                   "editor.graph",
                                                   "editor.dopesheet",
+                                                  "window.component_editor",
+                                                  "editor.viewport",
+                                                  "window.attribute_spreadsheet",
+                                                  "editor.text",
+                                                  "editor.console",
+                                                  "editor.nla",
+                                                  "editor.shape",
+                                                  "editor.shader",
+                                                  "editor.nodes",
+                                                  "editor.assets",
                                                   "properties.render",
                                                   "properties.attribute",
                                                   "properties.channel",
@@ -230,8 +272,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "preferences.plug_in_manager",
                                                   "workspace.general",
                                                   "workspace.modeling_standard",
+                                                  "workspace.uv_editing",
                                                   "workspace.rigging",
                                                   "workspace.animation",
+                                                  "workspace.fx",
                                                   "workspace.rendering_standard",
                                                   "workspace.reset_current_workspace_to_factory_default",
                                                   "workspace.save_current_workspace_as",
@@ -592,11 +636,24 @@ struct Parser {
         {
           return false;
         }
-        if (!panel_matches("editor.outliner", "maya.common.windows.outliner") ||
-            !panel_matches("editor.graph", "maya.common.windows.animation_editors.graph_editor") ||
-            !panel_matches("editor.dopesheet", "maya.common.windows.animation_editors.dope_sheet"))
+        if (((out.command == "window.playblast") != (out.id == "maya.common.windows.playblast")) ||
+            (out.command == "window.playblast" &&
+             (parent_id != "common.windows" || children->elements().size() != 1)) ||
+            !panel_matches("window.playblast.options", "maya.common.windows.playblast.options") ||
+            (out.command == "window.playblast.options" &&
+             (parent_id != "maya.common.windows.playblast" || parent_command != "window.playblast")))
         {
           return false;
+        }
+        for (const WindowEditorRow &editor : window_editors) {
+          if (out.command == editor.command || out.id == editor.row) {
+            const std::string_view row = editor.row;
+            const std::string_view parent = row.substr(0, row.rfind('.'));
+            const std::string_view expected = parent == "maya.common.windows" ? "common.windows" : parent;
+            if (!panel_matches(editor.command, editor.row) || parent_id != expected) {
+              return false;
+            }
+          }
         }
         for (const CameraDrag &drag : camera_drags) {
           if (out.command == drag.command || out.id == drag.row) {
@@ -729,7 +786,8 @@ struct Parser {
         }
         constexpr std::string_view workspace_prefix = "workspace.";
         if (out.command.starts_with(workspace_prefix) &&
-            out.id != "maya.common.windows.workspaces." + out.command.substr(workspace_prefix.size()))
+            (parent_id != "maya.common.windows.workspaces" || !children->elements().is_empty() ||
+             out.id != "maya.common.windows.workspaces." + out.command.substr(workspace_prefix.size())))
         {
           return false;
         }
@@ -781,6 +839,8 @@ struct Parser {
         return false;
       if (out.kind != MenuKind::Menu &&
           (next.id != out.id + ".options" ||
+           (out.command == "window.playblast" &&
+            (next.kind != MenuKind::Command || next.command != "window.playblast.options")) ||
            (out.command == "view.camera_pan_zoom" &&
             (next.kind != MenuKind::Command || next.command != "view.camera_pan_zoom_values")) ||
            ((file_action || create_action || drag_action ||

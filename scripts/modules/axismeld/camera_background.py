@@ -113,8 +113,13 @@ class AXISMELD_OT_image_plane_attributes(Operator):
             return {'CANCELLED'}
         return context.window_manager.invoke_popup(self, width=360)
 
+    def execute(self, context):
+        # The popup template requires an exec callback even for native property
+        # buttons. Replaying this operator must never write camera defaults.
+        return {'FINISHED'} if self._resolve(context) is not None else {'CANCELLED'}
+
     def _resolve(self, context):
-        if _attributes_origin(context) != self._origin:
+        if not getattr(self, '_origin', None) or _attributes_origin(context) != self._origin:
             return None
         for index, bg in enumerate(context.space_data.camera.data.background_images):
             if self.slot == _slot_key(self._origin, index, bg):

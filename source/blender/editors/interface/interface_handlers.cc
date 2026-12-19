@@ -1660,6 +1660,25 @@ static void apply_but_CURVEPROFILE(bContext *C, Button *but, HandleButtonData *d
 /** \name Button Drag Multi-Number
  * \{ */
 
+/* A row in the transform table belongs to a specific object. Neither Alt nor a
+ * drag across another row should turn one cell edit into a selection edit. */
+static bool axismeld_attribute_cell(const Button *but)
+{
+  if (but->rnapoin.type != RNA_Object || !but->rnaprop || but->rnaindex < 0 ||
+      RNA_property_type(but->rnaprop) != PROP_FLOAT)
+  {
+    return false;
+  }
+  const auto marker = button_context_string_get(but, "axismeld_attribute_cell");
+  return marker && *marker == "1" &&
+         ELEM(StringRef(RNA_property_identifier(but->rnaprop)),
+              "location",
+              "rotation_euler",
+              "rotation_quaternion",
+              "rotation_axis_angle",
+              "scale");
+}
+
 #ifdef USE_DRAG_MULTINUM
 
 /* Small multi-but API. */
@@ -1772,7 +1791,7 @@ static bool multibut_states_tag(Button *but_active, HandleButtonData *data, cons
 
       /* drag checks */
       if (but_active != &but) {
-        if (button_is_compatible(but_active, &but)) {
+        if (button_is_compatible(but_active, &but) && !axismeld_attribute_cell(&but)) {
 
           BLI_assert(but.active == nullptr);
 
@@ -2178,6 +2197,9 @@ static bool axismeld_channel_writable(PointerRNA &ptr, PropertyRNA *prop, const 
 
 static bool selectcontext_begin(bContext *C, Button *but, uiSelectContextStore *selctx_data)
 {
+  if (axismeld_attribute_cell(but)) {
+    return false;
+  }
   PointerRNA lptr;
   PropertyRNA *lprop;
   bool success = false;
@@ -9699,7 +9721,9 @@ static int do_button(bContext *C, Block *block, Button *but, const wmEvent *even
 
             normalize_v2_v2(dir_nor_drag, data->multi_data.drag_dir);
 
-            if (fabsf(dot_v2v2(dir_nor_drag, dir_nor_y)) > DRAG_MULTINUM_THRESHOLD_VERTICAL) {
+            if (fabsf(dot_v2v2(dir_nor_drag, dir_nor_y)) > DRAG_MULTINUM_THRESHOLD_VERTICAL &&
+                !axismeld_attribute_cell(but))
+            {
               data->multi_data.init = HandleButtonMulti::INIT_SETUP;
               data->multi_data.drag_lock_x = event->xy[0];
             }

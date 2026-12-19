@@ -8,7 +8,7 @@ from .polygon_display_keys import (CULLING_ACTIONS, CULLING_HINT,
                                    CUSTOM, CUSTOM_HINT, CUSTOM_OPTION, CUSTOM_OPTION_HINT, LIMIT, LIMIT_HINT,
                                    POLYGON_ACTIONS, RESET, POLYGON_HINT, RESET_HINT,
                                    ATTRIBUTE_HINT, ATTRIBUTE_SAMPLES)
-from .sculpt_brushes import ASSET_PATH, BRUSHES
+from .sculpt_brushes import ASSET_PATH, BRUSHES, BRUSH_HINTS, BRUSH_LABELS
 
 _M = ('EDIT_MESH',)
 _SOURCE = {
@@ -816,12 +816,38 @@ for domain in ('edge', 'face'):
               'mesh.mark_freestyle_' + domain, category='Mesh Display', section=('Data Marks',),
               requires='edges' if domain == 'edge' else 'faces', kwargs={'clear': clear})
 
+for _options in (False, True):
+    _suffix = '.options' if _options else ''
+    _add('mesh.conform' + _suffix, 'Conform to Live Surface' + (' Options' if _options else ''),
+         'Mesh', 'axismeld.mesh_conform', requires='mesh', section=('Remesh',),
+         invoke=_options, replayable=False, kwargs={'show_options': _options},
+         maya=('ConformPolygonOptions' if _options else 'ConformPolygon',),
+         source='scripts/modules/axismeld/mesh_conform.py',
+         difference='Project onto the Live surface with a dynamic Shrinkwrap modifier. The effect also applies to rendering.')
+    _add('mesh.paint_reduce_weights' + _suffix, 'Paint Reduce Weights' + (' Options' if _options else ''),
+         'Mesh Tools', 'axismeld.paint_reduce_weights', requires='mesh',
+         invoke=True, replayable=False, kwargs={'show_options': _options},
+         maya=('PaintReduceWeightsToolOptions' if _options else 'PaintReduceWeightsTool',),
+         source='scripts/modules/axismeld/paint_reduce_weights.py',
+         difference='Paint the existing Collapse vertex group on the base mesh. View reduction in Object Mode.')
+
+_edit('mesh.flip', 'Flip Components Across Symmetry Seam', 'axismeld.flip_mesh',
+      section=('Components',), requires='vertices', replayable=False, maya=('FlipMesh',),
+      source='scripts/modules/axismeld/mesh_flip.py',
+      difference='Swap selected vertices and their opposite partners using one local mirror axis and topology')
+
 for _id, (_label, _brush, _kind) in BRUSHES.items():
-    _add(_id, _label + ' Tool', 'Mesh Tools', 'brush.asset_activate',
+    _add(_id, BRUSH_LABELS.get(_id, _label + ' Tool'), 'Mesh Tools', 'brush.asset_activate',
          modes=('SCULPT',), section=('Sculpting Tools',), undo=False, replayable=False,
          kwargs={'asset_library_type': 'ESSENTIALS', 'relative_asset_identifier': ASSET_PATH + _brush,
                  'use_toggle': False}, maya=('SetMesh' + _label + 'Tool',),
-         difference='Sculpt Mode only. Activate the built-in brush without applying a stroke.')
+         difference=BRUSH_HINTS.get(
+             _id, 'Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.'))
+    _add(_id + '.options', _label + ' Tool Options', 'Mesh Tools', 'axismeld.sculpt_tool_settings',
+         modes=('SCULPT',), section=('Sculpting Tools',), undo=False, replayable=False,
+         kwargs={'command': _id + '.options'}, maya=('ShowMesh' + _label + 'ToolOptions',),
+         source='scripts/modules/axismeld/sculpt_options.py',
+         difference='Activate the sculpt brush and show its settings in the right sidebar')
 
 for _options in (False, True):
     _edit('mesh.wedge_face' + ('.options' if _options else ''),

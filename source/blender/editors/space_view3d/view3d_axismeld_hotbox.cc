@@ -7,6 +7,8 @@
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_library.hh"
+#include "BKE_object_types.hh"
+#include "BKE_paint.hh"
 #include "DNA_object_types.h"
 #include "DEG_depsgraph.hh"
 #include "ED_object.hh"
@@ -71,13 +73,13 @@ struct EditPreselection {
 };
 /* Capture only scalar session identity. Playback in another window can start, stop or
  * restart before the trigger comes up. Never toggle a different session on release. */
-struct PosePlayback {
+struct HotboxPlayback {
   unsigned int screen_uid = 0;
   double timer_start = 0;
   bool scrubbing = false;
-  bool operator==(const PosePlayback &) const = default;
+  bool operator==(const HotboxPlayback &) const = default;
 
-  static PosePlayback current(const bContext *C)
+  static HotboxPlayback current(const bContext *C)
   {
     bScreen *screen = ED_screen_animation_playing(CTX_wm_manager(C));
     if (!screen) {
@@ -126,9 +128,9 @@ struct HotboxData : HotboxVisual {
   bool history_session = false;
   HistoryHoldState history;
   EditPreselection edit_target;
-  unsigned int pose_object_uid = 0;
-  unsigned int pose_data_uid = 0;
-  PosePlayback playback;
+  unsigned int playback_object_uid = 0;
+  unsigned int playback_data_uid = 0;
+  HotboxPlayback playback;
   unsigned int object_target_uid = 0;
   unsigned int object_target_data_uid = 0;
   unsigned int object_active_uid = 0;
@@ -360,15 +362,31 @@ static void draw(const wmWindow *window, void *customdata)
   CTX_free(draw_context);
 }
 
+static bool sculpt_hotbox_ready(bContext *C)
+{
+  wmWindow *window = CTX_wm_window(C);
+  const Base *base = CTX_data_active_base(C);
+  const Object *ob = CTX_data_active_object(C);
+  if (!window || !screen_maya_layout(window) || !base || !ob || ob != base->object ||
+      ob->type != OB_MESH || !(ob->mode & OB_MODE_SCULPT) || !ob->data || !ob->runtime ||
+      !ID_IS_EDITABLE(ob) || !ID_IS_EDITABLE(ob->data) || !BASE_VISIBLE(CTX_wm_view3d(C), base))
+  {
+    return false;
+  }
+  const SculptSession *session = ob->runtime->sculpt_session;
+  return session && !session->cache && !session->filter_cache && !session->expand_cache;
+}
+
 /* Invoke narrows this shared operator to the exact root and trigger allowed in each mode. */
 static bool modeling_menu_poll(bContext *C)
 {
   return STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_area(C) &&
          CTX_wm_area(C)->spacetype == SPACE_VIEW3D && CTX_wm_region(C) &&
          CTX_wm_region(C)->regiontype == RGN_TYPE_WINDOW && CTX_wm_region_view3d(C) &&
-         ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH,
-              CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE,
-              CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE);
+         (ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH,
+               CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE,
+               CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE) ||
+          (CTX_data_mode_enum(C) == CTX_MODE_SCULPT && sculpt_hotbox_ready(C)));
 }
 
 static bool selected_modeling_context(bContext *C, const std::string_view root)
@@ -790,11 +808,12 @@ static bool source_context(bContext *C, const HotboxData &data)
   if (!source_live(C, data)) {
     return false;
   }
-  if (data.pose_object_uid) {
-    Object *rig = CTX_data_active_object(C);
-    if (CTX_data_view_layer(C) != data.component_view_layer || !rig || rig->type != OB_ARMATURE ||
-        !rig->data || rig->id.session_uid != data.pose_object_uid ||
-        static_cast<ID *>(rig->data)->session_uid != data.pose_data_uid)
+  if (data.playback_object_uid) {
+    Object *object = CTX_data_active_object(C);
+    if (CTX_data_view_layer(C) != data.component_view_layer || !object ||
+        object->type != (data.mode == CTX_MODE_POSE ? OB_ARMATURE : OB_MESH) ||
+        !object->data || object->id.session_uid != data.playback_object_uid ||
+        static_cast<ID *>(object->data)->session_uid != data.playback_data_uid)
     {
       return false;
     }
@@ -1945,25 +1964,32 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
                     tool_root == "tools.rotate" || tool_root == "tools.scale";
   const bool direct_context = RNA_boolean_get(op->ptr, "direct_context");
   const bool from_key = RNA_boolean_get(op->ptr, "use_trigger_event");
-  const bool pose_space = RNA_boolean_get(op->ptr, "pose_playback");
-  unsigned int rig_uid = 0, rig_data_uid = 0;
-  PosePlayback playback;
-  if (pose_space) {
-    playback = PosePlayback::current(C);
+  /* Keep the existing hidden RNA name for the deferred Frames binding. */
+  const bool playback_space = RNA_boolean_get(op->ptr, "pose_playback");
+  const bool sculpt = CTX_data_mode_enum(C) == CTX_MODE_SCULPT;
+  unsigned int playback_object_uid = 0, playback_data_uid = 0;
+  HotboxPlayback playback;
+  if (playback_space) {
+    playback = HotboxPlayback::current(C);
     if (playback.scrubbing) {
       return OPERATOR_PASS_THROUGH;
     }
-    Object *rig = CTX_data_active_object(C);
-    if (CTX_data_mode_enum(C) != CTX_MODE_POSE || !rig || rig->type != OB_ARMATURE ||
-        !rig->data || !from_key || direct_context || !tool_root.empty() ||
+    Object *object = CTX_data_active_object(C);
+    if (!object || !object->data ||
+        (sculpt ? !modeling_menu_poll(C) :
+                  (CTX_data_mode_enum(C) != CTX_MODE_POSE || object->type != OB_ARMATURE)) ||
+        !from_key || direct_context || !tool_root.empty() ||
         event->type != EVT_SPACEKEY || event->modifier || event->keymodifier ||
         event->val != KM_PRESS || (event->flag & WM_EVENT_IS_REPEAT) ||
         RNA_struct_property_is_set(op->ptr, "menu_json"))
     {
       return OPERATOR_PASS_THROUGH;
     }
-    rig_uid = rig->id.session_uid;
-    rig_data_uid = static_cast<ID *>(rig->data)->session_uid;
+    playback_object_uid = object->id.session_uid;
+    playback_data_uid = static_cast<ID *>(object->data)->session_uid;
+  }
+  else if (sculpt) {
+    return OPERATOR_PASS_THROUGH;
   }
   else if (ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE)) {
     /* Outside the deferred playback session only held tool keys belong here. */
@@ -1983,7 +2009,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   else if (!tool_root.empty() && !axismeld_view_context_poll(C)) {
     return OPERATOR_PASS_THROUGH;
   }
-  if (from_key && !pose_space) {
+  if (from_key && !playback_space) {
     /* A nested Python invoke reads the latest window state, which can already hold the
      * release or a later key. The dispatcher keeps the current press at the queue head. */
     const wmEvent *trigger = CTX_wm_window(C)->runtime->event_queue.first();
@@ -2011,7 +2037,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     if (handler.flag & WM_HANDLER_DO_FREE) {
       continue;
     }
-    if (handler.type == WM_HANDLER_TYPE_OP &&
+    if (!sculpt && handler.type == WM_HANDLER_TYPE_OP &&
         (tool_root.empty() || (modeling && !object_modeling) || (direct_context && !conversion)) &&
         WM_modal_tool_browse(C, reinterpret_cast<const wmEventHandler_Op *>(&handler), event))
     {
@@ -2051,12 +2077,12 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   const bool deferred = from_key && tool && !RNA_struct_property_is_set(op->ptr, "menu_json");
   MenuSnapshot snapshot;
   std::string error;
-  if (!deferred && !parse_menu_snapshot(pose_space ? axismeld_hotbox_refresh(C) :
+  if (!deferred && !parse_menu_snapshot(playback_space ? axismeld_hotbox_refresh(C) :
                                                     RNA_string_get(op->ptr, "menu_json"),
                                         snapshot,
                                         error))
   {
-    if (pose_space) {
+    if (playback_space) {
       return OPERATOR_PASS_THROUGH;
     }
     BKE_report(op->reports, RPT_WARNING, error.c_str());
@@ -2218,8 +2244,8 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     }
   }
   auto *data = new HotboxData();
-  data->pose_object_uid = rig_uid;
-  data->pose_data_uid = rig_data_uid;
+  data->playback_object_uid = playback_object_uid;
+  data->playback_data_uid = playback_data_uid;
   data->playback = playback;
   data->component_target_uid = target_uid;
   data->component_view_layer = CTX_data_view_layer(C);
@@ -2649,11 +2675,11 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
       const bool tap = data.tap_eligible && data.state.release_trigger(BLI_time_now_seconds()) ==
                                                 HotboxAction::ToggleQuad;
       if (tap) {
-        const bool pose = data.pose_object_uid != 0;
-        const PosePlayback playback = data.playback;
+        const bool playback_tap = data.playback_object_uid != 0;
+        const HotboxPlayback playback = data.playback;
         cleanup(C, op);
-        if (pose) {
-          if (playback == PosePlayback::current(C)) {
+        if (playback_tap) {
+          if (playback == HotboxPlayback::current(C)) {
             WM_operator_name_call(
                 C, "SCREEN_OT_animation_play", wm::OpCallContext::ExecDefault, nullptr, nullptr);
           }
@@ -3025,7 +3051,7 @@ void VIEW3D_OT_axismeld_hotbox(wmOperatorType *ot)
   ot->name = "AxisMeld Hotbox";
   ot->idname = "VIEW3D_OT_axismeld_hotbox";
   ot->description = "Hold for Maya-style menus. Tap to toggle a view or play and stop animation "
-                    "in Pose Mode";
+                    "in Pose or Sculpt Mode";
   ot->poll = modeling_menu_poll;
   ot->invoke = invoke;
   ot->modal = modal;
@@ -3036,7 +3062,7 @@ void VIEW3D_OT_axismeld_hotbox(wmOperatorType *ot)
                 .1f,
                 1,
                 "Tap Threshold",
-                "Maximum tap duration to toggle a view or play and stop animation in Pose Mode",
+                "Maximum tap duration to toggle a view or play and stop animation in Pose or Sculpt Mode",
                 .1f,
                 1);
   PropertyRNA *prop = RNA_def_string(
@@ -3059,7 +3085,7 @@ void VIEW3D_OT_axismeld_hotbox(wmOperatorType *ot)
                          "pose_playback",
                          false,
                          "Playback on Tap",
-                         "Defer the original playback key while a pose menu is pending");
+                         "Defer the original playback key while a Pose or Sculpt menu is pending");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "direct_context", false, "Direct Context",
                         "Open the current tool or conversion menu on its initiating mouse press");

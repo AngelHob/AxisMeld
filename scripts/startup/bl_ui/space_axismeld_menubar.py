@@ -11,10 +11,11 @@ from axismeld.maya_options import OPTION_COMMANDS
 from axismeld.workflows import SET_LABELS as _SET_LABELS, SET_HINTS as _SET_HINTS
 from axismeld.workflows.animation import NATIVE_MENUS as _ANIMATION_MENUS
 from axismeld.workflows import rendering as _rendering
-from axismeld.workflows.workspaces import WORKSPACE_ROWS
+from axismeld.workflows.workspaces import WORKSPACE_MENU, WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import viewport_hud, object_partitions
+from axismeld import attribute_spreadsheet, file_path_editor, menubar_actions, window_layers, window_node_choice, window_playblast
 from . import space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
 from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
@@ -31,6 +32,11 @@ def _index(nodes):
         _index(node.get('children', ()))
 
 _index(_CATALOG['menus'])
+# Earlier shelves and the renderer use these extension IDs. Keep their fixed
+# action payload available without drawing a second menu row.
+for _key in menubar_actions.LEGACY_EDITORS:
+    _legacy = 'menubar.action.' + _key
+    _NODES[_legacy] = dict(_NODES[menubar_actions.WINDOW_EDITOR_ROWS[_key]], id=_legacy)
 _MENU_NAMES = {key: 'AXISMELD_MT_' + sha256(key.encode()).hexdigest()[:24]
                for key, node in _NODES.items() if node['kind'] == 'menu'}
 _ACTION_HINTS = {
@@ -965,6 +971,9 @@ def _search_names(row, node, caption, *, options=False):
     names = []
     if identity and identity.isascii() and identity.isidentifier():
         names.append(identity)
+    if not options and node.get('action_key') in menubar_actions.WINDOW_ADAPTERS and node.get('path'):
+        original = node['path'][-1]
+        names.extend((original, iface(original, MENU_CONTEXT)))
     if not options and node.get('command') == 'display.transform_center':
         names.extend(('ToggleRotationPivots', 'ToggleScalePivots', 'Rotate Pivots', 'Scale Pivots'))
     if caption and caption.isascii():
@@ -1162,6 +1171,9 @@ def _menu_nodes(context, identifier):
     # Keep old shelf IDs in _NODES. The two native history rows own the drag targets.
     nodes = [n for n in _NODES[identifier].get('children', ())
              if n['id'] not in {'menubar.command.edit.repeat_native', 'menubar.command.edit.adjust_last_operation'}]
+    if identifier == WORKSPACE_MENU and enabled(context):
+        from . import space_axismeld_workspaces
+        return space_axismeld_workspaces.window_items(nodes)
     if identifier == 'menubar.rendering.render':
         return [dict(_rendering.ENGINE_SELECTOR_ROW) if n['id'] == _rendering.ENGINE_SELECTOR else n for n in nodes]
     if identifier == 'menubar.help':
@@ -1323,7 +1335,9 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((AXISMELD_MT_export_selection,
+classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes,
+            *window_playblast.classes, *window_node_choice.classes,
+            AXISMELD_MT_export_selection,
             AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
             AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_more,
             AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,

@@ -1,5 +1,13 @@
 # AxisMeld 修改日志
 
+## 2026-12-19 · 窗口与建模入口开发中
+
+- [窗口与热盒](development/2026-12-19-windows-editors.md)复用独立视图、资产、形态键、非线性动画、着色、节点、脚本和控制台。[工作区](development/2026-12-19-workspace-menu-complete.md)补 UV 编辑和特效预设。保留原生目录、渲染器旧键和个人工具架。
+- [变换属性表](development/2026-12-19-attribute-spreadsheet.md)逐格录入，通道盒多选规则不变。[组件权重](development/2026-12-19-component-editor.md)、[显示层](development/2026-12-19-window-layers.md)、[只读文件路径](development/2026-12-19-file-path-editor.md)和[拍屏](development/2026-12-19-window-playblast.md)使用现有 Blender 数据。拍屏只在用户确认后写入场景输出目录。相机背景属性补原生弹窗必需的执行入口。
+- [贴合](development/2026-12-19-mesh-conform.md)面向活动吸附面，[组件翻转](development/2026-12-19-flip-mesh.md)按共边对称缝交换，保留旧缩裹与轴镜像。新增[绘制减面权重](development/2026-12-19-paint-reduce-weights.md)和五支[雕刻笔刷](development/2026-12-19-sculpt-followup.md)，沿用 Blender 自带资源。
+- [物体直接进入雕刻](development/2026-12-19-sculpt-entry.md)和[笔刷设置格](development/2026-12-19-sculpt-options.md)共用十四支内置笔刷。[雕刻模式空格](development/2026-12-19-sculpt-hotbox.md)短按仍控制播放。[绘制后的工具切换](development/2026-12-19-paint-return.md)只作用于从 AxisMeld 物体入口进入的本次绘制。
+- 功能代码先行，尚未编译、验证或更新独立试用包。
+
 ## 2026-12-19 · 开发中，按功能集中验收
 
 - [连接和折痕图标](development/2026-12-19-tool-icons.md)与目标焊接相同，直接放入 Git。两项分别为 1,556 和 1,448 字节，避免公开派生仓库无法取得新增 LFS 文件。源数据与已构建图标的输入逐字节相同。

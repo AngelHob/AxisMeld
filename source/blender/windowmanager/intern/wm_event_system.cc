@@ -3860,15 +3860,15 @@ static PointerRNA wm_axismeld_bone_tool_properties(const bContext *C,
   return props;
 }
 
-/* Native Pose has a playback shortcut after Pose/third-party handlers but before the
+/* Native Pose and Sculpt have a playback shortcut after mode/third-party handlers but before the
  * general 3D View map. Only defer this particular hit, never replay the event. */
-static bool wm_axismeld_pose_space(bContext *C, const wmKeyMapItem &item, const wmEvent &event)
+static bool wm_axismeld_playback_space(bContext *C, const wmKeyMapItem &item, const wmEvent &event)
 {
   if (event.type != EVT_SPACEKEY || event.val != KM_PRESS || event.modifier || event.keymodifier ||
       (event.flag & WM_EVENT_IS_REPEAT) || !STREQ(item.idname, "SCREEN_OT_animation_play") ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
       (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)) ||
-      CTX_data_mode_enum(C) != CTX_MODE_POSE)
+      !ELEM(CTX_data_mode_enum(C), CTX_MODE_POSE, CTX_MODE_SCULPT))
   {
     return false;
   }
@@ -4009,7 +4009,7 @@ static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
 
           eHandlerActionFlag deferred = WM_HANDLER_CONTINUE;
           if (event->type == EVT_SPACEKEY && STREQ(keymap->idname, "Frames") &&
-              wm_axismeld_pose_space(C, kmi, *event))
+              wm_axismeld_playback_space(C, kmi, *event))
           {
             const char *idname = "VIEW3D_OT_axismeld_hotbox";
             PointerRNA props = WM_operator_properties_create(idname);

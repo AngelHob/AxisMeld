@@ -110,6 +110,8 @@ class AXISMELD_OT_paint_color_attribute(bpy.types.Operator):
                     return {'FINISHED'}
                 self.report({'WARNING'}, _t(context, 'Could not enter Vertex Paint.', '无法进入顶点绘制模式。'))
                 return {'CANCELLED'}
+            from . import paint_return
+            paint_return.remember(bpy.context)
             return {'FINISHED'}
 
 

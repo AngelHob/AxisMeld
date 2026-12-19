@@ -6,8 +6,13 @@
  * \ingroup edsculpt
  */
 
+#include <string>
+
 #include "mesh_paint.hh"
 
+#include "BKE_callbacks.hh"
+#include "BKE_context.hh"
+#include "BKE_layer.hh"
 #include "BKE_mesh.h"
 #include "BKE_mesh.hh"
 #include "BKE_object.hh"
@@ -19,21 +24,139 @@
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix.hh"
 #include "BLI_math_rotation_c.hh"
+#include "BLI_threads.hh"
 
 #include "DEG_depsgraph.hh"
 
+#include "DNA_layer_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
 
 #include "ED_image.hh"
 #include "ED_paint.hh"
+
+#include "WM_api.hh"
 
 #include "sculpt_intern.hh"
 
 #include "../paint_intern.hh"
 
 namespace blender::ed::sculpt_paint {
+
+/* Non-owning identity only. Never follow a pointer retained from a previous context. */
+struct AxisMeldPaintOwner {
+  const wmWindow *window;
+  int window_id;
+  unsigned int manager, screen, workspace, scene;
+  const ViewLayer *layer;
+  const ViewLayerRuntime *layer_runtime;
+  const LayerCollection *root;
+  std::string layer_name;
+  unsigned int object, mesh;
+  eObjectMode mode;
+  const SculptSession *session;
+
+  bool operator==(const AxisMeldPaintOwner &) const = default;
+};
+
+static AxisMeldPaintOwner paint_owner{};
+
+static void paint_owner_listen()
+{
+  /* The callback lists do not own static stores. Register once on first explicit use. */
+  static bCallbackFuncStore stores[3]{};
+  if (stores[0].func) {
+    return;
+  }
+  int i = 0;
+  for (const eCbEvent event : {BKE_CB_EVT_LOAD_PRE, BKE_CB_EVT_UNDO_PRE, BKE_CB_EVT_REDO_PRE}) {
+    stores[i].func = [](Main *, PointerRNA **, int, void *) { paint_owner = {}; };
+    BKE_callback_add(&stores[i++], event);
+  }
+}
+
+void axismeld_paint_forget_window(const wmWindow &win)
+{
+  if (paint_owner.window == &win && paint_owner.window_id == win.winid) {
+    paint_owner = {};
+  }
+}
+
+static void paint_owner_forget_object(const Object &ob)
+{
+  if (BLI_thread_is_main() && paint_owner.window && paint_owner.object == ob.id.session_uid) {
+    paint_owner = {};
+  }
+}
+
+bool axismeld_paint_session(const bContext *C, const wmWindow &win, AxisMeldPaintAction action)
+{
+  if (!BLI_thread_is_main() || CTX_wm_window(C) != &win || !win.workspace_hook ||
+      (action != AxisMeldPaintAction::Set && paint_owner.window != &win))
+  {
+    return false;
+  }
+  const wmWindowManager *wm = CTX_wm_manager(C);
+  const bScreen *screen = WM_window_get_active_screen(&win);
+  const WorkSpace *workspace = WM_window_get_active_workspace(&win);
+  const Scene *scene = WM_window_get_active_scene(&win);
+  if (!wm || !screen || !workspace || !scene || CTX_wm_screen(C) != screen ||
+      CTX_wm_workspace(C) != workspace || CTX_data_scene(C) != scene)
+  {
+    return false;
+  }
+  /* Do not use the window getter that can select a fallback layer. */
+  ViewLayer *layer = BKE_view_layer_find(scene, win.view_layer_name);
+  const Main *bmain = CTX_data_main(C);
+  if (!bmain || !layer || layer != CTX_data_view_layer(C) ||
+      !BKE_view_layer_synced_ensure(*bmain, scene, layer))
+  {
+    return false;
+  }
+  Object *ob = BKE_view_layer_active_object_get(layer);
+  if (!ob || ob != CTX_data_active_object(C) || ob->type != OB_MESH || !ob->runtime ||
+      !ELEM(ob->mode, OB_MODE_SCULPT, OB_MODE_VERTEX_PAINT, OB_MODE_WEIGHT_PAINT))
+  {
+    return false;
+  }
+  const SculptSession *session = ob->runtime->sculpt_session;
+  const Mesh *mesh = BKE_mesh_from_object(ob);
+  if (!session || session->mode_type != ob->mode || !mesh || !mesh->id.session_uid ||
+      !ob->id.session_uid)
+  {
+    return false;
+  }
+  const AxisMeldPaintOwner current{&win,
+                                  win.winid,
+                                  wm->id.session_uid,
+                                  screen->id.session_uid,
+                                  workspace->id.session_uid,
+                                  scene->id.session_uid,
+                                  layer,
+                                  layer->runtime,
+                                  layer->layer_collections.first(),
+                                  layer->name,
+                                  ob->id.session_uid,
+                                  mesh->id.session_uid,
+                                  eObjectMode(ob->mode),
+                                  session};
+  if (action == AxisMeldPaintAction::Set) {
+    paint_owner_listen();
+    paint_owner = current;
+    return true;
+  }
+  if (paint_owner != current) {
+    return false;
+  }
+  if (action == AxisMeldPaintAction::Clear) {
+    paint_owner = {};
+  }
+  return true;
+}
 
 /* -------------------------------------------------------------------- */
 /** \name Mode toggling
@@ -76,6 +199,7 @@ static void init_session(
 void mode_enter_generic(
     Main &bmain, Depsgraph &depsgraph, Scene &scene, Object &ob, const eObjectMode mode_flag)
 {
+  paint_owner_forget_object(ob);
   ob.mode |= mode_flag;
 
   BKE_object_free_derived_caches(&ob);
@@ -127,6 +251,7 @@ void mode_enter_generic(
 
 void mode_exit_generic(Scene &scene, Object &ob, const eObjectMode mode_flag)
 {
+  paint_owner_forget_object(ob);
   Mesh *mesh = BKE_mesh_from_object(&ob);
   ob.mode &= ~mode_flag;
 

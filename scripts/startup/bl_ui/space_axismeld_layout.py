@@ -4,7 +4,7 @@
 import bpy
 from bpy.types import Menu, Operator, Panel
 from bpy.props import StringProperty, BoolProperty
-from axismeld import menubar_runtime, toolbox_recent
+from axismeld import menubar_runtime, paint_return, toolbox_recent
 from axismeld.modeling_common import BAR_BITS as _BAR_BITS
 from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELVES as _SHELVES, SETS_ZH as _SETS_ZH
 from axismeld.workflows.shared import TOOLBOX
@@ -492,7 +492,8 @@ def _tool_item(source, key):
     from bl_ui.space_toolsystem_common import item_from_id
     if source is not None:
         with _view(source):
-            return item_from_id(bpy.context, 'VIEW_3D', 'builtin.' + key)
+            target = paint_return.target(bpy.context, key)
+            return target or item_from_id(bpy.context, 'VIEW_3D', 'builtin.' + key)
 
 
 def _op(key):
@@ -585,6 +586,8 @@ class AXISMELD_OT_shelf_action(Operator):
             if key in _TOOLS or self.recent:
                 if not _target(key, self.recent):
                     return {'CANCELLED'}
+                if not self.recent and key in paint_return.KEYS and paint_return.active(bpy.context):
+                    return paint_return.switch(bpy.context, paint_return.KEYS[key], self)
                 name = self.recent or 'builtin.' + key
                 if self.axismeld_show_settings and self.axismeld_toolbox_button:
                     active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
@@ -631,6 +634,9 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
             icon = {'icon': _TOOLS[key][2]}
         active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
         depressed = active is not None and active.idname == 'builtin.' + key
+        if depressed and key in paint_return.KEYS and source:
+            with _view(source):
+                depressed = not paint_return.active(bpy.context)
     else:
         cell.enabled = source is not None
         if source and key != 'toggle':
@@ -1124,27 +1130,42 @@ def draw_statusbar(layout, context):
 _hooks = []
 
 
+class AXISMELD_MT_window_files(Menu):
+    bl_label = 'Files and Projects'
+
+    def draw(self, context):
+        # Content Browser already opens Assets. The native editor picker still
+        # lists the complete group, including Assets and all developer tools.
+        for key, *_ in _GROUPS[4][2]:
+            if key != 'ASSETS':
+                _editor(self.layout, context, key)
+
+
 def _window_groups(self, context):
     if is_maya(context):
-        for index in (4, 5):
-            en, zh, rows = _GROUPS[index]
-            self.layout.menu('AXISMELD_MT_editor_group_' + str(index), text=_t(context, en, zh),
-                             translate=False, icon=rows[0][3])
+        en, zh, rows = _GROUPS[4]
+        self.layout.menu('AXISMELD_MT_window_files', text=_t(context, en, zh),
+                         translate=False, icon=rows[0][3])
         self.layout.separator()
 
 
 def _editor_hook(index, identifier):
     native = {'editor.uv': 'UV', 'editor.geometry_nodes': 'GeometryNodeTree',
+              'editor.viewport': 'VIEW_3D',
               'editor.graph': 'GRAPH_EDITOR', 'editor.dopesheet': 'DOPESHEET_EDITOR',
               'editor.nla': 'NLA_EDITOR', 'editor.shader': 'ShaderNodeTree',
               'editor.compositor': 'CompositorNodeTree'}
     existing = {native.get(node.get('action_key')) for node in bar._NODES[identifier]['children']}
+    if index == 0:
+        existing.add('OUTLINER')  # Directly on the Windows menu.
 
     def draw(self, context):
         if is_maya(context):
             for key, *_ in _GROUPS[index][2]:
                 if key not in existing:
                     _editor(self.layout, context, key)
+            if index == 0:
+                _editor(self.layout, context, 'INFO')
             self.layout.separator()
     return draw
 
@@ -1295,6 +1316,7 @@ classes = (
     *masks.classes, AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,
+    AXISMELD_MT_window_files,
     *(_group(i) for i in range(len(_GROUPS))),
     AXISMELD_MT_editors, AXISMELD_MT_ui_elements, AXISMELD_MT_native_ui, AXISMELD_MT_general_workspace, AXISMELD_MT_workspace_extras,
     AXISMELD_MT_menu_set,

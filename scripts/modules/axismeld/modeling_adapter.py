@@ -144,6 +144,11 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'mesh.conform': 'Select a static mesh and set another mesh Live in this view',
+    'mesh.conform.options': 'Select a static mesh and set another mesh Live in this view',
+    'mesh.flip': 'Select components on a mesh with topology mirror and one local symmetry axis',
+    'mesh.paint_reduce_weights': 'Select a mesh with one Collapse decimator and an unlocked vertex group',
+    'mesh.paint_reduce_weights.options': 'Select a mesh with one Collapse decimator and an unlocked vertex group',
     **{key: 'Select one static local single-user mesh without modifiers, vertex groups or tracked components'
        for key in ('object.generate_lods', 'object.generate_lods.options')},
     'selection.surface_hull': 'Edit one visible NURBS patch with at most 16384 control points',
@@ -267,6 +272,12 @@ _SELECTION_HINTS = {
 def available(context, command, *, cache=None, panel_preview=False):
     """Per-draw cache and cheap topology preview must never be used for dispatch."""
     command = _mode_command(context, command)
+    if context.mode == 'OBJECT' and (command in sculpt_brushes.BRUSHES or command in sculpt_brushes.OPTIONS):
+        from . import sculpt_entry
+        return sculpt_entry.available(context, command, cache=cache)
+    if command in sculpt_brushes.OPTIONS:
+        from . import sculpt_options
+        return sculpt_options.available(context, command, cache=cache)
     if command in sculpt_brushes.BRUSHES:
         if not sculpt_brushes.available(context, command):
             return False, 'Requires a sculpt mesh in Sculpt Mode'
@@ -351,12 +362,15 @@ def command_state(context, command):
 
 def run(context, command, *, invoke=True):
     command = _mode_command(context, command)
+    if context.mode == 'OBJECT' and (command in sculpt_brushes.BRUSHES or command in sculpt_brushes.OPTIONS):
+        from . import sculpt_entry
+        return sculpt_entry.run(context, command) if invoke else {'CANCELLED'}
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
     if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
         return {'CANCELLED'}
-    if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight',
+    if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight', 'mesh.paint_reduce_weights',
                                   'mesh.mirror_smooth_proxy', 'mesh.unmirror_smooth_proxy'}:
         return {'CANCELLED'}
     if not invoke and (command in DIALOGS or command in {'display.custom_polygon', 'curve.project_mesh',
@@ -428,7 +442,11 @@ def run(context, command, *, invoke=True):
     check_scope = (command == 'edit.delete' and context.mode == 'EDIT_MESH' and
                    getattr(context.space_data, 'local_view', None) is not None)
     interactive = invoke and (call.invoke or check_scope)
+    vertex_paint = command == 'color.paint_mode' and context.mode == 'OBJECT'
     result = operation(call)('INVOKE_DEFAULT' if interactive else 'EXEC_DEFAULT', call.undo, **kwargs)
+    if vertex_paint and 'FINISHED' in result and context.mode == 'PAINT_VERTEX':
+        from . import paint_return
+        paint_return.remember(context)
     if (command in sculpt_brushes.BRUSHES and 'FINISHED' in result and
             not sculpt_brushes.active(context, command)):
         return {'CANCELLED'}
