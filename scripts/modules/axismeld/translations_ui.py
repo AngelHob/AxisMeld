@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Recall Command Search': '调回命令搜索文字',
+    'Recent Searches': '最近搜索',
+    'Clear Search History': '清空搜索历史',
     'Mesh Measurements (Edit Mode)': '网格测量值（编辑模式）',
     'Armature Pose Assets...': '骨架姿态资产…',
     'Edit Command Shortcuts': '编辑命令快捷键',

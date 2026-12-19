@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R237 · 底部命令搜索历史（开发中）
+
+- [底部搜索历史](development/2026-12-20-command-history.md) 为当前搜索框提供最近文字和草稿恢复，待集中验证。
+
 ## 2026-12-20 · R233–R236 · 节点添加、测量值、层级选择及找回工具设置（开发中）
 
 - [创建节点](development/2026-12-20-create-node-panel.md)、[网格测量](development/2026-12-20-measureoverlay.md)、[方向键与视区过滤](development/2026-12-20-shortcutlayers.md)和[定位工具设置](development/2026-12-20-toolsettingsfocus.md)进入源码。

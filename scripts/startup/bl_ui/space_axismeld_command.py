@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from itertools import count
 
 import bpy
-from bpy.props import BoolProperty, StringProperty
+from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Operator
 
 from axismeld import menubar_runtime as runtime
@@ -13,6 +13,8 @@ from axismeld import menubar_runtime as runtime
 
 _ids = count(1)
 _windows = {}
+_recent = {}
+_MAX_RECENT = 12
 _FIELD = 'axismeld_command_query'
 _MIN_WIDTH = 1100
 
@@ -42,11 +44,34 @@ def _set(_manager, value):
 
 def reset():
     _windows.clear()
+    _recent.clear()
 
 
-def dismiss(context):
+def _scope(context):
+    return context.workspace.session_uid, context.scene.session_uid
+
+
+def _history(context):
+    window = context.window.as_pointer()
+    scope, entries = _recent.get(window, (None, ()))
+    if scope != _scope(context):
+        _recent.pop(window, None)
+        return ()
+    return entries
+
+
+def _remember(context, query):
+    if query:
+        entries = (query, *(previous for previous in _history(context) if previous != query))
+        _recent[context.window.as_pointer()] = _scope(context), entries[:_MAX_RECENT]
+
+
+def dismiss(context, *, clear_history=True):
     if context.window:
-        _windows.pop(context.window.as_pointer(), None)
+        window = context.window.as_pointer()
+        _windows.pop(window, None)
+        if clear_history:
+            _recent.pop(window, None)
 
 
 def register_props():
@@ -91,7 +116,7 @@ class AXISMELD_OT_status_query(Operator):
             draft.token = ''
             return {'CANCELLED'}
         if self.discard:
-            dismiss(context)
+            dismiss(context, clear_history=False)
             return {'FINISHED'}
         source_key = draft.binding[0]
         if not runtime._from_token(context, source_key, False):
@@ -109,9 +134,60 @@ class AXISMELD_OT_status_query(Operator):
         else:
             result = bpy.ops.wm.search_menu('INVOKE_DEFAULT', False, **args)
         if result & {'INTERFACE', 'RUNNING_MODAL', 'FINISHED'}:
-            dismiss(context)
+            _remember(context, args['initial_query'])
+            dismiss(context, clear_history=False)
             return {'FINISHED'}
         return result
+
+
+class AXISMELD_OT_status_recall(Operator):
+    bl_idname = 'axismeld.status_recall'
+    bl_label = 'Recall Command Search'
+    bl_options = {'INTERNAL'}
+
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    index: IntProperty(default=-1, min=-1, max=_MAX_RECENT - 1, options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        from .space_axismeld_layout import _BAR_BITS, _hidden_bars, is_maya
+        draft = _state(context)
+        if (not draft or not self.token or draft.token != self.token or not is_maya(context) or
+                not context.screen.show_statusbar or _hidden_bars(context) & _BAR_BITS['COMMAND'] or
+                draft.binding != _bind(context)):
+            return {'CANCELLED'}
+        entries = _history(context)
+        if not entries or self.index >= len(entries):
+            return {'CANCELLED'}
+        if self.index < 0:
+            _recent.pop(context.window.as_pointer(), None)
+        else:
+            draft.text = entries[self.index]
+        draft.token = str(next(_ids))
+        if context.area:
+            context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def draw_history(layout, context):
+    from .space_axismeld_layout import _t
+    marker = getattr(context, 'axismeld_search_history_token', '')
+    draft = _state(context)
+    if not marker or not draft or marker != draft.token:
+        return
+    entries = _history(context)
+    if not entries:
+        return
+    layout.separator()
+    layout.label(text=_t(context, 'Recent Searches', '最近搜索'), translate=False, icon='TIME')
+    group = layout.column()
+    group.operator_context = 'EXEC_DEFAULT'
+    for i, query in enumerate(entries):
+        op = group.operator('axismeld.status_recall', text=query, translate=False)
+        op.token, op.index = marker, i
+    layout.separator()
+    op = layout.operator('axismeld.status_recall', icon='TRASH',
+                         text=_t(context, 'Clear Search History', '清空搜索历史'), translate=False)
+    op.token, op.index = marker, -1
 
 
 def draw(row, context):
@@ -119,11 +195,12 @@ def draw(row, context):
     title = _t(context, 'Search Commands', '搜索命令')
     width = context.region.width / context.preferences.system.ui_scale
     draft = _state(context)
+    entries = _history(context)
     if width < _MIN_WIDTH:
         # Suspend an already committed draft, never submit it from the compact search button.
         if draft:
             if not draft.text or draft.binding != _bind(context):
-                dismiss(context)
+                dismiss(context, clear_history=False)
             else:
                 draft.token = ''
         row.operator('axismeld.status_search', icon='VIEWZOOM', text=title, translate=False)
@@ -133,19 +210,23 @@ def draw(row, context):
         window = context.window.as_pointer()
         if window not in _windows:
             live = {win.as_pointer() for win in context.window_manager.windows}
-            for old in _windows.keys() - live:
-                del _windows[old]
+            for old in (_windows.keys() | _recent.keys()) - live:
+                _windows.pop(old, None)
+                _recent.pop(old, None)
         draft = _windows[window] = _Draft(binding)
     elif not draft.token:
         draft.token = str(next(_ids))
     cell = row.row(align=True)
     cell.ui_units_x = 10.0 if width >= 1500 else 7.5
     cell.context_string_set('axismeld_quick_token', draft.token)
+    if entries:
+        cell.context_string_set('axismeld_search_history_token', draft.token)
+        cell.context_string_set('axismeld_search_history', '\n'.join(entries))
     cell.context_string_set('axismeld_help', _t(
-        context, 'Enter to search · Ctrl+Shift+click a fixed result to add to shelf · Esc to clear',
-        '回车搜索 · Ctrl+Shift 单击固定命令添加到工具架 · Esc 清空'))
+        context, 'Up/Down history · Enter to search · Ctrl+Shift+click result for shelf · Esc clears draft',
+        '↑↓ 历史 · 回车搜索 · Ctrl+Shift 单击固定命令添加到工具架 · Esc 清草稿'))
     cell.prop(context.window_manager, _FIELD, text='', placeholder=title, translate=False)
     row.operator('axismeld.status_query', icon='VIEWZOOM', text='').token = draft.token
 
 
-classes = (AXISMELD_OT_status_query,)
+classes = (AXISMELD_OT_status_query, AXISMELD_OT_status_recall)

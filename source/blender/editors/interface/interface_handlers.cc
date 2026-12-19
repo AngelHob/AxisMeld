@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <optional>
+#include <string_view>
 #include <variant>
 
 #include "MEM_guardedalloc.h"
@@ -460,6 +461,8 @@ struct HandleButtonData {
   int axismeld_channel_ctrl_mask = -1;
   std::string axismeld_channel_stamp;
   std::string axismeld_quick_token;
+  std::string axismeld_search_draft;
+  int axismeld_search_position = -1;
   bool axismeld_search_capture = false;
   const void *axismeld_search_pressed = nullptr;
   wmTimer *flashtimer = nullptr;
@@ -4152,10 +4155,64 @@ static void axismeld_quick_input(Button *but, HandleButtonData *data, const bool
   handle_afterfunc_add_operator_ex(ot, &props, wm::OpCallContext::ExecDefault, nullptr);
 }
 
+/* The status line only recalls text. It is not a Python prompt or an operator replay.
+ * Entries contain one printable line each and belong to this live button generation. */
+static bool axismeld_search_recall(Button *but,
+                                    HandleButtonData &data,
+                                    const wmEvent &event,
+                                    bool &changed)
+{
+  if (event.modifier || event.keymodifier || data.axismeld_quick_token.empty() ||
+      !data.area || data.area->spacetype != SPACE_STATUSBAR || !but->rnaprop ||
+      !STREQ(RNA_property_identifier(but->rnaprop), "axismeld_command_query"))
+  {
+    return false;
+  }
+  const auto token = button_context_string_get(but, "axismeld_search_history_token");
+  const auto history = button_context_string_get(but, "axismeld_search_history");
+  if (!token || *token != StringRef(data.axismeld_quick_token) || !history || history->is_empty()) {
+    return false;
+  }
+  Vector<std::string_view, 12> entries;
+  std::string_view rest(history->c_str());
+  while (!rest.empty() && entries.size() < 12) {
+    const size_t end = rest.find('\n');
+    entries.append(rest.substr(0, end));
+    if (end == std::string_view::npos) {
+      break;
+    }
+    rest.remove_prefix(end + 1);
+  }
+
+  TextEdit &edit = data.text_edit;
+  const std::string_view current(edit.edit_string);
+  int &position = data.axismeld_search_position;
+  if (position >= 0 && (position >= entries.size() || entries[position] != current)) {
+    position = -1; /* The user edited a recalled line. It is now the draft. */
+  }
+  const int next = position + (event.type == EVT_UPARROWKEY ? 1 : -1);
+  if (next < -1 || next >= entries.size()) {
+    return true;
+  }
+  if (position == -1) {
+    data.axismeld_search_draft = current;
+  }
+  position = next;
+  const std::string value = next < 0 ? data.axismeld_search_draft : std::string(entries[next]);
+  if (current != value) {
+    textedit_string_set(but, edit, value.c_str());
+    but->selsta = but->selend = but->pos = int(strlen(edit.edit_string));
+    changed = true;
+  }
+  return true;
+}
+
 static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
 {
   TextEdit &text_edit = data->text_edit;
   data->axismeld_quick_token.clear();
+  data->axismeld_search_draft.clear();
+  data->axismeld_search_position = -1;
   if (but->type == ButtonType::Text && but->rnaprop && but->rnapoin.type == RNA_WindowManager &&
       data->area &&
       (data->area->spacetype == SPACE_TOPBAR ||
@@ -4791,6 +4848,10 @@ static int do_but_textedit(
       }
       case WHEELDOWNMOUSE:
       case EVT_DOWNARROWKEY:
+        if (event->type == EVT_DOWNARROWKEY && axismeld_search_recall(but, *data, *event, changed)) {
+          retval = WM_UI_HANDLER_BREAK;
+          break;
+        }
         if (data->searchbox) {
 #ifdef USE_KEYNAV_LIMIT
           mouse_motion_keynav_init(&data->searchbox_keynav_state, event);
@@ -4818,6 +4879,10 @@ static int do_but_textedit(
         break;
       case WHEELUPMOUSE:
       case EVT_UPARROWKEY:
+        if (event->type == EVT_UPARROWKEY && axismeld_search_recall(but, *data, *event, changed)) {
+          retval = WM_UI_HANDLER_BREAK;
+          break;
+        }
         if (data->searchbox) {
 #ifdef USE_KEYNAV_LIMIT
           mouse_motion_keynav_init(&data->searchbox_keynav_state, event);

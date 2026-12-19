@@ -1145,6 +1145,8 @@ class AXISMELD_OT_toolbox_settings(Operator):
 
 
 def _status_context(self, context):
+    if getattr(context, 'axismeld_search_history_token', ''):
+        command.draw_history(self.layout, context)
     panel_group = getattr(context, 'axismeld_panel_group', None)
     if panel_group is not None:
         from . import space_axismeld_panel_bar
