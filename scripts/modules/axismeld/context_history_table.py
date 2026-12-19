@@ -4,7 +4,7 @@
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, IntProperty, StringProperty
 
-from . import context_history as history, menubar_runtime as runtime
+from . import context_history as history, context_view, menubar_runtime as runtime
 from .context_history import _text
 
 
@@ -38,7 +38,7 @@ def _capture(context, command):
         return None, ()
     entries = _entries(context, history.TABLES[command])
     selected = tuple(sorted(history._identity(obj) for obj in context.selected_objects))
-    eligible = set(context.selectable_objects)
+    eligible = context_view.selectable(context)
     if context.active_object not in eligible:
         return None, ()
     state, modifiers = [], []

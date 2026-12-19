@@ -3,6 +3,8 @@
 """Browse configured modifier object references from an already resolved RMB target."""
 import json
 
+from . import context_view
+
 ROWS = (
     ('inputs.nodes', 'context.modifier_inputs', 'Modifier Inputs…'),
     ('outputs.nodes', 'context.modifier_outputs', 'Modifier Users…'),
@@ -56,7 +58,8 @@ def available(context, command, *, cache=None):
             if (view.type == 'VIEW_3D' and context.region.type == 'WINDOW' and
                     obj == context.active_object and obj.type == 'MESH' and
                     obj.select_get(view_layer=context.view_layer) and
-                    obj.visible_get(view_layer=context.view_layer, viewport=view)):
+                    obj.visible_get(view_layer=context.view_layer, viewport=view) and
+                    not context_view.camera_hidden(context, obj)):
                 return True, ''
         except _ERRORS:
             pass
@@ -124,6 +127,7 @@ def _display(context, outgoing):
             return rows, True
         label, shown, proof, target = item
         if target and (target.hide_select or target.mode != 'OBJECT' or
+                       context_view.camera_hidden(context, target) or
                        not target.visible_get(view_layer=context.view_layer, viewport=context.space_data)):
             proof = ''
         rows.append((label, shown, proof))
@@ -190,7 +194,7 @@ def _select(context, proof):
         if not proof or proof != item[2]:
             continue
         target = item[3]
-        eligible = set(context.selectable_objects)
+        eligible = context_view.selectable(context)
         if (target not in eligible or active not in eligible or target.mode != 'OBJECT' or
                 not target.visible_get(view_layer=layer, viewport=context.space_data)):
             break
@@ -240,7 +244,7 @@ def _bulk_plan(context, command):
     outgoing, desired = _BULK[command]
     active = context.active_object
     layer = context.view_layer
-    eligible = set(context.selectable_objects)
+    eligible = context_view.selectable(context)
     if active not in eligible:
         return None, ()
     selection = sorted(_identity(obj) for obj in context.selected_objects)
@@ -288,7 +292,7 @@ def _apply_changes(op, context, targets, *, select):
     active = context.active_object
     changes = []
     if select:
-        previous = set(context.selectable_objects).intersection(context.selected_objects)
+        previous = context_view.selectable(context).intersection(context.selected_objects)
         wanted = set(targets)
         changes = [(obj, obj in previous) for obj in previous ^ wanted]
         if not changes and active == targets[0]:

@@ -65,6 +65,7 @@ COMPONENT_MENU_COMMANDS = {COMPONENT_MENU + '.' + suffix: command for suffix, co
     ('color_sets.editor', 'context.color_editor'),
     ('color_sets.data', 'context.color_sets'),
     ('material_attributes', 'context.material_attributes'),
+    ('scene_assembly.data', 'context.collection_instances'),
     ('assign_new_material.new', 'context.assign_new_material'),
     ('assign_new_material.plugins', 'context.assign_surface_material'),
     ('assign_favorite_material.data', 'context.assign_favorite_material'),
@@ -91,10 +92,11 @@ UNAVAILABLE_INDICATORS = {}
 
 def target_provider(command):
     # The menu catalog is also built outside Blender. Import the operators only on demand.
-    from . import (context_attributes, context_clips, context_colors, context_history, context_materials,
+    from . import (context_attributes, context_clips, context_colors, context_history, context_instances,
+                   context_materials,
                    context_metadata, context_object_actions)
     return next((module for module in (context_attributes, context_clips, context_colors, context_history,
-                                       context_materials, context_metadata, context_object_actions)
+                                       context_instances, context_materials, context_metadata, context_object_actions)
                  if command in module.COMMANDS), None)
 
 
@@ -178,7 +180,7 @@ def component_companion(node):
             menu('color_sets', 'Color Sets', (row('color_sets.editor', 'Color Set Editor'),
                 sep('color_sets'), row('color_sets.data', 'Choose Color Set…'))),
             menu('time_editor', 'Time Editor', (clips,)), sep('time_editor'),
-            menu('scene_assembly', 'Scene Assembly', (dynamic('scene_assembly.data', 'Scene Assembly unavailable'),)),
+            menu('scene_assembly', 'Scene Assembly', (row('scene_assembly.data', 'Select Referencing Collection Instances…'),)),
             sep('assembly'), row('material_attributes', 'Material Attributes...'),
             sep('material'),
             menu('assign_new_material', 'Assign New Material', (row('assign_new_material.new', 'New Material...'),

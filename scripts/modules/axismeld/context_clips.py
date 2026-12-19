@@ -7,6 +7,7 @@ from typing import NamedTuple
 import bpy
 from bpy.props import IntProperty, StringProperty
 
+from . import context_view
 from .context_attributes import _target
 from .context_history import _identity, _text
 
@@ -73,7 +74,7 @@ def _capture(context, command):
         raise ValueError
     objects = tuple(obj for obj in context.selected_objects
                     if obj.visible_get(view_layer=context.view_layer, viewport=context.space_data) and
-                    not context.space_data.axismeld_camera_hidden(obj))
+                    not context_view.camera_hidden(context, obj))
     if context.active_object not in objects:
         raise ValueError
     source = (command, context.window.as_pointer(), context.workspace.session_uid,

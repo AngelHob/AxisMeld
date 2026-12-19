@@ -3,6 +3,8 @@
 """Open attributes of the checked, selected active RMB target without selecting it."""
 import bpy
 
+from . import context_view
+
 
 OBJECT = 'context.object_attributes'
 MESH = 'context.mesh_attributes'
@@ -23,7 +25,8 @@ def _target(context):
     obj = context.active_object
     if (obj and obj == context.view_layer.objects.active and obj == context.object and
             obj.select_get(view_layer=context.view_layer) and
-            obj.visible_get(view_layer=context.view_layer, viewport=context.space_data)):
+            obj.visible_get(view_layer=context.view_layer, viewport=context.space_data) and
+            not context_view.camera_hidden(context, obj)):
         return obj
     return None
 

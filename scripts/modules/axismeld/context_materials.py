@@ -6,7 +6,7 @@ from array import array
 import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
-from . import menubar_runtime, surface_shaders
+from . import context_view, menubar_runtime, surface_shaders
 
 
 ATTRIBUTES = 'context.material_attributes'
@@ -52,7 +52,8 @@ def _active(context):
             context.window.view_layer == context.view_layer and context.window.scene == context.scene and
             obj and obj.type == 'MESH' and obj == context.view_layer.objects.active and
             obj.select_get(view_layer=context.view_layer) and
-            obj.visible_get(view_layer=context.view_layer, viewport=context.space_data))
+            obj.visible_get(view_layer=context.view_layer, viewport=context.space_data) and
+            not context_view.camera_hidden(context, obj))
 
 
 def _targets(context):
@@ -65,6 +66,7 @@ def _targets(context):
             continue
         if (obj.type != 'MESH' or obj.mode != 'OBJECT' or not _local(obj) or
                 not obj.visible_get(view_layer=context.view_layer, viewport=context.space_data) or
+                context_view.camera_hidden(context, obj) or
                 len(obj.users_scene) != 1 or obj.is_property_readonly('active_material_index')):
             return ()
         mesh = obj.data

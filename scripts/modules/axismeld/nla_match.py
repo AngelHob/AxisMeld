@@ -38,6 +38,7 @@ def _matches(owners, requested, match):
 def plan(context, objects, match, parents):
     """Return (object, track, strip, desired_select) entries for immediate use by the caller."""
     import bpy
+    from . import context_view
 
     scene = context.scene
     if (not objects or match not in {'exact', 'all', 'any', 'none'} or type(parents) is not bool or
@@ -46,9 +47,7 @@ def plan(context, objects, match, parents):
         return ()
 
     requested = set(objects)
-    view = context.space_data
-    selectable = {obj for obj in context.selectable_objects
-                  if not view.axismeld_camera_hidden(obj)}
+    selectable = context_view.selectable(context)
     if not requested <= selectable or not requested.issubset(context.selected_objects):
         return ()
 
