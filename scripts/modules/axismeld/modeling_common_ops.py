@@ -21,7 +21,7 @@ from . import align_objects_options, align_tool, normal_move_options, point_to_p
 from . import bounds_options, convert_preview, convert_type_displace, display_options, edges_to_curve, pivot_options
 from . import joint_mask, mask_return, mask_select, object_walk, particle_mask, pixel_move
 from . import asset_members, create_asset, create_camera, create_light, create_set, curve_create_options, free_image_plane
-from . import stroke_convert, stroke_nurbs, texture_to_geometry
+from . import illustrator_create, stroke_convert, stroke_nurbs, texture_to_geometry
 from . import attribute_sample_options, display_gizmos, select_bones, visibility_families, volume_primitives
 from . import component_visibility, nurbs_display_options, visibility_options
 from . import replace_options, snap_together_options, universal_options
@@ -2016,7 +2016,7 @@ COMMAND_POLLS = {
     **visibility_families.COMMAND_POLLS, **select_bones.COMMAND_POLLS,
     **convert_type_displace.COMMAND_POLLS, **pixel_move.COMMAND_POLLS,
     **stroke_convert.COMMAND_POLLS,
-    **stroke_nurbs.COMMAND_POLLS, **texture_to_geometry.COMMAND_POLLS,
+    **stroke_nurbs.COMMAND_POLLS, **texture_to_geometry.COMMAND_POLLS, **illustrator_create.COMMAND_POLLS,
     **create_camera.COMMAND_POLLS, **create_light.COMMAND_POLLS,
     **asset_members.COMMAND_POLLS, **create_set.COMMAND_POLLS, **create_asset.COMMAND_POLLS, **free_image_plane.COMMAND_POLLS,
     **nurbs_display_options.COMMAND_POLLS, **visibility_options.COMMAND_POLLS,
@@ -2105,7 +2105,7 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *attribute_sample_options.classes, *visibility_families.classes, *select_bones.classes,
            *convert_type_displace.classes, *pixel_move.classes, *mask_select.classes, *object_walk.classes,
            *joint_mask.classes, *mask_return.classes, *particle_mask.classes,
-           *stroke_convert.classes, *stroke_nurbs.classes, *texture_to_geometry.classes,
+           *stroke_convert.classes, *stroke_nurbs.classes, *texture_to_geometry.classes, *illustrator_create.classes,
            AXISMELD_OT_proportional_options,
            *component_visibility.classes, *nurbs_display_options.classes, *visibility_options.classes,
            *node_evaluation.classes, *cluster_curve.classes, *contiguous_options.classes,

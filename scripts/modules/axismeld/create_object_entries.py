@@ -16,6 +16,7 @@ ACTION_OPTIONS = MappingProxyType({
 _OTHER = {
     'object.create_camera_aim': ('cameras.camera_and_aim', 'CreateCameraAim'),
     'object.create_camera_aim_up': ('cameras.camera_aim_and_up', 'CreateCameraAimUp'),
+    'object.create_illustrator': ('adobe_r_illustrator_r_object', 'CreateIllustratorCurves'),
     'object.create_reference_image': ('free_image_plane', 'CreateImagePlane'),
     'object.create_collection': ('sets.set', 'CreateSet'),
 }
@@ -63,6 +64,13 @@ def specs():
                                  if kind == 'CAMERA' else
                                  'Use native camera constraints and separate, movable empty objects as controls.'))
 
+    for options in (False, True):
+        yield op('object.create_illustrator' + ('.options' if options else ''),
+                 'Illustrator 8 Object Options' if options else 'Illustrator 8 Object…', 'Create',
+                 'axismeld.illustrator_object', section=('Objects',), invoke=True, replayable=False,
+                 maya=('CreateIllustratorCurvesOptions' if options else 'CreateIllustratorCurves',),
+                 kwargs={'show_options': options}, source='scripts/modules/axismeld/illustrator_create.py',
+                 difference='Read Illustrator 8 paths as editable Bezier curves or beveled meshes. Convert text to outlines first.')
     yield op('object.create_reference_image.options', 'Free Image Plane Options', 'Create',
              'axismeld.free_image_plane_options', section=('Objects',), invoke=True, replayable=False,
              maya=('CreateImagePlaneOptions',), source='scripts/modules/axismeld/free_image_plane.py',

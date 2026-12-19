@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Illustrator 8 Object…': 'Illustrator 8 对象…',
+    'Illustrator 8 Object Options': 'Illustrator 8 对象选项',
+    'Illustrator 8 Object': 'Illustrator 8 对象',
+    'Beveled Mesh': '倒角网格',
     'Connect Vertices': '连接顶点',
     'Flat Colors': '平面色块',
     'Group pixels by RGB and use alpha for the background': '按 RGB 分组，用透明度排除背景',

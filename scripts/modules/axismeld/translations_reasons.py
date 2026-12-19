@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Read Illustrator 8 paths as editable Bezier curves or beveled meshes. Convert text to outlines first.': '将 Illustrator 8 路径导入为可编辑贝塞尔曲线或倒角网格，文字请先转为轮廓。',
     'Connect two unconnected vertices along a path': '沿路径连接两个尚未相连的顶点',
     'Connect selected opposite corners within convex quads': '在凸四边面内连接选中的对角点',
     'Connect a vertex path, diagonals within quads, opposite edges or adjacent faces': '连接顶点路径、四边面对角点、对边或相邻面',

@@ -19,11 +19,15 @@ _ERRORS = (AttributeError, OSError, OverflowError, ReferenceError, RuntimeError,
 
 
 def _local_still(filepath):
+    return local_input_stamp(filepath, _EXTENSIONS)
+
+
+def local_input_stamp(filepath, extensions):
     import ctypes
     path = Path(filepath)
     reserved = getattr(os.path, 'isreserved', lambda part: PureWindowsPath(part).is_reserved())
     if (os.name != 'nt' or not path.is_absolute() or len(path.drive) != 2 or
-            not path.drive.endswith(':') or path.suffix.lower() not in _EXTENSIONS or
+            not path.drive.endswith(':') or path.suffix.lower() not in extensions or
             any(part == '..' or ':' in part or reserved(part) for part in path.parts[1:]) or
             ctypes.windll.kernel32.GetDriveTypeW(path.anchor) not in {2, 3, 5, 6}):
         raise ValueError

@@ -813,6 +813,8 @@
 "object.create_collection.options",
 "object.create_collection_instance",
 "object.create_empty_group",
+"object.create_illustrator",
+"object.create_illustrator.options",
 "object.create_lattice",
 "object.create_light_area.options",
 "object.create_light_point.options",
