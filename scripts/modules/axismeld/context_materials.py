@@ -4,17 +4,18 @@
 from array import array
 
 import bpy
-from bpy.props import BoolProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 
-from . import menubar_runtime
+from . import menubar_runtime, surface_shaders
 
 
 ATTRIBUTES = 'context.material_attributes'
 NEW = 'context.assign_new_material'
+SURFACE = 'context.assign_surface_material'
 EXISTING = 'context.assign_existing_material'
 FAVORITE = 'context.assign_favorite_material'
 MANAGE = 'context.material_favorites'
-COMMANDS = frozenset({ATTRIBUTES, NEW, EXISTING, FAVORITE, MANAGE})
+COMMANDS = frozenset({ATTRIBUTES, NEW, SURFACE, EXISTING, FAVORITE, MANAGE})
 _favorites = set()
 _MAXMAT = 32766  # MAXMAT in DNA_material_types.h
 _ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, MemoryError)
@@ -87,6 +88,8 @@ def available(context, command, *, cache=None):
             if not dock.is_maya(context) or 'MATERIAL' not in dock._attribute_pages(context):
                 return False, _SELECT
             return dock.menu_panel(context, 'ATTRIBUTE', show=False)
+        if command == SURFACE and not surface_shaders.supported(context.engine):
+            return False, 'Surface shader presets require EEVEE or Cycles'
         if command == MANAGE:
             return (True, '') if next(_materials(), None) else (False, _EMPTY)
         # Preview all assign rows with one scan. Invocation/commit always resolve fresh objects.
@@ -130,13 +133,14 @@ def _indices(mesh):
 
 def _snapshot(context, command, targets):
     token = menubar_runtime.source_token(context)
-    if not token or not targets or command not in {NEW, EXISTING, FAVORITE}:
+    if (not token or not targets or command not in {NEW, SURFACE, EXISTING, FAVORITE} or
+            (command == SURFACE and not surface_shaders.supported(context.engine))):
         return None
     rows = tuple((obj.session_uid, obj.data.session_uid, len(obj.data.polygons),
                   tuple(mat.session_uid if mat else 0 for mat in obj.data.materials),
                   obj.active_material_index, _indices(obj.data)) for obj in targets)
     return (token, context.space_data.as_pointer(), context.workspace.session_uid,
-            context.active_object.session_uid, command, rows)
+            context.active_object.session_uid, command, context.engine if command == SURFACE else None, rows)
 
 
 def _write_indices(mesh, values):
@@ -271,6 +275,7 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
 
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     new_name: StringProperty(options={'SKIP_SAVE'})
+    shader: EnumProperty(items=surface_shaders.items, default=0, options={'SKIP_SAVE'})
     existing: StringProperty(search=_search, options={'SKIP_SAVE'})
     favorite: StringProperty(search=_search_favorites, options={'SKIP_SAVE'})
 
@@ -291,14 +296,21 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
                      if self.command == FAVORITE else _text(context, 'Assign Existing Material', '指定现有材质'))
         else:
             self.new_name = _text(context, 'Material', '材质')
-            title = _text(context, 'Assign New Material', '指定新材质')
-        return context.window_manager.invoke_props_dialog(self, width=360, title=title, translate=False)
+            if self.command == SURFACE:
+                self.shader = 'DIFFUSE'
+                title = _text(context, 'New Material from Surface Shader', '从表面着色器新建材质')
+            else:
+                title = _text(context, 'Assign New Material', '指定新材质')
+        return context.window_manager.invoke_props_dialog(self, width=390, title=title, translate=False)
 
     def draw(self, context):
         count = len(self._stamp[-1])
         self.layout.label(text=_text(context, f'All faces of {count} selected meshes',
                                      f'为 {count} 个选中网格的全部面指定材质'), translate=False)
-        self.layout.prop(self, {EXISTING: 'existing', FAVORITE: 'favorite', NEW: 'new_name'}[self.command],
+        if self.command == SURFACE:
+            self.layout.prop(self, 'shader', text=_text(context, 'Surface', '表面'), translate=False)
+        self.layout.prop(self, {EXISTING: 'existing', FAVORITE: 'favorite',
+                                NEW: 'new_name', SURFACE: 'new_name'}[self.command],
                          text=_text(context, 'Material', '材质'), translate=False)
 
     def execute(self, context):
@@ -326,6 +338,8 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
                                                    '请输入名称，最多 63 个 UTF-8 字节'))
                     return {'CANCELLED'}
                 mat = bpy.data.materials.new(name)
+                if self.command == SURFACE:
+                    surface_shaders.configure(mat, context.engine, self.shader)
             for obj, row in zip(targets, stamp[-1]):
                 touched.append((obj, row))
                 _assign(obj, mat, row)
@@ -336,7 +350,7 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
                     _restore(obj, mat, row)
                 except Exception as rollback:
                     failures.append(str(rollback))
-            if self.command == NEW and mat and not mat.users:
+            if self.command in {NEW, SURFACE} and mat and not mat.users:
                 bpy.data.materials.remove(mat, do_unlink=False)
             if failures:
                 # Keep an undo step if the host rejected restoration.

@@ -2089,6 +2089,8 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Exclude Parent Strips': '排除父片段',
  'Include Parent Strips': '包含父片段',
  'Stop playback and leave NLA Tweak Mode first': '请先停止播放并退出 NLA 微调模式',
+ 'New from Surface Shader…': '从表面着色器新建…',
+ 'Surface shader presets require EEVEE or Cycles': '表面着色器预设需要 EEVEE 或 Cycles',
  'Edit Shared Pivot': '编辑共用枢轴',
  'Edit Object Origin': '编辑物体原点',
  'Edit Component Pivot': '编辑组件枢轴',

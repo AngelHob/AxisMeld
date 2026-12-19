@@ -483,6 +483,7 @@ inline bool component_menu_allows_command(const std::string_view id, const std::
        "context.object.time_editor.select_clip.include_parent.none"},
       {"context.component_menu.material_attributes", "context.material_attributes"},
       {"context.component_menu.assign_new_material.new", "context.assign_new_material"},
+      {"context.component_menu.assign_new_material.plugins", "context.assign_surface_material"},
       {"context.component_menu.assign_favorite_material.data", "context.assign_favorite_material"},
       {"context.component_menu.assign_favorite_material.manage", "context.material_favorites"},
       {"context.component_menu.assign_existing_material.data", "context.assign_existing_material"},
