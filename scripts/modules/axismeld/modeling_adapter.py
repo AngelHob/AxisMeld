@@ -232,6 +232,8 @@ _SELECTION_HINTS = {
     'curve.intersect_poly': 'Select two static open 3D Poly curves with 2 to 65 points each and enable Empty selection',
     'curve.cut_poly': 'Select two static open 3D Poly curves with 2 to 65 points each',
     'curve.fillet_segments': 'Select two open, two-point Poly curves with one shared endpoint',
+    'curve.radius.options': 'Select visible control points on one static single-user curve.',
+    'curve.weight.options': 'Select visible control points on one static single-user curve.',
     'curve.nurbs_weight': 'Select visible controls on one static single-user NURBS curve.',
     'surface.nurbs_weight': 'Select visible controls on one static single-user NURBS patch.',
     'curve.nurbs_to_bezier': 'Select all points of one open cubic NURBS with Bézier knots and unit weights',

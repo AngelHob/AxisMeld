@@ -7,7 +7,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, IntVectorProperty, StringProperty
 from mathutils import Matrix, Vector
 
-from . import deformer_options, nurbs_point_weight, wire_choice
+from . import curve_value_options, deformer_options, nurbs_point_weight, wire_choice
 from . import inner_shrinkwrap, rigid_translation, tension_copy, tweak_layer, weight_io, wire_controls, wire_rest, wrap_influences
 from . import intermediate_source, stitch_evaluation, surface_tangent, surface_tangent_edit, wire_holder
 from . import deformer_members, deformer_paint, hook_weight_options, shape_target_options, soft_mod
@@ -921,7 +921,7 @@ def command_state(context, command):
     return stitch_evaluation.state(context) if command == stitch_evaluation.COMMAND else None
 
 
-classes = (*nurbs_point_weight.classes, *wrap_influences.classes, *wire_rest.classes, *wire_controls.classes, *wire_choice.classes, *shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *surface_tangent_edit.classes, *curve_hardness.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
+classes = (*curve_value_options.classes, *nurbs_point_weight.classes, *wrap_influences.classes, *wire_rest.classes, *wire_controls.classes, *wire_choice.classes, *shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *surface_tangent_edit.classes, *curve_hardness.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
            *curve_edit_options.classes, *curve_shape_options.classes,
            *curve_direction_options.classes, *curve_endpoint_options.classes, *target_choice_options.classes,
            *sweep_curve.classes,

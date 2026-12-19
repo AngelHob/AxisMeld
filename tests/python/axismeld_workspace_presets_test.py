@@ -29,9 +29,10 @@ def area_for(layout, editor):
 
 class WorkspacePresetTest(unittest.TestCase):
     def test_labels_menu_and_shelf_sources(self):
-        self.assertEqual(tuple(PRESETS), ('GENERAL', 'MODELING', 'SCULPTING', 'UV', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'))
+        self.assertEqual(tuple(PRESETS), ('GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING',
+                                         'UV', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'))
         self.assertEqual(tuple(label[1] for label in PRESETS.values()),
-                         ('常规', '建模 - 标准', '雕刻', 'UV 编辑', '绑定', '动画', '特效', '渲染 - 标准'))
+                         ('常规', '建模 - 标准', '建模 - 专家', '雕刻', 'UV 编辑', '绑定', '动画', '特效', '渲染 - 标准'))
         self.assertEqual(len(set(en for en, _ in PRESETS.values())), len(PRESETS))
         shelves = {name for name, _, _ in workflows.SHELVES}
         for key in PRESETS:
@@ -40,8 +41,9 @@ class WorkspacePresetTest(unittest.TestCase):
             self.assertEqual(layout['windows'], [])
             self.assertIn(layout['menu'], workflows.MENU_ROOTS)
             self.assertIn(layout['shelf'], shelves)
-            self.assertEqual(layout['menu'], 'MODELING' if key in {'GENERAL', 'SCULPTING', 'UV'} else key)
+            self.assertEqual(layout['menu'], 'MODELING' if key in {'GENERAL', 'MODELING_EXPERT', 'SCULPTING', 'UV'} else key)
         self.assertEqual(preset('GENERAL', 1920, 900)['shelf'], 'Poly Modeling')
+        self.assertEqual(preset('MODELING_EXPERT', 1920, 900)['shelf'], 'Poly Modeling')
         self.assertEqual(preset('SCULPTING', 1920, 900)['shelf'], 'Sculpting')
         self.assertEqual(preset('UV', 1920, 900)['shelf'], 'UV Editing')
 
@@ -76,6 +78,14 @@ class WorkspacePresetTest(unittest.TestCase):
                             self.assertEqual([s['rank'] for s in spaces], list(range(1, len(spaces) + 1)))
                         else:
                             self.assertNotIn('rank', spaces[0])
+                    if key == 'MODELING_EXPERT':
+                        self.assertEqual(len(areas), 1)
+                        self.assertEqual(len(areas[0]['spaces']), 1)
+                        view = areas[0]['spaces'][0]
+                        self.assertEqual(view['type'], 'VIEW_3D')
+                        self.assertTrue(view['header'] and view['tool_header'])
+                        self.assertFalse(view['tools'] or view['sidebar'])
+                        continue
                     timeline = area_for(layout, 'TIMELINE')
                     self.assertEqual((timeline['x'], timeline['y'], timeline['w']), (0, 0, width))
                     outliner = area_for(layout, 'OUTLINER')

@@ -80,6 +80,7 @@
 #include "BPY_extern_run.hh"
 
 #include "buttons/interface_textbox.hh"
+#include "interface_axismeld_channels.hh"
 #include "interface_intern.hh"
 
 #include "RNA_access.hh"
@@ -14531,6 +14532,9 @@ void UI_screen_free_active_but_highlight(const bContext *C, bScreen *screen)
 
   ED_screen_areas_iter (win, screen, area) {
     for (ARegion &region : area->regionbase) {
+      if (region.runtime->channel_stack) {
+        channel_stack_clear_hover(&region);
+      }
       Button *but = region_find_active_but(&region);
       if (but) {
         HandleButtonData *data = but->active;

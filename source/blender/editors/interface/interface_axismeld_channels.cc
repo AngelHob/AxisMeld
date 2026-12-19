@@ -49,6 +49,10 @@ namespace blender::ui {
 
 enum Section { ChannelBar, Channels, LayerBar, Layers, SectionCount };
 
+static constexpr float default_layer_fraction = 0.34f;
+
+enum class ChannelHover { None, Divider, UpperThumb, LowerThumb };
+
 struct ChannelStack {
   /* Region-local pixels, upper edges exclusive. No cached Panel, Button or RNA pointers. */
   std::array<rcti, SectionCount> bounds{};
@@ -57,7 +61,10 @@ struct ChannelStack {
   bool animation_page = false;
   std::array<int, 2> limit{};
   rcti grip{};
-  float layer_fraction = 0.34f;
+  int split_min = 0;
+  int split_max = 0;
+  float layer_fraction = default_layer_fraction;
+  ChannelHover hover = ChannelHover::None;
   float scale = 1.0f;
   bool active = false;
 };
@@ -176,6 +183,9 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
       break;
     }
   }
+  if (!was_active) {
+    s.hover = ChannelHover::None;
+  }
   s.active = true;
   View2D &v2d = region->v2d;
   const int height = region->winy;
@@ -203,6 +213,8 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
   const int top_bar_bottom = compact ? height : height - pixels(ChannelBar);
   const int layer_bar_bottom = compact ? lower : lower - pixels(LayerBar);
 
+  s.split_min = min_lower;
+  s.split_max = height - min_upper;
   s.grip = {left, right, lower, upper};
   s.bounds[ChannelBar] = {left, right, top_bar_bottom, height};
   s.bounds[Channels] = {left, right, upper, top_bar_bottom};
@@ -290,6 +302,20 @@ static rcti thumb(const ChannelStack &s, const int pane)
   return {body.xmax - std::max(2, int(UI_UNIT_X * s.scale * 0.15f)), body.xmax, top - span, top};
 }
 
+void channel_stack_clear_hover(ARegion *region)
+{
+  const auto &stack = region->runtime->channel_stack;
+  if (stack && stack->hover != ChannelHover::None) {
+    stack->hover = ChannelHover::None;
+    ED_region_tag_redraw_no_rebuild(region);
+  }
+}
+
+static ChannelHover thumb_hover(const int pane)
+{
+  return pane ? ChannelHover::LowerThumb : ChannelHover::UpperThumb;
+}
+
 void channel_stack_draw_grip(ARegion *region)
 {
   const auto &stack = region->runtime->channel_stack;
@@ -312,17 +338,27 @@ void channel_stack_draw_grip(ARegion *region)
     immRectf(pos, xmin, ymin, xmax, ymax);
   };
   float color[4];
-  theme::get_color_4fv(TH_TEXT, color);
+  const bool hot = s.hover == ChannelHover::Divider;
+  theme::get_color_4fv(hot ? TH_TEXT_HI : TH_TEXT, color);
   GPU_blend(GPU_BLEND_ALPHA);
-  immUniformColor4f(color[0], color[1], color[2], 0.09f);
+  if (hot) {
+    immUniformColor4f(color[0], color[1], color[2], 0.13f);
+    rect(grip.xmin, grip.ymin, grip.xmax, grip.ymax);
+  }
+  immUniformColor4f(color[0], color[1], color[2], hot ? 0.38f : 0.09f);
   rect(grip.xmin, mid, grip.xmax, mid + step);
-  immUniformColor4f(color[0], color[1], color[2], 0.48f);
+  immUniformColor4f(color[0], color[1], color[2], hot ? 0.90f : 0.48f);
   for (int x = center - extent; x < center + extent; x += 4 * step) {
     rect(x, mid - step, x + step, mid + step);
   }
   for (int pane = 0; pane < 2; pane++) {
     if (s.limit[pane]) {
       const rcti knob = thumb(s, pane);
+      const rcti &body = s.bounds[pane ? Layers : Channels];
+      theme::get_color_4fv(TH_TEXT, color);
+      immUniformColor4f(color[0], color[1], color[2], 0.07f);
+      rect(knob.xmin, body.ymin, knob.xmax, body.ymax);
+      immUniformColor4f(color[0], color[1], color[2], s.hover == thumb_hover(pane) ? 0.85f : 0.48f);
       rect(knob.xmin, knob.ymin, knob.xmax, knob.ymax);
     }
   }
@@ -343,6 +379,7 @@ static void drag_remove(bContext *C, void *userdata)
 {
   if (wmWindow *win = CTX_wm_window(C)) {
     WM_cursor_modal_restore(win);
+    win->tag_cursor_refresh = true;
   }
   MEM_delete(static_cast<ChannelDrag *>(userdata));
 }
@@ -360,11 +397,10 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
   if (valid && (cancel || finish || event->type == MOUSEMOVE)) {
     const int dy = event->xy[1] - drag.start_y;
     if (drag.pane < 0) {
-      stack->layer_fraction = cancel ? drag.initial_fraction :
-                                       std::clamp(float(drag.start_offset + dy) /
-                                                      float(std::max(1, int(region->winy))),
-                                                  0.0f,
-                                                  1.0f);
+      const int split = std::clamp(drag.start_offset + dy, stack->split_min, stack->split_max);
+      /* A click must not commit a temporary height constraint from a very short window. */
+      stack->layer_fraction = (cancel || dy == 0) ? drag.initial_fraction :
+                                                   float(split) / std::max(1, int(region->winy));
     }
     else {
       const int pane = drag.pane;
@@ -393,18 +429,50 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
 int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
 {
   const auto &stack = region->runtime->channel_stack;
-  if (!stack || !stack->active || event->modifier != 0 ||
-      !BLI_rcti_isect_pt_v(&region->winrct, event->xy))
-  {
+  if (!stack || !stack->active) {
     return WM_UI_HANDLER_CONTINUE;
   }
   const int x = event->xy[0] - region->winrct.xmin;
   const int y = event->xy[1] - region->winrct.ymin;
   const rcti &grip = stack->grip;
-  if (x < grip.xmin || x >= grip.xmax) {
+  const bool inside = !event->modifier && x >= grip.xmin && x < grip.xmax && y >= 0 &&
+                      y < region->winy;
+  const int pane = y < grip.ymin ? 1 : (y >= grip.ymax ? 0 : -1);
+  const rcti knob = pane >= 0 ? thumb(*stack, pane) : rcti{};
+  const bool on_thumb = x >= knob.xmin && x < knob.xmax && y >= knob.ymin && y < knob.ymax;
+  if (event->type == MOUSEMOVE) {
+    ChannelHover hover = ChannelHover::None;
+    if (inside && pane < 0) {
+      hover = ChannelHover::Divider;
+    }
+    else if (inside && on_thumb) {
+      hover = thumb_hover(pane);
+    }
+    wmWindow *win = CTX_wm_window(C);
+    if (WM_cursor_modal_is_set_ok(win)) {
+      if (hover != ChannelHover::None) {
+        WM_cursor_set(win, WM_CURSOR_Y_MOVE);
+      }
+      else if (stack->hover != ChannelHover::None && win->cursor == WM_CURSOR_Y_MOVE) {
+        ED_region_cursor_set(win, CTX_wm_area(C), region);
+      }
+    }
+    if (hover != stack->hover) {
+      stack->hover = hover;
+      ED_region_tag_redraw_no_rebuild(region);
+    }
     return WM_UI_HANDLER_CONTINUE;
   }
-  const int pane = y < grip.ymin ? 1 : (y >= grip.ymax ? 0 : -1);
+  if (!inside) {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  if (pane < 0 && event->type == LEFTMOUSE && event->val == KM_DBL_CLICK) {
+    stack->layer_fraction = default_layer_fraction;
+    WM_tooltip_clear(C, CTX_wm_window(C));
+    ED_region_tag_redraw(region);
+    WM_event_add_mousemove(CTX_wm_window(C));
+    return WM_UI_HANDLER_BREAK;
+  }
   if (ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE, MOUSEPAN)) {
     if (pane >= 0 && stack->limit[pane]) {
       const int step = std::max(1, int(std::round(2.0f * UI_UNIT_Y * stack->scale)));
@@ -417,17 +485,22 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
     }
     return WM_UI_HANDLER_BREAK;
   }
-  if (pane >= 0) {
-    if (!stack->limit[pane]) {
-      return WM_UI_HANDLER_CONTINUE;
-    }
-    const rcti knob = thumb(*stack, pane);
-    if (!BLI_rcti_isect_pt(&knob, x, y)) {
-      return WM_UI_HANDLER_CONTINUE;
-    }
-  }
   if (event->type == LEFTMOUSE && event->val == KM_PRESS) {
     wmWindow *win = CTX_wm_window(C);
+    if (pane >= 0 && !on_thumb) {
+      const rcti &body = stack->bounds[pane ? Layers : Channels];
+      if (x < knob.xmin || x >= knob.xmax || y < body.ymin || y >= body.ymax) {
+        return WM_UI_HANDLER_CONTINUE;
+      }
+      const int step = std::max(1, int(std::round(UI_UNIT_Y * stack->scale)));
+      const int page = std::max(1, BLI_rcti_size_y(&body) - step);
+      const int delta = y < knob.ymin ? page : -page;
+      stack->scroll[pane] = std::clamp(stack->scroll[pane] + delta, 0, stack->limit[pane]);
+      WM_tooltip_clear(C, win);
+      ED_region_tag_redraw(region);
+      WM_event_add_mousemove(win);
+      return WM_UI_HANDLER_BREAK;
+    }
     ChannelDrag *drag = MEM_new<ChannelDrag>(__func__);
     drag->stack = stack;
     drag->pane = pane;

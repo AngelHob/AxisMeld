@@ -1489,6 +1489,74 @@ class AXISMELD_OT_layer_tab(Operator):
         return {'FINISHED'}
 
 
+def _animation_track_source(context):
+    area, obj, scene, window = context.area, context.active_object, context.scene, context.window
+    if (not area or area.type != 'VIEW_3D' or area.spaces.active != context.space_data or
+            not window or window.screen != context.screen or window.scene != scene or
+            window.view_layer != context.view_layer or not is_maya(context) or context.mode != 'OBJECT' or
+            not scene.is_editable or scene.library or scene.override_library or scene.is_nla_tweakmode or
+            not obj or obj != context.view_layer.objects.active or not obj.select_get(view_layer=context.view_layer) or
+            not obj.is_editable or obj.library or obj.override_library or obj.is_evaluated):
+        return ''
+    data = obj.animation_data
+    if data and data.use_tweak_mode:
+        return ''
+    return ':'.join(map(str, (_attribute_token(context), context.workspace.session_uid, context.screen.session_uid,
+                              scene.session_uid, context.view_layer.as_pointer(), _attribute_view(context) in _anim_views,
+                              data.as_pointer() if data else 0, len(data.nla_tracks) if data else 0)))
+
+
+def _animation_track_token(source, index, track):
+    return f'{source}:{index}:{track.as_pointer()}:{track.name}'
+
+
+class AXISMELD_OT_animation_track(Operator):
+    bl_idname = 'axismeld.animation_track'
+    bl_label = 'NLA Track'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    index: IntProperty(default=-1, min=-1, options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        if properties.index < 0:
+            return _t(context, 'Add an empty NLA track to the active object without pushing down its action',
+                      '为活动物体新建空 NLA 轨道，保留当前动作')
+        return _t(context, 'Select this NLA track and make it active. Keep other selections.',
+                  '选中并设为当前 NLA 轨道，保留其他选择')
+
+    def execute(self, context):
+        source = _animation_track_source(context)
+        if not source:
+            return {'CANCELLED'}
+        obj = context.active_object
+        data = obj.animation_data
+        if self.index < 0:
+            if self.token != source:
+                return {'CANCELLED'}
+            # The native constructor appends, selects and activates the new track.
+            try:
+                obj.animation_data_create().nla_tracks.new()
+            except (AttributeError, RuntimeError, TypeError) as error:
+                fresh = obj.animation_data
+                if data is None and fresh and not (fresh.action or fresh.nla_tracks or fresh.drivers):
+                    obj.animation_data_clear()
+                self.report({'WARNING'}, str(error))
+                return {'CANCELLED'}
+        else:
+            if not data or self.index >= len(data.nla_tracks):
+                return {'CANCELLED'}
+            track = data.nla_tracks[self.index]
+            if self.token != _animation_track_token(source, self.index, track) or (track.active and track.select):
+                return {'CANCELLED'}
+            data.nla_tracks.active = track
+            track.select = True
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
 def _animation_layers(layout, context):
     from .space_axismeld_layout import _t
     obj = context.active_object
@@ -1497,7 +1565,12 @@ def _animation_layers(layout, context):
                              '请选择物体以查看 NLA 轨道'), translate=False)
         return
     data = obj.animation_data
-    layout.label(text=obj.name, icon='OBJECT_DATA', translate=False)
+    source = _animation_track_source(context)
+    title = layout.row(align=True)
+    title.label(text=obj.name, icon='OBJECT_DATA', translate=False)
+    add = title.row(align=True)
+    add.enabled = bool(source)
+    add.operator('axismeld.animation_track', text='', icon='ADD').token = source
     if not data or not data.nla_tracks:
         layout.label(text=_t(context, 'No NLA tracks', '没有 NLA 轨道'), translate=False)
         return
@@ -1507,8 +1580,17 @@ def _animation_layers(layout, context):
     tracks.prop(data, 'use_nla', text=_t(context, 'Evaluate NLA Tracks', '启用 NLA 轨道'), translate=False)
     # Match the vertical order of the native NLA Editor. Keep RNA owners on the
     # buttons, not in the tab state. Never create an Action or push a strip here.
-    for track in reversed(data.nla_tracks[:]):
-        row = tracks.row(align=True)
+    items = data.nla_tracks[:]
+    for index in reversed(range(len(items))):
+        track = items[index]
+        line = tracks.row(align=True)
+        choose = line.row(align=True)
+        choose.enabled = bool(source)
+        op = choose.operator('axismeld.animation_track', text='', emboss=False,
+                             icon='RADIOBUT_ON' if track.active else 'RADIOBUT_OFF')
+        op.index = index
+        op.token = _animation_track_token(source, index, track)
+        row = line.row(align=True)
         row.enabled = data.use_nla
         row.prop(track, 'is_solo', text='', icon='SOLO_ON' if track.is_solo else 'SOLO_OFF', emboss=False)
         row.prop(track, 'name', text='', emboss=False)
@@ -2733,6 +2815,7 @@ classes = (
     AXISMELD_OT_channel_input,
     AXISMELD_OT_layer_members,
     AXISMELD_OT_layer_tab,
+    AXISMELD_OT_animation_track,
     AXISMELD_OT_channel_filter,
     AXISMELD_OT_channel_lead,
     VIEW3D_MT_axismeld_channel_filter,

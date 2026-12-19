@@ -479,7 +479,10 @@ def _preset(context, key):
     areas = context.window.screen.areas
     width = max(a.x + a.width for a in areas) - min(a.x for a in areas)
     height = max(a.y + a.height for a in areas) - min(a.y for a in areas)
-    return preset(key, width, height, context.preferences.system.ui_scale)
+    layout = preset(key, width, height, context.preferences.system.ui_scale)
+    if key == 'MODELING_EXPERT':
+        layout['settings'] = {'axismeld_hidden_bars': BAR_BITS['STATUS'] | BAR_BITS['SHELF']}
+    return layout
 
 
 def _label(context, workspace):
@@ -498,15 +501,16 @@ def _label(context, workspace):
     return workspace.name
 
 
-_SCULPT_BLOCKED = ('Sculpting layout requires unpinned workspaces with default mode settings.',
-                   '雕刻布局要求两个工作区均未固定场景，且工作区模式设置为默认值。')
+_MODE_SAFE = {'SCULPTING', 'MODELING_EXPERT'}
+_MODE_BLOCKED = ('This layout requires unpinned workspaces with default mode settings.',
+                 '此布局要求两个工作区均未固定场景，且工作区模式设置为默认值。')
 
 
-def _sculpt_ready(context):
+def _mode_safe(context, target):
     # ED_workspace_change switches mode when workspace presets differ. The default
     # workspace setting is OBJECT even when the user is currently sculpting.
     current = context.workspace
-    destination = _instance('SCULPTING', context.window)
+    destination = _instance(target, context.window)
     return destination == current or all(
         not ws.use_pin_scene and ws.object_mode == 'OBJECT'
         for ws in (current, destination) if ws is not None)
@@ -607,9 +611,12 @@ class AXISMELD_OT_workspace_profile(Operator):
 
     @classmethod
     def description(cls, context, properties):
-        if properties.action == 'PRESET' and properties.target == 'SCULPTING':
-            if not _sculpt_ready(context):
-                return _t(context, *_SCULPT_BLOCKED)
+        if properties.action == 'PRESET' and properties.target in _MODE_SAFE:
+            if not _mode_safe(context, properties.target):
+                return _t(context, *_MODE_BLOCKED)
+            if properties.target == 'MODELING_EXPERT':
+                return _t(context, 'Focus on one 3D View. Use the workspace menu to switch back.',
+                          '专注单个 3D 视图，可从工作区菜单切回原布局。')
             return _t(context, 'Show the Sculpting shelf and tool settings without changing mode.',
                       '显示雕刻工具架和工具设置，保留当前模式。')
         if properties.action == 'DELETE':
@@ -638,8 +645,8 @@ class AXISMELD_OT_workspace_profile(Operator):
                 if any(k != other and k.casefold() == name.casefold() for k in _read()['profiles']):
                     self.report({'WARNING'}, _t(context, 'Workspace name already exists', '工作区名称已存在'))
                     return {'CANCELLED'}
-            if self.action == 'PRESET' and self.target == 'SCULPTING' and not _sculpt_ready(context):
-                self.report({'WARNING'}, _t(context, *_SCULPT_BLOCKED))
+            if self.action == 'PRESET' and self.target in _MODE_SAFE and not _mode_safe(context, self.target):
+                self.report({'WARNING'}, _t(context, *_MODE_BLOCKED))
                 return {'CANCELLED'}
             _apply(context, self.action, self.target, self.name)
             return {'FINISHED'}
@@ -828,8 +835,8 @@ def draw_window_item(row, context, node):
     action, target = WORKSPACE_ROWS[node['id']]
     row.operator_context = 'INVOKE_DEFAULT'
     row.enabled = _route_allowed(context, action)
-    if action == 'PRESET' and target == 'SCULPTING':
-        row.enabled = row.enabled and _sculpt_ready(context)
+    if action == 'PRESET' and target in _MODE_SAFE:
+        row.enabled = row.enabled and _mode_safe(context, target)
     if action == 'FILE':
         from . import space_axismeld_workspace_exchange as exchange
         exchange.draw_action(row, context, target)
@@ -887,8 +894,8 @@ def populate_hotbox(context, menu):
                 entry.update(label=label, indicator='checkbox', checked=locked)
         entry.update(kind='command', command=command, enabled=enabled,
                      reason='' if enabled else 'Workspace action unavailable in the current window')
-        if enabled and action == 'PRESET' and target == 'SCULPTING' and not _sculpt_ready(context):
-            entry.update(enabled=False, reason=_t(context, *_SCULPT_BLOCKED))
+        if enabled and action == 'PRESET' and target in _MODE_SAFE and not _mode_safe(context, target):
+            entry.update(enabled=False, reason=_t(context, *_MODE_BLOCKED))
     rows = []
     for entry in menu['children']:
         # Collapse the empty dividers left by Maya's dynamic workspace provider.
@@ -932,8 +939,8 @@ def draw_menu(layout, context, *, extra=False):
             continue
         linked = identifier in menu_options.TARGETS
         row = layout.row(align=True) if linked else layout
-        if identifier == 'SCULPTING':
-            row.enabled = _sculpt_ready(context)
+        if identifier in _MODE_SAFE:
+            row.enabled = _mode_safe(context, identifier)
         _button(row, context, 'PRESET', identifier, _t(context, *labels),
                 'CHECKMARK' if identifier == key else 'NONE')
         if linked:

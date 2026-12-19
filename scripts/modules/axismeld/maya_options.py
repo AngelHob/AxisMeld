@@ -313,7 +313,7 @@ _RESOLVERS = {
     'modeling.mesh_display': _mesh_display_option,
 }
 DIALOGS = frozenset({
-    'curve.sweep_copy.options',
+    'curve.sweep_copy.options', 'curve.radius.options', 'curve.weight.options',
     *create_object_entries.OPTIONS, *CURVE_CREATE_OPTIONS,
     'transform.proportional.options', 'display.attribute_samples.options',
     'mesh.make_hole_copy.options',

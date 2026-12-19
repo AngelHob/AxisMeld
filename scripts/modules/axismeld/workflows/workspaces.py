@@ -6,6 +6,7 @@
 PRESETS = {
     'GENERAL': ('General', '常规'),
     'MODELING': ('Modeling - Standard', '建模 - 标准'),
+    'MODELING_EXPERT': ('Modeling - Expert', '建模 - 专家'),
     'SCULPTING': ('Sculpting', '雕刻'),
     'UV': ('UV Editing', 'UV 编辑'),
     'RIGGING': ('Rigging', '绑定'),
@@ -21,6 +22,7 @@ WORKSPACE_ROWS = {
     **{WORKSPACE_MENU + '.' + key.split('.')[1]: ('FILE', key) for key in WORKSPACE_FILES},
     WORKSPACE_MENU + '.general': ('PRESET', 'GENERAL'),
     WORKSPACE_MENU + '.modeling_standard': ('PRESET', 'MODELING'),
+    WORKSPACE_MENU + '.modeling_expert': ('PRESET', 'MODELING_EXPERT'),
     WORKSPACE_MENU + '.sculpting': ('PRESET', 'SCULPTING'),
     WORKSPACE_MENU + '.uv_editing': ('PRESET', 'UV'),
     WORKSPACE_MENU + '.rigging': ('PRESET', 'RIGGING'),
@@ -41,6 +43,7 @@ WORKSPACE_COMMANDS[REMOVE_CURRENT] = WORKSPACE_MENU + '.delete_current_workspace
 _LAYOUTS = {
     'GENERAL': ('MODELING', 'Poly Modeling', 'Channel Box', ()),
     'MODELING': ('MODELING', 'Poly Modeling', 'Modeling Toolkit', ()),
+    'MODELING_EXPERT': ('MODELING', 'Poly Modeling', '', ()),
     'SCULPTING': ('MODELING', 'Sculpting', 'Tool', ()),
     'UV': ('MODELING', 'UV Editing', '', ('UV', 'IMAGE_EDITOR')),
     'RIGGING': ('RIGGING', 'Rigging', 'Channel Box', ('DRIVERS', 'PROPERTIES')),
@@ -72,6 +75,8 @@ def preset(key, width, height, scale=1.0):
     menu, shelf, page, editors = _LAYOUTS[key]
     left = round(min(width * 0.28, 310 * scale))
     bottom = round(min(height * 0.21, 94 * scale))
+    if key == 'MODELING_EXPERT':
+        left = bottom = 0
     body_w, body_h = width - left, height - bottom
     view_w, view_y = body_w, bottom
     outline_y = bottom
@@ -104,11 +109,10 @@ def preset(key, width, height, scale=1.0):
             'sidebar_width': max(1, int(min(281, width / (3 * scale))))}
     # Short screens keep every companion as a tab beside the active viewport.
     view_tabs = tabs if companion is None else []
-    areas = [
-        _area(left, view_y, view_w, height - view_y, view, *view_tabs),
-        _area(0, outline_y, left, height - outline_y, {'type': 'OUTLINER', 'tools': True, 'header': True}),
-        _area(0, 0, width, bottom, {'type': 'TIMELINE', 'header': True}),
-    ]
+    areas = [_area(left, view_y, view_w, height - view_y, view, *view_tabs)]
+    if key != 'MODELING_EXPERT':
+        areas.append(_area(0, outline_y, left, height - outline_y, {'type': 'OUTLINER', 'tools': True, 'header': True}))
+        areas.append(_area(0, 0, width, bottom, {'type': 'TIMELINE', 'header': True}))
     if companion is not None:
         areas.append(companion)
     return {'main': {'width': width, 'height': height, 'areas': areas},

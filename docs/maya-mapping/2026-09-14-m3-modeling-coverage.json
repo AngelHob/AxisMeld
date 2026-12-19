@@ -9,7 +9,7 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1209,
+  "command_count": 1211,
   "category_commands": {
     "Select": 133,
     "Display": 176,
@@ -20,7 +20,7 @@
     "Edit Mesh": 97,
     "Mesh Tools": 81,
     "Mesh Display": 71,
-    "Curves": 76,
+    "Curves": 78,
     "Surfaces": 83,
     "Deform": 104
   },
@@ -43451,6 +43451,82 @@
       "classification": "blender",
       "difference": "Native Blender control-point operation; NURBS parameterization follows Blender.",
       "source": "scripts/startup/bl_ui/space_view3d.py:5317; source/blender/editors/curve/",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.radius.options",
+      "label": "Set Point Radius Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_value_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "RADIUS"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Set the radius of selected curve points for bevel tapering.",
+      "source": "scripts/modules/axismeld/curve_value_options.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.weight.options",
+      "label": "Set Soft Body Goal Weight Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_value_options",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "GOAL"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Set soft body goal weight without changing NURBS shape weights.",
+      "source": "scripts/modules/axismeld/curve_value_options.py",
       "maya": [],
       "key": null,
       "ctrl": false,

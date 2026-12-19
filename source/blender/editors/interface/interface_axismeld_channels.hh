@@ -17,6 +17,7 @@ bool channel_stack_layout(const bContext *C, ARegion *region, int offset_x, int 
 bool channel_stack_hit(const ARegion *region, const Block *block, const int xy[2]);
 void channel_stack_draw_block(const bContext *C, ARegion *region, Block *block);
 void channel_stack_draw_grip(ARegion *region);
+void channel_stack_clear_hover(ARegion *region);
 int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event);
 
 }  // namespace ui

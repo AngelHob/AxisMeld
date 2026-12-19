@@ -529,6 +529,13 @@ _curve('clear_tilt', 'Clear Tilt', 'curve.tilt_clear')
 _curve('recalculate_handles', 'Recalculate Curve Normals', 'curve.normals_make_consistent')
 _curve('radius', 'Set Point Radius', 'curve.radius_set', kwargs={'radius': 1.25})
 _curve('weight', 'Set Soft Body Goal Weight (0.75)', 'curve.spline_weight_set', kwargs={'weight': 0.75})
+for _field, _action, _label, _hint in (
+        ('radius', 'RADIUS', 'Set Point Radius Options', 'Set the radius of selected curve points for bevel tapering.'),
+        ('weight', 'GOAL', 'Set Soft Body Goal Weight Options', 'Set soft body goal weight without changing NURBS shape weights.')):
+    _specs.append(op('curve.' + _field + '.options', _label, 'Curves', 'axismeld.curve_value_options',
+                     modes=('EDIT_CURVE',), kwargs={'action': _action}, section=('Control Points',),
+                     invoke=True, replayable=False, classification='blender', difference=_hint,
+                     source='scripts/modules/axismeld/curve_value_options.py'))
 _curve('decimate', 'Decimate Bezier Points', 'curve.decimate', kwargs={'ratio': 0.5}, section='Topology')
 _curve('dissolve_points', 'Dissolve Selected Points', 'curve.dissolve_verts', section='Topology')
 _curve('delete_segments', 'Delete Selected Segments', 'curve.delete', kwargs={'type': 'SEGMENT'}, section='Topology')

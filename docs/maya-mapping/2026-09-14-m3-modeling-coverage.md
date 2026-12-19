@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 1209 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
+新增 1211 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -1090,6 +1090,8 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | curve.recalculate_handles / Curves > Control Points | Recalculate Curve Normals / blender | EDIT_CURVE / curve.normals_make_consistent EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender control-point operation; NURBS parameterization follows Blender. |
 | curve.radius / Curves > Control Points | Set Point Radius / blender | EDIT_CURVE / curve.radius_set EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender control-point operation; NURBS parameterization follows Blender. |
 | curve.weight / Curves > Control Points | Set Soft Body Goal Weight (0.75) / blender | EDIT_CURVE / curve.spline_weight_set EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender control-point operation; NURBS parameterization follows Blender. |
+| curve.radius.options / Curves > Control Points | Set Point Radius Options / blender | EDIT_CURVE / axismeld.curve_value_options INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Set the radius of selected curve points for bevel tapering. |
+| curve.weight.options / Curves > Control Points | Set Soft Body Goal Weight Options / blender | EDIT_CURVE / axismeld.curve_value_options INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Set soft body goal weight without changing NURBS shape weights. |
 | curve.decimate / Curves > Topology | Decimate Bezier Points / blender | EDIT_CURVE / curve.decimate EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender control-point operation; NURBS parameterization follows Blender. |
 | curve.dissolve_points / Curves > Topology | Dissolve Selected Points / blender | EDIT_CURVE / curve.dissolve_verts EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender control-point operation; NURBS parameterization follows Blender. |
 | curve.delete_segments / Curves > Topology | Delete Selected Segments / blender | EDIT_CURVE / curve.delete EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender control-point operation; NURBS parameterization follows Blender. |
