@@ -347,6 +347,7 @@ static wmOperatorStatus weld_release(bContext *C,
   }
   view3d_operator_needs_gpu(C);
   const rcti &line = *static_cast<const rcti *>(gesture.customdata);
+  const bool center = RNA_boolean_get(op->ptr, "merge_to_center");
   if (drag.edge_mode != (vc.em->selectmode == SCE_SELECT_EDGE)) {
     return OPERATOR_CANCELLED;
   }
@@ -359,7 +360,7 @@ static wmOperatorStatus weld_release(bContext *C,
     {
       return OPERATOR_CANCELLED;
     }
-    return weld_edges(bm, op, vc.obedit, source, target, false);
+    return weld_edges(bm, op, vc.obedit, source, target, center);
   }
   BMVert *source = weld_pick(vc, op, line.xmin, line.ymin);
   BMVert *target = weld_pick(vc, op, event.mval[0], event.mval[1]);
@@ -371,16 +372,20 @@ static wmOperatorStatus weld_release(bContext *C,
     return OPERATOR_CANCELLED;
   }
 
-  /* Same explicit target as Merge Last, without temporarily replacing the selection. */
-  BMVert *pair[2] = {source, target};
   BM_custom_loop_normals_to_vector_layer(bm);
-  const bool ok = EDBM_op_callf(bm,
-                                 op,
-                                 "pointmerge verts=%eb merge_co=%v vert_target=%e",
-                                 pair,
-                                 2,
-                                 target->co,
-                                 target);
+  bool ok;
+  if (center) {
+    /* Explicit vert_target ignores merge_co. Keep the target first for Merge at Center. */
+    BMVert *pair[2] = {target, source};
+    float midpoint[3];
+    interp_v3_v3v3(midpoint, source->co, target->co, 0.5f);
+    ok = EDBM_op_callf(bm, op, "pointmerge verts=%eb merge_co=%v", pair, 2, midpoint);
+  }
+  else {
+    BMVert *pair[2] = {source, target};
+    ok = EDBM_op_callf(
+        bm, op, "pointmerge verts=%eb merge_co=%v vert_target=%e", pair, 2, target->co, target);
+  }
   BM_custom_loop_normals_from_vector_layer(bm, false);
   if (!ok) {
     return OPERATOR_CANCELLED;
@@ -418,13 +423,18 @@ static wmOperatorStatus weld_modal(bContext *C, wmOperator *op, const wmEvent *e
 void MESH_OT_axismeld_target_weld(wmOperatorType *ot)
 {
   ot->name = "Target Weld";
-  ot->description = "Drag a vertex or boundary edge to another in the same mesh, keeping the target";
+  ot->description = "Drag within one mesh to weld vertices or boundary edges at the target or midpoint";
   ot->idname = "MESH_OT_axismeld_target_weld";
   ot->poll = weld_poll;
   ot->invoke = weld_invoke;
   ot->modal = weld_modal;
   ot->cancel = WM_gesture_straightline_cancel;
   ot->flag = OPTYPE_UNDO | OPTYPE_BLOCKING;
+  RNA_def_boolean(ot->srna,
+                  "merge_to_center",
+                  false,
+                  "Weld to Midpoint",
+                  "Weld at the midpoint of each pair and average vertex data instead of keeping the target");
   RNA_def_float(ot->srna,
                 "pick_radius_scale",
                 1.0f,

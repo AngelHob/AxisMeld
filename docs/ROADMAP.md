@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-20 · R99 · 目标焊接位置（开发中）
+
+- [目标焊接位置](development/2026-12-20-model-settings.md)复用网格编辑器的合并命令，不增加全局快捷键。
+
 ## 2026-12-20 · R98 · 平面与平面曲线的一次拖建（开发中）
 
 - [视图放置](development/2026-12-20-planar-creation.md)连接[多边形平面](development/2026-12-20-mesh-plane.md)和[NURBS 平面、方框与圆](development/2026-12-20-nurbs-plane.md)，沿用既有交互开关。

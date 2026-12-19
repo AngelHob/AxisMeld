@@ -606,7 +606,7 @@ for _domain, _kind, _label in (('POINT', 'vertices', 'Vertex'), ('EDGE', 'edges'
 _add('tool.mesh_target_weld', 'Target Weld', 'Mesh Tools', 'wm.tool_set_by_id', modes=_M,
      requires='mesh', section=('Tools',), kwargs={'name': 'builtin.axismeld_target_weld'}, undo=False,
      replayable=False, maya=('MergeVertexTool',),
-     difference='Drag a vertex or boundary edge to another in the same mesh, keeping the target')
+     difference='Drag within one mesh to weld vertices or boundary edges at the target or midpoint')
 for name, label, operator, requires, props in (
         ('knife', 'Knife Cut', 'mesh.knife_tool', 'mesh', {'use_occlude_geometry': True, 'only_selected': False}),
         ('loopcut', 'Insert Loop Cut and Slide', 'mesh.loopcut_slide', 'mesh', {'TRANSFORM_OT_edge_slide': {'release_confirm': False}}),

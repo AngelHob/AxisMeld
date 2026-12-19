@@ -925,13 +925,14 @@ class _defs_edit_mesh:
     def target_weld():
         def draw_settings(_context, layout, tool):
             props = tool.operator_properties("mesh.axismeld_target_weld")
+            layout.prop(props, "merge_to_center")
             layout.prop(props, "pick_radius_scale")
 
         return dict(
             idname="builtin.axismeld_target_weld",
             draw_settings=draw_settings,
             label="Target Weld",
-            description="Drag a vertex or boundary edge to another in the same mesh, keeping the target",
+            description="Drag within one mesh to weld vertices or boundary edges at the target or midpoint",
             icon="ops.mesh.axismeld_target_weld",
             options={'KEYMAP_FALLBACK'},
             keymap=(),
