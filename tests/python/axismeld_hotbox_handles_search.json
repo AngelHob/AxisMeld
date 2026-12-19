@@ -1,0 +1,26 @@
+{
+  "versions": [
+    "2622653dc6f",
+    "81bed4a7d03"
+  ],
+  "roots": [
+    ["common", "42dffd601e983254d0cf9b58c92f3194d878f6d92fdb47e909b035030355feef"],
+    ["modeling", "2c0d1154ce4f120c426134635c1b085283268c551b171212f5dc0df92d1f7aa6"]
+  ],
+  "prior_tree": "240dd3471f12661ddc10555cafd44d7cea9d3fd25cda298504996372d52901ed",
+  "new_commands": [
+    "deform.rigid_translation_copy.options",
+    "display.camera_light_controls",
+    "view.search_commands"
+  ],
+  "new_rows": [
+    "m3.display.camera_light_controls"
+  ],
+  "moves": [],
+  "previous_rows": [
+    ["maya.common.display.rendering.camera_light_manipulator", 0, {"id": "maya.common.display.rendering.camera_light_manipulator.select_camera_or_light", "kind": "disabled", "label": "Select Camera or Light", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}]
+  ],
+  "restore": [
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya parameter adapter not implemented; main action is not invoked"}, ["m3.deform.rigid_translation_copy.options"]]
+  ]
+}

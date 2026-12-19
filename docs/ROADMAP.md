@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R8 主要操作入口
+
+[工作区齿轮](development/2026-12-19-workspace-options.md)、[Ctrl+F](development/2026-12-19-view-keys.md)、[相机和灯光操纵器](development/2026-12-19-camera-light-handles.md)与[保形副本选项](development/2026-12-19-model-curve-commands.md)已接入，[逐项结果](compatibility/2026-12-19-search-menu-links.md)保留适用限制。接下来做通道名称拖选和视图反馈、面板选择、曲线兼容性。
+
 ## 2026-12-19 · R7 右侧栏与视图区
 
 [视图运行状态](development/2026-12-19-viewport-state.md)、[紧凑通道](development/2026-12-19-channel-readability.md)、[修改器输入栈](development/2026-12-19-channel-inputs.md)、[视口 HUD](development/2026-12-19-viewport-hud.md)和[合并选项](development/2026-12-19-model-options.md)已接入。[验证范围](compatibility/2026-12-19-channel-readability.md)保留原问题与修复对比。下一步处理按工作区关联菜单集、视图命令查找、相机灯光控件和已有保形副本的参数入口。

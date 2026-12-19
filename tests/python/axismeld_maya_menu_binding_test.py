@@ -176,7 +176,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 1198, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 1200, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
@@ -392,7 +392,8 @@ class FinalCatalogBindingTest(unittest.TestCase):
                          [('curve.sweep_copy.options', True)])
         # R4 paired the two stroke conversions and four curve/surface commands.
         # R5 added the two sculpt target options. Sweep above is a top-bar insertion.
-        self.assertEqual(enabled, 286 + 6 + 2)
+        # R8 uses the Solidify options cell for the strength of the existing group copy.
+        self.assertEqual(enabled, 295)
         self.assertEqual(found, 369, 'Review a deliberate reference Options inventory change')
 
 

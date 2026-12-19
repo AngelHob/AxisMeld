@@ -30,7 +30,8 @@ def _handles(api):
         yield from api['wait'](4)
         with api['view']():
             assert modeling_adapter.available(ctx, key)[0]
-        assert api['dispatch'](key) == {'FINISHED'}
+        result = api['dispatch'](key)
+        assert result == {'RUNNING_MODAL'}, result
         yield from api['wait'](7)
 
     active = layer.objects.active
