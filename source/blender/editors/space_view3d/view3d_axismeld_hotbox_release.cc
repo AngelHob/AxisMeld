@@ -241,7 +241,8 @@ wmOperatorStatus axismeld_hotbox_dispatch(bContext *C,
   RNA_string_set(&props, "command", command);
   if (source_row && (std::string_view(source_row).starts_with("context.modeling_object_menu.polygon_display.") ||
                      std::string_view(source_row).starts_with("context.create_menu.polygon_display_all.") ||
-                     axismeld::control_rmb_allows_command(source_row, command)))
+                     axismeld::control_rmb_allows_command(source_row, command) ||
+                     axismeld::bezier_allows_command(source_row, command)))
   {
     RNA_string_set(&props, "polygon_row", source_row);
   }

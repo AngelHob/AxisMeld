@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Blender handle constraints': 'Blender 手柄约束',
+    'Matching length is a one-time edit, with no persistent lock to remove': '等长只修改一次长度，没有可解除的持续锁定',
+    'Select one free or aligned handle at an interior anchor with unequal lengths': '请在两侧长度不同的内部锚点上选择一根自由或对齐手柄',
     'Surface patches have no independent face selection in Blender': 'Blender 曲面没有独立的面片选择域',
     'Surface parameters are not mesh UV coordinates': '曲面参数与网格 UV 坐标是两个不同的选择域',
     'Object Mode is unavailable': '当前无法切换到对象模式',

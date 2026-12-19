@@ -6,6 +6,13 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Bezier (Automatic)': '贝塞尔（自动）',
+    'Bezier Corner (Free)': '贝塞尔角点（自由）',
+    'Corner (Vector)': '角点（矢量）',
+    'Smooth (Aligned)': '平滑（对齐）',
+    'Broken (Free)': '断开（自由）',
+    'Match Length Once': '等长一次',
+    'Uneven Tangents': '不等长切线',
     'Lattice Point': '晶格点',
     'Surface Patch': '曲面面片',
     'Surface UV': '曲面 UV',

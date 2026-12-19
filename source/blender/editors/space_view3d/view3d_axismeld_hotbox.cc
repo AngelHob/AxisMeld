@@ -703,6 +703,39 @@ static bool empty_rmb_tree_allowed(const MenuNode &root)
          north.children.empty();
 }
 
+static bool bezier_tool_root(const std::string_view root)
+{
+  return root == bezier_anchor_root || root == bezier_handle_root;
+}
+
+static bool bezier_tree_allowed(const MenuNode &node)
+{
+  if (node.kind == MenuKind::Setting ||
+      (node.kind == MenuKind::Command &&
+       (!node.command.starts_with("bezier.") || !bezier_allows_command(node.id, node.command))))
+  {
+    return false;
+  }
+  return std::all_of(node.children.begin(), node.children.end(), bezier_tree_allowed);
+}
+
+/* A handle ring is standalone. Only the anchor session owns the companion list. */
+static bool bezier_snapshot_allowed(const MenuSnapshot &snapshot, const std::string_view root = {})
+{
+  const MenuNode *anchor = hotbox_find_node(snapshot.menus, bezier_anchor_root);
+  const MenuNode *handle = hotbox_find_node(snapshot.menus, bezier_handle_root);
+  const MenuNode *list = hotbox_find_node(snapshot.menus, bezier_menu);
+  if (root == bezier_anchor_root) {
+    return anchor && !handle && list && list->enabled && list->kind == MenuKind::Menu &&
+           list->presentation == "list" && bezier_tree_allowed(*anchor) &&
+           bezier_tree_allowed(*list);
+  }
+  if (root == bezier_handle_root) {
+    return handle && !anchor && !list && bezier_tree_allowed(*handle);
+  }
+  return !anchor && !handle && !list;
+}
+
 static bool control_tree_allowed(const MenuNode &node)
 {
   if (node.kind == MenuKind::Setting ||
@@ -891,7 +924,8 @@ static bool source_context(bContext *C, const HotboxData &data)
          CTX_data_scene(C) && CTX_data_scene(C)->id.session_uid == data.scene_uid &&
          modeling_menu_poll(C) &&
          (!data.component_session || CTX_data_view_layer(C) == data.component_view_layer) &&
-         (data.tool_root != control_rmb_root || control_source_current(C, data)) &&
+         ((data.tool_root != control_rmb_root && !bezier_tool_root(data.tool_root)) ||
+          control_source_current(C, data)) &&
          (!data.modeling_session ||
           (CTX_data_view_layer(C) == data.component_view_layer &&
             (data.object_modeling_session ? object_modeling_context(C, data) :
@@ -1014,7 +1048,7 @@ static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = fal
     return false;
   }
   if (hotbox_find_node(next.menus, control_rmb_root) ||
-      hotbox_find_node(next.menus, control_rmb_menu))
+      hotbox_find_node(next.menus, control_rmb_menu) || !bezier_snapshot_allowed(next))
   {
     return false;
   }
@@ -1909,11 +1943,17 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   // Strings must outlive cleanup and Python rebuilding its catalog/context.
   const std::string command = leaf.command, value = leaf.value;
   const bool setting = leaf.kind == MenuKind::Setting;
-  if (data.tool_root == control_rmb_root || command.starts_with("control.")) {
-    bool valid = data.component_session && data.tool_root == control_rmb_root &&
-                 data.trigger == RIGHTMOUSE && !data.required_modifiers &&
-                 leaf.kind == MenuKind::Command && leaf.enabled &&
-                 control_rmb_allows_command(leaf.id, command) && source_context(C, data);
+  const bool bezier = bezier_tool_root(data.tool_root);
+  if (bezier || data.tool_root == control_rmb_root || command.starts_with("bezier.") ||
+      command.starts_with("control."))
+  {
+    const bool allowed = bezier ?
+                             (data.mode == CTX_MODE_EDIT_CURVE && data.required_modifiers == KM_SHIFT &&
+                              command.starts_with("bezier.") && bezier_allows_command(leaf.id, command)) :
+                             (data.tool_root == control_rmb_root && !data.required_modifiers &&
+                              control_rmb_allows_command(leaf.id, command));
+    bool valid = allowed && data.component_session && data.trigger == RIGHTMOUSE &&
+                 leaf.kind == MenuKind::Command && leaf.enabled && source_context(C, data);
     if (valid && data.mode == CTX_MODE_OBJECT) {
       std::vector<std::pair<unsigned int, unsigned int>> selection;
       unsigned int active_uid = 0;
@@ -2322,6 +2362,13 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
                     tool_root == "tools.rotate" || tool_root == "tools.scale";
   const bool direct_context = RNA_boolean_get(op->ptr, "direct_context");
   const bool from_key = RNA_boolean_get(op->ptr, "use_trigger_event");
+  const bool bezier = bezier_tool_root(tool_root);
+  if (tool_root == bezier_menu ||
+      (bezier && (direct_context || from_key || CTX_data_mode_enum(C) != CTX_MODE_EDIT_CURVE ||
+                  event->type != RIGHTMOUSE || event->modifier != KM_SHIFT || event->keymodifier)))
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
   const bool control_press = component && !direct_context && !from_key &&
                              event->type == RIGHTMOUSE && !event->modifier && !event->keymodifier;
   const bool control_edit = control_press &&
@@ -2374,7 +2421,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
            ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE))
   {
     /* The ordinary RMB may resolve to a control-point session after parsing. */
-    if ((!control_edit && (!tool || from_key == direct_context)) || !modeling_menu_poll(C))
+    if ((!control_edit && !bezier && (!tool || from_key == direct_context)) || !modeling_menu_poll(C))
     {
       return OPERATOR_PASS_THROUGH;
     }
@@ -2394,7 +2441,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     }
     event = trigger;
   }
-  const bool direct = component || creation || modeling || direct_context;
+  const bool direct = component || bezier || creation || modeling || direct_context;
   if ((conversion && !direct_context) || (direct_context && !conversion && !tool)) {
     return OPERATOR_CANCELLED;
   }
@@ -2467,7 +2514,9 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   }
   const MenuNode *control_ring = hotbox_find_node(snapshot.menus, control_rmb_root);
   const MenuNode *control_list = hotbox_find_node(snapshot.menus, control_rmb_menu);
-  if (!component && (control_ring || control_list)) {
+  if ((!component && (control_ring || control_list)) ||
+      !bezier_snapshot_allowed(snapshot, tool_root))
+  {
     return OPERATOR_CANCELLED;
   }
   if (!tool_root.empty() && !deferred && !component) {
@@ -2513,7 +2562,9 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
       return OPERATOR_PASS_THROUGH;
     }
     PointerRNA ptr = RNA_id_pointer_create(&CTX_wm_manager(C)->id);
-    if (!parse_menu_snapshot(RNA_string_get(&ptr, "axismeld_hotbox_snapshot"), snapshot, error)) {
+    if (!parse_menu_snapshot(RNA_string_get(&ptr, "axismeld_hotbox_snapshot"), snapshot, error) ||
+        !bezier_snapshot_allowed(snapshot))
+    {
       return OPERATOR_CANCELLED;
     }
   }
@@ -2594,9 +2645,9 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     }
   }
   const Object *control = nullptr;
-  if (control_edit) {
+  if (control_edit || bezier) {
     control = control_rmb_object(C);
-    if (!control) {
+    if (!control || !CTX_wm_workspace(C)) {
       return OPERATOR_PASS_THROUGH;
     }
   }
@@ -2635,7 +2686,10 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
       enable_component_target_commands(snapshot.menus);
     }
   }
-  if (control) {
+  if (bezier) {
+    target_uid = control->id.session_uid;
+  }
+  else if (control) {
     if (!CTX_wm_workspace(C) || !control_ring || !control_list || !control_ring->enabled ||
         control_ring->kind != MenuKind::Menu || control_ring->presentation != "radial" ||
         control_list->kind != MenuKind::Menu || control_list->presentation != "list" ||
@@ -2703,7 +2757,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     prepare(prepare, snapshot.menus);
   }
   data->tool_root = tool_root;
-  data->component_session = component;
+  data->component_session = component || bezier;
   data->creation_session = creation;
   data->modeling_session = modeling;
   data->object_modeling_session = object_modeling;
@@ -2935,6 +2989,7 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
   const bool direct = data.component_session || data.creation_session || data.modeling_session || data.direct_context_session;
   const int owned = direct ? data.trigger : LEFTMOUSE;
   if (event->modifier != data.required_modifiers ||
+      (bezier_tool_root(data.tool_root) && event->keymodifier) ||
       (!ISTIMER(event->type) && !ISMOUSE_MOTION(event->type) && event->type != owned))
   {
     // A modified release still relinquishes its owner; never wait for a second release.

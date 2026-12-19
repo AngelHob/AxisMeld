@@ -32,6 +32,9 @@ inline constexpr std::string_view empty_rmb_root = "context.empty";
 /* Optional siblings inside internal. Do not change the ordered top-level companion_roots. */
 inline constexpr std::string_view control_rmb_root = "context.control_points";
 inline constexpr std::string_view control_rmb_menu = "context.control_menu";
+inline constexpr std::string_view bezier_anchor_root = "context.bezier_anchor";
+inline constexpr std::string_view bezier_handle_root = "context.bezier_handle";
+inline constexpr std::string_view bezier_menu = "context.bezier_menu";
 
 struct ControlRmbRow {
   std::string_view id, direction, command;
@@ -69,6 +72,37 @@ inline const ControlRmbRow *control_rmb_row(const std::string_view id)
 inline bool control_rmb_allows_command(const std::string_view id, const std::string_view command)
 {
   const ControlRmbRow *row = control_rmb_row(id);
+  return row && !row->command.empty() && row->command == command;
+}
+
+inline const ControlRmbRow *bezier_row(const std::string_view id)
+{
+  static constexpr ControlRmbRow rows[] = {
+      {"context.bezier_anchor.auto", "N", "bezier.auto"},
+      {"context.bezier_anchor.free", "W", "bezier.free"},
+      {"context.bezier_anchor.vector", "E", "bezier.vector"},
+      {"context.bezier_handle.aligned", "N", "bezier.aligned"},
+      {"context.bezier_handle.free", "S", "bezier.free"},
+      {"context.bezier_handle.even", "W", "bezier.even"},
+      {"context.bezier_handle.uneven", "E", ""},
+      {"context.bezier_menu.title", "", ""},
+      {"context.bezier_menu.sep", "", ""},
+      {"context.bezier_menu.aligned", "", "bezier.aligned"},
+      {"context.bezier_menu.free", "", "bezier.free"},
+      {"context.bezier_menu.even", "", "bezier.even"},
+      {"context.bezier_menu.uneven", "", ""},
+  };
+  for (const ControlRmbRow &row : rows) {
+    if (row.id == id) {
+      return &row;
+    }
+  }
+  return nullptr;
+}
+
+inline bool bezier_allows_command(const std::string_view id, const std::string_view command)
+{
+  const ControlRmbRow *row = bezier_row(id);
   return row && !row->command.empty() && row->command == command;
 }
 
@@ -142,6 +176,9 @@ inline bool conversion_allows_command(const std::string_view id, const std::stri
 
 inline std::string_view companion_root(const std::string_view root)
 {
+  if (root == bezier_anchor_root) {
+    return bezier_menu;
+  }
   if (root == control_rmb_root) {
     return control_rmb_menu;
   }
@@ -153,6 +190,9 @@ inline std::string_view companion_root(const std::string_view root)
 
 inline std::string_view companion_owner(const std::string_view id)
 {
+  if (id == bezier_menu || id.starts_with("context.bezier_menu.")) {
+    return bezier_menu;
+  }
   if (id == control_rmb_menu || id.starts_with("context.control_menu.")) {
     return control_rmb_menu;
   }

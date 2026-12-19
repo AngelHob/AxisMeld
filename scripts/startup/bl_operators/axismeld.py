@@ -6,7 +6,7 @@ from bpy.props import StringProperty, BoolProperty, EnumProperty, FloatProperty,
 
 from axismeld import adapter, runtime, hotbox_runtime, hotkey_keyboard, marking_editor, viewport_actions
 from axismeld.context_hotbox import COMPONENT_HOTBOX
-from axismeld import control_hotbox
+from axismeld import bezier_hotbox, control_hotbox
 from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
 from axismeld import pick_angle
 from axismeld.tool_hotbox import CURRENT_TOOL_HOTBOX
@@ -254,6 +254,17 @@ class AXISMELD_OT_command(Operator):
                 event.value != 'PRESS' or event.is_repeat or event.alt or event.oskey or
                 not adapter.available(context, self.command)[0]):
             return {'PASS_THROUGH'}
+        if self.command == MODEL_HOTBOX and context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'}:
+            if (event.type != 'RIGHTMOUSE' or event.value != 'PRESS' or event.is_repeat or
+                    not event.shift or event.alt or event.ctrl or event.oskey or event.hyper):
+                return {'PASS_THROUGH'}
+            root = bezier_hotbox.selection_root(context)
+            if not root:
+                return {'PASS_THROUGH'}
+            result = bpy.ops.view3d.axismeld_hotbox(
+                'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(
+                    context, include_workflows=False, bezier_root=root), tool_menu=root)
+            return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         if (self.command == MODEL_HOTBOX and context.mode == 'EDIT_MESH' and
                 event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'} and
                 not adapter.available(context, self.command)[0]):

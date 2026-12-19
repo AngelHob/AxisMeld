@@ -20,7 +20,7 @@ from .modeling_mesh import SMOOTH_KEYS
 CONTEXT_TARGETS = {COMPONENT_HOTBOX: ('Object Mode', 'Mesh', 'Curve', 'Lattice'),
                    CONVERSION_HOTBOX: ('Object Mode', 'Mesh'),
                    CURRENT_TOOL_HOTBOX: ('Object Mode', 'Mesh', 'Curve', 'Lattice'),
-                   CREATE_HOTBOX: ('Object Mode',), MODEL_HOTBOX: ('Object Mode', 'Mesh')}
+                   CREATE_HOTBOX: ('Object Mode',), MODEL_HOTBOX: ('Object Mode', 'Mesh', 'Curve')}
 CONTEXT_HOTBOXES = frozenset(CONTEXT_TARGETS)
 HELD_GESTURES = {
     interaction_keys.VIRTUAL_TIME: 'axismeld.virtual_time',

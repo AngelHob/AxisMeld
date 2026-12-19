@@ -21,7 +21,7 @@ from .context_hotbox import (COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COM
                              target_provider, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS)
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
 from .history_hotbox import HISTORY_LINKS, HISTORY_ROOT
-from . import context_face_mapping, control_hotbox, hotbox_generate, hotbox_uv
+from . import bezier_hotbox, context_face_mapping, control_hotbox, hotbox_generate, hotbox_uv
 from .context_modeling_hotbox import (modeling_root, MODEL_ROOTS, MODEL_COMPANION_MAP,
                                      MODEL_COMPANION_ROOTS, MODEL_MENU_COMMANDS, requires_explicit_selection)
 from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
@@ -165,7 +165,7 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
     # Native release-only rows are never generic dispatch or replay targets.
     if (not isinstance(command, str) or
             (command not in SUPPORTED_COMMANDS and command not in control_hotbox.COMMANDS and
-             not hotbox_workflow.binding(command)) or
+             command not in bezier_hotbox.COMMANDS and not hotbox_workflow.binding(command)) or
             command in viewport_actions.NAVIGATION_ROWS or
             command in viewport_actions.IMAGE_ROWS or
             command in viewport_actions.PANE_ACTIONS or
@@ -177,6 +177,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command in bezier_hotbox.COMMANDS:
+            return bezier_hotbox.run(context, command, polygon_row)
         if command in control_hotbox.COMMANDS:
             return control_hotbox.run(context, command, polygon_row)
         if command in hotbox_edit.PARENTS:
@@ -787,6 +789,8 @@ def validate_snapshot(value):
                     gestures.UV_ROWS.get(identifier) != parent_id or parent_presentation != 'list' or
                     children or node.get('indicator') != 'checkbox'):
                 raise ValueError('Invalid Preserve UVs row')
+        if not bezier_hotbox.valid_slot(node, parent_id, depth):
+            raise ValueError('Invalid Bezier marking menu row')
         if not control_hotbox.valid_slot(node, parent_id, depth):
             raise ValueError('Invalid control point menu row')
         if not mask_menu.valid_slot(node, parent_id):
@@ -1048,6 +1052,7 @@ def validate_snapshot(value):
                          parent_id != 'maya.common.windows.rendering_editors')):
                     raise ValueError('Invalid Windows editor row')
             elif (identifier not in hotbox_edit.PARENTS and node['command'] not in control_hotbox.COMMANDS and
+                    node['command'] not in bezier_hotbox.COMMANDS and
                     node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
                     node['command'] not in custom_axis.COMMANDS and node['command'] not in hotbox_sets.COMMANDS and
                     node['command'] not in tool_actions.COMMANDS and node['command'] not in mask_menu.COMMANDS and
@@ -1093,6 +1098,13 @@ def validate_snapshot(value):
                 count = 0
             current_row = root['id']
         visit(root, 1)
+    bezier = menu_ids & bezier_hotbox.ROOTS
+    if bezier:
+        if (menu_ids & control_hotbox.ROOTS or
+                bezier not in ({bezier_hotbox.ANCHOR, bezier_hotbox.MENU}, {bezier_hotbox.HANDLE})):
+            raise ValueError('Invalid Bezier marking menu combination')
+        menu_ids.difference_update(bezier)
+        menu_ids.discard('internal')
     if menu_ids & control_hotbox.ROOTS:
         if not control_hotbox.ROOTS <= menu_ids:
             raise ValueError('Missing control point menu')
@@ -1507,7 +1519,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
 
 
 def snapshot(context, *, preselection=None, include_empty_rmb=False, include_workflows=True,
-             component_actions=False, control_shape=None):
+             component_actions=False, control_shape=None, bezier_root=None):
     """Return a capability-resolved snapshot for a live Blender context."""
     catalog = _catalog_with_recent(include_empty_rmb=include_empty_rmb)
     viewport_actions.insert_lists(context, catalog)
@@ -1516,6 +1528,8 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
                                         component_actions=component_actions)
     if control_shape and component_actions and not include_workflows and not preselection:
         control_hotbox.attach(context, menus, control_shape)
+    elif bezier_root and not include_workflows and not component_actions and not preselection:
+        bezier_hotbox.attach(context, menus, bezier_root)
     settings = _settings
     if include_workflows and not preselection and not include_empty_rmb:
         hotbox_edit.insert(context, menus)
