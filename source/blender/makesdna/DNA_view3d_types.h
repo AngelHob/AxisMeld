@@ -145,6 +145,8 @@ enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_DISABLE_KEEP_SPACING = (1 << 11),
   /** Redirect completed object clicks to the topmost selectable hierarchy root. */
   V3D_RUNTIME_AXIS_PICK_ROOT = (1 << 18),
+  /** Use only assets explicitly marked on the picked object or its parent chain. */
+  V3D_RUNTIME_AXIS_PICK_ASSET = int(1u << 31),
   /** Per-view object picking only. Zero inherits native Empty picking. */
   V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES = (1 << 30),
   V3D_RUNTIME_AXIS_XRAY_COMPONENTS = (1 << 19),

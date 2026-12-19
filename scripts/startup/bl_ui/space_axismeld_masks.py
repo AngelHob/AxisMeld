@@ -97,6 +97,8 @@ class AXISMELD_MT_pick_mask(Menu):
             layout.separator()
             view = source.area.spaces.active
             layout.prop(view, 'axismeld_pick_root', text='Pick Hierarchy Root')
+            if hasattr(view, 'axismeld_pick_asset'):
+                layout.prop(view, 'axismeld_pick_asset', text='Pick Nearest Asset Object')
             from axismeld.commands import PRESET_NAME
             if (hasattr(view, 'axismeld_pick_image_empties') and
                     getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME):

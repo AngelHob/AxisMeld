@@ -1,6 +1,8 @@
 # 选择遮罩与 Q/W/E/R 中的 Asset Centric
 
-结论：保留 tool_hotbox.py 中 select.container 的待支持状态。当前无独立可切换的资产拾取语义，状态行不加重复入口。不改场景、映射和拾取实现。
+R38 后续处理见[点选最近资产物体](2026-12-19-asset-pick.md)。下方保留早期分析。
+
+当时结论：保留 tool_hotbox.py 中 select.container 的待支持状态。当前无独立可切换的资产拾取语义，状态行不加重复入口。不改场景、映射和拾取实现。
 
 ## Maya 2026
 

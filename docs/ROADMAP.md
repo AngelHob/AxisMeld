@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R38 · 点选资产与软选择范围（开发中）
+
+- [按资产标记点选](development/2026-12-19-asset-pick.md)复用原生物体选择路径。另记[软选择作用范围](development/2026-12-19-soft-global.md)。
+
 ## 2026-12-19 · R37 · 世界对称变换（开发中）
 
 - [按世界坐标反射变换增量](development/2026-12-19-world-symmetry.md)配合[交互手势与重放边界](development/2026-12-19-world-transform-gate.md)。不引入插件或新项目数据。

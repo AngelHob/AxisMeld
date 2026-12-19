@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Maya 2026 tool menu content; unavailable Maya state is never inferred."""
-from . import custom_axis, preselection, selection_constraints, selection_depth, soft_selection, surface_axis, symmetry, tool_snap, transform_gestures
+from . import asset_picking, custom_axis, preselection, selection_constraints, selection_depth, soft_selection, surface_axis, symmetry, tool_snap, transform_gestures
 
 TOOL_ROOTS = {'tool.select': 'tools.select', 'transform.move': 'tools.move',
               'transform.rotate': 'tools.rotate', 'transform.scale': 'tools.scale'}
@@ -67,9 +67,7 @@ COMPANION_ROOTS['tools.move.snap'] = 'tools.move.snap_menu'
 UNAVAILABLE_INDICATORS = {}
 for _tool in _TOOLS:
     _p = 'tools.' + _tool
-    for _suffix in ('select.container',
-                    'select.soft.global'):
-        UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
+    UNAVAILABLE_INDICATORS[_p + '.select.soft.global'] = 'checkbox'
     _menu = _p + '_menu'
     UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.uv_loop'] = 'radio'
     if _tool != 'select':
@@ -82,8 +80,7 @@ _DISABLED_REASONS = {
     'symmetry': 'M1-P01: Maya symmetry settings are unavailable here',
     'axis': 'M1-P06: Maya axis alignment is unavailable here',
     'select': 'M1-P07: Preselection highlighting is unavailable here',
-    'select.container': 'M1-P07: Asset-centric selection is unavailable here',
-    'select.soft.global': 'Global influence outside the edited meshes is unavailable.',
+    'select.soft.global': 'For cross-mesh falloff, edit the meshes together and use Volume. Meshes outside Edit Mode stay unchanged.',
     'transform_constraints': 'M1-P08: Maya transform constraints are unavailable here',
     'preserve_children': 'M1-P08: Preserving child positions is unavailable in this menu',
     'preserve_uv': 'M1-P09: Preserving UVs is unavailable in this menu',
@@ -158,7 +155,7 @@ def tool_menus(node):
                 action(p + '.select', 'options', 'Preselection Highlight', preselection.TOGGLE, 'N'),
                 action(p + '.select', 'closest', 'Highlight Nearest Component', preselection.CLOSEST, 'NE'),
                 action(p + '.select', 'backfaces', 'Highlight Backfaces', preselection.BACKFACES, 'E'),
-                *pending(p + '.select', (('container', 'Asset Centric', 'SE'),)),
+                action(p + '.select', 'container', asset_picking.LABEL, asset_picking.KEY, 'SE'),
                 action(p + '.select', 'marquee', 'Marquee', 'selection.marquee', 'NW'),
                 action(p + '.select', 'camera', selection_depth.COMMANDS[selection_depth.TOGGLE][0],
                        selection_depth.TOGGLE, 'W'),

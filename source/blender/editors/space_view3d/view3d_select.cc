@@ -2760,21 +2760,32 @@ static bool ed_object_select_pick_camera_track(bContext *C,
   return changed || found;
 }
 
-static Base *axismeld_pick_root_base(ViewLayer *layer, View3D *view, Base *hit)
+enum class AxisMeldObjectPick { Direct, Root, Asset };
+
+static Base *axismeld_pick_hierarchy_base(ViewLayer *layer,
+                                          View3D *view,
+                                          Base *hit,
+                                          const AxisMeldObjectPick mode)
 {
   if (!BASE_SELECTABLE(view, hit)) {
     return nullptr;
   }
-  Object *root = hit->object;
+  Object *target = nullptr;
   Set<Object *> visited;
-  while (root->parent) {
-    if (!visited.add(root)) {
+  for (Object *ob = hit->object; ob; ob = ob->parent) {
+    if (!visited.add(ob)) {
       return nullptr;
     }
-    root = root->parent;
+    if (mode == AxisMeldObjectPick::Root || (!target && ID_IS_ASSET(&ob->id))) {
+      target = ob;
+    }
   }
-  Base *base = BKE_view_layer_base_find(layer, root);
-  return base && root->mode == OB_MODE_OBJECT && BASE_SELECTABLE(view, base) ? base : nullptr;
+  /* No asset is an ordinary hit. A blocked asset must never promote to a higher ancestor. */
+  if (!target || target == hit->object) {
+    return hit;
+  }
+  Base *base = BKE_view_layer_base_find(layer, target);
+  return base && target->mode == OB_MODE_OBJECT && BASE_SELECTABLE(view, base) ? base : nullptr;
 }
 
 /**
@@ -2788,7 +2799,7 @@ static Base *axismeld_pick_root_base(ViewLayer *layer, View3D *view, Base *hit)
  * \param enumerate: Show a menu for objects at the cursor location.
  * Otherwise fall-through to non-menu selection.
  * \param object_only: Only select objects (not bones / track markers).
- * \param pick_root: Promote ordinary object hits before applying the native selection operation.
+ * \param pick_mode: Resolve ordinary object hits before the native selection operation.
  */
 static bool ed_object_select_pick(bContext *C,
                                   const int mval[2],
@@ -2796,7 +2807,7 @@ static bool ed_object_select_pick(bContext *C,
                                   bool center,
                                   const bool enumerate,
                                   const bool object_only,
-                                  const bool pick_root,
+                                  const AxisMeldObjectPick pick_mode,
                                   const bool object_click)
 {
   Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
@@ -3071,14 +3082,15 @@ static bool ed_object_select_pick(bContext *C,
     }
   }
 
-  if (pick_root && basact && basact->object->parent && basact->object->mode == OB_MODE_OBJECT &&
-      !handled && !changed_track && !changed_pose && !changed_object)
+  if (pick_mode != AxisMeldObjectPick::Direct && basact && basact->object->parent &&
+      basact->object->mode == OB_MODE_OBJECT && !handled && !changed_track && !changed_pose &&
+      !changed_object)
   {
-    basact = axismeld_pick_root_base(view_layer, v3d, basact);
+    basact = axismeld_pick_hierarchy_base(view_layer, v3d, basact, pick_mode);
     if (!basact || (ignore_image_empties(C, v3d) && axismeld_image_empty(*basact->object)) ||
         ED_view3d_axismeld_camera_hidden(C, basact->object))
     {
-      /* A blocked root is not a background click. Preserve the previous selection. */
+      /* A blocked hierarchy target is not a background click. Preserve the selection. */
       if (gpu) {
         MEM_delete(gpu);
       }
@@ -3844,12 +3856,18 @@ static wmOperatorStatus view3d_select_impl(bContext *C,
     changed = ed_grease_pencil_select_pick(C, mval, params);
   }
   else {
-    const bool pick_root = object_click && !enumerate && !object_only && !obedit &&
-                           (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_ROOT) &&
-                           CTX_data_mode_enum(C) == CTX_MODE_OBJECT && CTX_wm_window(C) &&
-                           screen_maya_layout(CTX_wm_window(C));
+    AxisMeldObjectPick pick_mode = AxisMeldObjectPick::Direct;
+    if (object_click && !enumerate && !object_only && !obedit &&
+        (vc.v3d->runtime.flag & (V3D_RUNTIME_AXIS_PICK_ROOT | V3D_RUNTIME_AXIS_PICK_ASSET)) &&
+        CTX_data_mode_enum(C) == CTX_MODE_OBJECT && CTX_wm_window(C) &&
+        screen_maya_layout(CTX_wm_window(C)))
+    {
+      pick_mode = (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_ROOT) ?
+                      AxisMeldObjectPick::Root :
+                      AxisMeldObjectPick::Asset;
+    }
     changed = ed_object_select_pick(
-        C, mval, params, center, enumerate, object_only, pick_root, object_click);
+        C, mval, params, center, enumerate, object_only, pick_mode, object_click);
   }
 
   /* Pass-through flag may be cleared, see #WM_operator_flag_only_pass_through_on_press. */

@@ -17,6 +17,7 @@
 "transform.keep_spacing",
 "selection.camera_depth",
 "selection.auto_depth",
+"selection.pick_asset",
 "selection.preselection",
 "selection.preselection_closest",
 "selection.preselection_backfaces",
