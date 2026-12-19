@@ -893,9 +893,10 @@ class VIEW3D_MT_axismeld_viewport(Menu):
         from axismeld.modeling_common_ops import command_state
         groups = (
             ('GEOMETRY', 'CURVE', 'nurbs_cvs', 'SURF', 'nurbs_hulls', 'MESH'),
-            ('HAIR', 'LATTICES', 'JOINTS', 'EMPTY', 'MOTION_TRAILS', 'pivots'),
-            ('CAMERA', 'LIGHT', 'STROKES'),
-            ('GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION'),
+            ('FX', 'HAIR'),
+            ('RIGGING', 'LATTICES', 'JOINTS', 'EMPTY', 'MOTION_TRAILS', 'pivots'),
+            ('LIGHTING', 'CAMERA', 'LIGHT'),
+            ('STROKES', 'GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION'),
         )
         for index, group in enumerate(groups):
             if index:

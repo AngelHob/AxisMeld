@@ -1045,6 +1045,9 @@ VIEWPORT_FILTERS = {
     'STROKES': ('Grease Pencil Objects', 'show_object_viewport_grease_pencil'),
     'LATTICES': ('Lattice Deformers', 'show_object_viewport_lattice'),
     'GEOMETRY': ('Curves, Surfaces and Meshes', None),
+    'FX': ('Hair Curves, Point Clouds and Volumes', None),
+    'RIGGING': ('Armatures, Lattices and Empties', None),
+    'LIGHTING': ('Cameras, Lights and Light Probes', None),
 }
 # Show > Viewport identities, distinct from the same names under Playblast Display.
 # Reuse the original Display settings and their mode checks, including in the compact menu.
@@ -1053,9 +1056,13 @@ VIEWPORT_SETTINGS = {
     'nurbs_hulls': ('NURBS Hulls', 'display.surface_hulls', 'Surface Hulls', '曲面控制网格'),
     'pivots': ('Pivots', 'display.origins', 'Object Origins', '物体原点'),
 }
+_GROUP_HINT = 'Hide these three object types if all are enabled. Otherwise show all three in this viewport.'
 ADAPTED_VIEWPORT_FILTERS = {
-    'GEOMETRY': ('curves_surfaces', 'Curves && Surfaces', '曲线、曲面和网格',
-                 'Hide these three object types if all are enabled. Otherwise show all three in this viewport.'),
+    'GEOMETRY': ('curves_surfaces', 'Curves && Surfaces', '曲线、曲面和网格', _GROUP_HINT),
+    'FX': ('fx', 'FX', '毛发曲线、点云和体积', _GROUP_HINT),
+    'RIGGING': ('rigging_animation', 'Rigging && Animation', '骨架、晶格和空物体', _GROUP_HINT),
+    'LIGHTING': ('lighting_shading_rendering', 'Lighting, Shading && Rendering',
+                 '摄影机、灯光和光照探头', _GROUP_HINT),
     'STROKES': ('strokes', 'Strokes', '蜡笔物体',
                 'Show Grease Pencil objects in this viewport. Annotations stay unchanged.'),
     'LATTICES': ('deformers', 'Deformers', '晶格变形器',

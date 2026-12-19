@@ -4683,6 +4683,64 @@ static wmOperatorStatus knife_cancel_changed_isolation(bContext *C, wmOperator *
   return knife_discard_stroke(C, op);
 }
 
+/* A plain Ctrl binding misses transitions while Shift temporarily suppresses snapping.
+ * Let the actual modal map match first. Only complete the unchanged default pair here. */
+static int knife_axismeld_step_transition(bContext *C,
+                                          wmOperator *op,
+                                          const KnifeTool_OpData &kcd,
+                                          const wmEvent &event)
+{
+  if (!kcd.axismeld_snap_divisions || !ELEM(event.type, EVT_LEFTCTRLKEY, EVT_RIGHTCTRLKEY) ||
+      !(event.modifier & (KM_SHIFT | KM_ALT)))
+  {
+    return -1;
+  }
+  const bool press = event.val == KM_PRESS;
+  if (press) {
+    if (!kcd.ignore_vert_snapping || kcd.snap_midpoints || (event.modifier & KM_ALT)) {
+      return -1;
+    }
+  }
+  else if (event.val != KM_RELEASE || !kcd.snap_midpoints) {
+    return -1;
+  }
+
+  const wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);
+  if (!map) {
+    return -1;
+  }
+  wmEvent plain = event;
+  plain.modifier &= ~(KM_SHIFT | KM_ALT);
+  bool on = false, off = false;
+  for (const wmKeyMapItem &item : map->items) {
+    if (item.type != event.type || !ELEM(item.val, KM_PRESS, KM_RELEASE)) {
+      continue;
+    }
+    plain.val = item.val;
+    if (!WM_event_match(&plain, &item)) {
+      continue;
+    }
+    if (item.id < 0 || (item.flag & (KMI_USER_MODIFIED | KMI_INACTIVE)) ||
+        (map->poll_modal_item && !map->poll_modal_item(op, item.propvalue)))
+    {
+      return -1;
+    }
+    if (item.val == KM_PRESS && item.propvalue == KNF_MODAL_MIDPOINT_ON) {
+      on = true;
+    }
+    else if (item.val == KM_RELEASE && item.propvalue == KNF_MODAL_MIDPOINT_OFF) {
+      off = true;
+    }
+    else {
+      return -1;
+    }
+  }
+  if (!on || !off) {
+    return -1;
+  }
+  return press ? KNF_MODAL_MIDPOINT_ON : KNF_MODAL_MIDPOINT_OFF;
+}
+
 static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   KnifeTool_OpData *kcd = static_cast<KnifeTool_OpData *>(op->customdata);
@@ -4738,10 +4796,11 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   }
 
   /* Handle modal keymap. */
-  if (event->type == EVT_MODAL_MAP) {
+  int action = event->type == EVT_MODAL_MAP ? int(event->val) :
+                                              knife_axismeld_step_transition(C, op, *kcd, *event);
+  if (action != -1) {
     /* A snapped start point populates the vertex cache without cutting the mesh.
      * Manual confirmation and a tool switch must leave the same undo history. */
-    int action = event->val;
     if (STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
       /* RMB ends the current operation, leaving the persistent knife tool active.
        * Keep other bindings of NEW_CUT available for separate segments. */

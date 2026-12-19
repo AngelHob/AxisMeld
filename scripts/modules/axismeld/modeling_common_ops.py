@@ -652,6 +652,10 @@ _FILTER_GROUPS = {
     'ALL': _VIEW_TYPES,
     'NONE': _VIEW_TYPES,
     'GEOMETRY': tuple(VIEWPORT_FILTERS[key][1] for key in ('CURVE', 'SURF', 'MESH')),
+    'FX': ('show_object_viewport_curves', 'show_object_viewport_pointcloud', 'show_object_viewport_volume'),
+    # JOINTS is an overlay, not the object type filter.
+    'RIGGING': ('show_object_viewport_armature', 'show_object_viewport_lattice', 'show_object_viewport_empty'),
+    'LIGHTING': ('show_object_viewport_camera', 'show_object_viewport_light', 'show_object_viewport_light_probe'),
 }
 
 
@@ -691,8 +695,8 @@ class AXISMELD_OT_viewport_filter(Operator):
         if attribute:
             setattr(target, attribute, not getattr(target, attribute))
         else:
-            visible = (not viewport_filter_checked(view, self.action)
-                       if self.action == 'GEOMETRY' else self.action == 'ALL')
+            visible = (self.action == 'ALL' if self.action in {'ALL', 'NONE'}
+                       else not viewport_filter_checked(view, self.action))
             for prop in _FILTER_GROUPS[self.action]:
                 if getattr(view, prop) != visible:
                     setattr(view, prop, visible)

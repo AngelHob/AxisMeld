@@ -1978,6 +1978,9 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Assign one selected curve to an existing Curve modifier. This replaces its previous target.': '将选中的一条曲线指定给现有曲线修改器，替换其原目标。',
  'Lattice Deformers': '晶格变形器',
  'Curves, Surfaces and Meshes': '曲线、曲面和网格',
+ 'Hair Curves, Point Clouds and Volumes': '毛发曲线、点云和体积',
+ 'Armatures, Lattices and Empties': '骨架、晶格和空物体',
+ 'Cameras, Lights and Light Probes': '摄影机、灯光和光照探头',
  'Hide these three object types if all are enabled. Otherwise show all three in this viewport.':
      '当前视窗中三类物体均开启时一并隐藏，否则全部显示。',
  'Object Origins': '物体原点',
