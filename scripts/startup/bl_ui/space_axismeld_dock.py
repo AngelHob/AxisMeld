@@ -459,6 +459,7 @@ class AXISMELD_OT_select_channel(Operator):
     display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'SKIP_SAVE'})
     row: IntProperty(min=-3, max=9, options={'SKIP_SAVE'})
+    full_label: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     group: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     expected_mask: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
 
@@ -467,12 +468,14 @@ class AXISMELD_OT_select_channel(Operator):
         from .space_axismeld_layout import _t
         if properties.row < 0:
             return _t(context, 'Change the channel selection only', '仅更改通道选择')
+        prefix = iface(properties.full_label, 'AxisMeld') + '\n' if properties.full_label else ''
         if context.mode == 'OBJECT':
-            return _t(context, 'Ctrl toggles, Shift selects a range, right-click edits. With Select active, '
-                      'middle-drag horizontally in this view to offset channels. Shift: fine, Ctrl: fast',
-                      'Ctrl 增减，Shift 连选，右键编辑。使用选择工具时在本视区中键横拖调值，Shift 微调，Ctrl 加速')
-        return _t(context, 'Select channel. Ctrl toggles, Shift selects a range. Right-click to edit',
-                  '单击选择通道，Ctrl 增减，Shift 连选，右键编辑')
+            return prefix + _t(
+                context, 'Ctrl toggles, Shift selects a range, right-click edits. With Select active, '
+                'middle-drag horizontally in this view to offset channels. Shift for fine, Ctrl for fast',
+                'Ctrl 增减，Shift 连选，右键编辑。使用选择工具时在本视区中键横拖调值，Shift 微调，Ctrl 加速')
+        return prefix + _t(context, 'Select channel. Ctrl toggles, Shift selects a range. Right-click to edit',
+                           '单击选择通道，Ctrl 增减，Shift 连选，右键编辑')
 
     def invoke(self, context, event):
         if not self.token or self.token != _channel_token(context):
@@ -1131,6 +1134,23 @@ class VIEW3D_PT_axismeld_channel_bar(_DockPanel, Panel):
         _channel_titles(row, context, token, view, compact=width < minimum, details=width >= minimum + 40)
 
 
+def _channel_hint(layout, context):
+    from .space_axismeld_layout import _t
+    width = context.region.width / context.preferences.system.ui_scale
+    if width < 182:
+        lines = _t(context, ('Select an object', 'or bone to edit', 'channels and', 'set keys.'),
+                   ('选择物体或骨骼', '即可编辑通道', '并设置关键帧。'))
+    else:
+        lines = _t(context, ('Select an object or bone', 'to edit channels and', 'set keyframes.'),
+                   ('选择场景中的物体或骨骼，', '即可查看和编辑通道，', '并设置关键帧。'))
+    hint = layout.column(align=True)
+    hint.context_string_set('axismeld_empty_channels', '1')
+    for text in lines:
+        line = hint.row(align=True)
+        line.alignment = 'CENTER'
+        line.label(text=text, translate=False)
+
+
 class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
     bl_category = _CHANNEL
     bl_label = 'Channels'
@@ -1141,11 +1161,7 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
         layout.context_string_set('axismeld_sidebar', _CHANNEL)
         target = _target(context)
         if target is None:
-            from .space_axismeld_layout import _t
-            empty = layout.column(align=True)
-            empty.alignment = 'CENTER'
-            empty.label(text=_t(context, 'Select an object or bone', '请选择物体或骨骼'), translate=False)
-            empty.label(text=_t(context, 'to edit and key its channels.', '以编辑通道并设置关键帧。'), translate=False)
+            _channel_hint(layout, context)
             return
         layout.prop(target, 'name', text='', icon='BONE_DATA' if target != context.active_object else 'OBJECT_DATA')
         if context.mode == 'EDIT_MESH':
@@ -1165,6 +1181,9 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                 from .space_axismeld_layout import _t
                 _filter_button(layout, token, view, 'ALL', _t(
                     context, 'No Matches · Show All Channels', '无匹配项 · 显示全部通道'), 'FILTER')
+        prefs = context.preferences.view
+        chinese = prefs.use_translate_interface and prefs.language.startswith('zh')
+        compact = context.region.width / context.preferences.system.ui_scale < (208 if chinese else 268)
         number = 0
         col = layout.column(align=True)
         col.use_property_split = True
@@ -1180,14 +1199,17 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                 if token:
                     row.use_property_split = False
                     row.use_property_decorate = False
-                    split = row.split(factor=.40, align=True)
+                    split = row.split(factor=.34 if compact else .40, align=True)
                     label = split.row(align=True)
                     label.context_string_set('axismeld_channel_row', str(number))
                     label.context_string_set('axismeld_channel_view', repr(view))
                     label.context_string_set('axismeld_channel_token', token)
                     selected = bool(mask & (1 << number))
-                    op = label.operator('axismeld.select_channel', text=name + ' ' + axis, text_ctxt='AxisMeld',
-                                        emboss=selected, depress=selected)
+                    title = name + ' ' + axis
+                    op = label.operator('axismeld.select_channel', text=name[0] + axis if compact else title,
+                                        text_ctxt='AxisMeld', translate=not compact, emboss=selected, depress=selected)
+                    if compact:
+                        op.full_label = title
                     op.token, op.row, op.display = token, number, repr(view)
                     value = split.row(align=True)
                     if context.mode == 'OBJECT':
@@ -1201,7 +1223,8 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                         value.label(text='', icon='BLANK1')
                     number += 1
                 else:
-                    row.prop(target, prop, index=index, text=name + ' ' + axis, text_ctxt='AxisMeld')
+                    row.prop(target, prop, index=index, text=name[0] + axis if compact else name + ' ' + axis,
+                             text_ctxt='AxisMeld', translate=not compact)
                 lock = row.row(align=True)
                 lock.use_property_decorate = False
                 if len(axes) == 4 and index == 0:
@@ -1215,8 +1238,93 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             _channel_inputs(layout, context, target)
 
 
+# One open input per view, with no persistent RNA references or modifier activation.
+_input_rows = {}
+
+
+def _input_token(context, obj, index, modifier):
+    return repr((_attribute_token(context), context.scene.session_uid, context.view_layer.as_pointer(),
+                 obj.data.session_uid if obj.data else None, index, modifier.persistent_uid,
+                 modifier.as_pointer(), modifier.type, modifier.name))
+
+
+class AXISMELD_OT_channel_input(Operator):
+    bl_idname = 'axismeld.channel_input'
+    bl_label = 'Modifier'
+    bl_options = {'INTERNAL'}
+
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    title: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    index: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        return _t(context, 'Expand or collapse modifier settings', '展开或收起修改器设置') + ' · ' + properties.title
+
+    def execute(self, context):
+        if (not context.area or context.area.type != 'VIEW_3D' or not is_maya(context) or
+                not context.region or context.region.type != 'UI' or self.index < 0 or
+                context.region != _sidebar(context.area)):
+            return {'CANCELLED'}
+        obj = _target(context)
+        if not obj or obj != context.active_object:
+            return {'CANCELLED'}
+        try:
+            modifier = obj.modifiers[self.index]
+        except IndexError:
+            return {'CANCELLED'}
+        if (modifier.type in {'COLLISION', 'SURFACE'} or
+                self.token != _input_token(context, obj, self.index, modifier)):
+            return {'CANCELLED'}
+        view = _attribute_view(context)
+        if _input_rows.get(view) == self.token:
+            del _input_rows[view]
+        else:
+            if view not in _input_rows:
+                live = {(s.session_uid, sp.as_pointer()) for s in bpy.data.screens
+                        for area in s.areas for sp in area.spaces if sp.type == 'VIEW_3D'}
+                for stale in _input_rows.keys() - live:
+                    del _input_rows[stale]
+            _input_rows[view] = self.token
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def _input_fields(modifier):
+    # Mirror native panel branches. No generic enumeration of editable RNA.
+    if modifier.type == 'BEVEL':
+        return ('width_pct' if modifier.offset_type == 'PERCENT' else 'width', 'segments')
+    if modifier.type == 'SUBSURF':
+        return ('levels', 'render_levels')
+    if modifier.type == 'ARRAY' and modifier.fit_type == 'FIXED_COUNT':
+        return ('count',)
+    if modifier.type == 'SOLIDIFY':
+        return ('thickness', 'offset')
+    if modifier.type == 'DISPLACE':
+        return ('strength', 'mid_level')
+    if modifier.type == 'SMOOTH':
+        return ('factor', 'iterations')
+    return ()
+
+
+def _draw_input(layout, context, obj, modifier):
+    from .space_axismeld_layout import _t
+    col = layout.column(align=True)
+    col.use_property_decorate = False
+    if (context.mode != 'OBJECT' or obj.library or obj.override_library or not obj.is_editable or
+            tuple(context.selected_objects) != (obj,)):
+        col.label(text=_t(context, 'Read only', '只读'), translate=False, icon='LOCKED')
+        col = col.column(align=True)
+        col.enabled = False
+    for prop, en, zh in (('show_viewport', 'Viewport', '视区显示'), ('show_render', 'Render', '渲染')):
+        col.prop(modifier, prop, text=_t(context, en, zh), translate=False)
+    for field in _input_fields(modifier):
+        col.prop(modifier, field)
+
+
 def _channel_inputs(layout, context, obj):
-    """Read the object's own stack. No modifier activation or mutable controls."""
+    """Keep the compact stack and expand native controls only for the requested modifier."""
     from itertools import islice
     from .properties_data_modifier import ModifierAddMenu
     from .space_axismeld_layout import _t
@@ -1233,14 +1341,25 @@ def _channel_inputs(layout, context, obj):
         if body is None:
             break
         col = body.column(align=True)
-        for modifier in (first, *islice(stack, size - 1)):
+        opened = _input_rows.get(_attribute_view(context))
+        for index, modifier in enumerate((first, *islice(stack, size - 1)), offset):
             row = col.row(align=True)
             name = row.row(align=True)
             name.active = modifier.show_viewport
             icon = ModifierAddMenu.MODIFIER_TYPES_TO_ICONS.get(modifier.type, 'MODIFIER')
-            name.label(text=modifier.name, translate=False, icon=icon)
+            token = None
+            if modifier.type in {'COLLISION', 'SURFACE'}:
+                name.label(text=modifier.name, translate=False, icon=icon)
+            else:
+                token = _input_token(context, obj, index, modifier)
+                name.operator_context = 'EXEC_DEFAULT'
+                op = name.operator('axismeld.channel_input', text=modifier.name, translate=False,
+                                   icon=icon, emboss=False, depress=token == opened)
+                op.index, op.token, op.title = index, token, modifier.name
             row.label(text='', icon='RESTRICT_VIEW_OFF' if modifier.show_viewport else 'RESTRICT_VIEW_ON')
             row.label(text='', icon='RESTRICT_RENDER_OFF' if modifier.show_render else 'RESTRICT_RENDER_ON')
+            if token and token == opened:
+                _draw_input(col, context, obj, modifier)
 
 
 def _layer_token(layer):
@@ -2545,6 +2664,7 @@ def _reset(_unused):
     _pending.clear()
     _panel_requests.clear()
     _attribute_tabs.clear()
+    _input_rows.clear()
     _anim_views.clear()
     _channel_selection.clear()
     _channel_filters.clear()
@@ -2588,6 +2708,7 @@ classes = (
     AXISMELD_OT_dock_page,
     AXISMELD_OT_properties_window,
     AXISMELD_OT_attribute_tab,
+    AXISMELD_OT_channel_input,
     AXISMELD_OT_layer_members,
     AXISMELD_OT_layer_tab,
     AXISMELD_OT_channel_filter,

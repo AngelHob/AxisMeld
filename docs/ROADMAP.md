@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R7 右侧栏与视图区
+
+[视图运行状态](development/2026-12-19-viewport-state.md)、[紧凑通道](development/2026-12-19-channel-readability.md)、[修改器输入栈](development/2026-12-19-channel-inputs.md)、[视口 HUD](development/2026-12-19-viewport-hud.md)和[合并选项](development/2026-12-19-model-options.md)已接入。[验证范围](compatibility/2026-12-19-channel-readability.md)保留原问题与修复对比。下一步处理按工作区关联菜单集、视图命令查找、相机灯光控件和已有保形副本的参数入口。
+
 ## 2026-12-19 · R6 视图交互和选择关系
 
 [通道操纵器](development/2026-12-19-channel-controls.md)、[两页滚动](development/2026-12-19-layer-scroll.md)、[成员关系](development/2026-12-19-selection-relationships.md)、[工作区删除](development/2026-12-19-workspace-remove.md)、[Home](development/2026-12-19-home-key.md)及[扫掠圆管副本](development/2026-12-19-sweep-curve-copy.md)已接入。[逐项结果](compatibility/2026-12-19-channel-controls.md)记录证据和适用范围。下一步处理空选提示和窄栏轴名、输入栈、热盒视口文字开关与边界边选项。

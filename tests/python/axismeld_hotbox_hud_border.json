@@ -1,0 +1,24 @@
+{
+  "versions": [
+    "ff06e810b4b",
+    "9801847e6be"
+  ],
+  "roots": [
+    ["pane", "6e1c26b07dfe116acfdc155da402cc172031340ead965e36182fb3dd6291bc36"],
+    ["internal", "738bdc8968f5efc9fded992b995251b0469bda0dc665fff294ee170eff09a1ba"]
+  ],
+  "prior_tree": "37b8ba203a7ae0266448b6fde12fe8c442071dedc023a991d9054eb66aaef332",
+  "new_commands": [
+    "mesh.merge_border_edges.options",
+    "view.viewport_hud"
+  ],
+  "new_rows": [
+    "m3.mesh.merge_border_edges.options"
+  ],
+  "moves": [],
+  "previous_rows": [],
+  "restore": [
+    [{"command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "label": "HUD", "reason": "Maya command adapter not implemented"}, ["maya.pane.show.viewport.hud"]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P06.Options: Maya parameter adapter not implemented; main action is not invoked"}, ["context.modeling_edge.merge.border.options"]]
+  ]
+}

@@ -166,6 +166,19 @@ class MenubarIsolationTests(unittest.TestCase):
         self._restore_added_rows(tree, delta, 135)
         return command_ids - additions
 
+    def _restore_unbound_commands(self, tree, command_ids, added_commands, file, versions, count):
+        """Verify a menu delta that introduces no default shortcut before reversing it."""
+        from axismeld.commands import COMMANDS
+
+        delta = json.loads(Path(__file__).with_name(file).read_text('utf-8'))
+        self.assertEqual(delta['versions'], versions)
+        additions = set(delta['new_commands'])
+        self.assertTrue(additions <= command_ids)
+        self.assertFalse([k for k in additions if COMMANDS[k].key])
+        added_commands.update(additions)
+        self._restore_added_rows(tree, delta, count)
+        return command_ids - additions
+
     def _restore_channel_controls_catalog(self, tree, command_ids, added_commands):
         """Check the new Create row and selection relationships before restoring R5."""
         from axismeld.commands import COMMANDS
@@ -234,6 +247,9 @@ class MenubarIsolationTests(unittest.TestCase):
         def digest(data):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
+        command_ids = self._restore_unbound_commands(
+            tree, command_ids, added_commands, 'axismeld_hotbox_hud_border.json',
+            ['ff06e810b4b', '9801847e6be'], 3)
         command_ids = self._restore_channel_controls_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_layers_keys_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_workspace_time_catalog(tree, command_ids, added_commands)

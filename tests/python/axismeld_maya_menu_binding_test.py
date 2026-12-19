@@ -176,7 +176,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 1197, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 1198, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
@@ -280,6 +280,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         # Only these reviewed insertions and a shared pivot toggle differ
         # from Maya. Check them in place before pairing every original row.
         inserts = {
+            'common.create': (8, ['m3.curve.sweep_copy']),
             'common.display': (15, ['axismeld.common.display.subdivision_preview']),
             'maya.common.display.hide': (12, ['m3.display.hide_subdiv_previews']),
             'maya.common.display.show': (13, ['m3.display.show_subdiv_previews']),
@@ -385,7 +386,13 @@ class FinalCatalogBindingTest(unittest.TestCase):
         for expected in self.reference:
             compare_options(self.by_id[expected['id']], expected)
         # Independently counted from the captured Maya 2026 reference, not the binder.
-        self.assertEqual(enabled, 286)
+        sweep = self.by_id['m3.curve.sweep_copy']
+        self.assertEqual(sweep['command'], 'curve.sweep_copy')
+        self.assertEqual([(row['command'], row['enabled']) for row in sweep['children']],
+                         [('curve.sweep_copy.options', True)])
+        # R4 paired the two stroke conversions and four curve/surface commands.
+        # R5 added the two sculpt target options. Sweep above is a top-bar insertion.
+        self.assertEqual(enabled, 286 + 6 + 2)
         self.assertEqual(found, 369, 'Review a deliberate reference Options inventory change')
 
 
