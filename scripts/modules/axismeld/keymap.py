@@ -37,6 +37,7 @@ MASK_RETURN = 'axismeld.mask_return'
 CONTROL_MAPS = {'EDIT_CURVE': 'Curve', 'EDIT_SURFACE': 'Curve', 'EDIT_LATTICE': 'Lattice'}
 CONTROL_CLEAR = 'axismeld.control_clear'
 CONTROL_SELECT = 'axismeld.control_select'
+BONE_INVERT = 'axismeld.bone_invert'
 CONTROL_SELECTION = {
     'Curve': ('selection.select_all', 'selection.grow', 'selection.shrink'),
     'Lattice': ('selection.select_all',),
@@ -67,6 +68,8 @@ def command_operator(command, keymap):
         return MASK_RETURN
     if command == 'selection.clear' and keymap in CONTROL_MAPS.values():
         return CONTROL_CLEAR
+    if command == 'selection.invert' and keymap in BONE_MAPS:
+        return BONE_INVERT
     if command in CONTROL_SELECTION.get(keymap, ()):
         return CONTROL_SELECT
     if command in PIVOT_KEYS and keymap == 'Mesh':
@@ -506,12 +509,15 @@ def generate_keymaps(base, bindings):
     paint_return_keys.install(result, bindings)
     # Supplemental bindings never displace native controls or invalidate a mesh profile.
     for name, args, content in result:
-        if (name not in MASK_MAPS.values() or args.get('modal') or args.get('space_type') != 'EMPTY' or
+        if ((name not in MASK_MAPS.values() and name not in BONE_MAPS) or
+                args.get('modal') or args.get('space_type') != 'EMPTY' or
                 args.get('region_type', 'WINDOW') != 'WINDOW'):
             continue
         items = content['items']
-        items[:] = [item for item in items if item[0] not in {MASK_RETURN, CONTROL_CLEAR, CONTROL_SELECT}]
-        commands = (MASK_TOGGLE,)
+        items[:] = [item for item in items if item[0] not in {MASK_RETURN, CONTROL_CLEAR, CONTROL_SELECT, BONE_INVERT}]
+        commands = (MASK_TOGGLE,) if name in MASK_MAPS.values() else ()
+        if name in BONE_MAPS:
+            commands += ('selection.invert',)
         if name in CONTROL_SELECTION:
             commands += ('selection.clear', *CONTROL_SELECTION[name])
         for command in commands:

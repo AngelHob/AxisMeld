@@ -3030,7 +3030,20 @@ static void track_menu_motion(bContext *C, HotboxData &data, const MenuRect &rec
   }
   data.dwell.clear();
   if (directory) {
-    open_menu(C, data, rect);
+    const bool posting_list = rect.direction_label && node->presentation == "list" &&
+                              active_radial_menu(data);
+    if (open_menu(C, data, rect) && posting_list) {
+      /* An outward stroke can open a list under its own tail. Require further
+       * motion only when a newly posted row actually covers the pointer. */
+      const float x = data.pointer_position[0], y = data.pointer_position[1];
+      const MenuRect *row = hit_menu_rect(data.menu_layout, x, y);
+      if (row && row->interactive && row->owner == rect.id) {
+        data.dwell.park(x, y);
+        data.hover_id.clear();
+        data.hover_depth = -1;
+        data.pending_leaf.clear();
+      }
+    }
   }
 }
 

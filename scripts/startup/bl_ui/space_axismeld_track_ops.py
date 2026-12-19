@@ -17,8 +17,12 @@ _ACTIONS = (
     ('SELECT', 'Select Listed Tracks', '选中所列轨道', 'RESTRICT_SELECT_OFF'),
     ('DELETE', 'Delete Active Empty Track…', '删除当前空轨道…', 'TRASH'),
     ('CLEAN', 'Clean Listed Empty Tracks…', '清理所列空轨道…', 'BRUSH_DATA'),
+    ('DESELECT', 'Deselect Listed Tracks', '取消选择所列轨道', 'SELECT_SUBTRACT'),
+    ('INVERT', 'Invert Listed Track Selection', '反选所列轨道', 'SELECT_DIFFERENCE'),
 )
+# Preserve existing RNA enum values while grouping the selection commands in the menu.
 _DELETE = {'DELETE', 'CLEAN'}
+_SELECTION = {'SELECT', 'DESELECT', 'INVERT'}
 _ERRORS = (AttributeError, RuntimeError, ReferenceError, TypeError, ValueError, LookupError)
 _PAGE = 8
 
@@ -43,7 +47,9 @@ def _snapshot(context):
     token = sha256(repr(stamp).encode('utf-8')).hexdigest()
     active = next((i for i in order if tracks[i].active), None)
     empty = tuple(i for i in order if not (tracks[i].strips or tracks[i].lock or tracks[i].is_solo))
+    selected = tuple(i for i in order if tracks[i].select)
     choices = {'UP': (), 'DOWN': (), 'SELECT': tuple(i for i in order if not tracks[i].select),
+               'DESELECT': selected, 'INVERT': order if 0 < len(selected) < len(order) else (),
                'DELETE': (active,) if active in empty else (), 'CLEAN': empty}
     if active is not None:
         pos = order.index(active)
@@ -95,6 +101,9 @@ class AXISMELD_OT_track_ops(Operator):
 
     @classmethod
     def description(cls, context, properties):
+        if properties.action in {'DESELECT', 'INVERT'}:
+            return _t(context, 'Change only the listed track selection. Keep the active track and strip selections.',
+                      '仅改变所列轨道的选择，保留活动轨道和条带选择。')
         if properties.action in _DELETE:
             return _t(context, 'Confirm removal of listed empty tracks. Keep locked and solo tracks.',
                       '确认后移除所列空轨道，保留锁定和独奏轨道。')
@@ -159,17 +168,39 @@ class AXISMELD_OT_track_ops(Operator):
         if self.action in _DELETE and getattr(self, '_confirm', None) != (self.token, self.action, indices):
             return {'CANCELLED'}
         self._confirm = None
+        if self.action in _SELECTION:
+            # Each requested index differs from its desired state, including Select and Deselect.
+            previous = []
+            try:
+                for i in indices:
+                    track = tracks[i]
+                    was_selected = track.select
+                    track.select = not was_selected
+                    previous.append((track, was_selected))
+            except _ERRORS as exc:
+                failed = False
+                for track, selected in reversed(previous):
+                    try:
+                        track.select = selected
+                    except _ERRORS:
+                        failed = True
+                if failed:
+                    self.report({'WARNING'}, _t(context, 'Selection changed. Undo this step.',
+                                                '轨道选择未能完整恢复，请撤销此步。'))
+                    context.area.tag_redraw()
+                    return {'FINISHED'}
+                self.report({'WARNING'}, str(exc))
+                return {'CANCELLED'}
+            context.area.tag_redraw()
+            return {'FINISHED'}
+        if self.action not in _DELETE:
+            return {'CANCELLED'}
         changed = False
         try:
-            if self.action == 'SELECT':
-                for i in indices:
-                    tracks[i].select = True
-                    changed = True
-            else:
-                collection = context.active_object.animation_data.nla_tracks
-                for i in sorted(indices, reverse=True):
-                    collection.remove(tracks[i])
-                    changed = True
+            collection = context.active_object.animation_data.nla_tracks
+            for i in sorted(indices, reverse=True):
+                collection.remove(tracks[i])
+                changed = True
         except _ERRORS:
             self.report({'WARNING'}, _t(context, 'Track operation interrupted. Undo any partial change.',
                                         '轨道操作中断，如已部分更改请撤销。'))
@@ -190,7 +221,7 @@ def draw_layers(layout, context):
     source, token, _, choices = snapshot or ('', '', (), {})
     column.operator('axismeld.animation_track', text=_t(context, 'New Empty NLA Track', '新建空 NLA 轨道'),
                     translate=False, icon='ADD').token = source
-    for action, en, zh, icon in _ACTIONS:
+    for action, en, zh, icon in sorted(_ACTIONS, key=lambda entry: entry[0] in _DELETE):
         if action == 'DELETE':
             column.separator()
         row = column.row()

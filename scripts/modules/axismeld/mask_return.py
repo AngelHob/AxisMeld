@@ -6,7 +6,7 @@ import bpy
 from bpy.props import StringProperty
 
 from .commands import PRESET_NAME
-from .keymap import (CONTROL_CLEAR, CONTROL_DESELECT, CONTROL_MAPS, CONTROL_SELECT, CONTROL_SELECTION,
+from .keymap import (BONE_INVERT, CONTROL_CLEAR, CONTROL_DESELECT, CONTROL_MAPS, CONTROL_SELECT, CONTROL_SELECTION,
                      MASK_MAPS, MASK_RETURN, MASK_TOGGLE, _map_modes, command_operator)
 from .profiles import KEY_TYPES, MODIFIERS
 
@@ -59,12 +59,41 @@ def _free(configs, mode, event, command=MASK_TOGGLE):
     return mode in owners and (direct_edit or {'Object Mode', 'Mesh'} <= owners)
 
 
+def _invert_bones(context):
+    from .select_bones import AXISMELD_OT_select_visible_bones
+
+    if not AXISMELD_OT_select_visible_bones.poll(context):
+        return {'PASS_THROUGH'}
+    if context.mode == 'POSE':
+        owners = {obj for obj in context.objects_in_mode
+                  if obj.type == 'ARMATURE' and not obj.hide_select and obj.display_type != 'BOUNDS'
+                  and obj.visible_get(view_layer=context.view_layer, viewport=context.space_data)}
+        bones = [pb for pb in context.visible_pose_bones or ()
+                 if pb.id_data in owners and not pb.hide and not pb.bone.hide_select]
+        if bones:
+            with context.temp_override(visible_pose_bones=bones):
+                return bpy.ops.pose.select_all('EXEC_DEFAULT', True, action='INVERT')
+    else:
+        arm = context.edit_object.data
+        bones = [bone for bone in context.visible_bones or ()
+                 if bone.id_data == arm and not bone.hide and not bone.hide_select]
+        scope = set(bones)
+        # Native invert selects the parent tip when adding a connected child.
+        if bones and not any(b.use_connect and b.parent and not b.select and b.parent not in scope
+                             for b in bones):
+            with context.temp_override(visible_bones=bones):
+                return bpy.ops.armature.select_all('EXEC_DEFAULT', True, action='INVERT')
+    return {'PASS_THROUGH'}
+
+
+
 class _ConditionalKey:
     def invoke(self, context, event):
         from bl_ui.space_axismeld_layout import is_maya_panel
 
         try:
-            mode = MASK_MAPS.get(context.mode)
+            invert_bones = self.command == 'selection.invert'
+            mode = ('Pose' if invert_bones and context.mode == 'POSE' else MASK_MAPS.get(context.mode))
             configs = context.window_manager.keyconfigs
             obj = context.active_object
             if (not mode or self.command not in self.expected or not configs.user or
@@ -75,7 +104,12 @@ class _ConditionalKey:
                     event.type not in KEY_TYPES or event.type.endswith('MOUSE') or
                     not obj or obj != context.view_layer.objects.active):
                 return {'PASS_THROUGH'}
-            if context.mode in CONTROL_MAPS:
+            if invert_bones:
+                if (obj.type != 'ARMATURE' or
+                        not ((mode == 'Pose' and obj.mode == 'POSE') or
+                             (mode == 'Armature' and obj.mode == 'EDIT' and context.edit_object == obj))):
+                    return {'PASS_THROUGH'}
+            elif context.mode in CONTROL_MAPS:
                 if self.command not in {MASK_TOGGLE, 'selection.clear', *CONTROL_SELECTION[mode]}:
                     return {'PASS_THROUGH'}
                 if (obj.type != context.mode.removeprefix('EDIT_') or
@@ -90,6 +124,8 @@ class _ConditionalKey:
                 return {'PASS_THROUGH'}
             if not _free(configs, mode, event, self.command):
                 return {'PASS_THROUGH'}
+            if invert_bones:
+                return _invert_bones(context)
             if self.command == MASK_TOGGLE:
                 if not bpy.ops.object.mode_set.poll():
                     return {'PASS_THROUGH'}
@@ -128,4 +164,13 @@ class AXISMELD_OT_control_select(_ConditionalKey, bpy.types.Operator):
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
 
-classes = (AXISMELD_OT_mask_return, AXISMELD_OT_control_clear, AXISMELD_OT_control_select)
+class AXISMELD_OT_bone_invert(_ConditionalKey, bpy.types.Operator):
+    bl_idname = BONE_INVERT
+    bl_label = 'Invert Selection'
+    bl_options = {'INTERNAL'}
+    expected = ('selection.invert',)
+    command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+
+classes = (AXISMELD_OT_mask_return, AXISMELD_OT_control_clear, AXISMELD_OT_control_select,
+           AXISMELD_OT_bone_invert)

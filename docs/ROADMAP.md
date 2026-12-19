@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R125–R127 · 标记菜单松手、骨骼反选和轨道选择（开发中）
+
+- [方向列表](development/2026-12-20-ring-input.md)、[条件反选键](development/2026-12-20-modeling-keys.md)与[动画轨道选择](development/2026-12-20-layer-input.md)补齐现有入口。
+
 ## 2026-12-20 · R124 · 后续拖动的精细与快速调整（开发中）
 
 - [创建拖动速度](development/2026-12-20-placement-precision.md)按阶段复用原有视窗投影。
