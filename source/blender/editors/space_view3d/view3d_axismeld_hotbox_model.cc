@@ -478,6 +478,9 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.scene_lights",
                                                   "view.no_scene_lights",
                                                   "view.selected_lights",
+                                                  "display.isolation_previous",
+                                                  "view.preview_material",
+                                                  "view.scene_world",
                                                   "view.default_lighting",
                                                   "view.flat_lighting",
                                                   "view.shadows",
@@ -1308,6 +1311,15 @@ struct Parser {
             !panel_matches("view.renderer_menu.options", "maya.pane.renderer.viewport_2_0.options") ||
             (out.command == "view.renderer_menu.options" &&
              (parent_id != "maya.pane.renderer.viewport_2_0" || parent_command != "view.renderer_menu")) ||
+            !panel_matches("display.isolation_previous", "panel.display.isolation_previous") ||
+            (out.command == "display.isolation_previous" &&
+             (parent_id != "maya.pane.show.isolate_select" || !out.indicator.empty())) ||
+            !panel_matches("view.preview_material", "panel.view.preview_material") ||
+            (out.command == "view.preview_material" &&
+             (parent_id != "pane.shading" || out.indicator != "radio")) ||
+            !panel_matches("view.scene_world", "panel.view.scene_world") ||
+            (out.command == "view.scene_world" &&
+             (parent_id != "pane.lighting" || out.indicator != "checkbox")) ||
             !panel_matches("view.shading_settings", "panel.view.shading_settings") ||
             (out.command == "view.shading_settings" && parent_id != "pane.shading") ||
             !panel_matches("view.lighting_settings", "panel.view.lighting_settings") ||

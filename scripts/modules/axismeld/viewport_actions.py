@@ -121,7 +121,16 @@ CAMERA_SEARCH = MappingProxyType({
     'view.find_perspective_camera': ('PERSP', 'perspective', 'Perspective', 'Find Perspective Camera...', '查找透视摄影机…'),
     'view.find_orthographic_camera': ('ORTHO', 'orthographic', 'Orthographic', 'Find Orthographic Camera...', '查找正交摄影机…'),
 })
+ISOLATION_PREVIOUS = 'display.isolation_previous'
+PREVIEW_MATERIAL = 'view.preview_material'
+SCENE_WORLD = 'view.scene_world'
+_EXTRA_ROWS = MappingProxyType({
+    ISOLATION_PREVIOUS: ('maya.pane.show.isolate_select', 'Previous Isolated Objects', '上一组隔离对象'),
+    PREVIEW_MATERIAL: ('pane.shading', 'Material Preview', '材质预览'),
+    SCENE_WORLD: ('pane.lighting', 'Use Scene World', '使用场景世界'),
+})
 VIEW_CONTROL_ROWS = MappingProxyType({
+    **{key: ('panel.' + key, row[0]) for key, row in _EXTRA_ROWS.items()},
     **{key: (row[0], playblast_display.PARENT) for key, row in playblast_display.ROWS.items()},
     **{key: ('panel.find.' + row[1], 'maya.pane.panels.' + row[1]) for key, row in CAMERA_SEARCH.items()},
     VIEW_HOME: ('maya.pane.view.default_view', 'pane.view'),
@@ -225,6 +234,12 @@ AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_selected': ('axismeld_isolate_auto_selected', 'Auto Load Selected Objects', '自动加载选定对象'),
 })
 COMMANDS = MappingProxyType({
+    ISOLATION_PREVIOUS: (ISOLATION_PREVIOUS, ('Show', 'Isolate Select', _EXTRA_ROWS[ISOLATION_PREVIOUS][1]),
+                         'Requires a previous group of isolated objects in this viewport.'),
+    PREVIEW_MATERIAL: (PREVIEW_MATERIAL, ('Shading', _EXTRA_ROWS[PREVIEW_MATERIAL][1]),
+                       'Switch to Material Preview without changing scene lights or world settings.'),
+    SCENE_WORLD: (SCENE_WORLD, ('Lighting', _EXTRA_ROWS[SCENE_WORLD][1]),
+                  'Use the scene world in Material Preview or Rendered mode in this viewport.'),
     **{key: (key, ('Show', 'Playblast Display', row[1]), playblast_display.HINT)
        for key, row in playblast_display.ROWS.items()},
     **{key: (key, ('Panels', row[2], row[3]),
@@ -431,6 +446,21 @@ def insert_lists(context, menus):
     destinations = {node['id']: node for node in pane['children']}
     if 'maya.pane.show.viewport' in parents:
         destinations['maya.pane.show.viewport'] = parents['maya.pane.show.viewport'][0]
+    for key, (parent, en, zh) in _EXTRA_ROWS.items():
+        menu = destinations.get(parent) or parents.get(parent, (None,))[0]
+        identifier = VIEW_CONTROL_ROWS[key][0]
+        if not menu or menu['kind'] != 'menu' or any(
+                child['id'] == identifier or child.get('command') == key for child in menu['children']):
+            continue
+        row = dict(id=identifier, kind='command', command=key, label=zh if chinese else en,
+                   enabled=True, reason='', children=[])
+        state = command_state(context, key)
+        if state:
+            row['indicator'], row['checked'] = state
+        items = menu['children']
+        before = {ISOLATION_PREVIOUS: 'maya.pane.show.isolate_select.bookmarks',
+                  PREVIEW_MATERIAL: 'maya.pane.shading.flat_shade_all'}.get(key)
+        items.insert(next((i for i, item in enumerate(items) if item['id'] == before), len(items)), row)
     for key, (parent, _, en, zh) in POPOVERS.items():
         menu = destinations.get(parent)
         if (menu and menu['kind'] == 'menu' and
@@ -618,6 +648,59 @@ def _viewport_context(context):
             getattr(getattr(context, 'region', None), 'type', None) == 'WINDOW')
 
 
+def _scene_world(context):
+    shading = getattr(getattr(context, 'space_data', None), 'shading', None)
+    field = {'MATERIAL': 'use_scene_world', 'RENDERED': 'use_scene_world_render'}.get(
+        getattr(shading, 'type', None))
+    return (shading, field) if field and type(getattr(shading, field, None)) is bool else None
+
+
+def _extra_available(context, command):
+    if not _viewport_context(context):
+        return False, 'Requires a 3D viewport'
+    from bl_ui.space_axismeld_layout import is_maya_panel
+    from .commands import PRESET_NAME
+    window = context.window
+    if (not window or window.screen != context.screen or window.scene != context.scene or
+            window.view_layer != context.view_layer or context.area.spaces.active != context.space_data or
+            context.space_data.id_data != context.screen or not is_maya_panel(context) or
+            getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
+        return False, 'Requires a supported Maya viewport'
+    if command == PREVIEW_MATERIAL:
+        from . import adapter
+        return adapter.available(context, 'view.material_preview')
+    if command == ISOLATION_PREVIOUS:
+        from . import view_isolation
+        ready = (context.mode == 'OBJECT' and context.space_data.local_view is not None and
+                 view_isolation.has_previous(context))
+    else:
+        ready = _scene_world(context) is not None
+    return (True, '') if ready else (False, COMMANDS[command][2])
+
+
+def _run_extra(context, command):
+    if not _extra_available(context, command)[0]:
+        return {'CANCELLED'}
+    if command == ISOLATION_PREVIOUS:
+        import bpy
+        from bl_ui import space_axismeld_view as ui
+        panel = ui._isolation_panel(context)
+        if not panel or not bpy.ops.axismeld.isolation_recall.poll():
+            return {'CANCELLED'}
+        return bpy.ops.axismeld.isolation_recall('EXEC_DEFAULT', False, kind='ISOLATE', token='',
+                                                source=ui._isolation_source(panel))
+    if command == PREVIEW_MATERIAL:
+        # The header changes only the shading mode. Shortcut 6 also disables scene lights.
+        shading = context.space_data.shading
+        if shading.type != 'MATERIAL':
+            shading.type = 'MATERIAL'
+        return {'FINISHED'} if shading.type == 'MATERIAL' else {'CANCELLED'}
+    shading, field = _scene_world(context)
+    value = not getattr(shading, field)
+    setattr(shading, field, value)
+    return {'FINISHED'} if getattr(shading, field) == value else {'CANCELLED'}
+
+
 def _call(context, command, *, execute):
     if (command not in COMMANDS and command not in LISTS) or not _viewport_context(context):
         return {'CANCELLED'} if execute else False
@@ -799,6 +882,12 @@ def _view_toggle(command):
 
 
 def command_state(context, command):
+    if command == PREVIEW_MATERIAL:
+        shading = getattr(getattr(context, 'space_data', None), 'shading', None)
+        return 'radio', getattr(shading, 'type', None) == 'MATERIAL'
+    if command == SCENE_WORLD:
+        target = _scene_world(context)
+        return 'checkbox', bool(target and getattr(*target))
     if command in playblast_display.ROWS:
         return 'checkbox', playblast_display.checked(context, command)
     if command in FILM_FITS:
@@ -913,6 +1002,8 @@ _VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, *SELECTION_LABELS, LOCK_CAMER
 
 
 def available(context, command):
+    if command in _EXTRA_ROWS:
+        return _extra_available(context, command)
     if command in playblast_display.ROWS:
         return playblast_display.available(context, command)
     if command in FILM_FITS:
@@ -1060,6 +1151,8 @@ def available(context, command):
 
 
 def run(context, command):
+    if command in _EXTRA_ROWS:
+        return _run_extra(context, command)
     if command in playblast_display.ROWS:
         return playblast_display.run(context, command)
     if command in FILM_FITS:

@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Requires a previous group of isolated objects in this viewport.': '当前视区没有可恢复的上一组隔离对象。',
+    'Use the scene world in Material Preview or Rendered mode in this viewport.': '请在材质预览或渲染视图中使用场景世界。',
+    'Switch to Material Preview without changing scene lights or world settings.': '切换到材质预览，保留场景灯光和世界设置。',
     'Enable overlays and select or edit one static open NURBS curve': '请开启叠加层，选择或编辑一条静态开放 NURBS 曲线',
     'Enable overlays and select or edit one static open NURBS surface': '请开启叠加层，选择或编辑一张静态开放 NURBS 曲面',
     'Enable overlays and select or edit one static open NURBS curve or surface': '请开启叠加层，选择或编辑一条静态开放 NURBS 曲线或一张曲面',
