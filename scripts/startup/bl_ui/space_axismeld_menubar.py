@@ -663,6 +663,34 @@ def _recent_allowed(runtime, command):
             runtime.command_policy(command)[1])
 
 
+_RECENT_PARAMS = 'Run Again on Current Selection...'
+_RECENT_PARAMS_HINT = ('Start with the options defaults and confirm to run a new operation on the current selection. '
+                       'This does not adjust the previous result.')
+
+
+def _recent_mesh_options(context, runtime, command):
+    """Return only a registered, non-replayable dialog paired with this exact native body."""
+    if context.mode != 'EDIT_MESH':
+        return None
+    from axismeld.mesh_parameter_entries import ENTRIES
+
+    entry = ENTRIES.get(command)
+    if not entry:
+        return None
+    option = command + '.options'
+    body = runtime.MODELING_SPECS.get(command)
+    dialog = runtime.MODELING_SPECS.get(option)
+    if (not body or len(body.calls) != 1 or body.calls[0].operator != 'mesh.' + entry.operator or
+            option not in OPTION_COMMANDS or option not in runtime.SUPPORTED_COMMANDS or
+            not dialog or dialog.replayable or len(dialog.calls) != 1):
+        return None
+    call = dialog.calls[0]
+    if (call.invoke and call.operator == 'axismeld.mesh_parameters' and
+            call.kwargs == (('body', command),) and context.mode in call.modes):
+        return option
+    return None
+
+
 class AXISMELD_OT_recent_command(Operator):
     bl_idname = 'axismeld.recent_command'
     bl_label = 'Recent Commands List'
@@ -672,9 +700,12 @@ class AXISMELD_OT_recent_command(Operator):
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     reason: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    show_options: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
+        if properties.show_options:
+            return tip(_RECENT_PARAMS, 'Operator') + '\n' + tip(properties.reason or _RECENT_PARAMS_HINT, 'Operator')
         return tip(properties.reason or _RECENT_HINT, 'Operator')
 
     def execute(self, context):
@@ -687,7 +718,14 @@ class AXISMELD_OT_recent_command(Operator):
         if source is None:
             return {'CANCELLED'}
         with menubar_runtime._override(source):
-            result = runtime.dispatch(bpy.context, self.command)
+            command = self.command
+            if self.show_options:
+                from axismeld import modeling_adapter
+                command = _recent_mesh_options(bpy.context, runtime, self.command)
+                if not command or not modeling_adapter.available(bpy.context, self.command)[0]:
+                    return {'CANCELLED'}
+            # The existing dispatcher rechecks the actual destination and invokes its dialog.
+            result = runtime.dispatch(bpy.context, command)
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
@@ -721,16 +759,26 @@ class AXISMELD_MT_recent_commands(Menu):
             return
         cache = {}
         with menubar_runtime._override(source):
-            for slot, command in enumerate(items):
-                if not _recent_allowed(runtime, command):
-                    continue
+            rows = [(slot, key, _recent_mesh_options(bpy.context, runtime, key))
+                    for slot, key in enumerate(items) if _recent_allowed(runtime, key)]
+            if any(option for _, _, option in rows):
+                self.layout.label(text=_RECENT_PARAMS, icon='PREFERENCES')
+            for slot, command, option in rows:
                 row = self.layout.row(align=True)
                 if command in runtime.MODELING_SPECS:
-                    row.enabled, reason = adapter.modeling_adapter.available(bpy.context, command, cache=cache)
+                    ok, reason = adapter.modeling_adapter.available(bpy.context, command, cache=cache)
                 else:
-                    row.enabled, reason = adapter.available(bpy.context, command)
+                    ok, reason = adapter.available(bpy.context, command)
+                row.enabled = ok
                 op = row.operator(AXISMELD_OT_recent_command.bl_idname, text=runtime.COMMANDS[command].label)
                 op.slot, op.command, op.token, op.reason = slot, command, token, reason
+                if option:
+                    gear = row.row(align=True)
+                    if ok:
+                        gear.enabled, reason = adapter.modeling_adapter.available(bpy.context, option, cache=cache)
+                    op = gear.operator(AXISMELD_OT_recent_command.bl_idname, text='', icon='PREFERENCES')
+                    op.slot, op.command, op.token, op.reason = slot, command, token, reason
+                    op.show_options = True
 
 
 _QUICK_SELECT = 'maya.common.select.quick_select_sets'

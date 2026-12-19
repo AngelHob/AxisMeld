@@ -3002,6 +3002,22 @@ static wmOperatorStatus edbm_select_loop_exec(bContext *C, wmOperator *op)
       C, op, false, BMWDelimitFlag(RNA_enum_get(op->ptr, delimit_prop)));
 }
 
+static bool axismeld_pick_constraint_applies(const short mode, const int constraint)
+{
+  switch (constraint) {
+    case V3D_AXIS_PICK_SHELL:
+      return ELEM(mode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE, SCE_SELECT_FACE);
+    case V3D_AXIS_PICK_BORDER:
+    case V3D_AXIS_PICK_LOOP:
+    case V3D_AXIS_PICK_RING:
+      return mode == SCE_SELECT_EDGE;
+    case V3D_AXIS_PICK_ANGLE:
+      return mode == SCE_SELECT_FACE;
+    default:
+      return false;
+  }
+}
+
 static bool axismeld_pick_span_ends(bContext *C,
                                     const wmEvent *event,
                                     Object *&r_object,
@@ -3023,7 +3039,6 @@ static bool axismeld_pick_span_ends(bContext *C,
   Object *object = CTX_data_edit_object(C);
   if (!v3d || !region || region->regiontype != RGN_TYPE_WINDOW || !CTX_wm_region_view3d(C) ||
       v3d->localvd || ed::mesh::isolate::active_session(v3d) ||
-      (v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) != V3D_AXIS_PICK_OFF ||
       !object || object->type != OB_MESH || object != CTX_data_active_object(C))
   {
     return false;
@@ -3035,6 +3050,11 @@ static bool axismeld_pick_span_ends(bContext *C,
   }
   const short mode = vc.em->selectmode;
   if (!ELEM(mode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE, SCE_SELECT_FACE)) {
+    return false;
+  }
+  /* A constraint stored for another domain is suspended until that domain is active again. */
+  const int constraint = v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK;
+  if (constraint > V3D_AXIS_PICK_SHELL || axismeld_pick_constraint_applies(mode, constraint)) {
     return false;
   }
   const BMesh *bm = BKE_editmesh_bmesh_get(object);
@@ -3532,13 +3552,7 @@ bool EDBM_select_pick(bContext *C,
   const ed::mesh::isolate::Mask *pick_mask = nullptr;
   if (constraint != V3D_AXIS_PICK_OFF && ed::mesh::isolate::active_session(vc.v3d)) {
     const short mode = vc.scene->toolsettings->selectmode;
-    const bool applicable = (mode == SCE_SELECT_VERTEX && constraint == V3D_AXIS_PICK_SHELL) ||
-                            (mode == SCE_SELECT_EDGE &&
-                             ELEM(constraint, V3D_AXIS_PICK_SHELL, V3D_AXIS_PICK_LOOP,
-                                  V3D_AXIS_PICK_RING, V3D_AXIS_PICK_BORDER)) ||
-                            (mode == SCE_SELECT_FACE &&
-                             ELEM(constraint, V3D_AXIS_PICK_SHELL, V3D_AXIS_PICK_ANGLE));
-    if (!applicable) {
+    if (!axismeld_pick_constraint_applies(mode, constraint)) {
       constraint = V3D_AXIS_PICK_OFF;
     }
     else {

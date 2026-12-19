@@ -619,6 +619,26 @@ _actions = {
 }
 
 
+def _profile_request(context, action, target):
+    from . import space_axismeld_workspace_exchange as exchange
+    if not exchange._ready(context):
+        return None
+    state = _read()
+    record = None if action == 'SAVE' else state['profiles'].get(target)
+    if action != 'SAVE' and record is None:
+        return None
+    # The shared state can be updated by another window while this dialog is open.
+    # Keep the original dictionary, not its address or an equal copy of its contents.
+    return (record, action, target, exchange._token(context, state), _root(),
+            context.window.stereo_3d_display.as_pointer(), context.scene.session_uid)
+
+
+def _stale_profile(operator, context):
+    operator.report({'WARNING'}, _t(context, 'Workspace or file changed. Reopen the command.',
+                                   '工作区或文件已变化，请重新打开命令。'))
+    return {'CANCELLED'}
+
+
 class AXISMELD_OT_workspace_profile(Operator):
     bl_idname = 'axismeld.workspace_profile'
     bl_label = 'Workspace'
@@ -656,6 +676,13 @@ class AXISMELD_OT_workspace_profile(Operator):
     def invoke(self, context, event):
         title = _t(context, *_actions[self.action])
         wm = context.window_manager
+        if self.action in {'SAVE', 'RENAME', 'UPDATE', 'DELETE'}:
+            try:
+                self._request = _profile_request(context, self.action, self.target)
+            except _errors:
+                self._request = None
+            if not self._request:
+                return _stale_profile(self, context)
         if self.action in {'SAVE', 'RENAME'}:
             self.name = self.target if self.action == 'RENAME' else _label(context, context.workspace)
             return wm.invoke_props_dialog(self, width=340, title=title, translate=False)
@@ -665,6 +692,14 @@ class AXISMELD_OT_workspace_profile(Operator):
 
     def execute(self, context):
         try:
+            # Direct EXEC calls never opened a dialog and keep their existing contract.
+            if hasattr(self, '_request'):
+                original = self._request
+                self._request = None
+                current = _profile_request(context, self.action, self.target)
+                if (not original or not current or original[0] is not current[0] or
+                        original[1:] != current[1:]):
+                    return _stale_profile(self, context)
             if self.action in {'SAVE', 'RENAME'}:
                 name = config.clean_name(self.name)
                 other = self.target if self.action == 'RENAME' else ''

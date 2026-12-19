@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Run Again on Current Selection...': '在当前选区重新执行…',
     'Quick Slice': '快速切片',
     'Move Slice Plane': '移动切片平面',
     'Move Slice Point': '移动切片端点',
