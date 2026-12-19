@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Adjust Last Cut Point': '调整末个切点',
     'Finish Primitive': '完成基本体',
     'Fine Adjustment': '精细调整',
     'Fast Adjustment': '快速调整',

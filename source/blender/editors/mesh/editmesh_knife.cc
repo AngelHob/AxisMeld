@@ -32,6 +32,7 @@
 #include "BLI_math_vector_types.hh"
 
 #include "BLI_memarena.hh"
+#include "BLI_rect.hh"
 #include "BLI_set.hh"
 #include "BLI_stack_c.hh"
 #include "BLI_string_utf8.hh"
@@ -284,52 +285,21 @@ struct KnifeIsolation {
   }
 };
 
-/* struct for properties used while drawing */
-struct KnifeTool_OpData {
-  ARegion *region;   /* Region that knifetool was activated in. */
-  void *draw_handle; /* For drawing preview loop. */
-  ViewContext vc;    /* NOTE: _don't_ use 'mval', instead use the one we define below. */
-
-  Scene *scene;
-
-  /* Used for swapping current object when in multi-object edit mode. */
-  Vector<Object *> objects;
-
-  /** Array `objects_len` length of additional per-object data. */
-  Array<KnifeObjectInfo> objects_info;
-
+/* Everything that points into the temporary cut graph moves together. Geometry,
+ * the BVH, draw callbacks, selection and the operator's undo ownership stay put. */
+struct KnifeStroke {
   MemArena *arena;
-
-  /* Reused for edge-net filling. */
-  struct {
-    /* Cleared each use. */
-    Set<BMEdge *> *edge_visit;
-#ifdef USE_NET_ISLAND_CONNECT
-    MemArena *arena;
-#endif
-  } edgenet;
 
   Map<BMVert *, KnifeVert *> *origvertmap;
   Map<BMEdge *, KnifeEdge *> *origedgemap;
   Map<BMFace *, ListBaseT<LinkData> *> *kedgefacemap;
   Map<BMFace *, int> *facetrimap;
 
-  KnifeBVH bvh;
-  KnifeIsolation isolation;
-
   BLI_mempool *kverts;
   BLI_mempool *kedges;
-  bool no_cuts; /* A cut has not been made yet. */
-  /* A committed whole-object copy must survive discarding the stroke. */
-  bool copied_while_cutting = false;
-  bool workspace_changed = false;
 
   BLI_Stack *undostack;
   BLI_Stack *splitstack; /* Store edge splits by #knife_split_edge. */
-
-  float vthresh;
-  float ethresh;
-  bool axismeld_edge_snap;
 
   /* Used for drag-cutting. */
   Vector<KnifeLineHit> linehits;
@@ -346,6 +316,77 @@ struct KnifeTool_OpData {
 
   BLI_mempool *refs;
 
+  KnifeEdge *snap_ref_edge;
+  int snap_ref_edges_count;
+  int snap_edge; /* Used by #KNF_MODAL_CYCLE_ANGLE_SNAP_EDGE to choose an edge for snapping. */
+  KnifeMeasureData mdata; /* Data for distance and angle drawing calculations. */
+
+  KnifeUndoFrame *undo; /* Current undo frame. */
+  bool is_drag_undo;
+};
+
+/* No KnifeVert or KnifeEdge address survives a replacement graph. */
+struct KnifeAnchor {
+  float3 cage;
+  int ob_index;
+  BMVert *vert;
+  BMEdge *edge;
+  BMFace *face;
+  int cuts;
+  int splits;
+  bool midpoint;
+};
+
+struct KnifePointDrag {
+  Vector<KnifeAnchor> anchors;
+  std::optional<KnifeStroke> original;
+  Vector<float3> extra_hits;
+  float matrix[4][4];
+  int width, height;
+  int hover = -1;
+  int index = -1;
+  int button = 0;
+  int press_xy[2];
+  bool enabled = false;
+  bool invalid = false;
+};
+
+/* struct for properties used while drawing */
+struct KnifeTool_OpData : KnifeStroke {
+  KnifePointDrag reposition;
+
+  ARegion *region;   /* Region that knifetool was activated in. */
+  void *draw_handle; /* For drawing preview loop. */
+  ViewContext vc;    /* NOTE: _don't_ use 'mval', instead use the one we define below. */
+
+  Scene *scene;
+
+  /* Used for swapping current object when in multi-object edit mode. */
+  Vector<Object *> objects;
+
+  /** Array `objects_len` length of additional per-object data. */
+  Array<KnifeObjectInfo> objects_info;
+
+  /* Reused for edge-net filling. */
+  struct {
+    /* Cleared each use. */
+    Set<BMEdge *> *edge_visit;
+#ifdef USE_NET_ISLAND_CONNECT
+    MemArena *arena;
+#endif
+  } edgenet;
+
+  KnifeBVH bvh;
+  KnifeIsolation isolation;
+
+  bool no_cuts; /* A cut has not been made yet. */
+  /* A committed whole-object copy must survive discarding the stroke. */
+  bool copied_while_cutting = false;
+  bool workspace_changed = false;
+
+  float vthresh;
+  float ethresh;
+  bool axismeld_edge_snap;
   KnifeColors colors;
 
   /* Run by the UI or not. */
@@ -382,9 +423,6 @@ struct KnifeTool_OpData {
   bool angle_snapping;
   float angle;
   /* Relative angle snapping reference edge. */
-  KnifeEdge *snap_ref_edge;
-  int snap_ref_edges_count;
-  int snap_edge; /* Used by #KNF_MODAL_CYCLE_ANGLE_SNAP_EDGE to choose an edge for snapping. */
 
   short constrain_axis;
   short constrain_axis_mode;
@@ -393,10 +431,6 @@ struct KnifeTool_OpData {
 
   short dist_angle_mode;
   bool show_dist_angle;
-  KnifeMeasureData mdata; /* Data for distance and angle drawing calculations. */
-
-  KnifeUndoFrame *undo; /* Current undo frame. */
-  bool is_drag_undo;
 
   bool depth_test;
 };
@@ -1039,6 +1073,26 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
     immEnd();
   }
 
+  const KnifePointDrag &drag = kcd->reposition;
+  if (drag.original && !drag.invalid && !drag.extra_hits.is_empty()) {
+    const uchar orange[3] = {255, 153, 45};
+    immUniformColor3ubv(orange);
+    immUniform1f("size", 7.0f * UI_SCALE_FAC);
+    immBegin(GPU_PRIM_POINTS, drag.extra_hits.size());
+    for (const float3 &hit : drag.extra_hits) {
+      immVertex3fv(pos, hit);
+    }
+    immEnd();
+  }
+  if (drag.hover >= 0 && drag.hover < drag.anchors.size()) {
+    const uchar red[3] = {255, 70, 56};
+    immUniformColor3ubv(red);
+    immUniform1f("size", 12.0f * UI_SCALE_FAC);
+    immBegin(GPU_PRIM_POINTS, 1);
+    immVertex3fv(pos, drag.original ? kcd->curr.cage : drag.anchors[drag.hover].cage);
+    immEnd();
+  }
+
   if (kcd->depth_test) {
     GPU_depth_test(GPU_DEPTH_LESS_EQUAL);
   }
@@ -1083,6 +1137,18 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
     immBegin(GPU_PRIM_LINES, 2);
     immVertex3fv(pos, kcd->prev.cage);
     immVertex3fv(pos, kcd->curr.cage);
+    immEnd();
+  }
+
+  if (drag.original && drag.index + 1 < drag.anchors.size()) {
+    /* The rebuilt prefix is already drawn by the native cut cache. */
+    immUniformColor3ubv(kcd->colors.line);
+    GPU_line_width(2.0f);
+    immBegin(GPU_PRIM_LINE_STRIP, drag.anchors.size() - drag.index);
+    immVertex3fv(pos, kcd->curr.cage);
+    for (int i = drag.index + 1; i < drag.anchors.size(); i++) {
+      immVertex3fv(pos, drag.anchors[i].cage);
+    }
     immEnd();
   }
 
@@ -1234,6 +1300,9 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
 
   WorkspaceStatus status(C);
   status.opmodal(IFACE_("Cut"), op->type, KNF_MODAL_ADD_CUT);
+  if (kcd->reposition.enabled) {
+    status.item(IFACE_("Adjust Last Cut Point"), ICON_MOUSE_MMB_DRAG);
+  }
   status.opmodal(IFACE_("Close"), op->type, KNF_MODAL_ADD_CUT_CLOSED);
   status.opmodal(IFACE_("Stop"), op->type, KNF_MODAL_NEW_CUT);
   status.opmodal(IFACE_("Confirm"), op->type, KNF_MODAL_CONFIRM);
@@ -4250,6 +4319,42 @@ static void knife_init_colors(KnifeColors *colors)
   ui::theme::get_color_type_3ubv(TH_TRANSFORM, SPACE_VIEW3D, colors->axis_extra);
 }
 
+static void knife_stroke_init(KnifeStroke *kcd)
+{
+  kcd->arena = BLI_memarena_new(MEM_SIZE_OPTIMAL(1 << 15), "knife");
+  kcd->refs = BLI_mempool_create(sizeof(LinkData), 0, 2048, 0);
+  kcd->kverts = BLI_mempool_create(sizeof(KnifeVert), 0, 512, BLI_MEMPOOL_ALLOW_ITER);
+  kcd->kedges = BLI_mempool_create(sizeof(KnifeEdge), 0, 512, BLI_MEMPOOL_ALLOW_ITER);
+
+  kcd->undostack = BLI_stack_new(sizeof(KnifeUndoFrame), "knife undostack");
+  kcd->splitstack = BLI_stack_new(sizeof(KnifeEdge *), "knife splitstack");
+
+  kcd->origedgemap = MEM_new<Map<BMEdge *, KnifeEdge *>>("knife origedgemap");
+  kcd->origvertmap = MEM_new<Map<BMVert *, KnifeVert *>>("knife origvertmap");
+  kcd->kedgefacemap = MEM_new<Map<BMFace *, ListBaseT<LinkData> *>>("knife kedgefacemap");
+  kcd->facetrimap = MEM_new<Map<BMFace *, int>>("knife facetrimap");
+
+  knife_pos_data_clear(&kcd->curr);
+  knife_pos_data_clear(&kcd->prev);
+}
+
+static void knife_stroke_free(KnifeStroke *kcd)
+{
+  BLI_mempool_destroy(kcd->refs);
+  BLI_mempool_destroy(kcd->kverts);
+  BLI_mempool_destroy(kcd->kedges);
+
+  BLI_stack_free(kcd->undostack);
+  BLI_stack_free(kcd->splitstack);
+
+  MEM_delete(kcd->origedgemap);
+  MEM_delete(kcd->origvertmap);
+  MEM_delete(kcd->kedgefacemap);
+  MEM_delete(kcd->facetrimap);
+
+  BLI_memarena_free(kcd->arena);
+}
+
 /* called when modal loop selection gets set up... */
 static void knifetool_init(ViewContext *vc,
                            KnifeTool_OpData *kcd,
@@ -4300,7 +4405,7 @@ static void knifetool_init(ViewContext *vc,
   kcd->angle_snapping = (kcd->angle_snapping_mode != KNF_CONSTRAIN_ANGLE_MODE_NONE);
   kcd->angle_snapping_increment = angle_snapping_increment;
 
-  kcd->arena = BLI_memarena_new(MEM_SIZE_OPTIMAL(1 << 15), "knife");
+  knife_stroke_init(kcd);
 #ifdef USE_NET_ISLAND_CONNECT
   kcd->edgenet.arena = BLI_memarena_new(MEM_SIZE_OPTIMAL(1 << 15), __func__);
 #endif
@@ -4313,21 +4418,6 @@ static void knifetool_init(ViewContext *vc,
   knife_recalc_ortho(kcd);
 
   ED_region_tag_redraw(kcd->region);
-
-  kcd->refs = BLI_mempool_create(sizeof(LinkData), 0, 2048, 0);
-  kcd->kverts = BLI_mempool_create(sizeof(KnifeVert), 0, 512, BLI_MEMPOOL_ALLOW_ITER);
-  kcd->kedges = BLI_mempool_create(sizeof(KnifeEdge), 0, 512, BLI_MEMPOOL_ALLOW_ITER);
-
-  kcd->undostack = BLI_stack_new(sizeof(KnifeUndoFrame), "knife undostack");
-  kcd->splitstack = BLI_stack_new(sizeof(KnifeEdge *), "knife splitstack");
-
-  kcd->origedgemap = MEM_new<Map<BMEdge *, KnifeEdge *>>("knife origedgemap");
-  kcd->origvertmap = MEM_new<Map<BMVert *, KnifeVert *>>("knife origvertmap");
-  kcd->kedgefacemap = MEM_new<Map<BMFace *, ListBaseT<LinkData> *>>("knife kedgefacemap");
-  kcd->facetrimap = MEM_new<Map<BMFace *, int>>("knife facetrimap");
-
-  knife_pos_data_clear(&kcd->curr);
-  knife_pos_data_clear(&kcd->prev);
 
   if (is_interactive) {
     kcd->draw_handle = ED_region_draw_cb_activate(
@@ -4364,19 +4454,10 @@ static void knifetool_exit_ex(KnifeTool_OpData *kcd)
   }
 
   /* Free the custom data. */
-  BLI_mempool_destroy(kcd->refs);
-  BLI_mempool_destroy(kcd->kverts);
-  BLI_mempool_destroy(kcd->kedges);
-
-  BLI_stack_free(kcd->undostack);
-  BLI_stack_free(kcd->splitstack);
-
-  MEM_delete(kcd->origedgemap);
-  MEM_delete(kcd->origvertmap);
-  MEM_delete(kcd->kedgefacemap);
-  MEM_delete(kcd->facetrimap);
-
-  BLI_memarena_free(kcd->arena);
+  knife_stroke_free(kcd);
+  if (kcd->reposition.original) {
+    knife_stroke_free(&*kcd->reposition.original);
+  }
 #ifdef USE_NET_ISLAND_CONNECT
   BLI_memarena_free(kcd->edgenet.arena);
 #endif
@@ -4615,7 +4696,8 @@ static bool knife_workspace_change(
     wmOperator *op, wmWindow *win, View3D *view, ARegion *region, const bool apply)
 {
   auto *data = static_cast<KnifeTool_OpData *>(op->customdata);
-  if (!data || !data->is_interactive || !view || data->isolation.session || view->localvd ||
+  if (!data || !data->is_interactive || data->reposition.button || !view ||
+      data->isolation.session || view->localvd ||
       !data->vc.v3d || data->vc.v3d->localvd || data->vc.win != win ||
       data->scene != WM_window_get_active_scene(win) ||
       data->vc.view_layer != WM_window_get_active_view_layer(win))
@@ -4741,6 +4823,396 @@ static int knife_axismeld_step_transition(bContext *C,
   return press ? KNF_MODAL_MIDPOINT_ON : KNF_MODAL_MIDPOINT_OFF;
 }
 
+static std::optional<KnifeAnchor> knife_anchor(const KnifeTool_OpData &data)
+{
+  const KnifePosData &p = data.curr;
+  if (p.is_space() || !is_finite_v3(p.cage) || (p.vert && (!p.vert->v || p.vert->is_invalid)) ||
+      (p.edge && (!p.edge->e || p.edge->is_invalid || p.edge->is_cut)) ||
+      (!p.vert && !p.edge && !p.bmface))
+  {
+    return std::nullopt;
+  }
+  return KnifeAnchor{p.cage,
+                     p.ob_index,
+                     p.vert ? p.vert->v : nullptr,
+                     p.edge ? p.edge->e : nullptr,
+                     p.bmface,
+                     0,
+                     0,
+                     data.snap_midpoints};
+}
+
+static bool knife_points_same_view(const KnifeTool_OpData &data)
+{
+  const KnifePointDrag &drag = data.reposition;
+  return data.region->winx == drag.width && data.region->winy == drag.height &&
+         equals_m4m4(drag.matrix, data.vc.rv3d->persmat);
+}
+
+static bool knife_points_editable(const KnifeTool_OpData &data)
+{
+  const KnifePointDrag &drag = data.reposition;
+  return drag.enabled && !drag.anchors.is_empty() && data.mode == MODE_DRAGGING &&
+         !data.is_drag_hold && !data.is_drag_undo && !data.cut_through &&
+         !data.angle_snapping && !data.axis_constrained &&
+         BLI_stack_count(data.undostack) + 1 == size_t(drag.anchors.size()) &&
+         (drag.anchors.size() == 1 || knife_points_same_view(data));
+}
+
+/* A freehand stroke can group several segments in one undo frame. Only remember
+ * ordinary clicks, one native frame per segment, with stable original elements. */
+static void knife_point_record(KnifeTool_OpData &data, const bool first)
+{
+  KnifePointDrag &drag = data.reposition;
+  if (!drag.enabled) {
+    return;
+  }
+  if (first) {
+    drag.anchors.clear();
+    drag.hover = -1;
+    copy_m4_m4(drag.matrix, data.vc.rv3d->persmat);
+    drag.width = data.region->winx;
+    drag.height = data.region->winy;
+  }
+  std::optional<KnifeAnchor> anchor = knife_anchor(data);
+  if (!anchor || data.cut_through || data.axis_constrained || data.angle_snapping ||
+      BLI_stack_count(data.undostack) != size_t(drag.anchors.size()) ||
+      (!first && (drag.anchors.is_empty() || !data.undo || !data.undo->cuts ||
+                  anchor->ob_index != drag.anchors.first().ob_index ||
+                  !knife_points_same_view(data))))
+  {
+    drag.anchors.clear();
+    return;
+  }
+  if (!first) {
+    anchor->cuts = data.undo->cuts;
+    anchor->splits = data.undo->splits;
+  }
+  drag.anchors.append(*anchor);
+}
+
+/* The first point is reserved for MMB. LMB there must still allow closure. */
+static int knife_point_near(const KnifeTool_OpData &data, const float2 &mval)
+{
+  if (!knife_points_editable(data)) {
+    return -1;
+  }
+  const auto clip = eV3DProjTest(V3D_PROJ_TEST_CLIP_WIN | V3D_PROJ_TEST_CLIP_NEAR |
+                                 V3D_PROJ_TEST_CLIP_FAR);
+  int best = -1;
+  float limit = 6.0f * UI_SCALE_FAC;
+  for (const int i : data.reposition.anchors.index_range()) {
+    float2 xy;
+    const KnifeAnchor &point = data.reposition.anchors[i];
+    if (ED_view3d_project_float_global(data.region, point.cage, xy, clip) == V3D_PROJ_RET_OK) {
+      const float distance = len_v2v2(mval, xy);
+      if (distance <= limit) {
+        best = i;
+        limit = distance;
+      }
+    }
+  }
+  return best;
+}
+
+static bool knife_point_resolve(KnifeTool_OpData &data,
+                                const KnifeAnchor &point,
+                                KnifePosData &pos)
+{
+  knife_pos_data_clear(&pos);
+  pos.cage = point.cage;
+  pos.ob_index = point.ob_index;
+  knife_project_v2(&data, pos.cage, pos.mval);
+  if (point.vert) {
+    pos.vert = get_bm_knife_vert(&data, point.vert, point.ob_index);
+    return !pos.vert->is_invalid;
+  }
+  if (point.edge) {
+    pos.edge = get_bm_knife_edge(&data, point.edge, point.ob_index);
+    /* Do not guess which part of a previously split edge owned this point. */
+    return !pos.edge->is_invalid && !pos.edge->splits;
+  }
+  pos.bmface = point.face;
+  return pos.bmface && data.isolation.contains(pos.bmface);
+}
+
+static bool knife_point_segment_valid(const KnifeTool_OpData &data)
+{
+  if (data.linehits.size() < 2 || data.prev.ob_index != data.curr.ob_index ||
+      len_squared_v2v2(data.prev.mval, data.curr.mval) < 1.0f)
+  {
+    return false;
+  }
+  bool start = false, end = false;
+  for (const KnifeLineHit &hit : data.linehits) {
+    if (hit.ob_index != data.curr.ob_index) {
+      return false;
+    }
+    if (len_squared_v2v2(hit.schit, data.prev.mval) < 1.0f) {
+      start = true;
+      continue;
+    }
+    if ((hit.kfe && hit.kfe->is_cut) || (hit.v && hit.v->is_cut)) {
+      return false;
+    }
+    if (len_squared_v2v2(hit.schit, data.curr.mval) < 1.0f) {
+      end = true;
+    }
+  }
+  return start && end;
+}
+
+/* Rebuild each retained click with its exact position, not a second attempt at picking
+ * from an old screen pixel. Only the neighboring segments may change topology. */
+static bool knife_point_append(KnifeTool_OpData &data, KnifeAnchor &point, const bool unchanged)
+{
+  if (!knife_point_resolve(data, point, data.curr)) {
+    return false;
+  }
+  if (data.mode == MODE_IDLE) {
+    data.prev = data.init = data.curr;
+    data.mode = MODE_DRAGGING;
+    return true;
+  }
+  const bool snap = data.snap_midpoints;
+  data.snap_midpoints = point.midpoint;
+  knife_find_line_hits(&data);
+  data.snap_midpoints = snap;
+  if (!knife_point_segment_valid(data)) {
+    return false;
+  }
+  knife_add_cut(&data);
+  data.is_drag_undo = false;
+  if (!data.undo || data.undo->cuts == 0 ||
+      (unchanged && (data.undo->cuts != point.cuts || data.undo->splits != point.splits)))
+  {
+    return false;
+  }
+  point.cuts = data.undo->cuts;
+  point.splits = data.undo->splits;
+  return true;
+}
+
+static bool knife_point_begin(KnifeTool_OpData &data)
+{
+  KnifePointDrag &drag = data.reposition;
+  KnifeStroke &saved = drag.original.emplace();
+  std::swap(saved, static_cast<KnifeStroke &>(data));
+  knife_stroke_init(&data);
+  data.mode = MODE_IDLE;
+  data.prev.cage = drag.anchors[drag.index].cage;
+  for (int i = 0; i < drag.index; i++) {
+    KnifeAnchor retained = drag.anchors[i];
+    if (!knife_point_append(data, retained, true)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static void knife_point_reset(KnifeTool_OpData &data, const bool accept)
+{
+  KnifePointDrag &drag = data.reposition;
+  if (drag.original) {
+    if (!accept) {
+      std::swap(static_cast<KnifeStroke &>(data), *drag.original);
+    }
+    knife_stroke_free(&*drag.original);
+    drag.original.reset();
+    data.mode = MODE_DRAGGING;
+  }
+  drag.extra_hits.clear();
+  drag.hover = drag.index = -1;
+  drag.button = 0;
+  drag.invalid = false;
+}
+
+static bool knife_point_accept(KnifeTool_OpData &data)
+{
+  KnifePointDrag &drag = data.reposition;
+  std::optional<KnifeAnchor> replacement = knife_anchor(data);
+  if (!replacement || replacement->ob_index != drag.anchors[drag.index].ob_index ||
+      (drag.anchors.size() > 1 && !knife_points_same_view(data)) ||
+      !knife_point_append(data, *replacement, false))
+  {
+    return false;
+  }
+  KnifeAnchor neighbor{};
+  for (int i = drag.index + 1; i < drag.anchors.size(); i++) {
+    KnifeAnchor point = drag.anchors[i];
+    if (!knife_point_append(data, point, i > drag.index + 1)) {
+      return false;
+    }
+    if (i == drag.index + 1) {
+      neighbor = point;
+    }
+  }
+  drag.anchors[drag.index] = *replacement;
+  if (drag.index + 1 < drag.anchors.size()) {
+    drag.anchors[drag.index + 1] = neighbor;
+  }
+  if (drag.anchors.size() == 1) {
+    copy_m4_m4(drag.matrix, data.vc.rv3d->persmat);
+    drag.width = data.region->winx;
+    drag.height = data.region->winy;
+  }
+  return true;
+}
+
+static bool knife_point_update(KnifeTool_OpData &data, const float2 &mval)
+{
+  KnifePointDrag &drag = data.reposition;
+  drag.extra_hits.clear();
+  knife_recalc_ortho(&data);
+  knife_update_active(&data, mval);
+  const std::optional<KnifeAnchor> point = knife_anchor(data);
+  if (!point || point->ob_index != drag.anchors[drag.index].ob_index ||
+      (drag.index > 0 && !knife_point_segment_valid(data)))
+  {
+    return false;
+  }
+
+  /* Reject dragging a point across another span of the same visible stroke. */
+  float2 from;
+  knife_project_v2(&data, drag.anchors[drag.index].cage, from);
+  for (int i = 1; i < drag.anchors.size(); i++) {
+    if (i == drag.index || i - 1 == drag.index) {
+      continue;
+    }
+    float2 a, b, hit;
+    knife_project_v2(&data, drag.anchors[i - 1].cage, a);
+    knife_project_v2(&data, drag.anchors[i].cage, b);
+    if (isect_seg_seg_v2_point_ex(from, data.curr.mval, a, b, 0.0f, hit) == 1) {
+      return false;
+    }
+  }
+
+  if (drag.index + 1 == drag.anchors.size()) {
+    return true;
+  }
+  /* The native feedback already draws the incoming span. Compute the other side
+   * with the same view ray and occlusion rules without committing a segment. */
+  KnifePosData next;
+  if (!knife_point_resolve(data, drag.anchors[drag.index + 1], next)) {
+    return false;
+  }
+  const KnifePosData saved_prev = data.prev;
+  Vector<KnifeLineHit> incoming = std::move(data.linehits);
+  const bool snap = data.snap_midpoints;
+  data.prev = data.curr;
+  data.curr = next;
+  data.snap_midpoints = drag.anchors[drag.index + 1].midpoint;
+  knife_find_line_hits(&data);
+  const bool valid = knife_point_segment_valid(data);
+  if (valid) {
+    for (const KnifeLineHit &hit : data.linehits) {
+      drag.extra_hits.append(float3(hit.cagehit));
+    }
+  }
+  data.snap_midpoints = snap;
+  data.curr = data.prev;
+  data.prev = saved_prev;
+  data.linehits = std::move(incoming);
+  return valid;
+}
+
+static bool knife_point_event(KnifeTool_OpData &data,
+                              const wmEvent &event,
+                              const int action,
+                              const float2 &mval)
+{
+  KnifePointDrag &drag = data.reposition;
+  if (!drag.enabled) {
+    return false;
+  }
+  const bool left = action == KNF_MODAL_ADD_CUT && event.prev_type == LEFTMOUSE;
+  const bool middle = event.type == MIDDLEMOUSE && action == -1;
+  const bool motion = ISMOUSE_MOTION(event.type);
+  const bool inside = BLI_rcti_isect_pt_v(&data.region->winrct, event.xy);
+  if (!drag.button) {
+    if (motion) {
+      drag.hover = inside && !data.is_drag_hold ? knife_point_near(data, mval) : -1;
+      return false;
+    }
+    if (event.modifier || event.keymodifier != EVENT_NONE || !inside ||
+        !((middle && event.val == KM_PRESS) || (left && event.prev_val == KM_PRESS)) ||
+        !knife_points_editable(data))
+    {
+      return false;
+    }
+    const int near_point = knife_point_near(data, mval);
+    if (left && near_point <= 0) {
+      return false;
+    }
+    drag.index = middle && near_point != 0 ? int(drag.anchors.size()) - 1 : near_point;
+    drag.hover = drag.index;
+    drag.button = middle ? MIDDLEMOUSE : LEFTMOUSE;
+    copy_v2_v2_int(drag.press_xy, event.xy);
+    return true;
+  }
+
+  const bool release = drag.button == MIDDLEMOUSE ? middle && event.val == KM_RELEASE :
+                                                   left && event.prev_val == KM_RELEASE;
+  if (motion || release) {
+    if (!drag.original && WM_event_drag_test(&event, drag.press_xy) && !knife_point_begin(data)) {
+      knife_point_reset(data, false);
+      return true;
+    }
+    if (drag.original) {
+      drag.invalid = !inside || !knife_point_update(data, mval);
+    }
+    if (release) {
+      const bool apply = drag.original && !drag.invalid && knife_point_accept(data);
+      const bool click = !drag.original && left && drag.index + 1 < drag.anchors.size();
+      knife_point_reset(data, apply);
+      knife_update_active(&data, mval);
+      if (click) {
+        /* A deliberate click on an earlier point can still connect to it. */
+        knife_add_cut(&data);
+        data.is_drag_undo = false;
+        drag.anchors.clear();
+        knife_update_active(&data, mval);
+      }
+    }
+    return true;
+  }
+  if (drag.original && ELEM(action,
+                            KNF_MODAL_MIDPOINT_ON,
+                            KNF_MODAL_MIDPOINT_OFF,
+                            KNF_MODAL_IGNORE_SNAP_ON,
+                            KNF_MODAL_IGNORE_SNAP_OFF))
+  {
+    if (ELEM(action, KNF_MODAL_MIDPOINT_ON, KNF_MODAL_MIDPOINT_OFF)) {
+      data.snap_midpoints = action == KNF_MODAL_MIDPOINT_ON;
+    }
+    else {
+      data.ignore_edge_snapping = data.ignore_vert_snapping = action == KNF_MODAL_IGNORE_SNAP_ON;
+    }
+    drag.invalid = !inside || !knife_point_update(data, mval);
+    return true;
+  }
+  if (ELEM(action,
+           KNF_MODAL_MIDPOINT_ON,
+           KNF_MODAL_MIDPOINT_OFF,
+           KNF_MODAL_IGNORE_SNAP_ON,
+           KNF_MODAL_IGNORE_SNAP_OFF,
+           KNF_MODAL_DUPLICATE_OBJECT))
+  {
+    return false;
+  }
+  if (action == KNF_MODAL_CONFIRM || action == KNF_MODAL_NEW_CUT) {
+    /* A real tool handoff and Return use the last evaluated position. */
+    const bool apply = drag.original && !drag.invalid && knife_point_accept(data);
+    knife_point_reset(data, apply);
+    return false;
+  }
+  if (action != -1 || event.type == WINDEACTIVATE) {
+    knife_point_reset(data, false);
+    return action == KNF_MODAL_UNDO || (action == KNF_MODAL_CANCEL && event.prev_type == EVT_ESCKEY);
+  }
+  return true;
+}
+
 static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   KnifeTool_OpData *kcd = static_cast<KnifeTool_OpData *>(op->customdata);
@@ -4798,6 +5270,10 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   /* Handle modal keymap. */
   int action = event->type == EVT_MODAL_MAP ? int(event->val) :
                                               knife_axismeld_step_transition(C, op, *kcd, *event);
+  if (knife_point_event(*kcd, *event, action, mval)) {
+    ED_region_tag_redraw(kcd->region);
+    return OPERATOR_RUNNING_MODAL;
+  }
   if (action != -1) {
     /* A snapped start point populates the vertex cache without cutting the mesh.
      * Manual confirmation and a tool switch must leave the same undo history. */
@@ -4858,6 +5334,10 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
         if (BLI_stack_is_empty(kcd->undostack)) {
           ED_region_tag_redraw(kcd->region);
           return knife_discard_stroke(C, op);
+        }
+        if (!kcd->reposition.anchors.is_empty()) {
+          kcd->reposition.anchors.remove_last();
+          kcd->reposition.hover = -1;
         }
         knifetool_undo(kcd);
         knife_update_active(kcd, mval);
@@ -4955,6 +5435,8 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
         handled = true;
         break;
       case KNF_MODAL_NEW_CUT:
+        kcd->reposition.anchors.clear();
+        kcd->reposition.hover = -1;
         /* If no cuts have been made, exit.
          * Preserves right click cancel workflow which most tools use,
          * but stops accidentally deleting entire cuts with right click.
@@ -4975,12 +5457,17 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
         /* Get the value of the event which triggered this one. */
         if (event->prev_val != KM_RELEASE) {
           if (kcd->mode == MODE_DRAGGING) {
+            if (kcd->reposition.enabled && !kcd->is_drag_hold) {
+              knife_update_active(kcd, mval);
+            }
             knife_add_cut(kcd);
+            knife_point_record(*kcd, false);
           }
           else if (kcd->mode != MODE_PANNING) {
             knife_start_cut(kcd, mval);
             kcd->mode = MODE_DRAGGING;
             kcd->init = kcd->curr;
+            knife_point_record(*kcd, true);
           }
 
           /* Freehand drawing is incompatible with cut-through. */
@@ -5003,6 +5490,8 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
         handled = true;
         break;
       case KNF_MODAL_ADD_CUT_CLOSED:
+        kcd->reposition.anchors.clear();
+        kcd->reposition.hover = -1;
         if (kcd->mode == MODE_DRAGGING) {
 
           /* Shouldn't be possible with default key-layout, just in case. */
@@ -5057,6 +5546,8 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
 
           if (kcd->is_drag_hold) {
             if (kcd->linehits.size() >= 2) {
+              kcd->reposition.anchors.clear();
+              kcd->reposition.hover = -1;
               knife_add_cut(kcd);
             }
           }
@@ -5470,6 +5961,10 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
                            event->val == KM_PRESS && !event->modifier && area &&
                            area->runtime.tool && STREQ(area->runtime.tool->idname, "builtin.knife");
   knife_axismeld_step_init(*kcd, op->ptr, first_click);
+  if (kcd->axismeld_snap_divisions && op->type->modalkeymap) {
+    const wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);
+    kcd->reposition.enabled = map && !(map->flag & KEYMAP_USER_MODIFIED);
+  }
 
   if (only_select) {
     bool faces_selected = false;
@@ -5500,6 +5995,10 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
              data->snap_ref_edges_count))
         {
           return wmToolHandoff::Keep;
+        }
+        if (data->reposition.original) {
+          return data->reposition.anchors.size() > 1 ? wmToolHandoff::Confirm :
+                                                        wmToolHandoff::Discard;
         }
         return knife_has_cut_segment(data) ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
       },
