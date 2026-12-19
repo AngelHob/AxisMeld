@@ -10,7 +10,7 @@ import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Operator, Panel
 
-from axismeld import menu_repeat, menubar_runtime as runtime
+from axismeld import hotbox_tear, menu_repeat, menubar_runtime as runtime
 from axismeld.translations import iface, tip
 from . import space_axismeld_palette_host as host
 
@@ -31,6 +31,7 @@ class _Palette:
 
 @bpy.app.handlers.persistent
 def clear(*_):
+    hotbox_tear.clear()
     _windows.clear()
 
 
@@ -187,6 +188,21 @@ class AXISMELD_OT_tear_off_menu(Operator):
                 _windows.pop(token, None)
             self.report({'WARNING'}, iface('Could not open the detached menu.'))
         return result
+
+
+class AXISMELD_OT_tear_hotbox(Operator):
+    bl_idname = 'axismeld.tear_hotbox'
+    bl_label = 'Tear Off Menu'
+    bl_options = {'INTERNAL'}
+    identifier: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
+
+    def execute(self, context):
+        target = hotbox_tear.target(self.identifier, context)
+        source = runtime.source_token(context) if target else ''
+        if not source:
+            return {'CANCELLED'}
+        return bpy.ops.axismeld.tear_off_menu(
+            'INVOKE_DEFAULT', False, identifier=target, source=source)
 
 
 class AXISMELD_OT_relink_menu(Operator):
@@ -463,5 +479,5 @@ class INFO_PT_axismeld_menu(Panel):
             self.layout.label(text=iface('Close this menu and tear it off again.'), translate=False)
 
 
-classes = (AXISMELD_OT_tear_off_menu, AXISMELD_OT_relink_menu, AXISMELD_OT_palette_action,
+classes = (AXISMELD_OT_tear_off_menu, AXISMELD_OT_tear_hotbox, AXISMELD_OT_relink_menu, AXISMELD_OT_palette_action,
            INFO_PT_axismeld_menu)

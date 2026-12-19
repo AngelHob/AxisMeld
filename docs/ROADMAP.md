@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R318–R322 · 从空格热盒分离菜单（开发中）
+
+- [目录对应](development/2026-12-20-hotboxtarget.md)、[快照](development/2026-12-20-tearsnapshot.md)、[列顶留白](development/2026-12-20-tearline.md)与[绘制](development/2026-12-20-teardraw.md)供[热盒分离](development/2026-12-20-tear-click.md)使用。
+
 ## 2026-12-20 · R315–R317 · 主菜单和视图标题中键重复（开发中）
 
 - [标题中键](development/2026-12-20-menumiddle.md)／[视图区复用](development/2026-12-20-panelrepeat.md)／[按菜单记忆](development/2026-12-20-menu-repeat.md) 共用现有 Blender 后端。

@@ -1486,6 +1486,7 @@ def _set_menu_class(key):
 def register_props():
     project_folder.register()
     recent_projects.register()
+    palette.hotbox_tear.clear()
     if menu_repeat.clear not in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.append(menu_repeat.clear)
     if palette.clear not in bpy.app.handlers.load_pre:

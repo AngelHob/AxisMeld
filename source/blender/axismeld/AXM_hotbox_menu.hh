@@ -35,6 +35,7 @@ struct MenuNode {
   std::string direction, presentation;
   std::string indicator;
   bool checked = false;
+  bool tear_off = false;
 };
 struct MenuAppearance {
   bool theme_background = true;
@@ -75,6 +76,7 @@ struct MenuRect {
   bool companion = false;  // Independent Object list, not a radial child layer.
   std::string owner;       // List owner for independent cascade navigation.
   int column = 0;          // Native backdrop identity; columns never share a hull.
+  bool tear_off = false;   // Virtual @tear: row. Resolve the menu through owner.
 };
 struct MenuScrollBounds {
   /* Displayed native list page, independent of a stale caller-owned offset. */

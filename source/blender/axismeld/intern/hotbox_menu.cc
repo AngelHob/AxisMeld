@@ -495,6 +495,75 @@ class LayoutBuilder {
     }
   }
 
+  /* Decorate the completed layout. Never resize a column, move a command under
+   * the pointer, or make a previously valid child cascade fail to fit. */
+  void add_tear_lines(const MenuSnapshot &snapshot)
+  {
+    for (MenuRect &column : result.native_columns) {
+      if (column.companion || column.column != 0 || column.owner.empty()) {
+        continue;
+      }
+      const MenuNode *owner = find_node(snapshot.menus, column.owner);
+      if (!owner || !owner->tear_off || !native_list(*owner) || !interactive(*owner)) {
+        continue;
+      }
+
+      const float top = column.y + column.height;
+      float room = std::min(10.0f, height - margin - top);
+      for (const auto *items : {&result.rects, &result.return_regions, &result.marking_gaps,
+                                &result.occlusion_regions})
+      {
+        for (const MenuRect &other : *items) {
+          if (other.x < column.x + column.width && other.x + other.width > column.x &&
+              other.y + other.height > top)
+          {
+            room = std::min(room, other.y - top);
+          }
+        }
+      }
+      if (room < 6.0f) {
+        continue;
+      }
+      /* Keep the guarded popup origin clear, including when it lies just
+       * outside an otherwise admissible list. */
+      if (owner->id == "views.style") {
+        const float ox = popup_origin ? (*popup_origin)[0] : center_x;
+        const float oy = popup_origin ? (*popup_origin)[1] : center_y;
+        const float dx = ox - std::clamp(ox, column.x, column.x + column.width);
+        const float dy = oy - std::clamp(oy, top, top + room);
+        if (dx * dx + dy * dy <= 12 * 12) {
+          continue;
+        }
+      }
+
+      const auto first = std::find_if(result.rects.begin(), result.rects.end(),
+                                      [&](const MenuRect &item) {
+                                        return item.native_menu && item.column == 0 &&
+                                               item.owner == column.owner &&
+                                               item.depth == column.depth;
+                                      });
+      if (first == result.rects.end()) {
+        continue;
+      }
+      /* Insert before the first real row so its inclusive top edge wins ties.
+       * The virtual ID must not shadow the real menu title in reverse lookups. */
+      MenuRect grip{"@tear:" + column.owner, column.x, top, column.width, room, column.depth};
+      grip.owner = column.owner;
+      grip.native_menu = true;
+      grip.tear_off = true;
+      result.rects.insert(first, std::move(grip));
+      column.height += room;
+      for (MenuRect &block : result.occlusion_regions) {
+        if (block.native_menu && block.owner == column.owner && block.column == 0 &&
+            block.depth == column.depth)
+        {
+          block.height = column.height;
+          break;
+        }
+      }
+    }
+  }
+
   void split_options(const MenuSnapshot &snapshot)
   {
     std::vector<MenuRect> cells;
@@ -1434,6 +1503,7 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
   }
   if (!build.result.supported) { return {{}, false}; }
   build.split_options(snapshot);
+  build.add_tear_lines(snapshot);
   return build.result;
 }
 

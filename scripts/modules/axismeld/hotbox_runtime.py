@@ -31,7 +31,7 @@ from .modeling_common import CAMERA_CLEAR
 from .modeling_registry import SPECS as MODELING_SPECS
 from .modeling_mesh import VERTEX_BAKE
 from .hotbox_catalog import default_catalog, command_policy, CONTROL_UNAVAILABLE_INDICATORS
-from . import mask_menu
+from . import hotbox_tear, mask_menu
 from .maya_menu_catalog import MAYA_ROW_IDS, MAYA_ROW_INDICATORS, MAYA_ADAPTATION_REASONS
 from .maya_menu_reference import UNAVAILABLE_INDICATORS as MAYA_UNAVAILABLE_INDICATORS
 from . import hotbox_custom, hotbox_workflow, hotbox_zones, marking_profile, menubar_visibility
@@ -751,6 +751,7 @@ def validate_snapshot(value):
     active = set()
     count = 0
     current_row = ''
+    menu_path = []
 
     def visit(node, depth, parent_presentation='', parent_command='', parent_id=''):
         nonlocal count
@@ -763,7 +764,7 @@ def validate_snapshot(value):
             raise ValueError('menu node must be an object')
         fields = set(node)
         if not NODE_FIELDS <= fields or fields - (NODE_FIELDS | {'value', 'direction', 'presentation',
-                                                                  'indicator', 'checked'}):
+                                                                  'indicator', 'checked', 'tear_off'}):
             raise ValueError('menu node contains unknown or missing fields')
 
         identifier = node['id']
@@ -822,6 +823,8 @@ def validate_snapshot(value):
         children = node['children']
         if not isinstance(children, list):
             raise ValueError('node children must be an array')
+        if 'tear_off' in node and not hotbox_tear.valid_flag(node, menu_path):
+            raise ValueError('Invalid tear-off menu')
         gestures = tool_actions.transform_gestures
         if identifier in gestures.UV_ROWS or node['command'] == gestures.PRESERVE_UV:
             if (kind != 'command' or node['command'] != gestures.PRESERVE_UV or
@@ -1131,6 +1134,7 @@ def validate_snapshot(value):
                 raise ValueError('disabled nodes require a reason')
 
         active.add(identity)
+        menu_path.append(identifier)
         try:
             directions = [child.get('direction') for child in children
                           if isinstance(child, dict) and 'direction' in child]
@@ -1139,6 +1143,7 @@ def validate_snapshot(value):
             for child in children:
                 visit(child, depth + 1, node.get('presentation', ''), node['command'], identifier)
         finally:
+            menu_path.pop()
             active.remove(identity)
 
     for root in menus:
@@ -1619,6 +1624,8 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
     settings = _settings
     if include_workflows and not preselection and not include_empty_rmb:
         hotbox_edit.insert(context, menus)
+        if not component_actions and control_shape is None and control_target is None and bezier_root is None:
+            hotbox_tear.attach(context, menus)
         view = getattr(getattr(context, 'preferences', None), 'view', None)
         chinese = getattr(view, 'use_translate_interface', False) and view.language.startswith('zh')
         _insert_personal_buttons(menus, settings, chinese)

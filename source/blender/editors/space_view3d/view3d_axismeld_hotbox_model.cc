@@ -765,6 +765,41 @@ bool generate_menu_binding(const MenuNode &node,
          suffix == "flip_tube_direction";
 }
 
+/* Only carry list ancestry. A matched child can have an unmatched parent.
+ * The actual palette ID is resolved again by Python, never supplied in JSON. */
+bool tear_off_branch(std::string_view id,
+                     const std::string_view parent,
+                     const int depth,
+                     const bool parent_branch)
+{
+  if (depth == 2) {
+    if (parent == "common") {
+      return id == "common.file" || id == "common.edit" || id == "common.create" ||
+             id == "common.select" || id == "common.modify" || id == "common.display" ||
+             id == "common.windows";
+    }
+    return parent == "modeling" &&
+           (id == "modeling.mesh" || id == "modeling.edit_mesh" || id == "modeling.mesh_tools" ||
+            id == "modeling.mesh_display" || id == "modeling.curves" || id == "modeling.surfaces" ||
+            id == "modeling.deform" || id == "modeling.uv" || id == "modeling.generate");
+  }
+  if (!parent_branch || id == "maya.common.select.quick_select_sets" ||
+      id == "maya.common.windows.workspaces" || id.ends_with(".options"))
+  {
+    return false;
+  }
+  if (depth == 3) {
+    if (id == "axismeld.common.display.subdivision_preview") {
+      return parent == "common.display";
+    }
+    if (!id.starts_with("maya.")) {
+      return false;
+    }
+    id.remove_prefix(5);
+  }
+  return id.size() > parent.size() + 1 && id.rfind('.') == parent.size() && id.starts_with(parent);
+}
+
 struct Parser {
   std::unordered_set<std::string> ids, menu_ids;
   size_t base_nodes = 0;
@@ -773,13 +808,14 @@ struct Parser {
   bool node(const Value &value, MenuNode &out, const int depth,
             const std::string_view parent_presentation = {},
             const std::string_view parent_command = {},
-            const std::string_view parent_id = {})
+            const std::string_view parent_id = {},
+            const bool parent_branch = false)
   {
     const auto *dict = value.as_dictionary_value();
     if (depth > 8 || ids.size() - base_nodes >= 4096 ||
         !fields(
             dict, {"id", "kind", "label", "command", "enabled", "reason", "children"},
-            {"value", "direction", "presentation", "indicator", "checked"}))
+            {"value", "direction", "presentation", "indicator", "checked", "tear_off"}))
       return false;
     std::string kind;
     if (!text(*dict, "id", out.id, true) || !ids.insert(out.id).second ||
@@ -1603,10 +1639,21 @@ struct Parser {
           return false;
       }
     }
+    const bool branch = out.kind == MenuKind::Menu && out.presentation == "list" &&
+                        out.direction.empty() && workflow_prefix.empty() &&
+                        tear_off_branch(out.id, parent_id, depth, parent_branch);
+    if (dict->lookup("tear_off")) {
+      if (!branch || !out.enabled || children->elements().is_empty() ||
+          !dict->lookup_bool("tear_off").value_or(false))
+      {
+        return false;
+      }
+      out.tear_off = true;
+    }
     std::unordered_set<std::string> directions;
     for (const auto &child : children->elements()) {
       MenuNode next{};
-      if (!node(*child, next, depth + 1, out.presentation, out.command, out.id) ||
+      if (!node(*child, next, depth + 1, out.presentation, out.command, out.id, branch) ||
           (!next.direction.empty() && !directions.insert(next.direction).second))
         return false;
       if (out.kind != MenuKind::Menu &&

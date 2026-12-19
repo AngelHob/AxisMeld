@@ -221,6 +221,50 @@ void hotbox_layout(HotboxVisual &data)
   data.snapshot.center_buttons[2].swap(data.center_popup);
 }
 
+static void draw_tear_off_grip(const ui::MenuOverlayItem &item,
+                               const uiWidgetColors &colors,
+                               const float scale)
+{
+  const int width = BLI_rcti_size_x(&item.rect);
+  const int height = BLI_rcti_size_y(&item.rect);
+  if (width < 3 || height < 1) {
+    return;
+  }
+
+  const int margin = std::min(width / 4, std::max(1, int(7 * scale + 0.5f)));
+  const int span = width - 2 * margin;
+  const int dash = std::min(span, std::max(1, int(5 * scale + 0.5f)));
+  const int pitch = dash + std::max(1, int(3 * scale + 0.5f));
+  const int count = 1 + (span - dash) / pitch;
+  const int left = item.rect.xmin + (width - (count - 1) * pitch - dash) / 2;
+  const int thickness = std::min(height, std::max(1, int(scale + 0.5f)));
+  const float y = float(item.rect.ymin + (height - thickness) / 2);
+
+  /* Native menu backdrops stay opaque even when the central hotbox is transparent. */
+  const bool hover = item.hovered && item.enabled;
+  const uchar *ink = hover ? colors.text_sel : colors.text;
+  const uchar alpha = hover ? 255 : uchar(ink[3] * (item.enabled ? 0.72f : 0.36f));
+  const GPUBlend blend = GPU_blend_get();
+  GPU_blend(GPU_BLEND_ALPHA);
+  const uint pos = GPU_vertformat_attr_add(
+      immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+  immUniformColor4ub(ink[0], ink[1], ink[2], alpha);
+  immBegin(GPU_PRIM_TRIS, 6 * count);
+  for (int i = 0; i < count; i++) {
+    const float x = float(left + i * pitch);
+    immVertex2f(pos, x, y);
+    immVertex2f(pos, x + dash, y);
+    immVertex2f(pos, x + dash, y + thickness);
+    immVertex2f(pos, x, y);
+    immVertex2f(pos, x + dash, y + thickness);
+    immVertex2f(pos, x, y + thickness);
+  }
+  immEnd();
+  immUnbindProgram();
+  GPU_blend(blend);
+}
+
 void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_offset)
 {
   const float offset_x = draw_offset ? float(draw_offset[0]) : 0.0f;
@@ -248,10 +292,18 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
   };
   collect_columns(collect_columns, data.snapshot.menus);
   std::vector<Entry> entries;
+  bool hover_grip = false;
   {
     for (MenuRect rect : data.menu_layout.rects) {
       rect.x += offset_x / data.scale;
       rect.y += offset_y / data.scale;
+      if (rect.tear_off) {
+        const MenuNode *owner = hotbox_find_node(data.snapshot.menus, rect.owner);
+        const bool hovered = data.hover_id == rect.id && data.hover_depth == rect.depth;
+        hover_grip |= hovered;
+        entries.push_back({rect, "", hovered, !rect.interactive || !owner, false, false});
+        continue;
+      }
       const bool back = rect.id.starts_with("@back:");
       const MenuNode *node = hotbox_find_node(data.snapshot.menus,
                                               back ? rect.id.substr(6) : rect.id);
@@ -447,15 +499,17 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
     std::string owner;
     int column;
     std::vector<ui::MenuOverlayItem> items;
+    int grip_index = -1;
   };
   std::map<int, std::vector<NativeBlock>> menu_levels;
   for (const Entry &entry : entries) {
     const MenuRect &r = entry.rect;
     if (r.native_menu || r.depth > 0) {
-      const MenuNode *node = hotbox_find_node(data.snapshot.menus, r.id);
+      const MenuNode *node = r.tear_off ? nullptr : hotbox_find_node(data.snapshot.menus, r.id);
       const bool submenu = (r.native_menu || r.direction_label) && node &&
                            node->kind == MenuKind::Menu && !r.id.starts_with("@back:");
-      const int icon_only = r.option_box ? ICON_PREFERENCES :
+      const int icon_only = r.tear_off ? ICON_NONE :
+                            r.option_box ? ICON_PREFERENCES :
                            r.id.starts_with("@scroll:") && r.id.ends_with(":previous") ?
                                 ICON_TRIA_UP :
                             r.id.starts_with("@scroll:") && r.id.ends_with(":next") ?
@@ -467,6 +521,9 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
           blocks.back().companion != r.companion ||
           blocks.back().owner != r.owner || blocks.back().column != r.column) {
         blocks.push_back({standalone, r.companion, r.owner, r.column, {}});
+      }
+      if (r.tear_off) {
+        blocks.back().grip_index = int(blocks.back().items.size());
       }
       blocks.back().items.push_back({entry.text,
                                      {int(r.x * scale),
@@ -487,9 +544,12 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
   for (const auto &[depth, blocks] : menu_levels) {
     for (const NativeBlock &block : blocks) {
       ui::menu_overlay_draw(C, block.items, true, block.companion ? companion_menu_scale : 1.0f);
+      if (block.grip_index >= 0) {
+        draw_tear_off_grip(block.items[block.grip_index], theme.wcol_menu_item, scale);
+      }
     }
   }
-  if (!data.marking) {
+  if (!data.marking && !hover_grip) {
     const MenuNode *hover = hotbox_find_node(data.snapshot.menus, data.hover_id);
     if (hover && !hover->reason.empty()) {
       const std::string reason = TIP_(hover->reason.c_str());
