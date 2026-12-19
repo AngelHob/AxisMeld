@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R21 · 拍屏类型过滤与晶格点拾取（开发中）
+
+- [菜单](development/2026-12-19-playblast-menus.md)、[拍屏来源](development/2026-12-19-playblast-display.md)、[离屏类型](development/2026-12-19-playblast-types.md)和[晶格拾取](development/2026-12-19-lattice-picking.md)已合入工作分支。接下来继续视窗显示、通道盒层列表及多切割。
+
 ## 2026-12-19 · R20 · 相机构图、时间缩放和颜色集编辑器（开发中）
 
 - [相机构图](development/2026-12-19-camera-composition.md)、[关键帧缩放](development/2026-12-19-scale-keys.md)及[颜色集编辑器](development/2026-12-19-color-set-editor.md)已接线。继续拍屏显示过滤和选择交互，不改原生渲染或变形内核。

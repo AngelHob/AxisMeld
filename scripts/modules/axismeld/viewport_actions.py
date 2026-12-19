@@ -3,6 +3,7 @@
 """Fixed hotbox actions. User names, paths and revisions stay in the panel."""
 from types import MappingProxyType
 
+from . import playblast_display
 from .cycle_rig import KEY as CYCLE_RIG
 from .panel_camera_entries import ROWS as NEW_CAMERAS
 
@@ -110,6 +111,7 @@ CAMERA_SEARCH = MappingProxyType({
     'view.find_orthographic_camera': ('ORTHO', 'orthographic', 'Orthographic', 'Find Orthographic Camera...', '查找正交摄影机…'),
 })
 VIEW_CONTROL_ROWS = MappingProxyType({
+    **{key: (row[0], playblast_display.PARENT) for key, row in playblast_display.ROWS.items()},
     **{key: ('panel.find.' + row[1], 'maya.pane.panels.' + row[1]) for key, row in CAMERA_SEARCH.items()},
     VIEW_HOME: ('maya.pane.view.default_view', 'pane.view'),
     VIEWPORT_HUD: ('maya.pane.show.viewport.hud', 'maya.pane.show.viewport'),
@@ -196,6 +198,8 @@ AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_selected': ('axismeld_isolate_auto_selected', 'Auto Load Selected Objects', '自动加载选定对象'),
 })
 COMMANDS = MappingProxyType({
+    **{key: (key, ('Show', 'Playblast Display', row[1]), playblast_display.HINT)
+       for key, row in playblast_display.ROWS.items()},
     **{key: (key, ('Panels', row[2], row[3]),
              'Find a visible camera by name in one unlocked viewport. Keep selection and the render camera.')
        for key, row in CAMERA_SEARCH.items()},
@@ -386,6 +390,8 @@ def insert_lists(context, menus):
             parents[child['id']] = (child, children)
             if child['kind'] == 'menu':
                 pending.append(child)
+    if playblast_display.PARENT in parents:
+        playblast_display.populate(context, parents[playblast_display.PARENT][0], chinese)
     destinations = {node['id']: node for node in pane['children']}
     if 'maya.pane.show.viewport' in parents:
         destinations['maya.pane.show.viewport'] = parents['maya.pane.show.viewport'][0]
@@ -722,6 +728,8 @@ def _view_toggle(command):
 
 
 def command_state(context, command):
+    if command in playblast_display.ROWS:
+        return 'checkbox', playblast_display.checked(context, command)
     if command in FRAME_CHOICES:
         target = _camera_display(context, command)
         return ('radio', getattr(*target) == FRAME_CHOICES[command]) if target else None
@@ -825,6 +833,8 @@ _VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, LOCK_CAMERA, UNDOABLE_MOVEMEN
 
 
 def available(context, command):
+    if command in playblast_display.ROWS:
+        return playblast_display.available(context, command)
     if command in FRAME_CHOICES:
         if (not _viewport_context(context) or context.area.spaces.active != context.space_data or
                 not _camera_display(context, command)):
@@ -955,6 +965,8 @@ def available(context, command):
 
 
 def run(context, command):
+    if command in playblast_display.ROWS:
+        return playblast_display.run(context, command)
     if command in FRAME_CHOICES:
         if not available(context, command)[0]:
             return {'CANCELLED'}

@@ -3,7 +3,7 @@
 """Mask gestures enter one domain without converting the old component selection."""
 
 import bpy
-from bpy.props import EnumProperty
+from bpy.props import BoolProperty, EnumProperty
 
 from .mask_menu import DOMAINS
 
@@ -81,6 +81,26 @@ def points_available(context):
     return True, 'Edit points of the current type without clearing the selection'
 
 
+def lattice_available(context):
+    obj = getattr(context, 'active_object', None)
+    if (context.mode != 'OBJECT' or not obj or obj.type != 'LATTICE' or
+            obj.library or obj.data.library or obj.data.users != 1 or not obj.data.points or
+            not points_available(context)[0]):
+        return False, 'Select one editable local single-user lattice in Object Mode'
+
+    from bl_ui.space_axismeld_layout import is_maya
+    from .commands import PRESET_NAME
+    view = context.space_data
+    if (not is_maya(context) or context.screen.show_fullscreen or
+            getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME or
+            not hasattr(view, 'axismeld_lattice_points') or not view.overlay.show_overlays):
+        return False, 'Enable overlays in the main Maya viewport outside full screen'
+    if (obj.hide_select or not view.show_object_viewport_lattice or
+            not view.show_object_select_lattice or obj not in context.selectable_objects):
+        return False, 'Allow lattice display and selection in this view'
+    return True, 'Show lattice points in this view and edit without clearing the selection'
+
+
 def _restore_vertices(mesh, selected):
     import bmesh
     bm = bmesh.from_edit_mesh(mesh)
@@ -100,12 +120,15 @@ class AXISMELD_OT_mask_points(bpy.types.Operator):
     bl_label = 'Points (Current Type)'
     bl_options = {'INTERNAL', 'UNDO'}
 
+    show_lattice: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+
     @classmethod
     def poll(cls, context):
         return points_available(context)[0]
 
     def execute(self, context):
-        if not points_available(context)[0]:
+        check = lattice_available if self.show_lattice else points_available
+        if not check(context)[0]:
             return {'CANCELLED'}
         obj = context.active_object
         entered = context.mode == 'OBJECT'
@@ -130,6 +153,12 @@ class AXISMELD_OT_mask_points(bpy.types.Operator):
                         return {'CANCELLED'}
                 if points and 1 in points:
                     _restore_vertices(obj.data, points)
+            elif self.show_lattice:
+                if context.mode != 'EDIT_LATTICE':
+                    return {'CANCELLED'}
+                view = context.space_data
+                if not view.axismeld_lattice_points:
+                    view.axismeld_lattice_points = True
             success = True
             return {'FINISHED'}
         finally:

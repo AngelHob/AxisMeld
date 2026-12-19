@@ -6,6 +6,7 @@
 #include "BLI_serialize.hh"
 #include "view3d_axismeld_hotbox_drag.hh"
 #include <algorithm>
+#include <utility>
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
@@ -516,6 +517,44 @@ const std::unordered_set<std::string> commands = {"tool.select",
 #include "view3d_axismeld_modeling_commands.inc"
 };
 
+/* Bind the captured menu and the extra Blender-only rows to their exact type switches. */
+static constexpr std::pair<std::string_view, std::string_view> playblast_rows[] = {
+    {"playblast.override", "maya.pane.show.playblast_display.override_viewport"},
+    {"playblast.all", "maya.pane.show.playblast_display.all"},
+    {"playblast.none", "maya.pane.show.playblast_display.none"},
+    {"playblast.geometry", "maya.pane.show.playblast_display.curves_surfaces"},
+    {"playblast.mesh", "maya.pane.show.playblast_display.polygons"},
+    {"playblast.curve", "maya.pane.show.playblast_display.nurbs_curves"},
+    {"playblast.surf", "maya.pane.show.playblast_display.nurbs_surfaces"},
+    {"playblast.meta", "panel.playblast.meta"},
+    {"playblast.font", "panel.playblast.font"},
+    {"playblast.effects", "maya.pane.show.playblast_display.fx"},
+    {"playblast.curves", "maya.pane.show.playblast_display.hair_systems"},
+    {"playblast.volume", "panel.playblast.volume"},
+    {"playblast.pointcloud", "panel.playblast.pointcloud"},
+    {"playblast.rigging", "maya.pane.show.playblast_display.rigging_animation"},
+    {"playblast.armature", "maya.pane.show.playblast_display.joints"},
+    {"playblast.lattice", "maya.pane.show.playblast_display.deformers"},
+    {"playblast.empty", "maya.pane.show.playblast_display.locators"},
+    {"playblast.lighting", "maya.pane.show.playblast_display.lighting_shading_rendering"},
+    {"playblast.camera", "maya.pane.show.playblast_display.cameras"},
+    {"playblast.light", "maya.pane.show.playblast_display.lights"},
+    {"playblast.light_probe", "panel.playblast.light_probe"},
+    {"playblast.utilities", "maya.pane.show.playblast_display.viewport_utilities"},
+    {"playblast.grease_pencil", "maya.pane.show.playblast_display.strokes"},
+    {"playblast.speaker", "panel.playblast.speaker"},
+};
+
+static bool playblast_binding(const std::string_view command, const std::string_view id)
+{
+  for (const auto &row : playblast_rows) {
+    if (command == row.first && id == row.second) {
+      return true;
+    }
+  }
+  return false;
+}
+
 struct MaskSlot {
   std::string_view id, parent, direction, kind, command;
   int children;
@@ -773,6 +812,14 @@ struct Parser {
         return false;
       if (kind == "command") {
         out.kind = MenuKind::Command;
+        const bool playblast = out.command.starts_with("playblast.") ||
+                               out.id.starts_with("maya.pane.show.playblast_display.") ||
+                               out.id.starts_with("panel.playblast.");
+        if (playblast && (parent_id != "maya.pane.show.playblast_display" ||
+                          !children->elements().is_empty() || !playblast_binding(out.command, out.id)))
+        {
+          return false;
+        }
         const bool companion = out.id.starts_with("context.component_menu.");
         const bool history_link = history_link_allowed(out.id, out.command);
         if (history_link) {
@@ -1117,7 +1164,7 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!mask && !file_action && !edit_popup && !zone && !workflow && !companion && !history_link &&
+        if ((!mask && !playblast && !file_action && !edit_popup && !zone && !workflow && !companion && !history_link &&
              !bars && create_option.empty() && !drag_action &&
              out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&

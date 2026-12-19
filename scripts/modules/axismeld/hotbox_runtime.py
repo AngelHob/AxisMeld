@@ -1108,6 +1108,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             from bl_ui import space_axismeld_workspaces
             space_axismeld_workspaces.populate_hotbox(context, node)
         pending.extend(node['children'])
+        # The Playblast menu read all filters in one pass under this exact source.
+        if node.get('command') in viewport_actions.playblast_display.ROWS:
+            continue
         if symmetry.decorate(context, node, capability_cache):
             continue
         if identifier == COMPONENT_MENU + '.object':

@@ -86,6 +86,9 @@ def available(context, command, *, source_id=None, cache=None):
     if command == mask_menu.LINES:
         from . import mask_select
         return mask_select.lines_available(context)
+    if command == mask_menu.LATTICE:
+        from . import mask_select
+        return mask_select.lattice_available(context)
     if command == mask_menu.POINTS:
         from . import mask_select
         return mask_select.points_available(context)
@@ -377,8 +380,10 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
             'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=CREATE_ROOT)
     if command == mask_menu.LINES:
         return bpy.ops.axismeld.mask_lines('EXEC_DEFAULT', True) if invoke else {'CANCELLED'}
-    if command == mask_menu.POINTS:
-        return bpy.ops.axismeld.mask_points('EXEC_DEFAULT', True) if invoke else {'CANCELLED'}
+    if command in {mask_menu.POINTS, mask_menu.LATTICE}:
+        if not invoke:
+            return {'CANCELLED'}
+        return bpy.ops.axismeld.mask_points('EXEC_DEFAULT', True, show_lattice=command == mask_menu.LATTICE)
     if command in mask_menu.DOMAINS:
         if not invoke:
             return {'CANCELLED'}

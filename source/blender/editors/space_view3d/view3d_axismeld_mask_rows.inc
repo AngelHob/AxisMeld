@@ -10,7 +10,7 @@
 {"tools.component_mask.points.all", "tools.component_mask.points", "N", "command", "selection.mask_points", 0},
 {"tools.component_mask.points.cvs", "tools.component_mask.points", "E", "command", "selection.control_points", 0},
 {"tools.component_mask.points.vertices", "tools.component_mask.points", "SE", "command", "selection.mask_vertices", 0},
-{"tools.component_mask.points.lattice", "tools.component_mask.points", "S", "disabled", "", 0},
+{"tools.component_mask.points.lattice", "tools.component_mask.points", "S", "command", "selection.mask_lattice", 0},
 {"tools.component_mask.points.particles", "tools.component_mask.points", "W", "disabled", "", 0},
 {"tools.component_mask.points.subdiv", "tools.component_mask.points", "SW", "disabled", "", 0},
 {"tools.component_mask.parameters.all", "tools.component_mask.parameters", "NE", "disabled", "", 0},

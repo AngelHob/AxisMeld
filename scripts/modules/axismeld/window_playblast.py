@@ -8,7 +8,7 @@ from textwrap import wrap
 import bpy
 from bpy.props import BoolProperty
 
-from . import menubar_runtime
+from . import menubar_runtime, playblast_display
 from .translations import iface
 
 _keyed_only = False
@@ -64,6 +64,7 @@ def _capture(context):
     camera = view.camera if rv.view_perspective == 'CAMERA' else None
     return dict(token=token, workspace=context.workspace.session_uid, scene=scene.session_uid,
                 name=scene.name, mode=context.mode, source=view.as_pointer(), pane=rv.as_pointer(),
+                display=playblast_display.capture(context),
                 camera=camera.session_uid if camera else 0, perspective=rv.view_perspective,
                 shading=view.shading.type, file=bpy.data.filepath, prefix=prefix, raw=render.filepath,
                 start=start, end=end, preview=scene.use_preview_range, step=scene.frame_step,
@@ -111,6 +112,15 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                      f"{iface('Step')} {source['step']}    {source['fps']:.3g} fps", translate=False)
         layout.label(text=f"{source['width']} × {source['height']}    "
                      f"{source['format']} {source['container']}", translate=False)
+        override, viewport, _revision, quad = source['display']
+        bits = viewport if override < 0 else override
+        title = iface('Follow Viewport Types' if override < 0 else 'Playblast Type Override')
+        layout.label(text=f"{title}   {bits.bit_count()} / {len(playblast_display.TYPES)}",
+                     icon='HIDE_ON' if not bits else 'HIDE_OFF', translate=False)
+        if override >= 0:
+            layout.label(text='Only the Playblast changes. The source viewport is unchanged.', icon='INFO')
+            if quad:
+                layout.label(text='All four panes share this type filter.')
         if self.show_options:
             layout.prop(self, 'keyed_only')
         if self.keyed_only:
@@ -145,9 +155,11 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                         (self.keyed_only and (not self._selection or self._selection != _selection(current)))):
                     raise ValueError('Viewport, selection or output settings changed. Reopen Playblast.')
                 self._source = None
+                mask = source['display'][0]
+                extra = {'axismeld_playblast_types': mask} if mask >= 0 else {}
                 result = bpy.ops.render.opengl(
                     'INVOKE_DEFAULT', False, animation=True, render_keyed_only=self.keyed_only,
-                    view_context=True, sequencer=False, write_still=False)
+                    view_context=True, sequencer=False, write_still=False, **extra)
         except _ERRORS as error:
             self.report({'WARNING'}, iface(str(error)))
             return {'CANCELLED'}

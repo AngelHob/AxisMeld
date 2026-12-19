@@ -9,6 +9,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstring>
+#include <optional>
 
 #include "BKE_blender_project.hh"
 #include "DNA_defs.h"
@@ -30,6 +31,8 @@
 #include "DNA_gpencil_legacy_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_view3d_types.h"
 
 #include "BKE_anim_data.hh"
 #include "BKE_camera.h"
@@ -103,6 +106,7 @@ struct OGLRender : public RenderJobBase {
   Depsgraph *depsgraph = nullptr;
 
   View3D *v3d = nullptr;
+  int axismeld_playblast_types = -1;
   RegionView3D *rv3d = nullptr;
   ARegion *region = nullptr;
 
@@ -157,6 +161,34 @@ struct OGLRender : public RenderJobBase {
 
   bool ended = false;
 };
+
+/* Borrow the current view only for one synchronous call. Never store a shallow copy on
+ * the render job or change the live viewport, including when the job is canceled. */
+static View3D *opengl_playblast_view(const OGLRender &render, std::optional<View3D> &storage)
+{
+  if (render.axismeld_playblast_types < 0) {
+    return render.v3d;
+  }
+  View3D &view = storage.emplace(dna::shallow_copy(*render.v3d));
+  /* Stable visible bits, independent of the sparse ObjectType enum. */
+  static constexpr ObjectType types[] = {
+      OB_MESH,     OB_CURVES_LEGACY, OB_SURF,       OB_MBALL,
+      OB_FONT,     OB_CURVES,        OB_POINTCLOUD, OB_VOLUME,
+      OB_ARMATURE, OB_LATTICE,       OB_EMPTY,      OB_GREASE_PENCIL,
+      OB_CAMERA,   OB_LAMP,          OB_SPEAKER,    OB_LIGHTPROBE,
+  };
+  int bit = 1;
+  for (const ObjectType type : types) {
+    if (render.axismeld_playblast_types & bit) {
+      view.object_type_exclude_viewport &= ~(1 << type);
+    }
+    else {
+      view.object_type_exclude_viewport |= 1 << type;
+    }
+    bit <<= 1;
+  }
+  return &view;
+}
 
 static bool screen_opengl_is_multiview(OGLRender *oglrender)
 {
@@ -346,6 +378,8 @@ static void screen_opengl_render_doit(OGLRender *oglrender, RenderResult *rr)
 
     if (v3d != nullptr) {
       ARegion *region = oglrender->region;
+      std::optional<View3D> playblast_view;
+      v3d = opengl_playblast_view(*oglrender, playblast_view);
       ibuf_view = ED_view3d_draw_offscreen_imbuf(depsgraph,
                                                  scene,
                                                  v3d->shading.type,
@@ -737,7 +771,26 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
     return false;
   }
 
-  if (is_sequencer) {
+  const int playblast_types = (is_animation && is_view_context && !is_sequencer) ?
+                                  RNA_int_get(op->ptr, "axismeld_playblast_types") :
+                                  -1;
+  if (playblast_types >= 0) {
+    /* An explicit playblast belongs to the given pane. Do not silently pick the largest
+     * 3D area or a different quadrant when the source is unavailable. */
+    bScreen *screen = CTX_wm_screen(C);
+    if (!win || !screen || WM_window_get_active_screen(win) != screen ||
+        WM_window_get_active_scene(win) != scene || !prev_area || !prev_region ||
+        BLI_findindex(&screen->areabase, prev_area) < 0 ||
+        BLI_findindex(&prev_area->regionbase, prev_region) < 0 ||
+        prev_area->spacetype != SPACE_VIEW3D || prev_region->regiontype != RGN_TYPE_WINDOW ||
+        !CTX_wm_view3d(C) ||
+        !CTX_wm_region_view3d(C) || prev_region->winx < 2 || prev_region->winy < 2)
+    {
+      BKE_report(op->reports, RPT_ERROR, "Source window is unavailable");
+      return false;
+    }
+  }
+  else if (is_sequencer) {
     is_view_context = false;
   }
   else {
@@ -812,8 +865,13 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
   }
 
   if (is_view_context) {
-    /* Prefer rendering camera in quad view if possible. */
-    if (!ED_view3d_context_user_region(C, &oglrender->v3d, &oglrender->region)) {
+    oglrender->axismeld_playblast_types = playblast_types;
+    /* Prefer the camera in quad view only for regular viewport renders. */
+    if (playblast_types >= 0) {
+      oglrender->v3d = CTX_wm_view3d(C);
+      oglrender->region = prev_region;
+    }
+    else if (!ED_view3d_context_user_region(C, &oglrender->v3d, &oglrender->region)) {
       /* If not get region activated by ED_view3d_context_activate earlier. */
       oglrender->v3d = CTX_wm_view3d(C);
       oglrender->region = CTX_wm_region(C);
@@ -823,10 +881,11 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
 
     /* MUST be cleared on exit */
     oglrender->scene->customdata_mask_modal = CustomData_MeshMasks{};
+    std::optional<View3D> playblast_view;
     ED_view3d_datamask(*oglrender->bmain,
                        oglrender->scene,
                        oglrender->view_layer,
-                       oglrender->v3d,
+                       opengl_playblast_view(*oglrender, playblast_view),
                        &oglrender->scene->customdata_mask_modal);
 
     /* apply immediately in case we're rendering from a script,
@@ -1487,6 +1546,16 @@ void RENDER_OT_opengl(wmOperatorType *ot)
                          "View Context",
                          "Use the current 3D view for rendering, else use scene settings");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  prop = RNA_def_int(ot->srna,
+                     "axismeld_playblast_types",
+                     -1,
+                     -1,
+                     65535,
+                     "Playblast Object Types",
+                     "Visible object types for this viewport animation, or -1 to inherit the view",
+                     -1,
+                     65535);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 }  // namespace blender

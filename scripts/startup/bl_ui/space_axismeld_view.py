@@ -369,6 +369,8 @@ def _isolation_manual():
 
 
 def register_props():
+    from axismeld import playblast_display
+    playblast_display.register()
     setattr(bpy.types.Scene, views.BOOKMARKS,
             bpy.props.CollectionProperty(type=AXISMELD_PG_view_bookmark, options={'HIDDEN'}))
     setattr(bpy.types.Scene, isolation.BOOKMARKS, bpy.props.StringProperty(options={'HIDDEN'}))
@@ -380,6 +382,8 @@ def register_props():
 
 
 def unregister_props():
+    from axismeld import playblast_display
+    playblast_display.unregister()
     bpy.utils.unregister_manual_map(_isolation_manual)
     delattr(bpy.types.Scene, views.BOOKMARKS)
     if _reset_isolation in bpy.app.handlers.load_pre:
@@ -1132,6 +1136,30 @@ def _draw_presets(layout, context, *, recall_only=False):
     op.action, op.revision = 'SAVE', revision
 
 
+class VIEW3D_MT_axismeld_playblast_display(Menu):
+    bl_label = 'Playblast Display'
+
+    def draw(self, context):
+        from axismeld import menubar_runtime, playblast_display
+        from .space_axismeld_menubar import _shortcut_context
+        source = menubar_runtime.resolve_source(context)
+        if not source or source.area != context.area:
+            return
+        token = menubar_runtime.source_token(context)
+        with menubar_runtime._override(source):
+            states = playblast_display.menu_state(bpy.context)
+        for key, (_id, en, zh) in playblast_display.ROWS.items():
+            if key in playblast_display.SECTIONS:
+                self.layout.separator()
+            allowed, hint, check = states[key]
+            row = self.layout.row()
+            row.enabled = allowed
+            icon = 'NONE' if check is None else ('CHECKBOX_HLT' if check else 'CHECKBOX_DEHLT')
+            _shortcut_context(row, source)
+            op = row.operator('axismeld.menubar_execute', text=_t(context, en, zh), translate=False, icon=icon)
+            op.kind, op.key, op.token, op.reason = 'command', key, token, hint
+
+
 class VIEW3D_MT_axismeld_show(Menu):
     bl_label = 'Show'
 
@@ -1141,6 +1169,8 @@ class VIEW3D_MT_axismeld_show(Menu):
                     translate=False, icon='SELECT_SET')
         layout.separator()
         layout.menu('VIEW3D_MT_axismeld_viewport', text=_t(context, 'Viewport', '视口'), translate=False)
+        layout.menu('VIEW3D_MT_axismeld_playblast_display',
+                    text=_t(context, 'Playblast Display', '拍屏显示'), translate=False)
         layout.separator()
         layout.label(text=_t(context, 'Viewport Presets', '视口预设'), translate=False)
         _filter_item(layout, context, 'ALL')
@@ -1345,5 +1375,6 @@ classes = (VIEW3D_PT_axismeld_smooth_wire, VIEW3D_PT_axismeld_mesh_mirror, AXISM
            AXISMELD_OT_view_bookmark,
            VIEW3D_MT_axismeld_view_bookmarks, AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, AXISMELD_OT_isolation_recall,
            AXISMELD_OT_isolation_bookmark, VIEW3D_MT_axismeld_isolation_bookmarks, VIEW3D_MT_axismeld_isolate,
-           AXISMELD_OT_viewport_preset, VIEW3D_MT_axismeld_viewport, VIEW3D_MT_axismeld_show,
+           AXISMELD_OT_viewport_preset, VIEW3D_MT_axismeld_viewport,
+           VIEW3D_MT_axismeld_playblast_display, VIEW3D_MT_axismeld_show,
            VIEW3D_MT_axismeld_shading, VIEW3D_MT_axismeld_lighting)

@@ -12,10 +12,12 @@ DOMAINS = {'selection.mask_vertices': 'VERT', 'selection.mask_edges': 'EDGE', 's
 
 POINTS = 'selection.mask_points'
 LINES = 'selection.mask_lines'
-COMMANDS = frozenset((*DOMAINS, POINTS, LINES))
+LATTICE = 'selection.mask_lattice'
+COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE))
 
 ROWS = {
     _COMPONENT + '.points.all': POINTS,
+    _COMPONENT + '.points.lattice': LATTICE,
     _COMPONENT + '.lines.all': LINES,
     _POLYGON + '.vertices': 'selection.mask_vertices',
     _POLYGON + '.edges': 'selection.mask_edges',
@@ -51,7 +53,7 @@ _RINGS = {
         ('all', 'N', 'Points (Current Type)'),
         ('cvs', 'E', 'Edit CVs / Lattice Points'),
         ('vertices', 'SE', 'Polygon Vertices'),
-        ('lattice', 'S', 'Lattice Points', 'Use Edit CVs / Lattice Points on an active lattice'),
+        ('lattice', 'S', 'Edit and Show Lattice Points'),
         ('particles', 'W', 'Particles', 'Individual particles require a separate editing context'),
         ('subdiv', 'SW', 'Subdivision Mesh Points', _SUBDIV),
     ),
