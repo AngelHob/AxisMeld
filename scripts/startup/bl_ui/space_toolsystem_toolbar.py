@@ -1199,6 +1199,18 @@ class _defs_edit_mesh:
             props_macro = props.MESH_OT_loopcut
             layout.prop(props_macro, "number_cuts")
             props_macro = props.TRANSFORM_OT_edge_slide
+            if (_context and _context.mode == 'EDIT_MESH' and _context.region.type == 'UI' and
+                    _context.space_data.type == 'VIEW_3D'):
+                from axismeld.commands import PRESET_NAME
+                from .space_axismeld_layout import _t, is_maya_panel
+                if (_context.window_manager.keyconfigs.active.name == PRESET_NAME and
+                        is_maya_panel(_context)):
+                    layout.prop(props_macro, "use_even", text=_t(_context, "Even Slide", "等距滑移"),
+                                translate=False)
+                    row = layout.row()
+                    row.enabled = props_macro.use_even
+                    row.prop(props_macro, "flipped", text=_t(_context, "Flip Reference Side", "翻转参考侧"),
+                             translate=False)
             layout.prop(props_macro, "correct_uv")
 
         return dict(
