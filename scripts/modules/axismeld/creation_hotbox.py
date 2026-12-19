@@ -10,7 +10,18 @@ INTERACTIVE = 'mesh.primitive_interactive'
 EXIT_AFTER = 'mesh.primitive_exit'
 PLANE = 'mesh.create_plane'
 TORUS = 'mesh.create_torus'
+# Native gesture base, never an alternative primitive to construct on older hosts.
+POLYGON_GESTURES = {
+    'DISC': 'CUBE',
+    'PYRAMID': 'CONE',
+    'PRISM': 'CYLINDER',
+    'SOCCER_BALL': 'SPHERE_UV',
+    'PLATONIC': 'SPHERE_UV',
+    'PIPE': 'CYLINDER',
+    'HELIX': 'CYLINDER',
+}
 PLACEMENT = {
+    **{'mesh.create_' + shape.lower(): (shape, None) for shape in POLYGON_GESTURES},
     TORUS: ('TORUS', None),
     PLANE: ('PLANE', None),  # Modal placement only, never activate the cube tool.
     'mesh.create_cube': ('CUBE', 'builtin.primitive_cube_add'),
@@ -18,7 +29,7 @@ PLACEMENT = {
     'mesh.create_cone': ('CONE', 'builtin.primitive_cone_add'),
     'mesh.create_sphere': ('SPHERE_UV', 'builtin.primitive_uv_sphere_add'),
 }
-PLACEMENT_HINT = 'Drag to place a cube, plane, cylinder, cone, sphere or torus. Options and other shapes still use the 3D Cursor.'
+PLACEMENT_HINT = 'Drag to place supported polygon primitives. Options and unsupported shapes still use the 3D Cursor.'
 EXIT_HINT = 'End placement after one primitive. Otherwise continue placing primitives until you exit or switch tools.'
 CREATE_MENU_COMMANDS = {
     CREATE_MENU + '.interactive_creation': INTERACTIVE,

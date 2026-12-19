@@ -319,7 +319,7 @@ _SELECTION_HINTS = {
 }
 
 
-def available(context, command, *, cache=None, panel_preview=False):
+def available(context, command, *, cache=None, panel_preview=False, invoke=True):
     """Per-draw cache and cheap topology preview must never be used for dispatch."""
     command = _mode_command(context, command)
     if command == 'color.attribute_editor':
@@ -363,6 +363,10 @@ def available(context, command, *, cache=None, panel_preview=False):
         return False, _SELECTION_HINTS.get(command, 'Unavailable in the current object or component mode')
     if command not in WINDOW_UI_COMMANDS and (not context.scene or not context.scene.is_editable):
         return False, 'Requires an editable scene'
+    if command.startswith('mesh.create_'):
+        from . import primitive_workflow
+        if primitive_workflow.uses_placement(command, context, invoke=invoke):
+            return primitive_workflow.available(context, command)
     if command in VERTEX_PRELIGHT:
         if context.scene.render.engine != 'CYCLES':
             return False, 'Vertex prelight requires Cycles. The render engine will not switch automatically.'
@@ -473,9 +477,13 @@ def run(context, command, *, invoke=True):
     if context.mode == 'OBJECT' and (command in sculpt_brushes.BRUSHES or command in sculpt_brushes.OPTIONS):
         from . import sculpt_entry
         return sculpt_entry.run(context, command) if invoke else {'CANCELLED'}
-    valid, reason = available(context, command)
+    valid, reason = available(context, command, invoke=invoke)
     if not valid:
         raise ValueError(reason)
+    if command.startswith('mesh.create_'):
+        from . import primitive_workflow
+        if primitive_workflow.uses_placement(command, context, invoke=invoke):
+            return primitive_workflow.start(context, command)
     if command in sculpt_targets.DELEGATES:
         return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
     if not invoke and command in CAMERA_CLEAR:

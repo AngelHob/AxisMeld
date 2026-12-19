@@ -157,7 +157,7 @@ def _build(bm, op):
         raise ValueError
 
 
-def _link(context, bm, name, *, guide=False):
+def _link(context, bm, name, *, guide=False, transform=None):
     layer = context.view_layer
     selected, active = tuple(context.selected_objects), layer.objects.active
     mesh = bpy.data.meshes.new(name)
@@ -166,9 +166,12 @@ def _link(context, bm, name, *, guide=False):
         bm.to_mesh(mesh)
         mesh.update()
         obj = bpy.data.objects.new(name, mesh)
-        if not all(map(isfinite, context.scene.cursor.location)):
-            raise ValueError
-        obj.location = context.scene.cursor.location
+        if transform is None:
+            if not all(map(isfinite, context.scene.cursor.location)):
+                raise ValueError
+            obj.location = context.scene.cursor.location
+        else:
+            obj.location, obj.rotation_euler = transform
         if guide:
             from .construction_visibility import GUIDE
             obj[GUIDE] = True
@@ -217,6 +220,9 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
                               ('ULTRA_SHAPE', 'Ultra Shape', 'Superformula approximation')),
                        options={'HIDDEN', 'SKIP_SAVE'})
     show_options: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    use_placement: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    placement_location: FloatVectorProperty(size=3, subtype='TRANSLATION', options={'HIDDEN', 'SKIP_SAVE'})
+    placement_rotation: FloatVectorProperty(size=3, subtype='EULER', options={'HIDDEN', 'SKIP_SAVE'})
     ultra_preset: EnumProperty(items=(('BASE', 'Sphere', ''), ('PETALS', 'Petals', ''),
                                       ('FRUIT', 'Fruit', ''), ('BLEND', 'Blend', '')),
                                update=ultra_shape.set_preset, options={'SKIP_SAVE'})
@@ -279,6 +285,8 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
                     (col == context.scene.collection or context.layer_collection.is_visible))
 
     def invoke(self, context, event):
+        if self.use_placement and self.show_options:
+            return {'CANCELLED'}
         if not self.show_options:
             return self.execute(context)
         from . import menubar_runtime
@@ -399,6 +407,15 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
         field('height', 'Height', '高度')
 
     def execute(self, context):
+        if self.use_placement:
+            if (self.show_options or self.kind not in {'SOCCER_BALL', 'PLATONIC', 'PIPE', 'HELIX'} or
+                    not all(self.properties.is_property_set(key)
+                            for key in ('kind', 'placement_location', 'placement_rotation'))):
+                return {'CANCELLED'}
+            transform = tuple(self.placement_location), tuple(self.placement_rotation)
+            if not all(isfinite(value) for vector in transform for value in vector):
+                return {'CANCELLED'}
+            return self._create(context, transform=transform)
         if not self.show_options:
             return self._create(context)
         from . import menubar_runtime
@@ -412,14 +429,15 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
                 return {'CANCELLED'}
             return self._create(current)
 
-    def _create(self, context):
+    def _create(self, context, *, transform=None):
         if self.kind == 'SPHERICAL_HARMONICS' and (
                 max(abs(self.h_multiplier), self.h_multiplier_2) > self.horizontal_divisions or
                 max(abs(self.v_multiplier), self.v_multiplier_2) > self.vertical_divisions):
             self.report({'WARNING'}, _text(context, 'Divisions per quadrant must cover the largest absolute multiplier',
                                            '各方向每象限分段数须不小于该方向最大倍率的绝对值'))
             return {'CANCELLED'}
-        placement = dict(align='WORLD', location=tuple(context.scene.cursor.location), rotation=(0, 0, 0))
+        location, rotation = transform or (tuple(context.scene.cursor.location), (0, 0, 0))
+        placement = dict(align='WORLD', location=location, rotation=rotation)
 
         def add(operator, **values):
             return operator('EXEC_DEFAULT', False, **placement, enter_editmode=False, **values)
@@ -478,7 +496,8 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
                 _build(bm, self)
             name = {'DODECA': 'Dodecahedron', 'ICOSA': 'Icosahedron',
                     'OCTA': 'Octahedron', 'TETRA': 'Tetrahedron'}.get(self.solid)
-            _link(context, bm, name if self.kind == 'PLATONIC' else self.kind.replace('_', ' ').title())
+            _link(context, bm, name if self.kind == 'PLATONIC' else self.kind.replace('_', ' ').title(),
+                  transform=transform)
         except (ValueError, RuntimeError, OverflowError):
             if self.kind == 'ULTRA_SHAPE':
                 self.report({'WARNING'}, _text(

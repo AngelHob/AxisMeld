@@ -105,6 +105,13 @@ enum PlacementShape {
   AX_SHAPE_SQUARE,
   AX_SHAPE_CIRCLE,
   AX_SHAPE_TORUS,
+  AX_SHAPE_DISC,
+  AX_SHAPE_PYRAMID,
+  AX_SHAPE_SOCCER_BALL,
+  AX_SHAPE_PLATONIC,
+  AX_SHAPE_PRISM,
+  AX_SHAPE_PIPE,
+  AX_SHAPE_HELIX,
 };
 
 struct InteractivePlaceData {
@@ -198,6 +205,10 @@ struct InteractivePlaceData {
   bool second_drag;
   float second_origin[3];
   float section_radius;
+  /* Wall and coil adjustment keep the completed base and height untouched. */
+  bool detail_step;
+  bool detail_drag;
+  float detail_delta;
   int press_xy[2];
   bool dragged;
   bool click_default;
@@ -416,16 +427,73 @@ static bool placement_flat(const InteractivePlaceData *ipd)
   return ELEM(ipd->shape, AX_SHAPE_PLANE, AX_SHAPE_SQUARE, AX_SHAPE_CIRCLE);
 }
 
+static bool placement_has_detail(const InteractivePlaceData *ipd)
+{
+  return ELEM(ipd->shape, AX_SHAPE_PIPE, AX_SHAPE_HELIX);
+}
+
+static bool placement_radial_depth(const InteractivePlaceData *ipd)
+{
+  return ipd->shape == AX_SHAPE_PRISM || placement_has_detail(ipd);
+}
+
 static bool placement_radial(const InteractivePlaceData *ipd)
 {
-  return ipd->shape == AX_SHAPE_TORUS ||
+  return placement_radial_depth(ipd) ||
+         ELEM(ipd->shape,
+              AX_SHAPE_TORUS,
+              AX_SHAPE_DISC,
+              AX_SHAPE_PYRAMID,
+              AX_SHAPE_SOCCER_BALL,
+              AX_SHAPE_PLATONIC) ||
          (ipd->shape == AX_SHAPE_STANDARD && ipd->primitive_type == PLACE_PRIMITIVE_TYPE_SPHERE_UV);
 }
 
 static bool placement_one_drag(const InteractivePlaceData *ipd)
 {
   return placement_flat(ipd) ||
-         (placement_radial(ipd) && (ipd->shape != AX_SHAPE_TORUS || ipd->nurbs != NURBS_DISABLED));
+         (placement_radial(ipd) && !placement_radial_depth(ipd) &&
+          (ipd->shape != AX_SHAPE_TORUS || ipd->nurbs != NURBS_DISABLED));
+}
+
+/* Reuse the same mesh builders as the corresponding cursor actions. */
+static const char *placement_mesh_kind(const PlacementShape shape)
+{
+  switch (shape) {
+    case AX_SHAPE_SOCCER_BALL:
+      return "SOCCER_BALL";
+    case AX_SHAPE_PLATONIC:
+      return "PLATONIC";
+    case AX_SHAPE_PIPE:
+      return "PIPE";
+    case AX_SHAPE_HELIX:
+      return "HELIX";
+    default:
+      return nullptr;
+  }
+}
+
+static float placement_wall(const InteractivePlaceData *ipd, const float radius)
+{
+  return max_ff(0.0001f, radius * clamp_f(0.5f + ipd->detail_delta / 200.0f, 0.01f, 0.99f));
+}
+
+static int placement_coils(const InteractivePlaceData *ipd)
+{
+  /* Even the thinnest available wire needs clearance at each turn. */
+  const float height = ipd->step[STEP_DEPTH].is_fixed_aspect ?
+                           2.0f * len_v3v3(ipd->co_src, ipd->step[STEP_BASE].co_dst) :
+                           len_v3v3(ipd->step[STEP_BASE].co_dst, ipd->step[STEP_DEPTH].co_dst);
+  int limit = 16;
+  if (!ipd->click_default && height < 0.005f) {
+    limit = clamp_i(int(floorf(height * 4000.0f)) - 1, 1, 16);
+  }
+  return clamp_i(3 + int(roundf(ipd->detail_delta / 24.0f)), 1, limit);
+}
+
+static float placement_wire(const float radius, const float height, const int coils)
+{
+  return max_ff(0.0001f, min_ff(radius * 0.2f, 0.4f * height / (coils + 1)));
 }
 
 static void placement_center_bounds(const InteractivePlaceData *ipd,
@@ -452,7 +520,23 @@ static bool placement_radial_bounds(const InteractivePlaceData *ipd, BoundBox *b
   if (!(radius > FLT_EPSILON) || !std::isfinite(radius)) {
     return false;
   }
-  float xy = radius, z = radius;
+  if (placement_radial_depth(ipd)) {
+    placement_center_bounds(ipd, radius, 0.0f, bounds);
+    if (ipd->step_index == STEP_DEPTH) {
+      const float *axis = ipd->matrix_orient[ipd->orient_axis];
+      float delta[3];
+      sub_v3_v3v3(delta, ipd->step[STEP_DEPTH].co_dst, ipd->step[STEP_BASE].co_dst);
+      float depth = dot_v3v3(delta, axis);
+      if (ipd->step[STEP_DEPTH].is_fixed_aspect && fabsf(depth) > FLT_EPSILON) {
+        depth = copysignf(2.0f * radius, depth);
+      }
+      for (int i = 4; i < 8; i++) {
+        madd_v3_v3fl(bounds->vec[i], axis, depth);
+      }
+    }
+    return true;
+  }
+  float xy = radius, z = ipd->shape == AX_SHAPE_DISC ? 0.0f : radius;
   if (ipd->shape == AX_SHAPE_TORUS) {
     z = ipd->section_radius > FLT_EPSILON ? ipd->section_radius : radius * 0.25f;
     if (ipd->nurbs == NURBS_DISABLED) {
@@ -468,7 +552,8 @@ static bool calc_bbox(InteractivePlaceData *ipd, BoundBox *bounds)
   *bounds = BoundBox{};
   if (ipd->click_default) {
     const bool torus = ipd->shape == AX_SHAPE_TORUS;
-    placement_center_bounds(ipd, torus ? 1.25f : 1.0f, torus ? 0.25f : 1.0f, bounds);
+    const float depth = ipd->shape == AX_SHAPE_DISC ? 0.0f : (torus ? 0.25f : 1.0f);
+    placement_center_bounds(ipd, torus ? 1.25f : 1.0f, depth, bounds);
     return true;
   }
   if (placement_radial(ipd)) {
@@ -668,6 +753,199 @@ static void draw_placement_torus(const BoundBox &bounds,
   draw_circle_in_quad(UNPACK4(bottom), 48, color);
 }
 
+static bool draw_placement_mesh_extra(const BoundBox &bounds,
+                                      const InteractivePlaceData *ipd,
+                                      const float color[4])
+{
+  if (!ELEM(ipd->shape,
+            AX_SHAPE_DISC,
+            AX_SHAPE_PRISM,
+            AX_SHAPE_PYRAMID,
+            AX_SHAPE_SOCCER_BALL,
+            AX_SHAPE_PLATONIC,
+            AX_SHAPE_PIPE,
+            AX_SHAPE_HELIX))
+  {
+    return false;
+  }
+
+  float base[3], x[3], y[3], z[3];
+  mid_v3_v3v3(base, bounds.vec[0], bounds.vec[2]);
+  sub_v3_v3v3(x, bounds.vec[3], bounds.vec[0]);
+  sub_v3_v3v3(y, bounds.vec[1], bounds.vec[0]);
+  sub_v3_v3v3(z, bounds.vec[4], bounds.vec[0]);
+  const float radius = 0.5f * len_v3(x);
+  const float height = len_v3(z);
+  if (radius <= FLT_EPSILON) {
+    return true;
+  }
+
+  /* Preserve the projected bounds, but match the axes used when committing the primitive. */
+  const int axis = ipd->orient_axis;
+  const bool reversed = dot_v3v3(z, ipd->matrix_orient[axis]) < 0.0f;
+  const bool flip_x = dot_v3v3(x, ipd->matrix_orient[(axis + 1) % 3]) < 0.0f;
+  const bool flip_y = dot_v3v3(y, ipd->matrix_orient[(axis + 2) % 3]) < 0.0f;
+  mul_v3_fl(x, flip_x ? -0.5f : 0.5f);
+  mul_v3_fl(y, (flip_y != reversed) ? -0.5f : 0.5f);
+  const auto point = [&](float dst[3], float u, float v, float t) {
+    copy_v3_v3(dst, base);
+    madd_v3_v3fl(dst, x, u);
+    madd_v3_v3fl(dst, y, v);
+    madd_v3_v3fl(dst, z, t);
+  };
+
+  if (ELEM(ipd->shape, AX_SHAPE_SOCCER_BALL, AX_SHAPE_PLATONIC)) {
+    /* A one-level Blender ico sphere has poles on Z and two staggered pentagons.
+     * An edge separates two triangles: their normalized centers give the dual,
+     * and the normalized one-third points give the truncated solid. */
+    struct IcoLines {
+      float from[90][3], to[90][3];
+      int count = 0;
+
+      explicit IcoLines(const bool truncated)
+      {
+        float vertices[12][3] = {};
+        vertices[0][2] = -1.0f;
+        vertices[11][2] = 1.0f;
+        for (int i = 0; i < 10; i++) {
+          const float angle = float(M_PI) * i / 5.0f;
+          const float unit = 1.0f / sqrtf(5.0f);
+          vertices[i + 1][0] = 2.0f * unit * cosf(angle);
+          vertices[i + 1][1] = 2.0f * unit * sinf(angle);
+          vertices[i + 1][2] = (i % 2 == 0) ? unit : -unit;
+        }
+        const auto adjacent = [&](int a, int b) {
+          return a != b && dot_v3v3(vertices[a], vertices[b]) > 0.0f;
+        };
+        const auto edge = [&](const float start[3], const float end[3]) {
+          BLI_assert(count < 90);
+          normalize_v3_v3(from[count], start);
+          normalize_v3_v3(to[count], end);
+          count++;
+        };
+        for (int a = 0; a < 12; a++) {
+          for (int b = a + 1; b < 12; b++) {
+            if (!adjacent(a, b)) {
+              continue;
+            }
+            float ab[3], ba[3];
+            if (truncated) {
+              madd_v3_v3v3fl(ab, vertices[b], vertices[a], 2.0f);
+              madd_v3_v3v3fl(ba, vertices[a], vertices[b], 2.0f);
+              edge(ab, ba);
+            }
+            float centers[2][3];
+            int faces = 0;
+            for (int c = 0; c < 12; c++) {
+              if (!adjacent(a, c) || !adjacent(b, c)) {
+                continue;
+              }
+              if (!truncated) {
+                BLI_assert(faces < 2);
+                add_v3_v3v3(centers[faces], vertices[a], vertices[b]);
+                add_v3_v3(centers[faces], vertices[c]);
+                faces++;
+                continue;
+              }
+              /* Visit each pentagon side only at the lower-index adjacent edge. */
+              float cut[3];
+              if (b < c) {
+                madd_v3_v3v3fl(cut, vertices[c], vertices[a], 2.0f);
+                edge(ab, cut);
+              }
+              if (a < c) {
+                madd_v3_v3v3fl(cut, vertices[c], vertices[b], 2.0f);
+                edge(ba, cut);
+              }
+            }
+            if (!truncated && faces == 2) {
+              edge(centers[0], centers[1]);
+            }
+          }
+        }
+      }
+    };
+    static const IcoLines soccer(true), dodeca(false);
+    const IcoLines &shape = ipd->shape == AX_SHAPE_SOCCER_BALL ? soccer : dodeca;
+    float from[90][3], to[90][3];
+    for (int i = 0; i < shape.count; i++) {
+      const float *a = shape.from[i], *b = shape.to[i];
+      point(from[i], a[0], a[1], (1.0f + a[2]) * 0.5f);
+      point(to[i], b[0], b[1], (1.0f + b[2]) * 0.5f);
+    }
+    draw_line_pairs(from, to, shape.count, color);
+    return true;
+  }
+
+  if (ipd->shape == AX_SHAPE_HELIX && height > FLT_EPSILON) {
+    constexpr int resolution = 24;
+    constexpr int max_coils = 16;
+    const int coils = placement_coils(ipd);
+    const float wire = placement_wire(radius, height, coils);
+    if (coils > 0 && coils <= max_coils && 2.0f * wire < min_ff(radius, height)) {
+      const float dr = wire / radius;
+      const float dz = wire / height;
+      const int steps = coils * resolution;
+      float lines[2 * (max_coils * resolution + 1)][3];
+      /* Two closed ribbons join the radial and axial extremes at the end caps. */
+      for (int vertical = 0; vertical < 2; vertical++) {
+        const float outer = vertical ? 1.0f - dr : 1.0f;
+        const float inner = vertical ? outer : 1.0f - 2.0f * dr;
+        const float offset = vertical ? dz : 0.0f;
+        for (int i = 0; i <= steps; i++) {
+          const float angle = float(2.0 * M_PI) * float(i % resolution) / resolution;
+          const float u = cosf(angle), v = sinf(angle);
+          const float t = dz + (1.0f - 2.0f * dz) * float(i) / float(steps);
+          point(lines[i], u * outer, v * outer, t + offset);
+          point(lines[2 * steps + 1 - i], u * inner, v * inner, t - offset);
+        }
+        draw_line_loop(lines, 2 * (steps + 1), color);
+      }
+      return true;
+    }
+  }
+
+  const bool pyramid = ipd->shape == AX_SHAPE_PYRAMID;
+  const bool pipe = ipd->shape == AX_SHAPE_PIPE;
+  const bool flat = ELEM(ipd->shape, AX_SHAPE_DISC, AX_SHAPE_HELIX) || height <= FLT_EPSILON;
+  const int sides = pyramid ? 4 : (ipd->shape == AX_SHAPE_PRISM ? 3 : (pipe ? 20 : 32));
+  const auto draw_shell = [&](float factor) {
+    float bottom[32][3], top[32][3];
+    for (int i = 0; i < sides; i++) {
+      /* The cone primitive starts at local +Y. */
+      const float angle = float(2.0 * M_PI) * float(i) / float(sides);
+      const float u = factor * sinf(angle), v = factor * cosf(angle);
+      point(bottom[i], u, v, ipd->shape == AX_SHAPE_DISC ? 0.5f : 0.0f);
+      if (!flat) {
+        point(top[i], pyramid ? 0.0f : u, pyramid ? 0.0f : v, 1.0f);
+      }
+    }
+    draw_line_loop(bottom, sides, color);
+    if (flat) {
+      return;
+    }
+    if (!pyramid) {
+      draw_line_loop(top, sides, color);
+    }
+    if (pipe) {
+      for (int i = 1; i < 4; i++) {
+        copy_v3_v3(bottom[i], bottom[i * sides / 4]);
+        copy_v3_v3(top[i], top[i * sides / 4]);
+      }
+    }
+    draw_line_pairs(bottom, top, pipe ? 4 : sides, color);
+  };
+
+  draw_shell(1.0f);
+  if (pipe) {
+    const float wall = placement_wall(ipd, radius);
+    if (wall > 0.0f && wall < radius) {
+      draw_shell(1.0f - wall / radius);
+    }
+  }
+  return true;
+}
+
 static void draw_primitive_view_impl(const bContext *C,
                                      InteractivePlaceData *ipd,
                                      const float color[4],
@@ -716,6 +994,9 @@ static void draw_primitive_view_impl(const bContext *C,
 
   if (ipd->shape == AX_SHAPE_TORUS) {
     draw_placement_torus(bounds, ipd, color);
+    return;
+  }
+  if (draw_placement_mesh_extra(bounds, ipd, color)) {
     return;
   }
   if (!placement_radial(ipd)) {
@@ -1133,7 +1414,9 @@ static void placement_modifier_setup(bContext *C, wmOperator *op, InteractivePla
     return;
   }
   ipd->default_modifiers = true;
-  if (ipd->nurbs == NURBS_DISABLED && ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE) {
+  if (ipd->nurbs == NURBS_DISABLED && ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE &&
+      ipd->shape != AX_SHAPE_DISC)
+  {
     const wmKeyMap *cursor_map = WM_keymap_find_all(
         wm, "Generic Gizmo Tweak Modal Map", SPACE_EMPTY, RGN_TYPE_WINDOW);
     ipd->center_ctrl = cursor_map && !(cursor_map->flag & KEYMAP_USER_MODIFIED);
@@ -1162,11 +1445,29 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
 {
   InteractivePlaceData *ipd = static_cast<InteractivePlaceData *>(op->customdata);
   WorkspaceStatus status(C);
+  if (ipd->detail_step) {
+    char value[128];
+    if (ipd->shape == AX_SHAPE_PIPE) {
+      const float radius = len_v3v3(ipd->co_src, ipd->step[STEP_BASE].co_dst);
+      BLI_snprintf(value,
+                   sizeof(value),
+                   "%s  %.5g",
+                   IFACE_("Drag Wall Thickness"),
+                   placement_wall(ipd, radius));
+    }
+    else {
+      BLI_snprintf(value, sizeof(value), "%s  %d", IFACE_("Drag Coil Count"), placement_coils(ipd));
+    }
+    status.item(value, ICON_MOUSE_LMB_DRAG);
+    status.item(IFACE_("Use Default"), ICON_MOUSE_LMB);
+    status.item(IFACE_("Cancel"), ICON_EVENT_ESC);
+    return;
+  }
   const char *action;
   if (ipd->step_index == STEP_DEPTH) {
     action = ipd->shape == AX_SHAPE_TORUS ? IFACE_("Drag Section Radius") :
-             ipd->shape == AX_SHAPE_STANDARD ? IFACE_("Drag Height") :
-                                               IFACE_("Define Depth");
+             ipd->shape == AX_SHAPE_NONE ? IFACE_("Define Depth") :
+                                           IFACE_("Drag Height");
   }
   else if (placement_radial(ipd)) {
     action = ipd->shape == AX_SHAPE_TORUS && ipd->nurbs == NURBS_DISABLED ?
@@ -1183,15 +1484,17 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
                 ICON_MOUSE_LMB);
   }
   status.item(IFACE_("Cancel"), ICON_EVENT_ESC);
-  if (!placement_radial(ipd)) {
+  if (!placement_radial(ipd) || (placement_radial_depth(ipd) && ipd->step_index == STEP_DEPTH)) {
     status.opmodal(IFACE_("Fixed Aspect"),
                    op->type,
                    PLACE_MODAL_FIXED_ASPECT_ON,
                    ipd->step[ipd->step_index].is_fixed_aspect);
-    status.opmodal(IFACE_("Center Pivot"),
-                   op->type,
-                   placement_action(ipd, PLACE_MODAL_PIVOT_CENTER_ON),
-                   ipd->step[ipd->step_index].is_centered);
+    if (!placement_radial(ipd)) {
+      status.opmodal(IFACE_("Center Pivot"),
+                     op->type,
+                     placement_action(ipd, PLACE_MODAL_PIVOT_CENTER_ON),
+                     ipd->step[ipd->step_index].is_centered);
+    }
   }
   switch (ipd->snap_keys.active()) {
     case AxisMeldSnapKey::Grid:
@@ -1261,6 +1564,12 @@ static bool placement_has_dimensions(InteractivePlaceData *ipd, const bool depth
     if (!std::isfinite(length) || length <= FLT_EPSILON) {
       return false;
     }
+    if (placement_mesh_kind(ipd->shape)) {
+      const float size = corner == 4 ? length : length * 0.5f;
+      if (size < 0.001f || size > 10000.0f) {
+        return false;
+      }
+    }
   }
   return true;
 }
@@ -1302,7 +1611,15 @@ static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
     if (!ipd->maya_handoff || !wait_for_input || !collection ||
         !RNA_struct_property_is_set(op->ptr, "primitive_type") ||
         (repeat_mesh && (ipd->nurbs != NURBS_DISABLED || ipd->shape == AX_SHAPE_NONE)) ||
-        (placement_flat(ipd) && primitive != PLACE_PRIMITIVE_TYPE_CUBE) ||
+        ((placement_flat(ipd) || ipd->shape == AX_SHAPE_DISC) &&
+         primitive != PLACE_PRIMITIVE_TYPE_CUBE) ||
+        (ipd->shape == AX_SHAPE_PYRAMID && primitive != PLACE_PRIMITIVE_TYPE_CONE) ||
+        (placement_radial_depth(ipd) && primitive != PLACE_PRIMITIVE_TYPE_CYLINDER) ||
+        (ELEM(ipd->shape, AX_SHAPE_SOCCER_BALL, AX_SHAPE_PLATONIC) &&
+         primitive != PLACE_PRIMITIVE_TYPE_SPHERE_UV) ||
+        (ipd->nurbs != NURBS_DISABLED &&
+         (placement_radial_depth(ipd) ||
+          ELEM(ipd->shape, AX_SHAPE_DISC, AX_SHAPE_PYRAMID, AX_SHAPE_SOCCER_BALL, AX_SHAPE_PLATONIC))) ||
         (ipd->shape == AX_SHAPE_TORUS && primitive != PLACE_PRIMITIVE_TYPE_CYLINDER) ||
         (ELEM(ipd->shape, AX_SHAPE_SQUARE, AX_SHAPE_CIRCLE) && ipd->nurbs == NURBS_DISABLED))
     {
@@ -1359,6 +1676,53 @@ static void view3d_interactive_add_exit(bContext *C, wmOperator *op)
   MEM_delete(ipd);
 }
 
+static bool placement_mesh_properties(bContext *C,
+                                      const InteractivePlaceData *ipd,
+                                      PointerRNA *props,
+                                      const char *kind,
+                                      const float location[3],
+                                      const float rotation[3],
+                                      const float scale[3])
+{
+  PropertyRNA *kind_prop = RNA_struct_find_property(props, "kind");
+  int value;
+  if (!kind_prop || !RNA_property_enum_value(C, props, kind_prop, kind, &value) ||
+      !RNA_struct_find_property(props, "use_placement") ||
+      !RNA_struct_find_property(props, "placement_location") ||
+      !RNA_struct_find_property(props, "placement_rotation"))
+  {
+    return false;
+  }
+  RNA_property_enum_set(props, kind_prop, value);
+  RNA_boolean_set(props, "use_placement", true);
+  RNA_boolean_set(props, "show_options", false);
+  RNA_float_set_array(props, "placement_location", location);
+  RNA_float_set_array(props, "placement_rotation", rotation);
+  const float radius = scale[0];
+  RNA_float_set(props, "radius", radius);
+  if (ipd->shape == AX_SHAPE_PLATONIC) {
+    RNA_enum_set_identifier(C, props, "solid", "DODECA");
+    RNA_enum_set_identifier(C, props, "size_by", "RADIUS");
+  }
+  else if (placement_has_detail(ipd)) {
+    const float height = 2.0f * scale[2];
+    RNA_float_set(props, "height", height);
+    if (ipd->shape == AX_SHAPE_PIPE) {
+      RNA_float_set(props, "wall", placement_wall(ipd, radius));
+      RNA_int_set(props, "segments", 20);
+    }
+    else {
+      const int coils = placement_coils(ipd);
+      RNA_int_set(props, "coils", coils);
+      RNA_float_set(props, "wire", placement_wire(radius, height, coils));
+      RNA_int_set(props, "segments", 8);
+      RNA_int_set(props, "steps", 50);
+      RNA_boolean_set(props, "reverse", false);
+    }
+  }
+  return true;
+}
+
 /* Each completed shape uses a native undo step. Keep only the placement handler for repeats. */
 static wmOperatorStatus placement_add_axismeld(bContext *C,
                                                wmOperator *op,
@@ -1411,6 +1775,16 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
       view3d_interactive_add_exit(C, op);
       return OPERATOR_CANCELLED;
   }
+  const char *mesh_kind = placement_mesh_kind(shape);
+  if (mesh_kind) {
+    mesh_op = "AXISMELD_OT_m3_polygon_extra";
+  }
+  else if (shape == AX_SHAPE_DISC) {
+    mesh_op = "MESH_OT_primitive_circle_add";
+  }
+  else if (shape == AX_SHAPE_PRISM) {
+    mesh_op = "MESH_OT_primitive_cone_add";
+  }
   wmOperatorType *ot = WM_operatortype_find(
       mesh ? mesh_op : "AXISMELD_OT_nurbs_primitive", true);
   if (!ot || !current() || !WM_operator_poll(C, ot)) {
@@ -1419,11 +1793,33 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
   }
 
   PointerRNA props = WM_operator_properties_create_ptr(ot);
-  if (mesh) {
+  if (mesh_kind) {
+    if (!placement_mesh_properties(C, ipd, &props, mesh_kind, location, rotation, scale)) {
+      WM_operator_properties_free(&props);
+      view3d_interactive_add_exit(C, op);
+      return OPERATOR_CANCELLED;
+    }
+  }
+  else if (mesh) {
     RNA_enum_set_identifier(C, &props, "align", "WORLD");
     RNA_float_set_array(&props, "location", location);
     RNA_float_set_array(&props, "rotation", rotation);
-    if (shape == AX_SHAPE_TORUS) {
+    if (shape == AX_SHAPE_DISC) {
+      RNA_boolean_set(&props, "enter_editmode", false);
+      RNA_enum_set_identifier(C, &props, "fill_type", "NGON");
+      RNA_int_set(&props, "vertices", 32);
+      RNA_float_set(&props, "radius", scale[0]);
+    }
+    else if (ELEM(shape, AX_SHAPE_PYRAMID, AX_SHAPE_PRISM)) {
+      const bool pyramid = shape == AX_SHAPE_PYRAMID;
+      RNA_boolean_set(&props, "enter_editmode", false);
+      RNA_enum_set_identifier(C, &props, "end_fill_type", "NGON");
+      RNA_int_set(&props, "vertices", pyramid ? 4 : 3);
+      RNA_float_set(&props, "radius1", scale[0]);
+      RNA_float_set(&props, "radius2", pyramid ? 0.0f : scale[0]);
+      RNA_float_set(&props, "depth", 2.0f * scale[2]);
+    }
+    else if (shape == AX_SHAPE_TORUS) {
       const float major = scale[0] - scale[2];
       const float section = scale[2];
       if (major <= section || major > 10000.0f || section <= FLT_EPSILON ||
@@ -1640,8 +2036,34 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     }
   }
 
+  /* The last gesture is a scalar adjustment. Freeze the two 3D construction planes,
+   * including any height constraint held when the preceding stroke was released. */
+  bool detail_done = false;
+  if (ipd->detail_step && !handoff_confirm && !ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE)) {
+    if (event->type == LEFTMOUSE && event->val == KM_PRESS && !ipd->detail_drag &&
+        BKE_area_find_region_xy(ipd->area, RGN_TYPE_ANY, event->xy) == region)
+    {
+      copy_v2_v2_int(ipd->press_xy, event->xy);
+      ipd->detail_drag = true;
+      ipd->dragged = false;
+    }
+    if (ipd->detail_drag && ELEM(event->type, MOUSEMOVE, INBETWEEN_MOUSEMOVE, LEFTMOUSE)) {
+      ipd->dragged |= WM_event_drag_test(event, ipd->press_xy);
+      const float delta = float(event->xy[0] - ipd->press_xy[0]) / max_ff(1.0f, U.pixelsize);
+      ipd->detail_delta = ipd->dragged ? delta : 0.0f;
+      detail_done = event->type == LEFTMOUSE && event->val == KM_RELEASE;
+      if (!detail_done) {
+        ED_region_tag_redraw(region);
+        view3d_interactive_add_status(op, C);
+      }
+    }
+    if (!detail_done) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+  }
+
   /* Handle modal key-map. */
-  if (handoff_confirm) {
+  if (handoff_confirm || detail_done) {
     /* The existing depth confirmation below owns dimensions, native creation and undo. */
   }
   else if (event->type == EVT_MODAL_MAP) {
@@ -1722,8 +2144,8 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
   }
 
   const bool gesture = ipd->shape != AX_SHAPE_NONE;
-  const bool second_press = gesture && ipd->step_index == STEP_DEPTH && !ipd->second_drag &&
-                            event->type == LEFTMOUSE && event->val == KM_PRESS;
+  const bool second_press = gesture && !ipd->detail_step && ipd->step_index == STEP_DEPTH &&
+                            !ipd->second_drag && event->type == LEFTMOUSE && event->val == KM_PRESS;
   if (second_press) {
     if (BKE_area_find_region_xy(ipd->area, RGN_TYPE_ANY, event->xy) != region) {
       return OPERATOR_RUNNING_MODAL;
@@ -1732,7 +2154,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     ipd->dragged = false;
     do_cursor_update = true;
   }
-  if (gesture && ipd->nurbs == NURBS_DISABLED && !handoff_confirm &&
+  if (gesture && ipd->nurbs == NURBS_DISABLED && !handoff_confirm && !ipd->detail_step &&
       (ipd->step_index == STEP_BASE || ipd->second_drag))
   {
     /* Crossing the threshold once rules out a click, even when returning to the start. */
@@ -1751,7 +2173,9 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
         ipd->section_radius = 0.0f;
       }
       else {
-        const float depth = ipd->step[STEP_DEPTH].is_centered ? 1.0f : 2.0f;
+        const float depth = ipd->step[STEP_DEPTH].is_centered && !placement_radial_depth(ipd) ?
+                                1.0f :
+                                2.0f;
         madd_v3_v3v3fl(ipd->step[STEP_DEPTH].co_dst,
                        ipd->step[STEP_BASE].co_dst,
                        ipd->matrix_orient[ipd->orient_axis],
@@ -1815,12 +2239,26 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
   else if (ipd->step_index == STEP_DEPTH || placement_one_drag(ipd) || ipd->click_default) {
     if (handoff_confirm || ELEM(event->type, ipd->launch_event, LEFTMOUSE)) {
       const bool confirm = gesture ? event->val == KM_RELEASE &&
-                                         (ipd->step_index == STEP_BASE || ipd->second_drag) :
+                                         (ipd->step_index == STEP_BASE || ipd->second_drag ||
+                                          detail_done) :
                                      event->val == KM_PRESS;
       if (handoff_confirm || confirm) {
         if (ipd->maya_handoff && !placement_has_dimensions(ipd, true)) {
           view3d_interactive_add_cancel(C, op);
           return OPERATOR_CANCELLED;
+        }
+        if (placement_has_detail(ipd) && !ipd->detail_step && !ipd->click_default &&
+            !handoff_confirm)
+        {
+          ipd->detail_step = true;
+          ipd->second_drag = false;
+          if (ipd->snap_state) {
+            ipd->snap_state->draw_point = false;
+            ipd->snap_state->flag &= ~V3D_SNAPCURSOR_AXISMELD_HEIGHT;
+          }
+          ED_region_tag_redraw(region);
+          view3d_interactive_add_status(op, C);
+          return OPERATOR_RUNNING_MODAL;
         }
         if (!gesture) {
           *ipd->snap_to_ptr = ipd->snap_to_restore;
@@ -2083,6 +2521,13 @@ void VIEW3D_OT_interactive_add(wmOperatorType *ot)
       {AX_SHAPE_SQUARE, "SQUARE", 0, "NURBS Square", ""},
       {AX_SHAPE_CIRCLE, "CIRCLE", 0, "NURBS Circle", ""},
       {AX_SHAPE_TORUS, "TORUS", 0, "Torus", ""},
+      {AX_SHAPE_DISC, "DISC", 0, "Disc", ""},
+      {AX_SHAPE_PYRAMID, "PYRAMID", 0, "Pyramid", ""},
+      {AX_SHAPE_SOCCER_BALL, "SOCCER_BALL", 0, "Soccer Ball", ""},
+      {AX_SHAPE_PLATONIC, "PLATONIC", 0, "Platonic Solid", ""},
+      {AX_SHAPE_PRISM, "PRISM", 0, "Prism", ""},
+      {AX_SHAPE_PIPE, "PIPE", 0, "Pipe", ""},
+      {AX_SHAPE_HELIX, "HELIX", 0, "Helix", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
   prop = RNA_def_enum(ot->srna, "axismeld_shape", placement_shapes, AX_SHAPE_NONE, "Shape", "");

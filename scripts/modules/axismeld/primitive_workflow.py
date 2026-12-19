@@ -5,7 +5,7 @@ import bpy
 from bpy.props import EnumProperty
 from bpy.types import Operator
 
-from .creation_hotbox import EXIT_AFTER, INTERACTIVE, PLACEMENT, PLANE, TORUS
+from .creation_hotbox import EXIT_AFTER, INTERACTIVE, PLACEMENT, POLYGON_GESTURES, TORUS
 
 
 SETTINGS = {INTERACTIVE: False, EXIT_AFTER: True}
@@ -18,15 +18,30 @@ def interactive(_context):
 
 def placement_args(shape):
     """Return explicit RNA properties only if this host understands the complete gesture."""
-    props = bpy.ops.view3d.interactive_add.get_rna_type().properties
-    mode = shape if shape in {'PLANE', 'CIRCLE', 'SQUARE', 'TORUS'} else 'STANDARD'
+    try:
+        props = bpy.ops.view3d.interactive_add.get_rna_type().properties
+    except (AttributeError, KeyError, RuntimeError):
+        return None
+    base = POLYGON_GESTURES.get(shape)
+    mode = shape if base or shape in {'PLANE', 'CIRCLE', 'SQUARE', 'TORUS'} else 'STANDARD'
     prop = props.get('axismeld_shape')
     if prop is None or mode not in prop.enum_items_static or 'axismeld_repeat' not in props:
         return None
-    args = {'primitive_type': ('CYLINDER' if mode == 'TORUS' else
-                               'CUBE' if mode != 'STANDARD' else shape),
-            'axismeld_shape': mode}
-    if shape in {'CYLINDER', 'CONE'}:
+    if base:
+        primitive = props.get('primitive_type')
+        if primitive is None or base not in primitive.enum_items_static:
+            return None
+        if shape in {'SOCCER_BALL', 'PLATONIC', 'PIPE', 'HELIX'}:
+            try:
+                extra = bpy.ops.axismeld.m3_polygon_extra.get_rna_type().properties
+            except (AttributeError, KeyError, RuntimeError):
+                return None
+            if not all(key in extra for key in ('use_placement', 'placement_location', 'placement_rotation')):
+                return None
+    else:
+        base = 'CYLINDER' if mode == 'TORUS' else 'CUBE' if mode != 'STANDARD' else shape
+    args = {'primitive_type': base, 'axismeld_shape': mode}
+    if shape in POLYGON_GESTURES or shape in {'CYLINDER', 'CONE'}:
         args.update(plane_origin_base='CENTER', plane_aspect_base='FIXED')
     return args
 
@@ -43,7 +58,7 @@ def _maya(context):
 def uses_placement(command, context=None, *, invoke=True):
     if not SETTINGS[INTERACTIVE] or command not in PLACEMENT:
         return False
-    if command not in {PLANE, TORUS}:
+    if PLACEMENT[command][1] is not None:  # Four solids retain their legacy tool fallback.
         return True
     context = context if context is not None else bpy.context
     return bool(invoke and _maya(context) and placement_args(PLACEMENT[command][0]))

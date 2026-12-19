@@ -161,7 +161,7 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
     if command == soft_selection.TOGGLE:
         return soft_selection.available(context, command)
     if command in MODELING_SPECS:
-        return modeling_adapter.available(context, command)
+        return modeling_adapter.available(context, command, invoke=invoke)
     if command == 'hotbox.open':
         return (True, '') if (modeling_adapter.menu_context(context) and
                              bpy.ops.view3d.axismeld_hotbox.poll()) else (

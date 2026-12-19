@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Drag Coil Count': '左右拖动调整圈数',
+    'Drag Wall Thickness': '左右拖动调整壁厚',
     'Choose the checked guide again to turn off the preview in this viewport, even when hidden. Camera and output stay unchanged.': '再次选择已勾选的参考框即可关闭本视图预览，隐藏时也可关闭。摄影机和输出保持不变。',
     'Snap to Grid': '吸附到网格线',
     'Snap to Vertices': '吸附到顶点',
@@ -2843,8 +2845,8 @@ ZH_HANS = {
  'Select one visible face with a material.': '请选择一个已赋材质的可见面。',
  'Select visible faces only.': '请只选择可见面。',
  'Selected faces already use this material.': '选中面已使用该材质。',
- 'Drag to place a cube, plane, cylinder, cone, sphere or torus. Options and other shapes still use the 3D Cursor.':
-     '拖动放置立方体、平面、圆柱、圆锥、球体或圆环。其他形状和参数选项仍在三维游标处创建。',
+ 'Drag to place supported polygon primitives. Options and unsupported shapes still use the 3D Cursor.':
+     '拖动放置支持交互创建的多边形基本体。其他形状和参数选项仍在三维游标处创建。',
  'End placement after one primitive. Otherwise continue placing primitives until you exit or switch tools.':
      '创建一个基本体后结束放置。关闭后可连续创建，直到退出或切换工具。',
  'Enable Interactive Creation first.': '请先开启交互式创建。',

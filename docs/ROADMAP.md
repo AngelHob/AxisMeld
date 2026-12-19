@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R120–R123 · 七种多边形的交互创建（开发中）
+
+- [多边形交互放置](development/2026-12-20-polygon-placement.md)覆盖七种补充形状，复用原生创建与已接入的网格构建。
+
 ## 2026-12-20 · R119 · 着色时显示线框的按钮与菜单同步（开发中）
 
 - [视窗菜单和按钮](development/2026-12-20-view-menu.md)统一线框叠加的状态。
