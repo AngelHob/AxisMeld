@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Exit only an AxisMeld-owned mesh paint session before selecting an Object tool."""
+"""Exit only an AxisMeld-owned paint session before selecting an Object tool."""
 
 import bpy
 from bpy.props import StringProperty
@@ -10,7 +10,8 @@ from .translations import iface
 
 KEYS = {'select_box': 'tool.select', 'move': 'transform.move',
         'rotate': 'transform.rotate', 'scale': 'transform.scale'}
-_MODES = {'SCULPT': 'SCULPT', 'PAINT_VERTEX': 'VERTEX_PAINT', 'PAINT_WEIGHT': 'WEIGHT_PAINT'}
+_MODES = {'SCULPT': 'SCULPT', 'PAINT_VERTEX': 'VERTEX_PAINT', 'PAINT_WEIGHT': 'WEIGHT_PAINT',
+          'PAINT_GREASE_PENCIL': 'PAINT_GREASE_PENCIL'}
 _ERRORS = (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError)
 
 
@@ -41,13 +42,19 @@ def active(context):
         return False
     try:
         obj = context.active_object
-        if (not _maya(context) or not obj or obj.type != 'MESH' or obj.mode != _MODES[context.mode] or
+        pencil = context.mode == 'PAINT_GREASE_PENCIL'
+        if (not _maya(context) or not obj or obj.type != ('GREASEPENCIL' if pencil else 'MESH') or
+                obj.mode != _MODES[context.mode] or
                 context.window.modal_operators or context.window_manager.is_interface_locked or
                 context.screen.is_animation_playing or not context.scene.is_editable or
                 not obj.is_editable or not obj.data.is_editable or not obj.select_get(view_layer=context.view_layer) or
                 not obj.visible_get(view_layer=context.view_layer, viewport=context.space_data) or
                 (context.mode == 'SCULPT' and obj.use_dynamic_topology_sculpting) or
                 (context.mode == 'PAINT_WEIGHT' and context.pose_object)):
+            return False
+        if pencil and any(op.bl_idname.startswith(('GREASE_PENCIL_OT_', 'TRANSFORM_OT_'))
+                          for window in context.window_manager.windows if window != context.window
+                          for op in window.modal_operators):
             return False
         return context.window.axismeld_paint_session(action='CHECK') and bpy.ops.object.mode_set.poll()
     except _ERRORS:
@@ -79,8 +86,9 @@ def switch(context, command, operator, *, keyboard=False):
             operator.report({'WARNING'}, iface('Could not leave the current paint mode'))
             return {'CANCELLED'}
         if context.active_object == obj:
-            from . import surface_sculpt
-            surface_sculpt.restore(context, obj)
+            if obj.type == 'MESH':
+                from . import surface_sculpt
+                surface_sculpt.restore(context, obj)
             adapter.run(context, command, keyboard_tool_session=keyboard)
             active_tool = context.workspace.tools.from_space_view3d_mode('OBJECT', create=False)
             if active_tool and active_tool.idname == item.idname:

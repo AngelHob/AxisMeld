@@ -335,6 +335,9 @@ static bool ed_object_mode_generic_exit_ex(
     if (only_test) {
       return true;
     }
+    if (ob->mode & OB_MODE_PAINT_GREASE_PENCIL) {
+      ed::sculpt_paint::axismeld_paint_forget_object(*ob);
+    }
     ob->restore_mode = ob->mode;
     ob->mode &= ~(OB_MODE_PAINT_GREASE_PENCIL | OB_MODE_EDIT | OB_MODE_SCULPT_GREASE_PENCIL |
                   OB_MODE_WEIGHT_GREASE_PENCIL | OB_MODE_VERTEX_GREASE_PENCIL);

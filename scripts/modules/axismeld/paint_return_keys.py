@@ -7,13 +7,17 @@ from .profiles import KEY_TYPES, MODIFIERS
 from .tool_hotbox import TOOL_ROOTS
 
 
-_MAPS = {'SCULPT': 'Sculpt', 'PAINT_VERTEX': 'Vertex Paint', 'PAINT_WEIGHT': 'Weight Paint'}
+_DRAW = 'Grease Pencil Draw Mode'
+_MAPS = {'SCULPT': 'Sculpt', 'PAINT_VERTEX': 'Vertex Paint', 'PAINT_WEIGHT': 'Weight Paint',
+         'PAINT_GREASE_PENCIL': _DRAW}
 _TOOLS = {'Q': 'builtin.select_box', 'W': 'builtin.move', 'E': 'builtin.rotate', 'R': 'builtin.scale'}
 _OP = 'axismeld.return_tool'
 _MODS = (*MODIFIERS, 'hyper')
 
 
 def _tool(name, key):
+    if name == _DRAW:
+        return None
     if name == 'Sculpt' and key == 'Q':
         return 'builtin.box_mask'
     return _TOOLS.get(key)
@@ -36,6 +40,12 @@ def install(maps, bindings):
                 continue
             item = (_OP, dict(event), {'properties': [('command', command)]})
             # Never move ahead of a brush or a different native action.
+            if name == _DRAW and key == 'R' and not any(event.get(mod) for mod in _MODS):
+                # Industry Compatible inherits Blender's native Draw Mode R, not a tool cycle.
+                rotate = ('transform.rotate', {'type': 'R', 'value': 'PRESS'}, None)
+                if rotate in items:
+                    items.insert(items.index(rotate), item)
+                    continue
             if _tool(name, key) and not any(event.get(mod) for mod in _MODS):
                 fallback = ('wm.tool_set_by_id', {'type': key, 'value': 'PRESS'},
                             {'properties': [('name', _tool(name, key)), ('cycle', True)]})
@@ -66,6 +76,9 @@ def _owner(item, name, event, command):
     if (name in _MAPS.values() and item.idname == _OP and
             getattr(item.properties, 'command', '') == command):
         return 'return'
+    if (name == _DRAW and item.idname == 'transform.rotate' and event.type == 'R' and
+            not any(getattr(event, mod) for mod in _MODS) and not dict(item.properties.items())):
+        return 'fallback'
     if (item.idname == 'wm.tool_set_by_id' and
             not any(getattr(event, mod) for mod in _MODS) and _tool(name, event.type) and
             item.properties.name == _tool(name, event.type) and item.properties.cycle):
@@ -79,6 +92,9 @@ def _matches(configs, mode, event, command):
     guarded = {mode, 'Object Mode'}
     if mode == 'Weight Paint':
         guarded.add('Pose')
+    elif mode == _DRAW:
+        # Both of these handlers also run in Draw Mode, after its mode map.
+        guarded.update({'Grease Pencil Brush Stroke', 'Grease Pencil Fill Tool'})
     # Add-ons may receive positive IDs when merged, including in a tool fallback.
     for km in getattr(configs.addon, 'keymaps', ()):
         scopes = _map_modes(km)

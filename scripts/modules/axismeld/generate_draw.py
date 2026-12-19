@@ -130,6 +130,9 @@ def _enter(context, options):
             status = bpy.ops.wm.call_panel('EXEC_DEFAULT', False, name=_ADVANCED, keep_open=True)
             if not status.intersection({'INTERFACE', 'FINISHED'}):
                 raise RuntimeError
+        if entering:
+            from . import paint_return
+            paint_return.remember(context)
         return {'FINISHED'}
     except _ERRORS:
         if context.active_object == obj and context.mode == _MODE:

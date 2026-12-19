@@ -36,6 +36,16 @@ namespace ed::greasepencil {
 /** \name Toggle Stroke Paint Mode Operator
  * \{ */
 
+static void set_paint_mode(Object &ob, const eObjectMode mode)
+{
+  /* Also cover direct switches and returning through another mode's "back" option. */
+  if ((ob.mode | mode) & OB_MODE_PAINT_GREASE_PENCIL) {
+    ed::sculpt_paint::axismeld_paint_forget_object(ob);
+  }
+  ob.restore_mode = ob.mode;
+  ob.mode = mode;
+}
+
 static bool brush_cursor_poll(bContext *C)
 {
   if (WM_toolsystem_active_tool_is_brush(C) && !WM_toolsystem_active_tool_has_custom_cursor(C)) {
@@ -83,8 +93,7 @@ static wmOperatorStatus paintmode_toggle_exec(bContext *C, wmOperator *op)
   if ((ob->restore_mode) && ((ob->mode & OB_MODE_PAINT_GREASE_PENCIL) == 0) && (back == 1)) {
     mode = ob->restore_mode;
   }
-  ob->restore_mode = ob->mode;
-  ob->mode = mode;
+  set_paint_mode(*ob, mode);
 
   if (mode == OB_MODE_PAINT_GREASE_PENCIL) {
     /* Be sure we have brushes and Paint settings.
@@ -194,8 +203,7 @@ static wmOperatorStatus sculptmode_toggle_exec(bContext *C, wmOperator *op)
   if ((ob->restore_mode) && ((ob->mode & OB_MODE_SCULPT_GREASE_PENCIL) == 0) && (back == 1)) {
     mode = ob->restore_mode;
   }
-  ob->restore_mode = ob->mode;
-  ob->mode = mode;
+  set_paint_mode(*ob, mode);
 
   if (mode == OB_MODE_SCULPT_GREASE_PENCIL) {
     BKE_paint_ensure(ts, reinterpret_cast<Paint **>(&ts->gp_sculptpaint));
@@ -284,8 +292,7 @@ static wmOperatorStatus weightmode_toggle_exec(bContext *C, wmOperator *op)
   if ((ob->restore_mode) && ((ob->mode & OB_MODE_WEIGHT_GREASE_PENCIL) == 0) && (back == 1)) {
     mode = ob->restore_mode;
   }
-  ob->restore_mode = ob->mode;
-  ob->mode = mode;
+  set_paint_mode(*ob, mode);
 
   /* Prepare armature posemode. */
   ed::object::posemode_set_for_weight_paint(C, bmain, ob, is_mode_set);
@@ -382,8 +389,7 @@ static wmOperatorStatus vertexmode_toggle_exec(bContext *C, wmOperator *op)
   if ((ob->restore_mode) && ((ob->mode & OB_MODE_VERTEX_GREASE_PENCIL) == 0) && (back == 1)) {
     mode = ob->restore_mode;
   }
-  ob->restore_mode = ob->mode;
-  ob->mode = mode;
+  set_paint_mode(*ob, mode);
 
   if (mode == OB_MODE_VERTEX_GREASE_PENCIL) {
     /* Be sure we have brushes.

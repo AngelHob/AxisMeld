@@ -56,7 +56,7 @@ struct AxisMeldPaintOwner {
   const ViewLayerRuntime *layer_runtime;
   const LayerCollection *root;
   std::string layer_name;
-  unsigned int object, mesh;
+  unsigned int object, data;
   eObjectMode mode;
   const SculptSession *session;
 
@@ -86,7 +86,7 @@ void axismeld_paint_forget_window(const wmWindow &win)
   }
 }
 
-static void paint_owner_forget_object(const Object &ob)
+void axismeld_paint_forget_object(const Object &ob)
 {
   if (BLI_thread_is_main() && paint_owner.window && paint_owner.object == ob.id.session_uid) {
     paint_owner = {};
@@ -118,16 +118,22 @@ bool axismeld_paint_session(const bContext *C, const wmWindow &win, AxisMeldPain
     return false;
   }
   Object *ob = BKE_view_layer_active_object_get(layer);
-  if (!ob || ob != CTX_data_active_object(C) || ob->type != OB_MESH || !ob->runtime ||
-      !ELEM(ob->mode, OB_MODE_SCULPT, OB_MODE_VERTEX_PAINT, OB_MODE_WEIGHT_PAINT))
+  if (!ob || ob != CTX_data_active_object(C) || !ob->runtime || !ob->id.session_uid ||
+      !ob->data || !ob->data->session_uid)
   {
     return false;
   }
-  const SculptSession *session = ob->runtime->sculpt_session;
-  const Mesh *mesh = BKE_mesh_from_object(ob);
-  if (!session || session->mode_type != ob->mode || !mesh || !mesh->id.session_uid ||
-      !ob->id.session_uid)
-  {
+  /* Draw Mode has no SculptSession. Its mode transitions invalidate ownership explicitly. */
+  const SculptSession *session = nullptr;
+  if (ob->type == OB_MESH) {
+    session = ob->runtime->sculpt_session;
+    if (!ELEM(ob->mode, OB_MODE_SCULPT, OB_MODE_VERTEX_PAINT, OB_MODE_WEIGHT_PAINT) ||
+        !session || session->mode_type != ob->mode || !BKE_mesh_from_object(ob))
+    {
+      return false;
+    }
+  }
+  else if (ob->type != OB_GREASE_PENCIL || ob->mode != OB_MODE_PAINT_GREASE_PENCIL) {
     return false;
   }
   const AxisMeldPaintOwner current{&win,
@@ -141,7 +147,7 @@ bool axismeld_paint_session(const bContext *C, const wmWindow &win, AxisMeldPain
                                   layer->layer_collections.first(),
                                   layer->name,
                                   ob->id.session_uid,
-                                  mesh->id.session_uid,
+                                  ob->data->session_uid,
                                   eObjectMode(ob->mode),
                                   session};
   if (action == AxisMeldPaintAction::Set) {
@@ -199,7 +205,7 @@ static void init_session(
 void mode_enter_generic(
     Main &bmain, Depsgraph &depsgraph, Scene &scene, Object &ob, const eObjectMode mode_flag)
 {
-  paint_owner_forget_object(ob);
+  axismeld_paint_forget_object(ob);
   ob.mode |= mode_flag;
 
   BKE_object_free_derived_caches(&ob);
@@ -251,7 +257,7 @@ void mode_enter_generic(
 
 void mode_exit_generic(Scene &scene, Object &ob, const eObjectMode mode_flag)
 {
-  paint_owner_forget_object(ob);
+  axismeld_paint_forget_object(ob);
   Mesh *mesh = BKE_mesh_from_object(&ob);
   ob.mode &= ~mode_flag;
 
