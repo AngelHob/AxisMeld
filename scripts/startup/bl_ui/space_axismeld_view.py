@@ -869,7 +869,7 @@ class VIEW3D_MT_axismeld_isolate(Menu):
 def _filter_item(layout, context, action):
     label, attribute = VIEWPORT_FILTERS[action]
     checked = viewport_filter_checked(context.space_data, action)
-    if attribute:
+    if attribute or action in ADAPTED_VIEWPORT_FILTERS:
         icon = 'CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT'
     else:
         icon = 'RADIOBUT_ON' if checked else 'RADIOBUT_OFF'
@@ -888,7 +888,7 @@ class VIEW3D_MT_axismeld_viewport(Menu):
         layout = self.layout
         from axismeld.modeling_common_ops import command_state
         groups = (
-            ('CURVE', 'nurbs_cvs', 'SURF', 'nurbs_hulls', 'MESH'),
+            ('GEOMETRY', 'CURVE', 'nurbs_cvs', 'SURF', 'nurbs_hulls', 'MESH'),
             ('HAIR', 'LATTICES', 'JOINTS', 'EMPTY', 'MOTION_TRAILS', 'pivots'),
             ('CAMERA', 'LIGHT', 'STROKES'),
             ('GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION'),

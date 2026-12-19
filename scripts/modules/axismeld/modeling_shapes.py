@@ -44,8 +44,15 @@ for _surface in (False, True):
     _curve('reverse', 'Reverse Direction', 'curve.switch_direction', surface=_surface,
            section='Topology', maya=('ReverseSurfaceDirection',) if _surface else ('ReverseCurve',),
            difference='Reverse native selected spline direction; surface U/V are not independent Maya direction modes.')
-    _curve('smooth', 'Smooth Control Points', 'curve.smooth', surface=_surface,
-           maya=() if _surface else ('SmoothCurve',))
+    _curve('smooth', 'Smooth Control Points (First U Row)' if _surface else 'Smooth Control Points',
+           'curve.smooth', surface=_surface, maya=() if _surface else ('SmoothCurve',),
+           difference='Native smoothing only visits the first U row of each patch.' if _surface else '')
+    _specs.append(op(('surface.' if _surface else 'curve.') + 'nurbs_weight',
+                     'Set NURBS Control Point Weight...', 'Surfaces' if _surface else 'Curves',
+                     'axismeld.nurbs_point_weight', modes=('EDIT_SURFACE' if _surface else 'EDIT_CURVE',),
+                     section=('Control Points',), invoke=True, replayable=False, classification='blender',
+                     difference='Set rational weight on visible selected controls. This can change the NURBS shape.',
+                     source='scripts/modules/axismeld/nurbs_point_weight.py'))
     _curve('delete_points', 'Delete Selected Control Points', 'curve.delete', surface=_surface,
            kwargs={'type': 'VERT'}, section='Topology')
 
@@ -514,13 +521,14 @@ for _id, _label, _target, _maya, _difference in (
 for _type in ('BEZIER', 'NURBS', 'POLY'):
     _curve('spline_' + _type.lower(), 'Convert Spline to ' + _type.title(), 'curve.spline_type_set',
            kwargs={'type': _type}, section='Spline Type', difference='Spline-type conversion, not fitting or shape-preserving rebuilding.')
-for _suffix in ('tilt', 'radius', 'weight'):
+for _suffix in ('tilt', 'radius'):
     _curve('smooth_' + _suffix, 'Smooth ' + _suffix.title(), 'curve.smooth_' + _suffix)
+_curve('smooth_weight', 'Smooth Soft Body Goal Weights', 'curve.smooth_weight')
 _curve('tilt', 'Tilt Selected', 'transform.tilt', invoke=True)
 _curve('clear_tilt', 'Clear Tilt', 'curve.tilt_clear')
 _curve('recalculate_handles', 'Recalculate Curve Normals', 'curve.normals_make_consistent')
 _curve('radius', 'Set Point Radius', 'curve.radius_set', kwargs={'radius': 1.25})
-_curve('weight', 'Set NURBS Weight', 'curve.spline_weight_set', kwargs={'weight': 0.75})
+_curve('weight', 'Set Soft Body Goal Weight (0.75)', 'curve.spline_weight_set', kwargs={'weight': 0.75})
 _curve('decimate', 'Decimate Bezier Points', 'curve.decimate', kwargs={'ratio': 0.5}, section='Topology')
 _curve('dissolve_points', 'Dissolve Selected Points', 'curve.dissolve_verts', section='Topology')
 _curve('delete_segments', 'Delete Selected Segments', 'curve.delete', kwargs={'type': 'SEGMENT'}, section='Topology')

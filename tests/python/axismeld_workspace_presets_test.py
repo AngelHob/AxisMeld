@@ -29,9 +29,9 @@ def area_for(layout, editor):
 
 class WorkspacePresetTest(unittest.TestCase):
     def test_labels_menu_and_shelf_sources(self):
-        self.assertEqual(tuple(PRESETS), ('GENERAL', 'MODELING', 'UV', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'))
+        self.assertEqual(tuple(PRESETS), ('GENERAL', 'MODELING', 'SCULPTING', 'UV', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'))
         self.assertEqual(tuple(label[1] for label in PRESETS.values()),
-                         ('常规', '建模 - 标准', 'UV 编辑', '绑定', '动画', '特效', '渲染 - 标准'))
+                         ('常规', '建模 - 标准', '雕刻', 'UV 编辑', '绑定', '动画', '特效', '渲染 - 标准'))
         self.assertEqual(len(set(en for en, _ in PRESETS.values())), len(PRESETS))
         shelves = {name for name, _, _ in workflows.SHELVES}
         for key in PRESETS:
@@ -40,8 +40,9 @@ class WorkspacePresetTest(unittest.TestCase):
             self.assertEqual(layout['windows'], [])
             self.assertIn(layout['menu'], workflows.MENU_ROOTS)
             self.assertIn(layout['shelf'], shelves)
-            self.assertEqual(layout['menu'], 'MODELING' if key in {'GENERAL', 'UV'} else key)
+            self.assertEqual(layout['menu'], 'MODELING' if key in {'GENERAL', 'SCULPTING', 'UV'} else key)
         self.assertEqual(preset('GENERAL', 1920, 900)['shelf'], 'Poly Modeling')
+        self.assertEqual(preset('SCULPTING', 1920, 900)['shelf'], 'Sculpting')
         self.assertEqual(preset('UV', 1920, 900)['shelf'], 'UV Editing')
 
     def test_exact_screen_cover_and_registered_editors(self):
@@ -86,7 +87,7 @@ class WorkspacePresetTest(unittest.TestCase):
                     self.assertFalse(view['tools'])
 
     def test_scaled_general_and_specialist_sidebars(self):
-        pages = {'GENERAL': 'Channel Box', 'MODELING': 'Modeling Toolkit', 'UV': '',
+        pages = {'GENERAL': 'Channel Box', 'MODELING': 'Modeling Toolkit', 'SCULPTING': 'Tool', 'UV': '',
                  'RIGGING': 'Channel Box', 'ANIMATION': 'Channel Box',
                  'FX': 'Attribute Editor', 'RENDERING': 'Attribute Editor'}
         for key, page in pages.items():
@@ -116,7 +117,7 @@ class WorkspacePresetTest(unittest.TestCase):
         self.assertEqual(area_for(short, 'GRAPH_EDITOR')['x'], area_for(short, 'OUTLINER')['w'])
 
     def test_small_window_keeps_all_tabs_and_active_view(self):
-        editors = {'GENERAL': [], 'MODELING': [], 'UV': ['UV', 'IMAGE_EDITOR'],
+        editors = {'GENERAL': [], 'MODELING': [], 'SCULPTING': [], 'UV': ['UV', 'IMAGE_EDITOR'],
                    'RIGGING': ['DRIVERS', 'PROPERTIES'],
                    'ANIMATION': ['GRAPH_EDITOR', 'DOPESHEET_EDITOR', 'NLA_EDITOR'],
                    'FX': ['GeometryNodeTree', 'SPREADSHEET'],

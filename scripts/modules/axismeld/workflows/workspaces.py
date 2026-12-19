@@ -6,6 +6,7 @@
 PRESETS = {
     'GENERAL': ('General', '常规'),
     'MODELING': ('Modeling - Standard', '建模 - 标准'),
+    'SCULPTING': ('Sculpting', '雕刻'),
     'UV': ('UV Editing', 'UV 编辑'),
     'RIGGING': ('Rigging', '绑定'),
     'ANIMATION': ('Animation', '动画'),
@@ -20,6 +21,7 @@ WORKSPACE_ROWS = {
     **{WORKSPACE_MENU + '.' + key.split('.')[1]: ('FILE', key) for key in WORKSPACE_FILES},
     WORKSPACE_MENU + '.general': ('PRESET', 'GENERAL'),
     WORKSPACE_MENU + '.modeling_standard': ('PRESET', 'MODELING'),
+    WORKSPACE_MENU + '.sculpting': ('PRESET', 'SCULPTING'),
     WORKSPACE_MENU + '.uv_editing': ('PRESET', 'UV'),
     WORKSPACE_MENU + '.rigging': ('PRESET', 'RIGGING'),
     WORKSPACE_MENU + '.animation': ('PRESET', 'ANIMATION'),
@@ -39,6 +41,7 @@ WORKSPACE_COMMANDS[REMOVE_CURRENT] = WORKSPACE_MENU + '.delete_current_workspace
 _LAYOUTS = {
     'GENERAL': ('MODELING', 'Poly Modeling', 'Channel Box', ()),
     'MODELING': ('MODELING', 'Poly Modeling', 'Modeling Toolkit', ()),
+    'SCULPTING': ('MODELING', 'Sculpting', 'Tool', ()),
     'UV': ('MODELING', 'UV Editing', '', ('UV', 'IMAGE_EDITOR')),
     'RIGGING': ('RIGGING', 'Rigging', 'Channel Box', ('DRIVERS', 'PROPERTIES')),
     'ANIMATION': ('ANIMATION', 'Animation', 'Channel Box', ('GRAPH_EDITOR', 'DOPESHEET_EDITOR', 'NLA_EDITOR')),

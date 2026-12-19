@@ -641,6 +641,11 @@ def _setting_available(context, identifier):
 _VIEW_TYPES = tuple('show_object_viewport_' + name for name in (
     'mesh', 'curve', 'surf', 'meta', 'font', 'curves', 'pointcloud', 'volume',
     'grease_pencil', 'armature', 'lattice', 'empty', 'light', 'light_probe', 'camera', 'speaker'))
+_FILTER_GROUPS = {
+    'ALL': _VIEW_TYPES,
+    'NONE': _VIEW_TYPES,
+    'GEOMETRY': tuple(VIEWPORT_FILTERS[key][1] for key in ('CURVE', 'SURF', 'MESH')),
+}
 
 
 def viewport_grid_property(view):
@@ -659,7 +664,7 @@ def viewport_filter_checked(view, action):
     target, attribute = _filter_target(view, action)
     if attribute:
         return getattr(target, attribute)
-    return all(getattr(view, prop) == (action == 'ALL') for prop in _VIEW_TYPES)
+    return all(getattr(view, prop) == (action != 'NONE') for prop in _FILTER_GROUPS[action])
 
 
 class AXISMELD_OT_viewport_filter(Operator):
@@ -679,9 +684,11 @@ class AXISMELD_OT_viewport_filter(Operator):
         if attribute:
             setattr(target, attribute, not getattr(target, attribute))
         else:
-            for prop in _VIEW_TYPES:
-                if getattr(view, prop) != (self.action == 'ALL'):
-                    setattr(view, prop, self.action == 'ALL')
+            visible = (not viewport_filter_checked(view, self.action)
+                       if self.action == 'GEOMETRY' else self.action == 'ALL')
+            for prop in _FILTER_GROUPS[self.action]:
+                if getattr(view, prop) != visible:
+                    setattr(view, prop, visible)
         context.area.tag_redraw()
         return {'FINISHED'}
 

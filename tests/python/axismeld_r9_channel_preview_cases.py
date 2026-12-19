@@ -36,15 +36,15 @@ def _preview(api):
         assert token in dock._scrub_preview
         assert obj.matrix_world == initial and obj.location == original
         with api['view']():
-            state = preview.current(bpy.context)
-            assert state and len(state.points) == 24
+            state = preview.current(bpy.context).wires[obj.session_uid]
+            assert len(state.lines.points) == 24
             assert abs(state.matrix.translation.x - initial.translation.x - 1.0) < 1.0e-5
         during = pixels('preview-wire')
         diff = np.max(abs(during - before), axis=2)
         r, g, b = np.moveaxis(during, -1, 0)
         line = (b > r + .13) & (g > r + .08) & (diff > .08)
-        api['log']('CHANNEL_WIRE', int(line.sum()), int((diff > .08).sum()), state.shape is not None)
-        assert line.sum() > 40 and state.shape is not None
+        api['log']('CHANNEL_WIRE', int(line.sum()), int((diff > .08).sum()), state.lines.shape is not None)
+        assert line.sum() > 40 and state.lines.shape is not None
         put('ESC', pt=end)
         put('ESC', 'RELEASE', end)
         put('MIDDLEMOUSE', 'RELEASE', end)

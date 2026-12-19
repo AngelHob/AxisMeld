@@ -1174,7 +1174,14 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
         if target is None:
             _channel_hint(layout, context)
             return
-        layout.prop(target, 'name', text='', icon='BONE_DATA' if target != context.active_object else 'OBJECT_DATA')
+        token = _channel_token(context)
+        heading = layout
+        if token in _scrub_preview:
+            from .space_axismeld_channel_preview import counts
+            if (numbers := counts(token)) is not None:
+                heading = layout.row(align=True)
+                heading.label(text=f'{numbers[0]}/{numbers[1]}', icon='SHADING_WIRE', translate=False)
+        heading.prop(target, 'name', text='', icon='BONE_DATA' if target != context.active_object else 'OBJECT_DATA')
         if context.mode == 'EDIT_MESH':
             op = layout.operator('axismeld.dock_page', text='Component Transform', icon='EDITMODE_HLT')
             op.page, op.token = 'Item', menubar_runtime.source_token(context)
@@ -1184,7 +1191,6 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                 layout.prop(target, prop)
             return
         rotation = channel_actions.rotation_path(target)
-        token = _channel_token(context)
         if token:
             view = _channel_view(context, token)
             _, shown, mask, _ = view

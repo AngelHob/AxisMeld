@@ -59,7 +59,11 @@ PREFERRED_BINDINGS = {
     'TransferAttributes': 'mesh.transfer_attributes',
     'CleanupPolygon': 'mesh.cleanup_selection',
 }
-UNAVAILABLE_BINDINGS = {}
+UNAVAILABLE_BINDINGS = {
+    'AssignNewSet': 'Maya vertex bake sets have no equivalent Blender color attribute.',
+    'EditAssignedSet': 'Maya vertex bake sets have no equivalent Blender color attribute.',
+    'SetKeyframeForVertexColor': 'Blender color animation paths can target different corners after topology edits.',
+}
 CORE_BINDINGS = {
     'ViewImage': ('file.view_image', 'Preview one image in the built-in player'),
     'ViewSequence': ('file.view_sequence', 'Play numbered images from the chosen file to the first gap'),

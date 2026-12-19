@@ -1041,6 +1041,7 @@ VIEWPORT_FILTERS = {
     'ANNOTATION': ('Viewport Annotations', 'show_annotation'),
     'STROKES': ('Grease Pencil Objects', 'show_object_viewport_grease_pencil'),
     'LATTICES': ('Lattice Deformers', 'show_object_viewport_lattice'),
+    'GEOMETRY': ('Curves, Surfaces and Meshes', None),
 }
 # Show > Viewport identities, distinct from the same names under Playblast Display.
 # Reuse the original Display settings and their mode checks, including in the compact menu.
@@ -1050,6 +1051,8 @@ VIEWPORT_SETTINGS = {
     'pivots': ('Pivots', 'display.origins', 'Object Origins', '物体原点'),
 }
 ADAPTED_VIEWPORT_FILTERS = {
+    'GEOMETRY': ('curves_surfaces', 'Curves && Surfaces', '曲线、曲面和网格',
+                 'Hide these three object types if all are enabled. Otherwise show all three in this viewport.'),
     'STROKES': ('strokes', 'Strokes', '蜡笔物体',
                 'Show Grease Pencil objects in this viewport. Annotations stay unchanged.'),
     'LATTICES': ('deformers', 'Deformers', '晶格变形器',

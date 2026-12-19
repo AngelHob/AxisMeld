@@ -9,10 +9,10 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1206,
+  "command_count": 1209,
   "category_commands": {
     "Select": 133,
-    "Display": 175,
+    "Display": 176,
     "Modify": 152,
     "Edit": 38,
     "Create": 102,
@@ -20,8 +20,8 @@
     "Edit Mesh": 97,
     "Mesh Tools": 81,
     "Mesh Display": 71,
-    "Curves": 75,
-    "Surfaces": 82,
+    "Curves": 76,
+    "Surfaces": 83,
     "Deform": 104
   },
   "native_commands": [
@@ -16975,6 +16975,48 @@
       "replayable": false,
       "classification": "adapted",
       "difference": "Show lattice objects in this viewport. Their deformation effects stay unchanged.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.viewport_geometry",
+      "label": "Curves, Surfaces and Meshes",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "GEOMETRY"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Hide these three object types if all are enabled. Otherwise show all three in this viewport.",
       "source": "scripts/modules/axismeld/modeling_common_ops.py",
       "maya": [],
       "key": null,
@@ -38093,6 +38135,39 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "curve.nurbs_weight",
+      "label": "Set NURBS Control Point Weight...",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_point_weight",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Set rational weight on visible selected controls. This can change the NURBS shape.",
+      "source": "scripts/modules/axismeld/nurbs_point_weight.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.delete_points",
       "label": "Delete Selected Control Points",
       "category": "Curves",
@@ -38419,7 +38494,7 @@
     },
     {
       "id": "surface.smooth",
-      "label": "Smooth Control Points",
+      "label": "Smooth Control Points (First U Row)",
       "category": "Surfaces",
       "calls": [
         {
@@ -38439,8 +38514,41 @@
       "requires": "",
       "replayable": true,
       "classification": "blender",
-      "difference": "Native Blender control-point operation; NURBS parameterization follows Blender.",
+      "difference": "Native smoothing only visits the first U row of each patch.",
       "source": "scripts/startup/bl_ui/space_view3d.py:5317; source/blender/editors/curve/",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.nurbs_weight",
+      "label": "Set NURBS Control Point Weight...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_point_weight",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Set rational weight on visible selected controls. This can change the NURBS shape.",
+      "source": "scripts/modules/axismeld/nurbs_point_weight.py",
       "maya": [],
       "key": null,
       "ctrl": false,
@@ -43146,7 +43254,7 @@
     },
     {
       "id": "curve.smooth_weight",
-      "label": "Smooth Weight",
+      "label": "Smooth Soft Body Goal Weights",
       "category": "Curves",
       "calls": [
         {
@@ -43316,7 +43424,7 @@
     },
     {
       "id": "curve.weight",
-      "label": "Set NURBS Weight",
+      "label": "Set Soft Body Goal Weight (0.75)",
       "category": "Curves",
       "calls": [
         {
