@@ -492,10 +492,28 @@ def _filter_button(layout, token, view, mode, text, icon):
     op.token, op.display, op.mode = token, repr(view), mode
 
 
+def _empty_display_menu(layout, context, section):
+    from . import space_axismeld_channel_controls as controls
+    from .space_axismeld_layout import _t
+    source = getattr(context, 'axismeld_empty_display', '')
+    if not source:
+        return False
+    if source == controls.empty_display_source(context):
+        layout.operator_context = 'INVOKE_REGION_WIN'
+        if section != 'SHOW':
+            layout.label(text=_t(context, 'Channel Names', '通道名称'), translate=False)
+            controls.draw_names(layout, context, source)
+        if section != 'EDIT':
+            channel_attributes.draw_toggle(layout, context, source, separate=section == 'BOTH')
+    return True
+
+
 class VIEW3D_MT_axismeld_channel_filter(Menu):
     bl_label = 'Show Transform Channels'
 
     def draw(self, context):
+        if _empty_display_menu(self.layout, context, 'SHOW'):
+            return
         from .space_axismeld_layout import _t
         token = _channel_token(context)
         if not token or token != getattr(context, 'axismeld_group_source', None):
@@ -1304,7 +1322,8 @@ class VIEW3D_MT_axismeld_channel_edit(Menu):
     bl_label = 'Edit'
 
     def draw(self, context):
-        _channel_menu(self.layout, context, section='EDIT')
+        if not _empty_display_menu(self.layout, context, 'EDIT'):
+            _channel_menu(self.layout, context, section='EDIT')
 
 
 class VIEW3D_MT_axismeld_channel_object(Menu):
@@ -1327,7 +1346,14 @@ def _channel_titles(layout, context, token, view, *, compact=False, details=True
     mode, _, selected, _ = view
     layout.context_string_set('axismeld_group_source', token)
     layout.context_string_set('axismeld_channel_view', repr(view))
-    layout.enabled = bool(token)
+    empty = ''
+    if not token:
+        from .space_axismeld_channel_controls import empty_display_source
+        empty = empty_display_source(context)
+        if empty:
+            layout.context_string_set('axismeld_empty_display', empty)
+        else:
+            layout.enabled = False
     if compact:
         layout.menu('VIEW3D_MT_axismeld_channel_bar', text=_t(context, 'Channels', '通道'),
                     icon='FILTER' if mode != 'ALL' else 'NONE', translate=False)
@@ -1337,13 +1363,19 @@ def _channel_titles(layout, context, token, view, *, compact=False, details=True
         if details and en == 'Edit' and selected:
             label += f' ({selected.bit_count()})'
         icon = 'FILTER' if en == 'Show' and mode != 'ALL' else 'NONE'
-        layout.menu(menu, text=label, icon=icon, translate=False)
+        cell = layout
+        if empty and en not in {'Edit', 'Show'}:
+            cell = layout.row(align=True)
+            cell.enabled = False
+        cell.menu(menu, text=label, icon=icon, translate=False)
 
 
 class VIEW3D_MT_axismeld_channel_bar(Menu):
     bl_label = 'Channels'
 
     def draw(self, context):
+        if _empty_display_menu(self.layout, context, 'BOTH'):
+            return
         token = _channel_token(context)
         if not token or token != getattr(context, 'axismeld_group_source', None):
             return

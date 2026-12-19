@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R113 · 空选时通道显示设置可用（开发中）
+
+- [通道盒空选菜单](development/2026-12-20-channel-empty.md)区分本视图显示设置和对象操作，保留双区。
+
 ## 2026-12-20 · R112 · 摄影机参考框可随时关闭（开发中）
 
 - [摄影机预览退出](development/2026-12-20-camera-view.md)与热盒复用现有操作和关闭路径。

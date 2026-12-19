@@ -47,7 +47,10 @@ class AXISMELD_OT_channel_attributes(Operator):
 
     def execute(self, context):
         from .space_axismeld_dock import _channel_token, _target
-        if not self.token or self.token != _channel_token(context):
+        if not self.token:
+            return {'CANCELLED'}
+        if self.token != _channel_token(context) and (
+                self.step or self.token != controls.empty_display_source(context)):
             return {'CANCELLED'}
         prefs = controls.settings(context)
         if not self.step:
@@ -90,8 +93,9 @@ class VIEW3D_PT_axismeld_channel_attributes(Panel):
         draw_properties(layout, context, member, kind, use_edit=target.id_data.is_editable)
 
 
-def draw_toggle(layout, context, token):
-    layout.separator()
+def draw_toggle(layout, context, token, *, separate=True):
+    if separate:
+        layout.separator()
     op = layout.operator('axismeld.channel_attributes', text=_t(context, 'Custom Attributes', '自定义属性'),
                          translate=False, icon='CHECKBOX_HLT' if controls.settings(context).custom else 'CHECKBOX_DEHLT')
     op.token, op.step = token, 0

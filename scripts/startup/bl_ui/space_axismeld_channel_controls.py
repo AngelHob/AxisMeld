@@ -54,6 +54,18 @@ def _token(context):
     return _panel_token(context, context.area) + repr(settings(context))
 
 
+def empty_display_source(context):
+    """Display preferences are per view. Never pass this stamp to channel actions."""
+    from .space_axismeld_dock import _CHANNEL, _current, _target
+    area = context.area
+    if (not area or area.type != 'VIEW_3D' or not is_maya_panel(context) or
+            context.mode not in {'OBJECT', 'POSE'} or _target(context) is not None or
+            _current(area) != _CHANNEL):
+        return ''
+    return repr((_token(context), context.workspace.session_uid, context.scene.session_uid,
+                 context.view_layer.as_pointer(), context.mode))
+
+
 def save(context, prefs):
     key = _key(context)
     if prefs == _DEFAULT:
@@ -97,7 +109,7 @@ class AXISMELD_OT_channel_names(Operator):
 
     def execute(self, context):
         if (not context.area or context.area.type != 'VIEW_3D' or not is_maya_panel(context) or
-                not self.source or self.source != _token(context)):
+                not self.source or (self.source != _token(context) and self.source != empty_display_source(context))):
             return {'CANCELLED'}
         save(context, settings(context)._replace(names=self.mode))
         return {'FINISHED'}
@@ -107,15 +119,18 @@ class VIEW3D_MT_axismeld_channel_names(bpy.types.Menu):
     bl_label = 'Channel Names'
 
     def draw(self, context):
-        self.layout.operator_context = 'INVOKE_REGION_WIN'
-        mode = settings(context).names
-        source = _token(context)
-        for key, en, zh in _NAMES:
-            if key == 'AUTO':
-                self.layout.separator()
-            op = self.layout.operator('axismeld.channel_names', text=_t(context, en, zh), translate=False,
-                                      icon='RADIOBUT_ON' if mode == key else 'RADIOBUT_OFF')
-            op.mode, op.source = key, source
+        draw_names(self.layout, context, _token(context))
+
+
+def draw_names(layout, context, source):
+    layout.operator_context = 'INVOKE_REGION_WIN'
+    mode = settings(context).names
+    for key, en, zh in _NAMES:
+        if key == 'AUTO':
+            layout.separator()
+        op = layout.operator('axismeld.channel_names', text=_t(context, en, zh), translate=False,
+                             icon='RADIOBUT_ON' if mode == key else 'RADIOBUT_OFF')
+        op.mode, op.source = key, source
 
 
 class AXISMELD_OT_channel_controls(Operator):
