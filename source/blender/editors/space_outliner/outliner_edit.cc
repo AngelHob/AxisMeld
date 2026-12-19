@@ -1380,10 +1380,72 @@ bool outliner_flag_flip(ListBaseT<TreeElement> &lb, const eTreeStoreElem_Flag fl
 /** \name Toggle Expanded (Outliner) Operator
  * \{ */
 
-static wmOperatorStatus outliner_toggle_expanded_exec(bContext *C, wmOperator * /*op*/)
+static Object *axismeld_selected_object_row(ViewLayer *layer, TreeElement *te)
+{
+  const TreeStoreElem *store = TREESTORE(te);
+  if (store->type != TSE_SOME_ID || te->idcode != ID_OB || !store->id || !te->directdata ||
+      (te->flag & TE_CHILD_NOT_IN_COLLECTION))
+  {
+    return nullptr;
+  }
+  Object *object = id_cast<Object *>(store->id);
+  Base *base = BKE_view_layer_base_find(layer, object);
+  return base && te->directdata == base && (base->flag & BASE_SELECTED) ? object : nullptr;
+}
+
+static bool axismeld_open_selected_branches(ListBaseT<TreeElement> &tree,
+                                            ViewLayer *layer,
+                                            const bool open)
+{
+  bool found = false;
+  for (TreeElement &te : tree.items_mutable()) {
+    if (te.subtree.is_empty() && !(te.flag & TE_PRETEND_HAS_CHILDREN)) {
+      continue;
+    }
+    if (axismeld_selected_object_row(layer, &te)) {
+      /* As with Shift-click, handle the entire branch once, including selected children. */
+      outliner_item_openclose(&te, open, true);
+      found = true;
+    }
+    else if (axismeld_open_selected_branches(te.subtree, layer, open)) {
+      if (open) {
+        outliner_item_openclose(&te, true, false);
+      }
+      found = true;
+    }
+  }
+  return found;
+}
+
+enum {
+  AXM_BRANCH_ALL = 0,
+  AXM_BRANCH_EXPAND,
+  AXM_BRANCH_COLLAPSE,
+};
+
+static wmOperatorStatus outliner_toggle_expanded_exec(bContext *C, wmOperator *op)
 {
   SpaceOutliner *space_outliner = CTX_wm_space_outliner(C);
   ARegion *region = CTX_wm_region(C);
+
+  const int branch = RNA_enum_get(op->ptr, "axismeld_branches");
+  if (branch != AXM_BRANCH_ALL) {
+    if (space_outliner->outlinevis != SO_VIEW_LAYER || !(space_outliner->flag & SO_SYNC_SELECT) ||
+        CTX_data_mode_enum(C) != CTX_MODE_OBJECT || !space_outliner->runtime)
+    {
+      return OPERATOR_CANCELLED;
+    }
+    ViewLayer *layer = CTX_data_view_layer(C);
+    BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+    if (!axismeld_open_selected_branches(
+            space_outliner->runtime->tree, layer, branch == AXM_BRANCH_EXPAND))
+    {
+      BKE_report(op->reports, RPT_INFO, "No selected object branches in the current Outliner tree");
+      return OPERATOR_CANCELLED;
+    }
+    ED_region_tag_redraw(region);
+    return OPERATOR_FINISHED;
+  }
 
   if (outliner_flag_is_any_test(&space_outliner->runtime->tree, TSE_CLOSED, 1)) {
     outliner_flag_set(*space_outliner, TSE_CLOSED, 0);
@@ -1407,6 +1469,27 @@ void OUTLINER_OT_expanded_toggle(wmOperatorType *ot)
   /* callbacks */
   ot->exec = outliner_toggle_expanded_exec;
   ot->poll = ED_operator_region_outliner_active;
+  ot->get_description = [](bContext *, wmOperatorType *, PointerRNA *ptr) -> std::string {
+    if (ptr) {
+      switch (RNA_enum_get(ptr, "axismeld_branches")) {
+        case AXM_BRANCH_EXPAND:
+          return TIP_("Expand selected objects and their descendants in this Outliner");
+        case AXM_BRANCH_COLLAPSE:
+          return TIP_("Collapse selected objects and their descendants in this Outliner");
+      }
+    }
+    return "";
+  };
+
+  static const EnumPropertyItem branches[] = {
+      {AXM_BRANCH_ALL, "ALL", 0, "Toggle All", ""},
+      {AXM_BRANCH_EXPAND, "EXPAND", 0, "Expand Selected Object Branches", ""},
+      {AXM_BRANCH_COLLAPSE, "COLLAPSE", 0, "Collapse Selected Object Branches", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  PropertyRNA *prop = RNA_def_enum(
+      ot->srna, "axismeld_branches", branches, AXM_BRANCH_ALL, "Branches", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 
   /* no undo or registry, UI option */
 }
@@ -1682,15 +1765,8 @@ static wmOperatorStatus outliner_axismeld_reveal_selected(bContext *C, wmOperato
   TreeElement *last = nullptr;
   TreeElement *focus = nullptr;
   tree_iterator::all(space->runtime->tree, [&](TreeElement *te) {
-    const TreeStoreElem *store = TREESTORE(te);
-    if (store->type != TSE_SOME_ID || te->idcode != ID_OB || !store->id ||
-        !te->directdata || (te->flag & TE_CHILD_NOT_IN_COLLECTION))
-    {
-      return;
-    }
-    Object *object = id_cast<Object *>(store->id);
-    Base *base = BKE_view_layer_base_find(layer, object);
-    if (!base || te->directdata != base || !(base->flag & BASE_SELECTED)) {
+    Object *object = axismeld_selected_object_row(layer, te);
+    if (!object) {
       return;
     }
     /* Preorder traversal includes the descendants of collapsed rows. */

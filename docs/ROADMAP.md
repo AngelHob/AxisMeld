@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R193–R196 · 大纲分支、快速划入子菜单与多物体数值变换（开发中）
+
+- [大纲分支](development/2026-12-20-outlinerflow.md)、[热盒快速划入](development/2026-12-20-hotboxflow.md)、[隐藏手柄输入](development/2026-12-20-toolflow.md)、[多物体数值变换](development/2026-12-20-quick-hierarchy.md)已落入源码，留待集中验证。
+
 ## 2026-12-20 · R192 · 插入循环边时跟随曲率（开发中）
 
 - [插环边流](development/2026-12-20-cut-loop-flow.md) 已接入三种 Ctrl 插环和预览；独立编辑边流仍然可用。

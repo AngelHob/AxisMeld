@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Expand Selected Object Branches': '展开所选物体分支',
+    'Collapse Selected Object Branches': '收起所选物体分支',
+    'Expand selected objects and their descendants in this Outliner': '在当前大纲中展开所选物体和它们的下级',
+    'Collapse selected objects and their descendants in this Outliner': '在当前大纲中收起所选物体和它们的下级',
     'Loop Edge Flow': '插环边流',
     'Fit a new loop to neighboring curvature. Unsupported strips stay straight': '沿邻面曲率调整新插环。支撑不足时整圈保持直线插环。',
     'Potential conflict': '潜在冲突',

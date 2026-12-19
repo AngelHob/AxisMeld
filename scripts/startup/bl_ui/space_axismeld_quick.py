@@ -89,8 +89,8 @@ def _binding(context, source_key, mode):
         uid = active.session_uid if active else None
         label = active.name if active and any(k == uid for k, _ in names) else ''
         return (*key, uid, names), label, '' if names else _t(context, 'Select objects to rename', '请选择要重命名的物体')
-    allowed, message = quick_transform.available(context, mode)
-    return (*key, tool_hotbox.current_tool_root(context), active.session_uid if active else None, allowed), '', message
+    targets, message = quick_transform.binding(context, mode)
+    return (*key, tool_hotbox.current_tool_root(context), active.session_uid if active else None, targets), '', message
 
 
 def _refresh(context, mode):
@@ -284,8 +284,8 @@ def draw(row, context):
     fields.enabled = not reason
     fields.context_string_set('axismeld_quick_token', draft.token)
     if mode in ('ABS', 'REL'):
-        hint = _t(context, 'Q/W move · E degrees · R scale. Tab changes axis, Enter applies',
-                  'Q/W 移动、E 旋转（度）、R 缩放。Tab 换轴，回车应用')
+        hint = _t(context, 'Q/W world position · E degrees · R scale. Tab changes axis, Enter applies to the selection',
+                  'Q/W 世界坐标、E 旋转（度）、R 缩放。Tab 换轴，回车应用到所选物体')
         fields.context_string_set('axismeld_help', reason or hint)
         for axis, key in zip('XYZ', _FIELDS):
             cell = fields.row(align=True)

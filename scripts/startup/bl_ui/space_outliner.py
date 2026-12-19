@@ -244,6 +244,15 @@ class OUTLINER_MT_context_menu_view(Menu):
                 text=_t(context, "Reveal Selected Object Paths", "展开所选物体路径"),
                 translate=False,
             ).axismeld_selected_paths = True
+            for action, english, chinese in (
+                    ('EXPAND', "Expand Selected Object Branches", "展开所选物体分支"),
+                    ('COLLAPSE', "Collapse Selected Object Branches", "收起所选物体分支"),
+            ):
+                layout.operator(
+                    "outliner.expanded_toggle",
+                    text=_t(context, english, chinese),
+                    translate=False,
+                ).axismeld_branches = action
 
         layout.separator()
 

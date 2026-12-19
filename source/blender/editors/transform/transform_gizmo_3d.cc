@@ -529,7 +529,12 @@ static wmGizmoGroup *axismeld_group(const bContext *C, const bool object_handles
   wmGizmoGroup *group = WM_gizmomap_group_find_ptr(region->runtime->gizmo_map, g_GGT_xform_gizmo);
   if (group && group->customdata) {
     const int tool = axismeld_axis_update(C, static_cast<GizmoGroup *>(group->customdata));
-    if (tool && (object_handles || CTX_data_active_object(C)->type == OB_MESH)) {
+    /* A group may remain allocated when its draw poll fails. Neither a cached highlight
+     * nor an armed axis should claim input while the tool gizmo is switched off. */
+    const View3D *view = CTX_wm_view3d(C);
+    if (tool && view && !(view->gizmo_flag & (V3D_GIZMO_HIDE | V3D_GIZMO_HIDE_TOOL)) &&
+        (object_handles || CTX_data_active_object(C)->type == OB_MESH))
+    {
       return group;
     }
   }

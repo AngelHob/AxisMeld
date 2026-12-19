@@ -126,6 +126,8 @@ struct HotboxData : HotboxVisual {
   /* An explicit click on a command in an already posted Space zone. */
   std::string zone_click_id;
   int menu_press_xy[2] = {};
+  /* Layout can move the directory when a cascade fits inward. Keep the original hit box. */
+  MenuRect pressed_directory{};
   bool tool_shown = false;
   bool component_session = false;
   bool creation_session = false;
@@ -3639,6 +3641,10 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     data.mouse_moved_since_press = false;
     data.menu_press_xy[0] = event->xy[0];
     data.menu_press_xy[1] = event->xy[1];
+    data.pressed_directory = rect.native_menu && !rect.companion && !rect.direction_label &&
+                                     !rect.owner.empty() && node && node->kind == MenuKind::Menu ?
+                                 rect :
+                                 MenuRect{};
     data.press_position[0] = x;
     data.press_position[1] = y;
     data.pending_leaf.clear();
@@ -3700,8 +3706,18 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     /* Opening a list makes its title draw-only. Keep a slightly unsteady click
      * on that same title latched, but never mask a real row, even one pixel away. */
     const bool title = data.open_path.size() == 1 && data.menu_layout.return_regions.empty();
-    if (ISMOUSE_MOTION(event->type) ||
-        (title && event->type == data.active_mouse && event->val == KM_RELEASE))
+    const bool release = event->type == data.active_mouse && event->val == KM_RELEASE;
+    /* A quick drag can end on a child without an intervening motion event. Never
+     * infer that drag from a newly placed row covering the original directory. */
+    const MenuRect &pressed = data.pressed_directory;
+    const bool child_drag = release && !title && !pressed.id.empty() && !blocked && !returned &&
+                            rect.native_menu && !rect.companion && rect.owner == pressed.id &&
+                            node && node->enabled &&
+                            ELEM(node->kind, MenuKind::Command, MenuKind::Setting) &&
+                            (x < pressed.x || x >= pressed.x + pressed.width || y < pressed.y ||
+                             y >= pressed.y + pressed.height) &&
+                            WM_event_drag_test(event, data.menu_press_xy);
+    if (ISMOUSE_MOTION(event->type) || (title && release) || child_drag)
     {
       const auto &rects = data.menu_layout.rects;
       const bool click = title && !hover && !WM_event_drag_test(event, data.menu_press_xy) &&
