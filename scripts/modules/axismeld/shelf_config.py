@@ -379,29 +379,33 @@ def position_tab(shelves, tab, index):
     return {name: shelves[name].copy() for name in names}
 
 
-def insert(shelves, tab, index, key, source=None, *, copy=False):
-    """Copy or move to a gap in the original target list, including len(items) for append."""
+def insert(shelves, tab, index, key, source=None, *, copy=False, count=1):
+    """Place consecutive items at an original-list gap. The source key identifies the first slot."""
+    if type(count) is not int or not 1 <= count <= MAX_ITEMS or (source is None and count != 1):
+        raise ValueError('Invalid shelf item count')
     if (not isinstance(tab, str) or tab not in shelves or type(index) is not int or
             not 0 <= index <= len(shelves[tab]) or not isinstance(key, str) or not key):
         raise ValueError('Invalid shelf drop')
     result = {name: items.copy() for name, items in shelves.items()}
+    block = [key]
     if source is not None:
         if not isinstance(source, tuple) or len(source) != 2:
             raise ValueError('Invalid shelf drag source')
         origin, position = source
         if (not isinstance(origin, str) or origin not in result or type(position) is not int or
-                not 0 <= position < len(result[origin]) or action(result[origin][position]) != key):
+                not 0 <= position <= len(result[origin]) - count or action(result[origin][position]) != key):
             raise ValueError('Shelf item changed during drag')
-        key = result[origin][position]
-        if isinstance(key, dict):
-            key = key.copy()
-            if 'popup' in key:
-                key['popup'] = key['popup'].copy()
+        block = result[origin][position:position + count]
+        for i, item in enumerate(block):
+            if isinstance(item, dict):
+                block[i] = item.copy()
+                if 'popup' in item:
+                    block[i]['popup'] = item['popup'].copy()
         if not copy:
-            result[origin].pop(position)
+            del result[origin][position:position + count]
             if origin == tab and position < index:
-                index -= 1
-    if len(result[tab]) >= MAX_ITEMS:
+                index -= min(count, index - position)
+    if len(result[tab]) + count > MAX_ITEMS:
         raise ValueError('Shelf is full')
-    result[tab].insert(index, key)
+    result[tab][index:index] = block
     return result

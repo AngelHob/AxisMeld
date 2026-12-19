@@ -219,6 +219,7 @@ def _publish_transfer(op, context, tab, route, value):
     record = {
         'origin': origin,
         'route': route,
+        'count': getattr(op, 'span_size', 1),
         'before': {name: current[name].copy() for name in affected},
         'after': {name: value[name].copy() for name in affected},
         'removed': {name: _removed[name] for name in affected if name in _removed},
@@ -735,6 +736,11 @@ def _restore_option(layout, context, tab):
             'copy': ('Undo Shelf Item Copy', '撤回工具架单项复制'),
             'add': ('Undo Add to Shelf Tab', '撤回拖入工具架页签'),
         }[_last_transfer['route']]
+        if _last_transfer.get('count', 1) > 1:
+            if _last_transfer['route'] == 'copy':
+                en, zh = 'Undo Copy of Shelf Items', '撤回工具架多项复制'
+            else:
+                en, zh = 'Undo Move of Shelf Items', '撤回工具架多项移动'
         op = layout.operator('axismeld.shelf_edit', text=_t(context, en, zh),
                              translate=False, icon='LOOP_BACK')
         op.action, op.tab, op.revision = 'undo_transfer', tab, _revision_token()
@@ -784,6 +790,7 @@ class AXISMELD_OT_shelf_position(_Shelf, Operator):
     stamp: StringProperty(options=_hidden)
     destination: bpy.props.EnumProperty(items=_position_pages, options={'SKIP_SAVE'})
     position: IntProperty(min=1, max=shelf_config.MAX_ITEMS, options={'SKIP_SAVE'})
+    span_size: IntProperty(default=1, min=1, max=shelf_config.MAX_ITEMS, options={'SKIP_SAVE'})
     duplicate: bpy.props.BoolProperty(options={'SKIP_SAVE'})
 
     def _current(self, context):
@@ -801,8 +808,9 @@ class AXISMELD_OT_shelf_position(_Shelf, Operator):
         _position_choices = self._choices
         self.destination = active(context)
         self.position = self.index + 1
+        self.span_size = 1
         self.duplicate = False
-        self._last_target = (self.destination, self.duplicate)
+        self._last_target = (self.destination, self.duplicate, self.span_size)
         return context.window_manager.invoke_props_dialog(
             self, width=405, title=_t(context, 'Place Shelf Item', '指定工具架位置'),
             confirm_text=_t(context, 'Apply', '应用'), translate=False)
@@ -812,15 +820,16 @@ class AXISMELD_OT_shelf_position(_Shelf, Operator):
             return None
         slots = pages()[self.destination].copy()
         if self.destination == active(context) and not self.duplicate:
-            slots.pop(self.index)
+            del slots[self.index:self.index + self.span_size]
         return slots
 
     def check(self, context):
-        target = self.destination, self.duplicate
+        target = self.destination, self.duplicate, self.span_size
         if target != self._last_target:
             self._last_target = target
             slots = self._slots(context)
-            if slots is not None and self.position > len(slots) + 1:
+            if (slots is not None and self.index + self.span_size <= len(pages()[active(context)])
+                    and self.position > len(slots) + 1):
                 self.position = len(slots) + 1
         return True
 
@@ -832,37 +841,62 @@ class AXISMELD_OT_shelf_position(_Shelf, Operator):
                          translate=False, icon='ERROR')
             return
         origin = active(context)
-        item = pages()[origin][self.index]
-        layout.label(text=f'{_title(context, origin)} · {self.index + 1} · {_label(item, context)}',
+        items = pages()[origin]
+        end = self.index + self.span_size
+        layout.label(text=f'{_title(context, origin)} · {self.index + 1} · {_label(items[self.index], context)}',
                      translate=False)
+        if len(items) - self.index > 1 or self.span_size > 1:
+            row = layout.row()
+            row.alert = end > len(items)
+            label = _t(context, 'Consecutive items', '连续项数')
+            row.prop(self, 'span_size', text=f'{label} (1–{len(items) - self.index})', translate=False)
+            if row.alert:
+                layout.label(text=_t(context, 'Range exceeds the source shelf', '范围超出来源页末尾'),
+                             icon='ERROR', translate=False)
+                return
+            if self.span_size > 1:
+                hint = _t(context, 'Source (including separators)', '来源（含分隔线）')
+                layout.label(text=f'{hint} · {self.index + 1}–{end} · {_label(items[end - 1], context)}',
+                             translate=False)
         layout.prop(self, 'destination', text=_t(context, 'Shelf', '工具架'), translate=False)
         layout.prop(self, 'duplicate', text=_t(context, 'Copy instead of moving', '保留原项并复制'),
                     translate=False)
-        if len(slots) >= shelf_config.MAX_ITEMS:
-            layout.label(text=_t(context, 'Shelf is full', '工具架已满'), icon='ERROR', translate=False)
+        if len(slots) + self.span_size > shelf_config.MAX_ITEMS:
+            free = shelf_config.MAX_ITEMS - len(slots)
+            layout.label(text=_t(context, f'Not enough space · {free} slots available',
+                                 f'目标页空间不足 · 剩余 {free} 个位置'), icon='ERROR', translate=False)
             return
         row = layout.row()
         row.alert = self.position > len(slots) + 1
-        label = _t(context, 'Final position', '最终位置')
+        label = (_t(context, 'Final position', '最终位置') if self.span_size == 1 else
+                 _t(context, 'First item position', '首项最终位置'))
         row.prop(self, 'position', text=f'{label} (1–{len(slots) + 1})', translate=False)
         if row.alert:
             return
-        slots.insert(self.position - 1, item)
-        for i in range(max(0, self.position - 2), min(len(slots), self.position + 1)):
+        first = self.position - 1
+        last = first + self.span_size - 1
+        slots[first:first] = items[self.index:end]
+        for i in range(max(0, first - 1), min(len(slots), last + 2)):
+            if first < i < last and self.span_size > 4:
+                if i == first + 1:
+                    layout.label(text=f'…  {self.span_size - 2}  …', translate=False)
+                continue
             layout.label(text=f'{i + 1} · {_label(slots[i], context)}', translate=False,
-                         icon='TRIA_RIGHT' if i == self.position - 1 else 'BLANK1')
+                         icon='TRIA_RIGHT' if first <= i <= last else 'BLANK1')
 
     def execute(self, context):
         slots = self._slots(context)
-        if slots is None or len(slots) >= shelf_config.MAX_ITEMS or self.position > len(slots) + 1:
+        if (slots is None or self.index + self.span_size > len(pages()[active(context)]) or
+                len(slots) + self.span_size > shelf_config.MAX_ITEMS or self.position > len(slots) + 1):
             self.report({'WARNING'}, _t(context, 'Shelf or position unavailable', '工具架或位置不可用'))
             return {'CANCELLED'}
         origin, tab = active(context), self.destination
         # insert() takes a gap in the original list, before it removes the source.
         gap = self.position - 1
         if not self.duplicate and tab == origin and self.index < gap:
-            gap += 1
-        value = shelf_config.insert(pages(), tab, gap, self.key, (origin, self.index), copy=self.duplicate)
+            gap += self.span_size
+        value = shelf_config.insert(pages(), tab, gap, self.key, (origin, self.index),
+                                    copy=self.duplicate, count=self.span_size)
         return _publish_transfer(self, context, tab, 'copy' if self.duplicate else 'move', value)
 
 
