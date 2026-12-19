@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R143 · 多切割当前工具标记菜单（开发中）
+
+- [多切割标记菜单](development/2026-12-20-knife-menu.md) 将已有当前工具菜单扩展至多切割，沿用原生工作区工具属性。
+
 ## 2026-12-20 · R141–R142 · 建模菜单选区保护与切片临时吸附（开发中）
 
 - [建模划选的来源保护](development/2026-12-20-modelring.md)和[切片端点吸附](development/2026-12-20-knife-slice-input.md)保持交互指向按下时的目标。

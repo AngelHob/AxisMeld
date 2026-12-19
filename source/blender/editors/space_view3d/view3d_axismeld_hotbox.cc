@@ -133,6 +133,7 @@ struct HotboxData : HotboxVisual {
   uint64_t edit_selection_stamp = 0;
   bool projection_only = false;
   bool direct_context_session = false;
+  KnifeMenuState knife_state{};
   bool conversion_session = false;
   bool history_session = false;
   HistoryHoldState history;
@@ -2036,9 +2037,82 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
   return WM_UI_HANDLER_BREAK;
 }
 
+/* Generated directly from the live tool. These actions never enter the generic
+ * command dispatcher and no external snapshot supplies their meaning. */
+static constexpr char knife_root[] = "tools.knife";
+struct KnifeChoice {
+  const char *id;
+  const char *direction;
+  const char *en;
+  const char *zh;
+  KnifeMenuSetting setting;
+  int step = 0;
+};
+static constexpr KnifeChoice knife_choices[] = {
+    {"tools.knife.half", "N", "50%", "50%", KnifeMenuSetting::Step, 2},
+    {"tools.knife.quarter", "NE", "25%", "25%", KnifeMenuSetting::Step, 4},
+    {"tools.knife.fifth", "E", "20%", "20%", KnifeMenuSetting::Step, 5},
+    {"tools.knife.tenth", "SE", "10%", "10%", KnifeMenuSetting::Step, 10},
+    {"tools.knife.twentieth", "S", "5%", "5%", KnifeMenuSetting::Step, 20},
+    {"tools.knife.custom", "SW", "Custom", "自定义", KnifeMenuSetting::Step, 1},
+    {"tools.knife.first", "W", "Snap First Point", "首点吸附", KnifeMenuSetting::First},
+    {"tools.knife.through", "NW", "Cut Through", "穿透切割", KnifeMenuSetting::Through},
+};
+
+static void knife_menu_build(MenuSnapshot &snapshot, const KnifeMenuState &state)
+{
+  const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+  MenuNode root{};
+  root.id = knife_root;
+  root.kind = MenuKind::Menu;
+  root.presentation = "radial";
+  root.enabled = true;
+  for (const KnifeChoice &choice : knife_choices) {
+    const bool step = choice.setting == KnifeMenuSetting::Step;
+    MenuNode item{};
+    item.id = choice.id;
+    item.label = zh ? choice.zh : choice.en;
+    if (step && choice.step == 1) {
+      item.label += " 1/" + std::to_string(state.divisions);
+    }
+    item.direction = choice.direction;
+    item.enabled = !state.slicing || choice.setting == KnifeMenuSetting::Through;
+    item.kind = item.enabled ? MenuKind::Command : MenuKind::Disabled;
+    item.indicator = step ? "radio" : "checkbox";
+    item.checked = step ? state.step == choice.step :
+                   choice.setting == KnifeMenuSetting::First ? state.snap_first :
+                                                               state.through;
+    if (item.enabled) {
+      item.command = item.id;
+    }
+    else {
+      item.reason = zh ? "切片时只可切换穿透" : "Only Cut Through applies to a slice";
+    }
+    root.children.push_back(std::move(item));
+  }
+  snapshot.menus.push_back(std::move(root));
+}
+
 static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf)
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
+  if (data.tool_root == knife_root) {
+    if (data.direct_context_session && leaf.enabled && leaf.kind == MenuKind::Command &&
+        leaf.command == leaf.id && source_context(C, data))
+    {
+      for (const KnifeChoice &choice : knife_choices) {
+        if (leaf.id == choice.id) {
+          const KnifeMenuState expected = data.knife_state;
+          cleanup(C, op);
+          return EDBM_knife_menu_apply(C, expected, choice.setting, choice.step) ?
+                     OPERATOR_FINISHED :
+                     OPERATOR_CANCELLED;
+        }
+      }
+    }
+    cleanup(C, op);
+    return OPERATOR_CANCELLED;
+  }
   if (data.edit_selection_stamp) {
     uint64_t current = 0;
     if (!selected_modeling_context(C, data.tool_root, &current) ||
@@ -2566,7 +2640,8 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   const bool conversion = tool_root == "context.convert";
   const bool history = tool_root == history_root;
   const bool mask = mask_tool_root(tool_root);
-  const bool tool = mask || tool_root == "tools.select" || tool_root == "tools.move" ||
+  const bool knife = tool_root == knife_root;
+  const bool tool = mask || knife || tool_root == "tools.select" || tool_root == "tools.move" ||
                     tool_root == "tools.rotate" || tool_root == "tools.scale";
   const bool direct_context = RNA_boolean_get(op->ptr, "direct_context");
   const bool from_key = RNA_boolean_get(op->ptr, "use_trigger_event");
@@ -2704,6 +2779,12 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   /* Keyboard tools already refresh on every stroke. Avoid building and measuring a
    * duplicate catalog on key-down, including for a tap that never opens a menu. */
   const bool explicit_menu = RNA_struct_property_is_set(op->ptr, "menu_json");
+  KnifeMenuState knife_state;
+  if (knife && (!direct_context || explicit_menu || from_key ||
+                !EDBM_knife_menu_state(C, knife_state)))
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
   const bool deferred = from_key && tool && !explicit_menu;
   const bool pick_first = control_press && !explicit_menu && CTX_data_mode_enum(C) == CTX_MODE_OBJECT;
   const auto pick = [&]() -> Base * {
@@ -2737,12 +2818,15 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
       return OPERATOR_PASS_THROUGH;
     }
   }
-  else if (!deferred) {
+  else if (!deferred && !knife) {
     json = playback_space ? axismeld_hotbox_refresh(C) : RNA_string_get(op->ptr, "menu_json");
   }
-  MenuSnapshot snapshot;
+  MenuSnapshot snapshot{};
   std::string error;
-  if (!deferred && !parse_menu_snapshot(json, snapshot, error)) {
+  if (knife) {
+    knife_menu_build(snapshot, knife_state);
+  }
+  else if (!deferred && !parse_menu_snapshot(json, snapshot, error)) {
     if (playback_space || pick_first) {
       return OPERATOR_PASS_THROUGH;
     }
@@ -3024,6 +3108,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   data->object_modeling_session = object_modeling;
   data->projection_only = projection_only;
   data->direct_context_session = direct_context;
+  data->knife_state = knife_state;
   data->conversion_session = conversion;
   data->history_session = history;
   data->edit_target = edit_target;

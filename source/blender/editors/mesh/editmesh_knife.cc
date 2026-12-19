@@ -6200,6 +6200,111 @@ static void knife_axismeld_step_init(KnifeTool_OpData &data,
   }
 }
 
+bool EDBM_knife_menu_state(bContext *C, KnifeMenuState &state)
+{
+  const Object *object = CTX_data_edit_object(C);
+  WorkSpace *workspace = CTX_wm_workspace(C);
+  if (!workspace || !object || object->type != OB_MESH || !object->data ||
+      (U.flag & USER_AXISMELD_BLENDER_UI) || !knife_preview_poll(C))
+  {
+    return false;
+  }
+  wmOperatorType *ot = WM_operatortype_find("MESH_OT_knife_tool", true);
+  bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  if (!ot || !tool || !STREQ(tool->idname, "builtin.knife")) {
+    return false;
+  }
+  state = {};
+  state.workspace_uid = workspace->id.session_uid;
+  state.object_uid = object->id.session_uid;
+  state.mesh_uid = id_cast<Mesh *>(object->data)->id.session_uid;
+  state.isolate_session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
+  PointerRNA props;
+  if (WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props)) {
+    state.step = RNA_enum_get(&props, "axismeld_snap_step");
+    state.divisions = RNA_int_get(&props, "axismeld_snap_divisions");
+    state.snap_first = RNA_boolean_get(&props, "axismeld_snap_first");
+    state.through = !RNA_boolean_get(&props, "use_occlude_geometry");
+  }
+  if (wmOperator *op = WM_operator_find_modal_by_type(CTX_wm_window(C), ot)) {
+    auto *data = static_cast<KnifeTool_OpData *>(op->customdata);
+    if (!data || data->region != CTX_wm_region(C) || data->vc.v3d != CTX_wm_view3d(C) ||
+        data->vc.obedit != object || !data->axismeld_snap_divisions ||
+        data->is_drag_hold || data->reposition.button || data->slice.pending ||
+        data->slice.button || data->mode == MODE_PANNING || hasNumInput(&data->num) ||
+        !knife_isolation_current(C, *data, false) ||
+        (data->slice.active && !knife_points_same_view(*data)))
+    {
+      return false;
+    }
+    state.running = true;
+    state.slicing = data->slice.active;
+    state.through = data->cut_through;
+    state.step = RNA_enum_get(op->ptr, "axismeld_snap_step");
+    state.divisions = RNA_int_get(op->ptr, "axismeld_snap_divisions");
+  }
+  return true;
+}
+
+bool EDBM_knife_menu_apply(bContext *C,
+                           const KnifeMenuState &expected,
+                           const KnifeMenuSetting setting,
+                           const int step)
+{
+  KnifeMenuState current;
+  if (!EDBM_knife_menu_state(C, current) || !(current == expected) ||
+      (current.slicing && setting != KnifeMenuSetting::Through) ||
+      (setting == KnifeMenuSetting::Step && !ELEM(step, 1, 2, 4, 5, 10, 20)))
+  {
+    return false;
+  }
+  wmOperatorType *ot = WM_operatortype_find("MESH_OT_knife_tool", false);
+  wmOperator *op = WM_operator_find_modal_by_type(CTX_wm_window(C), ot);
+  auto *data = op ? static_cast<KnifeTool_OpData *>(op->customdata) : nullptr;
+  /* Opening and cancelling the menu must not create workspace settings. */
+  PointerRNA props;
+  WM_toolsystem_ref_properties_ensure_from_operator(WM_toolsystem_ref_from_context(C), ot, &props);
+  switch (setting) {
+    case KnifeMenuSetting::Step:
+      RNA_enum_set(&props, "axismeld_snap_step", step);
+      if (data) {
+        RNA_enum_set(op->ptr, "axismeld_snap_step", step);
+        data->axismeld_snap_divisions = step == KNIFE_AXISMELD_CUSTOM_STEP ?
+                                            current.divisions :
+                                            step;
+      }
+      break;
+    case KnifeMenuSetting::First:
+      RNA_boolean_set(&props, "axismeld_snap_first", !current.snap_first);
+      break;
+    case KnifeMenuSetting::Through: {
+      const char *property = current.slicing ? "axismeld_slice_visible_only" :
+                                               "use_occlude_geometry";
+      RNA_boolean_set(&props, property, current.through);
+      if (data) {
+        RNA_boolean_set(op->ptr, property, current.through);
+        data->cut_through = !current.through;
+        if (current.slicing) {
+          data->slice.visible_only = current.through;
+        }
+      }
+      break;
+    }
+  }
+  if (data) {
+    if (current.slicing) {
+      knife_slice_update(*data);
+    }
+    else if (setting != KnifeMenuSetting::First) {
+      const float2 mouse = data->curr.mval;
+      knife_update_active(data, mouse);
+    }
+    knife_update_header(C, op, data);
+  }
+  ED_area_tag_redraw(CTX_wm_area(C));
+  return true;
+}
+
 /* One-click ring insertion belongs to the idle Knife tool. Reuse its mesh/cage hits and
  * face splitting so the gesture does not change selection mode or invoke Edge Slide. */
 enum KnifeLoopMode {

@@ -50,6 +50,27 @@ struct wmOperator;
 struct UvElement;
 struct UvElementMap;
 
+/* Current-tool marking menu. No scene pointers or live mesh elements survive a menu. */
+struct KnifeMenuState {
+  unsigned int workspace_uid = 0;
+  unsigned int object_uid = 0;
+  unsigned int mesh_uid = 0;
+  int isolate_session = 0;
+  int step = 2;
+  int divisions = 3;
+  bool snap_first = false;
+  bool through = false;
+  bool running = false;
+  bool slicing = false;
+  bool operator==(const KnifeMenuState &) const = default;
+};
+enum class KnifeMenuSetting { Step, First, Through };
+bool EDBM_knife_menu_state(bContext *C, KnifeMenuState &state);
+bool EDBM_knife_menu_apply(bContext *C,
+                           const KnifeMenuState &expected,
+                           KnifeMenuSetting setting,
+                           int step);
+
 /* `editmesh_utils.cc` */
 class EditMeshSymmetryHelper {
  public:
