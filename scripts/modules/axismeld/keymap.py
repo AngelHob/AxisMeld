@@ -315,6 +315,10 @@ def generate_keymaps(base, bindings):
             if not any(event == drag for _, event, _ in items):
                 items.append(('mesh.knife_tool', drag, {
                     'properties': [('wait_for_input', True), ('axismeld_quick_slice', True)]}))
+            shift_drag = {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG', 'shift': True}
+            if not any(overlaps(event, shift_drag) for _, event, _ in items):
+                items.append(('mesh.knife_tool', shift_drag, {
+                    'properties': [('wait_for_input', True), ('axismeld_shift_slice', True)]}))
         if (name == '3D View Tool: Edit Mesh, Bisect' and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
             # Bisect has no fallback gizmo. Keep its original drag immediately behind the macro.

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R182 · 多切割首刀从面上拖出切片（开发中）
+
+- [Shift 拖切](development/2026-12-20-shiftcuts.md) 只在多切割待命时解释 Shift 拖动，复用当前编辑笼和切片预览。
+
 ## 2026-12-20 · R181、R183 · 编辑边流和显示层行选择（开发中）
 
 - [编辑边流](development/2026-12-20-edgeflow.md) 和 [显示层行选择](development/2026-12-20-layerquick.md) 复用现有入口和数据。

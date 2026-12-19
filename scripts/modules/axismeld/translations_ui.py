@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Adjustable Face Slice': '可调面切片',
+    'Shift-drag from a face before the first cut to position an adjustable slice': '首刀前按住 Shift 从面上拖出可调切片',
     'Edit Edge Flow Options': '编辑边流选项',
     'Flow Strength': '边流强度',
     'Fit across a regular quad strip': '按规则四边面带的横向曲率拟合',

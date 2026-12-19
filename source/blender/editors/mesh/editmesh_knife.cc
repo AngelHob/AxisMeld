@@ -7193,14 +7193,92 @@ static void MESH_GGT_knife_preview(wmGizmoGroupType *type)
 /** \name Knife Operator
  * \{ */
 
+/* Only the idle Maya tool can start this gesture. Leave modified bindings and
+ * competing edit/view drags to their owners, including add-on keymap items. */
+static bool knife_shift_slice_gesture(bContext *C, const wmEvent &event)
+{
+  if (event.type != LEFTMOUSE || event.val != KM_PRESS_DRAG || event.modifier != KM_SHIFT ||
+      event.keymodifier || !ED_view3d_axismeld_maya_panel(C))
+  {
+    return false;
+  }
+  ScrArea *area = CTX_wm_area(C);
+  int start[2];
+  WM_event_drag_start_xy(&event, start);
+  if (!area || BKE_area_find_region_xy(area, RGN_TYPE_ANY, start) != CTX_wm_region(C) ||
+      BKE_area_find_region_xy(area, RGN_TYPE_ANY, event.xy) != CTX_wm_region(C))
+  {
+    return false;
+  }
+
+  wmWindowManager *wm = CTX_wm_manager(C);
+  const wmKeyMap *tool = WM_keymap_find_all(
+      wm, "3D View Tool: Edit Mesh, Knife", SPACE_VIEW3D, RGN_TYPE_WINDOW);
+  if (!tool) {
+    return false;
+  }
+  bool found = false;
+  for (const wmKeyMapItem &item : tool->items) {
+    if ((item.flag & KMI_INACTIVE) || !WM_event_match(&event, &item)) {
+      continue;
+    }
+    if (found || item.id <= 0 || (item.flag & KMI_USER_MODIFIED) || !item.ptr ||
+        !STREQ(item.idname, "MESH_OT_knife_tool") ||
+        !RNA_boolean_get(item.ptr, "axismeld_shift_slice"))
+    {
+      return false;
+    }
+    found = true;
+  }
+  if (!found) {
+    return false;
+  }
+  for (const char *name : {"Mesh", "Object Non-modal", "3D View", "3D View Generic",
+                           "AxisMeld Hotbox", "Frames", "Screen", "Window"})
+  {
+    wmKeyMap *map = WM_keymap_find_all_spaceid_or_empty(wm, name, SPACE_VIEW3D, RGN_TYPE_WINDOW);
+    if (!map || !WM_keymap_poll(C, map)) {
+      continue;
+    }
+    for (const wmKeyMapItem &item : map->items) {
+      if (!(item.flag & KMI_INACTIVE) && WM_event_match(&event, &item)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/* Test the actual press, before any cursor snapping, on the knife's edit cage. */
+static bool knife_shift_slice_face(KnifeTool_OpData &data, const wmEvent &event)
+{
+  if (!data.bvh.tree || BLI_bvhtree_get_len(data.bvh.tree) == 0) {
+    return false;
+  }
+  float2 start;
+  WM_event_drag_start_mval_fl(&event, data.region, start);
+  float3 ray, direction, origin, end;
+  if (!ED_view3d_win_to_ray_clipped_ex(
+          data.vc.depsgraph, data.region, data.vc.v3d, start, true, ray, direction, origin, end))
+  {
+    return false;
+  }
+  float distance = math::length(end - origin);
+  BMFace *face = knife_bvh_raycast(&data, origin, direction, 0.0f, &distance, nullptr, nullptr);
+  return face && !BM_elem_flag_test(face, BM_ELEM_HIDDEN) &&
+         (!data.only_select || BM_elem_flag_test(face, BM_ELEM_SELECT));
+}
+
 static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   const int loop = RNA_enum_get(op->ptr, "axismeld_insert_loop");
   const bool quick_slice = RNA_boolean_get(op->ptr, "axismeld_quick_slice");
-  if ((loop || quick_slice) &&
+  const bool shift_slice = RNA_boolean_get(op->ptr, "axismeld_shift_slice");
+  if ((loop || quick_slice || shift_slice) &&
       ((U.flag & USER_AXISMELD_BLENDER_UI) || !knife_preview_poll(C) ||
        WM_operator_find_modal_by_type(CTX_wm_window(C), op->type) ||
-       (quick_slice && (loop || event->type != MIDDLEMOUSE || event->val != KM_CLICK_DRAG))))
+       (quick_slice && (loop || event->type != MIDDLEMOUSE || event->val != KM_PRESS_DRAG)) ||
+       (shift_slice && (loop || quick_slice || !knife_shift_slice_gesture(C, *event)))))
   {
     return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
   }
@@ -7274,7 +7352,9 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
   }
 
   kcd->slice.visible_only = RNA_boolean_get(op->ptr, "axismeld_slice_visible_only");
-  if (quick_slice && !kcd->reposition.enabled) {
+  if (((quick_slice || shift_slice) && !kcd->reposition.enabled) ||
+      (shift_slice && !knife_shift_slice_face(*kcd, *event)))
+  {
     knifetool_exit(op);
     return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
   }
@@ -7334,13 +7414,14 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
       },
       {knife_workspace_change, knife_workspace_refresh});
 
-  if (quick_slice) {
+  if (quick_slice || shift_slice) {
     float2 start;
     WM_event_drag_start_mval_fl(event, kcd->region, start);
     copy_m4_m4(kcd->reposition.matrix, kcd->vc.rv3d->persmat);
     kcd->reposition.width = kcd->region->winx;
     kcd->reposition.height = kcd->region->winy;
-    knife_slice_begin(*kcd, start, float2(float(event->mval[0]), float(event->mval[1])), true);
+    knife_slice_begin(
+        *kcd, start, float2(float(event->mval[0]), float(event->mval[1])), quick_slice);
   }
   else if (!wait_for_input) {
     /* Avoid copy-paste logic. */
@@ -7409,6 +7490,12 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
                          false,
                          "Quick Slice",
                          "Drag to slice through the mesh and release to confirm");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_shift_slice",
+                         false,
+                         "Adjustable Face Slice",
+                         "Shift-drag from a face before the first cut to position an adjustable slice");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_slice_clicks",
