@@ -305,6 +305,8 @@ def available(context, command, *, cache=None, panel_preview=False):
         return sculpt_entry.available(context, command, cache=cache)
     if command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         from . import sculpt_detail_filter
+        if context.mode == 'SCULPT' and not sculpt_detail_filter.undo_ready(context):
+            return False, 'Re-enter Sculpt Mode from the interface to establish a sculpt undo step'
         if sculpt_detail_filter.AXISMELD_OT_detail_filter.poll(context):
             return True, ''
         return False, 'Use Sculpt Mode on one local, unshared static mesh without modifiers, shape keys, dynamic topology or auto-masking'

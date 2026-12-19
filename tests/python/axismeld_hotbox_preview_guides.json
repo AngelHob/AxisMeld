@@ -1,0 +1,28 @@
+{
+  "versions": [
+    "18be9589332",
+    "bf9f5a65ceb"
+  ],
+  "roots": [
+    ["common", "68952a21352672f1f316e6ad575969043f5d62f5bcc234fd7a8adc9cb589974d"],
+    ["modeling", "92692b8415b56736e1c5539e78bb977cc0c5ee48121060b815d9ae4a20ab1d61"]
+  ],
+  "prior_tree": "b172896963a5492d15e1df7c79ab283c1a0961bf15e2b0183647f7f6838ff4e4",
+  "new_commands": [
+    "sculpt.detail_filter",
+    "sculpt.detail_filter.options",
+    "view.no_gate",
+    "view.resolution_gate"
+  ],
+  "new_rows": [
+    "m3.sculpt.detail_filter"
+  ],
+  "moves": [],
+  "previous_rows": [
+    ["maya.modeling.mesh_tools.sculpting_tools", 16, {"id": "maya.modeling.mesh_tools.sculpting_tools.amplify_tool", "kind": "disabled", "label": "Amplify Tool", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.modeling.mesh_tools.sculpting_tools.amplify_tool", 0, {"id": "maya.modeling.mesh_tools.sculpting_tools.amplify_tool.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}]
+  ],
+  "restore": [
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya command adapter not implemented"}, ["maya.common.edit.keys.snap_keys"]]
+  ]
+}

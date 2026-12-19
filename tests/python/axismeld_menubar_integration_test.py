@@ -236,6 +236,9 @@ class MenubarIsolationTests(unittest.TestCase):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
         command_ids = self._restore_command_delta(
+            tree, command_ids, added_commands, 'axismeld_hotbox_preview_guides.json',
+            ['18be9589332', 'bf9f5a65ceb'], 3)
+        command_ids = self._restore_command_delta(
             tree, command_ids, added_commands, 'axismeld_hotbox_wire_panels.json',
             ['8b259c421b2', '5152b881edc'], 4)
         command_ids = self._restore_command_delta(

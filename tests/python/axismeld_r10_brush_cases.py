@@ -5,7 +5,7 @@
 from math import isclose
 
 import bpy
-from axismeld import maya_options, modeling_adapter
+from axismeld import maya_options, modeling_adapter, sculpt_detail_filter
 from axismeld.maya_menu_reference import REFERENCE_MENUS as SPACE
 from axismeld.menubar_reference import REFERENCE_MENUS as TOP
 
@@ -43,7 +43,11 @@ def _fixture(ctx):
     obj.select_set(True)
     ctx.view_layer.objects.active = obj
     assert not modeling_adapter.available(ctx, _BODY)[0]
-    assert bpy.ops.object.mode_set(mode='SCULPT') == {'FINISHED'}
+    # RNA construction bypasses the normal Add operator. Record the object
+    # before entering sculpt so Undo has an actual previous scene to restore.
+    assert bpy.ops.ed.undo_push(message='R10 Detail mesh') == {'FINISHED'}
+    assert not sculpt_detail_filter.undo_ready(ctx)
+    assert bpy.ops.object.mode_set('EXEC_DEFAULT', True, mode='SCULPT') == {'FINISHED'}
 
 
 def _data(ctx):
@@ -61,12 +65,20 @@ def _detail(api):
         group = next(row for row in root['children'] if row['id'].endswith('.sculpting_tools'))
         row = next(entry for entry in group['children'] if entry['id'].endswith('.amplify_tool'))
         assert maya_options.resolve(root['id'], row, _BODY)[0] == key
+
+    def history(stage):
+        stack = ctx.window_manager.undo_stack
+        api['log']('R10_STACK', stage, ctx.mode, ctx.active_object.name if ctx.active_object else None,
+                   stack.active_index, [(s.name, s.type, s.is_substep) for s in stack.steps][-6:])
+
     with api['view']():
         ctx = bpy.context
         _fixture(ctx)
+        history('fixture')
     yield from api['wait'](7)
     with api['view']():
         initial = _data(ctx)
+        start_index = ctx.window_manager.undo_stack.active_index
         assert all(initial[1][36:]) and not any(initial[1][:36])
         assert initial[2][22] == 0.5 and initial[2][31] == 1
         ok, reason = modeling_adapter.available(ctx, _BODY)
@@ -91,9 +103,13 @@ def _detail(api):
         assert after[27:] == before[27:]  # Full mask and hidden island.
         full, reverse, half = [after[i][2] - before[i][2] for i in (4, 13, 22)]
         assert full > 0 and isclose(reverse, full, abs_tol=1e-6) and isclose(2 * half, full, abs_tol=1e-6)
-        assert bpy.ops.ed.undo() == {'FINISHED'}
-    yield from api['wait'](6)
+        history('confirm')
+        stack = ctx.window_manager.undo_stack
+        assert stack.active_index == start_index + 1 and stack.steps[stack.active_index].type == 'SCULPT'
+    yield from api['tap']('Z', ctrl=True, count=9)
     with api['view']():
+        history('undo')
+        assert ctx.window_manager.undo_stack.active_index == start_index
         assert ctx.mode == 'SCULPT' and _data(ctx) == initial
         bpy.ops.object.mode_set(mode='OBJECT')
 

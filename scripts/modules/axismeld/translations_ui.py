@@ -967,6 +967,7 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.': '激活内置笔刷，不自动落笔。在物体模式下使用会进入雕刻模式。',
  'Select one local, unshared mesh without modifiers, shape keys, face sets or dynamic topology': '请单选一个本地独立网格，不含修改器、形态键、面组或动态拓扑',
  'Enter Sculpt Mode manually to keep your custom brush': '请手动进入雕刻模式以保留自定义笔刷',
+ 'Re-enter Sculpt Mode from the interface to establish a sculpt undo step': '请从界面重新进入雕刻模式，建立可撤销的雕刻记录。',
  'Enhance Details (Mesh Filter)…': '增强细节（网格滤镜）…',
  'Enhance Details (Mesh Filter) Options…': '增强细节（网格滤镜）选项…',
  'Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect.': '确认后对未隐藏的点应用一次雕刻滤镜，包含背面。遮罩会减弱效果。',

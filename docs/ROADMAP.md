@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R10 通道拖动反馈与视图辅助
+
+[拖动高亮](development/2026-12-19-channel-drag-feedback.md)、[取景辅助](development/2026-12-19-view-frame.md)、[整帧吸附](development/2026-12-19-key-snapping.md)、[增强细节](development/2026-12-19-model-brush.md)已接入。下步补下半区按行右键、视频序列独立开窗、点掩码和交换形态键参数。
+
 ## 2026-12-19 · R9 通道与面板操作
 
 [拖选](development/2026-12-19-channel-range.md)、[变换预览](development/2026-12-19-channel-preview.md)、[面板切换](development/2026-12-19-pane-native.md)和[曲线绑定](development/2026-12-19-curve-compatibility.md)已接入。[逐项结果](compatibility/2026-12-19-channel-range.md)记录剩余边界。下一步补通道拖动中的选择反馈、视区取景辅助、关键帧吸附和原生增强细节选项。

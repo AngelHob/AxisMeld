@@ -21,6 +21,13 @@ def _locked(sculpt):
     return sculpt.lock_x, sculpt.lock_y, sculpt.lock_z
 
 
+def undo_ready(context):
+    # A mode entered by a script without undo can leave the previous scene
+    # snapshot without this object. Do not cross that boundary on filter undo.
+    stack = context.window_manager.undo_stack
+    return bool(stack and stack.active_index >= 0 and stack.steps[stack.active_index].type == 'SCULPT')
+
+
 def _target(context):
     obj, view = context.active_object, context.space_data
     if (context.mode != 'SCULPT' or getattr(view, 'type', '') != 'VIEW_3D' or
@@ -28,6 +35,7 @@ def _target(context):
             context.region_data.use_clip_planes or view.local_view or view.use_local_collections or
             context.window_manager.is_interface_locked or context.screen.is_animation_playing or
             not context.preferences.edit.use_global_undo or not context.preferences.edit.undo_steps or
+            not undo_ready(context) or
             not obj or obj.type != 'MESH' or obj != context.sculpt_object or
             obj != context.view_layer.objects.active or tuple(context.selected_objects) != (obj,) or
             not obj.visible_get(view_layer=context.view_layer, viewport=view) or
