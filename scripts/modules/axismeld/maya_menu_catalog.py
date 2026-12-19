@@ -352,6 +352,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'modify.paint_color_attribute',
     *VERTEX_BAKE, 'color.key_selected',
     *CAMERA_VISIBILITY,
     *color_preview.CHOICES,
@@ -635,7 +636,7 @@ def rebuild_maya_menus(roots, node):
                 if command in ADAPTED_LABELS:
                     label = SPECS[command].label
                 stable = 'm3.' + command
-                if stable not in used_ids:
+                if stable not in used_ids and identifier != 'maya.common.modify.paint_attributes_tool':
                     identifier = stable
                 used_commands.add(command)
             result = node(identifier, 'command' if command else 'disabled', label,

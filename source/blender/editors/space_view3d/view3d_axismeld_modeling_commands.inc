@@ -751,6 +751,8 @@
 "mesh.wedge_face",
 "mesh.wedge_face.options",
 "mesh.wireframe_faces",
+"modify.paint_color_attribute",
+"modify.paint_color_attribute.options",
 "modify.pause_modifiers",
 "modify.prefix_hierarchy_names",
 "modify.resume_modifiers",

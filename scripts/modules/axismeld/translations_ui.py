@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Vertex Paint Color Attribute and Show Brush Settings': '顶点绘制颜色属性并显示笔刷设置',
+    'Choose an existing mesh color attribute and enter Vertex Paint.': '选择已有的网格颜色属性并进入顶点绘制。',
+    'Choose an existing mesh color attribute, enter Vertex Paint and show Tool Settings.': '选择已有的网格颜色属性，进入顶点绘制并显示工具设置。',
     'Reset Object Picking Defaults': '重置物体拾取默认值',
     'Replace the custom picking mask in this viewport. Type presets can be reapplied': '替换本视图的自定义拾取遮罩。可重新套用类型预设',
     'Replace this view’s custom picking mask?': '替换本视图的自定义拾取遮罩？',

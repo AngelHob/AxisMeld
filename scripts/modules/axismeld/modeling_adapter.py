@@ -396,6 +396,14 @@ def available(context, command, *, cache=None, panel_preview=False):
         from .object_modeling_hotbox import snapshot_targets
         from .object_modeling_ops import surface_available
         return surface_available(context, _OBJECT_CONVERSIONS[command], snapshot_targets(context, cache))
+    if call.operator == 'axismeld.paint_color_attribute':
+        from . import context_colors
+        ok, reason = _cached(cache, 'paint_color_attribute',
+                             lambda: context_colors.available(context, context_colors.PAINT, cache=cache))
+        if ok and command.endswith('.options'):
+            from . import property_navigation
+            return property_navigation.menu_panel(context, 'TOOL', hotbox=True)
+        return ok, reason
     if call.operator == 'axismeld.paint_membership':
         from . import paint_membership
         return _cached(cache, ('paint_membership', command),
@@ -457,7 +465,7 @@ def command_state(context, command):
 
 def run(context, command, *, invoke=True):
     command = _mode_command(context, command)
-    if not invoke and (command in VERTEX_BAKE or command == 'color.key_selected'):
+    if not invoke and (command in VERTEX_BAKE or command in {'color.key_selected', 'modify.paint_color_attribute'}):
         return {'CANCELLED'}
     if command == 'color.attribute_editor':
         from . import context_colors

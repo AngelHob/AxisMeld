@@ -36,6 +36,7 @@ class AXISMELD_OT_paint_color_attribute(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     attribute: StringProperty(search=_search, options={'SKIP_SAVE'})
+    show_settings: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -43,6 +44,10 @@ class AXISMELD_OT_paint_color_attribute(bpy.types.Operator):
 
     def invoke(self, context, event):
         from bl_ui.space_axismeld_layout import _t
+        if self.show_settings:
+            from .mesh_display_tools import _panel
+            if not _panel(context):
+                return {'CANCELLED'}
         self._source = menubar_runtime.source_token(context)
         if not self._source:
             return {'CANCELLED'}
@@ -58,6 +63,9 @@ class AXISMELD_OT_paint_color_attribute(bpy.types.Operator):
         layout = self.layout
         layout.label(text=self._object_name, icon='MESH_DATA', translate=False)
         layout.prop(self, 'attribute', text=_t(context, 'Color Attribute', '颜色属性'), translate=False)
+        if self.show_settings:
+            layout.label(text=_t(context, 'Show Tool Settings after confirmation', '确认后显示工具设置'),
+                         translate=False)
         for name, domain, storage, _pointer in self._before[-1]:
             if name != self.attribute:
                 continue
@@ -76,6 +84,10 @@ class AXISMELD_OT_paint_color_attribute(bpy.types.Operator):
                 self.report({'WARNING'}, _t(context, 'Object or colors changed. Reopen the menu.',
                                            '物体或颜色属性已变更，请重新打开菜单。'))
                 return {'CANCELLED'}
+            if self.show_settings:
+                from .mesh_display_tools import _panel
+                if not _panel(bpy.context):
+                    return {'CANCELLED'}
             obj = bpy.context.active_object
             mesh = obj.data
             colors = mesh.color_attributes
@@ -96,6 +108,12 @@ class AXISMELD_OT_paint_color_attribute(bpy.types.Operator):
                 if ('FINISHED' not in toggle('EXEC_DEFAULT', False) or obj.mode != 'VERTEX_PAINT' or
                         _active(colors) != self.attribute):
                     raise RuntimeError
+                if self.show_settings:
+                    ctx = bpy.context
+                    tool = ctx.workspace.tools.from_space_view3d_mode('PAINT_VERTEX', create=False)
+                    if (ctx.vertex_paint_object != obj or not tool or not tool.use_brushes or
+                            not ctx.tool_settings.vertex_paint.brush or not _panel(ctx, show=True)):
+                        raise RuntimeError
             except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
                 try:
                     if obj.mode == 'VERTEX_PAINT' and bpy.context.active_object == obj and toggle.poll():

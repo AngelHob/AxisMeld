@@ -540,6 +540,16 @@ for kind, label, maya in (('ORIGIN_GEOMETRY', 'Center Origin to Geometry', 'Cent
     _specs.append(_entry('pivot.' + kind.lower(), label, 'Modify', 'object.origin_set', kwargs={'type': kind},
                         requires='selection', section=('Object Origin',), maya=(maya,) if maya else (), line=2908,
                         difference='Uses one Blender origin; independent Maya rotate and scale pivots are not reproduced.'))
+_specs.extend((
+    op('modify.paint_color_attribute', 'Vertex Paint Color Attribute…', 'Modify',
+       'axismeld.paint_color_attribute', invoke=True, kwargs={'show_settings': False},
+       maya=('ArtPaintAttrTool',), source='scripts/modules/axismeld/context_paint.py',
+       difference='Choose an existing mesh color attribute and enter Vertex Paint.'),
+    op('modify.paint_color_attribute.options', 'Vertex Paint Color Attribute and Show Brush Settings', 'Modify',
+       'axismeld.paint_color_attribute', invoke=True, kwargs={'show_settings': True},
+       maya=('ArtPaintAttrToolOptions',), source='scripts/modules/axismeld/context_paint.py',
+       difference='Choose an existing mesh color attribute, enter Vertex Paint and show Tool Settings.'),
+))
 _specs.append(_entry('snap.live_target', 'Set Snap Target (Move)', 'Modify', 'view3d.axismeld_live',
                      modes=O + M, maya=('MakeLive',), replayable=False, undo=False,
                      difference='Use one static mesh in this view when moving another selection. Click again to clear'))

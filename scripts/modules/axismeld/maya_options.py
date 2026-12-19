@@ -59,6 +59,7 @@ _MATCH_BOXES = {
 
 
 _MODIFY_BOXES = {
+    'modify.paint_color_attribute': ('paint_attributes_tool', 'ArtPaintAttrTool'),
     'asset.add_members': ('asset.add_to_asset', 'AddToContainer'),
     'asset.remove_members': ('asset.remove_from_asset', 'RemoveFromContainer'),
     **stroke_convert_entries.MODIFY_BOXES,
