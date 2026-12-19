@@ -70,10 +70,12 @@ class _Display:
 
 
 _views = {}
+_eye_history = {}  # Scene and view layer, matching the native eye controls.
 
 
 def reset():
     _views.clear()
+    _eye_history.clear()
 
 
 def _display(context, *, write=False):
@@ -507,6 +509,8 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
         state = _display(context)
         if len(state.selected) > 1 and _identity(layer) in state.selected:
             _draw_member_batch(layout, context, state)
+        if _identity(layer) in state.selected:
+            _draw_branches(layout, context, state)
         _draw_current(layout, context, layer)
         if _writable(layer.collection) and bpy.ops.axismeld.layer_edit.poll():
             draw_edit_actions(layout, context, layer.collection, request)
@@ -546,13 +550,98 @@ def _visibility_rows(context, state):
     return sha256(repr(source).encode()).hexdigest(), rows
 
 
+def _branch_plans(context, state):
+    """Compute both actions once when a menu opens. Never retain an RNA reference."""
+    from hashlib import sha256
+
+    if not _can_choose(context):
+        return {}
+    view_layer = context.view_layer
+    owner = context.scene.session_uid, view_layer.as_pointer()
+    saved = _eye_history.get(owner)
+    if not state.selected and not saved:
+        return {}
+    rows = {}
+    chosen = set()
+    below_selected = set()
+    stack = [(view_layer.layer_collection, (), False)]
+    while stack:
+        parent, path, inherited = stack.pop()
+        for child in parent.children:
+            if child.exclude or child.collection.hide_viewport:
+                continue
+            branch = (*path, child.collection.session_uid)
+            rows[branch] = child
+            if inherited:
+                below_selected.add(branch)
+            if _identity(child) in state.selected:
+                chosen.add(branch)
+            if child.children:
+                stack.append((child, branch, inherited or branch in chosen))
+
+    live = {path: row.hide_viewport for path, row in rows.items()}
+    base = live.copy()
+    restore = (saved and saved[0] == rows.keys() and
+               all(live[path] == pair[1] for path, pair in saved[1].items()))
+    if restore:
+        for path, pair in saved[1].items():
+            base[path] = pair[0]
+    plans = {}
+    # A duplicate link under another parent is a distinct LayerCollection occurrence.
+    # Never alter a whole Collection or the eye flags of unselected descendants.
+    def plan(action, desired):
+        changes = []
+        before = {}
+        for path, value in desired.items():
+            layer = rows[path]
+            if value != live[path]:
+                if not _writable(layer.collection) or layer.is_property_readonly('hide_viewport'):
+                    return
+                changes.append((layer, live[path], value))
+            if value != base[path]:
+                before[path] = base[path], value
+        if not changes:
+            return
+        stamp = (owner, _source(context), context.workspace.session_uid, action,
+                 _menu_row(state) if action == 'ONLY' else '', _identity(view_layer.active_layer_collection),
+                 tuple((path, live[path], base[path], desired[path]) for path in rows))
+        token = sha256(repr(stamp).encode()).hexdigest()
+        record = (frozenset(rows), before) if before else None
+        plans[action] = token, changes, owner, record
+
+    if restore:
+        plan('RESTORE', base)
+    if chosen and len(chosen) == len(state.selected):
+        required = {path[:size] for path in chosen for size in range(len(path) + 1)}
+        desired = base.copy()
+        for path in rows:
+            if path in required:
+                desired[path] = False
+            elif path not in below_selected and path[:-1] in required:
+                desired[path] = True
+        plan('ONLY', desired)
+    return plans
+
+
+def _draw_branches(layout, context, state):
+    plans = _branch_plans(context, state)
+    for action, icon, en, zh in (
+            ('ONLY', 'HIDE_OFF', 'Show Only Selected Layers (View Layer)', '仅显示所选层（当前视图层）'),
+            ('RESTORE', 'LOOP_BACK', 'Restore Layer Visibility', '恢复原来的层显隐')):
+        if action not in plans:
+            continue
+        op = layout.operator('axismeld.layer_visibility', text=_t(context, en, zh), icon=icon, translate=False)
+        op.action, op.source = action, plans[action][0]
+
+
 class AXISMELD_OT_layer_visibility(Operator):
     bl_idname = 'axismeld.layer_visibility'
     bl_label = 'Selected Row Visibility'
     bl_options = {'INTERNAL', 'UNDO'}
 
     source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    action: EnumProperty(items=(('SHOW', 'Show', ''), ('HIDE', 'Hide', '')),
+    action: EnumProperty(items=(('SHOW', 'Show', ''), ('HIDE', 'Hide', ''),
+                                ('ONLY', 'Show Only Selected Layers', ''), ('RESTORE', 'Restore Layer Visibility', '')),
                          options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
@@ -562,23 +651,40 @@ class AXISMELD_OT_layer_visibility(Operator):
 
     @classmethod
     def description(cls, context, properties):
+        if properties.action == 'ONLY':
+            return _t(context, 'Change the visibility in this view layer. Keep ancestor paths and existing child '
+                      'visibility. This can affect other views and is saved in the file',
+                      '仅显示选中分支，保留父级路径和子层原显隐。影响共用此视图层的视口，会随文件保存')
+        if properties.action == 'RESTORE':
+            return _t(context, 'Restore the changed eyes from before the first isolation in this session',
+                      '恢复本次打开工程后首次层独显前的眼睛状态，仅处理由此功能改过的行')
         return _t(context, 'Set the selected eyes in this view layer. Children follow their parent. '
                   'Rendering is unchanged',
                   '切换当前视图层所选行的眼睛。子层跟随父层，不改变渲染')
 
     def execute(self, context):
-        batch = _visibility_rows(context, _display(context))
-        if not batch or batch[0] != self.source:
-            return {'CANCELLED'}
-        hide = self.action == 'HIDE'
-        changes = [(layer, old) for layer, old in batch[1] if old != hide]
+        state = _display(context)
+        branch = self.action in {'ONLY', 'RESTORE'}
+        if branch:
+            plan = _branch_plans(context, state).get(self.action)
+            if not plan or plan[0] != self.source:
+                return {'CANCELLED'}
+            _, changes, owner, record = plan
+        else:
+            batch = _visibility_rows(context, state)
+            if not batch or batch[0] != self.source:
+                return {'CANCELLED'}
+            hide = self.action == 'HIDE'
+            changes = [(layer, old, hide) for layer, old in batch[1] if old != hide]
         if not changes:
             return {'CANCELLED'}
-        if hide:
+        if any(hide for _, _, hide in changes):
             view_layer = context.view_layer
             current = view_layer.active_layer_collection.collection
             # Blender may follow the first parent of a multi-linked collection on resync.
-            for layer, _ in changes:
+            for layer, _, hide in changes:
+                if not hide:
+                    continue
                 if (current == layer.collection or
                         any(item == current for item in layer.collection.children_recursive)):
                     self.report({'WARNING'}, _t(context,
@@ -593,7 +699,7 @@ class AXISMELD_OT_layer_visibility(Operator):
 
         applied = []
         try:
-            for layer, old in changes:
+            for layer, old, hide in changes:
                 applied.append((layer, old))
                 layer.hide_viewport = hide
                 if layer.hide_viewport != hide:
@@ -613,6 +719,11 @@ class AXISMELD_OT_layer_visibility(Operator):
                 return {'FINISHED'}
             self.report({'WARNING'}, _t(context, 'Row visibility was not changed', '未更改行显隐'))
             return {'CANCELLED'}
+        if branch:
+            if record:
+                _eye_history[owner] = record
+            else:
+                _eye_history.pop(owner, None)
         context.area.tag_redraw()
         return {'FINISHED'}
 
@@ -649,6 +760,7 @@ class VIEW3D_MT_axismeld_layers(Menu):
             _tools(layout, context, state, labels=True)
             layout.separator()
         _draw_current(layout, context, context.view_layer.layer_collection, root=True)
+        _draw_branches(layout, context, state)
         layout.separator()
         if len(state.selected) > 1:
             _draw_member_batch(layout, context, state)
@@ -710,6 +822,8 @@ class VIEW3D_MT_axismeld_layer_help(Menu):
                  '右键单击已选行可选择所有选中层的成员'),
                 ('CHECKMARK', 'Current collection for new objects in this view layer.', '该视图层中新建物体的默认集合'),
                 ('HIDE_OFF', 'Click a name to isolate. The eye toggles visibility.', '单击名称独显，眼睛切换可见性'),
+                ('LOOP_BACK', 'Restore the previous eyes in Layers before saving.',
+                 '如不保留当前显隐，请在保存前用层菜单恢复'),
                 ('GROUP', 'New from selection keeps all previous memberships.', '从选择新建时保留原有集合归属'),
                 ('INFO', 'Local Collections limit visibility changes to this view.', '局部集合将显隐变化限制在本视图')):
             self.layout.label(text=_t(context, en, zh), icon=icon, translate=False)
