@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R172 · 多切割通过两次单击定义切片（开发中）
+
+- [多切割两点切片](development/2026-12-20-knife-click-slice.md) 复用原生刀具的点击、交点与可调切片，无新增几何库。
+
 ## 2026-12-20 · R169–R171 · 焊接目标提示、右栏切换和标记菜单单项复制（开发中）
 
 - [目标焊接](development/2026-12-20-weld-target.md)、[属性页切换](development/2026-12-20-righttabs.md) 和 [标记菜单单项复制](development/2026-12-20-markitems.md) 按已有工具、当前页和本次弹窗作用域接入。

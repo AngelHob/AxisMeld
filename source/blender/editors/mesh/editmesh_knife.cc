@@ -366,6 +366,7 @@ struct KnifeSlice {
   int button = 0;
   int handle = -1;
   bool pending = false;
+  bool waiting_for_second = false;
   bool active = false;
   bool quick = false;
   bool visible_only = false;
@@ -1402,6 +1403,9 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
     status.item_bool(IFACE_("Snap to Vertices"), key == AxisMeldSnapKey::Vertex, ICON_EVENT_V);
     status.opmodal(IFACE_("Cancel"), op->type, KNF_MODAL_CANCEL);
     return;
+  }
+  if (kcd->slice.waiting_for_second) {
+    status.item(IFACE_("Click Opposite Empty Space to Slice"), ICON_MOUSE_LMB);
   }
   status.opmodal(IFACE_("Cut"), op->type, KNF_MODAL_ADD_CUT);
   if (kcd->reposition.enabled) {
@@ -5573,7 +5577,7 @@ static void knife_slice_begin(KnifeTool_OpData &data,
                               const bool quick)
 {
   KnifeSlice &slice = data.slice;
-  slice.pending = false;
+  slice.pending = slice.waiting_for_second = false;
   slice.active = true;
   slice.quick = quick;
   slice.button = quick ? MIDDLEMOUSE : LEFTMOUSE;
@@ -5812,6 +5816,24 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   float snapping_increment_temp;
   const float2 mval = {float(event->mval[0]), float(event->mval[1])};
 
+  /* Keep ordinary point snapping and its finite hit list up to the second press.
+   * A loose first point alone never makes a plane or commits an edit. */
+  bool second_press = false;
+  if (kcd->slice.waiting_for_second) {
+    const bool same = knife_points_same_view(*kcd) && kcd->mode == MODE_DRAGGING &&
+                      !kcd->is_drag_hold && !kcd->angle_snapping && !kcd->axis_constrained &&
+                      !event->modifier && !event->keymodifier && BLI_stack_is_empty(kcd->undostack);
+    second_press = same && event->type == EVT_MODAL_MAP && event->val == KNF_MODAL_ADD_CUT &&
+                   event->prev_type == LEFTMOUSE && event->prev_val == KM_PRESS &&
+                   CTX_wm_area(C) &&
+                   BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) == kcd->region;
+    if (!same || event->type == EVT_MODAL_MAP || event->type == WINDEACTIVATE ||
+        ISMOUSE_WHEEL(event->type) || (ISKEYBOARD_OR_BUTTON(event->type) && event->val == KM_PRESS))
+    {
+      kcd->slice.waiting_for_second = false;
+      knife_update_header(C, op, kcd);
+    }
+  }
   if (kcd->slice.pending) {
     if (ISMOUSE_MOTION(event->type) && !event->modifier && knife_points_same_view(*kcd)) {
       if (!WM_event_drag_test(event, kcd->slice.press_xy)) {
@@ -5822,7 +5844,17 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
       knife_update_header(C, op, kcd);
       return OPERATOR_RUNNING_MODAL;
     }
-    if (event->type != TIMER) {
+    if (event->type == EVT_MODAL_MAP && event->val == KNF_MODAL_ADD_CUT &&
+        event->prev_type == LEFTMOUSE && event->prev_val == KM_RELEASE && !event->modifier &&
+        !event->keymodifier && knife_points_same_view(*kcd) &&
+        !WM_event_drag_test(event, kcd->slice.press_xy) &&
+        BLI_rcti_isect_pt_v(&kcd->region->winrct, event->xy) &&
+        RNA_boolean_get(op->ptr, "axismeld_slice_clicks"))
+    {
+      kcd->slice.waiting_for_second = true;
+      knife_update_header(C, op, kcd);
+    }
+    if (!ISTIMER(event->type)) {
       kcd->slice.pending = false;
     }
   }
@@ -6125,6 +6157,17 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
           if (kcd->mode == MODE_DRAGGING) {
             if (kcd->reposition.enabled && !kcd->is_drag_hold) {
               knife_update_active(kcd, mval);
+              /* Mesh hits have priority. Do not extend a line across the entire mesh
+               * when the two clicks were on the same side of it. */
+              if (second_press && kcd->prev.is_space() && kcd->curr.is_space() &&
+                  !kcd->curr.vert && !kcd->curr.edge && !kcd->curr.bmface &&
+                  kcd->linehits.size() >= 2 && !knife_has_cut_segment(kcd))
+              {
+                knife_slice_begin(*kcd, kcd->slice.press, mval, false);
+                ED_region_tag_redraw(kcd->region);
+                knife_update_header(C, op, kcd);
+                return OPERATOR_RUNNING_MODAL;
+              }
             }
             knife_add_cut(kcd);
             knife_point_record(*kcd, false);
@@ -7067,8 +7110,8 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
     if (retval != OPERATOR_RUNNING_MODAL) {
       return retval;
     }
-    /* A bare click in empty space still starts the ordinary Knife. Only crossing
-     * the drag threshold before releasing this first button changes the gesture. */
+    /* Only a genuinely free first point can start either slice gesture.
+     * A vertex or boundary snap always belongs to the ordinary Knife. */
     if (first_click && kcd->reposition.enabled && !kcd->angle_snapping &&
         !kcd->prev.vert && !kcd->prev.edge && !kcd->prev.bmface && kcd->prev.is_space())
     {
@@ -7121,6 +7164,12 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
                          "Quick Slice",
                          "Drag to slice through the mesh and release to confirm");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_slice_clicks",
+                         true,
+                         "Two-Click Slice",
+                         "Click empty space on opposite sides of the mesh to place a slice plane");
+  RNA_def_property_flag(prop, PROP_HIDDEN);
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_slice_visible_only",
                          false,

@@ -1373,6 +1373,9 @@ class _defs_edit_mesh:
                                     text=f"{title} ({step}%)", translate=False)
                     layout.prop(props, "axismeld_snap_first",
                                 text=_t(bpy.context, "Snap First Point to Step", "首点按步长吸附"), translate=False)
+                    if stock:
+                        layout.prop(props, "axismeld_slice_clicks",
+                                    text=_t(bpy.context, "Two-Click Slice", "两点切片"), translate=False)
                     layout.prop(props, "axismeld_slice_visible_only",
                                 text=_t(bpy.context, "Slice Visible Faces Only", "切片仅限可见面"), translate=False)
                     tool_map = bpy.context.window_manager.keyconfigs.user.keymaps.get(

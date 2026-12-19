@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Two-Click Slice': '两点切片',
+    'Click Opposite Empty Space to Slice': '单击对侧空白处切片',
+    'Click empty space on opposite sides of the mesh to place a slice plane': '在网格两侧的空白处各单击一次，放置可调整的切片平面。',
     'Collision Meshes': '碰撞网格',
     'Hide Collision Meshes': '隐藏碰撞网格',
     'Show Collision Meshes': '显示碰撞网格',
