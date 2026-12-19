@@ -369,10 +369,45 @@ def _shown(target, rows, mode, pinned):
     return result
 
 
+def _hideable_locks(target, rows):
+    result = 0
+    for i, (prop, index) in enumerate(rows):
+        if prop in {'rotation_quaternion', 'rotation_axis_angle'} and not target.lock_rotations_4d:
+            continue
+        lock, axis = channel_actions.lock_field(prop, index)
+        value = getattr(target, lock)
+        if (value if axis is None else value[axis]):
+            result |= 1 << i
+    return result
+
+
+def _set_filter(context, token, mode, pinned, mask, anchor, *, hide_locked=0):
+    if mode == 'ALL' and not hide_locked:
+        _channel_filters.pop(token, None)
+    else:
+        if len(_channel_filters) >= 64 and token not in _channel_filters:
+            old = next(iter(_channel_filters))
+            _channel_filters.pop(old)
+            _scrub_targets.pop(old, None)
+        _channel_filters[token] = mode, pinned, hide_locked
+    if token in _channel_selection:
+        shown = _channel_view(context, token)[1]
+        _channel_selection[token] = mask & shown, anchor if anchor >= 0 and shown & (1 << anchor) else -1
+        if mask & ~shown:
+            channel_sync.sync(context, token, mask & shown)
+    _scrub_targets.pop(token, None)
+    context.area.tag_redraw()
+
+
 def _channel_view(context, token):
     target = _target(context)
-    mode, pinned = _channel_filters.get(token, ('ALL', 0))
-    shown = _shown(target, channel_actions.rows(target), mode, pinned)
+    mode, pinned, hide_locked = _channel_filters.get(token, ('ALL', 0, 0))
+    rows = channel_actions.rows(target)
+    shown = _shown(target, rows, mode, pinned)
+    if hide_locked:
+        shown &= ~(hide_locked & _hideable_locks(target, rows))
+        if mode == 'ALL':
+            mode = 'LOCK_HIDE'
     mask, anchor = _channel_selection.get(token, (0, -1))
     return mode, shown, mask & shown, anchor if anchor >= 0 and shown & (1 << anchor) else -1
 
@@ -425,28 +460,13 @@ class AXISMELD_OT_channel_filter(Operator):
         _, visible, mask, anchor = view
         if self.display != repr(view) or (self.mode in {'SELECTED', 'HIDE'} and not mask):
             return {'CANCELLED'}
-        target = _target(context)
         pinned = mask if self.mode == 'SELECTED' else 0
         if self.mode == 'HIDE':
             if self.token in _scrub_preview:
                 return {'CANCELLED'}
             pinned = visible & ~mask
             anchor = -1
-        shown = _shown(target, channel_actions.rows(target), self.mode, pinned)
-        if self.mode == 'ALL':
-            _channel_filters.pop(self.token, None)
-        else:
-            if len(_channel_filters) >= 64 and self.token not in _channel_filters:
-                old = next(iter(_channel_filters))
-                _channel_filters.pop(old)
-                _scrub_targets.pop(old, None)
-            _channel_filters[self.token] = self.mode, pinned
-        if self.token in _channel_selection:
-            _channel_selection[self.token] = mask & shown, anchor if anchor >= 0 and shown & (1 << anchor) else -1
-            if mask & ~shown:
-                channel_sync.sync(context, self.token, mask & shown)
-        _scrub_targets.pop(self.token, None)
-        context.area.tag_redraw()
+        _set_filter(context, self.token, self.mode, pinned, mask, anchor)
         return {'FINISHED'}
 
 
@@ -596,6 +616,7 @@ _CHANNEL_ACTIONS = {
     'RESET': ('Reset Selected to Default', '重置所选通道为默认值', 'LOOP_BACK'),
     'LOCK': ('Lock Selected', '锁定所选通道', 'LOCKED'),
     'UNLOCK': ('Unlock Selected', '解锁所选通道', 'UNLOCKED'),
+    'LOCK_HIDE': ('Lock and Hide Selected in This View', '锁定并在本视图隐藏选定通道', 'HIDE_ON'),
 }
 
 
@@ -658,6 +679,10 @@ class AXISMELD_OT_channel_action(Operator):
     @classmethod
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
+        if properties.operation == 'LOCK_HIDE':
+            return _t(context, 'Lock selected transform channels. Hide locked rows on the active item until unlocked '
+                      'or the display filter changes. Existing keys and drivers stay intact',
+                      '锁定所选项的变换通道。在活动项上隐藏已锁行，解锁或切换显示筛选可恢复。保留已有键和驱动')
         if properties.operation == 'DUPLICATE_VALUES':
             return _t(context, 'Copy highlighted transform values from the active object without copying connections. '
                       'Skip protected channels and respect Auto Keying. Keep the clipboard unchanged.',
@@ -730,6 +755,16 @@ class AXISMELD_OT_channel_action(Operator):
                 channels = channel_actions.fields(_target(context), self.mask)
             if not channels:
                 return {'CANCELLED'}
+        if self.operation == 'LOCK_HIDE':
+            if not self.targets or self.display != repr(view) or self.token in _scrub_preview:
+                return {'CANCELLED'}
+            target = _target(context)
+            result = channel_actions.apply_selected(context, 'LOCK', channels)
+            hide = self.mask & _hideable_locks(target, channel_actions.rows(target))
+            if hide:
+                mode, pinned, previous = _channel_filters.get(self.token, ('ALL', 0, 0))
+                _set_filter(context, self.token, mode, pinned, view[2], view[3], hide_locked=previous | hide)
+            return _channel_result(self, context, self.operation, result)
         result = channel_actions.apply_selected(context, self.operation, channels)
         return _channel_result(self, context, self.operation, result)
 
@@ -1066,9 +1101,9 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
     mute_targets = (channel_mute.plans(context, _target(context), mask, targets)
                     if section in {'ALL', 'CHANNELS'} else {})
     actions = {
-        'ALL': (*animation, 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'),
+        'ALL': (*animation, 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK', 'LOCK_HIDE'),
         'CHANNELS': animation,
-        'EDIT': ('COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'),
+        'EDIT': ('COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK', 'LOCK_HIDE'),
         'OBJECT': ('KEY_ALL',),
     }[section]
     for action in actions:
@@ -1077,6 +1112,8 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
         row = layout.row()
         if action in channel_mute.COMMANDS:
             row.enabled = action in mute_targets
+        elif action == 'LOCK_HIDE':
+            row.enabled = bool(mask) and token not in _scrub_preview
         else:
             row.enabled = action in {'KEY_ALL', 'BREAKDOWN_ALL'} or bool(values if action == 'PASTE' else mask)
         if action == 'COPY':
@@ -1116,6 +1153,8 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
         layout.separator()
         channel_sync.draw(layout, context, token)
     if section == 'EDIT':
+        layout.separator()
+        layout.menu('VIEW3D_MT_axismeld_channel_names', text=_t(context, 'Channel Names', '通道名称'), translate=False)
         if context.mode == 'OBJECT':
             request = _duplicate_values(context, selected)
             en, zh, icon = _CHANNEL_ACTIONS['DUPLICATE_VALUES']
@@ -1329,6 +1368,8 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
         prefs = context.preferences.view
         chinese = prefs.use_translate_interface and prefs.language.startswith('zh')
         compact = context.region.width / context.preferences.system.ui_scale < (208 if chinese else 268)
+        from .space_axismeld_channel_controls import row_label, settings
+        names = settings(context).names if token else 'AUTO'
         number = 0
         col = layout.column(align=True)
         col.use_property_split = True
@@ -1344,17 +1385,18 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                 if token:
                     row.use_property_split = False
                     row.use_property_decorate = False
-                    split = row.split(factor=.34 if compact else .40, align=True)
+                    short = names == 'SHORT' or (names == 'AUTO' and compact)
+                    split = row.split(factor=.34 if short else .40, align=True)
                     label = split.row(align=True)
                     label.context_string_set('axismeld_channel_row', str(number))
                     label.context_string_set('axismeld_channel_view', repr(view))
                     label.context_string_set('axismeld_channel_token', token)
                     selected = bool(mask & (1 << number))
-                    title = name + ' ' + axis
-                    op = label.operator('axismeld.select_channel', text=name[0] + axis if compact else title,
-                                        text_ctxt='AxisMeld', translate=not compact, emboss=selected, depress=selected)
-                    if compact:
-                        op.full_label = title
+                    title, translated = row_label(names, name, axis, compact)
+                    op = label.operator('axismeld.select_channel', text=title, text_ctxt='AxisMeld',
+                                        translate=translated, emboss=selected, depress=selected)
+                    if not translated or compact:
+                        op.full_label = name + ' ' + axis
                     op.token, op.row, op.display = token, number, repr(view)
                     value = split.row(align=True)
                     if context.mode == 'OBJECT':

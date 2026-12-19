@@ -19,6 +19,7 @@ class Settings(NamedTuple):
     mode: str = 'INVISIBLE'
     speed: float = 1.0
     accelerate: bool = False
+    names: str = 'AUTO'
 
 
 _DEFAULT = Settings()
@@ -49,6 +50,70 @@ def response(value, prefs):
 def _token(context):
     from .space_axismeld_dock import _panel_token
     return _panel_token(context, context.area) + repr(settings(context))
+
+
+def _save(context, prefs):
+    key = _key(context)
+    if prefs == _DEFAULT:
+        _VIEWS.pop(key, None)
+    else:
+        if key not in _VIEWS:
+            live = {(scr.session_uid, space.as_pointer()) for scr in bpy.data.screens
+                    for area in scr.areas for space in area.spaces if space.type == 'VIEW_3D'}
+            for stale in _VIEWS.keys() - live:
+                del _VIEWS[stale]
+        _VIEWS[key] = prefs
+    context.area.tag_redraw()
+
+
+_NAMES = (
+    ('NICE', 'Nice', '易读'),
+    ('LONG', 'Long', '长'),
+    ('SHORT', 'Short', '短'),
+    ('AUTO', 'Fit to Width', '适应宽度'),
+)
+
+
+def row_label(mode, name, axis, compact):
+    """Return a display label and whether to translate it. RNA paths stay unchanged."""
+    if mode == 'SHORT':
+        return name[0].lower() + axis.lower(), False
+    if mode == 'LONG':
+        return name.lower() + ('Angle' if axis == 'A' else axis), False
+    if mode == 'AUTO' and compact:
+        return name[0] + axis, False
+    return name + ' ' + axis, True
+
+
+class AXISMELD_OT_channel_names(Operator):
+    bl_idname = 'axismeld.channel_names'
+    bl_label = 'Channel Names'
+    bl_options = {'INTERNAL'}
+
+    mode: EnumProperty(items=tuple((key, en, '') for key, en, _ in _NAMES), options={'HIDDEN', 'SKIP_SAVE'})
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        if (not context.area or context.area.type != 'VIEW_3D' or not is_maya_panel(context) or
+                not self.source or self.source != _token(context)):
+            return {'CANCELLED'}
+        _save(context, settings(context)._replace(names=self.mode))
+        return {'FINISHED'}
+
+
+class VIEW3D_MT_axismeld_channel_names(bpy.types.Menu):
+    bl_label = 'Channel Names'
+
+    def draw(self, context):
+        self.layout.operator_context = 'INVOKE_REGION_WIN'
+        mode = settings(context).names
+        source = _token(context)
+        for key, en, zh in _NAMES:
+            if key == 'AUTO':
+                self.layout.separator()
+            op = self.layout.operator('axismeld.channel_names', text=_t(context, en, zh), translate=False,
+                                      icon='RADIOBUT_ON' if mode == key else 'RADIOBUT_OFF')
+            op.mode, op.source = key, source
 
 
 class AXISMELD_OT_channel_controls(Operator):
@@ -101,17 +166,7 @@ class AXISMELD_OT_channel_controls(Operator):
             prefs = prefs._replace(speed=_SPEEDS[(_SPEEDS.index(prefs.speed) + step) % len(_SPEEDS)])
         else:
             prefs = prefs._replace(accelerate=not prefs.accelerate)
-        key = _key(context)
-        if prefs == _DEFAULT:
-            _VIEWS.pop(key, None)
-        else:
-            if key not in _VIEWS:
-                live = {(scr.session_uid, space.as_pointer()) for scr in bpy.data.screens
-                        for area in scr.areas for space in area.spaces if space.type == 'VIEW_3D'}
-                for stale in _VIEWS.keys() - live:
-                    del _VIEWS[stale]
-            _VIEWS[key] = prefs
-        context.area.tag_redraw()
+        _save(context, prefs)
         return {'FINISHED'}
 
 
@@ -314,4 +369,4 @@ def unregister_props():
     reset()
 
 
-classes = (AXISMELD_OT_channel_controls,)
+classes = (AXISMELD_OT_channel_controls, AXISMELD_OT_channel_names, VIEW3D_MT_axismeld_channel_names)

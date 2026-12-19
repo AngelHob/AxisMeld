@@ -385,6 +385,130 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
         layout.separator()
 
 
+def _visibility_rows(context, state):
+    """Resolve selected occurrences in this view layer, without expanding an unselected parent."""
+    from hashlib import sha256
+
+    if len(state.selected) < 2 or not _can_choose(context):
+        return None
+    view_layer = context.view_layer
+    rows = []
+    signature = []
+    pending = [(view_layer.layer_collection, ())]
+    while pending:
+        parent, path = pending.pop()
+        for layer in parent.children:
+            if layer.exclude or layer.collection.hide_viewport:
+                continue
+            token = _identity(layer)
+            branch = path + (token,)
+            if token in state.selected:
+                if not _writable(layer.collection) or layer.is_property_readonly('hide_viewport'):
+                    return None
+                rows.append((layer, layer.hide_viewport))
+                signature.append((branch, layer.name, layer.hide_viewport))
+            elif layer.hide_viewport:
+                continue
+            if layer.children:
+                pending.append((layer, branch))
+    if len(rows) != len(state.selected):
+        return None
+    source = (_source(context), context.workspace.session_uid, state.revision,
+              _identity(view_layer.active_layer_collection), signature)
+    return sha256(repr(source).encode()).hexdigest(), rows
+
+
+class AXISMELD_OT_layer_visibility(Operator):
+    bl_idname = 'axismeld.layer_visibility'
+    bl_label = 'Selected Row Visibility'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    action: EnumProperty(items=(('SHOW', 'Show', ''), ('HIDE', 'Hide', '')),
+                         options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context)
+                    and _can_choose(context))
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Set the selected eyes in this view layer. Children follow their parent. '
+                  'Rendering is unchanged',
+                  '切换当前视图层所选行的眼睛。子层跟随父层，不改变渲染')
+
+    def execute(self, context):
+        batch = _visibility_rows(context, _display(context))
+        if not batch or batch[0] != self.source:
+            return {'CANCELLED'}
+        hide = self.action == 'HIDE'
+        changes = [(layer, old) for layer, old in batch[1] if old != hide]
+        if not changes:
+            return {'CANCELLED'}
+        if hide:
+            view_layer = context.view_layer
+            current = view_layer.active_layer_collection.collection
+            # Blender may follow the first parent of a multi-linked collection on resync.
+            for layer, _ in changes:
+                if (current == layer.collection or
+                        any(item == current for item in layer.collection.children_recursive)):
+                    self.report({'WARNING'}, _t(context,
+                                'Choose a current collection outside these rows before hiding them',
+                                '请先将当前集合设在这些行及其子层之外'))
+                    return {'CANCELLED'}
+                if layer.has_selected_objects(view_layer):
+                    self.report({'WARNING'}, _t(context,
+                                'Deselect objects in these rows and their children before hiding them',
+                                '请先取消选择这些行及其子层中的物体'))
+                    return {'CANCELLED'}
+
+        applied = []
+        try:
+            for layer, old in changes:
+                applied.append((layer, old))
+                layer.hide_viewport = hide
+                if layer.hide_viewport != hide:
+                    raise RuntimeError
+        except (ReferenceError, RuntimeError, TypeError, ValueError):
+            restored = True
+            for layer, old in reversed(applied):
+                try:
+                    if layer.hide_viewport != old:
+                        layer.hide_viewport = old
+                    restored &= layer.hide_viewport == old
+                except (ReferenceError, RuntimeError, TypeError, ValueError):
+                    restored = False
+            if not restored:
+                self.report({'WARNING'}, _t(context, 'Some rows changed. Use Undo to restore visibility',
+                                            '部分行已改变，请撤销恢复显隐'))
+                return {'FINISHED'}
+            self.report({'WARNING'}, _t(context, 'Row visibility was not changed', '未更改行显隐'))
+            return {'CANCELLED'}
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def _draw_visibility(layout, context, state):
+    batch = _visibility_rows(context, state)
+    if not batch:
+        layout.label(text=_t(context, 'Choose editable rows with visible or selected parents',
+                             '请选择可编辑行，父层须显示或一并选中') if _can_choose(context) else
+                     _t(context, 'Requires Object Mode outside local views and local collections',
+                        '需要物体模式，并退出局部视图及局部集合'),
+                     translate=False, icon='INFO')
+        return
+    source, rows = batch
+    for action, icon, en, zh in (
+            ('SHOW', 'HIDE_OFF', 'Show Selected Rows (View Layer)', '显示所选行（当前视图层）'),
+            ('HIDE', 'HIDE_ON', 'Hide Selected Rows (View Layer)', '隐藏所选行（当前视图层）')):
+        row = layout.row()
+        row.enabled = any(old != (action == 'HIDE') for _, old in rows)
+        op = row.operator('axismeld.layer_visibility', text=_t(context, en, zh), icon=icon, translate=False)
+        op.action, op.source = action, source
+    layout.separator()
+
+
 class VIEW3D_MT_axismeld_layers(Menu):
     bl_label = 'Layers'
 
@@ -399,6 +523,7 @@ class VIEW3D_MT_axismeld_layers(Menu):
         _draw_current(layout, context, context.view_layer.layer_collection, root=True)
         layout.separator()
         if len(state.selected) > 1:
+            _draw_visibility(layout, context, state)
             if not state.same_parent:
                 layout.label(text=_t(context, 'Move rows under one parent only', '仅可移动同一父级下的行'),
                              translate=False, icon='INFO')
@@ -501,6 +626,7 @@ def draw_bar(layout, context, *, popup=False):
 
 classes = (
     AXISMELD_OT_layer_row,
+    AXISMELD_OT_layer_visibility,
     VIEW3D_MT_axismeld_layers,
     VIEW3D_MT_axismeld_layer_row_context,
     VIEW3D_MT_axismeld_layer_options,

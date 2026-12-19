@@ -5,6 +5,7 @@
 import bpy
 from axismeld import channel_actions
 from bpy_extras.anim_utils import action_get_channelbag_for_slot
+from . import space_axismeld_channel_ticks as ticks
 
 
 _sessions = {}
@@ -12,6 +13,7 @@ _sessions = {}
 
 def reset():
     _sessions.clear()
+    ticks.reset()
 
 
 def _source(context):
@@ -84,6 +86,11 @@ def _select(area, curves, before, after):
 
 
 def sync(context, token, mask):
+    ticks.changed(context, token)
+    _sync_graph(context, token, mask)
+
+
+def _sync_graph(context, token, mask):
     from .space_axismeld_dock import _target
     session = _sessions.get(_source(context))
     if session is None:
@@ -157,9 +164,9 @@ class AXISMELD_OT_channel_graph_sync(bpy.types.Operator):
             if len(_sessions) >= 64:
                 _sessions.pop(next(iter(_sessions)))
             _sessions[source] = {'graph': graph[2]}
-            sync(context, token, _channel_view(context, token)[2])
+            _sync_graph(context, token, _channel_view(context, token)[2])
         else:
-            sync(context, token, 0)
+            _sync_graph(context, token, 0)
             _sessions.pop(source, None)
         context.area.tag_redraw()
         return {'FINISHED'}
@@ -178,6 +185,7 @@ def draw(layout, context, token):
     op = row.operator(AXISMELD_OT_channel_graph_sync.bl_idname, text=text, translate=False,
                       icon='CHECKBOX_HLT' if active else 'CHECKBOX_DEHLT')
     op.source, op.enable = repr((token, graph and graph[2])), not active
+    ticks.draw(layout, context, token)
 
 
-classes = (AXISMELD_OT_channel_graph_sync,)
+classes = (AXISMELD_OT_channel_graph_sync, *ticks.classes)

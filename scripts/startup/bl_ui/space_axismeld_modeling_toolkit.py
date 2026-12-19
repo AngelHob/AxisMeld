@@ -4,9 +4,99 @@
 from functools import cache
 
 import bpy
-from axismeld import adapter, menubar_runtime, modeling_adapter
-from .space_axismeld_layout import _t
+from axismeld import adapter, menubar_runtime, modeling_adapter, selection_constraints as constraints
+from axismeld.translations import tip
+from .space_axismeld_layout import _t, is_maya_panel
 from .space_toolsystem_common import ToolSelectPanelHelper
+
+_PICK = constraints.PICK_ROWS
+_PICK_LABELS = {
+    _PICK['off']: ('Off', '关闭'),
+    _PICK['angle']: ('Angle', '角度'),
+    _PICK['border']: ('Border', '边界'),
+    _PICK['loop']: ('Edge Loop', '循环边'),
+    _PICK['ring']: ('Edge Ring', '并排边'),
+    _PICK['shell']: ('Shell', '壳'),
+}
+_SLIDE_LABELS = {
+    constraints.SLIDE_OFF: ('Off', '关闭'),
+    constraints.SLIDE_EDGE: ('Edge', '沿边'),
+    constraints.SLIDE_SURFACE: ('Surface', '沿表面'),
+}
+_CONSTRAINTS = {**_PICK_LABELS, **_SLIDE_LABELS, constraints.NORMALS: ('Along Normals', '沿法线')}
+
+
+class AXISMELD_OT_toolkit_constraint(bpy.types.Operator):
+    bl_idname = 'axismeld.toolkit_constraint'
+    bl_label = 'Modeling Toolkit'
+    bl_options = {'INTERNAL'}
+
+    command: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    reason: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        return tip(properties.reason)
+
+    def execute(self, context):
+        if (self.command not in _CONSTRAINTS or not self.token or not is_maya_panel(context) or
+                context.mode not in {'OBJECT', 'EDIT_MESH'}):
+            return {'CANCELLED'}
+        source = menubar_runtime._from_token(context, self.token, True)
+        if source is None or source.area != context.area:
+            return {'CANCELLED'}
+        with menubar_runtime._override(source):
+            if (self.command == constraints.NORMALS and
+                    not constraints.state(bpy.context, constraints.SLIDE_SURFACE)[1]):
+                return {'CANCELLED'}
+            return constraints.run(bpy.context, self.command)
+
+
+classes = (AXISMELD_OT_toolkit_constraint,)
+
+
+def _constraints(layout, context, token, columns):
+    active = {key for key in _CONSTRAINTS if constraints.state(context, key)[1]}
+    modes = [key for key in (*_PICK_LABELS, *_SLIDE_LABELS)
+             if key in active and key not in {_PICK['off'], constraints.SLIDE_OFF}]
+    if not modes and context.mode != 'EDIT_MESH':
+        return
+    header, body = layout.panel('AXISMELD_PT_toolkit_constraints', default_closed=True)
+    title = _t(context, 'Constraints', '约束')
+    if modes:
+        values = ' / '.join(_t(context, *_CONSTRAINTS[key]) for key in modes)
+        title = values
+    header.label(text=title, translate=False, icon='CONSTRAINT')
+    if not body:
+        return
+
+    status = {}
+    source = menubar_runtime._from_token(context, token, True)
+    if source and source.area == context.area:
+        with menubar_runtime._override(source):
+            status = {key: constraints.available(bpy.context, key) for key in _CONSTRAINTS}
+
+    def button(row, key):
+        ok, reason = status.get(key, (False, 'Requires a 3D View.'))
+        cell = row.row(align=True)
+        cell.operator_context = 'EXEC_DEFAULT'
+        cell.enabled = ok
+        op = cell.operator('axismeld.toolkit_constraint', text=_t(context, *_CONSTRAINTS[key]),
+                           translate=False, depress=key in active)
+        op.command, op.token = key, token
+        op.reason = reason or constraints.COMMANDS[key][1]
+
+    body.label(text=_t(context, 'Selection Constraints', '选择约束'), translate=False)
+    grid = body.grid_flow(row_major=True, columns=columns, even_columns=True, align=True)
+    for key in _PICK_LABELS:
+        button(grid, key)
+    body.label(text=_t(context, 'Transform Constraints (W/E/R)', '变换约束（W/E/R）'), translate=False)
+    slide = body.row(align=True) if columns == 2 else body.column(align=True)
+    for key in _SLIDE_LABELS:
+        button(slide, key)
+    if constraints.SLIDE_SURFACE in active:
+        button(body, constraints.NORMALS)
 
 _DOMAINS = (
     ('mode.object', 'OBJECT_DATA', 'Object Mode', '物体模式'),
@@ -133,6 +223,7 @@ def draw(layout, context):
     _selection(layout, context, status, edit)
     if mesh_mode:
         columns = 2 if context.region.width >= 242 * context.preferences.system.ui_scale else 1
+        _constraints(layout, context, token, columns)
         _group(layout, context, status, token, columns, ('Mesh', '网格'), _MESH)
         _group(layout, context, status, token, columns, ('Components', '组件'), components)
         _group(layout, context, status, token, columns, ('Tools', '工具'), _TOOLS)

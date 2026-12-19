@@ -98,6 +98,7 @@ _modules = [
     "space_axismeld_exchange",
     "space_axismeld_layer_edit",
     "space_axismeld_layer_bar",
+    "space_axismeld_modeling_toolkit",
     "space_axismeld_dock",
     "space_axismeld_channel_controls",
     "space_axismeld_sets",

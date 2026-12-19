@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R24 · 通道显示、层显隐、时间轴刻度和工具包约束（开发中）
+
+- [通道文字与隐藏](development/2026-12-19-channel-display.md)、[层显隐](development/2026-12-19-layer-visibility.md)、[时间轴短刻度](development/2026-12-19-channel-timeline-ticks.md)、[工具包约束](development/2026-12-19-toolkit-constraints.md) 复用原有面板、命令与编辑逻辑。
+
 ## 2026-12-19 · R23 · 通道盒受控关键点、禁用和曲线选择（开发中）
 
 - [受控关键点](development/2026-12-19-channel-breakdowns.md)、[通道禁用](development/2026-12-19-channel-mute.md)、[曲线选择](development/2026-12-19-channel-graph-sync.md) 已接入，沿用 Blender 动作槽和原生曲线，未实测。
