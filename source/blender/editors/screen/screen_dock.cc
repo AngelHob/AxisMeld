@@ -10,6 +10,7 @@
  */
 
 #include <algorithm>
+#include <memory>
 #include <string>
 
 #include "BKE_context.hh"
@@ -54,6 +55,13 @@
 #include "screen_intern.hh"
 
 namespace blender {
+
+/* One identity per live origin region, shared by none of its copies. Each
+ * detached category has its own record and only a weak link back to it. */
+struct ui::SidebarOrigin {
+  std::weak_ptr<SidebarOrigin> source;
+  std::string signature;
+};
 
 static bool screen_maya_interface_enabled(const wmWindow *win, const bool require_normal)
 {
@@ -756,6 +764,8 @@ static void dock_close_empty(bContext *C, wmOperator *op, wmWindow *win, ScrArea
   dock_refresh(win);
 }
 
+static void dock_remember_sidebar(wmWindow *owner, ScrArea *area, wmWindow *child, ScrArea *dst);
+
 static bool dock_transfer(bContext *C,
                           wmOperator *op,
                           wmWindow *srcwin,
@@ -960,6 +970,9 @@ static bool dock_transfer(bContext *C,
   for (SpaceLink *sl : replaced) {
     dock_discard(dst, sl);
   }
+  if (panel && to.action == Float) {
+    dock_remember_sidebar(srcwin, src, to.win, dst);
+  }
   dock_refresh(to.win);
   dock_context(C, srcwin, src);
   WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
@@ -989,9 +1002,50 @@ static std::string dock_menu_state(const wmWindow *win,
 static bool panel_editor_window(const wmWindow *source, const wmWindow *win);
 static std::string panel_editor_key(const wmWindow *source, const wmWindow *win, const ScrArea *area);
 
-/* A context menu has no drop coordinates. Only infer a destination when a
- * disposable child belongs to one main window with a single ordinary view. */
-static DockTarget dock_menu_sidebar(bContext *C, wmOperator *op, std::string &state)
+static std::string dock_sidebar_signature(
+    wmWindow *owner, ScrArea *area, wmWindow *child, ScrArea *dst, const char *page)
+{
+  /* Hash live editor topology only. Resizing or moving a window between
+   * monitors does not change which view owns this sidebar. */
+  uint64_t topology = 0;
+  for (const ScrArea &view : WM_window_get_active_screen(owner)->areabase) {
+    if (view.spacetype == SPACE_VIEW3D) {
+      topology = get_default_hash(topology, &view, view.v1, view.v2, view.v3, view.v4);
+    }
+  }
+  return panel_editor_key(child, owner, area) + ":" + std::to_string(topology) + ":" +
+         dock_menu_state(owner, area, screen_dock_tabs(area)) + ":" +
+         dock_menu_state(child, dst, screen_dock_tabs(dst)) + ":" + page;
+}
+
+static void dock_remember_sidebar(wmWindow *owner, ScrArea *area, wmWindow *child, ScrArea *dst)
+{
+  if (owner->parent || child->parent != owner || !child->scene ||
+      !panel_editor_window(child, owner) || area->spacetype != SPACE_VIEW3D)
+  {
+    return;
+  }
+  ARegion *sidebar = BKE_area_find_region_type(area, RGN_TYPE_UI);
+  const ARegion *floating = dock_return_region(dst, nullptr);
+  const char *page = screen_dock_page(floating);
+  if (!sidebar || screen_dock_page(sidebar) || !page) {
+    return;
+  }
+  auto &identity = sidebar->runtime->sidebar_origin;
+  if (!identity) {
+    identity = std::make_shared<ui::SidebarOrigin>();
+  }
+  auto record = std::make_shared<ui::SidebarOrigin>();
+  record->source = identity;
+  record->signature = dock_sidebar_signature(owner, area, child, dst, page);
+  floating->runtime->sidebar_origin = std::move(record);
+}
+
+/* Without a live origin, only a single ordinary view is unambiguous. */
+static DockTarget dock_menu_sidebar(bContext *C,
+                                    wmOperator *op,
+                                    std::string &state,
+                                    bool *r_original = nullptr)
 {
   wmWindow *child = CTX_wm_window(C);
   wmWindow *owner = child->parent;
@@ -1005,7 +1059,8 @@ static DockTarget dock_menu_sidebar(bContext *C, wmOperator *op, std::string &st
   }
   bScreen *screen = WM_window_get_active_screen(child);
   bScreen *main = WM_window_get_active_screen(owner);
-  const char *page = screen_dock_page(dock_return_region(src, nullptr));
+  const ARegion *floating = dock_return_region(src, nullptr);
+  const char *page = screen_dock_page(floating);
   if (!page || screen != CTX_wm_screen(C) || screen->animtimer || main->animtimer ||
       !screen->areabase.is_single() || screen->areabase.first() != src)
   {
@@ -1017,17 +1072,36 @@ static DockTarget dock_menu_sidebar(bContext *C, wmOperator *op, std::string &st
       return {};
     }
   }
+  const auto &record = floating->runtime->sidebar_origin;
+  const auto identity = record ? record->source.lock() : nullptr;
   ScrArea *target = nullptr;
+  ScrArea *original = nullptr;
+  int views = 0;
   for (ScrArea &area : main->areabase) {
-    if (area.spacetype != SPACE_VIEW3D ||
-        screen_dock_page(BKE_area_find_region_type(&area, RGN_TYPE_UI)))
-    {
+    if (area.spacetype != SPACE_VIEW3D) {
       continue;
     }
-    if (target) {
+    const ARegion *sidebar = BKE_area_find_region_type(&area, RGN_TYPE_UI);
+    if (screen_dock_page(sidebar)) {
+      continue;
+    }
+    views++;
+    target = &area;
+    if (identity && sidebar && sidebar->runtime->sidebar_origin == identity) {
+      if (original) {
+        return {};
+      }
+      original = &area;
+    }
+  }
+  if (original && record->signature == dock_sidebar_signature(owner, original, child, src, page)) {
+    target = original;
+  }
+  else {
+    original = nullptr;
+    if (views != 1) {
       return {};
     }
-    target = &area;
   }
   rcti rect;
   if (!target || target->butspacetype || !dock_valid_area(owner, target) ||
@@ -1035,8 +1109,12 @@ static DockTarget dock_menu_sidebar(bContext *C, wmOperator *op, std::string &st
   {
     return {};
   }
-  state = panel_editor_key(child, owner, target) + ":" +
-          dock_menu_state(owner, target, screen_dock_tabs(target)) + ":" + page;
+  if (r_original) {
+    *r_original = original != nullptr;
+  }
+  state = original ? "origin:" + record->signature :
+                     panel_editor_key(child, owner, target) + ":" +
+                         dock_menu_state(owner, target, screen_dock_tabs(target)) + ":" + page;
   return {owner, target, Sidebar};
 }
 
@@ -1189,8 +1267,11 @@ static void dock_menu(bContext *C, const wmEvent *event, int hit)
     item(Toggle, dock_text("Collapse Tab Group", "收拢选项卡组"));
     item(Float, dock_text("Float", "浮动"), ICON_WINDOW);
     std::string target;
-    if (dock_menu_sidebar(C, nullptr, target).action == Sidebar) {
-      PointerRNA ptr = item(Sidebar, dock_text("Return to Main Window Sidebar", "放回主窗口侧栏"));
+    bool original = false;
+    if (dock_menu_sidebar(C, nullptr, target, &original).action == Sidebar) {
+      PointerRNA ptr = item(Sidebar,
+                            original ? dock_text("Return to Original Sidebar", "放回原侧栏") :
+                                       dock_text("Return to Main Window Sidebar", "放回主窗口侧栏"));
       RNA_string_set(&ptr, "sidebar_target", target.c_str());
     }
     layout.separator();

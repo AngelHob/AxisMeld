@@ -203,7 +203,8 @@ def validate_global_bindings(base, bindings):
                             or operator == HELD_GESTURES[command]):
                         continue
                 elif command in VIEW_STEP_KEYS or command in interaction_keys.STRICT_FALLBACKS:
-                    if command in interaction_keys.OPTIONAL_OBJECT_KEYS and name == 'Mesh':
+                    if (command in interaction_keys.OPTIONAL_OBJECT_KEYS or
+                            command in interaction_keys.OBJECT_CHORDS) and name == 'Mesh':
                         continue
                     if name not in {'Object Mode', 'Mesh', 'Object Non-modal', '3D View Generic', '3D View'}:
                         continue
@@ -661,7 +662,8 @@ def smooth_key_free(keyconfigs, mode, command):
 
 def interaction_key_free(context, command, event):
     """Keep an effective custom binding ahead of an implicit Maya chord."""
-    if (command in interaction_keys.OPTIONAL_OBJECT_KEYS or command in interaction_keys.TOOL_OPTION_KEYS) and (
+    if (command in interaction_keys.OPTIONAL_OBJECT_KEYS or command in interaction_keys.OBJECT_CHORDS or
+            command in interaction_keys.TOOL_OPTION_KEYS) and (
             event.type not in KEY_TYPES or event.type.endswith('MOUSE')):
         return False
     configs = context.window_manager.keyconfigs

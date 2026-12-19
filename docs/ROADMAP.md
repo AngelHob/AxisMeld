@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R254–R256 · 在指针处重复创建、原侧栏与切换选键（开发中）
+
+- [指针处重复创建](development/2026-12-20-repeat-pointer.md)、[原侧栏身份](development/2026-12-20-sidebarorigin.md)和[相邻选键](development/2026-12-20-stepselected.md)待逐项验证。
+
 ## 2026-12-20 · R251–R253 · 镜头导航、浮窗放回和曲线撤点（开发中）
 
 - [切镜导航](development/2026-12-20-cutslider.md)、[单页放回](development/2026-12-20-panelreturn.md)与[曲线撤点](development/2026-12-20-curvereturn.md)已接入开发分支，待集中验证。

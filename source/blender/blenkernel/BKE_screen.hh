@@ -41,6 +41,7 @@ namespace ui {
 struct Layout;
 struct Block;
 struct ChannelStack;
+struct SidebarOrigin;
 }  // namespace ui
 
 struct ARegion;
@@ -650,6 +651,9 @@ struct ARegionRuntime {
 
   /** Per-sidebar UI state, allocated only for a visible AxisMeld Channel Box. */
   std::shared_ptr<ui::ChannelStack> channel_stack;
+
+  /** Only assigned when a Maya sidebar category floats directly from its owner. */
+  std::shared_ptr<ui::SidebarOrigin> sidebar_origin;
 
   /** Panel category to use between 'layout' and 'draw'. */
   const char *category = nullptr;

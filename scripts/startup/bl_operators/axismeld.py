@@ -226,6 +226,15 @@ class AXISMELD_OT_command(Operator):
                     not is_maya_panel(context) or
                     context.window.modal_operators or not interaction_key_free(context, self.command, event)):
                 return {'PASS_THROUGH'}
+            if self.command in interaction_keys.KEY_STEPS:
+                # This action resolves a potentially large key selection only once, at execution.
+                return interaction_keys.step_selected_key.run(context, self.command)
+            if self.command == interaction_keys.repeat_pointer.KEY:
+                try:
+                    return interaction_keys.repeat_pointer.invoke(context, event)
+                except (ValueError, RuntimeError) as error:
+                    self.report({'INFO'}, str(error))
+                    return {'CANCELLED'}
             allowed, hint = adapter.available(context, self.command)
             if not allowed:
                 if self.command in interaction_keys.WALK or self.command in interaction_keys.viewport_time.ACTIONS:
@@ -609,7 +618,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
             row.label(text=message, icon='ERROR')
 
 
-classes = (*control_target.classes, *pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
+classes = (*interaction_keys.step_selected_key.classes, *control_target.classes, *pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
            AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
            AXISMELD_OT_select_all_bones, AXISMELD_OT_bone_command, AXISMELD_OT_command,
            AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,

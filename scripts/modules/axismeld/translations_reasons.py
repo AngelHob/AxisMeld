@@ -7,6 +7,14 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use a Maya 3D View in Object Mode with playback stopped': '请在 Maya 界面三维视区中切到物体模式并停止播放',
+    'Open one Graph Editor or Dope Sheet in this window': '请在当前窗口打开一个曲线编辑器或摄影表',
+    'Use one selected object with an unshared editable action, no NLA tracks and Global Undo': '请只选择一个使用独立可编辑动作的物体，不含 NLA 轨道，并启用全局撤销',
+    'Select keys at one time on selected editable channels of the active object': '请在活动物体的可编辑通道上选中同一时刻的关键帧',
+    'No more keyframes to jump to in this direction': '此方向已无其他关键帧',
+    'Filter the Graph Editor or Dope Sheet to fewer channels and keys': '请先在曲线编辑器或摄影表中减少显示的通道和关键帧',
+    'The last undoable action must be a supported mesh primitive creation': '请先创建一个受支持的网格基本体，再用此快捷键重复创建',
+    'Point at the live mesh or at the grid in the viewport': '请将鼠标指向视区中的吸附目标网格或栅格',
     'Use a Maya main window with one bottom timeline and a visible header': '需要 Maya 主窗口中唯一的底部时间轴和可见标题栏',
     'Stop playback and rendering and use Object Mode in a local scene': '请停止播放和渲染，在本地场景中使用物体模式',
     'Add a timeline marker first': '请先添加时间标记',

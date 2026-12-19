@@ -6,6 +6,12 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Repeat Mesh Primitive at Pointer': '在指针处重复创建网格基本体',
+    'Step Selected Keys': '切换选定关键帧',
+    'Repeat the last native mesh primitive at the pointer on a live mesh or the grid': '在吸附目标网格或栅格的鼠标位置重复创建上一个原生网格基本体',
+    'Step from selected keys at one time in the open Graph Editor or Dope Sheet.': '从曲线编辑器或摄影表中同一时刻的选定关键帧切换到相邻关键帧。',
+    'Key selection could not be fully restored. Use Undo': '关键帧选择未能完整恢复，请撤销',
+    'Return to Original Sidebar': '放回原侧栏',
     'Camera Cut Navigation (Timeline)': '摄影机切镜导航（时间轴）',
     'Go to Camera Cut': '定位到切镜区段',
     'Show camera marker navigation on the timeline. Jumping may switch the render camera.': '在时间轴显示摄影机标记导航，跳帧可能切换渲染摄影机。',

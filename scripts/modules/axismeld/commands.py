@@ -62,6 +62,12 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(key, 'Pick Walk ' + direction.title(), direction + '_ARROW',
               difference='Walk visible, selectable parents, children or siblings in view layer order.')
       for key, direction in interaction_keys.WALK.items()),
+    Command(interaction_keys.repeat_pointer.KEY, 'Repeat Mesh Primitive at Pointer', 'G', shift=True,
+            difference=interaction_keys.repeat_pointer.HINT),
+    Command(interaction_keys.step_selected_key.PREVIOUS, 'Select Previous Key', 'COMMA', ctrl=True, alt=True,
+            difference='Step from selected keys at one time in the open Graph Editor or Dope Sheet.'),
+    Command(interaction_keys.step_selected_key.NEXT, 'Select Next Key', 'PERIOD', ctrl=True, alt=True,
+            difference='Step from selected keys at one time in the open Graph Editor or Dope Sheet.'),
     Command(interaction_keys.SEARCH, 'Menu Search...', 'F', ctrl=True,
             difference='Search menu commands in the current 3D viewport.'),
     Command('file.create_reference', 'Create Reference (Link)...', 'R', ctrl=True,

@@ -4,6 +4,7 @@
 
 from . import cycle_background, cycle_rig, file_references, hotbox_rows_key, manipulator_size, menubar_visibility
 from . import mask_menu, pixel_move_entries, select_bones_entries, viewport_time
+from . import repeat_pointer, step_selected_key
 from .tool_hotbox import TRANSFORM_OPTIONS
 
 CREATE_CAMERA = 'view.create_camera_from_view'
@@ -20,7 +21,9 @@ ARRANGEMENTS = {
 # These viewport commands already have menu handlers. Expose editable, unassigned keys only.
 CAMERA_ACTIONS = ('view.cycle_through_cameras', 'view.select_camera')
 OPTIONAL_OBJECT_KEYS = frozenset((*ARRANGEMENTS, *CAMERA_ACTIONS))
-STRICT_FALLBACKS = VIEW_FALLBACKS | OPTIONAL_OBJECT_KEYS
+KEY_STEPS = frozenset({step_selected_key.PREVIOUS, step_selected_key.NEXT})
+OBJECT_CHORDS = KEY_STEPS | {repeat_pointer.KEY}
+STRICT_FALLBACKS = VIEW_FALLBACKS | OPTIONAL_OBJECT_KEYS | OBJECT_CHORDS
 DEFAULT_MATERIAL = 'view.use_default_material'
 RECENT_TOOL = 'tool.recent'
 ISOLATE_SELECTED = 'display.isolate_selected'
@@ -36,8 +39,8 @@ MODELING = PIXEL_MOVE | frozenset({'selection.vertex_face_pick', 'display.toggle
 PANEL_CHORDS = {CREATE_CAMERA: 'C', DEFAULT_MATERIAL: 'FIVE'}
 WALK = {'selection.walk_' + direction.lower(): direction for direction in ('UP', 'DOWN', 'LEFT', 'RIGHT')}
 VIEW_TIME = frozenset((*viewport_time.ACTIONS, *viewport_time.PIES))
-REPEAT = viewport_time.REPEAT | frozenset(WALK)
-OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK, *OPTIONAL_OBJECT_KEYS})
+REPEAT = viewport_time.REPEAT | frozenset(WALK) | KEY_STEPS
+OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA, *WALK, *OPTIONAL_OBJECT_KEYS, *OBJECT_CHORDS})
 VIEW = (menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS |
         {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | VIEW_FALLBACKS | SIZE_KEYS | VIEW_TIME)
 KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED, VIRTUAL_TIME}
@@ -45,6 +48,9 @@ ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS,
                          TOOL_OPTION_KEYS, {VIRTUAL_TIME, VIEW_HOME})
 ALIASES = {
     'SearchEngine': SEARCH,
+    'RepeatLastActionAtMousePosition': repeat_pointer.KEY,
+    'SelectPreviousKey': step_selected_key.PREVIOUS,
+    'SelectNextKey': step_selected_key.NEXT,
     'GoToDefaultView': VIEW_HOME,
     **{rtc + 'Options': key for key, (_, _, rtc) in TRANSFORM_OPTIONS.items()},
     'CycleThroughCameras': 'view.cycle_through_cameras',
@@ -75,6 +81,10 @@ ALIASES = {
 
 
 def backend(key):
+    if key == repeat_pointer.KEY:
+        return repeat_pointer
+    if key in KEY_STEPS:
+        return step_selected_key
     if key in ARRANGEMENTS:
         from . import viewport_actions
         return viewport_actions
@@ -124,7 +134,7 @@ def available(context, key):
 
 
 def run(context, key):
-    if not available(context, key)[0]:
+    if key == repeat_pointer.KEY or not available(context, key)[0]:
         return {'CANCELLED'}
     if key == SEARCH:
         import bpy
