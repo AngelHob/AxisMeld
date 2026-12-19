@@ -4,7 +4,7 @@
 from itertools import count
 
 import bpy
-from bpy.props import EnumProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 from bpy.types import Menu, Operator
 
 from .space_axismeld_layer_edit import _source, _writable
@@ -19,6 +19,7 @@ class _Display:
         self.row = ''
         self.alphabetical = False
         self.make_current = False
+        self.isolate_names = False
         self.orders = {}
 
     @property
@@ -153,6 +154,7 @@ _ACTIONS = {
     'RESET': ('Restore Collection Order', '恢复集合顺序'),
     'CURRENT': ('Choose the default collection for new objects in this view layer. Existing objects stay put',
                 '为该视图层新建的物体指定默认集合，不移动现有物体'),
+    'NAME_ISOLATE': ('Click Layer Names to Isolate (Blender)', '单击层名独显（Blender）'),
     'NEW_CURRENT': ('Offer to make new collections current when created here, for this session',
                     '本次会话从这里新建集合时，默认将其设为当前集合'),
 }
@@ -207,6 +209,80 @@ def _draw_current(layout, context, layer, *, root=False):
             text=label, icon='CHECKMARK' if current else 'OUTLINER_COLLECTION')
 
 
+def _native_index(root, target):
+    """Match BKE_layer_collection_from_index, including excluded occurrences."""
+    pending = [root]
+    index = 0
+    while pending:
+        parent = pending.pop()
+        group = list(parent.children)
+        for layer in group:
+            index += 1
+            if layer == target:
+                return index
+        pending.extend(reversed(group))
+    return None
+
+
+class AXISMELD_OT_layer_name(Operator):
+    bl_idname = 'axismeld.layer_name'
+    bl_label = 'Display Layer'
+    bl_options = {'INTERNAL'}
+
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    title: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context))
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context,
+                  'Select a layer and make it current for new objects if available. '
+                  'Shift selects a range, Ctrl toggles, double-click edits. Alt isolates, Alt+Shift extends',
+                  '选中此层，条件允许时将新物体建在此集合。Shift 连选，Ctrl 增减，双击编辑。'
+                  'Alt 独显，Alt＋Shift 扩展独显')
+
+    def invoke(self, context, event):
+        if (self.source != repr((_source(context), context.workspace.session_uid)) or
+                event.oskey or event.hyper or event.is_repeat):
+            return {'CANCELLED'}
+        _, layer = _row(context, self.token)
+        if not layer or layer.name != self.title:
+            return {'CANCELLED'}
+        state = _display(context, write=True)
+        if state.isolate_names:
+            return {'CANCELLED'}
+        if self.axismeld_show_settings:
+            if (not _writable(layer.collection) or not bpy.ops.axismeld.layer_properties.poll()):
+                return {'CANCELLED'}
+            result = bpy.ops.axismeld.layer_properties(
+                'INVOKE_DEFAULT', True, token=str(layer.collection.session_uid), row_request=_request(context, layer))
+            return {'FINISHED'} if 'RUNNING_MODAL' in result else result
+        if event.alt:
+            if event.ctrl or not bpy.ops.object.hide_collection.poll():
+                return {'CANCELLED'}
+            index = _native_index(context.view_layer.layer_collection, layer)
+            if index is None:
+                return {'CANCELLED'}
+            return bpy.ops.object.hide_collection('EXEC_DEFAULT', True, collection_index=index, extend=event.shift)
+        if event.ctrl or event.shift:
+            if event.ctrl == event.shift or not state.choose(context, self.token, span=event.shift):
+                return {'CANCELLED'}
+            if (event.ctrl and self.token not in state.selected and
+                    context.view_layer.active_layer_collection == layer):
+                root = context.view_layer.layer_collection
+                _make_current(context, _destination(context, _identity(root)))
+        else:
+            state.row = self.token
+            _make_current(context, _destination(context, self.token))
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
 class AXISMELD_OT_layer_row(Operator):
     bl_idname = 'axismeld.layer_row'
     bl_label = 'Display Layer Order'
@@ -247,7 +323,9 @@ class AXISMELD_OT_layer_row(Operator):
         if self.source != repr(_source(context)):
             return {'CANCELLED'}
         state = _display(context, write=True)
-        if self.action == 'NEW_CURRENT':
+        if self.action == 'NAME_ISOLATE':
+            state.isolate_names = not state.isolate_names
+        elif self.action == 'NEW_CURRENT':
             state.make_current = not state.make_current
         elif self.action in {'ALPHA', 'MANUAL', 'RESET'}:
             state.alphabetical = self.action == 'ALPHA'
@@ -273,6 +351,24 @@ def _button(row, source, action, token='', **kwargs):
     op = row.operator('axismeld.layer_row', translate=False, **kwargs)
     op.source, op.action, op.token = source, action, token
     return op
+
+
+def name_control(context):
+    state = _display(context)
+    if state.isolate_names:
+        return None
+    source = repr((_source(context), context.workspace.session_uid))
+
+    def draw(row, child, icon):
+        token = _identity(child)
+        old = row.operator_context
+        row.operator_context = 'INVOKE_DEFAULT'
+        op = row.operator('axismeld.layer_name', text=child.name, icon=icon, translate=False,
+                          emboss=token in state.selected, depress=token in state.selected)
+        op.source, op.token, op.title = source, token, child.name
+        row.operator_context = old
+
+    return draw
 
 
 def collection_controls(context, draw_members):
@@ -805,6 +901,8 @@ class VIEW3D_MT_axismeld_layer_options(Menu):
         self.layout.template_search(context.window, 'view_layer', context.scene, 'view_layers',
                                     new='scene.view_layer_add', unlink='scene.view_layer_remove')
         self.layout.prop(context.space_data, 'use_local_collections')
+        _button(self.layout, source, 'NAME_ISOLATE', text=_t(context, *_ACTIONS['NAME_ISOLATE']),
+                icon='CHECKBOX_HLT' if state.isolate_names else 'CHECKBOX_DEHLT')
         _button(self.layout, source, 'NEW_CURRENT',
                 text=_t(context, 'Make New Collections Current', '将新建集合设为当前'),
                 icon='CHECKBOX_HLT' if state.make_current else 'CHECKBOX_DEHLT')
@@ -814,6 +912,13 @@ class VIEW3D_MT_axismeld_layer_help(Menu):
     bl_label = 'Help'
 
     def draw(self, context):
+        name_help = (
+            (('HIDE_OFF', 'Click a name to isolate. Shift-click to extend.', '单击层名独显，Shift 单击扩展独显'),)
+            if _display(context).isolate_names else (
+                ('CHECKMARK', 'Click a name to set the current layer. Double-click to edit.',
+                 '单击层名设为当前集合，双击编辑名称和颜色'),
+                ('HIDE_OFF', 'Alt-click a name to isolate. Options restores Blender clicks.',
+                 'Alt 单击独显。“选项”可恢复 Blender 单击方式')))
         for icon, en, zh in (
                 ('RADIOBUT_ON', 'Circle selects a row. Arrows reorder this view only.', '圆点选行，箭头只调整本视图顺序'),
                 ('RADIOBUT_ON', 'Shift selects a range. Ctrl toggles a row.', 'Shift 选连续行，Ctrl 增减单行'),
@@ -821,7 +926,7 @@ class VIEW3D_MT_axismeld_layer_help(Menu):
                 ('RESTRICT_SELECT_OFF', 'Right-click a selected row to select members of all selected layers.',
                  '右键单击已选行可选择所有选中层的成员'),
                 ('CHECKMARK', 'Current collection for new objects in this view layer.', '该视图层中新建物体的默认集合'),
-                ('HIDE_OFF', 'Click a name to isolate. The eye toggles visibility.', '单击名称独显，眼睛切换可见性'),
+                *name_help,
                 ('LOOP_BACK', 'Restore the previous eyes in Layers before saving.',
                  '如不保留当前显隐，请在保存前用层菜单恢复'),
                 ('GROUP', 'New from selection keeps all previous memberships.', '从选择新建时保留原有集合归属'),
@@ -870,6 +975,7 @@ def draw_bar(layout, context, *, popup=False):
 
 
 classes = (
+    AXISMELD_OT_layer_name,
     AXISMELD_OT_layer_row,
     AXISMELD_OT_layer_visibility,
     AXISMELD_OT_layer_selected_members,

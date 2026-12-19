@@ -1859,10 +1859,11 @@ class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
     def _draw_collection(self, *args):
         from .space_view3d import VIEW3D_PT_collections
         from .space_axismeld_layer_edit import draw_actions
-        from .space_axismeld_layer_bar import collection_controls
+        from .space_axismeld_layer_bar import collection_controls, name_control
         members, order = collection_controls(bpy.context, _draw_layer_members)
         return VIEW3D_PT_collections._draw_collection(self, *args, draw_members=members,
-                                                      draw_actions=draw_actions, order_children=order)
+                                                      draw_actions=draw_actions, order_children=order,
+                                                      draw_name=name_control(bpy.context))
 
     def draw(self, context):
         from .space_view3d import VIEW3D_PT_collections

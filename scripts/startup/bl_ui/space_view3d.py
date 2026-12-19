@@ -6413,7 +6413,7 @@ class VIEW3D_PT_collections(Panel):
     bl_options = {'DEFAULT_CLOSED'}
 
     def _draw_collection(self, layout, view_layer, use_local_collections, collection, index, *,
-                         draw_members=None, draw_actions=None, order_children=None):
+                         draw_members=None, draw_actions=None, order_children=None, draw_name=None):
         need_separator = index
         # A display-only sibling order must not renumber Blender's hide/isolate targets.
         # Count all children, including excluded ones, and recurse in native order.
@@ -6450,10 +6450,13 @@ class VIEW3D_PT_collections(Panel):
             subrow.alignment = 'LEFT'
             if draw_members is not None:
                 icon = draw_members(subrow, child, icon)
-            subrow.operator(
-                "object.hide_collection", text=child.name, icon=icon, emboss=False,
-                translate=draw_members is None,
-            ).collection_index = child_index
+            if draw_name is not None:
+                draw_name(subrow, child, icon)
+            else:
+                subrow.operator(
+                    "object.hide_collection", text=child.name, icon=icon, emboss=False,
+                    translate=draw_members is None,
+                ).collection_index = child_index
 
             sub = row.split()
             subrow = sub.row(align=True)
