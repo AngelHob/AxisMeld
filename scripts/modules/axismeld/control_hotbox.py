@@ -162,6 +162,40 @@ def attach(context, menus, shape):
     ))
 
 
+def mode_target(context, command):
+    if command not in {'selection.toggle_component', 'mode.object'}:
+        return None
+    shape = domain(context)
+    if not shape:
+        return None
+    if command == 'mode.object' or context.mode != 'OBJECT':
+        return shape, 'object'
+    return shape, 'lattice' if shape == 'LATTICE' else 'cv'
+
+
+def mode_available(context, target):
+    return _available(context, *target)
+
+
+def switch_mode(context, target):
+    import bpy
+    shape, key = target
+    editing = context.mode != 'OBJECT'
+    if key == 'object':
+        return bpy.ops.object.mode_set('EXEC_DEFAULT', True, mode='OBJECT') if editing else {'FINISHED'}
+    if key in {'cv', 'lattice'}:
+        if not editing:
+            result = bpy.ops.axismeld.mask_points('EXEC_DEFAULT', True, show_lattice=key == 'lattice')
+            if 'FINISHED' not in result:
+                return result
+        # Re-selecting the active component domain restores its own hidden points only.
+        flag = _VISIBLE.get(shape)
+        if flag and hasattr(context.space_data, flag) and not getattr(context.space_data, flag):
+            setattr(context.space_data, flag, True)
+        return {'FINISHED'}
+    return {'CANCELLED'}
+
+
 def run(context, command, source):
     import bpy
     if _COMMAND_ROWS.get(source) != command:
@@ -177,26 +211,17 @@ def run(context, command, source):
                 'VIEW3D_MT_edit_lattice_context_menu' if shape == 'LATTICE' else
                 'VIEW3D_MT_edit_curve_context_menu')
         return bpy.ops.wm.call_menu('INVOKE_DEFAULT', name=name)
-    if key == 'object':
-        return bpy.ops.object.mode_set(mode='OBJECT') if editing else {'FINISHED'}
-    if key in {'cv', 'lattice'}:
-        if not editing:
-            result = bpy.ops.axismeld.mask_points(show_lattice=key == 'lattice')
-            if 'FINISHED' not in result:
-                return result
-        # Re-selecting the active component domain restores its own hidden points only.
-        flag = _VISIBLE.get(shape)
-        if flag and hasattr(context.space_data, flag) and not getattr(context.space_data, flag):
-            setattr(context.space_data, flag, True)
-        return {'FINISHED'}
+    if key in {'object', 'cv', 'lattice'}:
+        return switch_mode(context, (shape, key))
     if key in _PICKS or key == 'hull':
         if key == 'hull' and shape != 'SURFACE':
-            return bpy.ops.curve.select_linked('EXEC_DEFAULT')
+            return bpy.ops.curve.select_linked('EXEC_DEFAULT', True)
         from . import modeling_adapter
         return modeling_adapter.run(context, _PICKS.get(key, 'selection.surface_hull'))
     ops = _selection_ops(context)
     if key in _SELECT:
-        return ops.select_all(action=_SELECT[key])
+        return ops.select_all('EXEC_DEFAULT', True, action=_SELECT[key])
     if key in {'more', 'less'}:
-        return ops.select_more() if key == 'more' else ops.select_less()
+        op = ops.select_more if key == 'more' else ops.select_less
+        return op('EXEC_DEFAULT', True)
     return {'CANCELLED'}

@@ -34,7 +34,9 @@ _GESTURE_COMMANDS = {value: key for key, value in HELD_GESTURES.items() if key !
 _GESTURE_COMMANDS[COMPONENT_PIVOT] = 'transform.edit_pivot'
 MASK_TOGGLE = 'selection.toggle_component'
 MASK_RETURN = 'axismeld.mask_return'
-MASK_MAPS = {'EDIT_ARMATURE': 'Armature', 'PARTICLE': 'Particle'}
+CONTROL_MAPS = {'EDIT_CURVE': 'Curve', 'EDIT_SURFACE': 'Curve', 'EDIT_LATTICE': 'Lattice'}
+CONTROL_CLEAR = 'axismeld.control_clear'
+MASK_MAPS = {'EDIT_ARMATURE': 'Armature', 'PARTICLE': 'Particle', **CONTROL_MAPS}
 BONE_MAPS = ('Armature', 'Pose')
 SELECTION_MAPS = ('Object Mode', 'Mesh', *BONE_MAPS)
 RING_FALLBACKS = {'UP_ARROW': 'mesh.select_more', 'DOWN_ARROW': 'mesh.select_less'}
@@ -57,6 +59,8 @@ def gesture_command(item):
 def command_operator(command, keymap):
     if command == MASK_TOGGLE and keymap in MASK_MAPS.values():
         return MASK_RETURN
+    if command == 'selection.clear' and keymap in CONTROL_MAPS.values():
+        return CONTROL_CLEAR
     if command in PIVOT_KEYS and keymap == 'Mesh':
         return COMPONENT_PIVOT
     if command in HELD_GESTURES:
@@ -470,17 +474,19 @@ def generate_keymaps(base, bindings):
                        {'items': hotbox_items}))
     from . import paint_return_keys
     paint_return_keys.install(result, bindings)
-    # Supplemental exit only. Never remove a mode's native binding or reject a valid mesh profile.
-    event = bindings.get(MASK_TOGGLE)
+    # Supplemental bindings never displace native controls or invalidate a mesh profile.
     for name, args, content in result:
         if (name not in MASK_MAPS.values() or args.get('modal') or args.get('space_type') != 'EMPTY' or
                 args.get('region_type', 'WINDOW') != 'WINDOW'):
             continue
         items = content['items']
-        items[:] = [item for item in items if item[0] != MASK_RETURN]
-        if (event and not event['type'].endswith('MOUSE') and
-                not any(overlaps(item[1], event) for item in items)):
-            items.append((MASK_RETURN, dict(event), {'properties': [('command', MASK_TOGGLE)]}))
+        items[:] = [item for item in items if item[0] not in {MASK_RETURN, CONTROL_CLEAR}]
+        commands = (MASK_TOGGLE, 'selection.clear') if name in CONTROL_MAPS.values() else (MASK_TOGGLE,)
+        for command in commands:
+            event = bindings.get(command)
+            if (event and not event['type'].endswith('MOUSE') and
+                    not any(overlaps(item[1], event) for item in items)):
+                items.append((command_operator(command, name), dict(event), {'properties': [('command', command)]}))
     return result
 
 

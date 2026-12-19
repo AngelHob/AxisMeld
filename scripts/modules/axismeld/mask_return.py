@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Conditional Object / Component exit for particle and armature editing."""
+"""Conditional mode exit and control-point deselection in Maya viewports."""
 
 import bpy
 from bpy.props import StringProperty
 
 from .commands import PRESET_NAME
-from .keymap import MASK_MAPS, MASK_RETURN, MASK_TOGGLE, _map_modes
+from .keymap import CONTROL_CLEAR, CONTROL_MAPS, MASK_MAPS, MASK_RETURN, MASK_TOGGLE, _map_modes
 from .profiles import KEY_TYPES, MODIFIERS
 
 
@@ -15,7 +15,8 @@ def _overlap(item, event):
         getattr(item, mod) in (-1, int(getattr(event, mod))) for mod in (*MODIFIERS, 'hyper')))
 
 
-def _free(configs, mode, event):
+def _free(configs, mode, event, command=MASK_TOGGLE):
+    operator = MASK_RETURN if command == MASK_TOGGLE else CONTROL_CLEAR
     # Respect the merged keymap, including shortcuts added after the preset was built.
     for km in getattr(configs.addon, 'keymaps', ()):
         if mode in _map_modes(km) and any(k.active and _overlap(k, event) for k in km.keymap_items):
@@ -27,10 +28,10 @@ def _free(configs, mode, event):
         if not scopes:
             continue
         if km.name in {'Object Mode', 'Mesh'}:
-            # A native edit or disable of either primary item must not leave a stale F8.
+            # A native edit or disable of either primary item must not leave a stale shortcut.
             for k in km.keymap_items:
                 if (k.active and k.idname == 'axismeld.command' and
-                        getattr(k.properties, 'command', '') == MASK_TOGGLE and _overlap(k, event)):
+                        getattr(k.properties, 'command', '') == command and _overlap(k, event)):
                     owners.add(km.name)
             continue
         if mode not in scopes:
@@ -38,8 +39,8 @@ def _free(configs, mode, event):
         for k in km.keymap_items:
             if not k.active or not _overlap(k, event):
                 continue
-            if (km.name != mode or k.idname != MASK_RETURN or k.value != 'PRESS' or k.any or
-                    k.key_modifier != 'NONE' or getattr(k.properties, 'command', '') != MASK_TOGGLE or
+            if (km.name != mode or k.idname != operator or k.value != 'PRESS' or k.any or
+                    k.key_modifier != 'NONE' or getattr(k.properties, 'command', '') != command or
                     mode in owners):
                 return False
             owners.add(mode)
@@ -47,13 +48,7 @@ def _free(configs, mode, event):
     return mode in owners and (direct_edit or {'Object Mode', 'Mesh'} <= owners)
 
 
-class AXISMELD_OT_mask_return(bpy.types.Operator):
-    bl_idname = MASK_RETURN
-    bl_label = 'Object / Component'
-    bl_options = {'INTERNAL'}
-
-    command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-
+class _ConditionalKey:
     def invoke(self, context, event):
         from bl_ui.space_axismeld_layout import is_maya_panel
 
@@ -61,7 +56,7 @@ class AXISMELD_OT_mask_return(bpy.types.Operator):
             mode = MASK_MAPS.get(context.mode)
             configs = context.window_manager.keyconfigs
             obj = context.active_object
-            if (not mode or self.command != MASK_TOGGLE or not configs.user or
+            if (not mode or self.command != self.expected or not configs.user or
                     configs.active.name != PRESET_NAME or not is_maya_panel(context) or
                     context.area.type != 'VIEW_3D' or context.region.type != 'WINDOW' or
                     context.area.spaces.active != context.space_data or context.window.modal_operators or
@@ -69,16 +64,47 @@ class AXISMELD_OT_mask_return(bpy.types.Operator):
                     event.type not in KEY_TYPES or event.type.endswith('MOUSE') or
                     not obj or obj != context.view_layer.objects.active):
                 return {'PASS_THROUGH'}
-            if mode == 'Armature':
+            if context.mode in CONTROL_MAPS:
+                if (obj.type != context.mode.removeprefix('EDIT_') or
+                        obj.mode != 'EDIT' or context.edit_object != obj):
+                    return {'PASS_THROUGH'}
+            elif self.command != MASK_TOGGLE:
+                return {'PASS_THROUGH'}
+            elif mode == 'Armature':
                 if obj.type != 'ARMATURE' or obj.mode != 'EDIT' or context.edit_object != obj:
                     return {'PASS_THROUGH'}
             elif obj.mode != 'PARTICLE_EDIT':
                 return {'PASS_THROUGH'}
-            if not bpy.ops.object.mode_set.poll() or not _free(configs, mode, event):
+            if not _free(configs, mode, event, self.command):
                 return {'PASS_THROUGH'}
+            if self.command == MASK_TOGGLE:
+                if not bpy.ops.object.mode_set.poll():
+                    return {'PASS_THROUGH'}
+            else:
+                from . import adapter
+                if not adapter.available(context, self.command)[0]:
+                    return {'PASS_THROUGH'}
         except (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError):
             return {'PASS_THROUGH'}
-        return bpy.ops.object.mode_set('EXEC_DEFAULT', True, mode='OBJECT', toggle=False)
+        if self.command == MASK_TOGGLE:
+            return bpy.ops.object.mode_set('EXEC_DEFAULT', True, mode='OBJECT', toggle=False)
+        return adapter.run(context, self.command, invoke=False)
 
 
-classes = (AXISMELD_OT_mask_return,)
+class AXISMELD_OT_mask_return(_ConditionalKey, bpy.types.Operator):
+    bl_idname = MASK_RETURN
+    bl_label = 'Object / Component'
+    bl_options = {'INTERNAL'}
+    expected = MASK_TOGGLE
+    command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+
+class AXISMELD_OT_control_clear(_ConditionalKey, bpy.types.Operator):
+    bl_idname = CONTROL_CLEAR
+    bl_label = 'Clear Selection'
+    bl_options = {'INTERNAL'}
+    expected = 'selection.clear'
+    command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+
+classes = (AXISMELD_OT_mask_return, AXISMELD_OT_control_clear)

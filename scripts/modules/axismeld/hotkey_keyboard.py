@@ -66,7 +66,7 @@ def binding_command(km, item):
         return COMMANDS.get(gesture)
     if item.idname not in {'axismeld.command', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
                            'axismeld.select_all_bones', 'axismeld.bone_command', 'axismeld.panel_display',
-                           'axismeld.mask_return'}:
+                           'axismeld.mask_return', 'axismeld.control_clear'}:
         return None
     try:
         command = COMMANDS.get(item.properties.command)

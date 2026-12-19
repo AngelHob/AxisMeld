@@ -11,7 +11,7 @@ from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import (EDGE_DISPLAY, OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
                                      OBJECT_SURFACE_ACTIONS, snapshot_targets, object_modeling_targets, projection_targets)
 from .commands import COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME
-from . import mask_menu
+from . import control_hotbox, mask_menu
 from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, AXIS_ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX,
                           TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, TRANSFORM_OPTIONS, current_tool_root)
 from .history_hotbox import HISTORY_ROOT, HISTORY_TRIGGER
@@ -162,6 +162,9 @@ def available(context, command, *, source_id=None, cache=None):
         return (True, '') if (modeling_adapter.menu_context(context) and
                              bpy.ops.view3d.axismeld_hotbox.poll()) else (
             False, 'Requires a supported modeling 3D View window')
+    control = control_hotbox.mode_target(context, command)
+    if control:
+        return control_hotbox.mode_available(context, control)
     bone_command = (command in TOOLS or command in ORIENTATIONS or
                     command in {'selection.select_all', 'selection.clear', TOOL_SETTINGS})
     if (not modeling_context(context) and not (bone_command and bone_tool_context(context))
@@ -465,6 +468,9 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         return bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(
                 context, include_workflows=False, component_actions=True), tool_menu=COMPONENT_ROOT)
+    control = control_hotbox.mode_target(context, command)
+    if control:
+        return control_hotbox.switch_mode(context, control)
     if command == 'mode.object':
         if context.mode == 'OBJECT':
             return {'FINISHED'}
