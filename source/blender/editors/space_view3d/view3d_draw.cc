@@ -43,6 +43,7 @@
 #include "BKE_object.hh"
 #include "BKE_paint.hh"
 #include "BKE_particle.h"
+#include "BKE_pointcache.h"
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
 #include "BKE_unit.hh"
@@ -1610,6 +1611,48 @@ static void draw_performance_stats(Depsgraph *depsgraph,
   draw_time_stat(labels[TOTAL], total_time);
 }
 
+/* Read the same integer-frame flags as the Timeline. Do not populate missing cache
+ * indexes, enumerate instances or ask the depsgraph to evaluate while drawing. */
+static std::string axismeld_point_cache_label(const bContext *C, Scene &scene)
+{
+  const int frame = scene.r.cfra;
+  int marked = 0, known = 0, outdated = 0, unknown = 0;
+  if (Object *active = CTX_data_active_object(C)) {
+    BKE_ptcache_foreach_object_cache(
+        *active, scene, false, [&](PTCacheID &pid, ModifierData * /*md*/) {
+          const PointCache *cache = pid.cache;
+          if (!cache || (cache->flag & PTCACHE_BAKING)) {
+            unknown++;
+            return true;
+          }
+          if (frame < cache->startframe || frame > cache->endframe) {
+            return true;
+          }
+          if (cache->flag & PTCACHE_OUTDATED) {
+            outdated++;
+            return true;
+          }
+          const int64_t length = int64_t(cache->endframe) - cache->startframe + 1;
+          if (!cache->cached_frames || cache->cached_frames_len != length) {
+            unknown++;
+            return true;
+          }
+          known++;
+          marked += cache->cached_frames[frame - cache->startframe] != 0;
+          return true;
+        });
+  }
+  std::string text = fmt::format("{} · {}  ", IFACE_("Point Cache"), frame);
+  text += known ? fmt::format("{} {}/{}", IFACE_("Marked"), marked, known) : "—";
+  if (outdated) {
+    text += fmt::format("  {} {}", IFACE_("Outdated"), outdated);
+  }
+  if (unknown) {
+    text += fmt::format("  {} {}", IFACE_("Unknown"), unknown);
+  }
+  return text;
+}
+
 static void draw_axismeld_readouts(const bContext *C,
                                    View3D *v3d,
                                    const RegionView3D *rv3d,
@@ -1754,6 +1797,9 @@ static void draw_axismeld_readouts(const bContext *C,
         line(text);
       }
     }
+  }
+  if ((flags & HUD_CACHE) && y - VIEW3D_OVERLAY_LINEHEIGHT >= rect.ymin + 2 * U.widget_unit) {
+    line(axismeld_point_cache_label(C, *CTX_data_scene(C)));
   }
 }
 
@@ -2130,8 +2176,8 @@ void view3d_draw_region_info(const bContext *C, ARegion *region, const int camer
                            region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopRight;
     if (show_hud && show_text && (region_ok || quad_user)) {
       int flags = ED_axismeld_hud_readouts_get(v3d);
-      if ((flags & HUD_IN_VIEW_MESSAGES) && !ED_view3d_axismeld_maya_panel(C)) {
-        flags &= ~HUD_IN_VIEW_MESSAGES;
+      if ((flags & (HUD_IN_VIEW_MESSAGES | HUD_CACHE)) && !ED_view3d_axismeld_maya_panel(C)) {
+        flags &= ~(HUD_IN_VIEW_MESSAGES | HUD_CACHE);
       }
       if (region->alignment == RGN_ALIGN_QSPLIT) {
         flags = quad_user ? (flags & HUD_LENS) : (flags & ~HUD_LENS);

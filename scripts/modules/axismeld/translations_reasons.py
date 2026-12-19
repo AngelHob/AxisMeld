@@ -7,6 +7,11 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Point Cache (Active Object)': '点缓存（活动物体）',
+    'Show point cache frame marks for the active object. Exclude unknown or outdated indexes from the marked count.': '显示当前帧的活动物体点缓存标记。索引未知或已过期的条目单列。',
+    'Point Cache': '点缓存',
+    'Marked': '已标记',
+    'Outdated': '已过期',
     'Refresh Modifier Timings': '刷新修改器耗时',
     'Modifier Timings (Active Object)…': '修改器耗时（活动物体）…',
     'Read the latest viewport modifier timings for the active object without forcing an update': '读取活动物体最近一次视口求值的修改器耗时，不强制重算。',

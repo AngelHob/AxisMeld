@@ -32,6 +32,9 @@ COMMANDS = MappingProxyType({
     'display.hud_caps_lock': (
         'Caps Lock', 'Caps Lock (Windows)',
         'Show Caps Lock status when the viewport redraws on Windows.'),
+    'display.hud_cache': (
+        'Cache', 'Point Cache (Active Object)',
+        'Show point cache frame marks for the active object. Exclude unknown or outdated indexes from the marked count.'),
     'display.hud_current_asset': (
         'Current Asset', 'Current Asset',
         'Show the active object asset and the current collection asset when explicitly set.'),
@@ -82,6 +85,7 @@ _READOUTS = {
     'display.hud_caps_lock': 1 << 7,
     'display.hud_current_asset': 1 << 8,
     'display.hud_in_view_messages': 1 << 9,
+    'display.hud_cache': 1 << 10,
 }
 _OVERLAYS = {
     'display.hud_evaluation': 'show_performance',
@@ -110,7 +114,7 @@ def _target(context, command):
     if command == 'display.hud_caps_lock' and sys.platform != 'win32':
         return None, ()
     if command in {'display.hud_caps_lock', 'display.hud_particle_count',
-                   'display.hud_current_asset', 'display.hud_in_view_messages'}:
+                   'display.hud_current_asset', 'display.hud_in_view_messages', 'display.hud_cache'}:
         # Older hosts can clamp new bits to their maximum, enabling unrelated readouts.
         properties = getattr(getattr(view, 'bl_rna', None), 'properties', {})
         required = (_READOUTS[command] << 1) - 1  # Include every lower bit already enabled.

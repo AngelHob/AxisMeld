@@ -123,6 +123,7 @@ constexpr IconMatch exact_icons[] = {
     {"view.x_ray_active_components", ICON_XRAY},
     {"view.smooth_wireframe", ICON_MOD_WIREFRAME},
     {"view.cycle_rig_display", ICON_ARMATURE_DATA},
+    {"display.hud_cache", ICON_FILE_CACHE},
     {"display.hud_current_asset", ICON_ASSET_MANAGER},
     {"selection.visible_bones", ICON_BONE_DATA},
     {"selection.ik_targets", ICON_CON_KINEMATIC},

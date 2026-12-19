@@ -231,6 +231,7 @@ constexpr WindowEditorRow window_editors[] = {
 };
 
 const std::unordered_set<std::string> commands = {"tool.select",
+                                                  "display.hud_cache",
                                                   "display.hud_camera_names",
                                                   "display.hud_current_asset",
                                                   "display.hud_current_frame",
