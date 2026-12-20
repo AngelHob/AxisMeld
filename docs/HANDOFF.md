@@ -1,5 +1,9 @@
 # 新机器接续开发
 
+## 2026-12-21 · Windows RC6
+
+交付版本的[运行源码](https://github.com/AngelHob/AxisMeld/commit/41e803d8ea437aeacfad471e60fef10c05fe89a6)与测试说明分开提交。先读[整包结果、内存观察和接续命令](compatibility/2026-12-20-windows-rc.md)、[逐项来源](compatibility/2026-12-21-rc6-workflows.json)和[旧版升级说明](compatibility/2026-12-21-selection-upgrade.md)。主界面与建模的本轮可执行清单已通过。新工作按实际变化补验，图形压力串行，保留过去失败与人工记录。真实生产项目请先备份 UV 接缝。下方是各历史版本当时的状态。
+
 ## 2026-12-20 · 当前交互开发线
 
 从[操作与实现索引](development/2026-12-20-interaction-map.md)进入。当前按主页面、键位与热盒、建模的顺序补齐功能。先改设计和代码，待验边界写到[逐项记录](development/2026-12-19-interaction-worklist.md)。已有的窗口回放、编译、安装与整包流程留待相应阶段，下方按日期保留当时的操作和证据。

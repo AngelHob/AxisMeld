@@ -1,0 +1,1624 @@
+{
+  "tag": "axismeld-2026.12.21-rc6-preview",
+  "sourceCommit": "41e803d8ea437aeacfad471e60fef10c05fe89a6",
+  "binarySha256": "f435c77bf0bcd89c84c1ea1e1e29f7e980851ad198913528a17cc8d679747b4c",
+  "manifestSha256": "f547b877646a103c4cb2a6638604cb2a712481a6cd8cad6654949e37394df4f3",
+  "assets": {
+    "AxisMeld-2026.12.21-rc6-preview-windows-x64.zip": {
+      "bytes": 277882527,
+      "sha256": "0f73863f1e27233f409dbec94fff2cc0bb0e99da8902d58eac4d416f1f48f0d0"
+    },
+    "AxisMeld-2026.12.21-rc6-preview-windows-x64.zip.sha256": {
+      "bytes": 114,
+      "sha256": "a971dc246e8d49ae93eb737ed01bc1daa192a42c65c5fdea9a2d139f99e13516"
+    },
+    "AxisMeld-2026.12.21-RC6-Setup.exe": {
+      "bytes": 278877696,
+      "sha256": "5a182520d319139e21d7b046ab8ae9fd0c25b5ae60802c1973833d9f1b504960"
+    },
+    "AxisMeld-2026.12.21-RC6-Setup.exe.sha256": {
+      "bytes": 100,
+      "sha256": "4a99085bbdee4db37cef3d42a492d18c3411b1a99f13821b036383251a4da6a1"
+    }
+  },
+  "verificationSha256": "e435330636917badcbcc5ce9252cd359d63723f0a7b5e312d7983242c4555866",
+  "status": "PASS",
+  "platform": "Windows x64",
+  "planned": {
+    "L01": 3,
+    "L02": 11,
+    "L03": 22,
+    "L04": 8,
+    "L05": 21,
+    "L06": 5,
+    "L07": 3
+  },
+  "additional": 9,
+  "origins": {
+    "RC3": {
+      "sourceCommit": "f7099c3546e8e496dbae3fa68cc809f56d49f520",
+      "archiveSha256": "28e170602e6b74656824ebd20546414f33b5406227adc6778ea23e10b00669ce",
+      "manifestSha256": "885868fc3a9baa46a41e96163a85ab490bbfa5071a3cd436af2adf0c63d9470c"
+    },
+    "RC4": {
+      "sourceCommit": "98c801ba764f46bfe62563cb590ed12dc034358f",
+      "archiveSha256": "f53d74d210101f2c0747d1f6ebedf217bc62c47c7a5c2b6cab30e91c5e017f6d",
+      "manifestSha256": "0fcdfdf4b13fb987e798ae1d0232cdcf283cbd52b7587a2aebe3699ab348a5ac",
+      "changedFiles": [
+        "5.4/scripts/startup/bl_ui/space_axismeld_shelf.py",
+        "AxisMeld-README.txt"
+      ]
+    },
+    "RC5": {
+      "sourceCommit": "07d5dd2cd926a3540b4c6b38bc33b42758d3dc47",
+      "archiveSha256": "9201e029bd814b04d1ce12d72214d88581812d45077c86fb628368ad35485fff",
+      "manifestSha256": "cb564db030a21262e81d62a8bc5e5d9dd92398c5044e0952ebb6163cab10bf3d",
+      "changedFiles": [
+        "5.4/scripts/startup/bl_ui/space_filebrowser.py",
+        "AxisMeld-README.txt"
+      ]
+    },
+    "RC6": {
+      "sourceCommit": "41e803d8ea437aeacfad471e60fef10c05fe89a6",
+      "archiveSha256": "0f73863f1e27233f409dbec94fff2cc0bb0e99da8902d58eac4d416f1f48f0d0",
+      "manifestSha256": "f547b877646a103c4cb2a6638604cb2a712481a6cd8cad6654949e37394df4f3",
+      "changedFiles": [
+        "5.4/scripts/startup/bl_ui/space_axismeld_layout.py",
+        "5.4/scripts/startup/bl_ui/space_axismeld_workspace_exchange.py",
+        "5.4/scripts/startup/bl_ui/space_axismeld_workspaces.py",
+        "AxisMeld-README.txt"
+      ]
+    }
+  },
+  "workflows": {
+    "L01": [
+      {
+        "id": "package",
+        "title": "安装清单、解压自检和版本标识",
+        "source": "RC6",
+        "receiptSha256": "fde50453937f6b70b6adff256e5a8a4437e96e3a45ae3ccd0727ecc6bf9edea2"
+      },
+      {
+        "id": "startup",
+        "title": "默认启动与兼容入口",
+        "source": "RC3",
+        "receiptSha256": "1c9fc9b612281fa6adf6dc967557622c2d046dad1b1f59bfaef6da798a3eca53"
+      },
+      {
+        "id": "inventory",
+        "title": "Selection 入口与快捷键迁移",
+        "source": "RC6",
+        "receiptSha256": "54bfa9f169733c0dfb845ef6177b6a6c6b5ca35e474e58c6d0194f7f50a26f89"
+      }
+    ],
+    "L02": [
+      {
+        "id": "profile",
+        "title": "个人预设与键位升级",
+        "source": "RC3-parts",
+        "receiptSha256": "9aa9f89e01e6d6e41496a9e825fe497ee5e14eb04eee709ec83ec8e750ef3111"
+      },
+      {
+        "id": "queued",
+        "title": "工具交接队列",
+        "source": "RC3",
+        "receiptSha256": "6e57de05f013036ef9585ecb015e78dc80a62bdb14707f5c0074cdbfb47be22f"
+      },
+      {
+        "id": "interactions",
+        "title": "组合交互场景",
+        "source": "RC3",
+        "receiptSha256": "24a118d8c38e34ec28a796e8046cc6abd88380ce2def1c717c613464eac54502",
+        "cases": 18
+      },
+      {
+        "id": "edges",
+        "title": "状态栏边界",
+        "source": "RC4",
+        "receiptSha256": "28de7a424e15b186afd7e21a7258a30e8983a11b80de46828161cbe40743b36b"
+      },
+      {
+        "id": "status-zh",
+        "title": "中文状态栏",
+        "source": "RC4",
+        "receiptSha256": "74ac006ec49418e45ad428cfcc98deebd31b20396a5dbe449c9c4e55b6ec8fa0"
+      },
+      {
+        "id": "status-en",
+        "title": "英文缩放状态栏",
+        "source": "RC4",
+        "receiptSha256": "72b36c783ab96e7341c4fc70cffd67e153b63a3374c5af96fa92524f0fa3aa97"
+      },
+      {
+        "id": "channels",
+        "title": "通道多选、剪贴板、筛选和设帧",
+        "source": "RC4",
+        "receiptSha256": "28a5d46008116c8b035b6d31c201b580d6f14809d31f319f0f7fddae210b50a7"
+      },
+      {
+        "id": "shelf-history-only",
+        "title": "工具架历史",
+        "source": "RC5",
+        "receiptSha256": "393abacd510776a9774b2c312ea5973a73d7a70ae678a2eee212c118ca20c1aa"
+      },
+      {
+        "id": "shelf-exchange-only",
+        "title": "工具架交换",
+        "source": "RC5",
+        "receiptSha256": "8d3ffdd27270eed8f34d6655d4ac2b4249be5f641f7b6e949644f88e7a0c6cfc"
+      },
+      {
+        "id": "shelf-editor-only",
+        "title": "工具架编辑",
+        "source": "RC5",
+        "receiptSha256": "45d71f7915a399a333d3fa078477acf38ca1d77a8045b7c293cbd7da00b9f841"
+      },
+      {
+        "id": "name-guard",
+        "title": "深层前缀改名保护",
+        "source": "RC3",
+        "receiptSha256": "03748f527861b949baf2f9148827c7ae2a12bba7a27c327579b6681549d4a516"
+      }
+    ],
+    "L03": [
+      {
+        "id": "history-limit",
+        "title": "历史容量",
+        "source": "RC3",
+        "receiptSha256": "cc7298412666465fd64813df712927f738ebeb452741ca65fc7d7de894d47e25"
+      },
+      {
+        "id": "bilingual",
+        "title": "中英文往返",
+        "source": "RC4",
+        "receiptSha256": "fb3e5b377c5b346447faaf2f71dcd3702805ab41feaf156be6dd424937ba950c"
+      },
+      {
+        "id": "input-guard",
+        "title": "关闭注入时的输入保护",
+        "source": "RC4",
+        "receiptSha256": "49882de9732f593a88c280ea02d9314ca31d8f2122ac8f13c42f17a1dd2ad533"
+      },
+      {
+        "id": "input-standard",
+        "title": "标准窗口笔事件",
+        "source": "RC4-parts",
+        "receiptSha256": "125149b00b12fb4b2560882d09d78e514334b2b27be642b5044006677c6b2866"
+      },
+      {
+        "id": "input-narrow",
+        "title": "窄窗口笔事件",
+        "source": "RC4-parts",
+        "receiptSha256": "49b76a5144961f5d8703f15b04f56222d6e1f69b479a9cc61a71f18f5ee77063"
+      },
+      {
+        "id": "input-scaled",
+        "title": "150% 界面笔事件",
+        "source": "RC4",
+        "receiptSha256": "71cc51dc2b439afe0f346758c981feb289e908e42887a3c82fe4f7139b1c3fe5"
+      },
+      {
+        "id": "input-secondary",
+        "title": "副屏笔事件",
+        "source": "RC4",
+        "receiptSha256": "747ac53fc678df856cf6d6958c0de19de1e64e6890d7dc3d498a8eb1fb8fe8aa"
+      },
+      {
+        "id": "input-dock",
+        "title": "右栏与编辑器返回",
+        "source": "RC4-parts",
+        "receiptSha256": "115b56512c164f771a75d81d89a5e3622736de2db5430a3fa78479db30a39df1"
+      },
+      {
+        "id": "appearance",
+        "title": "个人菜单和工具架显示",
+        "source": "RC4-parts",
+        "receiptSha256": "1c0444ea9ccc26af0a300224b2acaaf4ccddfe551313d35197f25915973fa474"
+      },
+      {
+        "id": "endpoints",
+        "title": "拖动端点",
+        "source": "RC4",
+        "receiptSha256": "c5648f483305e56637452d69ed29c41468b1450f65479106b208429853d33710"
+      },
+      {
+        "id": "captions",
+        "title": "快捷键搜索标题",
+        "source": "RC4",
+        "receiptSha256": "993381e40494c01cc6952067645e09184a08fc872efe7f1a7750ac05c65ce712"
+      },
+      {
+        "id": "personal",
+        "title": "个人工作区与预设切换",
+        "source": "RC4 + RC5",
+        "receiptSha256": "3275c73ee42dc3012ee5cca8bc7d76267d6a011a5841e18bdf5d999099fda1f7"
+      },
+      {
+        "id": "workspaces",
+        "title": "恢复上次布局",
+        "source": "RC5",
+        "receiptSha256": "8ff50b5e8a1d46af68130c11cb9829c56be919b65d82b5623eb1ce813490c2fa"
+      },
+      {
+        "id": "recovery",
+        "title": "链接工程的恢复",
+        "source": "RC5",
+        "receiptSha256": "0ec85b58c9cab6913a08ef30805f565566aec2ab259fbafaedcd2db5505661bd"
+      },
+      {
+        "id": "windows",
+        "title": "独立浮窗",
+        "source": "RC5",
+        "receiptSha256": "3c014292a4b9bbd9616f54a836cb5cc630eaa8bd9470f41358d8fabb974cd90a"
+      },
+      {
+        "id": "roundtrip",
+        "title": "工作区跨进程重开",
+        "source": "RC5-parts",
+        "receiptSha256": "bdc4188f78b8b6b9f9736e73e0afb672232af20651bbc3e776175b9c8d502996"
+      },
+      {
+        "id": "identities",
+        "title": "多窗口身份",
+        "source": "RC5",
+        "receiptSha256": "4e15914843455e4d7a683a8b72365a890041e71241adebb3de177035a15afb8a"
+      },
+      {
+        "id": "workspace-popup",
+        "title": "顶部工作区下拉菜单",
+        "source": "RC5 + RC6",
+        "receiptSha256": "62b3392293cd8ec2be3714a9935f9846fcefa3396e44d61efa46ba02332a3a52"
+      },
+      {
+        "id": "dock-return",
+        "title": "浮窗回停与重开",
+        "source": "RC5",
+        "receiptSha256": "b3abff2e79599b3e3392b42002d534737a2b2aa5fa33b5a722b3e11e54f25d9f"
+      },
+      {
+        "id": "compat-return",
+        "title": "兼容界面返回",
+        "source": "RC5",
+        "receiptSha256": "39dc9bb969d96696b0b6f4be42a87b9b00c7ef96fd7999bf0865e688f39864b1"
+      },
+      {
+        "id": "workbench-pair",
+        "title": "双窗 Workbench",
+        "source": "RC3",
+        "receiptSha256": "4b7e81c5c052a1ad2c887fb3d44fb3e890bcb24ee864e62a92b943bff4626f66"
+      },
+      {
+        "id": "face-pair",
+        "title": "双窗面材质与预览",
+        "source": "RC3-parts",
+        "receiptSha256": "d040a41b258d75dbadf42ed828669fe3e168e3982c7cef31b713890e315cfc9c"
+      }
+    ],
+    "L04": [
+      {
+        "id": "annulus",
+        "title": "环状网格重构",
+        "source": "RC3",
+        "receiptSha256": "eae8b5a619b20aebe7f508470ce54cfbb8dfa0585c194e822eeb1d19b0384bc2"
+      },
+      {
+        "id": "limit",
+        "title": "重构上限保护",
+        "source": "RC3",
+        "receiptSha256": "8cda55b63bef831a1c1ee8123b74c4360e1b00a42b002c87ba1e8371aed8a8f1"
+      },
+      {
+        "id": "knife",
+        "title": "多切割与工具切换",
+        "source": "RC4",
+        "receiptSha256": "434645b9cbfe3f250a0f4c48f76f71b5f47e88d8f68bcb41df8c9f65dbd551de",
+        "cases": 42
+      },
+      {
+        "id": "isolation",
+        "title": "独立显示与选择",
+        "source": "RC4",
+        "receiptSha256": "16d3e79cffbc62087d618ec098dd1a4ecbe041fe0bb4c2e20d62a7ae6347c856",
+        "cases": 61
+      },
+      {
+        "id": "masked",
+        "title": "遮罩与隐藏",
+        "source": "RC4",
+        "receiptSha256": "d7e47e5cf5e320f1766c4eed05cdcac7ffdd9a8e78eaf50ea456dc42ecc49f1c",
+        "cases": 11
+      },
+      {
+        "id": "topology",
+        "title": "拓扑边界",
+        "source": "RC4",
+        "receiptSha256": "3117dd1b6210107fe6ed393461a5053296555f5faa197e6b7d85de36ec82a39b",
+        "cases": 10
+      },
+      {
+        "id": "uv",
+        "title": "UV 工作流",
+        "source": "RC4-parts",
+        "receiptSha256": "e9ff0083ac04d2850f1a80a5fb1408f8f5fa91c40064b092a042bbe9aa75afdf"
+      },
+      {
+        "id": "copy-file",
+        "title": "复制后存盘重开",
+        "source": "RC3",
+        "receiptSha256": "689be135f3ee4bee24e1ccf81196f1b6bab1523b1d3e9e34189cae675c9614d1"
+      }
+    ],
+    "L05": [
+      {
+        "id": "tide",
+        "title": "Tide07 拆分与合并",
+        "source": "RC5",
+        "receiptSha256": "8b575546275f2c2fa0310bad4ed9638e843d2eb1c36c137ab09f3eabfe332481"
+      },
+      {
+        "id": "deform",
+        "title": "合并和编辑副本的变形",
+        "source": "RC5",
+        "receiptSha256": "f65bc2dcb271f91c921740d0249ba53294f5816e5c50a7cdcf39fe4217ff3fef"
+      },
+      {
+        "id": "components",
+        "title": "组件选择集与拓扑",
+        "source": "RC5",
+        "receiptSha256": "889b52e4371e4d7c37361fb9feb97a0c6a1e8645933a4042987a901e4a239dad"
+      },
+      {
+        "id": "plugin-cpu",
+        "title": "Rigify 与常用格式",
+        "source": "RC5",
+        "receiptSha256": "4973ff9aa997fa0f833c4f6e7fb48c993649cec8ec94a39a7563ee166dee758d"
+      },
+      {
+        "id": "plugin-asset",
+        "title": "资产、姿态和动作交换",
+        "source": "RC5",
+        "receiptSha256": "b9afa43a912dddfa3c570075cb6d57b57c48945465f1751e2489e9f7afc10797"
+      },
+      {
+        "id": "plugin-shot",
+        "title": "镜头与几何节点导出",
+        "source": "RC5",
+        "receiptSha256": "812087604c7017c2caa3a6f55e4ea802cb9e741ce4a754252ad49ce7c4ed8c49"
+      },
+      {
+        "id": "plugin-gui",
+        "title": "F2 与节点工具",
+        "source": "RC5",
+        "receiptSha256": "86e8edcdb589c82f978f5792d283711c6294a8292967e6706d490343c97e5237"
+      },
+      {
+        "id": "plugin-extensions",
+        "title": "LoopTools 和 Extra Mesh Objects",
+        "source": "RC5",
+        "receiptSha256": "af74a0197f3097eda970ccc8780dedc343d60dfcc9657a216d1a7f2c93179971"
+      },
+      {
+        "id": "pluginmenu",
+        "title": "插件菜单历史",
+        "source": "RC5",
+        "receiptSha256": "e108c842c04ef0f115c843b4d5979a0dc45436ecbd8cfa1aa9a0ac22b22d30af"
+      },
+      {
+        "id": "addon-menus",
+        "title": "插件菜单共存",
+        "source": "RC5",
+        "receiptSha256": "a8fabd6970cf8bdaaba927e8ada3627c8e21e8c28e9c9bc371db66ece1ca6485"
+      },
+      {
+        "id": "panels",
+        "title": "时间书签与受保护通道",
+        "source": "RC5",
+        "receiptSha256": "517d54970c51fea450986774163c2737e1a65efd3ddad9ed22dcc69d4de44cc9"
+      },
+      {
+        "id": "sets",
+        "title": "资产库组件集",
+        "source": "RC5",
+        "receiptSha256": "8b41f7462e0275ce593479e0167b56b32d6f06c106d206008e937f5960a2757d"
+      },
+      {
+        "id": "addons",
+        "title": "人体绑定和选择集",
+        "source": "RC5",
+        "receiptSha256": "7d10de7a3ab733f7a32ad40907962fc83220cc7f8133810123995fabaf9ae432"
+      },
+      {
+        "id": "studio",
+        "title": "六个专业工作区串联",
+        "source": "RC5",
+        "receiptSha256": "de5641d031bc2943217cc810b94a9967e988646075df2d4b801497ae8349e93e"
+      },
+      {
+        "id": "render",
+        "title": "由顶栏发起渲染",
+        "source": "RC5",
+        "receiptSha256": "30035ea5666e0dc0dae834f5f50e2404197c4c9590d9a4d594978f61c6e19fb5"
+      },
+      {
+        "id": "render-context",
+        "title": "图形上下文恢复",
+        "source": "RC5",
+        "receiptSha256": "9a2942e6df4a1a47fe1a0444f5a0253f63a0174fd87c27c94d3514f66c58444c"
+      },
+      {
+        "id": "render-engine",
+        "title": "临时渲染器菜单",
+        "source": "RC5",
+        "receiptSha256": "d00775ac269030d84593b69967dd55fe04c23367e1e79b925861c7334f8a0b9a"
+      },
+      {
+        "id": "workflow",
+        "title": "旧版工程、恢复与自动保存",
+        "source": "RC5",
+        "receiptSha256": "0e76ca4ffe588491700fa64ed9d3c8409f9607ac8e6e6812d4ed41a6e3e231ec"
+      },
+      {
+        "id": "uv-file",
+        "title": "UV 重开",
+        "source": "RC3",
+        "receiptSha256": "cd31e4208b333a0087d373ce483a9d5255a6c5b96f9b9626d73cd656aa8a9e39"
+      },
+      {
+        "id": "draco",
+        "title": "Draco 读写",
+        "source": "RC3",
+        "receiptSha256": "fd214d8c3d4e22775fcb083a0390d125e2ead7d37ba0f6c3c6982479eacd995c"
+      },
+      {
+        "id": "meshopt",
+        "title": "meshoptimizer 读写",
+        "source": "RC3",
+        "receiptSha256": "53ea29fef91272300bbe75020cfcc07d32eafa62f55d1506b6c2aefb810ceef6"
+      }
+    ],
+    "L06": [
+      {
+        "id": "plugin-reuse",
+        "title": "插件连续使用与重开",
+        "source": "RC6",
+        "receiptSha256": "1d4bc9a12ee17f9d9ab2779e06dcd802307216e8c0056ded8b9876bad494c620"
+      },
+      {
+        "id": "knife-soak",
+        "title": "多切割连续使用",
+        "source": "RC6",
+        "receiptSha256": "831e64b338c02963b1acaa4361fe2ca48b50d6f71e83bca3c5a6c85c9f3186d5"
+      },
+      {
+        "id": "model-soak",
+        "title": "连续建模",
+        "source": "RC6",
+        "receiptSha256": "4347292cb6bfaba4b4ae0c3fb8ae27cde23ddbd71b2bdeded69332a3a14cc115"
+      },
+      {
+        "id": "hour",
+        "title": "一小时连续工具切换",
+        "source": "RC6",
+        "receiptSha256": "118bf0c6bdc62f63620ba57d4b5e35632420d42cbe214820a19dce09e861c5e1"
+      },
+      {
+        "id": "crash",
+        "title": "本地崩溃记录与模拟提交",
+        "source": "RC6",
+        "receiptSha256": "3cf9c84fc15740f54a66b39a47802f2ad7af27414951953558b5b3315578d439"
+      }
+    ],
+    "L07": [
+      {
+        "id": "build-installer",
+        "title": "生成安装器",
+        "source": "RC6",
+        "receiptSha256": "28d3cc92269dbd04b7c13869bfa6b4d3058ae4ff81526c4d0da58745109fe8ef"
+      },
+      {
+        "id": "install",
+        "title": "安装、覆盖、卸载与保护",
+        "source": "RC6",
+        "receiptSha256": "8a77572dcedced83b27755ea38d22c53676cb66cf176c1736440057f93e75ee5"
+      },
+      {
+        "id": "upgrade",
+        "title": "Selection 便携及注册安装升级",
+        "source": "RC6",
+        "receiptSha256": "068aa146fef9ec02514cbc8b210f3b642efe9f0d81486f4faad9e722c82c3040"
+      }
+    ],
+    "extra": [
+      {
+        "id": "copy-rollback",
+        "title": "完整复制失败回退",
+        "source": "RC4",
+        "receiptSha256": "1682887c014000a8f6e4996fb4f356c6617f1c39e40ccf5c57aab0764653f055"
+      },
+      {
+        "id": "instance-rollback",
+        "title": "关联复制失败回退",
+        "source": "RC4",
+        "receiptSha256": "60db91ba375f57ee7bd83d90a756c2f3911ebf20ccad56e3b9d608477e4b37c9"
+      },
+      {
+        "id": "weld-chain",
+        "title": "目标焊接保护",
+        "source": "RC4",
+        "receiptSha256": "8a0383200d01ea35f5c16ca644ff32fc8ace885b6b494ee375e187e1395104a0"
+      },
+      {
+        "id": "sculpt-strokes",
+        "title": "雕刻遮罩和笔划撤销",
+        "source": "RC4-parts",
+        "receiptSha256": "445c7451ad493a9e2517e214f5356cf95b31ae6595b73b50d654e661a718b24e"
+      },
+      {
+        "id": "peer-tools",
+        "title": "双窗工具",
+        "source": "RC4",
+        "receiptSha256": "7c4996dac2fd9560d93bf53ea89b62c2d88477de98ec847dcfd9342de49aed2e"
+      },
+      {
+        "id": "draft-target",
+        "title": "输入时目标改变",
+        "source": "RC4",
+        "receiptSha256": "bc3c8d045fd7eb8ead14b371c045d310f539a0946d24a8230f0a1b02522a87ce"
+      },
+      {
+        "id": "draft-tool",
+        "title": "输入时切换工具",
+        "source": "RC4",
+        "receiptSha256": "672b26ac7132d2125c3630ffd44e24cc0f5d6450aa660ca652632f031e3d471a"
+      },
+      {
+        "id": "camera-persp",
+        "title": "非方形透视相机",
+        "source": "RC4",
+        "receiptSha256": "e947ea9992c22cec6e765a49de0f4d37556c1b4726679dd0df6a60851b8982e5"
+      },
+      {
+        "id": "camera-ortho",
+        "title": "非方形正交相机",
+        "source": "RC4",
+        "receiptSha256": "784ece0a88bd0b0e3df115a5ebec6eeeac8920e32bf484882d1b5e8667ee7236"
+      }
+    ]
+  },
+  "longSessions": {
+    "knife-soak": {
+      "rounds": 120,
+      "processSeconds": 370.583,
+      "backend": "VULKAN",
+      "copies": 160,
+      "gpuSamples": 37,
+      "dataSha256": "d9283b19797c16b235b4dc395ffce7f40bf341fd608dd98db8b7515e0c19afa8",
+      "gpuPeakMiB": 3321.0,
+      "replay": 60,
+      "Q": 60,
+      "ESC": 60,
+      "metrics": {
+        "elapsedMs": {
+          "first": 3432.52,
+          "peak": 4376.23,
+          "last": 3992.44,
+          "fifths": [
+            2910.935,
+            2937.795,
+            2998.44,
+            2986.755,
+            2893.065
+          ],
+          "p95": 3859.58
+        },
+        "privateMiB": {
+          "first": 1045.79,
+          "peak": 1045.79,
+          "last": 1042.75,
+          "fifths": [
+            1043.505,
+            1043.6,
+            1043.08,
+            1043.09,
+            1042.75
+          ],
+          "p95": 1043.62
+        },
+        "rssMiB": {
+          "first": 649.9,
+          "peak": 988.54,
+          "last": 988.54,
+          "fifths": [
+            654.035,
+            984.755,
+            986.495,
+            987.785,
+            988.49
+          ],
+          "p95": 988.54
+        },
+        "handles": {
+          "first": 1260,
+          "peak": 1297,
+          "last": 1297,
+          "fifths": [
+            1270.0,
+            1282.0,
+            1287.0,
+            1295.0,
+            1295.0
+          ],
+          "p95": 1297
+        },
+        "gdi": {
+          "first": 56,
+          "peak": 56,
+          "last": 56,
+          "fifths": [
+            56.0,
+            56.0,
+            56.0,
+            56.0,
+            56.0
+          ],
+          "p95": 56
+        },
+        "user": {
+          "first": 58,
+          "peak": 58,
+          "last": 55,
+          "fifths": [
+            57.0,
+            57.0,
+            55.0,
+            55.0,
+            55.0
+          ],
+          "p95": 58
+        }
+      }
+    },
+    "model-soak": {
+      "rounds": 120,
+      "seconds": 169.418,
+      "processSeconds": 174.496,
+      "backend": "VULKAN",
+      "copies": 3,
+      "undos": 720,
+      "redos": 360,
+      "handoffs": 480,
+      "gpuSamples": 17,
+      "dataSha256": "dcbf25d35afa45b45df6e617f07b6ff890ff019d82c978f7c73edcc197ee1907",
+      "gpuPeakMiB": 3304.0,
+      "metrics": {
+        "privateMiB": {
+          "first": 1034.62,
+          "peak": 1037.97,
+          "last": 1037.97,
+          "fifths": [
+            1023.405,
+            1023.43,
+            1024.68,
+            1024.68,
+            1024.64
+          ],
+          "p95": 1024.68
+        },
+        "rssMiB": {
+          "first": 661.86,
+          "peak": 677.64,
+          "last": 677.64,
+          "fifths": [
+            666.53,
+            669.48,
+            673.1,
+            673.485,
+            673.955
+          ],
+          "p95": 674.17
+        },
+        "handles": {
+          "first": 1267,
+          "peak": 1313,
+          "last": 1307,
+          "fifths": [
+            1300.0,
+            1305.0,
+            1313.0,
+            1313.0,
+            1303.0
+          ],
+          "p95": 1313
+        },
+        "gdi": {
+          "first": 56,
+          "peak": 56,
+          "last": 56,
+          "fifths": [
+            56.0,
+            56.0,
+            56.0,
+            56.0,
+            56.0
+          ],
+          "p95": 56
+        },
+        "user": {
+          "first": 58,
+          "peak": 58,
+          "last": 56,
+          "fifths": [
+            58.0,
+            57.0,
+            57.0,
+            57.0,
+            56.0
+          ],
+          "p95": 58
+        },
+        "cycleMs": {
+          "first": 1333.49,
+          "peak": 1566.96,
+          "last": 1566.96,
+          "fifths": [
+            1431.06,
+            1440.745,
+            1454.695,
+            1439.825,
+            1442.185
+          ],
+          "p95": 1508.64
+        },
+        "switchMs": {
+          "first": 36.75,
+          "peak": 38.04,
+          "last": 36.27,
+          "fifths": [
+            36.105,
+            36.105,
+            36.1,
+            36.045,
+            36.06
+          ],
+          "p95": 37.31
+        }
+      }
+    },
+    "hour": {
+      "rounds": 2876,
+      "seconds": 3602.546,
+      "processSeconds": 3606.199,
+      "backend": "VULKAN",
+      "copies": 14,
+      "undos": 20132,
+      "redos": 10066,
+      "cancels": 2876,
+      "overlaps": 575,
+      "handoffs": 10066,
+      "gpuSamples": 355,
+      "byMinute": [
+        {
+          "minute": 1,
+          "rounds": 47,
+          "switchP95Ms": 40.92,
+          "privateMiB": 1052.65,
+          "rssMiB": 667.08,
+          "handles": 1303.0,
+          "gdi": 56.0,
+          "user": 57.0,
+          "switchMs": 40.0
+        },
+        {
+          "minute": 2,
+          "rounds": 48,
+          "switchP95Ms": 40.79,
+          "privateMiB": 1052.74,
+          "rssMiB": 668.92,
+          "handles": 1309.0,
+          "gdi": 56.0,
+          "user": 57.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 3,
+          "rounds": 48,
+          "switchP95Ms": 41.1,
+          "privateMiB": 1053.99,
+          "rssMiB": 670.72,
+          "handles": 1303.0,
+          "gdi": 56.0,
+          "user": 56.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 4,
+          "rounds": 48,
+          "switchP95Ms": 41.72,
+          "privateMiB": 1054.01,
+          "rssMiB": 671.76,
+          "handles": 1302.0,
+          "gdi": 56.0,
+          "user": 56.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 5,
+          "rounds": 47,
+          "switchP95Ms": 40.64,
+          "privateMiB": 1055.28,
+          "rssMiB": 673.74,
+          "handles": 1298.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 6,
+          "rounds": 48,
+          "switchP95Ms": 41.55,
+          "privateMiB": 1056.63,
+          "rssMiB": 679.27,
+          "handles": 1302.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.02
+        },
+        {
+          "minute": 7,
+          "rounds": 48,
+          "switchP95Ms": 41.07,
+          "privateMiB": 1057.95,
+          "rssMiB": 681.51,
+          "handles": 1300.0,
+          "gdi": 56.0,
+          "user": 56.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 8,
+          "rounds": 48,
+          "switchP95Ms": 40.98,
+          "privateMiB": 1057.96,
+          "rssMiB": 681.76,
+          "handles": 1300.0,
+          "gdi": 56.0,
+          "user": 56.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 9,
+          "rounds": 48,
+          "switchP95Ms": 40.81,
+          "privateMiB": 1063.11,
+          "rssMiB": 683.71,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.92
+        },
+        {
+          "minute": 10,
+          "rounds": 48,
+          "switchP95Ms": 40.92,
+          "privateMiB": 1063.12,
+          "rssMiB": 683.99,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 11,
+          "rounds": 48,
+          "switchP95Ms": 41.17,
+          "privateMiB": 1064.42,
+          "rssMiB": 1013.14,
+          "handles": 1300.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 12,
+          "rounds": 48,
+          "switchP95Ms": 41.01,
+          "privateMiB": 1064.39,
+          "rssMiB": 1013.23,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.0
+        },
+        {
+          "minute": 13,
+          "rounds": 48,
+          "switchP95Ms": 41.61,
+          "privateMiB": 1071.78,
+          "rssMiB": 1015.64,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.96
+        },
+        {
+          "minute": 14,
+          "rounds": 48,
+          "switchP95Ms": 41.33,
+          "privateMiB": 1071.78,
+          "rssMiB": 1015.87,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 15,
+          "rounds": 48,
+          "switchP95Ms": 41.42,
+          "privateMiB": 1071.79,
+          "rssMiB": 1017.12,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 16,
+          "rounds": 47,
+          "switchP95Ms": 40.63,
+          "privateMiB": 1075.91,
+          "rssMiB": 1022.03,
+          "handles": 1300.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.92
+        },
+        {
+          "minute": 17,
+          "rounds": 48,
+          "switchP95Ms": 41.16,
+          "privateMiB": 1076.03,
+          "rssMiB": 1022.5,
+          "handles": 1298.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.96
+        },
+        {
+          "minute": 18,
+          "rounds": 48,
+          "switchP95Ms": 40.89,
+          "privateMiB": 1075.88,
+          "rssMiB": 1022.55,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 19,
+          "rounds": 48,
+          "switchP95Ms": 40.76,
+          "privateMiB": 1079.96,
+          "rssMiB": 1023.76,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.0
+        },
+        {
+          "minute": 20,
+          "rounds": 48,
+          "switchP95Ms": 41.2,
+          "privateMiB": 1079.9,
+          "rssMiB": 1023.96,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 21,
+          "rounds": 48,
+          "switchP95Ms": 40.9,
+          "privateMiB": 1086.44,
+          "rssMiB": 1031.56,
+          "handles": 1300.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.96
+        },
+        {
+          "minute": 22,
+          "rounds": 48,
+          "switchP95Ms": 41.03,
+          "privateMiB": 1086.45,
+          "rssMiB": 1031.59,
+          "handles": 1298.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.98
+        },
+        {
+          "minute": 23,
+          "rounds": 48,
+          "switchP95Ms": 40.66,
+          "privateMiB": 1086.42,
+          "rssMiB": 1032.12,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 24,
+          "rounds": 48,
+          "switchP95Ms": 40.79,
+          "privateMiB": 1086.48,
+          "rssMiB": 1032.22,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.98
+        },
+        {
+          "minute": 25,
+          "rounds": 48,
+          "switchP95Ms": 40.75,
+          "privateMiB": 1090.55,
+          "rssMiB": 1033.26,
+          "handles": 1295.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.03
+        },
+        {
+          "minute": 26,
+          "rounds": 48,
+          "switchP95Ms": 40.73,
+          "privateMiB": 1090.59,
+          "rssMiB": 1035.47,
+          "handles": 1297.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 27,
+          "rounds": 47,
+          "switchP95Ms": 40.83,
+          "privateMiB": 1090.72,
+          "rssMiB": 1035.51,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 28,
+          "rounds": 48,
+          "switchP95Ms": 41.0,
+          "privateMiB": 1090.57,
+          "rssMiB": 1035.51,
+          "handles": 1294.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 29,
+          "rounds": 48,
+          "switchP95Ms": 40.62,
+          "privateMiB": 1090.57,
+          "rssMiB": 1036.13,
+          "handles": 1294.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 30,
+          "rounds": 48,
+          "switchP95Ms": 41.28,
+          "privateMiB": 1090.56,
+          "rssMiB": 1036.21,
+          "handles": 1294.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 31,
+          "rounds": 48,
+          "switchP95Ms": 40.96,
+          "privateMiB": 1103.65,
+          "rssMiB": 1046.27,
+          "handles": 1298.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 32,
+          "rounds": 48,
+          "switchP95Ms": 40.95,
+          "privateMiB": 1103.8,
+          "rssMiB": 1046.3,
+          "handles": 1298.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.05
+        },
+        {
+          "minute": 33,
+          "rounds": 48,
+          "switchP95Ms": 40.5,
+          "privateMiB": 1103.65,
+          "rssMiB": 1046.67,
+          "handles": 1296.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 34,
+          "rounds": 48,
+          "switchP95Ms": 40.73,
+          "privateMiB": 1103.65,
+          "rssMiB": 1046.69,
+          "handles": 1294.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 35,
+          "rounds": 48,
+          "switchP95Ms": 40.71,
+          "privateMiB": 1107.74,
+          "rssMiB": 1047.86,
+          "handles": 1294.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 36,
+          "rounds": 48,
+          "switchP95Ms": 41.01,
+          "privateMiB": 1107.74,
+          "rssMiB": 1050.53,
+          "handles": 1208.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.01
+        },
+        {
+          "minute": 37,
+          "rounds": 48,
+          "switchP95Ms": 40.97,
+          "privateMiB": 1109.02,
+          "rssMiB": 1051.8,
+          "handles": 1207.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.0
+        },
+        {
+          "minute": 38,
+          "rounds": 47,
+          "switchP95Ms": 40.76,
+          "privateMiB": 1108.99,
+          "rssMiB": 1051.98,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 39,
+          "rounds": 48,
+          "switchP95Ms": 40.68,
+          "privateMiB": 1110.19,
+          "rssMiB": 1053.04,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.92
+        },
+        {
+          "minute": 40,
+          "rounds": 48,
+          "switchP95Ms": 40.9,
+          "privateMiB": 1110.19,
+          "rssMiB": 1053.21,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 41,
+          "rounds": 48,
+          "switchP95Ms": 40.76,
+          "privateMiB": 1114.27,
+          "rssMiB": 1055.91,
+          "handles": 1209.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.98
+        },
+        {
+          "minute": 42,
+          "rounds": 48,
+          "switchP95Ms": 40.57,
+          "privateMiB": 1114.42,
+          "rssMiB": 1055.95,
+          "handles": 1208.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.02
+        },
+        {
+          "minute": 43,
+          "rounds": 48,
+          "switchP95Ms": 40.64,
+          "privateMiB": 1118.47,
+          "rssMiB": 1058.39,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.99
+        },
+        {
+          "minute": 44,
+          "rounds": 48,
+          "switchP95Ms": 40.63,
+          "privateMiB": 1118.47,
+          "rssMiB": 1058.54,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 45,
+          "rounds": 48,
+          "switchP95Ms": 40.68,
+          "privateMiB": 1118.47,
+          "rssMiB": 1059.52,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 46,
+          "rounds": 48,
+          "switchP95Ms": 40.7,
+          "privateMiB": 1122.54,
+          "rssMiB": 1064.45,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 47,
+          "rounds": 48,
+          "switchP95Ms": 41.19,
+          "privateMiB": 1122.7,
+          "rssMiB": 1064.84,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.0
+        },
+        {
+          "minute": 48,
+          "rounds": 48,
+          "switchP95Ms": 40.59,
+          "privateMiB": 1122.42,
+          "rssMiB": 1064.8,
+          "handles": 1208.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 49,
+          "rounds": 48,
+          "switchP95Ms": 40.85,
+          "privateMiB": 1122.42,
+          "rssMiB": 1064.82,
+          "handles": 1208.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 50,
+          "rounds": 48,
+          "switchP95Ms": 40.96,
+          "privateMiB": 1122.42,
+          "rssMiB": 1064.87,
+          "handles": 1208.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.92
+        },
+        {
+          "minute": 51,
+          "rounds": 47,
+          "switchP95Ms": 41.02,
+          "privateMiB": 1127.74,
+          "rssMiB": 1069.59,
+          "handles": 1210.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.96
+        },
+        {
+          "minute": 52,
+          "rounds": 48,
+          "switchP95Ms": 40.77,
+          "privateMiB": 1127.77,
+          "rssMiB": 1069.61,
+          "handles": 1208.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 40.02
+        },
+        {
+          "minute": 53,
+          "rounds": 48,
+          "switchP95Ms": 40.92,
+          "privateMiB": 1127.73,
+          "rssMiB": 1069.96,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        },
+        {
+          "minute": 54,
+          "rounds": 48,
+          "switchP95Ms": 40.93,
+          "privateMiB": 1127.73,
+          "rssMiB": 1069.97,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 55,
+          "rounds": 48,
+          "switchP95Ms": 40.84,
+          "privateMiB": 1127.73,
+          "rssMiB": 1070.16,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.99
+        },
+        {
+          "minute": 56,
+          "rounds": 48,
+          "switchP95Ms": 40.79,
+          "privateMiB": 1127.74,
+          "rssMiB": 1071.1,
+          "handles": 1209.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 57,
+          "rounds": 48,
+          "switchP95Ms": 41.18,
+          "privateMiB": 1133.22,
+          "rssMiB": 1072.77,
+          "handles": 1208.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.95
+        },
+        {
+          "minute": 58,
+          "rounds": 48,
+          "switchP95Ms": 41.23,
+          "privateMiB": 1133.06,
+          "rssMiB": 1072.75,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.97
+        },
+        {
+          "minute": 59,
+          "rounds": 48,
+          "switchP95Ms": 40.78,
+          "privateMiB": 1133.06,
+          "rssMiB": 1073.59,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.94
+        },
+        {
+          "minute": 60,
+          "rounds": 50,
+          "switchP95Ms": 40.58,
+          "privateMiB": 1133.06,
+          "rssMiB": 1073.8,
+          "handles": 1206.0,
+          "gdi": 56.0,
+          "user": 55.0,
+          "switchMs": 39.93
+        }
+      ],
+      "plotSha256": "acd9050748d97d94f1d357bcdc413508fc4815742b79c65701f3e54683369c36",
+      "dataSha256": "2ef4ef9b05241aea8bef4647b578937876857c4ea9981aff7f973e5ea83c5d81",
+      "gpuPeakMiB": 3325.0,
+      "metrics": {
+        "privateMiB": {
+          "first": 1050.9,
+          "peak": 1144.77,
+          "last": 1144.77,
+          "fifths": [
+            1057.79,
+            1079.9,
+            1100.83,
+            1118.43,
+            1127.77
+          ],
+          "p95": 1133.06
+        },
+        "rssMiB": {
+          "first": 653.55,
+          "peak": 1077.5,
+          "last": 1077.5,
+          "fifths": [
+            681.37,
+            1023.59,
+            1037.85,
+            1058.06,
+            1070.06
+          ],
+          "p95": 1072.76
+        },
+        "handles": {
+          "first": 1256,
+          "peak": 1312,
+          "last": 1210,
+          "fifths": [
+            1300,
+            1296,
+            1294,
+            1206,
+            1208.0
+          ],
+          "p95": 1302
+        },
+        "gdi": {
+          "first": 56,
+          "peak": 56,
+          "last": 56,
+          "fifths": [
+            56,
+            56,
+            56,
+            56,
+            56.0
+          ],
+          "p95": 56
+        },
+        "user": {
+          "first": 58,
+          "peak": 58,
+          "last": 55,
+          "fifths": [
+            56,
+            55,
+            55,
+            55,
+            55.0
+          ],
+          "p95": 56
+        },
+        "cycleMs": {
+          "first": 1201.48,
+          "peak": 1633.89,
+          "last": 1433.27,
+          "fifths": [
+            1201.48,
+            1379.75,
+            1155.04,
+            1330.47,
+            1267.1
+          ],
+          "p95": 1431.68
+        },
+        "switchMs": {
+          "first": 40.01,
+          "peak": 45.54,
+          "last": 39.93,
+          "fifths": [
+            39.95,
+            39.95,
+            39.95,
+            39.96,
+            39.95
+          ],
+          "p95": 40.92
+        }
+      }
+    },
+    "plugin-reuse": {
+      "rounds": 240,
+      "seconds": 191.637,
+      "elapsedIncludingReopen": 194.629,
+      "maxCornerError": {
+        "glb": 2.9802322387695312e-08,
+        "fbx": 1.6391277313232422e-07
+      },
+      "finalError": 0,
+      "samplesSha256": "538d49f6caaa700e3b8be0103df19afa1377fe455817d596a5b82c3896858526",
+      "metrics": {
+        "seconds": {
+          "first": 1.918,
+          "peak": 1.918,
+          "last": 0.757,
+          "fifths": [
+            0.773,
+            0.764,
+            0.77,
+            0.769,
+            0.768
+          ],
+          "p95": 0.936
+        },
+        "privateMiB": {
+          "first": 278.91,
+          "peak": 330.34,
+          "last": 330.34,
+          "fifths": [
+            327.91,
+            327.99,
+            314.54,
+            321.785,
+            322.18
+          ],
+          "p95": 329.16
+        },
+        "rssMiB": {
+          "first": 295.08,
+          "peak": 332.3,
+          "last": 332.14,
+          "fifths": [
+            331.205,
+            332.235,
+            332.05,
+            331.73,
+            332.045
+          ],
+          "p95": 332.27
+        },
+        "handles": {
+          "first": 551,
+          "peak": 551,
+          "last": 531,
+          "fifths": [
+            551.0,
+            549.0,
+            532.0,
+            529.0,
+            529.0
+          ],
+          "p95": 551
+        }
+      }
+    }
+  }
+}
