@@ -34,6 +34,8 @@ _ASSIGN_TOOLS = (
 _ITEM_TOOLS = tuple((f'{verb}_item_{direction}', verb, direction)
                     for direction in DIRECTIONS for verb in ('copy', 'paste'))
 _ROW_TOOLS = {
+    'copy': ('COPYDOWN', 'Copy Action / 复制操作'),
+    'paste': ('PASTEDOWN', 'Paste Action / 粘贴操作'),
     'up': ('TRIA_UP', 'Move Up / 上移'),
     'down': ('TRIA_DOWN', 'Move Down / 下移'),
     'insert': ('ADD', 'Insert Above / 在上方插入'),
@@ -143,6 +145,40 @@ def _row_data(rows, i, zh):
     return result
 
 
+def _copied_row(i, n, row, zh):
+    if row is None:
+        return None
+    key = _choices('row', zh)[1].get(row[0])
+    return (i, n + 1, key, row[1]) if key and key in _choices('action', zh)[0] else None
+
+
+def _pasted_rows(rows, n, copied, zh):
+    if not copied or not 0 <= n <= len(rows):
+        return None
+    key, caption = copied[2:]
+    action = _choices('row', zh)[0].get(key)
+    if not action or key in CUSTOM:
+        return None
+    append = n == len(rows)
+    if (append and len(rows) >= ROW_LIMIT) or (not append and rows[n] is None):
+        return None
+    # Only append checks the entire list. Replacing a slot must never compact the draft.
+    compare = rows if append else (rows[n],)
+    if any(row and row[0] == action and row[1].strip() == caption.strip() for row in compare):
+        return None
+    return rows[:n] + ((action, caption),) + rows[n + 1:]
+
+
+def _copy_source(copied, zh):
+    page, slot = copied[:2]
+    if isinstance(slot, int):
+        slot = f'行 {slot}' if zh else f'Row {slot}'
+    elif zh:
+        slot = _DIRECTION_NAMES[slot]
+    return f'{page} · {slot}'
+
+
+
 def _changed_rows(rows, verb, n):
     # None marks a separator. A blank action is an unfinished draft, never a separator.
     if verb in {'insert', 'divider'}:
@@ -250,6 +286,10 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
     edit_labels: BoolProperty(options={'SKIP_SAVE'})
     lower_list: BoolProperty(options={'SKIP_SAVE'})
     append_row: BoolProperty(options={'SKIP_SAVE'})
+    append_paste: BoolProperty(
+        name='Paste at End / 粘贴到末尾',
+        description='Append a new action and label once / 追加操作和标题，跳过已存在的相同项',
+        options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
         zh = self._chinese = _zh(context)
@@ -477,11 +517,18 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
             i = int(self.page)
             rows = self._history[i][-1][2]
             for n in range(len(rows) + 1):
-                for verb in (_ROW_TOOLS if n < len(rows) else ('insert',)):
-                    prop = f'row_{verb}_{n}' if n < len(rows) else 'append_row'
+                for verb in (_ROW_TOOLS if n < len(rows) else ('insert', 'paste')):
+                    prop = (f'row_{verb}_{n}' if n < len(rows) else
+                            'append_paste' if verb == 'paste' else 'append_row')
                     if getattr(self, prop):
                         setattr(self, prop, False)
-                        updated = _changed_rows(rows, verb, n)
+                        if verb == 'copy':
+                            copied = _copied_row(i, n, rows[n], self._chinese)
+                            if copied:
+                                self._copied_item = copied
+                            return True
+                        updated = (_pasted_rows(rows, n, self._copied_item, self._chinese)
+                                   if verb == 'paste' else _changed_rows(rows, verb, n))
                         if updated is not None:
                             self._set_rows(i, updated)
                             self._remember(i)
@@ -586,12 +633,24 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                     line.label(text=label.strip(), translate=False)
             for verb, (icon, _) in _ROW_TOOLS.items():
                 cell = line.row(align=True)
-                cell.enabled = _changed_rows(rows, verb, n) is not None
+                if verb == 'copy':
+                    cell.enabled = _copied_row(i, n, item, zh) is not None
+                elif verb == 'paste':
+                    cell.enabled = _pasted_rows(rows, n, self._copied_item, zh) is not None
+                else:
+                    cell.enabled = _changed_rows(rows, verb, n) is not None
                 cell.prop(self, f'row_{verb}_{n}', text='', icon=icon, toggle=True)
         add = column.row(align=True)
         add.enabled = len(rows) < ROW_LIMIT
         add.prop(self, 'append_row', text=('追加操作' if zh else 'Append Action') + f'  {len(rows)}/{ROW_LIMIT}',
                  icon='ADD', toggle=True, translate=False)
+        copied = self._copied_item
+        if copied and copied[2] in _choices('row', zh)[0]:
+            paste = add.row(align=True)
+            paste.enabled = _pasted_rows(rows, len(rows), copied, zh) is not None
+            label = copied[3].strip() or _choices('row', zh)[0][copied[2]]
+            text = ('粘贴到末尾' if zh else 'Paste at End') + ' · ' + label
+            paste.prop(self, 'append_paste', text=text, icon='PASTEDOWN', toggle=True, translate=False)
 
     def _ring(self, layout, context, i, zh):
         title = layout.split(factor=0.52, align=True)
@@ -647,8 +706,8 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                 if direction is None:
                     cell.alignment = 'CENTER'
                     if copied:
-                        source, slot, key, copied_label = copied
-                        caption = f'已复制 {source} · {_DIRECTION_NAMES[slot]}' if zh else f'Copied {source} · {slot}'
+                        key, copied_label = copied[2:]
+                        caption = ('已复制 ' if zh else 'Copied ') + _copy_source(copied, zh)
                         cell.label(text=caption, translate=False)
                         cell.label(text=copied_label.strip() or names[key], translate=False)
                     else:

@@ -571,6 +571,12 @@ def _edit_points_available(context, identifier):
 
 
 def _setting_for_mode(context, identifier):
+    if identifier == 'display.grid':
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        view = _setting_owner(context, 'SPACE')
+        if view and view.region_3d and is_maya_panel(context):
+            # The inline panel button and Show > Grid use this exact flag too.
+            return 'OVERLAY', viewport_grid_property(view), None, 'checkbox'
     # The shared header and B act on objects outside Edit Mode.
     if identifier == 'transform.proportional' and context.mode == 'OBJECT':
         identifier = 'transform.proportional_objects'

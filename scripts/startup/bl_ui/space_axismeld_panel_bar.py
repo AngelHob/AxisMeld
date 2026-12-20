@@ -99,6 +99,8 @@ class PanelBar:
     def button(self, row, name):
         item = row.row(align=True)
         item.context_string_set('axismeld_help', _t(self.context, *config.BUTTONS[name][1:]))
+        if name in {'grid', 'overlays', 'wire'}:
+            item.context_string_set('axismeld_panel_marking', name)
         return item
 
     def command(self, row, slots, name, command, icon, *, off=None):
@@ -112,6 +114,8 @@ class PanelBar:
         enabled, reason = (runtime.available(self.context, 'command', command, self.token)
                            if self.source else (False, 'Requires a 3D viewport'))
         item.enabled = enabled
+        if enabled and off is None:
+            item.context_string_set('axismeld_panel_marking', command)
         _shortcut_context(item, self.source)
         op = item.operator('axismeld.menubar_execute', text='', icon=icon, depress=pressed)
         op.kind, op.key, op.token = 'command', command, self.token

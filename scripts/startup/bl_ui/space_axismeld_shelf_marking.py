@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Assign an existing fixed action to one personal marking direction, without running it."""
+"""Assign a fixed action to a personal direction or lower list without running it."""
 
 from copy import deepcopy
 from hashlib import sha256
@@ -10,12 +10,13 @@ import bpy
 from bpy.props import EnumProperty, IntProperty, StringProperty
 
 from axismeld import hotbox_runtime, marking_editor, shelf_config, zone_actions
-from axismeld.marking_profile import CUSTOM, DIRECTIONS
+from axismeld.marking_profile import CUSTOM, DIRECTIONS, ROW_LIMIT
 from . import space_axismeld_layout as ui
 from .space_axismeld_layout import _t
 
 
 _HIDDEN = {'HIDDEN', 'SKIP_SAVE'}
+_BEFORE = tuple(f'BEFORE_{i}' for i in range(1, ROW_LIMIT + 1))
 
 
 def _action(item):
@@ -43,11 +44,90 @@ def _action(item):
         command = 'view.focus_selected'
     else:
         return ''
+    return _unique_action(command)
+
+
+def _unique_action(command):
     actions = [action for action, target in zone_actions._TARGETS.items() if target == command]
     return actions[0] if len(actions) == 1 else ''
 
 
 _MENU_INDEX = -2
+_PANEL_MENU = -3
+_PANEL_BAR = -4
+_OVERLAY = {'grid': 'display.grid', 'overlays': 'display.overlays', 'wire': 'display.wire_overlay'}
+
+
+def _overlay_property(view, slot):
+    if slot == 'grid':
+        from axismeld.modeling_common_ops import viewport_grid_property
+        return viewport_grid_property(view)
+    return 'show_overlays' if slot == 'overlays' else 'show_wireframes'
+
+
+def _panel_source(context, index, key):
+    from axismeld import panel_icon_bar, panel_repeat, viewport_actions
+    from . import space_axismeld_shelf as shelf
+
+    if (context.area.type != 'VIEW_3D' or not ui.is_maya_panel(context) or
+            context.window.workspace != context.workspace or context.window.view_layer != context.view_layer or
+            getattr(context, 'is_menu_search', False)):
+        return None
+    token = panel_repeat.token(context)
+    if not token:
+        return None
+    view = context.space_data
+    state = ()
+    if index == _PANEL_MENU:
+        node = shelf._COMMANDS.get(key, {})
+        command = node.get('command')
+        if (not command or shelf._PANEL_KEYS.get(command) != key or node.get('children') or
+                node.get('kind') not in {'command', 'pane_shelf'} or key.endswith('.options') or
+                any(node.get(k) for k in ('preset', 'params', 'kwargs', 'properties', 'action_key')) or
+                'value' in node):
+            return None
+    else:
+        state = panel_icon_bar.state(context.workspace)
+        if key in _OVERLAY:
+            command = _OVERLAY[key]
+            state += (_overlay_property(view, key),)
+        elif key in viewport_actions.COMMANDS:
+            command = key
+        else:
+            return None
+    if command.endswith('.options'):
+        return None
+    action = _unique_action(command)
+    if not action:
+        return None
+    return action, (token, view.as_pointer(), context.mode, view.shading.type, state, command)
+
+
+def draw_panel(layout, context, menu, bar):
+    # Only a button explicitly stamped by the panel may enter this path.
+    if bool(menu) == bool(bar):
+        return
+    index, key = (_PANEL_MENU, menu) if menu else (_PANEL_BAR, bar)
+    source = _panel_source(context, index, key)
+    if not source:
+        return
+    token, _, _, _, state, command = source[1]
+    button = getattr(context, 'button_operator', None)
+    if bar in _OVERLAY:
+        if (button is not None or getattr(context, 'button_pointer', None) != context.space_data.overlay or
+                getattr(getattr(context, 'button_prop', None), 'identifier', '') != state[-1]):
+            return
+    elif button is None:
+        return
+    elif menu and button.bl_rna.identifier == 'AXISMELD_OT_m3_setting':
+        if button.action != command:
+            return
+    elif (button.bl_rna.identifier != 'AXISMELD_OT_menubar_execute' or button.kind != 'command' or
+          button.key != command or button.token != token or button.editor_subject or
+          button.axismeld_shelf_key or button.axismeld_shelf_index != -1 or
+          button.axismeld_toolkit_settings or button.axismeld_show_settings):
+        return
+    _button(layout, context, '', index, key)
 
 
 def _menu_source(context, key):
@@ -76,9 +156,18 @@ def _menu_source(context, key):
 def _source(context, tab, index, key, *, check_disk=False):
     from . import space_axismeld_shelf as shelf
 
-    if not context.window or not context.area or not ui.is_maya(context):
+    if not context.window or not context.area:
         return None
-    if not tab and index == _MENU_INDEX:
+    panel = not tab and index in {_PANEL_MENU, _PANEL_BAR}
+    if panel:
+        source = _panel_source(context, index, key)
+        if not source:
+            return None
+        action, revision = source
+        item = key
+    elif not ui.is_maya(context):
+        return None
+    elif not tab and index == _MENU_INDEX:
         revision = _menu_source(context, key)
         if not revision:
             return None
@@ -102,7 +191,8 @@ def _source(context, tab, index, key, *, check_disk=False):
             if not recent or ui._shelf_builtin_key(recent.idname) != key:
                 return None
         item, revision = key, ''
-    action = _action(item)
+    if not panel:
+        action = _action(item)
     if not action:
         return None
     stamp = (context.window.as_pointer(), context.screen.session_uid, context.workspace.session_uid,
@@ -172,8 +262,10 @@ class AXISMELD_OT_shelf_to_marking(bpy.types.Operator):
     stamp: StringProperty(options=_HIDDEN)
     menu: EnumProperty(items=[(root, str(i), '') for i, root in enumerate(CUSTOM, 1)],
                        options={'SKIP_SAVE'}, update=_switch_menu)
-    direction: EnumProperty(items=[('EMPTY', 'Choose Direction', '')] + [(d, d, '') for d in DIRECTIONS],
-                            options={'SKIP_SAVE'})
+    direction: EnumProperty(items=[('EMPTY', 'Choose Position', '')] + [(d, d, '') for d in DIRECTIONS] +
+                            [('APPEND', 'Append', '')] +
+                            [(key, str(i), 'Insert before this row / 在此行之前插入')
+                             for i, key in enumerate(_BEFORE, 1)], options={'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, props):
@@ -196,6 +288,40 @@ class AXISMELD_OT_shelf_to_marking(bpy.types.Operator):
         return context.window_manager.invoke_props_dialog(
             self, width=440, title=_t(context, 'Add to Personal Marking Menu', '添加到个人标记菜单'),
             confirm_text=_t(context, 'Apply', '应用'), translate=False)
+
+    def _candidate(self, position, zh):
+        candidate = deepcopy(self._base)
+        menus = candidate['marking_menus']
+        menu = menus[self.menu]
+        action = self._origin[0]
+        if position in DIRECTIONS:
+            if menu['actions'][position] == action:
+                return None, ''
+            menu['actions'][position] = action
+            if 'labels' in menu:
+                menu['labels'].pop(position, None)
+                if not menu['labels']:
+                    del menu['labels']
+        else:
+            rows = menu.setdefault('rows', [])
+            for direction, current in menu['actions'].items():
+                if current == action:
+                    name = marking_editor._DIRECTION_NAMES[direction] if zh else direction
+                    return None, (f'已在{name}方向，未重复添加。' if zh else f'Already assigned to {name}.')
+            for i, row in enumerate(rows, 1):
+                if row and row['action'] == action:
+                    return None, (f'下方第 {i} 行已有此操作。' if zh else f'Already in lower row {i}.')
+            if len(rows) >= ROW_LIMIT:
+                return None, ('下方列表已满。' if zh else 'The lower list is full.')
+            if position == 'APPEND':
+                index = len(rows)
+            elif position in _BEFORE[:len(rows)]:
+                index = _BEFORE.index(position)
+            else:
+                return None, ('请选择有效位置。' if zh else 'Choose a valid position.')
+            rows.insert(index, {'action': action})
+        warning = marking_editor._link_message(menus, zh)
+        return (None, warning) if warning else (candidate, '')
 
     def draw(self, context):
         layout = self.layout
@@ -220,9 +346,32 @@ class AXISMELD_OT_shelf_to_marking(bpy.types.Operator):
                     row.prop_enum(self, 'direction', d, text=label, translate=False)
                 else:
                     row.label(text='方向' if zh else 'Direction', translate=False)
+        rows = menu.get('rows', ())
+        line = layout.row(align=True)
+        line.label(text='下方列表 · 插在行前' if zh else 'Lower list · Before row', translate=False)
+        choices = line.row(align=True)
+        # All insertion positions have the same expansion cost.
+        _, blocked = self._candidate('APPEND', zh)
+        choices.enabled = not blocked
+        for i, key in enumerate(_BEFORE[:len(rows)], 1):
+            choices.prop_enum(self, 'direction', key, text=str(i), translate=False)
+        choices.prop_enum(self, 'direction', 'APPEND', text='追加' if zh else 'Append', translate=False)
+        if blocked:
+            layout.label(text=blocked, icon='INFO', translate=False)
         old = menu['actions'].get(self.direction)
         if self.direction == 'EMPTY':
-            text = '请选择放置方向。' if zh else 'Choose a direction.'
+            text = '请选择方向或列表位置。' if zh else 'Choose a direction or list position.'
+        elif self.direction == 'APPEND':
+            text = f'追加为第 {len(rows) + 1} 行。' if zh else f'Append as row {len(rows) + 1}.'
+        elif self.direction in _BEFORE[:len(rows)]:
+            index = _BEFORE.index(self.direction)
+            item = rows[index]
+            name = '分隔线' if zh else 'Separator'
+            if item:
+                name = _caption(item['action'], menus, zh)
+                if item.get('label'):
+                    name = item['label'] + ' · ' + name
+            text = (f'插入第 {index + 1} 行之前 · ' if zh else f'Insert before row {index + 1} · ') + name
         elif old == action:
             text = '该方向已有此操作，保留原标题。' if zh else 'Already assigned. Label retained.'
         elif old:
@@ -237,23 +386,19 @@ class AXISMELD_OT_shelf_to_marking(bpy.types.Operator):
         layout.label(text=marking_editor._storage(context, zh), translate=False)
 
     def execute(self, context):
-        if not hasattr(self, '_origin') or self.direction not in DIRECTIONS or self.menu not in CUSTOM:
-            self.report({'WARNING'}, _t(context, 'Choose a direction first', '请先选择放置方向'))
+        if not hasattr(self, '_origin') or self.direction == 'EMPTY' or self.menu not in CUSTOM:
+            self.report({'WARNING'}, _t(context, 'Choose a direction or list position', '请选择方向或列表位置'))
             return {'CANCELLED'}
         try:
             if (_source(context, self.tab, self.index, self.key, check_disk=True) != self._origin or
                     hotbox_runtime.marking_settings() != self._base or
                     hotbox_runtime.settings_storage_note(context) != self._storage):
                 return self._stale(context)
-            candidate = deepcopy(self._base)
-            menu = candidate['marking_menus'][self.menu]
-            if menu['actions'][self.direction] == self._origin[0]:
+            candidate, warning = self._candidate(self.direction, marking_editor._zh(context))
+            if candidate is None:
+                if warning:
+                    self.report({'WARNING'}, warning)
                 return {'CANCELLED'}
-            menu['actions'][self.direction] = self._origin[0]
-            if 'labels' in menu:
-                menu['labels'].pop(self.direction, None)
-                if not menu['labels']:
-                    del menu['labels']
             hotbox_runtime.apply_marking(context, self._base, candidate)
         except (OSError, ValueError, RuntimeError, ReferenceError) as error:
             self.report({'ERROR'}, _t(context, 'Could not assign action. ', '无法分配操作。') + str(error))

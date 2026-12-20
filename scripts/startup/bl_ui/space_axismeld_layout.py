@@ -1233,6 +1233,12 @@ def _status_context(self, context):
     if menu_key and is_maya(context):
         from . import space_axismeld_shelf_marking as shelf_marking
         shelf_marking.draw_menu(self.layout, context, menu_key)
+    elif not menu_key and context.area and context.area.type == 'VIEW_3D':
+        panel_menu = getattr(context, 'axismeld_panel_shelf_key', '')
+        panel_bar = getattr(context, 'axismeld_panel_marking', '')
+        if panel_menu or panel_bar:
+            from . import space_axismeld_shelf_marking as shelf_marking
+            shelf_marking.draw_panel(self.layout, context, panel_menu, panel_bar)
     add_key = getattr(context, 'axismeld_toolbox_add', '')
     if add_key and (add_key in _TOOLS or add_key in _PRIMITIVES) and is_maya(context):
         from . import space_axismeld_shelf as shelf

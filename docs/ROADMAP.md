@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R601–R604 · 从视窗和工具架分配个人标记动作（开发中）
+
+- [个人菜单的视窗动作](development/2026-12-20-marking-viewport.md) 关联[列表分配](development/2026-12-20-marktoline.md)、[单项复制](development/2026-12-20-markitem.md)和[面板来源](development/2026-12-20-panelmark.md)。
+
 ## 2026-12-20 · R597–R600 · 个人标记菜单加入下方普通列表（开发中）
 
 - [普通列表](development/2026-12-20-marking-list.md) 串联[编辑器](development/2026-12-20-markrows.md)、[原生布局](development/2026-12-20-markdraw.md)及[命令边界](development/2026-12-20-marktail.md)。

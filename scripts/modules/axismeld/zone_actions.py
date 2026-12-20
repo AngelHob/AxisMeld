@@ -2,6 +2,44 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Immediate, built-in actions for user marking rings. Importable without Blender."""
 
+from . import viewport_actions as _panel, viewport_hud as _hud
+
+
+# Explicit terminal operations only. Do not implicitly expose future panel commands
+# (some of them launch a dialog, alter the layout or create data).
+_HUD_KEYS = (
+    'animation_details', 'cache', 'camera_names', 'caps_lock', 'current_asset', 'current_frame',
+    'evaluation', 'focal_length', 'frame_rate', 'hik_details', 'material_loading', 'object_details',
+    'origin_axis', 'particle_count', 'poly_count', 'scene_timecode', 'select_details', 'symmetry',
+    'view_axis', 'viewcube', 'viewport_renderer', 'xgen_info', 'in_view_messages', 'in_view_editors',
+)
+_PANEL_KEYS = (
+    _panel.VIEWPORT_HUD, _panel.ISOLATION_PREVIOUS, _panel.PERSP_ORTHO, _panel.VIEW_HOME,
+    _panel.VIEW_BACK, _panel.VIEW_FORWARD, _panel.FRAME_CHILDREN, _panel.CENTER_SELECTED,
+    _panel.LOOK_AT_SELECTION, _panel.ALIGN_TO_FACE, _panel.CYCLE_CAMERAS, _panel.IGNORE_PAN_ZOOM,
+    _panel.PREVIEW_MATERIAL, _panel.DEFAULT_MATERIAL, _panel.TEXTURES, _panel.XRAY_COMPONENTS,
+    _panel.XRAY_JOINTS, _panel.FLAT_MESH, _panel.FLAT_SELECTION, _panel.SHADED_SELECTION,
+    _panel.BOUNDS, _panel.FOG, _panel.TWO_SIDED, _panel.DEPTH_OF_FIELD, _panel.SCENE_WORLD,
+    'view.default_lighting', 'view.flat_lighting', 'view.shadows', _panel.SCENE_LIGHTS,
+    _panel.NO_SCENE_LIGHTS, _panel.SELECTED_LIGHTS, _panel.RESOLUTION_GATE, _panel.NO_GATE,
+    _panel.GATE_MASK, _panel.FIELD_CHART, _panel.FILM_PIVOT, _panel.FILM_ORIGIN,
+)
+_VIEW_HANDLERS = {**{'display.hud_' + suffix: _hud for suffix in _HUD_KEYS},
+                  **{command: _panel for command in _PANEL_KEYS}}
+
+
+def _viewport_entries():
+    for command, handler in _VIEW_HANDLERS.items():
+        # Use the existing scoped HUD text, including global / shared camera labels.
+        if handler is _hud:
+            yield command.partition('.')[2], handler.COMMANDS[command][1], command
+        else:
+            label = handler.COMMANDS[command][1][-1]
+            if command == _panel.VIEWPORT_HUD:
+                label = _panel.VIEWPORT_HUD_LABEL
+            yield 'panel_' + command.partition('.')[2], label, command
+
+
 # Only the first column is persisted. The target is never supplied by a profile.
 _ROWS = (
     ('select', 'Select Tool', 'tool.select'),
@@ -81,6 +119,7 @@ _ROWS = (
     ('crease', 'Crease Tool', 'tool.mesh_crease'),
     ('extrude', 'Extrude Region Tool', 'tool.mesh_extrude'),
     ('bevel', 'Bevel Tool', 'tool.mesh_bevel'),
+    *_viewport_entries(),
 )
 
 ACTIONS = {'zone.action.' + suffix: label for suffix, label, _ in _ROWS}
@@ -99,6 +138,8 @@ def available(context, key):
     if any(op.bl_idname not in {'VIEW3D_OT_axismeld_hotbox', 'view3d.axismeld_hotbox'}
            for op in window.modal_operators):
         return False, 'Finish the active operation first'
+    if target in _VIEW_HANDLERS:
+        return _VIEW_HANDLERS[target].available(context, target)
     if target.startswith('tool_snap.'):
         from . import tool_snap
         return tool_snap.available(context, target)
@@ -125,6 +166,8 @@ def available(context, key):
 
 
 def _action_state(context, target):
+    if target in _VIEW_HANDLERS:
+        return _VIEW_HANDLERS[target].command_state(context, target)
     if target.startswith(('tool.mesh_', 'display.', 'pivot.')) or target == 'snap.enabled':
         from . import modeling_adapter
         return modeling_adapter.command_state(context, target)
@@ -174,6 +217,8 @@ def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
     target = _TARGETS[key]
+    if target in _VIEW_HANDLERS:
+        return _VIEW_HANDLERS[target].run(context, target)
     if target.startswith('tool_snap.'):
         from . import tool_snap
         return tool_snap.run(context, target)
