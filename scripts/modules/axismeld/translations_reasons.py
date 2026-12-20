@@ -7,6 +7,20 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Open Autodesk Character Generator in a browser. No scene data is sent': '在浏览器打开 Autodesk 角色生成器，不发送场景数据',
+    'Choose Autodesk Drive or Forma Data Management to view published ReCap projects': '选择 Autodesk Drive 或 Forma Data Management 查看已发布的 ReCap 项目',
+    'Review viewport switches on selectable meshes including unselected ones. Render switches stay unchanged': '逐项设置可拾取网格的视窗求值，包含未选物体。渲染开关不变',
+    'No visible selectable cloth or SPH emitter mesh in this viewport': '本视区没有可见且可拾取的布料或 SPH 发射网格',
+    'More than 32 visible solvers. Use the selected modifier commands instead': '可见求值项超过 32 个，请使用按选中网格设置的命令',
+    'Attach a tapered mesh to two existing Empty origins with Copy Location and Stretch To': '通过复制位置和拉伸到约束，把收尖网格附着在两个已有的空物体原点之间',
+    'Select two visible local non-image empties in Object Mode': '请在物体模式选择两个可见的本地非图像空物体',
+    'Separate the empty origins by 0.001 to 1000 Blender units': '空物体原点间距须在 0.001 至 1000 个 Blender 单位之间',
+    'The attachment points or frame changed. Reopen the command.': '附着点或帧已改变，请重新打开命令。',
+    'Could not attach the muscle belly': '未能附着肌腹',
+    'Make the skin with a missing target active and select a replacement driver. Bind a new base mesh copy and keep the original unchanged': '激活目标已丢失的蒙皮，另选替代驱动面。用底网生成新绑定副本并保留原件',
+    'Make a skin copy with a missing target active and select one replacement surface driver': '激活缺失目标的蒙皮副本，并另选一个替代驱动面',
+    'Use an independent unmasked skin copy and an editable local driver': '请选择独立无蒙版的蒙皮副本和可编辑的本地驱动面',
+    'The broken binding, selection or replacement driver changed. Reopen the command.': '缺失绑定、选择或替代驱动面已变，请重新打开命令。',
     'Select only an unbound stretch copy at rest. Archive all five objects in a retained collection and unlink them from the scene': '仅选择处于初始状态的未绑定拉伸副本，将五个物体存入保留集合再解除场景链接',
     'Select only the mesh of an intact two-end stretch proxy at its original control positions': '只选完整双端拉伸代理的网格，并保持控制器在初始位置',
     'Bound, modified, duplicated, shared or externally referenced proxy groups are protected': '已绑定、已修改、重复、共享或被外部引用的代理组受保护',

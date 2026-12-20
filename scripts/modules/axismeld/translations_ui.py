@@ -6,6 +6,21 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Character Generator (Web)': '角色生成器（网页）',
+    'ReCap Projects (Web)…': 'ReCap 项目（网页）…',
+    'ReCap Projects (Web)': 'ReCap 项目（网页）',
+    'Open Flow Monitor (Web)': '打开 Flow 监视器（网页）',
+    'Open the location of your published ReCap project': '打开已发布 ReCap 项目的存放位置',
+    'Visible Cloth and SPH Evaluation…': '可见布料与 SPH 视窗求值…',
+    'Set Listed Solvers': '批量设置清单',
+    'Change the proposed switches on every page': '更改所有页中待确认的开关',
+    'Enable All Editable': '开启全部可编辑项',
+    'Disable All Editable': '关闭全部可编辑项',
+    'Include visible unselected meshes': '包括可见但未选中的网格',
+    'Restore Initial Switches': '恢复打开时的开关',
+    'Discard the current proposals': '放弃当前拟议的更改',
+    'Attach Muscle Belly to Two Empties…': '在两个空物体间附着肌腹…',
+    'Repair Missing Surface Target on a New Copy…': '用所选驱动面修复缺失目标（新副本）…',
     'Archive Stretch Proxy and Unlink from Scene…': '归档双端拉伸代理并解除场景链接…',
     'Copy Skin with Sliding Surface Gaps…': '保留当前表面间距的滑动蒙皮副本…',
     'Layer Surface Offset on a Rigged Copy…': '在骨架蒙皮副本上叠加表面偏移…',

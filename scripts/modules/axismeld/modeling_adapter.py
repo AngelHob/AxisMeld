@@ -478,6 +478,8 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         from . import muscle_relative
         from . import muscle_fat
         from . import muscle_unlink
+        from . import muscle_repair
+        from . import muscle_creator
         from . import muscle_attach, muscle_capsule, muscle_spline, muscle_weight
         module = {
             'muscle_keepout': muscle_keepout,
@@ -499,6 +501,8 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
             'muscle_relative': muscle_relative,
             'muscle_fat': muscle_fat,
             'muscle_unlink': muscle_unlink,
+            'muscle_repair': muscle_repair,
+            'muscle_creator': muscle_creator,
             'muscle_attach': muscle_attach,
             'muscle_capsule': muscle_capsule,
             'muscle_spline': muscle_spline,
@@ -670,7 +674,7 @@ def run(context, command, *, invoke=True):
             'modify.paint_spheres', 'modify.paint_spheres.options',
             'deform.ml_deformer', 'deform.ml_deformer.options',
             'deform.wrinkle', 'deform.wrinkle.options',
-            'modify.nrigids', 'modify.nparticles', 'modify.fluids', 'modify.ncloths', 'modify.particles',
+            'modify.nucleuses', 'modify.nrigids', 'modify.nparticles', 'modify.fluids', 'modify.ncloths', 'modify.particles',
             'modify.expressions',
             'display.hide_stroke_control_curves',
             'display.hide_stroke_path_curves',

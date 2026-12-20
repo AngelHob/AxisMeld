@@ -6,6 +6,12 @@ from .modeling_schema import op
 
 ROOT = 'maya.modeling.deform.muscle'
 _DETAILS = (
+    ('muscles_bones.muscle_creator', 'deform.muscle_creator',
+     'muscle_creator', 'CON_STRETCHTO', 'Attach Muscle Belly to Two Empties…',
+     'Attach a tapered mesh to two existing Empty origins with Copy Location and Stretch To'),
+    ('muscles_bones.fix_invalid_muscle_object_nodes', 'deform.repair_muscle_target',
+     'muscle_repair', 'TOOL_SETTINGS', 'Repair Missing Surface Target on a New Copy…',
+     'Make the skin with a missing target active and select a replacement driver. Bind a new base mesh copy and keep the original unchanged'),
     ('muscle_objects.delete_selected_muscle_objects', 'deform.unlink_muscle_stretch',
      'muscle_unlink', 'PACKAGE', 'Archive Stretch Proxy and Unlink from Scene…',
      'Select only an unbound stretch copy at rest. Archive all five objects in a retained collection and unlink them from the scene'),

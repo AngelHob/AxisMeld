@@ -65,6 +65,7 @@ def discover(root):
                                              'advance', 'autodesk_app_store', 'about_maya',
                                              'services_and_support.autodesk_account')}
     replacements = {**work, recent: 'AXISMELD_MT_recent_commands', quick: 'sets.quick_select',
+                    'maya.menubar.flow.open_web_monitor': 'wm.url_open',
                     rendering.ENGINE_SELECTOR: 'engine_selector',
                     help_root + 'search': 'wm.search_operator', help_root + 'feedback': 'axismeld.feedback'}
     replacements.update({rid: 'axismeld.local_tutorial.' + topic for rid, topic in tutorial_rows.ROWS.items()})

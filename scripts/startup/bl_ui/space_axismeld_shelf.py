@@ -1866,12 +1866,20 @@ def draw_tabs(layout, context):
     current = active(context)
     row = layout.row(align=True)
     row.context_string_set('axismeld_shelf_destination', _drag_token(current))
+    row.context_string_set('axismeld_shelf_current', current)
     row.scale_x = 1.08
-    for name in pages():
+    for name, items in pages().items():
+        row.context_string_set('axismeld_shelf_room', _drop_room(items))
         row.context_string_set('axismeld_shelf_target', name)
         op = row.operator('axismeld.shelf_tab', text=_title(context, name),
                           translate=False, depress=current == name)
         op.tab = name
+
+
+def _drop_room(items):
+    if _problem:
+        return 'BLOCK'
+    return 'FULL' if len(items) >= shelf_config.MAX_ITEMS else 'OPEN'
 
 
 def _placement_feedback(context, source):
@@ -1919,6 +1927,7 @@ def draw_items(layout, context, source):
     row.context_string_set('axismeld_shelf_tab', tab)
     row.context_string_set('axismeld_shelf_drag', _drag_token(tab))
     items = pages()[tab]
+    row.context_string_set('axismeld_shelf_room', _drop_room(items))
     feedback = _placement_feedback(context, source)
     if not items:
         row.label(text=_t(context, 'Middle-drag tools here', '用鼠标中键将工具拖到这里'), icon='ADD')

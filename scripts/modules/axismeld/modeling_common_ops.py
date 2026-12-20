@@ -43,6 +43,8 @@ from . import muscle_skin
 from . import muscle_relative
 from . import muscle_fat
 from . import muscle_unlink
+from . import muscle_repair
+from . import muscle_creator
 from . import muscle_attach, muscle_capsule, muscle_spline, muscle_weight
 from . import stroke_path
 from . import rigid_view
@@ -2283,6 +2285,8 @@ COMMAND_POLLS = {
     **muscle_relative.COMMAND_POLLS,
     **muscle_fat.COMMAND_POLLS,
     **muscle_unlink.COMMAND_POLLS,
+    **muscle_repair.COMMAND_POLLS,
+    **muscle_creator.COMMAND_POLLS,
     **muscle_attach.COMMAND_POLLS,
     **muscle_capsule.COMMAND_POLLS,
     **muscle_spline.COMMAND_POLLS,
@@ -2426,6 +2430,8 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *muscle_relative.classes,
            *muscle_fat.classes,
            *muscle_unlink.classes,
+           *muscle_repair.classes,
+           *muscle_creator.classes,
            *muscle_attach.classes,
            *muscle_capsule.classes,
            *muscle_spline.classes,

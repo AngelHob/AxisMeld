@@ -27,6 +27,12 @@ struct MenuOverlayItem {
 /** Use the same region pixel rectangle and content scale as menu_overlay_draw. */
 bool menu_overlay_shortcut_fits(const MenuOverlayItem &item, float content_scale = 1.0f);
 
+/** Feedback for the hovered text row only. No references to temporary buttons escape. */
+struct MenuOverlayHover {
+  bool label_clipped = false;
+  bool shortcut_visible = false;
+};
+
 /** Draw native menu components without registering blocks or input handlers.
  * The caller owns hit testing, input and lifetime. Rows must form a contiguous menu.
  * force_opaque only overrides this block's backdrop alpha, not the global theme.
@@ -35,6 +41,7 @@ bool menu_overlay_shortcut_fits(const MenuOverlayItem &item, float content_scale
 void menu_overlay_draw(const bContext *C,
                        Span<MenuOverlayItem> items,
                        bool force_opaque = false,
-                       float content_scale = 1.0f);
+                       float content_scale = 1.0f,
+                       MenuOverlayHover *r_hover = nullptr);
 }  // namespace ui
 }  // namespace blender

@@ -584,8 +584,7 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
         {
           ui::MenuOverlayItem &item = blocks.back().items.back();
           item.shortcut = hint->second;
-          if (item.hovered && !data.marking &&
-              !ui::menu_overlay_shortcut_fits(item, r.companion ? companion_menu_scale : 1.0f))
+          if (item.hovered && !data.marking)
           {
             hover_shortcut = &hint->second;
           }
@@ -593,9 +592,14 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
       }
     }
   }
+  ui::MenuOverlayHover feedback;
   for (const auto &[depth, blocks] : menu_levels) {
     for (const NativeBlock &block : blocks) {
-      ui::menu_overlay_draw(C, block.items, true, block.companion ? companion_menu_scale : 1.0f);
+      ui::menu_overlay_draw(C,
+                            block.items,
+                            true,
+                            block.companion ? companion_menu_scale : 1.0f,
+                            block.standalone || data.marking ? nullptr : &feedback);
       if (block.grip_index >= 0) {
         draw_tear_off_grip(block.items[block.grip_index], theme.wcol_menu_item, scale);
       }
@@ -603,13 +607,25 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
   }
   if (!data.marking && !hover_grip) {
     const MenuNode *hover = hotbox_find_node(data.snapshot.menus, data.hover_id);
-    if (hover && (!hover->reason.empty() || hover_shortcut)) {
+    if (feedback.shortcut_visible) {
+      hover_shortcut = nullptr;
+    }
+    if (hover && (!hover->reason.empty() || hover_shortcut || feedback.label_clipped)) {
       std::string reason = hover->reason.empty() ? "" : TIP_(hover->reason.c_str());
       if (hover_shortcut && !mentions_shortcut(reason, *hover_shortcut)) {
         if (!reason.empty()) {
           reason += "  ·  ";
         }
         reason += *hover_shortcut;
+      }
+      size_t prefix_size = 0;
+      if (feedback.label_clipped) {
+        const std::string label = hotbox_display_label(*hover);
+        if (!label.empty() && reason.find(label) == std::string::npos) {
+          const std::string prefix = label + (reason.empty() ? "" : "\n");
+          prefix_size = prefix.size();
+          reason.insert(0, prefix);
+        }
       }
       // The draw context owns the real window surface, not the source pane.
       // Measure with the same font and wrap width used below; BLF wraps downwards,
@@ -658,48 +674,57 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
                         candidate.ymin < obstacle.ymax && candidate.ymax > obstacle.ymin;
                });
       };
-      measure(int(CTX_wm_region(C)->winx - 2 * margin));
-      const float full_width = text_bounds.xmax - text_bounds.xmin + 2 * padding;
-      const float full_height = text_bounds.ymax - text_bounds.ymin + 2 * padding;
       rctf backdrop_bounds{};
-      bool placed = false;
-      // Preserve the previous full-width explanation's bottom-to-top placement
-      // whenever it fits. Only the explanation is reflowed in a short window.
-      std::vector<float> reason_bottoms{window_bounds.ymin};
-      for (const MenuBounds &obstacle : obstacles) {
-        if (obstacle.xmin < window_bounds.xmin + full_width &&
-            obstacle.xmax > window_bounds.xmin)
-        {
-          reason_bottoms.push_back(obstacle.ymax);
-        }
-      }
-      std::sort(reason_bottoms.begin(), reason_bottoms.end());
-      for (const float bottom : reason_bottoms) {
-        const rctf candidate{window_bounds.xmin, window_bounds.xmin + full_width,
-                              bottom, bottom + full_height};
-        if (fits(candidate)) {
-          backdrop_bounds = candidate;
-          placed = true;
-          break;
-        }
-      }
-      if (!placed) {
-        for (const MenuBounds &region : menu_reason_regions(window_bounds, obstacles)) {
-          const int wrap_width = int(region.xmax - region.xmin - 2 * padding);
-          if (wrap_width < 1 || region.ymax - region.ymin <= 2 * padding) {
-            continue;
+      const auto place = [&]() {
+        measure(int(CTX_wm_region(C)->winx - 2 * margin));
+        const float full_width = text_bounds.xmax - text_bounds.xmin + 2 * padding;
+        const float full_height = text_bounds.ymax - text_bounds.ymin + 2 * padding;
+        bool placed = false;
+        // Preserve the previous full-width explanation's bottom-to-top placement
+        // whenever it fits. Only the explanation is reflowed in a short window.
+        std::vector<float> reason_bottoms{window_bounds.ymin};
+        for (const MenuBounds &obstacle : obstacles) {
+          if (obstacle.xmin < window_bounds.xmin + full_width &&
+              obstacle.xmax > window_bounds.xmin)
+          {
+            reason_bottoms.push_back(obstacle.ymax);
           }
-          measure(wrap_width);
-          const float width = text_bounds.xmax - text_bounds.xmin + 2 * padding;
-          const float height = text_bounds.ymax - text_bounds.ymin + 2 * padding;
-          const rctf candidate{region.xmin, region.xmin + width,
-                                region.ymin, region.ymin + height};
-          if (candidate.xmax <= region.xmax && candidate.ymax <= region.ymax && fits(candidate)) {
+        }
+        std::sort(reason_bottoms.begin(), reason_bottoms.end());
+        for (const float bottom : reason_bottoms) {
+          const rctf candidate{window_bounds.xmin, window_bounds.xmin + full_width,
+                                bottom, bottom + full_height};
+          if (fits(candidate)) {
             backdrop_bounds = candidate;
             placed = true;
             break;
           }
         }
+        if (!placed) {
+          for (const MenuBounds &region : menu_reason_regions(window_bounds, obstacles)) {
+            const int wrap_width = int(region.xmax - region.xmin - 2 * padding);
+            if (wrap_width < 1 || region.ymax - region.ymin <= 2 * padding) {
+              continue;
+            }
+            measure(wrap_width);
+            const float width = text_bounds.xmax - text_bounds.xmin + 2 * padding;
+            const float height = text_bounds.ymax - text_bounds.ymin + 2 * padding;
+            const rctf candidate{region.xmin, region.xmin + width,
+                                  region.ymin, region.ymin + height};
+            if (candidate.xmax <= region.xmax && candidate.ymax <= region.ymax && fits(candidate)) {
+              backdrop_bounds = candidate;
+              placed = true;
+              break;
+            }
+          }
+        }
+        return placed;
+      };
+      bool placed = place();
+      if (!placed && prefix_size && prefix_size < reason.size()) {
+        /* Never lose the previous explanation or key just to show a long title. */
+        reason.erase(0, prefix_size);
+        placed = place();
       }
       if (placed) {
         float background[4];

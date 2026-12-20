@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R838–R844 · 拖放预览、热盒标题与键盘交接（开发中）
+
+- [插入预览](development/2026-12-20-shelfdrop.md)、[键盘交接](development/2026-12-20-toolswitch.md)、[热盒悬停](development/2026-12-20-hotkeylabels.md)以及[网页目标](development/2026-12-20-servicepages.md)待宿主验收。
+
 ## 2026-12-20 · R831–R837 · 肌腹修形、原生蒙皮与碰撞组（开发中）
 
 - [双端修形](development/2026-12-20-muscleshapes.md)、[蒙皮](development/2026-12-20-muscleskin.md)、[相对位置](development/2026-12-20-musclerelative.md)和[归档范围](development/2026-12-20-muscleunlink.md)均是原生子集。[抖动缓存](development/2026-12-20-jigglelinks.md)不映射到整份删除。

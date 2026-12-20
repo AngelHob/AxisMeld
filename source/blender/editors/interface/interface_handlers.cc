@@ -12361,6 +12361,17 @@ struct ShelfDrag {
   std::string token;
   int source;
   int start[2];
+  wmWindow *window = nullptr;
+  void *callback = nullptr;
+  bool preview = false;
+  rctf line{};
+};
+
+struct ShelfDrop {
+  std::string token;
+  std::string tab;
+  int index = -1;
+  rctf line{};
 };
 
 static ARegion *shelf_region(wmWindow *win, const bool include_hidden = false)
@@ -12389,42 +12400,6 @@ bool axismeld_shelf_visible(wmWindow *win)
   return win && !win->parent && shelf_region(win) != nullptr;
 }
 
-static int shelf_insertion_index(ARegion *region, const wmEvent *event)
-{
-  int index = -1;
-  float nearest = FLT_MAX;
-  for (Block &block : region->runtime->uiblocks) {
-    for (Button &but : block.buttons()) {
-      int slot = -1;
-      if (but.opptr && RNA_struct_find_property(but.opptr, "axismeld_shelf_index")) {
-        slot = RNA_int_get(but.opptr, "axismeld_shelf_index");
-      }
-      else if (but.type == ButtonType::SeprLine &&
-               button_context_string_get(&but, "axismeld_shelf_tab"))
-      {
-        /* Shelf dividers occupy slots too, but have no operator. */
-        if (const auto index = button_context_string_get(&but, "axismeld_shelf_separator")) {
-          const auto result = std::from_chars(index->begin(), index->end(), slot);
-          if (result.ec != std::errc() || result.ptr != index->end()) {
-            continue;
-          }
-        }
-      }
-      if (slot < 0) {
-        continue;
-      }
-      rctf rect;
-      block_to_window_rctf(region, &block, &rect, &but.rect);
-      const float distance = BLI_rctf_cent_x(&rect) - event->xy[0];
-      if (distance > 0 && distance < nearest) {
-        index = slot;
-        nearest = distance;
-      }
-    }
-  }
-  return index;
-}
-
 /* The independently scrolled tab header immediately precedes the item row.
  * Do not infer a destination from the nearest X position or the translated title. */
 static const Button *shelf_tab_at(ARegion *shelf, const wmEvent *event)
@@ -12449,53 +12424,178 @@ static const Button *shelf_tab_at(ARegion *shelf, const wmEvent *event)
   return but;
 }
 
+static bool shelf_drop_target(ARegion *shelf,
+                              const wmEvent *event,
+                              const ShelfDrag &drag,
+                              ShelfDrop &drop)
+{
+  if (!shelf->runtime || !shelf->runtime->visible) {
+    return false;
+  }
+  const float width = std::max(2.0f, 2.0f * UI_SCALE_FAC);
+  if (!BLI_rcti_isect_pt_v(&shelf->winrct, event->xy)) {
+    const Button *tab = shelf_tab_at(shelf, event);
+    if (!tab) {
+      return false;
+    }
+    const auto stamp = button_context_string_get(tab, "axismeld_shelf_destination");
+    const auto current = button_context_string_get(tab, "axismeld_shelf_current");
+    const auto state = button_context_string_get(tab, "axismeld_shelf_room");
+    if (!stamp || stamp->is_empty() || !current || !state || *state != "OPEN") {
+      return false;
+    }
+    drop.tab = RNA_string_get(tab->opptr, "tab");
+    drop.token = stamp->c_str();
+    if (drag.source >= 0 && (drag.token != drop.token || drop.tab == current->c_str())) {
+      return false;
+    }
+    ARegion *tabs = shelf->prev;
+    rctf rect;
+    block_to_window_rctf(tabs, tab->block, &rect, &tab->rect);
+    drop.line = {std::max(float(tabs->winrct.xmin), rect.xmin),
+                 std::min(float(tabs->winrct.xmax + 1), rect.xmax),
+                 std::max(float(tabs->winrct.ymin), rect.ymin),
+                 0.0f};
+    drop.line.ymax = std::min(float(tabs->winrct.ymax + 1), drop.line.ymin + width);
+    return drop.line.xmin < drop.line.xmax && drop.line.ymin < drop.line.ymax;
+  }
+
+  const rcti &bounds = shelf->winrct;
+  float gap = float(bounds.xmin);
+  float end = gap;
+  int last = -1;
+  float nearest = FLT_MAX;
+  for (Block &block : shelf->runtime->uiblocks) {
+    for (Button &but : block.buttons()) {
+      const auto stamp = button_context_string_get(&but, "axismeld_shelf_drag");
+      if (!stamp || stamp->is_empty()) {
+        continue;
+      }
+      if (drop.token.empty()) {
+        const auto state = button_context_string_get(&but, "axismeld_shelf_room");
+        if (!state || *state == "BLOCK" || (drag.source < 0 && *state != "OPEN") ||
+            (drag.source >= 0 && drag.token != stamp->c_str()))
+        {
+          return false;
+        }
+        drop.token = stamp->c_str();
+      }
+      else if (drop.token != stamp->c_str()) {
+        return false;
+      }
+      int slot = -1;
+      if (but.opptr && RNA_struct_find_property(but.opptr, "axismeld_shelf_index")) {
+        slot = RNA_int_get(but.opptr, "axismeld_shelf_index");
+      }
+      else if (but.type == ButtonType::SeprLine &&
+               button_context_string_get(&but, "axismeld_shelf_tab"))
+      {
+        /* Shelf dividers occupy slots too, but have no operator. */
+        if (const auto index = button_context_string_get(&but, "axismeld_shelf_separator")) {
+          const auto result = std::from_chars(index->begin(), index->end(), slot);
+          if (result.ec != std::errc() || result.ptr != index->end()) {
+            continue;
+          }
+        }
+      }
+      if (slot < 0) {
+        continue;
+      }
+      rctf rect;
+      block_to_window_rctf(shelf, &block, &rect, &but.rect);
+      if (slot > last) {
+        last = slot;
+        end = rect.xmax;
+      }
+      const float distance = BLI_rctf_cent_x(&rect) - event->xy[0];
+      if (distance > 0 && distance < nearest) {
+        drop.index = slot;
+        nearest = distance;
+        gap = rect.xmin;
+      }
+    }
+  }
+  const int index = drop.index == -1 ? last + 1 : drop.index;
+  if (drop.token.empty() || (drag.source >= 0 && (drag.source > last || index == drag.source ||
+                                                 index == drag.source + 1)))
+  {
+    return false;
+  }
+  const float right = float(bounds.xmax + 1);
+  const float x = std::clamp((drop.index == -1 ? end : gap) - width * 0.5f,
+                             float(bounds.xmin),
+                             std::max(float(bounds.xmin), right - width));
+  drop.line = {x, std::min(right, x + width), float(bounds.ymin), float(bounds.ymax + 1)};
+  return true;
+}
+
+static void shelf_drop_draw(const wmWindow * /*win*/, void *data)
+{
+  const auto &drag = *static_cast<const ShelfDrag *>(data);
+  if (drag.preview) {
+    float color[4];
+    theme::get_color_4fv(TH_TAB_TEXT_HI, color);
+    draw_roundbox_4fv(&drag.line, true, 0.0f, color);
+  }
+}
+
 static void shelf_drag_remove(bContext *C, void *data)
 {
-  if (wmWindow *win = CTX_wm_window(C)) {
+  auto *drag = static_cast<ShelfDrag *>(data);
+  wmWindow *win = drag->window;
+  if (win && (win == CTX_wm_window(C) || BLI_findindex(&CTX_wm_manager(C)->windows, win) != -1)) {
+    if (drag->callback) {
+      WM_draw_cb_exit(win, drag->callback);
+      WM_window_get_active_screen(win)->do_draw = true;
+    }
     WM_cursor_modal_restore(win);
   }
-  MEM_delete(static_cast<ShelfDrag *>(data));
+  MEM_delete(drag);
 }
 
 static int shelf_drag_event(bContext *C, const wmEvent *event, void *data)
 {
+  auto &drag = *static_cast<ShelfDrag *>(data);
   wmWindow *win = CTX_wm_window(C);
-  ARegion *shelf = shelf_region(win);
+  ARegion *shelf = win == drag.window ? shelf_region(win) : nullptr;
   const bool release = event->type == MIDDLEMOUSE && event->val == KM_RELEASE;
-  const bool inside = shelf && BLI_rcti_isect_pt_v(&shelf->winrct, event->xy);
-  const Button *tab = !inside && (release || ISMOUSE_MOTION(event->type)) ?
-                          shelf_tab_at(shelf, event) :
-                          nullptr;
-  if (!release && !ELEM(event->type, WINDEACTIVATE, EVT_ESCKEY, RIGHTMOUSE) && shelf) {
-    if (ISMOUSE_MOTION(event->type)) {
-      WM_cursor_modal_set(win, (inside || tab) ? WM_CURSOR_EDIT : WM_CURSOR_MOVE);
+  const bool motion = ISMOUSE_MOTION(event->type);
+  const bool moved = (release || motion) &&
+                     abs(drag.start[0] - event->xy[0]) + abs(drag.start[1] - event->xy[1]) >
+                         WM_event_drag_threshold(event);
+  ShelfDrop drop;
+  const bool valid = shelf && moved && shelf_drop_target(shelf, event, drag, drop);
+  if (!release && !ELEM(event->type, WINDEACTIVATE, EVT_BUT_CANCEL, EVT_ESCKEY, RIGHTMOUSE) &&
+      shelf)
+  {
+    if (motion) {
+      if (valid && !drag.callback) {
+        drag.callback = WM_draw_cb_activate(win, shelf_drop_draw, data);
+      }
+      if (valid || drag.preview) {
+        drag.preview = valid;
+        drag.line = drop.line;
+        WM_window_get_active_screen(win)->do_draw = true;
+      }
+      const bool over = moved && (BLI_rcti_isect_pt_v(&shelf->winrct, event->xy) ||
+                                  shelf_tab_at(shelf, event));
+      WM_cursor_modal_set(win, valid ? WM_CURSOR_EDIT : over ? WM_CURSOR_STOP : WM_CURSOR_MOVE);
     }
     return ISTIMER(event->type) ? WM_UI_HANDLER_CONTINUE : WM_UI_HANDLER_BREAK;
   }
-  const auto &drag = *static_cast<ShelfDrag *>(data);
-  if (release && (inside || tab) && (abs(drag.start[0] - event->xy[0]) +
-                            abs(drag.start[1] - event->xy[1]) > WM_event_drag_threshold(event)))
-  {
+  if (release && valid) {
     if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true)) {
       PointerRNA props = WM_operator_properties_create_ptr(ot);
       RNA_string_set(&props, "key", drag.key.c_str());
-      if (drag.source >= 0) {
-        RNA_string_set(&props, "drag_token", drag.token.c_str());
-      }
+      RNA_string_set(&props, "drag_token", drop.token.c_str());
       RNA_int_set(&props, "source", drag.source);
-      if (tab) {
-        const auto stamp = button_context_string_get(tab, "axismeld_shelf_destination");
-        if (stamp && !stamp->is_empty() && (drag.source < 0 || drag.token == stamp->c_str()) &&
-            RNA_struct_find_property(&props, "route"))
-        {
-          RNA_string_set(&props, "route", drag.source < 0 ? "add" : "move");
-          RNA_string_set(&props, "drag_token", stamp->c_str());
-          RNA_string_set(&props, "destination", RNA_string_get(tab->opptr, "tab").c_str());
-          WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &props, event);
-        }
+      if (drop.tab.empty()) {
+        RNA_int_set(&props, "index", drop.index);
+        WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &props, event);
       }
-      else {
-        RNA_int_set(&props, "index", shelf_insertion_index(shelf, event));
+      else if (RNA_struct_find_property(&props, "route")) {
+        RNA_string_set(&props, "route", drag.source < 0 ? "add" : "move");
+        RNA_string_set(&props, "destination", drop.tab.c_str());
         WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &props, event);
       }
       WM_operator_properties_free(&props);
@@ -12649,6 +12749,7 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
   }
   else {
     auto *drag = MEM_new<ShelfDrag>(__func__);
+    drag->window = win;
     drag->key = key;
     drag->start[0] = event->xy[0];
     drag->start[1] = event->xy[1];

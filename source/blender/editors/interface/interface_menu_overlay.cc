@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include <cmath>
+#include <string_view>
 
 #include "BLF_api.hh"
 #include "BKE_context.hh"
@@ -75,7 +76,8 @@ bool menu_overlay_shortcut_fits(const MenuOverlayItem &item, const float content
 void menu_overlay_draw(const bContext *C,
                        const Span<MenuOverlayItem> items,
                        const bool force_opaque,
-                       const float content_scale)
+                       const float content_scale,
+                       MenuOverlayHover *r_hover)
 {
   if (items.is_empty()) {
     return;
@@ -95,6 +97,8 @@ void menu_overlay_draw(const bContext *C,
   block_theme_style_set(block, BLOCK_THEME_STYLE_POPUP);
   Vector<std::pair<Button *, StringRef>> shortcuts;
   Vector<Button *> centered_buttons;
+  const Button *hovered = nullptr;
+  const MenuOverlayItem *hovered_item = nullptr;
   for (const MenuOverlayItem &item : items) {
     const auto apply_state = [&](Button *button) {
       // Native labels/rules never handle input. Keep the normal menu-label theme
@@ -167,6 +171,12 @@ void menu_overlay_draw(const bContext *C,
     if (menu_overlay_hint_fits(item, content_scale, block->aspect)) {
       shortcuts.append({button, item.shortcut});
     }
+    if (r_hover && item.hovered && !item.separator && !item.icon_only && !item.centered &&
+        !item.label.is_empty())
+    {
+      hovered = button;
+      hovered_item = &item;
+    }
     apply_state(button);
   }
   block_bounds_set_normal(block, 0);
@@ -189,6 +199,19 @@ void menu_overlay_draw(const bContext *C,
     block->flag &= ~BLOCK_LOOP;
   }
   block_draw(C, block);
+  if (hovered) {
+    /* Native text clipping has updated drawstr with the actual scale and block padding.
+     * Keep literal labels intact when no right-hand hint was attached. */
+    const std::string_view drawn = hovered->drawstr;
+    const size_t sep = (hovered->flag & BUT_HAS_SEP_CHAR) ? drawn.rfind(UI_SEP_CHAR) :
+                                                          std::string_view::npos;
+    const StringRef label = hovered_item->label;
+    const StringRef shortcut = hovered_item->shortcut;
+    r_hover->label_clipped = drawn.substr(0, sep) != std::string_view(label.data(), label.size());
+    r_hover->shortcut_visible = sep != std::string_view::npos && !shortcut.is_empty() &&
+                                drawn.substr(sep + 1) ==
+                                    std::string_view(shortcut.data(), shortcut.size());
+  }
   block_free(C, block);
 }
 }  // namespace blender::ui

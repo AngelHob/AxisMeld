@@ -3134,8 +3134,10 @@ static wmToolHandoff wm_event_tool_handoff(bContext *C,
   ScrArea *area = CTX_wm_area(C);
   ARegion *region = CTX_wm_region(C);
   const RegionView3D *rv3d = CTX_wm_region_view3d(C);
+  /* Match wm_event_do_handlers_area_regions before finishing the edit. An overlapping
+   * region's rectangle can include empty space that sends the shortcut to the viewport. */
   if (!rv3d || (rv3d->rflag & RV3D_NAVIGATING) ||
-      (!chosen && BKE_area_find_region_xy(area, RGN_TYPE_ANY, event->xy) != region))
+      (!chosen && ED_area_find_region_xy_visual(area, RGN_TYPE_ANY, event->xy) != region))
   {
     return Action::Keep;
   }
