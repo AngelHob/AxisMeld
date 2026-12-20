@@ -201,6 +201,8 @@ def _walk(nodes):
         yield from _walk(entry['children'])
 
 
+_LIGHT_MENU = 'maya.modeling.mesh_display.color_material_channel'
+_STUDIO_CHOICE = _LIGHT_MENU + '.studio'
 _BAKE_MENU = 'maya.modeling.mesh_display.assign_existing_set'
 _BAKE_CHOICE = _BAKE_MENU + '.choose'
 _ASSET_MENU = 'maya.common.modify.asset.advanced_assets.set_current_asset'
@@ -212,9 +214,16 @@ def _binding(reference, root_id, candidates):
     if (root_id == 'common.modify' and reference.get('id') == _ASSET_CHOICE and
             reference.get('kind') == 'item' and not identity and not reference.get('children')):
         return 'asset.choose_current', SPECS['asset.choose_current'].difference
+    if (root_id == 'modeling.mesh_display' and reference.get('id') == _STUDIO_CHOICE and
+            reference.get('kind') == 'item' and not identity and not reference.get('children')):
+        return 'color.lighting_diffuse', SPECS['color.lighting_diffuse'].difference
     if (root_id == 'modeling.mesh_display' and reference.get('id') == _BAKE_CHOICE and
             reference.get('kind') == 'item' and not identity and not reference.get('children')):
         return 'color.bake_set_assign', SPECS['color.bake_set_assign'].difference
+    if (root_id == 'modeling.deform' and identity == 'PoseEditor' and
+            reference.get('id') == 'maya.modeling.deform.pose_space_deformation.pose_editor' and
+            reference.get('kind') == 'item' and not reference.get('children')):
+        return 'deform.pose_correction', SPECS['deform.pose_correction'].difference
     if identity in {'LockCurveLength', 'UnlockCurveLength'}:
         suffix = 'lock_length' if identity == 'LockCurveLength' else 'unlock_length'
         if (root_id != 'modeling.curves' or reference.get('kind') != 'item' or
@@ -310,6 +319,12 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if (reference.get('id') == _LIGHT_MENU and reference.get('kind') == 'menu' and
+            not any(row['id'] == _STUDIO_CHOICE for row in children)):
+        label = SPECS['color.lighting_diffuse'].label
+        return (*children, dict(id=_STUDIO_CHOICE, kind='item', label=label,
+                                path=(*reference['path'], label), maya_command='',
+                                indicator='radio', children=()))
     if reference.get('id') == 'maya.common.select.all_by_type':
         from .selection_by_type import unique_type_rows
         return unique_type_rows(children, SPECS)
@@ -406,7 +421,9 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'deform.pose_correction',
     'object.assembly_definition', 'object.assembly_reference', 'display.joint_size',
+    'display.ik_handle_size', 'display.ik_joint_size',
     'display.cut_slider',
     'transform.type_layout',
     'modify.paint_color_attribute',

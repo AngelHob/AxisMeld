@@ -149,7 +149,7 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
             return True, ''
         if not (context.space_data.show_object_viewport_empty and context.space_data.show_object_select_empty):
             return False, 'Enable visibility and picking for Empties in Object Types first'
-        if not getattr(context.space_data, 'axismeld_show_image_empties', True):
+        if command == mask_menu.IMAGES and not getattr(context.space_data, 'axismeld_show_image_empties', True):
             return False, 'Enable Image Empties in Show > Viewport first'
         return True, ''
     if command == mask_menu.PIVOT:

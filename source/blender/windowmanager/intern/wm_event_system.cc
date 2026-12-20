@@ -58,6 +58,7 @@
 #include "BLT_translation.hh"
 
 #include "ED_asset.hh"
+#include "ED_axismeld_view_targets.hh"
 #include "ED_fileselect.hh"
 #include "ED_geometry.hh"
 #include "ED_info.hh"
@@ -722,6 +723,7 @@ void wm_event_do_notifiers(bContext *C)
 #if 1
   /* Cache & catch WM level notifiers, such as frame change, scene/screen set. */
   bool playback_undo_handled = false;
+  bool targets_invalidated = false;
   for (wmWindow &win : wm->windows) {
     Scene *scene = WM_window_get_active_scene(&win);
     bool do_anim = false;
@@ -742,6 +744,10 @@ void wm_event_do_notifiers(bContext *C)
       wm->runtime->notifier_current = note;
 
       if (note->category == NC_WM) {
+        if (!targets_invalidated && ELEM(note->data, ND_FILEREAD, ND_UNDO)) {
+          ED_view3d_axismeld_targets_invalidate();
+          targets_invalidated = true;
+        }
         if (note->data == ND_FILEREAD && !wm->runtime->axismeld_playback_hidden_layers.is_empty()) {
           wm->runtime->axismeld_playback_hidden_layers.clear();
           ++wm->runtime->axismeld_playback_revision;

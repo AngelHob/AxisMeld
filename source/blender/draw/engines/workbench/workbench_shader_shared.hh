@@ -56,7 +56,7 @@ struct [[host_shared]] WorldData {
   float4 axismeld_fog_color;  /* Linear RGB and maximum amount, zero when disabled. */
 
   bool32_t axismeld_single_sided;
-  int _pad0;
+  int axismeld_vertex_channel; /* Zero for all native lighting modes. */
   int _pad1;
   int _pad2;
 };

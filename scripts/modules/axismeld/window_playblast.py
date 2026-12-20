@@ -8,7 +8,7 @@ from textwrap import wrap
 import bpy
 from bpy.props import BoolProperty
 
-from . import menubar_runtime, playblast_display
+from . import menubar_runtime, playblast_display, view_target_filters
 from .translations import iface
 
 _keyed_only = False
@@ -73,6 +73,8 @@ def _capture(context):
                 name=scene.name, mode=context.mode, source=view.as_pointer(), pane=rv.as_pointer(),
                 display=display, roles=playblast_display.capture_roles(context, display[0]), images=images,
                 overlays=overlays, edit_overlays=edit_overlays, overlay_changes=changes,
+                targets=view_target_filters.capture(context, display[0] >= 0),
+                handles=playblast_display.capture_handles(context, display[0]),
                 frame_hud=frame_hud, camera=camera.session_uid if camera else 0, perspective=rv.view_perspective,
                 shading=view.shading.type, file=bpy.data.filepath, prefix=prefix, raw=render.filepath,
                 start=start, end=end, preview=scene.use_preview_range, step=scene.frame_step,
@@ -137,6 +139,19 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                 for bit, _, _, title, _ in playblast_display.PLAYBLAST_ROLES.values():
                     if hidden & bit:
                         entries.label(text=iface(title), icon='HIDE_ON', translate=False)
+        handles, can_draw = source['handles']
+        if handles:
+            layout.label(text=iface('Include marked selection handles' if can_draw else
+                                    'Selection handles unavailable in this view. They will be omitted.'),
+                         icon='PIVOT_CURSOR' if can_draw else 'INFO', translate=False)
+        target_mask, _target_revision = source['targets']
+        if target_mask > 0:
+            layout.label(text=iface('Hidden control groups') + f'  {target_mask.bit_count()}',
+                         icon='FILTER', translate=False)
+            if self.show_options:
+                for bit, _, _, title, _ in view_target_filters.ROWS.values():
+                    if target_mask & bit:
+                        layout.label(text=iface(title), icon='HIDE_ON', translate=False)
         images, inherited_images, _available = source['images']
         if bits & (1 << playblast_display.TYPES.index('empty')):
             if images == 0:
@@ -198,7 +213,10 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                     raise ValueError('Viewport, selection or output settings changed. Reopen Playblast.')
                 self._source = None
                 mask = source['display'][0]
-                extra = {'axismeld_playblast_types': mask} if mask >= 0 else {}
+                extra = {}
+                if mask >= 0 or source['targets'][0] >= 0:
+                    # Explicit -1 is reserved for Playblast following the source viewport.
+                    extra['axismeld_playblast_types'] = mask
                 hidden = source['roles'][0]
                 if mask >= 0 and hidden >= 0:
                     extra['axismeld_playblast_hidden_roles'] = hidden
@@ -208,6 +226,8 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                     extra['axismeld_playblast_overlays'] = source['overlays'][0]
                 if mask >= 0 and source['edit_overlays'][0] >= 0:
                     extra['axismeld_playblast_edit_overlays'] = source['edit_overlays'][0]
+                if mask >= 0 and all(source['handles']):
+                    extra['axismeld_playblast_handles'] = True
                 frame_hud, stamp, _supports_hud = source['frame_hud']
                 if mask >= 0 and frame_hud and not stamp:
                     extra['axismeld_playblast_frame_hud'] = True

@@ -779,6 +779,8 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 #  include "ED_transform.hh"
 #  include "ED_axismeld_isolate.hh"
 #  include "ED_axismeld_layout.hh"
+#  include "ED_axismeld_view_targets.hh"
+#  include "UI_axismeld_dock.hh"
 #  include "ED_view3d.hh"
 
 #  include "GPU_material.hh"
@@ -1317,6 +1319,46 @@ static bool rna_SpaceView3D_axismeld_bounds_candidate(View3D *view, bContext *C,
          ED_view3d_axismeld_bounds_candidate(*object);
 }
 
+static AxisMeldViewTargetsPtr rna_view_target_snapshot(View3D *view,
+                                                       bContext *C,
+                                                       bool playblast)
+{
+  if (!C || CTX_wm_view3d(C) != view || !CTX_wm_window(C) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_layout(CTX_wm_window(C)))
+  {
+    return nullptr;
+  }
+  return ED_view3d_axismeld_targets(view, CTX_data_scene(C), CTX_data_view_layer(C), playblast);
+}
+
+static int rna_SpaceView3D_axismeld_target_state(View3D *view, bContext *C, bool playblast)
+{
+  const auto snapshot = rna_view_target_snapshot(view, C, playblast);
+  return snapshot ? snapshot->mask : 0;
+}
+
+static int rna_SpaceView3D_axismeld_target_revision(View3D *view, bContext *C, bool playblast)
+{
+  const auto snapshot = rna_view_target_snapshot(view, C, playblast);
+  return snapshot ? int(snapshot->revision) : 0;
+}
+
+static bool rna_SpaceView3D_axismeld_target_hidden(View3D *view, bContext *C, Object *object)
+{
+  return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_target_hidden(C, object);
+}
+
+static bool rna_SpaceView3D_axismeld_set_targets(View3D *view,
+                                                bContext *C,
+                                                int mask,
+                                                const char *ik,
+                                                const char *bones,
+                                                const char *textures,
+                                                bool playblast)
+{
+  return ED_view3d_axismeld_set_targets(C, view, mask, ik, bones, textures, playblast);
+}
+
 static bool rna_SpaceView3D_axismeld_camera_hidden(View3D *view, bContext *C, Object *object)
 {
   return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_camera_hidden(C, object);
@@ -1489,15 +1531,12 @@ static void rna_SpaceView3D_axismeld_vertex_blend_set(PointerRNA *ptr, int value
 static int rna_SpaceView3D_axismeld_vertex_lighting_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
-  return (view->runtime.axismeld_display_options & V3D_AXIS_VERTEX_LIGHTING_MASK) >>
-         V3D_AXIS_VERTEX_LIGHTING_SHIFT;
+  return view->runtime.axismeld_vertex_lighting;
 }
 
 static void rna_SpaceView3D_axismeld_vertex_lighting_set(PointerRNA *ptr, int value)
 {
-  auto &bits = static_cast<View3D *>(ptr->data)->runtime.axismeld_display_options;
-  bits = (bits & ~V3D_AXIS_VERTEX_LIGHTING_MASK) |
-         ((value << V3D_AXIS_VERTEX_LIGHTING_SHIFT) & V3D_AXIS_VERTEX_LIGHTING_MASK);
+  static_cast<View3D *>(ptr->data)->runtime.axismeld_vertex_lighting = uint8_t(value);
 }
 
 static bool rna_SpaceView3D_axismeld_selected_lights_get(PointerRNA *ptr)
@@ -1752,6 +1791,26 @@ static void rna_SpaceView3D_axismeld_joint_size_set(PointerRNA *ptr, float value
 {
   auto *view = static_cast<View3D *>(ptr->data);
   view->runtime.axismeld_joint_size = value >= 0.01f && value <= 5.0f ? value : 1.0f;
+}
+
+static float rna_SpaceView3D_axismeld_ik_joint_size_get(PointerRNA *ptr)
+{
+  return static_cast<const View3D *>(ptr->data)->runtime.axismeld_ik_size_get(0);
+}
+
+static void rna_SpaceView3D_axismeld_ik_joint_size_set(PointerRNA *ptr, float value)
+{
+  static_cast<View3D *>(ptr->data)->runtime.axismeld_ik_size_set(0, value);
+}
+
+static float rna_SpaceView3D_axismeld_ik_handle_size_get(PointerRNA *ptr)
+{
+  return static_cast<const View3D *>(ptr->data)->runtime.axismeld_ik_size_get(1);
+}
+
+static void rna_SpaceView3D_axismeld_ik_handle_size_set(PointerRNA *ptr, float value)
+{
+  static_cast<View3D *>(ptr->data)->runtime.axismeld_ik_size_set(1, value);
 }
 
 static float rna_SpaceView3D_axismeld_manipulator_size_get(PointerRNA *ptr)
@@ -2159,6 +2218,19 @@ static void rna_SpaceView3D_axismeld_show_image_empties_set(PointerRNA *ptr, boo
 {
   auto *view = static_cast<View3D *>(ptr->data);
   SET_FLAG_FROM_TEST(view->runtime.axismeld_view_options, !value, V3D_AXIS_HIDE_IMAGE_EMPTIES);
+}
+
+static bool rna_SpaceView3D_axismeld_pick_spring_empties_get(PointerRNA *ptr)
+{
+  const View3D *view = static_cast<View3D *>(ptr->data);
+  return !(view->runtime.axismeld_display_options & V3D_AXIS_IGNORE_SPRING_EMPTIES);
+}
+
+static void rna_SpaceView3D_axismeld_pick_spring_empties_set(PointerRNA *ptr, bool value)
+{
+  View3D *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(
+      view->runtime.axismeld_display_options, !value, V3D_AXIS_IGNORE_SPRING_EMPTIES);
 }
 
 static bool rna_SpaceView3D_axismeld_pick_image_empties_get(PointerRNA *ptr)
@@ -7237,12 +7309,47 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   prop = RNA_def_boolean(func, "boxed", false, "", "The viewport shows a box instead of its surface");
   RNA_def_function_return(func, prop);
 
+  func = RNA_def_function(srna, "axismeld_target_state", "rna_SpaceView3D_axismeld_target_state");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_boolean(func, "playblast", false, "", "Use the separate playblast list");
+  prop = RNA_def_int(func, "mask", 0, 0, 7, "", "Hidden IK, bone and texture groups", 0, 7);
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_target_revision", "rna_SpaceView3D_axismeld_target_revision");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_boolean(func, "playblast", false, "", "Use the separate playblast list");
+  prop = RNA_def_int(func, "revision", 0, 0, INT_MAX, "", "Snapshot identity", 0, INT_MAX);
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(srna, "axismeld_target_hidden", "rna_SpaceView3D_axismeld_target_hidden");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  prop = RNA_def_pointer(func, "object", "Object", "", "Check this direct object");
+  RNA_def_parameter_flags(prop, PROP_NEVER_NULL, PARM_REQUIRED);
+  prop = RNA_def_boolean(func, "hidden", false, "", "Excluded by the captured target list");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(srna, "axismeld_set_targets", "rna_SpaceView3D_axismeld_set_targets");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Replace all three target lists for this view layer");
+  prop = RNA_def_int(func, "mask", 0, 0, 7, "", "Hide IK (1), bone (2), texture (4)", 0, 7);
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_string(func, "ik", "", 0, "", "Comma-separated IK target session UIDs");
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_string(func, "bones", "", 0, "", "Comma-separated bone control session UIDs");
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_string(func, "textures", "", 0, "", "Comma-separated texture control session UIDs");
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  RNA_def_boolean(func, "playblast", false, "", "Use the separate playblast list");
+  prop = RNA_def_boolean(func, "success", false, "", "The entire snapshot was accepted");
+  RNA_def_function_return(func, prop);
+
   func = RNA_def_function(srna, "axismeld_camera_hidden", "rna_SpaceView3D_axismeld_camera_hidden");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  RNA_def_function_ui_description(func, "Check this viewport's camera visibility filter only");
+  RNA_def_function_ui_description(func, "Check this viewport's camera and target filters");
   prop = RNA_def_pointer(func, "object", "Object", "", "Object to check in this viewport");
   RNA_def_parameter_flags(prop, PROP_NEVER_NULL, PARM_REQUIRED);
-  prop = RNA_def_boolean(func, "hidden", false, "", "Filtered by the current camera");
+  prop = RNA_def_boolean(func, "hidden", false, "", "Filtered by camera or captured targets");
   RNA_def_function_return(func, prop);
 
   func = RNA_def_function(srna, "axismeld_can_edit_origin", "rna_SpaceView3D_axismeld_can_edit_origin");
@@ -7385,12 +7492,12 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                              "rna_SpaceView3D_axismeld_vertex_lighting_get",
                              "rna_SpaceView3D_axismeld_vertex_lighting_set",
                              nullptr);
-  RNA_def_property_range(prop, 0, 2);
+  RNA_def_property_range(prop, 0, 7);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop,
                            "Vertex Color Lighting",
-                           "Temporarily use flat or studio lighting for solid vertex color views");
+                           "Preview vertex color lighting channels in this solid viewport");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_selected_lights", PROP_BOOLEAN, PROP_NONE);
@@ -7592,6 +7699,36 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(
       prop, "Bone Endpoint Size", "Scale bone endpoint spheres in this Maya viewport only");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_ik_joint_size", PROP_FLOAT, PROP_NONE);
+  RNA_def_property_float_funcs(prop,
+                               "rna_SpaceView3D_axismeld_ik_joint_size_get",
+                               "rna_SpaceView3D_axismeld_ik_joint_size_set",
+                               nullptr);
+  RNA_def_property_range(prop, 0.01f, 5.0f);
+  RNA_def_property_ui_range(prop, 0.01f, 5.0f, 1.0f, 2);
+  RNA_def_property_float_default(prop, 1.0f);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "IK Chain Endpoint Size",
+                           "Multiply bone endpoint size on IK chains in this viewport");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_ik_handle_size", PROP_FLOAT, PROP_NONE);
+  RNA_def_property_float_funcs(prop,
+                               "rna_SpaceView3D_axismeld_ik_handle_size_get",
+                               "rna_SpaceView3D_axismeld_ik_handle_size_set",
+                               nullptr);
+  RNA_def_property_range(prop, 0.01f, 5.0f);
+  RNA_def_property_ui_range(prop, 0.01f, 5.0f, 1.0f, 2);
+  RNA_def_property_float_default(prop, 1.0f);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "IK Target Empty Size",
+                           "Scale direct IK target empties of the active armature in this viewport");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_manipulator_size", PROP_FLOAT, PROP_NONE);
@@ -8043,6 +8180,19 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_ui_text(prop,
                            "Image Empties",
                            "Show image empties when Empties are visible. Camera backgrounds and meshes stay unchanged.");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_pick_spring_empties", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_pick_spring_empties_get",
+                                 "rna_SpaceView3D_axismeld_pick_spring_empties_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Pick Rigid Body Spring Empties",
+                           "Allow picking empties with an enabled rigid body spring constraint "
+                           "and at least one enabled spring axis when Empty picking is enabled");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_pick_image_empties", PROP_BOOLEAN, PROP_NONE);

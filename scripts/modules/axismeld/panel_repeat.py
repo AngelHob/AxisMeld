@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Closed set of viewport display actions for middle-click on Maya panel titles."""
 
-from . import viewport_actions as view
+from . import view_target_filters, viewport_actions as view
 from .modeling_common import VIEWPORT_FILTERS, VIEWPORT_ROLES, VIEWPORT_SETTINGS
 
 VIEW = 'panel.view'
 SHADING = 'panel.shading'
 LIGHTING = 'panel.lighting'
 SHOW = 'panel.show'
+
 _TYPES = {'WIREFRAME', 'SOLID', 'MATERIAL'}
 _LIGHTS = {'STUDIO', 'MATCAP', 'FLAT'}
 _LAMPS = (view.SCENE_LIGHTS, view.SELECTED_LIGHTS, view.NO_SCENE_LIGHTS)
@@ -16,7 +17,7 @@ _MODES = ('MATERIAL', 'RENDERED')
 _SETTINGS = frozenset(command for _, command, _, _ in VIEWPORT_SETTINGS.values())
 # All/None and category presets can overwrite several independent switches.
 _FILTERS = frozenset(key for key, (_, attr) in VIEWPORT_FILTERS.items()
-                     if attr or key in VIEWPORT_ROLES or key == 'DIMENSIONS')
+                     if attr or key in VIEWPORT_ROLES or key in view_target_filters.ROWS or key == 'DIMENSIONS')
 _COMMANDS = frozenset({
     'display.wire_overlay', 'display.xray', 'display.backface_culling', view.DEFAULT_MATERIAL,
     view.XRAY_COMPONENTS, view.XRAY_JOINTS, view.TEXTURES, view.FOG, view.DEPTH_OF_FIELD,
@@ -118,6 +119,8 @@ def _reverse(context, menu, action):
         if action in _SETTINGS:
             state = common.command_state(context, action)
             return action if state and state[0] == 'checkbox' else None
+        if action in view_target_filters.ROWS and not view_target_filters.editable(context):
+            return None
         if action in VIEWPORT_ROLES and not common.role_filter_available(context, action):
             return None
         if action == 'IMAGE_PLANES' and not common.image_filter_available(context):

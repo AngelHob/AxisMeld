@@ -18,6 +18,7 @@
 #include "DNA_meta_types.h"
 #include "DNA_object_types.h"
 #include "DNA_pointcloud_types.h"
+#include "DNA_rigidbody_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_tracking_types.h"
 
@@ -179,24 +180,49 @@ bool axismeld_image_empty(const Object &object)
   return object.type == OB_EMPTY && object.empty_drawtype == OB_EMPTY_IMAGE;
 }
 
-static bool ignore_image_empties(const bContext *C, const View3D *view)
+static bool mask_image_empties(const View3D &view)
 {
-  return view && ((view->runtime.flag & V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES) ||
-                  (view->runtime.axismeld_view_options & V3D_AXIS_HIDE_IMAGE_EMPTIES)) &&
+  return (view.runtime.flag & V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES) ||
+         (view.runtime.axismeld_view_options & V3D_AXIS_HIDE_IMAGE_EMPTIES);
+}
+
+bool axismeld_skip_empty(const View3D &view, const Object &object)
+{
+  if (object.type != OB_EMPTY) {
+    return false;
+  }
+  if (mask_image_empties(view) && axismeld_image_empty(object)) {
+    return true;
+  }
+  if (!(view.runtime.axismeld_display_options & V3D_AXIS_IGNORE_SPRING_EMPTIES)) {
+    return false;
+  }
+  const RigidBodyCon *constraint = object.rigidbody_constraint;
+  return constraint && constraint->type == RBC_TYPE_6DOF_SPRING &&
+         (constraint->flag & RBC_FLAG_ENABLED) &&
+         (constraint->flag &
+          (RBC_FLAG_USE_SPRING_X | RBC_FLAG_USE_SPRING_Y | RBC_FLAG_USE_SPRING_Z |
+           RBC_FLAG_USE_SPRING_ANG_X | RBC_FLAG_USE_SPRING_ANG_Y | RBC_FLAG_USE_SPRING_ANG_Z));
+}
+
+static bool use_empty_mask(const bContext *C, const View3D *view)
+{
+  return view && (mask_image_empties(*view) ||
+                  (view->runtime.axismeld_display_options & V3D_AXIS_IGNORE_SPRING_EMPTIES)) &&
          STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_window(C) &&
          screen_maya_layout(CTX_wm_window(C)) && CTX_data_mode_enum(C) == CTX_MODE_OBJECT;
 }
 
 /* In Object mode the native mode lock callback is a no-op. Leave all specialized
  * filters (including eyedroppers, pose and paint) unchanged. */
-static eV3DSelectObjectFilter image_pick_filter(const ViewContext &vc,
+static eV3DSelectObjectFilter empty_pick_filter(const ViewContext &vc,
                                                const eV3DSelectObjectFilter filter)
 {
   if (ELEM(filter, VIEW3D_SELECT_FILTER_NOP, VIEW3D_SELECT_FILTER_OBJECT_MODE_LOCK) &&
       !vc.obedit && (!vc.obact || vc.obact->mode == OB_MODE_OBJECT) &&
-      ignore_image_empties(vc.C, vc.v3d))
+      use_empty_mask(vc.C, vc.v3d))
   {
-    return VIEW3D_SELECT_FILTER_NO_IMAGE_EMPTIES;
+    return VIEW3D_SELECT_FILTER_MASKED_EMPTIES;
   }
   return filter;
 }
@@ -206,12 +232,12 @@ static bool object_deselect_all_visible(const bContext *C,
                                         const Scene *scene,
                                         ViewLayer *view_layer,
                                         View3D *v3d,
-                                        const bool skip_images)
+                                        const bool mask_empties)
 {
   bool changed = false;
   BKE_view_layer_synced_ensure(bmain, scene, view_layer);
   for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-    if ((base.flag & BASE_SELECTED) && !(skip_images && axismeld_image_empty(*base.object))) {
+    if ((base.flag & BASE_SELECTED) && !(mask_empties && axismeld_skip_empty(*v3d, *base.object))) {
       if (BASE_SELECTABLE(v3d, &base) && !ED_view3d_axismeld_camera_hidden(C, base.object)) {
         ed::object::base_select(&base, ed::object::BA_DESELECT);
         changed = true;
@@ -634,15 +660,15 @@ static bool do_lasso_select_objects(const ViewContext *vc,
 {
   View3D *v3d = vc->v3d;
 
-  const bool skip_images = ignore_image_empties(vc->C, v3d);
+  const bool mask_empties = use_empty_mask(vc->C, v3d);
   bool changed = false;
   if (SEL_OP_USE_PRE_DESELECT(sel_op)) {
     changed |= object_deselect_all_visible(
-        vc->C, *vc->bmain, vc->scene, vc->view_layer, v3d, skip_images);
+        vc->C, *vc->bmain, vc->scene, vc->view_layer, v3d, mask_empties);
   }
   BKE_view_layer_synced_ensure(*vc->bmain, vc->scene, vc->view_layer);
   for (Base &base : *BKE_view_layer_object_bases_get(vc->view_layer)) {
-    if (BASE_SELECTABLE(v3d, &base) && !(skip_images && axismeld_image_empty(*base.object)) &&
+    if (BASE_SELECTABLE(v3d, &base) && !(mask_empties && axismeld_skip_empty(*v3d, *base.object)) &&
         !ED_view3d_axismeld_camera_hidden(vc->C, base.object))
     {
       float region_co[2];
@@ -1753,7 +1779,7 @@ static wmOperatorStatus object_select_menu_exec(bContext *C, wmOperator *op)
     /* This is a bit dodgy, there should only be ONE object with this name,
      * but library objects can mess this up. */
     if (STREQ(name, base->object->id.name + 2) &&
-        !(ignore_image_empties(C, v3d) && axismeld_image_empty(*base->object)) &&
+        !(use_empty_mask(C, v3d) && axismeld_skip_empty(*v3d, *base->object)) &&
         !ED_view3d_axismeld_camera_hidden(C, base->object))
     {
       basact = base;
@@ -1881,9 +1907,9 @@ static bool object_mouse_select_menu(bContext *C,
   ListBaseT<BaseRefWithDepth> base_ref_list = {nullptr, nullptr};
 
   /* handle base->object->select_id */
-  const bool skip_images = ignore_image_empties(C, vc->v3d);
+  const bool mask_empties = use_empty_mask(C, vc->v3d);
   CTX_DATA_BEGIN (C, Base *, base, selectable_bases) {
-    if ((skip_images && axismeld_image_empty(*base->object)) ||
+    if ((mask_empties && axismeld_skip_empty(*vc->v3d, *base->object)) ||
         ED_view3d_axismeld_camera_hidden(C, base->object))
     {
       continue;
@@ -2585,10 +2611,10 @@ static Base *mouse_select_object_center(const ViewContext *vc, Base *startbase, 
 
   /* Put the active object at a disadvantage to cycle through other objects. */
   const float penalty_dist = 10.0f * UI_SCALE_FAC;
-  const bool skip_images = ignore_image_empties(vc->C, v3d);
+  const bool mask_empties = use_empty_mask(vc->C, v3d);
   Base *base = startbase;
   while (base) {
-    if (BASE_SELECTABLE(v3d, base) && !(skip_images && axismeld_image_empty(*base->object)) &&
+    if (BASE_SELECTABLE(v3d, base) && !(mask_empties && axismeld_skip_empty(*v3d, *base->object)) &&
         !ED_view3d_axismeld_camera_hidden(vc->C, base->object))
     {
       float screen_co[2];
@@ -2894,7 +2920,7 @@ static bool ed_object_select_pick(bContext *C,
         &vc,
         &gpu->buffer,
         mval,
-        image_pick_filter(vc, select_filter),
+        empty_pick_filter(vc, select_filter),
         true,
         enumerate,
         &gpu->do_nearest);
@@ -3118,7 +3144,7 @@ static bool ed_object_select_pick(bContext *C,
       !changed_object)
   {
     basact = axismeld_pick_hierarchy_base(view_layer, v3d, basact, pick_mode);
-    if (!basact || (ignore_image_empties(C, v3d) && axismeld_image_empty(*basact->object)) ||
+    if (!basact || (use_empty_mask(C, v3d) && axismeld_skip_empty(*v3d, *basact->object)) ||
         ED_view3d_axismeld_camera_hidden(C, basact->object))
     {
       /* A blocked hierarchy target is not a background click. Preserve the selection. */
@@ -4763,18 +4789,18 @@ static bool do_object_box_select(bContext *C,
       &buffer,
       rect,
       VIEW3D_SELECT_ALL,
-      image_pick_filter(*vc, select_filter),
+      empty_pick_filter(*vc, select_filter),
       eV3DSelectShape::BOX);
   BKE_view_layer_synced_ensure(*vc->bmain, vc->scene, vc->view_layer);
   for (Base &base : *BKE_view_layer_object_bases_get(vc->view_layer)) {
     base.object->id.tag &= ~ID_TAG_DOIT;
   }
 
-  const bool skip_images = ignore_image_empties(vc->C, v3d);
+  const bool mask_empties = use_empty_mask(vc->C, v3d);
   bool changed = false;
   if (SEL_OP_USE_PRE_DESELECT(sel_op)) {
     changed |= object_deselect_all_visible(
-        vc->C, *vc->bmain, vc->scene, vc->view_layer, v3d, skip_images);
+        vc->C, *vc->bmain, vc->scene, vc->view_layer, v3d, mask_empties);
   }
 
   ListBaseT<Base> *object_bases = BKE_view_layer_object_bases_get(vc->view_layer);
@@ -4812,7 +4838,7 @@ static bool do_object_box_select(bContext *C,
   }
 
   for (Base *base = object_bases->first(); base && hits; base = base->next) {
-    if (BASE_SELECTABLE(v3d, base) && !(skip_images && axismeld_image_empty(*base->object)) &&
+    if (BASE_SELECTABLE(v3d, base) && !(mask_empties && axismeld_skip_empty(*v3d, *base->object)) &&
         !ED_view3d_axismeld_camera_hidden(vc->C, base->object))
     {
       const bool is_select = base->flag & BASE_SELECTED;
@@ -6128,18 +6154,18 @@ static bool object_circle_select(const ViewContext *vc,
   const float radius_squared = rad * rad;
   const float mval_fl[2] = {float(mval[0]), float(mval[1])};
 
-  const bool skip_images = ignore_image_empties(vc->C, v3d);
+  const bool mask_empties = use_empty_mask(vc->C, v3d);
   bool changed = false;
   if (SEL_OP_USE_PRE_DESELECT(sel_op)) {
     changed |= object_deselect_all_visible(
-        vc->C, *vc->bmain, vc->scene, vc->view_layer, v3d, skip_images);
+        vc->C, *vc->bmain, vc->scene, vc->view_layer, v3d, mask_empties);
   }
   const bool select = (sel_op != SEL_OP_SUB);
   const int select_flag = select ? BASE_SELECTED : 0;
   BKE_view_layer_synced_ensure(*vc->bmain, scene, view_layer);
   for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
     if (BASE_SELECTABLE(v3d, &base) && ((base.flag & BASE_SELECTED) != select_flag) &&
-        !(skip_images && axismeld_image_empty(*base.object)) &&
+        !(mask_empties && axismeld_skip_empty(*v3d, *base.object)) &&
         !ED_view3d_axismeld_camera_hidden(vc->C, base.object))
     {
       float screen_co[2];

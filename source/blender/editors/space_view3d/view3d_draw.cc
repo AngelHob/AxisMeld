@@ -2152,6 +2152,30 @@ static void draw_axismeld_transform_center(const bContext *C,
   immUnbindProgram();
 }
 
+AxisMeldPlayblastHandles ED_view3d_axismeld_playblast_handles(const bContext *C,
+                                                             const Set<unsigned int> *excluded)
+{
+  AxisMeldPlayblastHandles snapshot;
+  if (const Set<unsigned int> *handles = axismeld_selection_handles(C)) {
+    snapshot.scene_uid = CTX_data_scene(C)->id.session_uid;
+    snapshot.layer = reinterpret_cast<uintptr_t>(CTX_data_view_layer(C));
+    for (const unsigned int uid : *handles) {
+      if (!excluded || !excluded->contains(uid)) {
+        snapshot.ids.add(uid);
+      }
+    }
+  }
+  return snapshot;
+}
+
+static Base *selection_handles_project(const bContext *C,
+                                       const int *mouse,
+                                       const View3D *view,
+                                       ARegion *region,
+                                       ViewLayer *layer,
+                                       const rcti &rect,
+                                       const Set<unsigned int> &handles);
+
 /* Draw and click share the same clipping and overlap rules. Only the cross itself
  * participates in selection, never its leader, the origin or a bounding square. */
 static Base *selection_handles_draw_or_pick(const bContext *C, const int *mouse)
@@ -2179,8 +2203,18 @@ static Base *selection_handles_draw_or_pick(const bContext *C, const int *mouse)
     return nullptr;
   }
 
-  ViewLayer *layer = CTX_data_view_layer(C);
-  const rcti &rect = *ED_region_visible_rect(region);
+  return selection_handles_project(
+      C, mouse, view, region, CTX_data_view_layer(C), *ED_region_visible_rect(region), *handles);
+}
+
+static Base *selection_handles_project(const bContext *C,
+                                       const int *mouse,
+                                       const View3D *view,
+                                       ARegion *region,
+                                       ViewLayer *layer,
+                                       const rcti &rect,
+                                       const Set<unsigned int> &handles)
+{
   const float unit = UI_SCALE_FAC;
   const float radius = 8.0f * unit;
   const float half_width = 2.5f * unit;
@@ -2193,8 +2227,9 @@ static Base *selection_handles_draw_or_pick(const bContext *C, const int *mouse)
   }
 
   for (Base &base : *BKE_view_layer_object_bases_get(layer)) {
-    if (!handles->contains(base.object->id.session_uid) || base.object->mode != OB_MODE_OBJECT ||
-        !BASE_SELECTABLE(view, &base) || ED_view3d_axismeld_camera_hidden(C, base.object) ||
+    const Object *source = C ? base.object : DEG_get_original(base.object);
+    if (!handles.contains(source->id.session_uid) || base.object->mode != OB_MODE_OBJECT ||
+        !BASE_SELECTABLE(view, &base) || (C && ED_view3d_axismeld_camera_hidden(C, base.object)) ||
         (((view->runtime.flag & V3D_RUNTIME_AXIS_IGNORE_IMAGE_EMPTIES) ||
           (view->runtime.axismeld_view_options & V3D_AXIS_HIDE_IMAGE_EMPTIES)) &&
          axismeld_image_empty(*base.object)))
@@ -2238,7 +2273,7 @@ static Base *selection_handles_draw_or_pick(const bContext *C, const int *mouse)
         const float dx = std::abs(mouse[0] - x);
         const float dy = std::abs(mouse[1] - y);
         if ((dx <= radius && dy <= half_width) || (dy <= radius && dx <= half_width)) {
-          return &base;
+          return axismeld_skip_empty(*view, *base.object) ? nullptr : &base;
         }
         break;
       }
@@ -2691,6 +2726,38 @@ static void view3d_stereo3d_setup_offscreen(Depsgraph *depsgraph,
   }
 }
 
+static void playblast_draw_handles(Depsgraph *depsgraph,
+                                   const View3D *view,
+                                   ARegion *region,
+                                   const AxisMeldPlayblastHandles &handles)
+{
+  const Scene *scene = DEG_get_input_scene(depsgraph);
+  if (!scene || handles.scene_uid != scene->id.session_uid ||
+      handles.layer != reinterpret_cast<uintptr_t>(DEG_get_input_view_layer(depsgraph)) ||
+      (view->flag2 & V3D_HIDE_OVERLAYS) || !ELEM(view->shading.type, OB_SOLID, OB_WIRE))
+  {
+    return;
+  }
+  ViewLayer *layer = DEG_get_evaluated_view_layer(depsgraph);
+  if (!layer || handles.ids.is_empty()) {
+    return;
+  }
+
+  /* The caller owns the matrix stack. The offscreen output has no overlapping UI regions. */
+  const rcti rect = {0, region->winx, 0, region->winy};
+  const GPUBlend blend = GPU_blend_get();
+  const GPUDepthTest depth = GPU_depth_test_get();
+  const bool depth_write = GPU_depth_mask_get();
+  GPU_depth_test(GPU_DEPTH_NONE);
+  GPU_depth_mask(false);
+  GPU_blend(GPU_BLEND_NONE);
+  ED_region_pixelspace(region);
+  selection_handles_project(nullptr, nullptr, view, region, layer, rect, handles.ids);
+  GPU_blend(blend);
+  GPU_depth_mask(depth_write);
+  GPU_depth_test(depth);
+}
+
 void ED_view3d_draw_offscreen(Depsgraph *depsgraph,
                               const Scene *scene,
                               eDrawType drawtype,
@@ -2707,7 +2774,8 @@ void ED_view3d_draw_offscreen(Depsgraph *depsgraph,
                               const bool do_color_management,
                               const bool restore_rv3d_mats,
                               GPUOffScreen *ofs,
-                              GPUViewport *viewport)
+                              GPUViewport *viewport,
+                              const AxisMeldPlayblastHandles *handles)
 {
   using namespace blender::draw;
   RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
@@ -2792,6 +2860,9 @@ void ED_view3d_draw_offscreen(Depsgraph *depsgraph,
                                  do_color_management,
                                  ofs,
                                  viewport);
+  if (handles && is_image_render) {
+    playblast_draw_handles(depsgraph, v3d, region, *handles);
+  }
   DRW_cache_free_old_subdiv();
   GPU_matrix_pop_projection();
   GPU_matrix_pop();
@@ -2966,7 +3037,8 @@ ImBuf *ED_view3d_draw_offscreen_imbuf(Depsgraph *depsgraph,
                                       GPUViewport *viewport,
                                       const bool use_camera_view_bounds,
                                       /* output vars */
-                                      char err_out[256])
+                                      char err_out[256],
+                                      const AxisMeldPlayblastHandles *handles)
 {
   RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
   const bool draw_sky = (alpha_mode == R_ADDSKY);
@@ -3088,7 +3160,8 @@ ImBuf *ED_view3d_draw_offscreen_imbuf(Depsgraph *depsgraph,
                            do_color_management,
                            restore_rv3d_mats,
                            ofs,
-                           viewport);
+                           viewport,
+                           handles);
 
   if (ibuf->float_data()) {
     GPU_offscreen_read_color(ofs, GPU_DATA_FLOAT, ibuf->float_data_for_write());

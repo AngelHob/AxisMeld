@@ -75,6 +75,7 @@ struct FragOut {
   float3 N = workbench::normal_decode(texture(srt.normal_tx, uv));
   float4 mat_data = texture(srt.material_tx, uv);
 
+  int vertex_channel = 0;
   float3 base_color = mat_data.rgb;
   float4 color = float4(1.0f);
 
@@ -85,8 +86,13 @@ struct FragOut {
   }
   else if (srt.consts.lighting_mode == WORKBENCH_LIGHTING_STUDIO) [[static_branch]] {
     float roughness = 0.0f, metallic = 0.0f;
+    if (mat_data.a >= 256.0f) {
+      vertex_channel = srt.world.world_data.axismeld_vertex_channel;
+      mat_data.a -= 256.0f;
+    }
     workbench::float_pair_decode(mat_data.a, roughness, metallic);
-    color.rgb = workbench::get_world_lighting(srt.world, base_color, roughness, metallic, N, V);
+    color.rgb = workbench::get_world_lighting(
+        srt.world, base_color, roughness, metallic, N, V, vertex_channel);
   }
   else if (srt.consts.lighting_mode == WORKBENCH_LIGHTING_FLAT) [[static_branch]] {
     color.rgb = base_color;
@@ -108,6 +114,10 @@ struct FragOut {
     color.rgb *= workbench::get_shadow(srt.world, N, shadow);
   }
 
+  if (vertex_channel == 6) {
+    /* Emitted color bypasses shadow and cavity but still passes through viewport fog. */
+    color.rgb += base_color;
+  }
   if (srt.world.world_data.axismeld_fog_color.a > 0.0f) {
     color.rgb = workbench::axismeld_fog(color.rgb,
                                         view.depth_screen_to_view(depth),

@@ -13,13 +13,23 @@ BLENDS = {
 }
 LIGHTING = {
     'color.lighting_none': (1, 'SetCMCNone', 'None (Unlit Vertex Colors)'),
-    'color.lighting_diffuse': (2, 'SetCMCDiffuse', 'Diffuse (Studio Lighting)'),
+    # Value 2 is the original full Studio preview, including ambient and specular.
+    'color.lighting_diffuse': (2, '', 'Studio Lighting (All Channels)'),
+    'color.lighting_ambient': (3, 'SetCMCAmbient', 'Ambient'),
+    'color.lighting_ambient_diffuse': (4, 'SetCMCAmbientDiffuse', 'Ambient + Diffuse'),
+    'color.lighting_specular': (5, 'SetCMCSpecular', 'Specular'),
+    'color.lighting_emission': (6, 'SetCMCEmission', 'Diffuse + Emission'),
+    'color.lighting_diffuse_only': (7, 'SetCMCDiffuse', 'Diffuse Only'),
 }
 CHOICES = {**BLENDS, **LIGHTING}
 BLEND_HINT = ('Current Solid viewport: blend vertex colors with each material slot’s viewport RGB. '
               'Empty slots keep vertex colors.')
 LIGHT_HINT = ('Override lighting for vertex colors in this Solid viewport. '
               'Restore viewport lighting in the Color Set Editor or turn off vertex colors.')
+EMISSION_HINT = ('Show direct diffuse and self-emission in this Solid viewport. '
+                 'The preview does not light other objects.')
+STUDIO_HINT = ('Show the selected Studio lighting channel on vertex colors in this Solid viewport. '
+               'Lights with no energy in that channel can appear black.')
 OVERWRITE_HINT = 'Use vertex colors without material blending in this Solid viewport.'
 MATERIAL_REQUIRED = 'Select a mesh with an active color attribute and at least one populated material slot'
 COLOR_REQUIRED = 'Select a mesh with an active color attribute in a Maya viewport'
@@ -45,6 +55,9 @@ def allowed(context, command):
             obj.display_type not in {'SOLID', 'TEXTURED'} or not obj.data.color_attributes.active_color or
             not obj.visible_get(view_layer=context.view_layer, viewport=space)):
         return False
+    if command in LIGHTING:
+        prop = space.bl_rna.properties.get('axismeld_vertex_lighting')
+        return bool(prop and prop.hard_max >= LIGHTING[command][0])
     return not needs_material(command) or any(slot.material for slot in obj.material_slots)
 
 

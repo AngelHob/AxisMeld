@@ -175,6 +175,11 @@ _SELECTION_HINTS = {
     **{key: 'Use a Maya viewport in Object Mode with Solid or Wireframe shading' for key in CAMERA_VISIBILITY},
     **{key: color_preview.MATERIAL_REQUIRED if color_preview.needs_material(key) else color_preview.COLOR_REQUIRED
        for key in color_preview.CHOICES},
+    'deform.pose_correction': 'Select one visible mesh with an enabled Armature modifier and relative shape keys',
+    **{'display.viewport_' + suffix: 'Use Object Mode in a main Maya viewport with Solid or Wireframe shading'
+       for suffix in ('ik_handles', 'controllers', 'texture_placements')},
+    'display.ik_joint_size': 'Use Object Mode or Pose Mode in an updated Maya viewport',
+    'display.ik_handle_size': 'Use Object Mode or Pose Mode in an updated Maya viewport',
     'display.joint_size': 'Use Object Mode, Pose Mode or armature Edit Mode in an updated Maya viewport',
     select_bones_entries.BONES: 'Use Pose Mode or edit one armature with bones visible and selectable',
     select_bones_entries.TARGETS: 'Use Object Mode to select IK target objects',
@@ -376,7 +381,8 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if command in sculpt_brushes.BRUSHES:
         if not sculpt_brushes.available(context, command):
             return False, 'Requires a sculpt mesh in Sculpt Mode'
-    elif (command in {select_bones_entries.BONES, select_bones_entries.NAMES, 'display.joint_size'} and
+    elif (command in {select_bones_entries.BONES, select_bones_entries.NAMES, 'display.joint_size',
+                      'display.ik_handle_size', 'display.ik_joint_size'} and
           context.mode in {'POSE', 'EDIT_ARMATURE'}):
         from .adapter import bone_tool_context
         if not bone_tool_context(context):
@@ -533,6 +539,7 @@ def run(context, command, *, invoke=True):
                                   'object.create_asset', 'object.create_asset.options',
                                   'object.create_asset_with_transform', 'object.create_asset_with_transform.options',
                                   'object.assembly_definition', 'object.assembly_reference', 'display.joint_size',
+                                  'display.ik_handle_size', 'display.ik_joint_size',
                                   'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
         return {'CANCELLED'}
     if not invoke and command in sculpt_targets.VERTEX_ROWS:
@@ -541,7 +548,7 @@ def run(context, command, *, invoke=True):
         return {'CANCELLED'}
     if not invoke and command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         return {'CANCELLED'}
-    if not invoke and command.startswith('deform.paint_'):
+    if not invoke and (command.startswith('deform.paint_') or command == 'deform.pose_correction'):
         return {'CANCELLED'}
     if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight', 'mesh.paint_reduce_weights',
                                   'mesh.paint_transfer_attributes',

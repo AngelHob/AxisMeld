@@ -11,6 +11,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 
 #include "BKE_mesh_wrapper.hh"
 #include "BKE_subdiv_modifier.hh"
@@ -35,6 +36,7 @@ class Texture;
 class UniformBuf;
 class FrameBuffer;
 }  // namespace gpu
+struct AxisMeldViewTargets;
 struct ARegion;
 struct bContext;
 struct DefaultFramebufferList;
@@ -62,6 +64,7 @@ struct DRWViewData;
 struct GPUViewport;
 struct DRWTextStore;
 struct GPUViewport;
+struct bPoseChannel;
 struct bToolRef;
 namespace draw {
 class TextureFromPool;
@@ -358,10 +361,18 @@ struct DRWContext {
   bool axismeld_hide_particle_marks = false;
   /** Shared by interactive endpoint drawing and its selection pass. */
   float axismeld_joint_size = 1.0f;
+  float axismeld_ik_joint_size = 1.0f;
+  float axismeld_ik_handle_size = 1.0f;
+  Set<const Object *> axismeld_ik_targets;
+  void axismeld_ik_chain(const Object &armature, Set<const bPoseChannel *> &members) const;
   /** Borrowed from the window manager for this synchronous interactive draw only. */
   const bke::AxisMeldCameraVisibility *axismeld_camera_visibility = nullptr;
   unsigned int axismeld_camera_uid = 0;
   uint64_t axismeld_camera_revision = 0;
+  /** Immutable snapshot for one draw, including selection and depth passes. */
+  std::shared_ptr<const AxisMeldViewTargets> axismeld_targets;
+  uint64_t axismeld_target_revision = 0;
+  bool axismeld_target_hidden(const Object &ob) const;
   /** Original direct object IDs excluded by this view's playback paths only. */
   Set<unsigned int> axismeld_playback_hidden;
   uint64_t axismeld_playback_revision = 0;

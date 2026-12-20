@@ -900,6 +900,10 @@ def _filter_item(layout, context, action):
         from axismeld.modeling_common_ops import measurement_filter_available
         layout = layout.row()
         layout.enabled = measurement_filter_available(context)
+    elif action in {'IK_HANDLES', 'CONTROLLERS', 'TEXTURE_PLACEMENTS'}:
+        from axismeld import view_target_filters
+        layout = layout.row()
+        layout.enabled = view_target_filters.editable(context)
     elif action in VIEWPORT_ROLES:
         from axismeld.modeling_common_ops import role_filter_available
         layout = layout.row()
@@ -928,8 +932,9 @@ class VIEW3D_MT_axismeld_viewport(Menu):
             ('CONSTRUCTION_PLANES', 'SUBDIVISON_SURFACES'),
             ('FX', 'HAIR', 'FOLLICLES', 'DYNAMICS', 'DYNAMIC_CONSTRAINTS', 'FLUIDS', 'NCLOTHS', 'NPARTICLES',
              'NRIGIDS', 'PARTICLE_INSTANCERS'),
-            ('RIGGING', 'LATTICES', 'JOINTS', 'EMPTY', 'IMAGE_PLANES', 'MOTION_TRAILS', 'pivots', 'handles'),
-            ('LIGHTING', 'CAMERA', 'LIGHT', 'HOLD_OUTS'),
+            ('RIGGING', 'LATTICES', 'JOINTS', 'IK_HANDLES', 'CONTROLLERS', 'EMPTY', 'IMAGE_PLANES',
+             'MOTION_TRAILS', 'pivots', 'handles'),
+            ('LIGHTING', 'CAMERA', 'LIGHT', 'TEXTURE_PLACEMENTS', 'HOLD_OUTS'),
             ('UTILITIES', 'STROKES', 'CLIP_GHOSTS', 'GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION', 'DIMENSIONS'),
         )
         for index, group in enumerate(groups):

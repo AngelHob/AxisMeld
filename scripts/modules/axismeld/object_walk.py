@@ -23,24 +23,16 @@ def _source(context, *, preflight=False):
         ordered = context.selectable_objects
         if active not in ordered:
             return None
-        view = context.space_data
-        skip_images = (not getattr(view, 'axismeld_show_image_empties', True) or
-                       not getattr(view, 'axismeld_pick_image_empties', True))
-        hidden = context_view._camera_filter(context)
-        if not skip_images and not hidden:
+        hidden = context_view.pick_filter(context)
+        if not hidden:
             return active, ordered
-
-        def allowed(obj):
-            if skip_images and obj.type == 'EMPTY' and obj.empty_display_type == 'IMAGE':
-                return False
-            return not (hidden and hidden(obj))
 
         # Poll only the source. At execution keep Base order for siblings and first child,
         # and exclude protected selections from the replacement delta as well.
-        if not allowed(active):
+        if hidden(active):
             return None
         if not preflight:
-            ordered = [obj for obj in ordered if allowed(obj)]
+            ordered = [obj for obj in ordered if not hidden(obj)]
         return active, ordered
     return None
 

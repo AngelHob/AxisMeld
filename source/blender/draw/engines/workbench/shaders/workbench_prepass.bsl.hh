@@ -179,6 +179,14 @@ struct MeshIn {
 
   materials.material_data_get(
       custom_id, v_in.ac.rgb, v_out.color, v_out.alpha, v_out.roughness, v_out.metallic);
+  if (world.world_data.axismeld_vertex_channel != 0) {
+    /* Only real mesh color attributes: native sentinel or a material-blend record.
+     * Carry a tag in the otherwise zero metallic of Material(-1), not the object ID. */
+    float4 record = materials.materials_data[custom_id];
+    if (record.r == -1.0f || (floatBitsToUint(record.w) >> 24u) != 0u) {
+      v_out.metallic = -1.0f;
+    }
+  }
 }
 
 struct Curves {
@@ -445,7 +453,13 @@ struct OpaqueOut {
     frag_out.normal = normal_encode(front, normal);
   }
 
-  frag_out.material = float4(v_out.color, float_pair_encode(v_out.roughness, v_out.metallic));
+  /* The existing packed pair occupies 0..255. Half floats also encode 256..511 exactly. */
+  if (v_out.metallic < 0.0f) {
+    frag_out.material = float4(v_out.color, 256.0f + float_pair_encode(v_out.roughness, 0.0f));
+  }
+  else {
+    frag_out.material = float4(v_out.color, float_pair_encode(v_out.roughness, v_out.metallic));
+  }
 
   if (srt.use_texture) [[static_branch]] {
     frag_out.material.rgb = color::image_color(srt.texture, v_out.uv);
@@ -499,18 +513,23 @@ struct TransparentOut {
     color = color::image_color(srt.texture, v_out.uv);
   }
 
+  int vertex_channel = (v_out.metallic < 0.0f) ? world.world_data.axismeld_vertex_channel : 0;
   float3 shaded_color = float3(0.0f, 1.0f, 1.0f);
   if (srt.lighting_mode == WORKBENCH_LIGHTING_MATCAP) [[static_branch]] {
     shaded_color = get_matcap_lighting(world, srt.matcap_tx, color, N, I);
   }
   else if (srt.lighting_mode == WORKBENCH_LIGHTING_STUDIO) [[static_branch]] {
-    shaded_color = get_world_lighting(world, color, v_out.roughness, v_out.metallic, N, I);
+    shaded_color = get_world_lighting(
+        world, color, v_out.roughness, max(v_out.metallic, 0.0f), N, I, vertex_channel);
   }
   else if (srt.lighting_mode == WORKBENCH_LIGHTING_FLAT) [[static_branch]] {
     shaded_color = color;
   }
 
   shaded_color *= get_shadow(world, N, srt.force_shadowing);
+  if (vertex_channel == 6) {
+    shaded_color += color;
+  }
   if (world.world_data.axismeld_fog_color.a > 0.0f) {
     shaded_color = workbench::axismeld_fog(shaded_color,
                                            view.depth_screen_to_view(frag_co.z),

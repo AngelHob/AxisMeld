@@ -21,6 +21,8 @@ from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor
                        window_deformer_links, window_field_weights, window_key_links, window_pass_links,
                        window_camera_markers,
                        window_playblast, window_render_properties)
+from axismeld import asset_cleanup, brush_presets, channel_cleanup, layer_cleanup, layer_static
+from axismeld import surface_ink, type_unlink
 from axismeld import edit_by_type_ui, edit_keys_ui, key_bake, key_range_options
 from axismeld import file_format_options, file_reference_options, file_save_options
 from axismeld import cache_view, local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
@@ -1557,6 +1559,8 @@ def register_props():
     project_folder.register()
     recent_projects.register()
     palette.hotbox_tear.clear()
+    if surface_ink.clear not in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.append(surface_ink.clear)
     if menu_repeat.clear not in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.append(menu_repeat.clear)
     if palette.clear not in bpy.app.handlers.load_pre:
@@ -1590,6 +1594,9 @@ def register_props():
 def unregister_props():
     project_folder.unregister()
     recent_projects.unregister()
+    if surface_ink.clear in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(surface_ink.clear)
+    surface_ink.clear()
     if menu_repeat.clear in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(menu_repeat.clear)
     menu_repeat.clear()
@@ -1618,6 +1625,8 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *window_key_links.classes, *window_pass_links.classes,
             *window_camera_markers.classes,
             *window_playblast.classes, *window_node_choice.classes,
+            *asset_cleanup.classes, *channel_cleanup.classes, *layer_cleanup.classes,
+            *type_unlink.classes, *layer_static.classes, *brush_presets.classes, *surface_ink.classes,
             *edit_by_type_ui.classes, *edit_keys_ui.classes, *key_bake.classes, *key_range_options.classes,
             *file_format_options.classes, *file_reference_options.classes,
             *file_save_options.classes,

@@ -631,20 +631,19 @@ def _member_batch(context, state):
     if len(rows) != len(state.selected) or not members:
         return None
 
-    view = context.space_data
+    from axismeld import context_view
     selected = set(context.selected_objects)
     candidates = [obj for obj in context.selectable_objects
-                  if (obj in members or obj in selected) and obj.mode == 'OBJECT' and
-                  not (obj.type == 'EMPTY' and obj.empty_display_type == 'IMAGE' and
-                       not (view.axismeld_show_image_empties and view.axismeld_pick_image_empties))]
+                  if (obj in members or obj in selected) and obj.mode == 'OBJECT']
     # Sidebar and popup regions have no RegionView3D. Respect every camera in this area.
     windows = [region for region in context.area.regions if region.type == 'WINDOW']
     if not windows:
         return None
     for region in windows:
         with context.temp_override(region=region):
-            if context.region_data and context.region_data.view_perspective == 'CAMERA':
-                candidates = [obj for obj in candidates if not view.axismeld_camera_hidden(obj)]
+            hidden = context_view.pick_filter(context)
+            if hidden:
+                candidates = [obj for obj in candidates if not hidden(obj)]
     targets = [obj for obj in candidates if obj in members]
     if not targets:
         return None

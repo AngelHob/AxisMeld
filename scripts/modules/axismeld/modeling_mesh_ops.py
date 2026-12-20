@@ -824,12 +824,8 @@ class AXISMELD_OT_restore_vertex_lighting(Operator):
         return {'FINISHED'}
 
 
-def _vertex_preview(context):
-    return color_preview.allowed(context, 'color.blend_overwrite')
-
-
-def _material_preview(context):
-    return color_preview.allowed(context, 'color.blend_add')
+def _preview_poll(key):
+    return lambda context: color_preview.allowed(context, key)
 
 
 def command_state(context, command):
@@ -1321,8 +1317,7 @@ COMMAND_POLLS = {
     'color.link_preview': color_link.AXISMELD_OT_color_link_preview.poll,
     'color.select_shared_instances': _shared_color_instances,
     'color.display_active': AXISMELD_OT_m3_color_display.poll,
-    **{key: _material_preview if color_preview.needs_material(key) else _vertex_preview
-       for key in color_preview.CHOICES},
+    **{key: _preview_poll(key) for key in color_preview.CHOICES},
     'color.paint_mode': lambda c: _editable_mesh(c) and bool(c.object.data.polygons),
     'mesh.colors_rotate': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
     'mesh.colors_reverse': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,

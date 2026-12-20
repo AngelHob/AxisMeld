@@ -120,6 +120,7 @@ void SceneResources::init(const SceneState &scene_state, const DRWContext *ctx)
   world_buf.viewport_size_inv = 1.0f / world_buf.viewport_size;
   world_buf.xray_mode = scene_state.xray_mode;
   world_buf.flat_triangles = scene_state.flat_triangles;
+  world_buf.axismeld_vertex_channel = scene_state.axismeld_vertex_channel;
   world_buf.axismeld_single_sided = scene_state.axismeld_single_sided;
   world_buf.xray_alpha = shading.xray_alpha;
   world_buf.background_color = scene_state.background_color;

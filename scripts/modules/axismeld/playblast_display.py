@@ -5,6 +5,7 @@
 from itertools import count
 
 from .viewport_roles import LEGACY_MASK, PLAYBLAST_ROLES, supported_bits, supported_mask
+from . import view_target_filters
 
 TYPES = ('mesh', 'curve', 'surf', 'meta', 'font', 'curves', 'pointcloud', 'volume',
          'armature', 'lattice', 'empty', 'grease_pencil', 'camera', 'light', 'speaker', 'light_probe')
@@ -28,6 +29,7 @@ _NO_EMPTIES = 'Enable Empties in Playblast first'
 ROLES = tuple(PLAYBLAST_ROLES)
 _ROLE_BITS = {'playblast.' + name: row[0] for name, row in PLAYBLAST_ROLES.items()}
 _ROLE_ALL = sum(_ROLE_BITS.values())
+_TARGETS = {'playblast.' + key.lower(): key for key in view_target_filters.ROWS}
 _OVERLAY_FIELDS = ('show_floor', 'show_ortho_grid', 'show_object_origins', 'show_motion_paths',
                    'show_outline_selected', 'show_annotation')
 _OVERLAY_ALL = (1 << len(_OVERLAY_FIELDS)) - 1
@@ -54,13 +56,17 @@ _NEED_MEASUREMENTS = 'Enable meshes in Playblast and show measurements and text 
 _NO_OVERLAYS = 'Playblast overlay overrides require an updated application'
 _OVERLAYS_OFF = 'Enable overlays in the source viewport first'
 _OVERLAY_HINT = 'Allow this overlay in Playblast without changing the source viewport.'
+_HANDLES = 'playblast.handles'
+_HANDLES_HINT = 'Include marked selection handles in the Playblast copy only.'
+_NO_HANDLES = 'Use Object Mode, Solid or Wireframe shading and overlays for Playblast handles'
 _HUD = 'playblast.hud'
 _NO_HUD = 'Playblast Frame HUD requires an updated application'
 _STAMP_ON = 'Turn off Stamp Output before adding frame numbers to Playblast'
 _HUD_HINT = 'Burn the frame number and timecode into the Playblast output copy.'
-COMMANDS = (_OVERRIDE, _HUD, 'playblast.all', 'playblast.none', *_BITS, *_ROLE_BITS, _IMAGES, *_OVERLAYS, *_EDIT_OVERLAYS)
+COMMANDS = (_OVERRIDE, _HUD, _HANDLES, 'playblast.all', 'playblast.none', *_BITS, *_ROLE_BITS, _IMAGES, *_OVERLAYS,
+            *_EDIT_OVERLAYS, *_TARGETS)
 _ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError)
-# (enabled, visible types, revision, hidden roles, image empties, overlays, frame HUD, allowed edit overlays).
+# (enabled, visible types, revision, hidden roles, image empties, overlays, frame HUD, allowed edit overlays, handles).
 _settings = {}
 _revisions = count(1)
 
@@ -83,6 +89,8 @@ ROWS = {
     'playblast.pointcloud': ('panel.playblast.pointcloud', 'Point Clouds', '点云'),
     'playblast.rigging': (PARENT + '.rigging_animation', 'Rigging', '绑定'),
     'playblast.armature': (PARENT + '.joints', 'Armatures', '骨架'),
+    **{key: (PARENT + '.' + action.lower(), *view_target_filters.ROWS[action][3:])
+       for key, action in _TARGETS.items()},
     'playblast.lattice': (PARENT + '.deformers', 'Lattices', '晶格'),
     'playblast.empty': (PARENT + '.locators', 'Empties', '空物体'),
     _IMAGES: (PARENT + '.image_planes', 'Image Empties', '图像空物体'),
@@ -95,6 +103,7 @@ ROWS = {
     'playblast.speaker': ('panel.playblast.speaker', 'Speakers', '扬声器'),
     **{key: (PARENT + '.' + key.partition('.')[2], en, zh) for key, (_, en, zh) in _OVERLAYS.items()},
     **{key: (PARENT + '.' + key.partition('.')[2], en, zh) for key, (_, en, zh) in _EDIT_OVERLAYS.items()},
+    _HANDLES: (PARENT + '.handles', 'Selection Handles', '选择手柄'),
     _HUD: (PARENT + '.hud', 'Frame Number and Timecode', '帧号和时间码'),
     **{'playblast.' + name: (PARENT + '.' + name, row[3], row[4]) for name, row in PLAYBLAST_ROLES.items()},
 }
@@ -271,6 +280,20 @@ def edit_overlay_changes(types, captured):
                  if (status := _edit_row(key, types, captured))[0] and not status[2])
 
 
+def capture_handles(context, override):
+    """Explicit output choice and current eligibility. Never use the interactive show bit."""
+    import bpy
+    try:
+        prop = bpy.ops.render.opengl.get_rna_type().properties.get('axismeld_playblast_handles')
+        view = context.space_data
+        can_draw = bool(prop and prop.type == 'BOOLEAN' and context.mode == 'OBJECT' and
+                        view.shading.type in {'SOLID', 'WIREFRAME'} and view.overlay.show_overlays)
+        previous = _settings.get(_source(context)) if override >= 0 else None
+        return bool(previous and previous[0] and previous[8]), can_draw
+    except _ERRORS:
+        return False, False
+
+
 def capture_hud(context, override):
     """Only an explicit session choice can burn a frame into the output."""
     import bpy
@@ -320,8 +343,14 @@ def available(context, command):
             return False, 'Stop playback or rendering before starting a Playblast'
         if command != _OVERRIDE and not _settings.get(key, (False,))[0]:
             return False, 'Enable the Playblast display override first'
+        if command in _TARGETS and not view_target_filters.editable(context):
+            return False, view_target_filters.UNAVAILABLE
         if command == _ATTACHED_HAIR and not (_settings[key][1] & _BITS['playblast.curves']):
             return False, _NO_HAIR
+        if command == _HANDLES:
+            selected, can_draw = capture_handles(context, _settings[key][1])
+            if not selected and not can_draw:
+                return False, _NO_HANDLES
         if command == _HUD:
             selected, stamp, supported = capture_hud(context, _settings[key][1])
             if not supported:
@@ -366,8 +395,11 @@ def menu_state(context):
         active, source, _revision, _quad = capture(context)
         custom, viewport, supported = capture_roles(context, active)
         hidden = custom if custom >= 0 else viewport
+        handles, can_draw = capture_handles(context, active)
         frame_hud, stamp, hud_supported = capture_hud(context, active)
         image_override, view_images, can_override = capture_images(context, active)
+        target_mask = view_target_filters.capture(context, active >= 0)[0]
+        target_editable = target_mask >= 0 and view_target_filters.editable(context)
         edit_overlays = capture_edit_overlays(context, active)
         saved, inherited, can_overlay, master = capture_overlays(context, active)
         overlays = saved if saved >= 0 else inherited
@@ -375,7 +407,9 @@ def menu_state(context):
         active, source, hidden, supported = -1, 0, -1, False
         image_override, view_images, can_override = -1, 1, False
         overlays, can_overlay, master = 0, False, False
+        target_mask, target_editable = -1, False
         edit_overlays = -1, 0, False, 0
+        handles, can_draw = False, False
         frame_hud, stamp, hud_supported = False, False, False
         ok, reason = False, 'Source window is unavailable'
     enabled = active >= 0
@@ -384,6 +418,11 @@ def menu_state(context):
     for key in ROWS:
         editable = ok and (key == _OVERRIDE or enabled)
         why = HINT if editable else reason or 'Enable the Playblast display override first'
+        if key == _HANDLES:
+            if editable:
+                why = _HANDLES_HINT if can_draw else _NO_HANDLES
+            status[key] = editable and (can_draw or handles), why, handles
+            continue
         if key == _HUD:
             if not hud_supported:
                 editable, why = False, reason or _NO_HUD
@@ -392,6 +431,13 @@ def menu_state(context):
             elif editable:
                 why = _HUD_HINT
             status[key] = editable, why, frame_hud
+            continue
+        if key in _TARGETS:
+            bit = view_target_filters.ROWS[_TARGETS[key]][0]
+            if editable:
+                why = (view_target_filters.PLAYBLAST_HINT if target_editable else
+                       view_target_filters.UNAVAILABLE)
+            status[key] = editable and target_editable, why, target_mask >= 0 and not (target_mask & bit)
             continue
         if key in _EDIT_OVERLAYS:
             allowed, hint, mark = _edit_row(key, bits, edit_overlays)
@@ -438,8 +484,20 @@ def checked(context, command):
         custom, viewport, supported = capture_roles(context, active)
         if command in _ROLE_BITS and not (supported & _ROLE_BITS[command]):
             return False
+        if command in _TARGETS or command == 'playblast.all':
+            target_mask = view_target_filters.capture(context, active >= 0)[0]
+            if command in _TARGETS:
+                return target_mask >= 0 and not (target_mask & view_target_filters.ROWS[_TARGETS[command]][0])
+            if target_mask > 0:
+                return False
         if command == _ATTACHED_HAIR and not (active if active >= 0 else source) & _BITS['playblast.curves']:
             return False
+        if command == _HANDLES or command in _PLAIN:
+            handles, can_draw = capture_handles(context, active)
+            if command == _HANDLES:
+                return handles
+            if (handles or can_draw) and handles != (command == 'playblast.all'):
+                return False
         if command == _HUD:
             return capture_hud(context, active)[0]
         if command == 'playblast.none' and capture_hud(context, active)[0]:
@@ -528,6 +586,11 @@ def run(context, command):
         if key is None:
             return {'CANCELLED'}
         previous = _settings.get(key)
+        if command in _TARGETS:
+            if not view_target_filters.toggle(context, _TARGETS[command], playblast=True):
+                return {'CANCELLED'}
+            # The native target revision participates in the Playblast confirmation.
+            return {'FINISHED'}
         _, source_roles, supported = capture_roles(context, -1)
         _, source_images, can_override = capture_images(context, -1)
         _, source_overlays, can_overlay, master = capture_overlays(context, -1)
@@ -537,21 +600,32 @@ def run(context, command):
         images = previous[4] if previous else -1
         if can_override and images < 0:
             images = source_images
-        hud = False
+        hud = handles = False
         edit_overlays = _EDIT_ALL
         if previous is None:
             enabled, bits, hidden = False, _viewport(context.space_data), -1
         else:
-            enabled, bits, _, hidden, _images, _overlays, hud, edit_overlays = previous
+            enabled, bits, _, hidden, _images, _overlays, hud, edit_overlays, handles = previous
         if supported and hidden < 0:
             hidden = source_roles & supported
         if command == _OVERRIDE:
+            if previous is None:
+                initial = view_target_filters.capture(context)[0]
+                if initial >= 0 and (initial or view_target_filters.capture(context, True)[0] > 0):
+                    if not view_target_filters.replace(context, initial, playblast=True):
+                        return {'CANCELLED'}
             enabled = not enabled
-            hud = False
+            hud = handles = False
+        elif command == _HANDLES:
+            handles = not handles
         elif command == _HUD:
             hud = not hud
         elif command == 'playblast.all':
+            if (view_target_filters.capture(context, True)[0] > 0 and
+                    not view_target_filters.replace(context, 0, playblast=True)):
+                return {'CANCELLED'}
             bits, edit_overlays = _ALL, _EDIT_ALL
+            handles = capture_handles(context, bits)[1]
             if can_overlay:
                 overlays |= _overlay_mask(context, command)
             if can_override:
@@ -559,7 +633,7 @@ def run(context, command):
             if supported:
                 hidden = 0
         elif command == 'playblast.none':
-            bits, hud, edit_overlays = 0, False, 0
+            bits, hud, edit_overlays, handles = 0, False, 0, False
             if can_overlay:
                 overlays &= ~_overlay_mask(context, command)
             if can_override:
@@ -583,7 +657,7 @@ def run(context, command):
         else:
             selected = _BITS[command]
             bits = bits & ~selected if bits & selected == selected else bits | selected
-        tail = (hidden, images, overlays, hud, edit_overlays)
+        tail = (hidden, images, overlays, hud, edit_overlays, handles)
         if previous is None or previous[:2] != (enabled, bits) or previous[3:] != tail:
             context.area.tag_redraw()
             _settings[key] = (enabled, bits, next(_revisions), *tail)

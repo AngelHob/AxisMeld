@@ -12,6 +12,8 @@ struct bContext;
 struct ScrArea;
 struct Base;
 struct Object;
+struct View3D;
+bool axismeld_skip_empty(const View3D &view, const Object &object);
 bool axismeld_image_empty(const Object &object);
 constexpr int AXISMELD_HANDLE_LIMIT = 128;
 const Set<unsigned int> *axismeld_selection_handles(const bContext *C);

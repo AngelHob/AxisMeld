@@ -724,8 +724,11 @@ int view3d_gpu_select_ex(const ViewContext *vc,
       object_filter.user_data = ob_pose_list;
       break;
     }
-    case VIEW3D_SELECT_FILTER_NO_IMAGE_EMPTIES:
-      object_filter.fn = [](Object *ob, void *) { return !axismeld_image_empty(*ob); };
+    case VIEW3D_SELECT_FILTER_MASKED_EMPTIES:
+      object_filter.user_data = v3d;
+      object_filter.fn = [](Object *ob, void *data) {
+        return !axismeld_skip_empty(*static_cast<const View3D *>(data), *ob);
+      };
       break;
     case VIEW3D_SELECT_FILTER_EYEDROPPER:
     case VIEW3D_SELECT_FILTER_NOP:

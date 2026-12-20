@@ -72,7 +72,7 @@ namespace gpu {
 class Texture;
 }
 
-/** Match camera filtering in CPU pick paths. Accept original or evaluated objects. */
+/** CPU pick exclusion by viewport targets or camera. Accept original or evaluated objects. */
 bool ED_view3d_axismeld_camera_hidden(const bContext *C, const Object *object);
 
 /** Shared by the edit overlay and mouse picking. No effect in the native workspace or keymap. */
@@ -1112,8 +1112,8 @@ enum eV3DSelectObjectFilter {
   VIEW3D_SELECT_FILTER_WPAINT_POSE_MODE_LOCK = 3,
   /** Read-only eyedroppers can sample face-limited copies without selecting them. */
   VIEW3D_SELECT_FILTER_EYEDROPPER = 4,
-  /** Object picks only, excluding image empties before depth resolution. */
-  VIEW3D_SELECT_FILTER_NO_IMAGE_EMPTIES = 5,
+  /** Object picks only, excluding masked empties before depth resolution. */
+  VIEW3D_SELECT_FILTER_MASKED_EMPTIES = 5,
 };
 
 enum class eV3DSelectShape {

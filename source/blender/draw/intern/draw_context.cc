@@ -57,7 +57,9 @@
 #include "BKE_subdiv_modifier.hh"
 #include "BKE_volume.hh"
 
+#include "DNA_action_types.h"
 #include "DNA_camera_types.h"
+#include "DNA_constraint_types.h"
 #include "DNA_fluid_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_modifier_types.h"
@@ -67,6 +69,7 @@
 #include "DNA_windowmanager_types.h"
 #include "DNA_world_types.h"
 
+#include "ED_axismeld_view_targets.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
@@ -129,6 +132,57 @@ namespace blender {
 
 thread_local DRWContext *DRWContext::g_context = nullptr;
 
+/* Inspect just this evaluated pose. Overlay selection and display use the same constraint
+ * eligibility. Do not traverse child trees separately for every sphere. */
+static void axismeld_ik_collect(const Object &armature,
+                                Set<const bPoseChannel *> *members,
+                                Set<const Object *> *targets)
+{
+  if (armature.type != OB_ARMATURE || !armature.pose || (armature.pose->flag & POSE_RECALC) ||
+      (armature.base_flag & (BASE_FROM_DUPLI | BASE_FROM_SET)))
+  {
+    return;
+  }
+  for (const bPoseChannel *tip = armature.pose->chanbase.first(); tip; tip = tip->next) {
+    for (const bConstraint &con : tip->constraints) {
+      if (con.type != CONSTRAINT_TYPE_KINEMATIC || !con.data || !(con.enforce > 0.0f) ||
+          (con.flag & (CONSTRAINT_DISABLE | CONSTRAINT_OFF)))
+      {
+        continue;
+      }
+      const auto &ik = *static_cast<const bKinematicConstraint *>(con.data);
+      if (!ik.tar || (ik.flag & (CONSTRAINT_IK_TEMP | CONSTRAINT_IK_AUTO))) {
+        continue;
+      }
+      if (targets && ik.tar->type == OB_EMPTY && !ik.subtarget[0] &&
+          ik.tar->empty_drawtype != OB_EMPTY_IMAGE && !ik.tar->instance_collection &&
+          !(ik.tar->transflag & OB_DUPLI))
+      {
+        targets->add(ik.tar);
+      }
+      if (members) {
+        /* Match the native IK solver's tip exclusion, chain length and 256-segment limit. */
+        const bPoseChannel *bone = (!(ik.flag & CONSTRAINT_IK_TIP) && tip->parent) ?
+                                       tip->parent :
+                                       tip;
+        for (int i = 0; bone && i < 256 && (!ik.rootbone || i < ik.rootbone);
+             ++i, bone = bone->parent)
+        {
+          members->add(bone);
+        }
+      }
+    }
+  }
+}
+
+void DRWContext::axismeld_ik_chain(const Object &armature,
+                                   Set<const bPoseChannel *> &members) const
+{
+  if (axismeld_ik_joint_size != 1.0f) {
+    axismeld_ik_collect(armature, &members, nullptr);
+  }
+}
+
 bool DRWContext::axismeld_mesh_bounds(const draw::ObjectRef &ob_ref) const
 {
   return axismeld_box_view && !ob_ref.is_dupli() && !ob_ref.is_range() &&
@@ -166,6 +220,12 @@ bool DRWContext::axismeld_wire_unselected(const Object &ob) const
           axismeld_template_wires.contains(DEG_get_original(&ob)->id.session_uid));
 }
 
+bool DRWContext::axismeld_target_hidden(const Object &ob) const
+{
+  return axismeld_targets && !(ob.base_flag & (BASE_FROM_DUPLI | BASE_FROM_SET)) &&
+         axismeld_targets->hidden.contains(DEG_get_original(&ob)->id.session_uid);
+}
+
 bool DRWContext::axismeld_affected_mesh(const Object &ob) const
 {
   if (ob.type != OB_MESH || ob.mode != OB_MODE_OBJECT || !ob.data ||
@@ -179,6 +239,7 @@ bool DRWContext::axismeld_affected_mesh(const Object &ob) const
            !(target->base_flag & (BASE_FROM_SET | BASE_FROM_DUPLI)) &&
            !(axismeld_hide_image_empties && target->type == OB_EMPTY &&
              target->empty_drawtype == OB_EMPTY_IMAGE) &&
+           !axismeld_target_hidden(*target) &&
            BKE_object_is_visible_in_viewport(v3d, target) &&
            (DRW_object_visibility_in_active_context(target) & OB_VISIBLE_SELF);
   };
@@ -367,6 +428,39 @@ DRWContext::DRWContext(Mode mode_,
       }
     }
   }
+  if (this->v3d && this->rv3d && this->object_mode == OB_MODE_OBJECT &&
+      ELEM(this->v3d->shading.type, OB_SOLID, OB_WIRE))
+  {
+    if (mode == VIEWPORT_RENDER && this->v3d->runtime.axismeld_playblast_targets) {
+      /* This temporary view belongs to a synchronous call from OGLRender. Never consult
+       * a live viewport cache or window list from the render worker. */
+      const auto &snapshot = *static_cast<const AxisMeldViewTargetsPtr *>(
+          this->v3d->runtime.axismeld_playblast_targets);
+      const Scene *source = DEG_get_input_scene(depsgraph);
+      const ViewLayer *layer = DEG_get_input_view_layer(depsgraph);
+      if (snapshot && source && layer && snapshot->scene_uid == source->id.session_uid &&
+          snapshot->layer == reinterpret_cast<uintptr_t>(layer))
+      {
+        this->axismeld_targets = snapshot;
+      }
+    }
+    else if ((mode == VIEWPORT || is_depth() || is_select()) && BLI_thread_is_main() &&
+             STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+             (this->axismeld_shade_selected || axismeld_maya_view(*this)))
+    {
+      this->axismeld_targets = ED_view3d_axismeld_targets(
+          this->v3d, DEG_get_input_scene(depsgraph), DEG_get_input_view_layer(depsgraph));
+    }
+    if (this->axismeld_targets) {
+      if (this->axismeld_targets->hidden.is_empty()) {
+        this->axismeld_targets.reset();
+      }
+      else {
+        this->axismeld_target_revision = this->axismeld_targets->revision;
+      }
+    }
+  }
+
   if (this->v3d && this->rv3d && this->rv3d->persp == RV3D_CAMOB &&
       this->v3d->camera && this->v3d->camera->type == OB_CAMERA &&
       this->object_mode == OB_MODE_OBJECT && ELEM(this->v3d->shading.type, OB_SOLID, OB_WIRE) &&
@@ -425,6 +519,19 @@ DRWContext::DRWContext(Mode mode_,
       STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && axismeld_maya_view(*this))
   {
     this->axismeld_joint_size = this->v3d->runtime.axismeld_joint_size_get();
+  }
+  if (this->v3d && this->rv3d && (mode == VIEWPORT || mode == SELECT_OBJECT || is_depth()) &&
+      ELEM(this->object_mode, OB_MODE_OBJECT, OB_MODE_POSE) &&
+      !(this->v3d->flag2 & V3D_HIDE_OVERLAYS) &&
+      (this->v3d->runtime.axismeld_ik_size_get(0) != 1.0f ||
+       this->v3d->runtime.axismeld_ik_size_get(1) != 1.0f) &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && axismeld_maya_view(*this))
+  {
+    this->axismeld_ik_joint_size = this->v3d->runtime.axismeld_ik_size_get(0);
+    this->axismeld_ik_handle_size = this->v3d->runtime.axismeld_ik_size_get(1);
+    if (this->axismeld_ik_handle_size != 1.0f && this->obact) {
+      axismeld_ik_collect(*this->obact, nullptr, &this->axismeld_ik_targets);
+    }
   }
   this->axismeld_hide_particle_marks =
       (mode == VIEWPORT || mode == VIEWPORT_RENDER || is_depth() || is_select()) && this->v3d &&
@@ -1143,6 +1250,10 @@ DrawFilter draw_filter_from_viewport_object_impl(const DRWContext &draw_ctx,
     const DrawFilter skip = filter_can_exclude_duplis ? DrawFilter::SkipRecursive :
                                                         DrawFilter::Skip;
 
+    if (draw_ctx.axismeld_target_hidden(ob)) {
+      return skip;
+    }
+
     if (!draw_ctx.axismeld_playback_hidden.is_empty() && !(ob.base_flag & BASE_FROM_SET) &&
         draw_ctx.axismeld_playback_hidden.contains(DEG_get_original(&ob)->id.session_uid))
     {
@@ -1342,6 +1453,7 @@ static void foreach_obref_in_scene(
         !(draw_ctx.axismeld_hide_image_empties && ob->type == OB_EMPTY &&
           ob->empty_drawtype == OB_EMPTY_IMAGE) &&
         BKE_object_is_visible_in_viewport(v3d, ob) &&
+        !draw_ctx.axismeld_target_hidden(*ob) &&
         !draw_ctx.axismeld_playback_hidden.contains(DEG_get_original(ob)->id.session_uid) &&
         draw_ctx.axismeld_camera_visibility->hides(DEG_get_original(ob)->id.session_uid,
                                                    draw_ctx.axismeld_camera_uid))

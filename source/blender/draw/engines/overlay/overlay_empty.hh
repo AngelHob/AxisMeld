@@ -135,9 +135,17 @@ class Empties : Overlay {
     if (empty_has_geometry && ob_ref.object->instance_collection == nullptr) {
       return;
     }
+    float draw_size = ob_ref.object->empty_drawsize;
+    const DRWContext *draw_ctx = DRW_context_get();
+    if (!draw_ctx->axismeld_ik_targets.is_empty() && !ob_ref.is_dupli() && !ob_ref.is_range() &&
+        !(ob_ref.object->base_flag & (BASE_FROM_DUPLI | BASE_FROM_SET)) &&
+        draw_ctx->axismeld_ik_targets.contains(ob_ref.object))
+    {
+      draw_size *= draw_ctx->axismeld_ik_handle_size;
+    }
     object_sync(select_id,
                 ob_ref.object->object_to_world(),
-                ob_ref.object->empty_drawsize,
+                draw_size,
                 ob_ref.object->empty_drawtype,
                 color,
                 call_buffers_);

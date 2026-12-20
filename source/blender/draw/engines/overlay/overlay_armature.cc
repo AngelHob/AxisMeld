@@ -2028,6 +2028,10 @@ void Armatures::draw_armature_pose(Armatures::DrawContext *ctx)
     return;
   }
 
+  Set<const bPoseChannel *> ik_members;
+  draw_ctx->axismeld_ik_chain(*ob, ik_members);
+  const float original_joint_size = ctx->joint_size;
+
   ctx->draw_mode = ARM_DRAW_MODE_OBJECT; /* Will likely be set to ARM_DRAW_MODE_POSE below. */
 
   bool is_pose_select = false;
@@ -2135,7 +2139,11 @@ void Armatures::draw_armature_pose(Armatures::DrawContext *ctx)
                                             arm_drawtype :
                                             eArmature_Drawtype(bone->drawtype);
     bone_draw_update_display_matrix(drawtype, use_custom_shape, bone_ptr, arm);
+    if (!ik_members.is_empty() && ik_members.contains(pchan)) {
+      ctx->joint_size = original_joint_size * draw_ctx->axismeld_ik_joint_size;
+    }
     bone_draw(drawtype, use_custom_shape, ctx, bone_ptr, boneflag, select_id);
+    ctx->joint_size = original_joint_size;
 
     /* Below this point nothing is used for selection queries. */
     if (is_pose_select) {

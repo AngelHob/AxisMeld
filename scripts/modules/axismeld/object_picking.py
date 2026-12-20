@@ -69,6 +69,7 @@ _PICK_DEFAULTS = {
     'axismeld_pick_root': False,
     'axismeld_pick_asset': False,
     'axismeld_pick_image_empties': True,
+    'axismeld_pick_spring_empties': True,
     'axismeld_pick_selection_handles': True,
 }
 

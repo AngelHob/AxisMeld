@@ -22,9 +22,11 @@ AXES = 'selection.mask_bone_axes'
 MISC = 'selection.mask_misc'
 MISC_PICK = 'Pick Armatures and Image Empties (Object Mode)'
 MISC_IGNORE = 'Ignore Armatures and Image Empties (Object Mode)'
+SPRINGS = 'selection.mask_springs'
 IMAGES = 'selection.mask_image_planes'
 HANDLES = 'selection.mask_selection_handles'
 PICK_FIELDS = {
+    SPRINGS: ('axismeld_pick_spring_empties', 'Pick Spring Empties', 'Ignore Spring Empties'),
     IMAGES: ('axismeld_pick_image_empties', 'Pick Image Empties', 'Ignore Image Empties'),
     HANDLES: ('axismeld_pick_selection_handles', 'Pick Selection Handles', 'Ignore Selection Handles'),
 }
@@ -41,6 +43,7 @@ ROWS = {
     _COMPONENT + '.misc.all': MISC,
     _COMPONENT + '.misc.axes': AXES,
     _COMPONENT + '.lines.all': LINES,
+    _COMPONENT + '.lines.springs': SPRINGS,
     _POLYGON + '.vertices': 'selection.mask_vertices',
     _POLYGON + '.edges': 'selection.mask_edges',
     _POLYGON + '.faces': 'selection.mask_faces',
@@ -93,7 +96,7 @@ _RINGS = {
         ('edges', 'S', 'Polygon Edges'),
         ('isoparms', 'W', 'Pick Surface Isoparms…'),
         ('trim', 'N', 'Trim Edges', 'No native trimmed surface edge picking domain'),
-        ('springs', 'SE', 'Springs', 'No spring component picking mask'),
+        ('springs', 'SE', 'Pick Spring Empties'),
     ),
     _COMPONENT + '.pivots': (
         ('all', 'SW', 'Edit Shared Pivot'),

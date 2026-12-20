@@ -963,9 +963,11 @@ for _preview_key, (_value, _rtc, _label) in color_preview.CHOICES.items():
     _add(_preview_key, _label, 'Mesh Display', 'axismeld.m3_color_display',
          modes=('OBJECT', 'EDIT_MESH'), requires='mesh', undo=False, replayable=False,
          section=('Color Material Channel' if _lighting else 'Material Blend Setting',),
-         maya=(_rtc,), kwargs={'command': _preview_key},
+         maya=(_rtc,) if _rtc else (), kwargs={'command': _preview_key},
          source='scripts/modules/axismeld/color_preview.py; Maya defaultRunTimeCommands.mel',
-         difference=(color_preview.LIGHT_HINT if _lighting else
+         difference=(color_preview.EMISSION_HINT if _preview_key == 'color.lighting_emission' else
+                     color_preview.STUDIO_HINT if _lighting and _value > 2 else
+                     color_preview.LIGHT_HINT if _lighting else
                      color_preview.BLEND_HINT if _value else color_preview.OVERWRITE_HINT))
 _add('color.attribute_convert', 'Convert Active Color Attribute...', 'Mesh Display',
      'axismeld.m3_color_convert', requires='mesh', section=('Color Attributes',),

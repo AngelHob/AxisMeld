@@ -31,6 +31,7 @@
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 
+#include "ED_axismeld_view_targets.hh"
 #include "ED_view3d.hh"
 
 #include "RNA_access.hh"
@@ -51,6 +52,10 @@ bool ED_view3d_axismeld_camera_hidden(const bContext *C, const Object *object)
 {
   if (!C || !object) {
     return false;
+  }
+  /* Shared CPU picking gate. The target list also applies outside a camera view. */
+  if (ED_view3d_axismeld_target_hidden(C, object)) {
+    return true;
   }
   const wmWindowManager *wm = CTX_wm_manager(C);
   if (!wm || !wm->runtime || wm->runtime->axismeld_camera_visibility.is_empty()) {

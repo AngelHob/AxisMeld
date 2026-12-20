@@ -152,6 +152,10 @@ class AXISMELD_MT_pick_mask(Menu):
                 images.enabled = (view.show_object_viewport_empty and view.show_object_select_empty and
                                   getattr(view, 'axismeld_show_image_empties', True))
                 images.prop(view, 'axismeld_pick_image_empties', text='Pick Image Empties')
+                if hasattr(view, 'axismeld_pick_spring_empties'):
+                    springs = layout.row()
+                    springs.enabled = view.show_object_viewport_empty and view.show_object_select_empty
+                    springs.prop(view, 'axismeld_pick_spring_empties', text='Pick Spring Empties')
                 if hasattr(view, 'axismeld_pick_selection_handles'):
                     handles = layout.row()
                     handles.enabled = view.axismeld_show_selection_handles

@@ -18,12 +18,27 @@ _ACTIONS = {
     'template_brush_settings': (
         'TemplateBrushSettings', 'Current Brush Settings…',
         'Edit the current Grease Pencil brush and unified settings'),
+    'save_brush_preset': (
+        'SaveBrushPreset', 'Save Grease Pencil Brush As…',
+        'Save a copy of the active brush asset and activate it'),
+    'reset_template_brush': (
+        'ResetTemplateBrush', 'Revert Grease Pencil Brush…',
+        'Reload the active brush from its asset library and discard unsaved brush changes'),
+    'make_paintable': (
+        'MakePaintable', 'Grease Pencil Surface Placement…',
+        'Set scene placement, normal offset, selection filtering and snap points for new strokes. No object is marked'),
     'paint_on_paintable_objects': (
         'PaintOnPaintableObjects', 'Draw on Surfaces',
         'Use scene surface placement for new Grease Pencil strokes. Keep offset and target options'),
     'paint_on_view_plane': (
         'PaintOnViewPlane', 'Draw on View Plane',
         'Draw new strokes on the view plane through the object origin'),
+    'get_settings_from_selected_stroke': (
+        'GetSettingsFromSelectedStroke', 'Use Selected Stroke Material',
+        'Activate the material slot of one selected stroke without changing the brush'),
+    'apply_settings_to_selected_strokes': (
+        'ApplySettingsToSelectedStroke', 'Assign Active Material to Selected Strokes',
+        'Apply the active material slot to fully selected strokes. Keep brush, radius and opacity'),
     'flip_tube_direction': (
         'PfxFlipTubeDir', 'Reverse Selected Grease Pencil Strokes',
         'Reverse the point order in whole selected strokes. Leave brush settings unchanged'),
@@ -116,7 +131,13 @@ def available(context, key, *, cache=None):
                     state(context, key) is None):
                 return False, 'Stroke placement is read only'
             return True, ''
-        from . import generate_draw, generate_strokes
+        from . import brush_presets, generate_draw, generate_strokes, stroke_style, surface_ink
+        if suffix in brush_presets.SUPPORTED:
+            return brush_presets.available(context, suffix, cache=cache)
+        if suffix in surface_ink.SUPPORTED:
+            return surface_ink.available(context, suffix, cache=cache)
+        if suffix in stroke_style.SUPPORTED:
+            return stroke_style.available(context, suffix, cache=cache)
         if suffix in generate_draw.SUPPORTED:
             return generate_draw.available(context, suffix)
         return generate_strokes.available(context, suffix, cache=cache)
@@ -161,7 +182,13 @@ def run(context, key):
     suffix = key.removeprefix(_PREFIX)
     if suffix in _PLACEMENTS:
         return _place(context, suffix)
-    from . import generate_draw, generate_strokes
+    from . import brush_presets, generate_draw, generate_strokes, stroke_style, surface_ink
+    if suffix in brush_presets.SUPPORTED:
+        return brush_presets.run(context, suffix, cache=cache)
+    if suffix in surface_ink.SUPPORTED:
+        return surface_ink.run(context, suffix, cache=cache)
+    if suffix in stroke_style.SUPPORTED:
+        return stroke_style.run(context, suffix)
     if suffix in generate_strokes.SUPPORTED:
         # Keep the current selection and one native undo step. No tool or window changes.
         return generate_strokes.run(context, suffix, cache=cache)

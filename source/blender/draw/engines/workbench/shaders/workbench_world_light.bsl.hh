@@ -48,13 +48,25 @@ float3 get_world_lighting([[resource_table]] const workbench::World &world,
                           float roughness,
                           float metallic,
                           float3 N,
-                          float3 I)
+                          float3 I,
+                          int vertex_channel)
 {
   const WorldData &world_data = world.world_data;
 
+  if (vertex_channel == 3) {
+    return base_color * world_data.ambient_color.rgb;
+  }
+  /* Channel isolation uses the studio's actual light colors, independent of the
+   * regular highlight toggle. A preset with no specular power contributes black. */
+  bool highlights = (vertex_channel == 0 && world_data.use_specular) || vertex_channel == 5;
+
   float3 specular_color, diffuse_color;
 
-  if (world_data.use_specular) {
+  if (vertex_channel == 5) {
+    diffuse_color = float3(0.0f);
+    specular_color = base_color;
+  }
+  else if (highlights) {
     diffuse_color = mix(base_color, float3(0.0f), metallic);
     specular_color = mix(float3(0.05f), base_color, metallic);
   }
@@ -63,14 +75,16 @@ float3 get_world_lighting([[resource_table]] const workbench::World &world,
     specular_color = float3(0.0f);
   }
 
-  float3 specular_light = world_data.ambient_color.rgb;
-  float3 diffuse_light = world_data.ambient_color.rgb;
+  float3 specular_light = (vertex_channel == 5) ? float3(0.0f) : world_data.ambient_color.rgb;
+  float3 diffuse_light = (vertex_channel == 0 || vertex_channel == 4) ?
+                             world_data.ambient_color.rgb :
+                             float3(0.0f);
   float4 wrap = float4(world_data.lights[0].diffuse_color_wrap.a,
                        world_data.lights[1].diffuse_color_wrap.a,
                        world_data.lights[2].diffuse_color_wrap.a,
                        world_data.lights[3].diffuse_color_wrap.a);
 
-  if (world_data.use_specular) {
+  if (highlights) {
     /* Prepare Specular computation. Eval 4 lights at once. */
     float3 R = -reflect(I, N);
 
@@ -105,6 +119,9 @@ float3 get_world_lighting([[resource_table]] const workbench::World &world,
     specular_color = brdf_approx(specular_color, roughness, NV);
   }
   specular_light *= specular_color;
+  if (vertex_channel == 5) {
+    return specular_light;
+  }
 
   /* Prepare diffuse computation. Eval 4 lights at once. */
   float4 diff_NL;

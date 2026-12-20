@@ -122,6 +122,9 @@ void SceneState::init(const DRWContext *context,
   if (assign_if_different(axismeld_camera_revision, context->axismeld_camera_revision)) {
     reset_taa = true;
   }
+  if (assign_if_different(axismeld_target_revision, context->axismeld_target_revision)) {
+    reset_taa = true;
+  }
   if (assign_if_different(axismeld_playback_revision, context->axismeld_playback_revision)) {
     reset_taa = true;
   }
@@ -162,6 +165,7 @@ void SceneState::init(const DRWContext *context,
   const View3DShading previous_shading = shading;
   shading = is_render_mode ? scene->display.shading : v3d->shading;
 
+  int vertex_channel = 0;
   int vertex_blend = 0;
   if (v3d && rv3d && context->mode == DRWContext::VIEWPORT && !context->is_image_render() &&
       !context->is_viewport_image_render() && ELEM(object_mode, CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) &&
@@ -172,15 +176,19 @@ void SceneState::init(const DRWContext *context,
     if (win && screen_maya_layout(win)) {
       const uint8_t bits = v3d->runtime.axismeld_display_options;
       vertex_blend = (bits & V3D_AXIS_VERTEX_BLEND_MASK) >> V3D_AXIS_VERTEX_BLEND_SHIFT;
-      const int lighting = (bits & V3D_AXIS_VERTEX_LIGHTING_MASK) >> V3D_AXIS_VERTEX_LIGHTING_SHIFT;
+      const int lighting = v3d->runtime.axismeld_vertex_lighting;
       /* Work on the frame copy. Keep both native light choices intact. */
       if (lighting == 1) {
         shading.light = V3D_LIGHTING_FLAT;
       }
-      else if (lighting == 2) {
+      else if (lighting >= 2 && lighting <= 7) {
+        vertex_channel = lighting == 2 ? 0 : lighting;
         shading.light = V3D_LIGHTING_STUDIO;
       }
     }
+  }
+  if (assign_if_different(axismeld_vertex_channel, vertex_channel)) {
+    reset_taa = true;
   }
   if (assign_if_different(axismeld_vertex_blend, vertex_blend)) {
     reset_taa = true;

@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -46,6 +48,8 @@
 #include "BKE_report.hh"
 #include "BKE_screen.hh"
 #include "BLI_bounds.hh"
+#include "BLI_threads.hh"
+#include "DNA_layer_types.h"
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
@@ -66,6 +70,7 @@
 #include "UI_axismeld_dock.hh"
 #include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_snap_keys.hh"
+#include "ED_axismeld_view_targets.hh"
 #include "ED_screen.hh"
 #include "ED_transform.hh"
 #include "ED_view3d.hh"
@@ -402,6 +407,7 @@ struct ViewCache {
   bool drag_selection = false;
   float pick_angle = -1.0f;
   std::array<bool, 2> selected_lights{};
+  std::array<AxisMeldViewTargetsPtr, 2> targets;
   ComponentPivot pivot;
   SurfaceCage cage;
   struct BoundsOwner {
@@ -492,6 +498,10 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
   const auto soft_profile = cache ? cache->soft_profile : nullptr;
   const float pick_angle = cache ? cache->pick_angle : -1.0f;
   const auto selected_lights = cache ? cache->selected_lights : std::array<bool, 2>{};
+  std::array<AxisMeldViewTargetsPtr, 2> targets;
+  if (cache && cache->scene_uid == scene_uid && cache->topology != signature) {
+    targets = std::move(cache->targets);
+  }
   if (cache && (cache->scene_uid != scene_uid || cache->topology != signature)) {
     delete cache;
     cache = nullptr;
@@ -506,6 +516,7 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
     cache->soft_profile = soft_profile;
     cache->pick_angle = pick_angle;
     cache->selected_lights = selected_lights;
+    cache->targets = std::move(targets);
     cache->scene_uid = scene_uid;
     cache->topology = signature;
     v3d->runtime.axismeld_view_cache = cache;
@@ -683,6 +694,166 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
 void axismeld_view_cache_free(void *cache)
 {
   delete static_cast<ViewCache *>(cache);
+}
+
+/* ViewCache belongs to the UI thread. Draw tasks retain their own immutable snapshot. */
+static uint64_t targets_generation = 1;
+static int targets_revision = 0;
+
+void ED_view3d_axismeld_targets_invalidate()
+{
+  /* Also invalidate inactive spaces whose area listener did not receive the notifier. */
+  ++targets_generation;
+}
+
+static const AxisMeldViewTargetsPtr *target_slot(const View3D *view, const bool playblast)
+{
+  if (!view || !BLI_thread_is_main() || !view->runtime.axismeld_view_cache) {
+    return nullptr;
+  }
+  const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
+  const auto &slot = cache->targets[playblast];
+  return slot && slot->generation == targets_generation ? &slot : nullptr;
+}
+
+static bool target_matches(const AxisMeldViewTargets &targets,
+                           const Scene *scene,
+                           const ViewLayer *layer)
+{
+  return scene && layer && targets.scene_uid == scene->id.session_uid &&
+         targets.layer == uintptr_t(layer) && targets.layer_name == layer->name;
+}
+
+AxisMeldViewTargetsPtr ED_view3d_axismeld_targets(const View3D *view,
+                                                 const Scene *scene,
+                                                 const ViewLayer *layer,
+                                                 const bool playblast)
+{
+  const auto *slot = target_slot(view, playblast);
+  return slot && target_matches(**slot, scene, layer) ? *slot : nullptr;
+}
+
+bool ED_view3d_axismeld_target_hidden(const bContext *C, const Object *object)
+{
+  const View3D *view = C ? CTX_wm_view3d(C) : nullptr;
+  const auto *slot = target_slot(view, false);
+  if (!slot || !object || (object->base_flag & (BASE_FROM_SET | BASE_FROM_DUPLI)) ||
+      !(*slot)->hidden.contains(DEG_get_original(object)->id.session_uid))
+  {
+    return false;
+  }
+  const wmWindow *win = CTX_wm_window(C);
+  return win && ELEM(view->shading.type, OB_SOLID, OB_WIRE) &&
+         STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && screen_maya_layout(win) &&
+         CTX_data_mode_enum(C) == CTX_MODE_OBJECT &&
+         target_matches(**slot, CTX_data_scene(C), CTX_data_view_layer(C));
+}
+
+static bool target_ids_read(const char *csv, Set<unsigned int> &ids)
+{
+  if (!csv) {
+    return false;
+  }
+  const size_t length = std::strlen(csv);
+  if (!length) {
+    return true;
+  }
+  if (length > 1048576 || csv[length - 1] == ',') {
+    return false;
+  }
+  const char *end = csv + length;
+  while (csv < end) {
+    unsigned int id = 0;
+    const auto parsed = std::from_chars(csv, end, id);
+    if (*csv == '0' || parsed.ec != std::errc{} || (parsed.ptr != end && *parsed.ptr != ',') ||
+        !ids.add(id))
+    {
+      return false;
+    }
+    csv = parsed.ptr == end ? end : parsed.ptr + 1;
+  }
+  return true;
+}
+
+bool ED_view3d_axismeld_set_targets(bContext *C,
+                                    View3D *view,
+                                    const int mask,
+                                    const char *ik,
+                                    const char *bones,
+                                    const char *textures,
+                                    const bool playblast)
+{
+  if (!C || !view || !BLI_thread_is_main() || mask < 0 || mask > 7) {
+    return false;
+  }
+  wmWindow *win = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!win || !area || !scene || !layer || !CTX_data_main(C) || area->spacetype != SPACE_VIEW3D ||
+      area->spacedata.first_as<View3D>() != view || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      !screen_maya_layout(win) || WM_window_get_active_scene(win) != scene ||
+      WM_window_get_active_view_layer(win) != layer)
+  {
+    return false;
+  }
+
+  const char *groups[] = {ik, bones, textures};
+  std::array<Set<unsigned int>, 3> ids;
+  for (int i = 0; i < 3; i++) {
+    if (!target_ids_read(groups[i], ids[i]) || (!(mask & (1 << i)) && !ids[i].is_empty())) {
+      return false;
+    }
+  }
+
+  if (!mask) {
+    if (auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache)) {
+      cache->targets[playblast].reset();
+    }
+  }
+  else {
+    auto next = std::make_shared<AxisMeldViewTargets>();
+    next->scene_uid = scene->id.session_uid;
+    next->layer = uintptr_t(layer);
+    next->layer_name = layer->name;
+    next->generation = targets_generation;
+    next->mask = mask;
+    /* Only capture scans the layer. The same object may have more than one role. */
+    BKE_view_layer_synced_ensure(*CTX_data_main(C), scene, layer);
+    for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+      const Object &ob = *base.object;
+      const unsigned int uid = ob.id.session_uid;
+      const bool is_ik = ids[0].remove(uid);
+      const bool is_bone = ids[1].remove(uid);
+      const bool is_texture = ids[2].remove(uid);
+      if (!is_ik && !is_bone && !is_texture) {
+        continue;
+      }
+      if (((is_bone || is_texture) && ob.type != OB_EMPTY) ||
+          (is_texture && (ob.data || ob.empty_drawtype == OB_EMPTY_IMAGE ||
+                          (ob.transflag & OB_DUPLI) || ob.instance_collection)))
+      {
+        return false;
+      }
+      next->hidden.add(uid);
+    }
+    if (!ids[0].is_empty() || !ids[1].is_empty() || !ids[2].is_empty()) {
+      return false;
+    }
+    targets_revision = targets_revision == INT_MAX ? 1 : targets_revision + 1;
+    next->revision = targets_revision;
+    cache_ensure(C, view, area).targets[playblast] = std::move(next);
+  }
+
+  if (!playblast) {
+    for (ARegion &region : area->regionbase) {
+      if (region.regiontype == RGN_TYPE_WINDOW && region.runtime && region.runtime->gizmo_map) {
+        WM_gizmomap_tag_refresh(region.runtime->gizmo_map);
+      }
+    }
+  }
+  ED_area_tag_redraw(area);
+  return true;
 }
 
 bool ED_view3d_axismeld_preserve_uv(const View3D *view)

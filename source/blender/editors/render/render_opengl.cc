@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstring>
 #include <optional>
+#include <utility>
 
 #include "BKE_blender_project.hh"
 #include "DNA_defs.h"
@@ -23,6 +24,7 @@
 #include "BLI_string_utf8.hh"
 #include "BLI_task.hh"
 #include "BLI_task_c.hh"
+#include "BLI_threads.hh"
 #include "BLI_utildefines.hh"
 #include "BLI_vector.hh"
 
@@ -32,6 +34,7 @@
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 
 #include "BKE_anim_data.hh"
@@ -56,11 +59,14 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "ED_axismeld_view_targets.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_screen.hh"
 #include "ED_util.hh"
 #include "ED_view3d.hh"
 #include "ED_view3d_offscreen.hh"
+
+#include "UI_axismeld_dock.hh"
 
 #include "IMB_imbuf.hh"
 #include "IMB_imbuf_types.hh"
@@ -106,6 +112,8 @@ struct OGLRender : public RenderJobBase {
   Depsgraph *depsgraph = nullptr;
 
   View3D *v3d = nullptr;
+  AxisMeldViewTargetsPtr axismeld_targets;
+  std::optional<AxisMeldPlayblastHandles> axismeld_handles;
   int axismeld_playblast_types = -1;
   int axismeld_playblast_hidden_roles = -1;
   int axismeld_playblast_image_empties = -1;
@@ -171,10 +179,16 @@ struct OGLRender : public RenderJobBase {
  * the render job or change the live viewport, including when the job is canceled. */
 static View3D *opengl_playblast_view(const OGLRender &render, std::optional<View3D> &storage)
 {
-  if (render.axismeld_playblast_types < 0) {
+  if (render.axismeld_playblast_types < 0 && !render.axismeld_targets) {
     return render.v3d;
   }
   View3D &view = storage.emplace(dna::shallow_copy(*render.v3d));
+  view.runtime.axismeld_playblast_targets = render.axismeld_targets ? &render.axismeld_targets :
+                                                                    nullptr;
+  if (render.axismeld_playblast_types < 0) {
+    /* Inherit the viewport's normal type, role and overlay masks verbatim. */
+    return &view;
+  }
   const int overlays = render.axismeld_playblast_overlays;
   if (overlays >= 0) {
     /* Match the six RNA visibility switches without overriding the overlay master,
@@ -438,7 +452,10 @@ static void screen_opengl_render_doit(OGLRender *oglrender, RenderResult *rr)
                                                  oglrender->ofs,
                                                  oglrender->viewport,
                                                  true,
-                                                 err_out);
+                                                 err_out,
+                                                 oglrender->axismeld_handles ?
+                                                     &*oglrender->axismeld_handles :
+                                                     nullptr);
 
       /* for stamp only */
       if (oglrender->rv3d->persp == RV3D_CAMOB && v3d->camera) {
@@ -818,13 +835,21 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
   const int playblast_types = (is_animation && is_view_context && !is_sequencer) ?
                                   RNA_int_get(op->ptr, "axismeld_playblast_types") :
                                   -1;
+  /* An explicit -1 follows the originating view. Ordinary OpenGL animation renders
+   * omit the property and must not acquire a viewport target list. */
+  const bool draw_handles = RNA_boolean_get(op->ptr, "axismeld_playblast_handles");
+  const bool target_playblast = is_animation && is_view_context && !is_sequencer && win &&
+                                (draw_handles ||
+                                 RNA_struct_property_is_set(op->ptr, "axismeld_playblast_types")) &&
+                                BLI_thread_is_main() && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+                                screen_maya_layout(win);
   const bool frame_hud = is_animation && is_view_context && !is_sequencer &&
                          RNA_boolean_get(op->ptr, "axismeld_playblast_frame_hud");
   if (frame_hud && (scene->r.stamp & R_STAMP_DRAW)) {
     BKE_report(op->reports, RPT_ERROR, "Stamp Output is enabled. Turn off the Playblast Frame HUD");
     return false;
   }
-  if (playblast_types >= 0 || frame_hud) {
+  if (playblast_types >= 0 || frame_hud || target_playblast) {
     /* An explicit playblast belongs to the given pane. Do not silently pick the largest
      * 3D area or a different quadrant when the source is unavailable. */
     bScreen *screen = CTX_wm_screen(C);
@@ -927,7 +952,7 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
                                                               "axismeld_playblast_hidden_roles");
     }
     /* Prefer the camera in quad view only for regular viewport renders. */
-    if (playblast_types >= 0 || frame_hud) {
+    if (playblast_types >= 0 || frame_hud || target_playblast) {
       oglrender->v3d = CTX_wm_view3d(C);
       oglrender->region = prev_region;
     }
@@ -935,6 +960,24 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
       /* If not get region activated by ED_view3d_context_activate earlier. */
       oglrender->v3d = CTX_wm_view3d(C);
       oglrender->region = CTX_wm_region(C);
+    }
+
+    if (target_playblast && CTX_data_mode_enum(C) == CTX_MODE_OBJECT &&
+        ELEM(oglrender->v3d->shading.type, OB_SOLID, OB_WIRE))
+    {
+      /* Freeze the exact source before starting the job. An empty explicit override
+       * means no exclusions, not a fallback to the interactive list. */
+      const auto targets = ED_view3d_axismeld_targets(
+          oglrender->v3d, scene, oglrender->view_layer, playblast_types >= 0);
+      if (targets && !targets->hidden.is_empty()) {
+        oglrender->axismeld_targets = targets;
+      }
+      if (draw_handles && !(oglrender->v3d->flag2 & V3D_HIDE_OVERLAYS)) {
+        auto handles = ED_view3d_axismeld_playblast_handles(C, targets ? &targets->hidden : nullptr);
+        if (!handles.ids.is_empty()) {
+          oglrender->axismeld_handles.emplace(std::move(handles));
+        }
+      }
     }
 
     oglrender->rv3d = static_cast<RegionView3D *>(oglrender->region->regiondata);
@@ -1681,6 +1724,12 @@ void RENDER_OT_opengl(wmOperatorType *ot)
                      "with a type override, or -1 to inherit the view",
                      -1,
                      15);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_playblast_handles",
+                         false,
+                         "Playblast Selection Handles",
+                         "Draw the source viewport's marked selection handles on the animation copy");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_playblast_frame_hud",

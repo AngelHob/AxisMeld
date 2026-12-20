@@ -9,6 +9,7 @@ from . import pixel_move_entries, select_bones_entries, visibility_family_entrie
 from .modeling_schema import NativeCall, op
 from .selection_by_type import TYPES as SELECTION_TYPES, TYPE_ALIASES
 from .viewport_roles import VIEWPORT_ROLES
+from . import view_target_filters
 
 O = ('OBJECT',)
 M = ('EDIT_MESH',)
@@ -1137,6 +1138,7 @@ VIEWPORT_FILTERS = {
     'UTILITIES': ('Other Objects (Grease Pencil and Speakers)', None),
     'CLIP_GHOSTS': ('Grease Pencil Onion Skins', 'use_gpencil_onion_skin'),
     'FOLLICLES': (VIEWPORT_ROLES['FOLLICLES'][3], None),
+    **{key: (row[3], None) for key, row in view_target_filters.ROWS.items()},
 }
 # Show > Viewport identities, distinct from the same names under Playblast Display.
 # Reuse the original Display settings and their mode checks, including in the compact menu.
@@ -1153,6 +1155,8 @@ _PARTICLE_HINTS = {
     'PARTICLE_INSTANCERS': 'Object Mode. Filter particle instances only. Keep the original objects and emitters.',
 }
 ADAPTED_VIEWPORT_FILTERS = {
+    **{key: (key.lower(), row[2], row[4], view_target_filters.HINT)
+       for key, row in view_target_filters.ROWS.items()},
     'CLIP_GHOSTS': ('clip_ghosts', 'Clip Ghosts', '蜡笔洋葱皮',
                     'Show adjacent Grease Pencil frames in this viewport. Layer and material settings still apply.'),
     'DIMENSIONS': ('dimensions', 'Dimensions', '网格测量值（编辑模式）',
@@ -1195,7 +1199,8 @@ for action, (identifier, label) in ISOLATE_ACTIONS.items():
 for action, (label, _attribute) in VIEWPORT_FILTERS.items():
     panel_key = {'CURVE': 'ONE', 'MESH': 'TWO', 'IMAGE_PLANES': 'FOUR'}.get(action)
     _specs.append(op('display.viewport_' + action.lower(), label, 'Display', 'axismeld.viewport_filter',
-                     modes=M if action == 'DIMENSIONS' else O if action in VIEWPORT_ROLES else ALL,
+                     modes=(M if action == 'DIMENSIONS' else
+                            O if action in VIEWPORT_ROLES or action in view_target_filters.ROWS else ALL),
                      kwargs={'action': action},
                      section=('Viewport',), undo=False, replayable=False,
                      key=panel_key, alt=panel_key is not None,
@@ -1203,6 +1208,21 @@ for action, (label, _attribute) in VIEWPORT_FILTERS.items():
                      difference=ADAPTED_VIEWPORT_FILTERS[action][3] if action in ADAPTED_VIEWPORT_FILTERS else FILTER_REASON))
 
 _specs.extend((
+    op('deform.pose_correction', 'Armature and Shape Key Weights', 'Deform', 'wm.call_panel',
+       modes=O, invoke=True, undo=False, replayable=False,
+       kwargs={'name': 'VIEW3D_PT_axismeld_pose_correction', 'keep_open': True}, section=('Pose Space Deformation',),
+       source='scripts/modules/axismeld/pose_correction.py',
+       difference='Inspect bone inputs and edit existing relative shape weights without changing drivers.'),
+    op('display.ik_joint_size', 'IK Chain Endpoint Size…', 'Display', 'wm.call_panel',
+       modes=('OBJECT', 'POSE'), invoke=True, undo=False, replayable=False,
+       kwargs={'name': 'VIEW3D_PT_axismeld_ik_joint_size', 'keep_open': True}, section=('Animation',),
+       maya=('IkfkjdsWin',), source='scripts/modules/axismeld/joint_size.py',
+       difference='Multiply bone endpoint size on IK chains in this viewport'),
+    op('display.ik_handle_size', 'IK Target Empty Size…', 'Display', 'wm.call_panel',
+       modes=('OBJECT', 'POSE'), invoke=True, undo=False, replayable=False,
+       kwargs={'name': 'VIEW3D_PT_axismeld_ik_handle_size', 'keep_open': True}, section=('Animation',),
+       maya=('IkHdsWin',), source='scripts/modules/axismeld/joint_size.py',
+       difference='Scale direct IK target empties of the active armature in this viewport'),
     op('display.joint_size', 'Bone Endpoint Size…', 'Display', 'wm.call_panel',
        modes=('OBJECT', 'EDIT_ARMATURE', 'POSE'), invoke=True, undo=False, replayable=False,
        kwargs={'name': 'VIEW3D_PT_axismeld_joint_size', 'keep_open': True}, section=('Animation',),

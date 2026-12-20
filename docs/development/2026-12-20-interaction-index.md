@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R699
+# 主界面交互开发索引 · R251–R718
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -124,5 +124,8 @@
 | R681–686 变换烘焙、物体角色与蜡笔洋葱皮 | [烘焙](2026-12-20-keybake.md) · [菜单](2026-12-20-bake-keys-menu.md) · [物体角色](2026-12-20-roleobjects.md) · [拍屏](2026-12-20-pbghost.md) · [显示](2026-12-20-ghost-displays.md) · [洋葱皮编辑器](2026-12-20-ghosteditor.md) | 保留旧动作。蜡笔洋葱皮只对原生支持的笔画生效。 |
 | R687–694 立体相机、绘画、集合资产与选择 | [立体相机](2026-12-20-stereolayer.md) · [蜡笔绘制](2026-12-20-strokepanel.md) · [场景组装](2026-12-20-sceneassembly.md) · [资产信息](2026-12-20-assemblycell.md) · [附着曲线](2026-12-20-attachedhair.md) · [视区与选择](2026-12-20-attachment-filters.md) · [选择别名](2026-12-20-selection-type-aliases.md) · [拾取组合](2026-12-20-maskmisc.md) | 立体集合不链接场景。集合资产不使用外部中转。原来的预设继续兼容。 |
 | R695–699 关节、帮助与公共入口 | [骨端绘制](2026-12-20-jointsize.md) · [端点大小](2026-12-20-bone-size-menu.md) · [帮助](2026-12-20-helplinks.md) · [组装与面板](2026-12-20-assembly-and-panel-entries.md) · [质量范围](2026-12-20-strokequality.md) | 只调骨端显示，不修改姿态。笔画显示质量暂留待开发。 |
+| R700–705 控制物体与姿态 | [名单](2026-12-20-viewtargets.md) · [绘制与拾取](2026-12-20-targetdraw.md) · [视区与拍屏](2026-12-20-target-filter-menu.md) · [形态键](2026-12-20-posecorrection.md) · [姿态入口](2026-12-20-pose-menu.md) | 只在切换时采集角色，姿态权重不覆盖驱动。 |
+| R706–713 通道、拍屏与清理 | [集合标记](2026-12-20-assetcleanup.md) · [物体清理](2026-12-20-layercleanup.md) · [共用入口](2026-12-20-confirmed-cleanup-menus.md) · [动作分配](2026-12-20-channelcleanup.md) · [解除链接](2026-12-20-typeunlink.md) · [顶点照明](2026-12-20-colorchannels.md) · [选择手柄](2026-12-20-playhandles.md) · [IK 大小](2026-12-20-iksize.md) | 清理需勾选，解除场景链接影响所有视图层。照明只是实体预览。 |
+| R714–718 蜡笔、遮罩与清单 | [笔画材质](2026-12-20-strokestyle.md) · [表面投射](2026-12-20-surfaceink.md) · [笔刷资产](2026-12-20-brushpresets.md) · [弹簧拾取](2026-12-20-springmask.md) · [入口](2026-12-20-review-controls.md) · [静态通道](2026-12-20-layerstatic.md) | 不靠笔画顺序推断最后一笔。静态通道仅限严格恒定的 XYZ。 |
 
-**交接边界**　本页索引截至 R699 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。
+**交接边界**　本页索引截至 R718 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。

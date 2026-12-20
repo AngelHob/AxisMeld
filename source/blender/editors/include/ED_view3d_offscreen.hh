@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include <cstdint>
+
+#include "BLI_set.hh"
+
 #include "DNA_object_enums.h"
 #include "DNA_view3d_types.h"
 
@@ -25,6 +29,16 @@ struct Scene;
 struct View3D;
 struct View3DShading;
 
+/** Main-thread snapshot, with no borrowed view cache or object pointers. */
+struct AxisMeldPlayblastHandles {
+  Set<unsigned int> ids;
+  unsigned int scene_uid = 0;
+  uintptr_t layer = 0;
+};
+
+AxisMeldPlayblastHandles ED_view3d_axismeld_playblast_handles(const bContext *C,
+                                                             const Set<unsigned int> *excluded);
+
 void ED_view3d_draw_offscreen(Depsgraph *depsgraph,
                               const Scene *scene,
                               eDrawType drawtype,
@@ -41,7 +55,8 @@ void ED_view3d_draw_offscreen(Depsgraph *depsgraph,
                               bool do_color_management,
                               bool restore_rv3d_mats,
                               GPUOffScreen *ofs,
-                              GPUViewport *viewport);
+                              GPUViewport *viewport,
+                              const AxisMeldPlayblastHandles *handles = nullptr);
 /**
  * Creates separate fake 3d views (wrapping #ED_view3d_draw_offscreen). Similar too
  * #ED_view_draw_offscreen_imbuf_simple, but takes view/projection matrices as arguments.
@@ -97,7 +112,8 @@ ImBuf *ED_view3d_draw_offscreen_imbuf(Depsgraph *depsgraph,
                                       GPUOffScreen *ofs,
                                       GPUViewport *viewport,
                                       bool use_camera_view_bounds,
-                                      char err_out[256]);
+                                      char err_out[256],
+                                      const AxisMeldPlayblastHandles *handles = nullptr);
 /**
  * Creates separate fake 3d views (wrapping #ED_view3d_draw_offscreen_imbuf)
  *

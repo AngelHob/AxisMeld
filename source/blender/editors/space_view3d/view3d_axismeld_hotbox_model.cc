@@ -298,6 +298,19 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.snap_keys.options",
                                                   "edit.bake_simulation",
                                                   "edit.bake_simulation.options",
+                                                  "edit.unlink_layer_cameras",
+                                                  "edit.unlink_layer_lights",
+                                                  "edit.unlink_layer_image_planes",
+                                                  "edit.unlink_layer_sounds",
+                                                  "edit.unlink_layer_strokes",
+                                                  "edit.unlink_object_action",
+                                                  "edit.unlink_object_action.options",
+                                                  "edit.unlink_layer_actions",
+                                                  "edit.clear_collection_asset",
+                                                  "edit.clear_all_collection_assets",
+                                                  "edit.clear_layer_motion_paths",
+                                                  "edit.clear_layer_constraints",
+                                                  "edit.clear_layer_static_channels",
                                                   "edit.clear_object_constraints",
                                                   "edit.clear_motion_paths",
                                                   "edit.clear_static_channels",
@@ -658,6 +671,10 @@ static constexpr std::pair<std::string_view, std::string_view> playblast_rows[] 
     {"playblast.nparticles", "maya.pane.show.playblast_display.nparticles"},
     {"playblast.particle_instancers", "maya.pane.show.playblast_display.particle_instancers"},
     {"playblast.follicles", "maya.pane.show.playblast_display.follicles"},
+    {"playblast.handles", "maya.pane.show.playblast_display.handles"},
+    {"playblast.ik_handles", "maya.pane.show.playblast_display.ik_handles"},
+    {"playblast.controllers", "maya.pane.show.playblast_display.controllers"},
+    {"playblast.texture_placements", "maya.pane.show.playblast_display.texture_placements"},
     {"playblast.hold_outs", "maya.pane.show.playblast_display.hold_outs"},
 };
 
@@ -814,7 +831,9 @@ bool generate_menu_binding(const MenuNode &node,
     return depth == 4 && parent_command.empty();
   }
   return radio || suffix == "get_brush" || suffix == "template_brush_settings" ||
-         suffix == "flip_tube_direction";
+         suffix == "get_settings_from_selected_stroke" || suffix == "apply_settings_to_selected_strokes" ||
+         suffix == "save_brush_preset" || suffix == "reset_template_brush" ||
+         suffix == "make_paintable" || suffix == "flip_tube_direction";
 }
 
 /* Only carry list ancestry. A matched child can have an unmatched parent.
@@ -1164,21 +1183,39 @@ struct Parser {
     const auto delete_matches = [&](const std::string_view key, const std::string_view id) {
       return (out.command != key && out.id != id) ||
              (kind == "command" && out.command == key && out.id == id &&
-              parent_id == "maya.common.edit.delete_by_type" &&
-              children->elements().size() == (key == "edit.clear_static_channels" ? 1 : 0));
+              parent_id == id.substr(0, id.rfind('.')) && parent_command.empty() &&
+              children->elements().size() ==
+                  ((key == "edit.clear_static_channels" || key == "edit.unlink_object_action") ? 1 : 0));
     };
-    if (!delete_matches("edit.clear_object_constraints", "maya.common.edit.delete_by_type.constraints") ||
+    if (!delete_matches("edit.unlink_object_action", "maya.common.edit.delete_by_type.channels") ||
+        !delete_matches("edit.unlink_layer_cameras", "maya.common.edit.delete_all_by_type.cameras") ||
+        !delete_matches("edit.unlink_layer_lights", "maya.common.edit.delete_all_by_type.lights") ||
+        !delete_matches("edit.unlink_layer_image_planes", "maya.common.edit.delete_all_by_type.image_planes") ||
+        !delete_matches("edit.unlink_layer_sounds", "maya.common.edit.delete_all_by_type.sounds") ||
+        !delete_matches("edit.unlink_layer_strokes", "maya.common.edit.delete_all_by_type.strokes") ||
+        !delete_matches("edit.unlink_layer_actions", "maya.common.edit.delete_all_by_type.channels") ||
+        !delete_matches("edit.clear_collection_asset", "maya.common.edit.delete_by_type.assets") ||
+        !delete_matches("edit.clear_all_collection_assets", "maya.common.edit.delete_all_by_type.assets") ||
+        !delete_matches("edit.clear_layer_motion_paths", "maya.common.edit.delete_all_by_type.motion_paths") ||
+        !delete_matches("edit.clear_layer_static_channels",
+                        "maya.common.edit.delete_all_by_type.static_channels") ||
+        !delete_matches("edit.clear_layer_constraints", "maya.common.edit.delete_all_by_type.constraints") ||
+        !delete_matches("edit.clear_object_constraints", "maya.common.edit.delete_by_type.constraints") ||
         !delete_matches("edit.clear_static_channels", "maya.common.edit.delete_by_type.static_channels") ||
         !delete_matches("edit.clear_motion_paths", "maya.common.edit.delete_by_type.motion_paths"))
     {
       return false;
     }
-    if ((out.command == "edit.clear_static_channels.options" ||
-         out.id == "maya.common.edit.delete_by_type.static_channels.options") &&
-        !(kind == "command" && out.command == "edit.clear_static_channels.options" &&
-          out.id == "maya.common.edit.delete_by_type.static_channels.options" &&
-          parent_id == "maya.common.edit.delete_by_type.static_channels" &&
-          parent_command == "edit.clear_static_channels" && children->elements().is_empty()))
+    const auto cleanup_option = [&](const std::string_view key, const std::string_view id) {
+      return (out.command != key && out.id != id) ||
+             (kind == "command" && out.command == key && out.id == id &&
+              parent_id == id.substr(0, id.rfind('.')) &&
+              parent_command == key.substr(0, key.rfind('.')) && children->elements().is_empty());
+    };
+    if (!cleanup_option("edit.clear_static_channels.options",
+                        "maya.common.edit.delete_by_type.static_channels.options") ||
+        !cleanup_option("edit.unlink_object_action.options",
+                        "maya.common.edit.delete_by_type.channels.options"))
     {
       return false;
     }
@@ -1856,8 +1893,8 @@ struct Parser {
             (key_action ?
                  next.kind != MenuKind::Command || next.command != out.command + ".options" :
                  next.kind != MenuKind::Disabled)) ||
-           (out.command == "edit.clear_static_channels" &&
-            (next.kind != MenuKind::Command || next.command != "edit.clear_static_channels.options")) ||
+           ((out.command == "edit.clear_static_channels" || out.command == "edit.unlink_object_action") &&
+            (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
            (file_action && !file_options && next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))

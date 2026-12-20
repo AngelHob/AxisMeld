@@ -971,15 +971,16 @@ def validate_snapshot(value):
                     raise ValueError('Invalid Edit Keys row')
             elif node['command'] in edit_by_type.ROWS or identifier in edit_by_type.ROWS.values():
                 key = node['command']
-                static = key == edit_by_type.STATIC
+                options = edit_by_type.OPTIONS
                 if edit_by_type.ROWS.get(key) != identifier:
                     raise ValueError('Invalid Delete by Type command')
-                if key == edit_by_type.STATIC_OPTIONS:
-                    if (parent_command != edit_by_type.STATIC or children or
-                            parent_id != edit_by_type.ROWS[edit_by_type.STATIC]):
-                        raise ValueError('Invalid static channel option')
-                elif (parent_id != 'maya.common.edit.delete_by_type' or len(children) != int(static) or
-                      (static and children[0].get('command') != edit_by_type.STATIC_OPTIONS)):
+                if key in options.values():
+                    if (options.get(parent_command) != key or children or
+                            parent_id != edit_by_type.ROWS[parent_command]):
+                        raise ValueError('Invalid Delete by Type option')
+                elif (parent_command or parent_id != identifier.rpartition('.')[0] or
+                      len(children) != int(key in options) or
+                      (key in options and children[0].get('command') != options[key])):
                     raise ValueError('Invalid Delete by Type row')
             elif node['command'] in hotbox_files.ROWS or identifier in hotbox_files.ROWS.values():
                 if not hotbox_files.valid_row(identifier, node['command'], parent_id, parent_command, children):

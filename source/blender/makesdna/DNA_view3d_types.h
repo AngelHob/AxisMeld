@@ -126,8 +126,8 @@ enum eAxisMeldDisplayOptions : uint8_t {
   V3D_AXIS_HIDE_HUD = (1 << 0),
   V3D_AXIS_VERTEX_BLEND_SHIFT = 1,
   V3D_AXIS_VERTEX_BLEND_MASK = 0x0e,
-  V3D_AXIS_VERTEX_LIGHTING_SHIFT = 4,
-  V3D_AXIS_VERTEX_LIGHTING_MASK = 0x30,
+  /** Object-mode picking only. Bit 5 remains reserved. */
+  V3D_AXIS_IGNORE_SPRING_EMPTIES = (1 << 4),
   /** Edit-mode transforms only. Zero leaves mesh mirror settings in control. */
   V3D_AXIS_WORLD_MIRROR_SHIFT = 6,
   V3D_AXIS_WORLD_MIRROR_MASK = 0xc0,
@@ -823,6 +823,8 @@ struct View3DOverlay {
 struct View3D_Runtime {
   void *axismeld_view_cache = nullptr;
   void (*axismeld_view_cache_free)(void *cache) = nullptr;
+  /** OGLRender's immutable snapshot handle. Only set on the synchronous playblast copy. */
+  const void *axismeld_playblast_targets = nullptr;
   /** Nkey panel stores stuff here. */
   void *properties_storage = nullptr;
   void (*properties_storage_free)(void *properties_storage) = nullptr;
@@ -883,13 +885,30 @@ struct View3D_Runtime {
   float axismeld_step_size[3] = {};
   /** Display-only multiplier for the native bone endpoint spheres in a Maya viewport. */
   float axismeld_joint_size = 0.0f;
-  char _pad_joint_size[4] = {};
+  /** Solid vertex color lighting preview, independent of material blend and mirror axes. */
+  uint8_t axismeld_vertex_lighting = 0;
+  /** Chain and target scale in hundredths. Byte 2 holds their respective ninth bits. */
+  uint8_t axismeld_ik_sizes[3] = {};
 
 #ifdef __cplusplus
   float axismeld_joint_size_get() const
   {
     return axismeld_joint_size >= 0.01f && axismeld_joint_size <= 5.0f ? axismeld_joint_size :
                                                                         1.0f;
+  }
+
+  float axismeld_ik_size_get(const int index) const
+  {
+    const int scale = axismeld_ik_sizes[index] | (((axismeld_ik_sizes[2] >> index) & 1) << 8);
+    return scale > 0 && scale <= 500 ? float(scale) / 100.0f : 1.0f;
+  }
+
+  void axismeld_ik_size_set(const int index, const float value)
+  {
+    const int scale = value >= 0.01f && value <= 5.0f ? int(value * 100.0f + 0.5f) : 0;
+    axismeld_ik_sizes[index] = uint8_t(scale & 255);
+    axismeld_ik_sizes[2] = uint8_t((axismeld_ik_sizes[2] & ~(1 << index)) |
+                                   ((scale >> 8) << index));
   }
 
   static constexpr float axismeld_step_default(const int index)

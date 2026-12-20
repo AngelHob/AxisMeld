@@ -39,6 +39,8 @@
 
 #include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_masked_copy.hh"
+#include "ED_axismeld_view_targets.hh"
+#include "BLI_string.hh"
 #include "ED_transform_snap_object_context.hh"
 #include "ED_view3d.hh"
 
@@ -635,11 +637,8 @@ static bool snap_object_is_snappable(const View3D *view,
 }
 
 /* Ray queries need not have a bContext. Match the actual owner, not the focused window. */
-static bool snap_hide_particle_instances(const View3D *view, const Depsgraph *graph)
+static bool snap_maya_view(const View3D *view, const Depsgraph *graph)
 {
-  if (!view || !BKE_viewport_hide_particle_instances(*view)) {
-    return false;
-  }
   const wmWindowManager *wm = DEG_get_bmain(graph)->wm.first();
   if (wm) {
     for (const wmWindow &win : wm->windows) {
@@ -674,8 +673,18 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx,
   Base *base_act = BKE_view_layer_active_base_get(view_layer);
 
   const View3D *view = sctx->runtime.v3d;
-  const bool hide_particle_instances = (!base_act || base_act->object->mode == OB_MODE_OBJECT) &&
-                                       snap_hide_particle_instances(view, sctx->runtime.depsgraph);
+  const bool object_view = view && (!base_act || base_act->object->mode == OB_MODE_OBJECT);
+  bool hide_particle_instances = object_view && BKE_viewport_hide_particle_instances(*view);
+  AxisMeldViewTargetsPtr targets;
+  if (object_view && ELEM(view->shading.type, OB_SOLID, OB_WIRE) &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    targets = ED_view3d_axismeld_targets(view, scene, view_layer);
+  }
+  if ((targets || hide_particle_instances) && !snap_maya_view(view, sctx->runtime.depsgraph)) {
+    hide_particle_instances = false;
+    targets.reset();
+  }
   const bool bounds_active = ED_view3d_axismeld_bounds_active(view, sctx->runtime.depsgraph);
   const int session = (view && view->localvd && isolate::copy_revision(view)) ?
                           isolate::active_session(view) :
@@ -690,6 +699,11 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx,
   DupliList duplilist;
   const unsigned int live = sctx->runtime.params.axismeld_live_target;
   for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
+    if (targets && !(base.flag & (BASE_FROM_SET | BASE_FROM_DUPLI)) &&
+        targets->hidden.contains(base.object->id.session_uid))
+    {
+      continue;
+    }
     if (live && (base.object->id.session_uid != live || base.object->type != OB_MESH ||
                  base.object->mode != OB_MODE_OBJECT || (base.flag & BASE_SELECTED) ||
                  !BASE_VISIBLE(view, &base)))

@@ -6,8 +6,43 @@ CONSTRAINTS = 'edit.clear_object_constraints'
 PATHS = 'edit.clear_motion_paths'
 STATIC = 'edit.clear_static_channels'
 STATIC_OPTIONS = STATIC + '.options'
+ASSET = 'edit.clear_collection_asset'
+ASSETS = 'edit.clear_all_collection_assets'
+CHANNELS = 'edit.unlink_object_action'
+CHANNEL_OPTIONS = CHANNELS + '.options'
+LAYER_CHANNELS = 'edit.unlink_layer_actions'
+LAYER_STATIC = 'edit.clear_layer_static_channels'
+OPTIONS = {CHANNELS: CHANNEL_OPTIONS, STATIC: STATIC_OPTIONS}
+LAYER_PATHS = 'edit.clear_layer_motion_paths'
+LAYER_CONSTRAINTS = 'edit.clear_layer_constraints'
 STATIC_COMMANDS = frozenset((STATIC, STATIC_OPTIONS))
+_UNLINK_HINT = ('Review visible selectable objects in this view layer. Unlink from collections and keep data '
+                'with a fake user. Affects all view layers and rendering in this scene')
+_UNLINK = {
+    'cameras': ('DeleteAllCameras', 'Unlink Cameras from Scene...', 'CAMERA_DATA'),
+    'lights': ('DeleteAllLights', 'Unlink Lights from Scene...', 'LIGHT_DATA'),
+    'image_planes': ('DeleteAllImagePlanes', 'Unlink Image Empties from Scene...', 'IMAGE_DATA'),
+    'sounds': ('DeleteAllSounds', 'Unlink Speakers from Scene...', 'SPEAKER'),
+    'strokes': ('DeleteAllStrokes', 'Unlink Static Grease Pencil Objects from Scene...', 'GREASEPENCIL'),
+}
+_UNLINK_COMMANDS = {'edit.unlink_layer_' + name: data for name, data in _UNLINK.items()}
 BINDINGS = {
+    ('maya.common.edit.delete_all_by_type.static_channels', 'DeleteAllStaticChannels'): (
+        LAYER_STATIC, 'Review all objects in this view layer, including unselected objects. Remove only constant XYZ curves matching stored and evaluated values. Automatic action ranges may shrink'),
+    **{('maya.common.edit.delete_all_by_type.' + name, data[0]): ('edit.unlink_layer_' + name, _UNLINK_HINT)
+       for name, data in _UNLINK.items()},
+    ('maya.common.edit.delete_by_type.channels', 'DeleteChannels'): (
+        CHANNELS, 'Review selected objects and detach whole transform actions. Keep actions and keys for reassignment'),
+    ('maya.common.edit.delete_all_by_type.channels', 'DeleteAllChannels'): (
+        LAYER_CHANNELS, 'Review transform actions in the current view layer, including unselected objects. Keep keys'),
+    ('maya.common.edit.delete_by_type.assets', 'DeleteSelectedContainers'): (
+        ASSET, 'Review removal of the active collection asset mark and metadata, keeping its members'),
+    ('maya.common.edit.delete_all_by_type.assets', 'DeleteAllContainers'): (
+        ASSETS, 'Review local collection asset marks in this scene, including hidden and excluded collections'),
+    ('maya.common.edit.delete_all_by_type.motion_paths', 'DeleteAllMotionPaths'): (
+        LAYER_PATHS, 'Review visible selectable local objects in this layer, including unselected ones. Keep animation'),
+    ('maya.common.edit.delete_all_by_type.constraints', 'DeleteAllConstraints'): (
+        LAYER_CONSTRAINTS, 'Review visible selectable local objects in this layer, including unselected ones. No baking, poses may change'),
     ('maya.common.edit.delete_by_type.static_channels', 'DeleteStaticChannels'): (
         STATIC, 'Confirm removing constant XYZ transform curves from unshared actions on selected objects'),
     ('maya.common.edit.delete_by_type.constraints', 'DeleteConstraints'): (
@@ -16,15 +51,42 @@ BINDINGS = {
         PATHS, 'Confirm clearing selected object motion path caches without removing animation'),
 }
 ROWS = {value[0]: row for (row, _), value in BINDINGS.items()}
-ROWS[STATIC_OPTIONS] = ROWS[STATIC] + '.options'
+ROWS.update({option: ROWS[body] + '.options' for body, option in OPTIONS.items()})
 COMMANDS = frozenset(ROWS)
-LABELS = {STATIC: 'Static Transform Channels...',
+LABELS = {**{key: data[1] for key, data in _UNLINK_COMMANDS.items()},
+          LAYER_STATIC: 'View Layer Static Transform Channels...',
+          CHANNELS: 'Detach Object Transform Actions...', LAYER_CHANNELS: 'Detach View Layer Transform Actions...',
+          ASSET: 'Active Collection Asset Mark...', ASSETS: 'Scene Collection Asset Marks...',
+          LAYER_PATHS: 'View Layer Object Motion Path Caches...',
+          LAYER_CONSTRAINTS: 'View Layer Object Constraints...',
+          STATIC: 'Static Transform Channels...',
           CONSTRAINTS: 'Object Constraints...', PATHS: 'Object Motion Path Caches...'}
-ICONS = {STATIC: 'FCURVE', CONSTRAINTS: 'CONSTRAINT', PATHS: 'TRACKING'}
+ICONS = {**{key: data[2] for key, data in _UNLINK_COMMANDS.items()},
+         LAYER_STATIC: 'FCURVE', CHANNELS: 'ACTION', LAYER_CHANNELS: 'ACTION', ASSET: 'ASSET_MANAGER', ASSETS: 'ASSET_MANAGER', LAYER_PATHS: 'TRACKING',
+         LAYER_CONSTRAINTS: 'CONSTRAINT', STATIC: 'FCURVE', CONSTRAINTS: 'CONSTRAINT', PATHS: 'TRACKING'}
+
+
+def _cleanup(command):
+    if command == LAYER_STATIC:
+        from . import layer_static
+        return layer_static
+    if command in _UNLINK_COMMANDS:
+        from . import type_unlink
+        return type_unlink
+    if command in {CHANNELS, CHANNEL_OPTIONS, LAYER_CHANNELS}:
+        from . import channel_cleanup
+        return channel_cleanup
+    if command in {ASSET, ASSETS}:
+        from . import asset_cleanup
+        return asset_cleanup
+    if command in {LAYER_PATHS, LAYER_CONSTRAINTS}:
+        from . import layer_cleanup
+        return layer_cleanup
+    return None
 
 
 def _selection(context, command):
-    if command not in COMMANDS:
+    if command not in {STATIC, STATIC_OPTIONS, CONSTRAINTS, PATHS}:
         return (), 'Unknown object cleanup command'
     if (context.mode != 'OBJECT' or context.area.type != 'VIEW_3D' or
             context.window_manager.is_interface_locked or context.screen.is_animation_playing):
@@ -61,6 +123,9 @@ def _selection(context, command):
 
 def available(context, command):
     try:
+        backend = _cleanup(command)
+        if backend:
+            return backend.available(context, command)
         selected, reason = _selection(context, command)
         return bool(selected), reason
     except (AttributeError, ReferenceError, RuntimeError, TypeError):
@@ -68,6 +133,9 @@ def available(context, command):
 
 
 def run(context, command):
+    backend = _cleanup(command)
+    if backend:
+        return backend.run(context, command)
     if not available(context, command)[0]:
         return {'CANCELLED'}
     import bpy
@@ -79,10 +147,15 @@ def hotbox(context, command):
     from .edit_by_type_ui import _targets
     if not available(context, command)[0] or not dock.hotbox_editor_available(context):
         return {'CANCELLED'}
-    source = _targets(context, command)[0]
+    backend = _cleanup(command)
+
+    def snapshot(ctx):
+        return backend.target(ctx, command) if backend else _targets(ctx, command)[0]
+
+    source = snapshot(context)
 
     def after_release(ctx, _token):
-        if not source or source != _targets(ctx, command)[0]:
+        if not source or source != snapshot(ctx):
             return {'CANCELLED'}
         return run(ctx, command)
 
