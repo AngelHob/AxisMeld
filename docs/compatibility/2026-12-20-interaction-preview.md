@@ -84,6 +84,36 @@
 - 在该副本上，热盒列表和分离菜单分别执行真实点击。两者均向空架加入 `#axismeld.option:maya.common.modify.transformation_tools.move_tool:command:transform.move.options`，未执行主动作。两次退出均正常。同一原生版本的单独宿主覆盖 R916 和 R917 的物体与组件撤销。没有就此认定所有分离菜单或所有网格工具均通过。
 - 使用 R917 或以后版本复查分离菜单。旧版本仍可能让分离动作跳过工具的原生撤销。原安装、个人配置与公开安装包没有替换。
 
+## 逐项核对的统计规则
+
+菜单来源数用 `menu_progress.py` 生成的 `by-source` 表。窗口场景以当前 `axismeld_r3_window.py` 中各提供方实际登记的名称去重。这两种统计没有逐一对应关系。
+
+只看隔离运行的日志。按启动命令中的 `--only` 顺序比对开始、通过、宿主退出及运行器结果，另检查进程记录、前台窗口、断言与错误。先通过但后续场景出错的会话单列。按运行副本和历史版本分开，不用同一个场景的多次成功累加。后续在同一入口没有变更且证据有效时复用原始记录。此统计不改人工清单中的任何结果。
+
+### 2026-12-20 本机汇总
+
+R917 登记了 86 个窗口用例提供模块、170 个场景。当天 67 组完整运行中有 158 条通过记录，按名称去重得到 147 个场景。这个范围只包括 `axismeld_r3_window.py`，不包含独立的多切割、原生 C++、后台或人工测试。以下三行互斥，同一名称仅保留最近完整通过的来源。
+
+| 记录来源 | 去重后场景数 | 适用范围 |
+| --- | ---: | --- |
+| R917 的运行副本 | 38 | 本页下表所列，复制后在独立桌面和配置中运行 |
+| 与 R917 同一原生程序的单独开发宿主 | 2 | `pixel_menu`、`pixel_edit` |
+| 此前的运行记录 | 107 | 限相应版本，不代表在 R917 上完整复测 |
+
+另外六项 `entry_roster`、`isolate`、`faces`、`layer_order`、`channel_floating`、`channel_pinned` 在同一会话的后续场景失败前已输出单项通过，未计入 147，也未为增加统计数再跑。所有九个出现过未通过记录的场景都另有后续完整通过记录。17 项尚未运行，分别涉及动画、绑定、灯光等专项及 UV 面板。
+
+### R917 运行副本的 38 个场景
+
+| 入口 | 场景名称 | 实际检查边界 |
+| --- | --- | --- |
+| 热盒与工具架 | `hotbox_shelf_options`、`palette_shelf_options`、`r4_hotbox_zh`、`r4_filters` | 中文打开取消、参数按钮、视口过滤不影响邻窗 |
+| 工作区与编辑器 | `modeling_expert_workspace`、`sculpting_workspace`、`render_expert_workspace`、`panel_sequencer`、`window_sequencer` | 编辑网格中切换工作区、浮窗和原区返回。未渲染 |
+| 通道、层与目标 | `multi_preview`、`selection_relationships`、`render_targets` | 预览、取消与提交时的锁定属性和父级变换，集合成员及着色目标 |
+| 视图切换与显示 | `cameras`、`lock`、`stereo`、`camera_frame`、`camera_light_handles`、`lights_off`、`gizmos`、`armature_filter` | 摄像机与显示开关，不代表专业灯光或骨骼流程验收 |
+| 网格与曲线 | `shape`、`hook`、`shrink`、`remove_target`、`wire_target`、`wire_choice`、`rigid_strength` | 形态键、钩挂、缩裹、移除和更换目标、线变形器选择及固化变形强度 |
+| 基本体与雕刻工具 | `volume-sphere`、`volume-cube`、`volume-cone`、`smooth_target`、`mask_target`、`sculpt_strokes`、`sculpt_detail` | 体积封闭性和材质归属、笔刷目标限制、设置和细节操作 |
+| 文件选择窗口 | `import`、`export`、`selected`、`stale-export` | 只开关原生 OBJ 选择器，检查选中项预设和过期请求，不读写工程 |
+
 ## 复查与边界
 
 在 Windows 用独立配置运行。下列入口分别使用新的输出目录，图形程序串行启动。只复查发生变化的入口。历史未验项按[原清单](../development/2026-12-19-interaction-worklist.md)保留。
