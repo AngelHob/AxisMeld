@@ -168,6 +168,7 @@ struct HotboxData : HotboxVisual {
   std::string painted_personal_page;
   /* An explicit list action has its own release path, separate from a marking stroke. */
   std::string list_row, list_owner;
+  bool list_option_box = false;
   int menu_press_xy[2] = {};
   /* Layout can move the directory when a cascade fits inward. Keep the original hit box. */
   MenuRect pressed_directory{};
@@ -4951,7 +4952,8 @@ static wmOperatorStatus list_click(bContext *C, wmOperator *op, const wmEvent *e
   const bool tear = data.list_row.starts_with("@tear:");
   const bool chord = tear ? event->modifier == 0 : event->modifier == (KM_CTRL | KM_SHIFT);
   if (!chord || WM_event_drag_test(event, data.menu_press_xy) ||
-      !rect || !rect->interactive || rect->option_box || rect->id != data.list_row ||
+      !rect || !rect->interactive || rect->option_box != data.list_option_box ||
+      rect->id != data.list_row ||
       rect->owner != data.list_owner || rect->tear_off != tear)
   {
     return close_guard(C, op, true);
@@ -4991,6 +4993,7 @@ static wmOperatorStatus list_click(bContext *C, wmOperator *op, const wmEvent *e
     return close_guard(C, op, true);
   }
   PointerRNA props = WM_operator_properties_create_ptr(ot);
+  RNA_boolean_set(&props, "option_box", data.list_option_box);
   RNA_string_set(&props, "row", data.list_row.c_str());
   RNA_string_set(&props, "owner", data.list_owner.c_str());
   RNA_string_set(&props, "command", node->command.c_str());
@@ -5224,11 +5227,14 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
          data.open_path.front().starts_with("pane.") ||
          data.open_path.front().starts_with("flow.")) &&
         rect.native_menu && !rect.native_menu_standalone && !rect.direction_label &&
-        !rect.option_box && !rect.companion && !rect.owner.empty() && node &&
-        node->enabled && node->kind == MenuKind::Command)
+        !rect.companion && !rect.owner.empty() && node && node->enabled &&
+        node->kind == MenuKind::Command)
     {
+      /* A gear has its own row ID. Consume the chord even if the shelf rejects
+       * the option, so adding an unsupported cell cannot invoke its dialog. */
       data.list_row = item;
       data.list_owner = rect.owner;
+      data.list_option_box = rect.option_box;
       data.dwell.clear();
       return OPERATOR_RUNNING_MODAL;
     }

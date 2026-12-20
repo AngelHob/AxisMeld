@@ -128,7 +128,7 @@ _ACTION_HINTS = {
     'properties.channel': 'Show the Channel Box and Layer Editor or the native Item sidebar',
     'properties.tool_settings': 'Show the active tool settings without toggling the sidebar',
 }
-_SHARED_FOOTER = frozenset({'menubar.cache', 'menubar.flow', 'menubar.arnold', 'menubar.help'})
+_SHARED_FOOTER = frozenset({'menubar.cache', 'menubar.arnold', 'menubar.help'})
 _COMPONENT_MENU_HOSTS = {
     'viewport.modeling.vertex': 'VIEW3D_MT_edit_mesh_vertices',
     'viewport.modeling.edge': 'VIEW3D_MT_edit_mesh_edges',
@@ -657,8 +657,6 @@ _API_ROOT = 'https://docs.blender.org/api/{:d}.{:d}/'.format(*bpy.app.version[:2
 _MEL_REFERENCE = _HELP_SCRIPTING + '.mel_command_reference'
 _MEL_DOCS_ZH = 'https://help.autodesk.com/cloudhelp/2026/CHS/Maya-Tech-Docs/Commands/index.html'
 _HELP_LINKS = {
-    'maya.menubar.flow.open_web_monitor': (
-        'Open Flow Monitor (Web)', 'https://graphengine.autodesk.com/'),
     _MEL_REFERENCE: (
         'MEL Command Reference (Web)', 'https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Tech-Docs/Commands/index.html'),
     _HELP_SCRIPTING + '.python_command_reference': (
@@ -862,17 +860,6 @@ class AXISMELD_OT_recent_command(Operator):
             # The existing dispatcher rechecks the actual destination and invokes its dialog.
             result = runtime.dispatch(bpy.context, command)
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
-
-
-class AXISMELD_MT_recap_projects(Menu):
-    bl_label = 'ReCap Projects (Web)'
-
-    def draw(self, context):
-        layout = self.layout
-        layout.label(text=iface('Open the location of your published ReCap project'), translate=False)
-        for label, url in (('Forma Data Management', 'https://acc.autodesk.com/'),
-                           ('Autodesk Drive', 'https://drive.autodesk.com/')):
-            layout.operator('wm.url_open', text=label, translate=False, icon='URL').url = url
 
 
 class AXISMELD_MT_export_selection(Menu):
@@ -1515,7 +1502,7 @@ def _menu_nodes(context, identifier):
                      tutorial=local_tutorials.ROWS[node['id']])
                 if node['id'] in local_tutorials.ROWS and node['kind'] == 'disabled' else node
                 for node in nodes]
-    if identifier in {'menubar.help', 'menubar.flow', _HELP_SCRIPTING, _HELP_SUPPORT}:
+    if identifier in {'menubar.help', _HELP_SCRIPTING, _HELP_SUPPORT}:
         # Keep the reference capture and IDs intact. Only replace the disabled preview entries.
         result = []
         for node in nodes:
@@ -1740,7 +1727,6 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *file_save_options.classes,
             *local_tutorials.classes,
             *project_folder.classes, *recent_projects.classes, *scene_archive.classes, *selection_relationships.classes,
-            AXISMELD_MT_recap_projects,
             AXISMELD_MT_export_selection,
             AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
             AXISMELD_MT_film_fit_preview, AXISMELD_MT_camera_cuts,

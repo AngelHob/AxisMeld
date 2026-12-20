@@ -28,6 +28,16 @@ ICONS = (
 )
 
 
+# Historical profile keys only. Never put these back into the execution registry.
+RETIRED_KEYS = frozenset({
+    '#maya.modeling.generate.character_generator',
+    '#maya.modeling.generate.recap',
+    '#maya.menubar.flow.open_web_monitor',
+    '#maya.menubar.flow.flow_wedging.create_new_job',
+    '#maya.menubar.flow.flow_wedging.open_job_monitor',
+})
+
+
 def action(item):
     return item['key'] if isinstance(item, dict) else item
 
@@ -165,6 +175,28 @@ def _validate(shelves, defaults, allowed, *, version=4):
     return result
 
 
+class _ReadActions:
+    """Recognize obsolete slots only while decoding. Secondary commands stay restricted."""
+
+    def __init__(self, allowed):
+        self.allowed = allowed
+        self.popup_choices = getattr(allowed, 'popup_choices', None)
+        self.double_choices = getattr(allowed, 'double_choices', None)
+
+    def __contains__(self, key):
+        return key in RETIRED_KEYS or key in self.allowed
+
+
+def _decode_pages(shelves, defaults, allowed, version, error):
+    pages = _validate(shelves, defaults, _ReadActions(allowed), version=version)
+    # A retired slot may be the only decorated item in the entire file. Check the
+    # original schema before projecting its surviving slots, including separators.
+    if _version(pages) != version:
+        raise ValueError(error)
+    return {tab: [item for item in items if action(item) not in RETIRED_KEYS]
+            for tab, items in pages.items()}
+
+
 def _read_json(path):
     with path.open('rb') as stream:
         data = stream.read(MAX_BYTES + 1)
@@ -186,9 +218,8 @@ def _read(path, defaults, allowed):
             type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3, 4)):
         raise ValueError('Unsupported shelf configuration')
     version = document['schema_version']
-    pages = _validate(document['shelves'], defaults, allowed, version=version)
-    if _version(pages) != version:
-        raise ValueError('Unsupported shelf configuration')
+    pages = _decode_pages(document['shelves'], defaults, allowed, version,
+                          'Unsupported shelf configuration')
     return pages, data
 
 
@@ -367,9 +398,7 @@ def read_page(filepath, allowed, *, expected=None):
         raise ValueError('Unsupported shelf page')
     tab = document['name']
     version = document['schema_version']
-    items = _validate({tab: document['items']}, {}, allowed, version=version)[tab]
-    if _version({tab: items}) != version:
-        raise ValueError('Unsupported shelf page')
+    items = _decode_pages({tab: document['items']}, {}, allowed, version, 'Unsupported shelf page')[tab]
     return tab, items, digest
 
 

@@ -606,7 +606,9 @@ def build_menubar():
                           reason='Current Blender recent-file history' if key == 'file.recent' else hint)
         return result
 
-    menus = [convert(dict(reference, kind='menu'), reference['id']) for reference in REFERENCE_MENUS]
+    # Remove the complete cloud-only tree before publishing any searchable or draggable nodes.
+    menus = [convert(dict(reference, kind='menu'), reference['id']) for reference in REFERENCE_MENUS
+             if reference['id'] != 'menubar.flow']
     roots = {root['id']: root for root in menus}
     used_commands = {item.get('command') for item in _walk(menus)}
     used_commands.update(item['options'].get('command') for item in _walk(menus) if item.get('options'))
@@ -663,4 +665,6 @@ def build_menubar():
             raise ValueError('Unadapted Maya semantics became executable')
     for root in menus:
         _apply_icons(root)
-    return {'sets': dict(MENU_SETS), 'menus': tuple(menus)}
+    sets = {key: tuple(identifier for identifier in group if identifier != 'menubar.flow')
+            for key, group in MENU_SETS.items()}
+    return {'sets': sets, 'menus': tuple(menus)}

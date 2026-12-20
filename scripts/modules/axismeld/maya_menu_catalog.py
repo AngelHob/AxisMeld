@@ -208,6 +208,9 @@ MAYA_ADAPTATION_REASONS = {}
 MAYA_ROW_IDS = set()
 # Normalized list ID -> (direct menu, original menubar row ID, body command).
 MAYA_SHELF_ROWS = {}
+# Option cell -> (normalized body row, original option ID, exact option command).
+# Keep this separate from the body-only repeat and tear-off sources.
+MAYA_SHELF_OPTIONS = {}
 # Preserve the captured identity when an adapted command gets a stable runtime ID.
 # Shared across surfaces for reporting only, never used as permission to dispatch.
 MAYA_SOURCE_ROWS = {}
@@ -231,6 +234,22 @@ _ASSET_CHOICE = _ASSET_MENU + '.choose'
 _STROKE_PREVIEWS = {
     'maya.common.display.rendering.stroke_display_quality.' + level: 'display.stroke_display_quality.' + level
     for level in ('0', '25', '50', '75', '100', 'custom')
+}
+
+
+# Explicit boundaries for the first interactive release. Keep these visible
+# with actionable explanations, without offering destructive substitutes.
+HELD_MENU_ROWS = {
+    'maya.modeling.deform.muscle.caching.delete_per_point_skin_jiggle_cache':
+        'Blender has no separate per-point skin jiggle cache. Clearing the bake would affect other frames.',
+    'maya.modeling.deform.muscle.muscles_bones.delete_muscle_jiggle_cache':
+        'Blender has no separate muscle jiggle cache. The full simulation cache is preserved.',
+    'maya.modeling.deform.muscle.skin_setup.auto_fix_invalid_sticky_bind_points':
+        'Surface Deform cannot repair individual bind points without rebinding the entire mesh.',
+    'maya.modeling.deform.muscle.skin_setup.re_initialize_setup_data_on_muscle_system':
+        'Blender Surface Deform has no muscle smoothing or relaxation data to reinitialize.',
+    'maya.common.windows.animation_editors.motionmaker_editor':
+        'MotionMaker needs the Maya plug-in and its local motion model. Blender does not include them.',
 }
 
 
@@ -340,7 +359,7 @@ def _binding(reference, root_id, candidates):
     elif identity and candidates.get(identity):
         return '', 'Maya command has multiple Blender adaptations; no implicit default'
     else:
-        return '', 'Maya command adapter not implemented'
+        return '', HELD_MENU_ROWS.get(reference.get('id'), 'Maya command adapter not implemented')
     spec = SPECS[command]
     return command, spec.difference or 'Uses Blender operation semantics'
 
@@ -365,6 +384,15 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if reference.get('id') == 'modeling.generate':
+        return tuple(child for child in children if child['id'] not in {
+            'maya.modeling.generate.cloud_services',
+            'maya.modeling.generate.character_generator',
+            'maya.modeling.generate.recap',
+        })
+    if reference.get('id') == 'maya.menubar.help.services_and_support':
+        return tuple(child for child in children
+                     if child['id'] != 'maya.menubar.help.services_and_support.autodesk_account')
     if (reference.get('id') == _LIGHT_MENU and reference.get('kind') == 'menu' and
             not any(row['id'] == _STUDIO_CHOICE for row in children)):
         label = SPECS['color.lighting_diffuse'].label
@@ -628,6 +656,7 @@ def rebuild_maya_menus(roots, node):
     MAYA_ADAPTATION_REASONS.clear()
     MAYA_ROW_IDS.clear()
     MAYA_SHELF_ROWS.clear()
+    MAYA_SHELF_OPTIONS.clear()
     MAYA_SOURCE_ROWS.clear()
 
     def convert(reference, root_id, parent_id=''):
@@ -880,6 +909,12 @@ def rebuild_maya_menus(roots, node):
         if (root_id.startswith(('common.', 'modeling.')) and parent_id and
                 result['kind'] == 'command' and result['command']):
             MAYA_SHELF_ROWS[result['id']] = (parent_id, reference['id'], result['command'])
+            cells = result.get('children', ())
+            option = reference.get('options')
+            if (option and option.get('id') and len(cells) == 1 and
+                    cells[0]['id'] == result['id'] + '.options' and
+                    cells[0]['kind'] == 'command' and cells[0].get('command')):
+                MAYA_SHELF_OPTIONS[cells[0]['id']] = (result['id'], option['id'], cells[0]['command'])
         return result
 
     for reference in REFERENCE_MENUS:

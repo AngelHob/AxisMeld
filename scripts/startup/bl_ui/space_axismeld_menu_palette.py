@@ -266,7 +266,19 @@ def _open_original(bar, context, node):
 def _add_to_shelf(op, context, palette, node):
     from . import space_axismeld_shelf as shelf
 
-    key = '#' + node.get('id', '')
+    owner = node.get('id', '')
+    key = '#' + owner
+    if op.side == 'OPTIONS':
+        from . import space_axismeld_menubar as bar
+        route = _route(bar, context, node, True)
+        if not route or bar._NODES.get(owner) is not node:
+            return {'CANCELLED'}
+        kind, command = route
+        if kind == 'action' and (not op.subject or
+                                 op.subject != runtime.editor_stamp(context, command, palette.source)):
+            return {'CANCELLED'}
+        key = shelf._option_key(owner, command)
+        node = node['options']
     original = shelf._COMMANDS.get(key)
     kind = node.get('kind')
     field = 'command' if kind == 'command' else 'action_key'
@@ -319,8 +331,8 @@ class AXISMELD_OT_palette_action(Operator):
                 if self.stamp != _stamp(node, view.mode):
                     return {'CANCELLED'}
                 if self.add_to_shelf:
-                    if self.side != 'BODY' or _in_view(bar, view, node):
-                        self.report({'INFO'}, iface('Only the main command can be added to the shelf.'))
+                    if self.side not in {'BODY', 'OPTIONS'} or _in_view(bar, view, node):
+                        self.report({'INFO'}, iface('This menu item cannot be added to the shelf.'))
                         return {'CANCELLED'}
                     return _add_to_shelf(self, view, palette, node)
                 if _in_view(bar, view, node):

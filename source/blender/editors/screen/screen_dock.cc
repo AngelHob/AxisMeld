@@ -636,12 +636,24 @@ static DockTarget dock_sidebar_target(wmWindow *source,
     return {};
   }
   ScrArea *area = BKE_screen_find_area_xy(WM_window_get_active_screen(win), SPACE_TYPE_ANY, local);
+  if (!dock_valid_area(win, area) || dock_busy(win, area, op)) {
+    return {};
+  }
+  /* The cursor is already in destination pixels, even when looking through
+   * the floating page. Measure both the strip and the hidden sidebar there. */
+  const bool switch_dpi = win != source && win->runtime && win->runtime->ghostwin &&
+                          source->runtime && source->runtime->ghostwin;
+  if (switch_dpi) {
+    WM_window_dpi_set_userdef(win);
+  }
   rcti rect;
-  if (dock_valid_area(win, area) && !dock_busy(win, area, op) &&
-      screen_dock_strip_hit(win, area, local) == -2 && dock_sidebar_rect(area, rect) &&
-      BLI_rcti_isect_pt_v(&rect, local))
-  {
-    return {win, area, Sidebar};
+  const bool hit = screen_dock_strip_hit(win, area, local) == -2 &&
+                   dock_sidebar_rect(area, rect) && BLI_rcti_isect_pt_v(&rect, local);
+  if (switch_dpi) {
+    WM_window_dpi_set_userdef(source);
+  }
+  if (hit) {
+    return {win, area, Sidebar, -1, rect};
   }
   return {};
 }
@@ -1622,7 +1634,6 @@ static void dock_preview(bContext *C, wmOperator *op, DockDrag *drag, const wmEv
   const float w = BLI_rctf_size_x(&r), h = BLI_rctf_size_y(&r);
   switch (to.action) {
     case Sidebar: {
-      rcti rect;
       drag->original_sidebar = false;
       if (to.win == drag->source->parent && CTX_wm_area(C) == drag->area) {
         std::string state;
@@ -1630,9 +1641,8 @@ static void dock_preview(bContext *C, wmOperator *op, DockDrag *drag, const wmEv
         const DockTarget origin = dock_menu_sidebar(C, op, state, &original);
         drag->original_sidebar = original && origin.win == to.win && origin.area == to.area;
       }
-      if (dock_sidebar_rect(to.area, rect)) {
-        BLI_rctf_rcti_copy(&r, &rect);
-      }
+      /* Reuse the hit rectangle after restoring the source window's DPI. */
+      BLI_rctf_rcti_copy(&r, &to.marker);
       break;
     }
     case Left:

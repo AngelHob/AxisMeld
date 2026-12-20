@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R859–R862 · 热盒选项上架、跨屏停靠及云端入口移除（开发中）
+
+- [云服务范围](development/2026-12-20-cloudretire.md)更新后，保留的五个非等价功能不进入本期开发范围。[旧工具架](development/2026-12-20-retiredslots.md)、[参数格](development/2026-12-20-shelfhotoptions.md)及[停靠](development/2026-12-20-dockreturn.md)进入本轮逐项验证。专业、UV 与格式专题后置。
+
 ## 2026-12-20 · R852–R858 · 工具架参数格、菜单折返和选区（开发中）
 
 - [工具架选项](development/2026-12-20-shelfsource.md)、[边缘重排](development/2026-12-20-shelfscroll.md)、[标记子环](development/2026-12-20-popupedge.md)与[通道盒](development/2026-12-20-channeldrag.md)进入待验清单。按[原始菜单分组](development/2026-12-20-originprogress.md)，主界面、交互和建模 3,285 项中已接入 3,278 项，余 7 项。

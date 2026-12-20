@@ -6,10 +6,6 @@ _ROOT = 'modeling.generate'
 _ROW = 'maya.' + _ROOT + '.'
 _PREFIX = 'generate.'
 _ACTIONS = {
-    'character_generator': (
-        '', 'Character Generator (Web)', 'Open Autodesk Character Generator in a browser. No scene data is sent'),
-    'recap': (
-        '', 'ReCap Projects (Web)…', 'Choose Autodesk Drive or Forma Data Management to view published ReCap projects'),
     'paint_effects_tool': (
         'PaintEffectsTool', 'Draw Grease Pencil',
         'Start drawing on the active Grease Pencil object without creating a stroke'),
@@ -226,8 +222,6 @@ def available(context, key, *, cache=None):
         if not cache['generate.view']:
             return False, 'Stop playback and use the original Maya viewport'
         suffix = key.removeprefix(_PREFIX)
-        if suffix in {'character_generator', 'recap'}:
-            return True, ''
         if suffix in _INK:
             return _ink_backend(suffix).available(context, suffix, cache=cache)
         if not obj or obj.type != 'GREASEPENCIL':
@@ -291,11 +285,6 @@ def run(context, key):
     if not available(context, key, cache=cache)[0]:
         return {'CANCELLED'}
     suffix = key.removeprefix(_PREFIX)
-    if suffix in {'character_generator', 'recap'}:
-        import bpy
-        if suffix == 'recap':
-            return bpy.ops.wm.call_menu('INVOKE_DEFAULT', False, name='AXISMELD_MT_recap_projects')
-        return bpy.ops.wm.url_open('INVOKE_DEFAULT', False, url='https://charactergenerator.autodesk.com/')
     if suffix in _INK:
         return _ink_backend(suffix).run(context, suffix, cache=cache)
     if suffix in _PLACEMENTS:

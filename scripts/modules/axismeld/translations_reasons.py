@@ -7,6 +7,11 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Blender has no separate per-point skin jiggle cache. Clearing the bake would affect other frames.': 'Blender 没有独立的逐点蒙皮抖动缓存。清除整份烘焙会影响其他帧。',
+    'Blender has no separate muscle jiggle cache. The full simulation cache is preserved.': 'Blender 没有可单独删除的肌肉抖动缓存，整份模拟缓存将保留。',
+    'Surface Deform cannot repair individual bind points without rebinding the entire mesh.': '表面形变无法单独修复无效绑定点，重新绑定会影响整个网格。',
+    'Blender Surface Deform has no muscle smoothing or relaxation data to reinitialize.': 'Blender 表面形变没有可重新初始化的肌肉平滑和松弛数据。',
+    'MotionMaker needs the Maya plug-in and its local motion model. Blender does not include them.': 'MotionMaker 依赖 Maya 专用插件和本地运动模型，Blender 未提供。',
     'Select loaded brush data-blocks in a dedicated Outliner without changing the active brush': '在独立大纲内选中已加载的笔刷数据块，保留当前笔刷和场景选区。',
     'Load at least one brush into the current file first': '请先在当前文件中载入至少一支笔刷。',
     'Enable the VR Scene Inspection add-on to use VR guides': '请先启用 VR 场景检查扩展。',
@@ -25,8 +30,6 @@ ZH_HANS = {
     'Playblast lines require visible Object Mode overlays': '请在物体模式下启用叠加层再拍摄辅助线。',
     'Copy four current Bullet settings from another local scene to a new single-shell distribution scene': '从另一份本地场景复制四项当前 Bullet 参数，在新场景建立单壳分布刚体',
     'Create a rigid body world in another local scene first': '请先在另一个本地场景中创建刚体世界',
-    'Open Autodesk Character Generator in a browser. No scene data is sent': '在浏览器打开 Autodesk 角色生成器，不发送场景数据',
-    'Choose Autodesk Drive or Forma Data Management to view published ReCap projects': '选择 Autodesk Drive 或 Forma Data Management 查看已发布的 ReCap 项目',
     'Review viewport switches on selectable meshes including unselected ones. Render switches stay unchanged': '逐项设置可拾取网格的视窗求值，包含未选物体。渲染开关不变',
     'No visible selectable cloth or SPH emitter mesh in this viewport': '本视区没有可见且可拾取的布料或 SPH 发射网格',
     'More than 32 visible solvers. Use the selected modifier commands instead': '可见求值项超过 32 个，请使用按选中网格设置的命令',

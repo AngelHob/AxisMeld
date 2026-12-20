@@ -355,8 +355,6 @@ constexpr IconMatch exact_icons[] = {
     {"generate.mesh_quality_attributes", ICON_MOD_CURVE_TO_TUBE},
     {"generate.make_collide", ICON_CON_FLOOR},
     {"generate.set_modifier_fill_object", ICON_VOLUME_DATA},
-    {"generate.character_generator", ICON_URL},
-    {"generate.recap", ICON_WORLD},
     {"generate.paint_effects_tool", ICON_GP_DRAW_STROKE},
     {"generate.get_brush", ICON_BRUSHES_ALL},
     {"generate.template_brush_settings", ICON_BRUSH_DATA},

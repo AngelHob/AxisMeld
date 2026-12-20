@@ -39,6 +39,7 @@ def discover(root):
                           maya_menu_reference, menubar_actions, menubar_native,
                           menubar_runtime, tutorial_rows, viewport_actions, workspace_menu_catalog)
     from axismeld.modeling_registry import SPECS
+    from axismeld.maya_menu_catalog import HELD_MENU_ROWS
     from axismeld.workflows import rendering
     from axismeld.workflows.workspaces import (MENU_LINK_PRESETS, PRESETS, WORKSPACE_COMMANDS,
                                                WORKSPACE_MENU, WORKSPACE_ROWS, _file_rows, window_items)
@@ -65,7 +66,6 @@ def discover(root):
                                              'advance', 'autodesk_app_store', 'about_maya',
                                              'services_and_support.autodesk_account')}
     replacements = {**work, recent: 'AXISMELD_MT_recent_commands', quick: 'sets.quick_select',
-                    'maya.menubar.flow.open_web_monitor': 'wm.url_open',
                     rendering.ENGINE_SELECTOR: 'engine_selector',
                     help_root + 'search': 'wm.search_operator', help_root + 'feedback': 'axismeld.feedback'}
     replacements.update({rid: 'axismeld.local_tutorial.' + topic for rid, topic in tutorial_rows.ROWS.items()})
@@ -166,6 +166,8 @@ def discover(root):
             item = dict(surface=surface, group=group, path=' > '.join(path), id=rid,
                         slot=placement, cell=cell, kind=kind, rtc=rtc, key=key, parent=parent,
                         status=status, evidence=evidence, reason=n.get('reason', ''))
+            if rid in HELD_MENU_ROWS:
+                item['held'] = True
             if key in SPECS:
                 item['operators'] = [call.operator for call in SPECS[key].calls]
             elif key in menubar_native._OPERATORS:
@@ -202,7 +204,7 @@ def separate_scope(r):
     rid, cell, group = r['id'], r['cell'], r['group']
     if cell == 'heading':
         return 'structure'
-    if rid.endswith('.preserve_children'):
+    if r.get('held') or rid.endswith('.preserve_children'):
         return 'user-hold'
     if group == 'modeling.uv' or '.mapping.' in rid or rid.endswith('.texture_border') or re.search(
             r'(?i)(?:^|[ ._>/-])(?:uvs?|uvset|uvmap|udim|preserve_uv|texture_border_edges)(?:$|[ ._>/-])',

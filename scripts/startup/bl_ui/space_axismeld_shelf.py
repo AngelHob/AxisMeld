@@ -5,7 +5,7 @@ from pathlib import Path
 
 import bpy
 from bpy.types import Menu, Operator
-from bpy.props import IntProperty, StringProperty
+from bpy.props import BoolProperty, IntProperty, StringProperty
 from axismeld import shelf_config, menubar_runtime, pane_shelf, popup_choices
 from . import space_axismeld_menubar as bar
 from . import space_axismeld_shelf_marking as shelf_marking
@@ -14,7 +14,8 @@ from .space_axismeld_layout import _PRIMITIVES, _TOOLS, _TARGETS, _SHELVES, _t, 
 _DEFAULTS = {en: keys.split() for en, _, keys in _SHELVES}
 _NAMES = {en: zh for en, zh, _ in _SHELVES}
 _COMMANDS = {'#' + key: node for key, node in bar._NODES.items()
-             if node.get('kind') in {'command', 'action'} and (node.get('command') or node.get('action_key'))}
+             if '#' + key not in shelf_config.RETIRED_KEYS and
+             node.get('kind') in {'command', 'action'} and (node.get('command') or node.get('action_key'))}
 _PANEL_ROWS, _panel_nodes = pane_shelf.build(_COMMANDS, extra=pane_shelf.DIRECT)
 _COMMANDS.update(_panel_nodes)
 _PANEL_KEYS = {command: key for _, key, command in _PANEL_ROWS.values()}
@@ -392,6 +393,35 @@ def panel_row(layout, context, command):
         layout.context_string_set('axismeld_panel_shelf_key', key)
 
 
+def _option_key(owner, command):
+    """Both surfaces must identify a gear already registered by the main menu."""
+    entry = bar._SHELF_OPTIONS.get(owner)
+    if not entry or entry['option_owner'] != owner:
+        return ''
+    field = 'command' if entry['kind'] == 'command' else 'action_key'
+    option = bar._NODES[owner].get('options') or {}
+    key = '#' + entry['id']
+    if (not command or entry.get(field) != command or option.get(field) != command or
+            option.get('kind') != entry['kind'] or _COMMANDS.get(key) is not entry):
+        return ''
+    return key
+
+
+def _hotbox_option(row, command):
+    from axismeld.maya_menu_catalog import MAYA_SHELF_OPTIONS, MAYA_SHELF_ROWS
+
+    cell = MAYA_SHELF_OPTIONS.get(row)
+    body = MAYA_SHELF_ROWS.get(cell[0]) if cell else None
+    if not body or cell[2] != command:
+        return None, ''
+    parent, owner, primary = body
+    node = bar._NODES.get(owner, {})
+    field = 'command' if node.get('kind') == 'command' else 'action_key'
+    if node.get(field) != primary or (node.get('options') or {}).get('id') != cell[1]:
+        return None, ''
+    return (parent, owner, command), _option_key(owner, command)
+
+
 class AXISMELD_OT_hotbox_shelf(_Shelf, Operator):
     bl_idname = 'axismeld.hotbox_shelf'
     bl_label = 'Add to Shelf'
@@ -399,12 +429,15 @@ class AXISMELD_OT_hotbox_shelf(_Shelf, Operator):
     row: StringProperty(options=_hidden)
     owner: StringProperty(options=_hidden)
     command: StringProperty(options=_hidden)
+    option_box: BoolProperty(default=False, options=_hidden)
 
     def execute(self, context):
         from axismeld.maya_menu_catalog import MAYA_SHELF_ROWS
 
         command = self.command
-        if self.row.startswith('flow.'):
+        if self.option_box:
+            entry, key = _hotbox_option(self.row, command)
+        elif self.row.startswith('flow.'):
             from axismeld import hotbox_runtime, hotbox_workflow, workflow_shelf
             binding = hotbox_workflow.binding(self.row)
             if (not binding or command != self.row or
