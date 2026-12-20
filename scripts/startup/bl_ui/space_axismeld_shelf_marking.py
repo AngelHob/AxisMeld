@@ -58,10 +58,10 @@ _PANEL_BAR = -4
 _OVERLAY = {'grid': 'display.grid', 'overlays': 'display.overlays', 'wire': 'display.wire_overlay'}
 
 
-def _overlay_property(view, slot):
+def _overlay_property(context, view, slot):
     if slot == 'grid':
         from axismeld.modeling_common_ops import viewport_grid_property
-        return viewport_grid_property(view)
+        return viewport_grid_property(view, context)
     return 'show_overlays' if slot == 'overlays' else 'show_wireframes'
 
 
@@ -90,7 +90,7 @@ def _panel_source(context, index, key):
         state = panel_icon_bar.state(context.workspace)
         if key in _OVERLAY:
             command = _OVERLAY[key]
-            state += (_overlay_property(view, key),)
+            state += (_overlay_property(context, view, key),)
         elif key in viewport_actions.COMMANDS:
             command = key
         else:

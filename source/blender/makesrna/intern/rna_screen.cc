@@ -205,6 +205,50 @@ static PointerRNA rna_Area_axismeld_tool_source(PointerRNA self, bContext *C)
   return RNA_pointer_create_discrete(&owner->id, RNA_Area, area);
 }
 
+static PointerRNA rna_Area_axismeld_active_view_region_get(PointerRNA *ptr)
+{
+  const ScrArea *area = static_cast<const ScrArea *>(ptr->data);
+  if (area->spacetype != SPACE_VIEW3D || area->butspacetype || area->spacedata.is_empty() ||
+      area->spacedata.first()->spacetype != SPACE_VIEW3D)
+  {
+    return {};
+  }
+
+  const auto visible_window = [](const ARegion &region) {
+    return region.regiontype == RGN_TYPE_WINDOW && region.runtime && region.runtime->visible &&
+           region.winx > 1 && region.winy > 1;
+  };
+  ARegion *view = nullptr;
+  for (ARegion &region : area->regionbase) {
+    if (!visible_window(region)) {
+      continue;
+    }
+    if (!view) {
+      view = &region;
+      continue;
+    }
+
+    /* With multiple panes never accept the kernel's fallback to the first window. */
+    if (area->region_active_win < 0) {
+      return {};
+    }
+    view = BKE_area_find_region_active_win(area);
+    if (!view || !visible_window(*view) ||
+        BLI_findindex(&area->regionbase, view) != area->region_active_win)
+    {
+      return {};
+    }
+    break;
+  }
+  if (!view || !view->regiondata ||
+      view->runtime->type != BKE_regiontype_from_id(BKE_spacetype_from_id(SPACE_VIEW3D),
+                                                    RGN_TYPE_WINDOW))
+  {
+    return {};
+  }
+  return RNA_pointer_create_discrete(ptr->owner_id, RNA_Region, view);
+}
+
 static bool rna_Area_axismeld_toolkit_detached_get(PointerRNA *ptr)
 {
   return rna_area_axismeld_page_detached(ptr, "Modeling Toolkit");
@@ -684,6 +728,15 @@ static void rna_def_area(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_EDITABLE);
   RNA_def_property_ui_text(
       prop, "Has 3D View History", "The current tab can return to its previous 3D Viewport");
+
+  prop = RNA_def_property(srna, "axismeld_active_view_region", PROP_POINTER, PROP_NONE);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_struct_type(prop, "Region");
+  RNA_def_property_pointer_funcs(
+      prop, "rna_Area_axismeld_active_view_region_get", nullptr, nullptr, nullptr);
+  RNA_def_property_ui_text(prop,
+                           "Active 3D View Region",
+                           "Only visible 3D pane or the recorded active pane, if available");
 
   prop = RNA_def_property(srna, "regions", PROP_COLLECTION, PROP_NONE);
   RNA_def_property_collection_sdna(prop, nullptr, "regionbase", nullptr);

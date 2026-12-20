@@ -576,7 +576,7 @@ def _setting_for_mode(context, identifier):
         view = _setting_owner(context, 'SPACE')
         if view and view.region_3d and is_maya_panel(context):
             # The inline panel button and Show > Grid use this exact flag too.
-            return 'OVERLAY', viewport_grid_property(view), None, 'checkbox'
+            return 'OVERLAY', viewport_grid_property(view, context), None, 'checkbox'
     # The shared header and B act on objects outside Edit Mode.
     if identifier == 'transform.proportional' and context.mode == 'OBJECT':
         identifier = 'transform.proportional_objects'
@@ -683,14 +683,20 @@ _FILTER_GROUPS = {
 }
 
 
-def viewport_grid_property(view):
+def viewport_grid_property(view, context=None):
     region = view.region_3d
+    if context is not None:
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        if is_maya_panel(context):
+            from .menubar_runtime import view_pane
+            # Quad panes share the overlay but can display different grid types.
+            region = view_pane(context, view) or region
     return 'show_ortho_grid' if region.is_orthographic_side_view and not region.is_perspective else 'show_floor'
 
 
-def _filter_target(view, action):
+def _filter_target(view, action, context=None):
     if action == 'GRID':
-        return view.overlay, viewport_grid_property(view)
+        return view.overlay, viewport_grid_property(view, context)
     target = view.overlay if action in {'OUTLINE', 'JOINTS', 'MOTION_TRAILS', 'ANNOTATION'} else view
     return target, VIEWPORT_FILTERS[action][1]
 
@@ -763,7 +769,7 @@ def _toggle_measurements(view):
 
 
 
-def viewport_filter_checked(view, action):
+def viewport_filter_checked(view, action, context=None):
     if action == 'DIMENSIONS':
         return any(getattr(view.overlay, prop) for prop in _MEASUREMENTS)
     if action in VIEWPORT_ROLES:
@@ -774,7 +780,7 @@ def viewport_filter_checked(view, action):
     if action == 'ALL' and (not getattr(view, 'axismeld_show_image_empties', True) or
                             (getattr(view, 'axismeld_hidden_roles', 0) & supported_role_mask(view))):
         return False
-    target, attribute = _filter_target(view, action)
+    target, attribute = _filter_target(view, action, context)
     if attribute:
         return getattr(target, attribute)
     return all(getattr(view, prop) == (action != 'NONE') for prop in _FILTER_GROUPS[action])
@@ -805,12 +811,12 @@ class AXISMELD_OT_viewport_filter(Operator):
             return {'FINISHED'}
         if self.action == 'IMAGE_PLANES' and not image_filter_available(context):
             return {'CANCELLED'}
-        target, attribute = _filter_target(view, self.action)
+        target, attribute = _filter_target(view, self.action, context)
         if attribute:
             setattr(target, attribute, not getattr(target, attribute))
         else:
             visible = (self.action == 'ALL' if self.action in {'ALL', 'NONE'}
-                       else not viewport_filter_checked(view, self.action))
+                       else not viewport_filter_checked(view, self.action, context))
             for prop in _FILTER_GROUPS[self.action]:
                 if getattr(view, prop) != visible:
                     setattr(view, prop, visible)
@@ -870,7 +876,7 @@ def command_state(context, identifier):
         action = identifier.removeprefix('display.viewport_').upper()
         if action in VIEWPORT_FILTERS and AXISMELD_OT_viewport_filter.poll(context):
             indicator = 'checkbox' if action in ADAPTED_VIEWPORT_FILTERS else 'radio'
-            return indicator, viewport_filter_checked(context.space_data, action)
+            return indicator, viewport_filter_checked(context.space_data, action, context)
     if identifier == 'display.isolate':
         return 'checkbox', getattr(getattr(context, 'space_data', None), 'local_view', None) is not None
     if identifier == 'display.xray' and _setting_available(context, identifier):

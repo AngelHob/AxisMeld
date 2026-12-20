@@ -68,11 +68,51 @@ def _regions(area):
     return [item for item in area.regions if item.type == 'WINDOW' and _visible(item)]
 
 
+def _view_region(context, area, regions):
+    current = getattr(context, 'region', None)
+    region = next((item for item in regions if _same(item, current)), None)
+    if region or len(regions) < 2:
+        return region or (regions[0] if regions else None)
+
+    # A toolbar and the command dispatched from it must agree on a quad pane.
+    # Region.data is read only after checking ownership and visibility.
+    view = area.spaces.active
+    if getattr(view, 'region_quadviews', ()):
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        if is_maya_panel(context):
+            active = getattr(area, 'axismeld_active_view_region', None)
+            if active:
+                region = next((item for item in regions if _same(item, active)), None)
+                if region:
+                    return region
+            default = view.region_3d
+            if default:
+                region = next((item for item in regions if _same(item.data, default)), None)
+                if region:
+                    return region
+    return min(regions, key=_order)
+
+
+def view_pane(context, view):
+    """Resolve RegionView3D for a control in the current area, never a different editor."""
+    try:
+        area = context.area
+        if (not area or area.type != 'VIEW_3D' or not _same(area.spaces.active, view) or
+                not context.window or not _same(context.screen, context.window.screen)):
+            return None
+        if not view.region_quadviews:
+            return view.region_3d
+        region = _view_region(context, area, _regions(area))
+        return region.data if region else None
+    except (AttributeError, ReferenceError, RuntimeError):
+        return None
+
+
 def resolve_source(context):
     """Current 3D WINDOW first; otherwise largest visible area in this window.
 
-    In a quad area a directly supplied WINDOW region wins. Without one, choose
-    the largest visible pane, resolving ties left-to-right then bottom-to-top.
+    In a Maya quad view use the supplied WINDOW, then the recorded active pane,
+    then the default view. Use area/position ordering for the remaining cases.
     Never inspect or change another window, mode, selection, or workspace.
     """
     try:
@@ -87,11 +127,7 @@ def resolve_source(context):
             area = min(areas, key=_order) if areas else None
         if area is None:
             return None
-        regions = _regions(area)
-        current_region = getattr(context, 'region', None)
-        region = next((item for item in regions if _same(item, current_region)), None)
-        if region is None:
-            region = min(regions, key=_order)
+        region = _view_region(context, area, _regions(area))
         return replace(base, area=area, region=region)
     except (AttributeError, ReferenceError, RuntimeError):
         return None

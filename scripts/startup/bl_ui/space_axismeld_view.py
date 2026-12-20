@@ -891,7 +891,7 @@ class VIEW3D_MT_axismeld_isolate(Menu):
 def _filter_item(layout, context, action):
     _panel_row(layout, context, 'display.viewport_' + action.lower())
     label, attribute = VIEWPORT_FILTERS[action]
-    checked = viewport_filter_checked(context.space_data, action)
+    checked = viewport_filter_checked(context.space_data, action, context)
     if action == 'IMAGE_PLANES':
         from axismeld.modeling_common_ops import image_filter_available
         layout = layout.row()
@@ -1563,8 +1563,10 @@ def draw_buttons(layout, context):
     bar = panel_bar.PanelBar(context)
     slots = bar.group(row, 0)
     if 'camera' in slots:
+        from axismeld.menubar_runtime import view_pane
+        pane = view_pane(context, view) or view.region_3d
         bar.button(row, 'camera').operator('view3d.view_camera', text='', icon='VIEW_CAMERA',
-                                           depress=view.region_3d.view_perspective == 'CAMERA')
+                                           depress=pane.view_perspective == 'CAMERA')
     bar.command(row, slots, 'projection', viewport_actions.PERSP_ORTHO, 'VIEW_ORTHO')
     bar.command(row, slots, 'select_camera', viewport_actions.SELECT_CAMERA, 'OUTLINER_OB_CAMERA')
     bar.command(row, slots, 'sequence', viewport_actions.SEQUENCE_TIME, 'MARKER_HLT')
@@ -1575,7 +1577,7 @@ def draw_buttons(layout, context):
 
     slots = bar.group(row, 1)
     if 'grid' in slots:
-        bar.button(row, 'grid').prop(overlay, viewport_grid_property(view), text='', icon='GRID')
+        bar.button(row, 'grid').prop(overlay, viewport_grid_property(view, context), text='', icon='GRID')
     if 'overlays' in slots:
         bar.button(row, 'overlays').prop(overlay, 'show_overlays', text='', icon='OVERLAY')
     if 'gizmos' in slots:
