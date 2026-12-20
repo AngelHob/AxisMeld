@@ -246,11 +246,100 @@ std::string axismeld_hotbox_refresh(bContext *C,
   return RNA_string_get(&ptr, "axismeld_hotbox_snapshot");
 }
 
+static bool repeat_title_allowed(const char *title)
+{
+  if (!title) {
+    return false;
+  }
+  const std::string_view id(title);
+  if (ELEM(id, "pane.view", "pane.shading", "pane.lighting", "pane.show")) {
+    return true;
+  }
+  if (!id.starts_with("common.") && !id.starts_with("modeling.")) {
+    return false;
+  }
+  const std::string_view suffix = id.substr(id.find('.') + 1);
+  return !suffix.empty() &&
+         suffix.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") ==
+             std::string_view::npos;
+}
+
+static bool repeat_property(PointerRNA &ptr, const char *name, const PropertyType type)
+{
+  PropertyRNA *property = RNA_struct_find_property(&ptr, name);
+  return property && RNA_property_type(property) == type;
+}
+
+bool axismeld_hotbox_history(bContext *C,
+                             const char *title,
+                             const bool clear,
+                             std::string &r_row,
+                             std::string &r_command)
+{
+  r_row.clear();
+  r_command.clear();
+  wmWindowManager *wm = CTX_wm_manager(C);
+  if (!wm) {
+    return false;
+  }
+
+  /* Never reuse a previous response, even during a partial script reload. */
+  const auto consume = [&](wmWindowManager *owner, const bool read) {
+    PointerRNA ptr = RNA_id_pointer_create(&owner->id);
+    constexpr const char *row = "axismeld_hotbox_repeat_row";
+    constexpr const char *command = "axismeld_hotbox_repeat_command";
+    const bool has_row = repeat_property(ptr, row, PROP_STRING);
+    const bool has_command = repeat_property(ptr, command, PROP_STRING);
+    if (read && has_row && has_command) {
+      r_row = RNA_string_get(&ptr, row);
+      r_command = RNA_string_get(&ptr, command);
+      if (r_row.empty() || r_command.empty()) {
+        r_row.clear();
+        r_command.clear();
+      }
+    }
+    if (has_row) {
+      RNA_string_set(&ptr, row, "");
+    }
+    if (has_command) {
+      RNA_string_set(&ptr, command, "");
+    }
+    return has_row && has_command;
+  };
+  if ((!consume(wm, false) && !clear) || !repeat_title_allowed(title)) {
+    return false;
+  }
+  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_hotbox_history", true);
+  if (!ot) {
+    return false;
+  }
+  PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_history");
+  if (!repeat_property(props, "title", PROP_STRING) ||
+      !repeat_property(props, "clear", PROP_BOOLEAN))
+  {
+    WM_operator_properties_free(&props);
+    return false;
+  }
+  RNA_string_set(&props, "title", title);
+  RNA_boolean_set(&props, "clear", clear);
+  const wmOperatorStatus result = WM_operator_name_call_ptr(
+      C, ot, wm::OpCallContext::ExecDefault, &props, nullptr);
+  WM_operator_properties_free(&props);
+  wmWindowManager *current = CTX_wm_manager(C);
+  const bool success = current == wm && result == OPERATOR_FINISHED;
+  if (current) {
+    consume(current, success && !clear);
+  }
+  return success && (clear || !r_row.empty());
+}
+
 wmOperatorStatus axismeld_hotbox_dispatch(bContext *C,
                                           const char *command,
                                           int *r_file_token,
                                           const char *source_row,
-                                          const unsigned int control_uid)
+                                          const unsigned int control_uid,
+                                          const char *title,
+                                          const char *title_row)
 {
   if (control_uid &&
       (!source_row || !axismeld::control_rmb_allows_command(source_row, command) ||
@@ -264,6 +353,13 @@ wmOperatorStatus axismeld_hotbox_dispatch(bContext *C,
   }
   PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_dispatch");
   RNA_string_set(&props, "command", command);
+  if (title_row && title_row[0] && repeat_title_allowed(title) &&
+      repeat_property(props, "title", PROP_STRING) &&
+      repeat_property(props, "title_row", PROP_STRING))
+  {
+    RNA_string_set(&props, "title", title);
+    RNA_string_set(&props, "title_row", title_row);
+  }
   if (control_uid) {
     RNA_string_set(&props, "control_uid", std::to_string(control_uid).c_str());
   }

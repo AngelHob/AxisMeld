@@ -166,6 +166,7 @@ struct HotboxData : HotboxVisual {
   int menu_press_xy[2] = {};
   /* Layout can move the directory when a cascade fits inward. Keep the original hit box. */
   MenuRect pressed_directory{};
+  MenuRect repeat_title{};
   bool tool_shown = false;
   bool component_session = false;
   bool creation_session = false;
@@ -3033,7 +3034,45 @@ static MenuNode *connect_companion(MenuSnapshot &snapshot)
              nullptr;
 }
 
-static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf)
+/* Menu history is shared with the corresponding bar in this view. Never resolve a
+ * previous action by command alone, nor by a row in an adjacent group. */
+static const MenuNode *history_title(bContext *C, const HotboxData &data, const std::string &id)
+{
+  if (!ISKEYBOARD(data.trigger) || !data.tool_root.empty() || data.playback_object_uid ||
+      !screen_maya_view_interface(data.window) || data.component_view_layer != CTX_data_view_layer(C) ||
+      !(id.starts_with("common.") || id.starts_with("modeling.") ||
+        ELEM(id, "pane.view", "pane.shading", "pane.lighting", "pane.show")))
+  {
+    return nullptr;
+  }
+  const MenuNode *node = hotbox_find_node(data.snapshot.menus, id);
+  return node && node->enabled && node->kind == MenuKind::Menu && node->presentation == "list" ?
+             node :
+             nullptr;
+}
+
+static const MenuNode *history_child(const MenuNode &menu, const std::string &row)
+{
+  for (const MenuNode &item : menu.children) {
+    if (!item.enabled) {
+      continue;
+    }
+    if (item.id == row) {
+      return &item;
+    }
+    if (item.kind == MenuKind::Menu && item.presentation == "list") {
+      if (const MenuNode *found = history_child(item, row)) {
+        return found;
+      }
+    }
+  }
+  return nullptr;
+}
+
+static wmOperatorStatus submit(bContext *C,
+                               wmOperator *op,
+                               const MenuNode &leaf,
+                               std::string title = {})
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
   if (!data.key_origin.empty()) {
@@ -3118,6 +3157,19 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   }
   // Strings must outlive cleanup and Python rebuilding its catalog/context.
   const std::string command = leaf.command, value = leaf.value;
+  std::string title_row;
+  if (!title.empty()) {
+    const MenuNode *root = history_title(C, data, title);
+    std::string ignored_row, ignored_command;
+    if (root && history_child(*root, leaf.id) == &leaf &&
+        axismeld_hotbox_history(C, title.c_str(), true, ignored_row, ignored_command))
+    {
+      title_row = leaf.id;
+    }
+    else {
+      title.clear();
+    }
+  }
   const bool setting = leaf.kind == MenuKind::Setting;
   const bool bezier = bezier_tool_root(data.tool_root);
   if (bezier || data.tool_root == control_rmb_root || command.starts_with("bezier.") ||
@@ -3422,7 +3474,8 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
     const bool tool_session = !data.tool_root.empty();
     cleanup(C, op);
     int file_release_token = 0;
-    axismeld_hotbox_dispatch(C, command.c_str(), &file_release_token);
+    axismeld_hotbox_dispatch(
+        C, command.c_str(), &file_release_token, nullptr, 0, title.c_str(), title_row.c_str());
     // No source-area/region access after dispatch: mode/quad commands can destroy them.
     axismeld_hotbox_guard_begin(C, trigger, mouse, true, mouse != 0, tool_session,
                                file_release_token);
@@ -3430,7 +3483,13 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   }
   const wmOperatorStatus result = setting ?
                                       axismeld_hotbox_setting(C, command.c_str(), value.c_str()) :
-                                      axismeld_hotbox_dispatch(C, command.c_str());
+                                      axismeld_hotbox_dispatch(C,
+                                                               command.c_str(),
+                                                               nullptr,
+                                                               nullptr,
+                                                               0,
+                                                               title.c_str(),
+                                                               title_row.c_str());
   if (result == OPERATOR_FINISHED) {
     data.open_path.clear();
   }
@@ -4700,6 +4759,15 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   if (previous_escape) {
     return OPERATOR_RUNNING_MODAL;
   }
+  if (!data.repeat_title.id.empty() &&
+      (event->modifier || (event->keymodifier && event->keymodifier != data.trigger) ||
+       (ISKEYBOARD(event->type) && event->type != data.trigger) ||
+       ELEM(event->type, LEFTMOUSE, RIGHTMOUSE, WHEELUPMOUSE, WHEELDOWNMOUSE, WHEELINMOUSE,
+            WHEELOUTMOUSE, MOUSEPAN, MOUSEZOOM) ||
+       (ISMOUSE_MOTION(event->type) && WM_event_drag_test(event, data.menu_press_xy))))
+  {
+    data.repeat_title = {};
+  }
   if (!data.list_row.empty()) {
     return list_click(C, op, event);
   }
@@ -4839,6 +4907,14 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     data.press_position[1] = y;
     data.pending_leaf.clear();
     data.zone_click_id.clear();
+    data.repeat_title = {};
+    if (event->type == MIDDLEMOUSE && !event->modifier &&
+        (!event->keymodifier || event->keymodifier == data.trigger) && data.open_path.empty() &&
+        rect.depth == 0 && rect.interactive && !rect.direction_label && node &&
+        history_title(C, data, item) == node)
+    {
+      data.repeat_title = rect;
+    }
     if (rect.tear_off) {
       data.dwell.clear();
       if (event->type == LEFTMOUSE && !event->modifier && ISKEYBOARD(data.trigger) &&
@@ -4956,6 +5032,26 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     data.active_mouse = 0;
     data.menu_entered_on_press = false;
     data.pending_leaf.clear();
+    const MenuRect pressed = data.repeat_title;
+    data.repeat_title = {};
+    if (event->type == MIDDLEMOUSE && !pressed.id.empty() && !data.navigation_consumed &&
+        data.open_path.size() == 1 && data.open_path.front() == pressed.id &&
+        x >= pressed.x && x < pressed.x + pressed.width && y >= pressed.y &&
+        y < pressed.y + pressed.height && !WM_event_drag_test(event, data.menu_press_xy))
+    {
+      const MenuNode *root = history_title(C, data, pressed.id);
+      std::string row, command;
+      if (root && axismeld_hotbox_history(C, pressed.id.c_str(), false, row, command)) {
+        const MenuNode *action = history_child(*root, row);
+        if (action && action->kind == MenuKind::Command && !row.ends_with(".options") &&
+            !command.empty() && command == action->command)
+        {
+          data.open_path.clear();
+          hotbox_layout(data);
+          return submit(C, op, *action, pressed.id);
+        }
+      }
+    }
     ED_region_tag_redraw(data.region);
     return OPERATOR_RUNNING_MODAL;
   }
@@ -5001,6 +5097,8 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     }
     if (event->type == data.active_mouse && event->val == KM_RELEASE) {
       data.active_mouse = 0;
+      data.repeat_title = {};
+      const std::string title = data.open_path.empty() ? std::string{} : data.open_path.front();
       if (data.marking || ((!node || node->kind != MenuKind::Menu) && !rect.tear_off &&
                            !item.starts_with("@scroll:") && !item.starts_with("@back:")))
       {
@@ -5012,7 +5110,7 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
       const MenuNode *leaf = hotbox_find_node(data.snapshot.menus, data.pending_leaf);
       data.pending_leaf.clear();
       if (leaf && leaf->enabled && ELEM(leaf->kind, MenuKind::Command, MenuKind::Setting)) {
-        if (submit(C, op, *leaf) == OPERATOR_FINISHED) {
+        if (submit(C, op, *leaf, title) == OPERATOR_FINISHED) {
           return OPERATOR_FINISHED;
         }
       }

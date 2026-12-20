@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R527–R530 · 热盒标题与对应菜单共用中键重复记录（开发中）
+
+- [Space 标题中键](development/2026-12-20-hotbox-title-mmb.md)已接主栏、视区栏与原生热盒。跨入口行为及回归随功能完成后统一验证。
+
 ## 2026-12-20 · R523–R526 · 个人标记菜单链接子环，从工具架选取动作（开发中）
 
 - [分支规则](development/2026-12-20-marking-branches.md)贯通[编辑器](development/2026-12-20-ringlinkui.md)、[原生子环](development/2026-12-20-ringbranches.md)和[工具架入口](development/2026-12-20-shelftoring.md)。

@@ -1557,6 +1557,8 @@ def unregister_props():
     if menu_repeat.clear in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(menu_repeat.clear)
     menu_repeat.clear()
+    from axismeld import hotbox_repeat
+    hotbox_repeat.clear_cache()
     if palette.clear in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(palette.clear)
     palette.clear()

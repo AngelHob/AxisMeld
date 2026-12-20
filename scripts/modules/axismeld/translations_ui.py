@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Resolve Hotbox Menu History': '读取热盒菜单操作记录',
     'Add to Personal Marking Menu': '添加到个人标记菜单',
     'Choose Direction': '选择方向',
     'Tap Hotbox Key to Toggle Single / Quad View': '轻按热盒键切换单视图／四视图',

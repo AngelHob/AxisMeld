@@ -351,11 +351,55 @@ class AXISMELD_OT_reload_profile(Operator):
         return {'FINISHED'}
 
 
+def _title_history(title):
+    if title in {'pane.view', 'pane.shading', 'pane.lighting', 'pane.show'}:
+        from axismeld import hotbox_panel_repeat
+        return hotbox_panel_repeat
+    if title.startswith(('common.', 'modeling.')):
+        from axismeld import hotbox_repeat
+        return hotbox_repeat
+    return None
+
+
+_HISTORY_ERRORS = (AttributeError, ImportError, KeyError, RuntimeError, ReferenceError, TypeError, ValueError)
+
+
+class AXISMELD_OT_hotbox_history(Operator):
+    """Resolve an existing menu record without invoking its action"""
+    bl_idname = 'axismeld.hotbox_history'
+    bl_label = 'Resolve Hotbox Menu History'
+    bl_options = {'INTERNAL'}
+
+    title: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    clear: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        wm = context.window_manager
+        wm.axismeld_hotbox_repeat_row = ''
+        wm.axismeld_hotbox_repeat_command = ''
+        try:
+            provider = _title_history(self.title)
+            if not provider:
+                return {'CANCELLED'}
+            if self.clear:
+                provider.clear(context, self.title)
+            else:
+                result = provider.lookup(context, self.title)
+                if not result:
+                    return {'CANCELLED'}
+                wm.axismeld_hotbox_repeat_row, wm.axismeld_hotbox_repeat_command = result
+            return {'FINISHED'}
+        except _HISTORY_ERRORS:
+            return {'CANCELLED'}
+
+
 class AXISMELD_OT_hotbox_dispatch(Operator):
     bl_idname = 'axismeld.hotbox_dispatch'
     bl_label = 'AxisMeld Hotbox Command'
     bl_options = {'INTERNAL'}
     command: StringProperty(name='Semantic command')
+    title: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    title_row: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     file_release_token: IntProperty(default=0, min=0, options={'HIDDEN', 'SKIP_SAVE'})
     polygon_row: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     control_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -367,9 +411,24 @@ class AXISMELD_OT_hotbox_dispatch(Operator):
     )
 
     def execute(self, context):
+        ticket = None
+        provider = None
+        if self.title and self.title_row and not self.polygon_row and not self.control_uid:
+            try:
+                provider = _title_history(self.title)
+                if provider:
+                    ticket = provider.capture(context, self.title, self.title_row, self.command)
+            except _HISTORY_ERRORS:
+                pass
         result = hotbox_runtime.dispatch(context, self.command,
                                         file_release_token=self.file_release_token, polygon_row=self.polygon_row,
                                         control_uid=self.control_uid)
+        if ticket is not None and result == {'FINISHED'}:
+            try:
+                provider.commit(context, ticket)
+            except _HISTORY_ERRORS:
+                # A command may have replaced its own source area or file.
+                pass
         # Only the child owns a modal handler. A running child is not successful history yet.
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
@@ -653,7 +712,7 @@ classes = (*brush_hold.classes, *append_polygon.classes, *quad_draw.classes, *ta
            *interaction_keys.step_selected_key.classes, *control_target.classes, *pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
            AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
            AXISMELD_OT_select_all_bones, AXISMELD_OT_bone_command, AXISMELD_OT_command,
-           AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
+           AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch, AXISMELD_OT_hotbox_history,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
            *hotkey_keyboard.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_clips.classes, *context_history.classes, *context_history_table.classes,
@@ -683,6 +742,8 @@ def register():
     for handlers in (bpy.app.handlers.load_pre, bpy.app.handlers.undo_pre, bpy.app.handlers.redo_pre):
         handlers.append(clear_parameters)
     register_class(AXISMELD_Preferences)
+    WindowManager.axismeld_hotbox_repeat_row = StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    WindowManager.axismeld_hotbox_repeat_command = StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     WindowManager.axismeld_hotbox_snapshot = StringProperty(
         name='AxisMeld Hotbox Snapshot', options={'HIDDEN', 'SKIP_SAVE'})
 
@@ -694,6 +755,8 @@ def unregister():
     quad_draw.unregister()
     crash_ui.unregister()
     unregister_class(AXISMELD_Preferences)
+    del WindowManager.axismeld_hotbox_repeat_row
+    del WindowManager.axismeld_hotbox_repeat_command
     del WindowManager.axismeld_hotbox_snapshot
     bpy.app.handlers.load_pre.remove(key_mark.key_mark_edit.reset)
     key_mark.key_mark_edit.reset()

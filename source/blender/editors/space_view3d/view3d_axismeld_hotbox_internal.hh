@@ -78,11 +78,19 @@ std::string axismeld_hotbox_refresh(bContext *C,
                                      bool component_rmb = false,
                                      unsigned int control_uid = 0,
                                      const char *personal_menu = nullptr);
+/* A lookup only returns a candidate. Resolve it against the live title before dispatch. */
+bool axismeld_hotbox_history(bContext *C,
+                             const char *title,
+                             bool clear,
+                             std::string &r_row,
+                             std::string &r_command);
 /* Caller owns UI lifetime: close-before policy, remove visuals, dispatch, then guard. */
 wmOperatorStatus axismeld_hotbox_dispatch(bContext *C, const char *command,
                                         int *r_file_token = nullptr,
                                         const char *source_row = nullptr,
-                                        unsigned int control_uid = 0);
+                                        unsigned int control_uid = 0,
+                                        const char *title = nullptr,
+                                        const char *title_row = nullptr);
 wmOperatorStatus axismeld_hotbox_setting(bContext *C, const char *setting, const char *value);
 wmOperatorStatus axismeld_hotbox_guard_begin(
     bContext *C, int trigger_type, int mouse_type, bool trigger_down, bool mouse_down,
