@@ -32,6 +32,7 @@ PUSH_CONSTANT(bool, use_coloring)
 PUSH_CONSTANT(bool, is_transform)
 PUSH_CONSTANT(int, color_type)
 PUSH_CONSTANT(bool, is_hair)
+PUSH_CONSTANT(int, axismeld_wire_rgb)
 PUSH_CONSTANT(float4x4, hair_dupli_matrix)
 /* Scene Depth texture copy for manual depth test. */
 SAMPLER(0, sampler2DDepth, depth_tx)

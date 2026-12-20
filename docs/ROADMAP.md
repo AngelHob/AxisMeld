@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R561–R564 · 显示层线框颜色（开发中）
+
+- [显示层线框颜色](development/2026-12-20-layer-drawing-colors.md) 记录显式设色、叠加绘制及多路径的边界。
+
 ## 2026-12-20 · R556–R560 · 层菜单可批量指定播放显示，清空或移除层前列出影响范围（开发中）
 
 - [层菜单批量操作](development/2026-12-20-playback-multiselect.md)与[删除计划](development/2026-12-20-deleteplan.md)已衔接[原生层级处理](development/2026-12-20-deletelayerop.md)。未对用户工程执行任何操作，验证后置。

@@ -10,6 +10,7 @@ VERTEX_SHADER_CREATE_INFO(overlay_wireframe)
 #include "draw_object_infos_lib.glsl"
 #include "draw_view_clipping_lib.glsl"
 #include "draw_view_lib.glsl"
+#include "gpu_shader_common_color_utils.bsl.hh"
 #include "gpu_shader_math_vector_safe.bsl.hh"
 #include "gpu_shader_utildefines.bsl.hh"
 #include "overlay_common_lib.glsl"
@@ -170,6 +171,13 @@ void main()
   float3 final_front_col = mix(rim_col, wire_col, 0.35f);
   final_color.rgb = mix(rim_col, final_front_col, facing);
   final_color.rgb = pow(final_color.rgb, float3(2.2f));
+#    if !defined(CURVES)
+  if (axismeld_wire_rgb >= 0 && !is_hair) {
+    int rgb = axismeld_wire_rgb;
+    float3 srgb = float3(float((rgb >> 16) & 255), float((rgb >> 8) & 255), float(rgb & 255));
+    final_color.rgb = srgb_to_linear_rgb(srgb * (1.0f / 255.0f));
+  }
+#    endif
 #  endif
 
   final_color.a = wire_opacity;

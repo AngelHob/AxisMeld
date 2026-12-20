@@ -91,6 +91,7 @@
 
 #include "DRW_render.hh"
 #include "draw_axismeld_isolate.hh"
+#include "draw_axismeld_layer_colors.hh"
 #include "draw_axismeld_playback.hh"
 #include "draw_cache.hh"
 #include "draw_color_management.hh"
@@ -132,6 +133,21 @@ bool DRWContext::axismeld_mesh_bounds(const draw::ObjectRef &ob_ref) const
 {
   return axismeld_box_view && !ob_ref.is_dupli() && !ob_ref.is_range() &&
          ED_view3d_axismeld_bounds_candidate(*ob_ref.object);
+}
+
+int DRWContext::axismeld_layer_wire_color(const draw::ObjectRef &ob_ref) const
+{
+  if (axismeld_layer_colors.is_empty() || ob_ref.is_dupli() || ob_ref.is_range()) {
+    return -1;
+  }
+  const Object *ob = ob_ref.object;
+  if (ob == obact || ob->type != OB_MESH || ob->mode != OB_MODE_OBJECT || ob->dt < OB_WIRE ||
+      (ob->base_flag & (BASE_SELECTED | BASE_FROM_SET | BASE_FROM_DUPLI)))
+  {
+    return -1;
+  }
+  const uint32_t *rgb = axismeld_layer_colors.lookup_ptr(DEG_get_original(ob)->id.session_uid);
+  return rgb ? int(*rgb) : -1;
 }
 
 bool DRWContext::axismeld_wire_unselected(const Object &ob) const
@@ -325,21 +341,30 @@ DRWContext::DRWContext(Mode mode_,
       ELEM(mode, VIEWPORT, SELECT_OBJECT, SELECT_OBJECT_MATERIAL, DEPTH, DEPTH_ACTIVE_OBJECT) &&
       ED_view3d_axismeld_bounds_active(this->v3d, depsgraph);
   this->axismeld_shade_selected = !this->axismeld_box_view && axismeld_shade_selected_view(*this);
-  /* The overlay supplies all template wires. Keep a solid surface if the
-   * current pass would drop those wires, including fast navigation. */
+  /* Only object shading can be replaced by template wires. Color can also be
+   * applied to existing wires in wireframe mode. It never enters ID/depth passes. */
   if (!this->axismeld_box_view && this->v3d && this->rv3d && this->region &&
-      this->object_mode == OB_MODE_OBJECT && this->v3d->shading.type == OB_SOLID &&
+      this->object_mode == OB_MODE_OBJECT && ELEM(this->v3d->shading.type, OB_SOLID, OB_WIRE) &&
       ELEM(mode, VIEWPORT, SELECT_OBJECT, SELECT_OBJECT_MATERIAL, DEPTH, DEPTH_ACTIVE_OBJECT) &&
       !this->is_image_render() && !this->is_viewport_image_render() &&
-      !(this->v3d->flag2 & V3D_HIDE_OVERLAYS) && !XRAY_FLAG_ENABLED(this->v3d) &&
-      !((this->v3d->runtime.flag & V3D_RUNTIME_AXIS_FAST_INTERACTION) &&
-        (this->rv3d->rflag & RV3D_NAVIGATING)) &&
-      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+      !(this->v3d->flag2 & V3D_HIDE_OVERLAYS) && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
       (this->axismeld_shade_selected || axismeld_maya_view(*this)))
   {
     const ViewLayer *input = DEG_get_input_view_layer(depsgraph);
     if (input && BKE_view_layer_is_synced(*input)) {
-      this->axismeld_template_wires = draw::axismeld_template_objects(*input, *this->v3d);
+      const bool templates = this->v3d->shading.type == OB_SOLID && !XRAY_FLAG_ENABLED(this->v3d) &&
+                             !((this->v3d->runtime.flag & V3D_RUNTIME_AXIS_FAST_INTERACTION) &&
+                               (this->rv3d->rflag & RV3D_NAVIGATING));
+      if (templates && mode == VIEWPORT) {
+        draw::axismeld_layer_wires(
+            *input, *this->v3d, this->axismeld_template_wires, this->axismeld_layer_colors);
+      }
+      else if (templates) {
+        this->axismeld_template_wires = draw::axismeld_template_objects(*input, *this->v3d);
+      }
+      else if (mode == VIEWPORT) {
+        this->axismeld_layer_colors = draw::axismeld_layer_wire_colors(*input, *this->v3d);
+      }
     }
   }
   if (this->v3d && this->rv3d && this->rv3d->persp == RV3D_CAMOB &&

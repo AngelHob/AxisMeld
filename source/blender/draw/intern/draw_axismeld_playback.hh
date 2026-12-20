@@ -17,14 +17,15 @@
 namespace blender::draw {
 
 /** Visit visible occurrences, stopping as soon as the callback returns true. */
-template<typename Match, typename Visit>
-inline bool axismeld_visit_layer_paths(const ViewLayer &view_layer,
-                                       const View3D &v3d,
-                                       const Match &matches,
-                                       const Visit &visit)
+template<typename State, typename Resolve, typename Visit>
+inline bool axismeld_visit_layer_states(const ViewLayer &view_layer,
+                                        const View3D &v3d,
+                                        const State initial,
+                                        const Resolve &resolve,
+                                        const Visit &visit)
 {
   const bool local = (v3d.flag & V3D_LOCAL_COLLECTIONS) != 0;
-  const auto walk = [&](auto &&self, const LayerCollection &layer, bool inherited) -> bool {
+  const auto walk = [&](auto &&self, const LayerCollection &layer, State inherited) -> bool {
     const Collection *collection = layer.collection;
     if (!collection || (layer.flag & LAYER_COLLECTION_EXCLUDE)) {
       return false;
@@ -40,24 +41,38 @@ inline bool axismeld_visit_layer_paths(const ViewLayer &view_layer,
       return false;
     }
 
-    const bool marked = inherited || matches(*collection);
-    if (visit(collection, marked)) {
+    const State state = resolve(*collection, inherited);
+    if (visit(collection, state)) {
       return true;
     }
     /* A multiply linked collection can have different child visibility on each path. */
     for (const LayerCollection &child : layer.layer_collections) {
-      if (self(self, child, marked)) {
+      if (self(self, child, state)) {
         return true;
       }
     }
     return false;
   };
   for (const LayerCollection &root : view_layer.layer_collections) {
-    if (walk(walk, root, false)) {
+    if (walk(walk, root, initial)) {
       return true;
     }
   }
   return false;
+}
+
+template<typename Match, typename Visit>
+inline bool axismeld_visit_layer_paths(const ViewLayer &view_layer,
+                                       const View3D &v3d,
+                                       const Match &matches,
+                                       const Visit &visit)
+{
+  return axismeld_visit_layer_states(
+      view_layer,
+      v3d,
+      false,
+      [&](const Collection &collection, bool inherited) { return inherited || matches(collection); },
+      visit);
 }
 
 template<typename Match, typename Accept>
@@ -123,23 +138,35 @@ inline Set<unsigned int> axismeld_playback_hidden_objects(const ViewLayer &view_
       [](const Base & /*base*/) { return true; });
 }
 
+inline bool axismeld_layer_is_template(const Collection &collection)
+{
+  return !(collection.flag & COLLECTION_IS_MASTER) &&
+         (collection.flag & COLLECTION_HIDE_SELECT) && collection.id.properties &&
+         IDP_group_lookup_bool(*collection.id.properties, "_axismeld_layer_template")
+             .value_or(false);
+}
+
+/** Called after the visible-path probe found a template. */
+inline Set<unsigned int> axismeld_collect_template_objects(const ViewLayer &view_layer,
+                                                          const View3D &v3d)
+{
+  return axismeld_exclusive_layer_objects(
+      view_layer, v3d, axismeld_layer_is_template, [](const Base &base) {
+        return !(base.flag & BASE_SELECTABLE) && base.object->type == OB_MESH;
+      });
+}
+
 inline Set<unsigned int> axismeld_template_objects(const ViewLayer &view_layer, const View3D &v3d)
 {
-  const auto is_template = [](const Collection &collection) {
-    return !(collection.flag & COLLECTION_IS_MASTER) &&
-           (collection.flag & COLLECTION_HIDE_SELECT) && collection.id.properties &&
-           IDP_group_lookup_bool(*collection.id.properties, "_axismeld_layer_template")
-               .value_or(false);
-  };
   /* Avoid building path sets or visiting objects in the usual unmarked view. */
-  if (!axismeld_visit_layer_paths(
-          view_layer, v3d, is_template, [](const Collection *, bool marked) { return marked; }))
+  if (!axismeld_visit_layer_paths(view_layer,
+                                  v3d,
+                                  axismeld_layer_is_template,
+                                  [](const Collection *, bool marked) { return marked; }))
   {
     return {};
   }
-  return axismeld_exclusive_layer_objects(view_layer, v3d, is_template, [](const Base &base) {
-    return !(base.flag & BASE_SELECTABLE) && base.object->type == OB_MESH;
-  });
+  return axismeld_collect_template_objects(view_layer, v3d);
 }
 
 }  // namespace blender::draw

@@ -14,7 +14,9 @@
 
 #include "BKE_mesh_wrapper.hh"
 #include "BKE_subdiv_modifier.hh"
+#include "BLI_map.hh"
 #include "BLI_math_vector_types.hh"
+#include "BLI_set.hh"
 #include "DNA_object_enums.h"
 #include "DNA_object_types.h"
 
@@ -345,6 +347,9 @@ struct DRWContext {
   bool axismeld_shade_selected = false;
   /** Mesh originals whose only visible layer paths are explicitly templated. */
   Set<unsigned int> axismeld_template_wires;
+  /** Layer color for an already visible wire. No change to the object or material. */
+  Map<unsigned int, uint32_t> axismeld_layer_colors;
+  int axismeld_layer_wire_color(const draw::ObjectRef &ob_ref) const;
   /** Shared by Workbench, overlay picking and depth. */
   bool axismeld_box_view = false;
   bool axismeld_mesh_bounds(const draw::ObjectRef &ob_ref) const;

@@ -3,7 +3,7 @@
 """Edit direct collection membership from the Maya workspace's Layer Editor."""
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, FloatVectorProperty, StringProperty
 from bpy.types import Menu, Operator
 
 from axismeld import north_membership
@@ -283,15 +283,88 @@ _COLOR_ITEMS = tuple(
 )
 
 
+_WIRE = '_axismeld_layer_wire_rgb'
+_INDEX = 0x01000000
+_CONFLICT = object()
+_WIRE_ERRORS = (AttributeError, KeyError, ReferenceError, RuntimeError, ValueError, OverflowError, TypeError)
+_SWATCHES = tuple(item for item in _COLOR_ITEMS if item[0] != 'NONE')
+_WIRE_EN = (('OFF', 'Off', ''), ('INDEX', 'Index', ''), ('RGB', 'RGB', ''))
+_WIRE_ZH = (('OFF', '关闭', ''), ('INDEX', '索引', ''), ('RGB', 'RGB', ''))
+
+
+def _wire_modes(self, context):
+    return _t(context, _WIRE_EN, _WIRE_ZH) if context else _WIRE_EN
+
+
+def _wire_value(collection):
+    if _WIRE not in collection:
+        return None
+    value = collection.get(_WIRE)
+    return value if type(value) is int and 0 <= value < 2 * _INDEX else _CONFLICT
+
+
+def _pack(rgb):
+    r, g, b = (int(component * 255 + 0.5) for component in rgb)
+    return (r << 16) | (g << 8) | b
+
+
+def _palette(context):
+    # Theme collection colors and the operator's RGB property are both COLOR_GAMMA.
+    colors = context.preferences.themes[0].collection_color
+    return {item[0]: _pack(color.color) for item, color in zip(_SWATCHES, colors)}
+
+
+def _write_wire(collection, value):
+    if _wire_value(collection) == value:
+        return
+    if value is None:
+        del collection[_WIRE]
+    else:
+        collection[_WIRE] = value
+    collection.update_tag()
+    if _wire_value(collection) != value:
+        raise RuntimeError('Could not set wireframe color')
+
+
+def _redraw_views(context):
+    for window in context.window_manager.windows:
+        if window.screen:
+            for area in window.screen.areas:
+                if area.type == 'VIEW_3D':
+                    area.tag_redraw()
+
+
+def _restore_properties(collection, name, tag, wire):
+    try:
+        if wire is not _CONFLICT:
+            _write_wire(collection, wire)
+    except _WIRE_ERRORS:
+        pass
+    for field, value in (('color_tag', tag), ('name', name)):
+        try:
+            if getattr(collection, field) != value:
+                setattr(collection, field, value)
+        except _WIRE_ERRORS:
+            pass
+    try:
+        return (collection.name, collection.color_tag, _wire_value(collection)) == (name, tag, wire)
+    except _WIRE_ERRORS:
+        return False
+
+
 class AXISMELD_OT_layer_properties(Operator):
     bl_idname = 'axismeld.layer_properties'
-    bl_label = 'Collection Name and Color Tag'
+    bl_label = 'Collection Name and Colors'
     bl_options = {'INTERNAL', 'UNDO'}
 
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     row_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     collection_name: StringProperty(options={'SKIP_SAVE'})
     color_tag: EnumProperty(items=_COLOR_ITEMS, options={'SKIP_SAVE'})
+    wire_mode: EnumProperty(items=_wire_modes, options={'SKIP_SAVE'})
+    wire_index: EnumProperty(items=(*_SWATCHES, ('KEEP', 'Keep', '', 'PINNED', 100)), options={'SKIP_SAVE'})
+    wire_rgb: FloatVectorProperty(size=3, subtype='COLOR_GAMMA', min=0.0, max=1.0,
+                                  default=(1.0, 1.0, 1.0), options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -305,44 +378,106 @@ class AXISMELD_OT_layer_properties(Operator):
                 collection.is_property_readonly('name') or collection.is_property_readonly('color_tag')):
             return None
         return (_source(context), context.workspace.session_uid, collection.session_uid,
-                collection.name, collection.color_tag)
+                collection.name, collection.color_tag, _wire_value(collection))
 
     def invoke(self, context, event):
         self._original = self._snapshot(context)
         if not self._original:
             return {'CANCELLED'}
-        self.collection_name, self.color_tag = self._original[-2:]
+        self.collection_name, self.color_tag, saved = self._original[-3:]
+        self.wire_mode = 'OFF'
+        self._colors = _palette(context)
+        self.wire_index = self.color_tag if self.color_tag in self._colors else next(iter(self._colors), 'KEEP')
+        if type(saved) is int:
+            rgb = saved & 0xffffff
+            self.wire_rgb = tuple(((rgb >> shift) & 255) / 255 for shift in (16, 8, 0))
+            if saved & _INDEX:
+                self.wire_mode = 'INDEX'
+                self.wire_index = next((key for key, value in self._colors.items() if value == rgb), 'KEEP')
+            else:
+                self.wire_mode = 'RGB'
         return context.window_manager.invoke_props_dialog(
-            self, width=390, title=_t(context, 'Collection Name and Color Tag', '集合名称与颜色标签'),
+            self, width=390, title=_t(context, 'Collection Name and Colors', '集合名称与颜色'),
             confirm_text=_t(context, 'Apply', '应用'))
 
     def draw(self, context):
         layout = self.layout
+        layout.context_string_set('axismeld_pinned_attribute', '1')
         layout.prop(self, 'collection_name', text=_t(context, 'Name', '名称'), translate=False)
-        layout.label(text=_t(context, 'Collection tag only, no object color change', '颜色标签仅用于集合，不改变物体颜色'),
-                     translate=False)
+        layout.label(text=_t(context, 'Collection Color Tag', '集合颜色标签'), translate=False)
         layout.row(align=True).prop(self, 'color_tag', expand=True, icon_only=True)
+        saved = self._original[-1]
+        if saved is _CONFLICT:
+            layout.label(text=_t(context, 'Wireframe color property in use. Value preserved',
+                                 '线框颜色属性被占用，保留原值'), icon='LOCKED', translate=False)
+        else:
+            layout.prop(self, 'wire_mode', text=_t(context, 'Wireframe Color', '线框颜色'), translate=False)
+            if self.wire_mode == 'INDEX':
+                row = layout.row(align=True)
+                for key in self._colors:
+                    row.prop_enum(self, 'wire_index', key, text='', translate=False)
+                if self.wire_index == 'KEEP' and saved is not None:
+                    layout.label(text=_t(context, 'Keep saved color ', '保留已存颜色 ') +
+                                 f'#{saved & 0xffffff:06X}', translate=False)
+            elif self.wire_mode == 'RGB':
+                layout.prop(self, 'wire_rgb', text='RGB', translate=False)
+            layout.label(text=_t(context, 'Wireframe display only. Object colors stay unchanged',
+                                 '仅影响线框显示，不改变物体颜色'), translate=False)
         layout.label(text=_t(context, 'Shared across all scenes using this collection', '所有引用此集合的场景会同步更新'),
                      translate=False, icon='INFO')
+
+    def _desired(self, context, saved):
+        if saved is _CONFLICT:
+            return saved
+        if self.wire_mode == 'OFF':
+            return None
+        if self.wire_mode == 'RGB':
+            return _pack(self.wire_rgb)
+        if self.wire_index == 'KEEP' and saved is not None and saved & _INDEX:
+            return saved
+        color = self._colors.get(self.wire_index)
+        if color is None or _palette(context).get(self.wire_index) != color:
+            raise ValueError(_t(context, 'Theme color changed. Reopen the dialog', '主题颜色已变化，请重新打开对话框'))
+        return _INDEX | color
 
     def execute(self, context):
         state = self._snapshot(context)
         if not state or state != getattr(self, '_original', None):
             self.report({'WARNING'}, _t(context, 'Collection or view changed', '集合或视图已变化'))
             return {'CANCELLED'}
-        old_name, old_tag = state[-2:]
+        old_name, old_tag, saved = state[-3:]
         name = old_name if self.collection_name == old_name else self.collection_name.strip()
         if not name or len(name.encode('utf-8')) > 255:
             self.report({'WARNING'}, _t(context, 'Enter a name of 1–255 UTF-8 bytes', '名称需占 1–255 个 UTF-8 字节'))
             return {'CANCELLED'}
-        if (name, self.color_tag) == (old_name, old_tag):
+        try:
+            desired = self._desired(context, saved)
+        except ValueError as exc:
+            self.report({'WARNING'}, str(exc))
+            return {'CANCELLED'}
+        if (name, self.color_tag, desired) == (old_name, old_tag, saved):
             return {'CANCELLED'}
         collection = _target(context, self.token, self.row_request)
-        if name != old_name:
-            # The native name setter resolves collisions without renaming the other ID.
-            collection.name = name
-        if self.color_tag != old_tag:
-            collection.color_tag = self.color_tag
+        try:
+            if name != old_name:
+                # Preserve Blender's automatic collision suffix.
+                collection.name = name
+            if self.color_tag != old_tag:
+                collection.color_tag = self.color_tag
+                if collection.color_tag != self.color_tag:
+                    raise RuntimeError
+            if desired != saved:
+                _write_wire(collection, desired)
+        except _WIRE_ERRORS:
+            restored = _restore_properties(collection, old_name, old_tag, saved)
+            _redraw_views(context)
+            if not restored:
+                self.report({'ERROR'}, _t(context, 'Could not restore all layer properties. Undo this edit',
+                                          '未能恢复全部层属性，请撤销本次编辑'))
+                return {'FINISHED'}
+            self.report({'ERROR'}, _t(context, 'Could not update layer properties', '无法更新层属性'))
+            return {'CANCELLED'}
+        _redraw_views(context)
         if collection.name != name:
             self.report({'INFO'}, _t(context, 'Assigned name: ', '实际名称为 ') + collection.name)
         return {'FINISHED'}
@@ -365,7 +500,7 @@ def draw_edit_actions(layout, context, collection, request=''):
     row = layout.row()
     row.operator_context = 'INVOKE_DEFAULT'
     props = row.operator('axismeld.layer_properties', icon='OUTLINER_COLLECTION', translate=False,
-                         text=_t(context, 'Name and Color Tag...', '名称与颜色标签…'))
+                         text=_t(context, 'Name and Colors...', '名称与颜色…'))
     props.token, props.row_request = token, request
     layout.separator()
     direct = set(collection.objects)

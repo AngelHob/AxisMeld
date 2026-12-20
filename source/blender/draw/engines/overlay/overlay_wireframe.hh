@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "BLI_map.hh"
+
 #include "BKE_paint.hh"
 #include "DNA_volume_types.h"
 
@@ -41,6 +43,29 @@ class Wireframe : Overlay {
     PassMain::Sub *pointcloud_ps_ = nullptr;
     PassMain::Sub *gsplat_ps_ = nullptr;
   } colored, non_colored;
+
+  /* Keep all uncolored draws before the per-color overrides, including loose edges and
+   * volumes submitted after a mesh with a layer color. Sub-passes inherit the mesh shader. */
+  struct LayerWires {
+    PassMain::Sub *parent = nullptr;
+    Map<int, PassMain::Sub *> colors;
+
+    void init(PassMain::Sub *&default_pass)
+    {
+      colors.clear();
+      parent = default_pass;
+      default_pass = &parent->sub("Default");
+    }
+
+    PassMain::Sub *get(const int rgb)
+    {
+      return colors.lookup_or_add_cb(rgb, [&]() {
+        auto &sub = parent->sub("Layer Wire Color");
+        sub.push_constant("axismeld_wire_rgb", rgb);
+        return &sub;
+      });
+    }
+  } layer_mesh_, layer_all_edges_;
 
   /* Copy of the depth buffer to be able to read it during wireframe rendering. */
   TextureFromPool tmp_depth_tx_ = {"tmp_depth_tx"};
@@ -89,6 +114,9 @@ class Wireframe : Overlay {
               sub.specialize_constant(shader, "use_custom_depth_bias", do_smooth_lines);
             }
             sub.shader_set(shader);
+            if (res.shaders->wireframe_mesh.get() == shader) {
+              sub.push_constant("axismeld_wire_rgb", -1);
+            }
             sub.bind_texture("depth_tx", depth_tex);
             sub.push_constant("wire_opacity", state.overlay.wireframe_opacity);
             sub.push_constant("is_transform", is_transform);
@@ -113,6 +141,8 @@ class Wireframe : Overlay {
 
       coloring_pass(non_colored, false);
       coloring_pass(colored, true);
+      layer_mesh_.init(colored.mesh_ps_);
+      layer_all_edges_.init(colored.mesh_all_edges_ps_);
     }
   }
 
@@ -181,6 +211,19 @@ class Wireframe : Overlay {
 
         const bool bypass_mode_check = wireframe_no_overlay || !edit_wires_overlap_all;
 
+        /* DRW rejects active, selected, instanced and non-object-mode meshes. */
+        const bool allow_color = !in_edit_paint_mode && !in_edit_mode &&
+                                 state.object_mode == OB_MODE_OBJECT && !res.is_selection() &&
+                                 !state.is_material_select && !state.is_depth_only_drawing &&
+                                 !state.is_image_render && !state.is_viewport_image_render;
+        const int rgb = allow_color ? DRW_context_get()->axismeld_layer_wire_color(ob_ref) : -1;
+        const auto mesh_pass = [&](const bool all) {
+          if (rgb < 0) {
+            return all ? coloring.mesh_all_edges_ps_ : coloring.mesh_ps_;
+          }
+          return (all ? layer_all_edges_ : layer_mesh_).get(rgb);
+        };
+
         if (show_surface_wire) {
           if (BKE_sculptsession_use_pbvh_draw(ob_ref.object, state.rv3d)) {
             ResourceHandleRange handle = manager.unique_handle(ob_ref);
@@ -194,8 +237,8 @@ class Wireframe : Overlay {
              * Otherwise the wireframe will conflict with the edit cage drawing and produce
              * unpleasant aliasing. */
             gpu::Batch *geom = DRW_cache_mesh_face_wireframe_get(ob_ref.object);
-            (all_edges ? coloring.mesh_all_edges_ps_ : coloring.mesh_ps_)
-                ->draw(geom, manager.unique_handle(ob_ref), res.select_id(ob_ref).get());
+            mesh_pass(all_edges)->draw(
+                geom, manager.unique_handle(ob_ref), res.select_id(ob_ref).get());
           }
         }
 
@@ -209,8 +252,7 @@ class Wireframe : Overlay {
                 geom, manager.unique_handle(ob_ref), res.select_id(ob_ref).get());
           }
           else if ((geom = DRW_cache_mesh_loose_edges_get(ob_ref.object))) {
-            coloring.mesh_all_edges_ps_->draw(
-                geom, manager.unique_handle(ob_ref), res.select_id(ob_ref).get());
+            mesh_pass(true)->draw(geom, manager.unique_handle(ob_ref), res.select_id(ob_ref).get());
           }
         }
         break;
