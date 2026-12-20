@@ -15002,6 +15002,56 @@ void popup_menu_retval_set(const Block *block, const int retval, const bool enab
 /** \name UI Event Handlers
  * \{ */
 
+static bool axismeld_attribute_wheel(bContext *C,
+                                     ARegion *region,
+                                     const Button *active,
+                                     const wmEvent *event)
+{
+  if (!ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE) || event->val != KM_PRESS ||
+      event->modifier || event->keymodifier || region->regiontype != RGN_TYPE_UI ||
+      (active && (!active->active || active->active->state != BUTTON_STATE_HIGHLIGHT)))
+  {
+    return false;
+  }
+  wmWindow *win = CTX_wm_window(C);
+  const ScrArea *area = CTX_wm_area(C);
+  if (!area || area->spacetype != SPACE_VIEW3D || !screen_maya_view_interface(win) ||
+      CTX_wm_region_popup(C) || screen_region_find_mouse_over(CTX_wm_screen(C), event) ||
+      CTX_wm_manager(C)->runtime->drags.first_)
+  {
+    return false;
+  }
+
+  /* Hover may still refer to the previous row when a wheel event arrives. */
+  Button *hit = but_find_mouse_over(region, event);
+  if (!hit || !hit->optype || !STREQ(hit->optype->idname, "AXISMELD_OT_attribute_tab") ||
+      !hit->opptr || !hit->opptr->data || hit->block->handle || block_is_menu(hit->block) ||
+      block_is_popover(hit->block) ||
+      (hit->flag & (BUT_DISABLED | BUT_INACTIVE | UI_HIDDEN | UI_SEARCH_FILTER_NO_MATCH)))
+  {
+    return false;
+  }
+  const auto strip = button_context_string_get(hit, "axismeld_attribute_strip");
+  if (!strip || *strip != "1" || !RNA_struct_find_property(hit->opptr, "step")) {
+    return false;
+  }
+
+  /* Keep the button's source token and click destination intact, including on arrows.
+   * The operator resolves the step from the active page and can reject a stale token. */
+  PointerRNA props = *hit->opptr;
+  props.data = IDP_CopyProperty(static_cast<IDProperty *>(hit->opptr->data));
+  RNA_int_set(&props, "step", event->type == WHEELUPMOUSE ? -1 : 1);
+  const wmOperatorStatus status = WM_operator_name_call_ptr(
+      C, hit->optype, wm::OpCallContext::ExecDefault, &props, event);
+  WM_operator_properties_free(&props);
+  if (!(status & OPERATOR_FINISHED)) {
+    return false;
+  }
+  WM_tooltip_clear(C, win);
+  WM_event_add_mousemove(win);
+  return true;
+}
+
 static int region_handler(bContext *C, const wmEvent *event, void * /*userdata*/)
 {
   /* here we handle buttons at the region level, non-modal */
@@ -15031,6 +15081,12 @@ static int region_handler(bContext *C, const wmEvent *event, void * /*userdata*/
 
   if (retval == WM_UI_HANDLER_CONTINUE) {
     retval = handle_region_semi_modal_buttons(C, event, region);
+  }
+
+  if (retval == WM_UI_HANDLER_CONTINUE && !listbox &&
+      axismeld_attribute_wheel(C, region, but, event))
+  {
+    retval = WM_UI_HANDLER_BREAK;
   }
 
   if (retval == WM_UI_HANDLER_CONTINUE && region->regiontype == RGN_TYPE_HUD &&

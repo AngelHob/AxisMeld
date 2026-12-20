@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R495–R499 · 属性编辑器按输入切页和材质表面控件（开发中）
+
+- [属性页签](development/2026-12-20-attribute-input-tabs.md) 接入[滚轮](development/2026-12-20-tabwheel.md)、[长链查找](development/2026-12-20-attribute-find.md)、[修改器](development/2026-12-20-modfields.md)及[材质](development/2026-12-20-shaderfields.md)。
+
 ## 2026-12-20 · R490–R494 · 通道盒按点读写局部坐标与右侧面板中键平移（开发中）
 
 - [通道盒局部坐标](development/2026-12-20-channel-point-panel.md) 复用[顶点](development/2026-12-20-vertexchannels.md)与[控制点](development/2026-12-20-pointchannels.md)。[上下双区](development/2026-12-20-stackpan.md)与[大纲快速平移](development/2026-12-20-fast-tree-pan.md)使用同一加速倍率。

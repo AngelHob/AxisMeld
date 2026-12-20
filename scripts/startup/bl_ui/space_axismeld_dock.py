@@ -5,7 +5,10 @@ import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
 from axismeld import channel_actions, channel_mute, menubar_runtime, panel_node_create, popup_choices
+from . import space_axismeld_attribute_tabs as attribute_tabs
 from . import space_axismeld_channel_attributes as channel_attributes
+from . import space_axismeld_modifier_fields as modifier_fields
+from . import space_axismeld_shader_fields as shader_fields
 from . import space_axismeld_channel_editors as channel_editors
 from . import space_axismeld_channel_links as channel_links
 from . import space_axismeld_channel_keys as channel_keys
@@ -1522,11 +1525,35 @@ class VIEW3D_MT_axismeld_channel_actions(Menu):
 
 
 def _channel_context(self, context):
+    channel_input = getattr(context, 'axismeld_input_menu', '')
+    if channel_input:
+        button = getattr(context, 'button_operator', None)
+        obj = _target(context)
+        if (obj and obj == context.active_object and _current(context.area) == _CHANNEL and
+                button and button.bl_rna.identifier == 'AXISMELD_OT_channel_input' and
+                0 <= button.index < len(obj.modifiers) and not context.area.axismeld_attribute_detached and
+                not context.area.axismeld_channel_detached):
+            mod = obj.modifiers[button.index]
+            if channel_input == button.token == _input_token(context, obj, button.index, mod):
+                from .space_axismeld_layout import _t
+                row = self.layout.row()
+                row.operator_context = 'EXEC_DEFAULT'
+                op = row.operator('axismeld.attribute_tab', icon='MODIFIER', translate=False,
+                                  text=_t(context, 'Show in Attribute Editor', '在属性编辑器中显示'))
+                op.token, op.page, op.input_source = _attribute_token(context), attribute_tabs.key(mod), channel_input
+        return
     page = getattr(context, 'axismeld_attribute_current_page', '')
-    if page and _channel_token(context):
+    if page and _target(context) is not None:
         button = getattr(context, 'button_operator', None)
         if button is not None and (button.bl_rna.identifier != 'AXISMELD_OT_attribute_tab' or
                                    button.token != _attribute_token(context)):
+            return
+        pages = _attribute_pages(context)
+        if (_current(context.area) != _ATTRIBUTE or page != _attribute_page(context, pages) or
+                (button and button.revision != attribute_tabs.signature(context, context.active_object))):
+            return
+        attribute_tabs.draw_list(self.layout.column(), context, pages, page, _attribute_token(context))
+        if not _channel_token(context):
             return
         column = self.layout.column()
         column.operator_context = 'INVOKE_REGION_WIN'
@@ -1820,20 +1847,7 @@ class AXISMELD_OT_channel_input(Operator):
 
 
 def _input_fields(modifier):
-    # Mirror native panel branches. No generic enumeration of editable RNA.
-    if modifier.type == 'BEVEL':
-        return ('width_pct' if modifier.offset_type == 'PERCENT' else 'width', 'segments')
-    if modifier.type == 'SUBSURF':
-        return ('levels', 'render_levels')
-    if modifier.type == 'ARRAY' and modifier.fit_type == 'FIXED_COUNT':
-        return ('count',)
-    if modifier.type == 'SOLIDIFY':
-        return ('thickness', 'offset')
-    if modifier.type == 'DISPLACE':
-        return ('strength', 'mid_level')
-    if modifier.type == 'SMOOTH':
-        return ('factor', 'iterations')
-    return ()
+    return modifier_fields.fields(modifier)
 
 
 def _draw_input(layout, context, obj, modifier):
@@ -1881,6 +1895,7 @@ def _channel_inputs(layout, context, obj):
             else:
                 token = _input_token(context, obj, index, modifier)
                 name.operator_context = 'EXEC_DEFAULT'
+                name.context_string_set('axismeld_input_menu', token)
                 op = name.operator('axismeld.channel_input', text=modifier.name, translate=False,
                                    icon=icon, emboss=False, depress=token == opened)
                 op.index, op.token, op.title = index, token, modifier.name
@@ -2187,8 +2202,11 @@ def _attribute_pages(context):
     pages = ['OBJECT']
     if obj.data is not None:
         pages.append('SHAPE' if obj.type in {'MESH', 'CURVE', 'SURFACE', 'FONT'} else 'DATA')
+        pages.extend(attribute_tabs.inputs(obj))
         if hasattr(obj.data, 'materials'):
             pages.append('MATERIAL')
+    else:
+        pages.extend(attribute_tabs.inputs(obj))
     if target != obj:
         pages.append('BONE')
     return tuple(pages)
@@ -2352,6 +2370,10 @@ class AXISMELD_OT_attribute_tab(Operator):
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     shape_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     channel_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    input_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    current: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    revision: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    step: IntProperty(default=0, min=-1, max=1, options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
@@ -2359,19 +2381,54 @@ class AXISMELD_OT_attribute_tab(Operator):
         if properties.shape_source:
             return _t(context, 'Show this data-block in the Shape tab of this Attribute Editor',
                       '在本视区的属性编辑器中查看此形状数据块')
-        en, zh, _ = _ATTRIBUTE_LABELS.get(properties.page, ('Attribute Editor', '属性编辑器', ''))
-        label = _t(context, en, zh)
+        if properties.input_source:
+            return _t(context, 'Show the settings for this modifier in the Attribute Editor',
+                      '在属性编辑器中查看此修改器的设置')
+        if properties.step:
+            label = (_t(context, 'Previous Tab', '上一页签') if properties.step < 0 else
+                     _t(context, 'Next Tab', '下一页签'))
+        elif context.active_object:
+            label = attribute_tabs.label_icon(context, properties.page)[0]
+        else:
+            return ''
+        if properties.current:
+            label += _t(context, '\nWheel to switch tabs. Right-click for the complete list.',
+                        '\n滚轮切换页签，右键查看完整列表。')
         if context.mode == 'OBJECT' and not properties.channel_source:
-            label += _t(context, '\nRight-click to pin a tab in a new window or switch the active object',
-                        '\n右键在新窗口固定页签或切换活动物体')
+            label += _t(context, '\nRight-click to pin a data-block or switch the active object',
+                        '\n右键固定数据块或切换活动物体')
         return label
 
     def execute(self, context):
         if (not context.area or context.area.type != 'VIEW_3D' or not is_maya(context) or
-                self.page not in _attribute_pages(context) or self.token != _attribute_token(context)):
+                _target(context) is None or self.token != _attribute_token(context)):
             return {'CANCELLED'}
-        if self.shape_source or self.channel_source:
-            if self.channel_source:
+        pages = _attribute_pages(context)
+        if self.page not in pages:
+            return {'CANCELLED'}
+        page = self.page
+        if self.current:
+            if (_current(context.area) != _ATTRIBUTE or _attribute_page(context, pages) != self.current or
+                    self.revision != attribute_tabs.signature(context, context.active_object)):
+                return {'CANCELLED'}
+            if self.step:
+                index = pages.index(self.current) + self.step
+                if not 0 <= index < len(pages):
+                    return {'FINISHED'}
+                page = pages[index]
+        elif self.step:
+            return {'CANCELLED'}
+        if self.shape_source or self.channel_source or self.input_source:
+            if self.input_source:
+                obj = context.active_object
+                if (self.shape_source or self.channel_source or self.current or
+                        _current(context.area) != _CHANNEL or context.area.axismeld_attribute_detached or
+                        context.area.axismeld_channel_detached or
+                        not any(attribute_tabs.key(mod) == page and
+                                _input_token(context, obj, index, mod) == self.input_source
+                                for index, mod in enumerate(obj.modifiers))):
+                    return {'CANCELLED'}
+            elif self.channel_source:
                 key = 'window.shading_group' if self.page == 'MATERIAL' else 'properties.attribute'
                 if (self.shape_source or self.channel_source != _channel_token(context) or
                         self.page != channel_editors._page(context, key)):
@@ -2384,7 +2441,7 @@ class AXISMELD_OT_attribute_tab(Operator):
                 return {'CANCELLED'}
             _pending.pop((context.window.as_pointer(), context.screen.as_pointer(),
                           context.area.as_pointer(), context.space_data.as_pointer()), None)
-        _remember_attribute_page(context, context.active_object, self.page)
+        _remember_attribute_page(context, context.active_object, page)
         context.area.tag_redraw()
         return {'FINISHED'}
 
@@ -2423,6 +2480,8 @@ def _draw_attribute_material(layout, context, obj):
     layout.template_ID(obj, 'active_material', new='material.new')
     material = obj.active_material
     if material is not None:
+        shader_fields.draw(layout, context, material)
+        layout.separator()
         layout.label(text=_t(context, 'Viewport Display', '视口显示'), translate=False)
         layout.prop(material, 'diffuse_color')
         layout.prop(material, 'metallic')
@@ -2441,18 +2500,7 @@ class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
         page = _attribute_page(context, pages)
         width = context.region.width / context.preferences.system.ui_scale
         if len(pages) > 1:
-            row = layout.grid_flow(columns=len(pages), even_columns=True, align=True)
-            if context.mode == 'OBJECT':
-                row.context_string_set('axismeld_attribute_current_page', page)
-            token = _attribute_token(context)
-            for key in pages:
-                en, zh, icon = _ATTRIBUTE_LABELS[key]
-                if icon is None:
-                    icon = bpy.types.Object.bl_rna.properties['type'].enum_items[context.active_object.type].icon
-                label = _t(context, en, zh) if width >= 220 else ''
-                op = row.operator('axismeld.attribute_tab', text=label, translate=False, depress=key == page,
-                                  icon=icon if width >= 310 or not label else 'NONE')
-                op.page, op.token = key, token
+            attribute_tabs.draw(layout, context, pages, page, _attribute_token(context), width)
 
         obj = context.active_object
         body = layout.column()
@@ -2468,6 +2516,8 @@ class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
             _draw_attribute_data(body, context, obj)
         elif page == 'MATERIAL':
             _draw_attribute_material(body, context, obj)
+        elif page and (modifier := attribute_tabs.resolve(obj, page)) is not None:
+            attribute_tabs.draw_input(body, context, obj, modifier)
         elif page == 'BONE':
             bone = _target(context)
             body.prop(bone, 'name', text='Bone')
@@ -3444,6 +3494,7 @@ def _reset(_unused):
     _pending.clear()
     _panel_requests.clear()
     _attribute_tabs.clear()
+    attribute_tabs.reset()
     _input_rows.clear()
     _anim_views.clear()
     track_bar.reset()
@@ -3496,6 +3547,7 @@ classes = (
     AXISMELD_OT_dock_page,
     AXISMELD_OT_properties_window,
     AXISMELD_OT_pin_attribute,
+    *attribute_tabs.classes,
     AXISMELD_OT_attribute_tab,
     AXISMELD_OT_channel_input,
     AXISMELD_OT_layer_members,
