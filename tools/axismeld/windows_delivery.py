@@ -452,7 +452,16 @@ NATIVE_TESTS = (
     'editor_isolate_axismeld_isolate',
     'editor_masked_copy_axismeld_masked_copy',
 )
+# CMake installs these standalone Windows DLLs without linking them into blender.exe.
+DELIVERY_LIBRARIES = {
+    'bf_intern_draco_bridge': 'blender.shared',
+    'bf_intern_meshopt_bridge': 'blender.shared',
+    'BlendThumb': '.',
+}
 BUILD_FLAGS = {
+    'WITH_DRACO': 'ON',
+    'WITH_MESHOPTIMIZER': 'ON',
+    'WITH_BLENDER_THUMBNAILER': 'ON',
     'WITH_GTESTS': 'ON',
     'WITH_TESTS_SINGLE_BINARY': 'OFF',
     'WITH_WINDOWS_BUNDLE_CRT': 'ON',
@@ -530,8 +539,8 @@ def build_plan(args, build_dir):
     cmake = Path(args.cmake)
     build = [str(cmake), '--build', str(build_dir), '--config', 'Release', '--parallel', str(jobs)]
     if targeted:
-        # The launcher and translations are separate install inputs on a fresh checkout.
-        targets = ['blender-launcher', 'locales', *(name + '_test' for name in NATIVE_TESTS), 'blender']
+        targets = ['blender-launcher', 'locales', *DELIVERY_LIBRARIES,
+                   *(name + '_test' for name in NATIVE_TESTS), 'blender']
         build.extend(['--target', *targets])
     build.extend(['--', '/p:CL_MPCount=2'])
     test = [str(cmake.with_name('ctest.exe')), '--test-dir', str(build_dir), '-C', 'Release',
@@ -552,6 +561,15 @@ def verify_build_plan(plan, steps):
     expected = build_plan(options, Path(argv[2]))
     need(plan == expected and argv == expected['buildCommand'] and
          steps['ctest']['command'] == expected['ctestCommand'], 'Recorded build differs from plan')
+
+
+def verify_delivery_libraries(build_dir, candidate=None):
+    for name, directory in DELIVERY_LIBRARIES.items():
+        library = build_dir / 'lib' / 'Release' / (name + '.dll')
+        need(library.is_file() and library.stat().st_size > 0, 'Missing delivery library: ' + name)
+        if candidate is not None:
+            installed = candidate / directory / library.name
+            need(installed.is_file() and digest(library) == digest(installed), 'Wrong installed library: ' + name)
 
 
 def verify_native_tests(log):
@@ -597,6 +615,7 @@ def build(args):
     if plan['mode'] == 'delivery-targets':
         need((release / NATIVE_EXE).is_file() and (release / NATIVE_LAUNCHER).is_file(),
              'Missing delivery executable or launcher')
+        verify_delivery_libraries(build_dir)
         need(digest(build_dir / 'CMakeCache.txt') == identity['cacheSha256'], 'CMake cache changed during build')
     install = [args.cmake, '--install', build_dir, '--config', 'Release', '--prefix']
     steps.append(command(args, 'test-install', [*install, release]))
@@ -612,6 +631,7 @@ def build(args):
     verify_scripts(args, candidate)
     if plan['mode'] == 'delivery-targets':
         verify_install_log(candidate, args.work / 'install.log')
+        verify_delivery_libraries(build_dir, candidate)
     receipt = dict(status='PASS', binarySha256=binary, candidate='candidate', steps=steps, **identity)
     save(args.work / 'build-receipt.json', receipt)
     return receipt

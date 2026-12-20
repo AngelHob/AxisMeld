@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -41,7 +42,8 @@ class DeliveryTargets(unittest.TestCase):
         args = self.options('--delivery-targets', '--jobs', '8', '--stop-after', 'configure')
         plan = wd.build_plan(args, self.directory)
         self.assertEqual((plan['mode'], plan['jobs'], plan['requestedJobs']), ('delivery-targets', 1, 8))
-        targets = ['blender-launcher', 'locales', *(name + '_test' for name in wd.NATIVE_TESTS), 'blender']
+        targets = ['blender-launcher', 'locales', 'bf_intern_draco_bridge', 'bf_intern_meshopt_bridge',
+                   'BlendThumb', *(name + '_test' for name in wd.NATIVE_TESTS), 'blender']
         self.assertEqual(plan['targets'], targets)
         self.assertEqual(plan['buildCommand'], [
             str(self.cmake), '--build', str(self.directory), '--config', 'Release',
@@ -52,6 +54,32 @@ class DeliveryTargets(unittest.TestCase):
         self.assertEqual(wd.configure_command(args, self.directory, release),
                          wd.configure_command(baseline, self.directory, release))
 
+    def test_standalone_install_inputs(self):
+        flags = wd.build_flags(self.options('--delivery-targets'))
+        for option in ('WITH_DRACO', 'WITH_MESHOPTIMIZER', 'WITH_BLENDER_THUMBNAILER'):
+            self.assertEqual(flags[option], 'ON')
+        with tempfile.TemporaryDirectory() as root:
+            build, candidate = Path(root) / 'cache', Path(root) / 'candidate'
+            binaries = build / 'lib' / 'Release'
+            binaries.mkdir(parents=True)
+            expected = ('blender.shared/bf_intern_draco_bridge.dll',
+                        'blender.shared/bf_intern_meshopt_bridge.dll', 'BlendThumb.dll')
+            for name in expected:
+                with self.assertRaisesRegex(ValueError, 'Missing delivery library'):
+                    wd.verify_delivery_libraries(build)
+                (binaries / Path(name).name).write_bytes(name.encode())
+            wd.verify_delivery_libraries(build)
+            for name in expected:
+                target = candidate / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with self.assertRaisesRegex(ValueError, 'Wrong installed library'):
+                    wd.verify_delivery_libraries(build, candidate)
+                target.write_bytes(b'old build')
+                with self.assertRaisesRegex(ValueError, 'Wrong installed library'):
+                    wd.verify_delivery_libraries(build, candidate)
+                target.write_bytes(name.encode())
+            wd.verify_delivery_libraries(build, candidate)
+
     def test_new_suite_is_required_in_build_filter_and_log(self):
         self.assertIn('editor_isolate_axismeld_isolate', wd.NATIVE_TESTS)
         self.assertIn('editor_masked_copy_axismeld_masked_copy', wd.NATIVE_TESTS)
@@ -59,7 +87,7 @@ class DeliveryTargets(unittest.TestCase):
         with patch.object(wd, 'NATIVE_TESTS', names):
             plan = wd.build_plan(self.options('--delivery-targets'), self.directory)
             self.assertEqual(plan['nativeTests'], list(names))
-            self.assertEqual(plan['targets'][2:-1], [name + '_test' for name in names])
+            self.assertEqual(plan['targets'][5:-1], [name + '_test' for name in names])
             test = plan['ctestCommand']
             self.assertEqual(test[:-1], [str(self.cmake.with_name('ctest.exe')), '--test-dir', str(self.directory),
                                          '-C', 'Release', '--no-tests=error', '--output-on-failure', '-R'])
