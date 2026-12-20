@@ -14,6 +14,9 @@ set(INC_SYS
 )
 
 set(SRC
+  outliner_axismeld_hierarchy.cc
+  outliner_axismeld_parent.cc
+  outliner_axismeld_sort.cc
   outliner_collections.cc
   outliner_context.cc
   outliner_dragdrop.cc
@@ -82,6 +85,8 @@ set(SRC
   tree/tree_element_view_layer.cc
   tree/tree_iterator.cc
 
+  outliner_axismeld_parent.hh
+  outliner_axismeld_sort.hh
   outliner_intern.hh
   tree/common.hh
   tree/tree_display.hh

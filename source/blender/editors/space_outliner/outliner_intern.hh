@@ -480,6 +480,7 @@ void outliner_scroll_to_active(SpaceOutliner *space_outliner, ARegion *region, s
  */
 void outliner_dropboxes();
 
+void OUTLINER_OT_axismeld_hierarchy(wmOperatorType *ot);
 void OUTLINER_OT_item_drag_drop(wmOperatorType *ot);
 void OUTLINER_OT_parent_drop(wmOperatorType *ot);
 void OUTLINER_OT_parent_clear(wmOperatorType *ot);

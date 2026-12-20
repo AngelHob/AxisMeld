@@ -25,6 +25,7 @@ void outliner_operatortypes()
   WM_operatortype_append(OUTLINER_OT_select_walk);
   WM_operatortype_append(OUTLINER_OT_item_openclose);
   WM_operatortype_append(OUTLINER_OT_item_rename);
+  WM_operatortype_append(OUTLINER_OT_axismeld_hierarchy);
   WM_operatortype_append(OUTLINER_OT_item_drag_drop);
   WM_operatortype_append(OUTLINER_OT_operation);
   WM_operatortype_append(OUTLINER_OT_scene_operation);

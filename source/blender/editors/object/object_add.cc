@@ -5416,7 +5416,7 @@ static wmOperatorStatus duplicate_exec_impl(bContext *C, wmOperator *op, const b
 /* Only keep session identities across transform events. */
 struct ShiftCopy {
   uint mesh;
-  uint collection;
+  Set<uint> collections;
 };
 
 struct ShiftDuplicate {
@@ -5429,7 +5429,8 @@ struct ShiftDuplicate {
 };
 
 struct ShiftTarget {
-  Collection *collection = nullptr;
+  Set<Collection *> collections;
+  bool restricted = false;
   Object *copy = nullptr;
 };
 
@@ -5437,6 +5438,51 @@ static uint shift_collection_uid(const Scene *scene, const Collection *collectio
 {
   /* Embedded master collections need not carry an independent session UID. */
   return collection == scene->master_collection ? scene->id.session_uid : collection->id.session_uid;
+}
+
+/* Walk direct links once per batch. A collection may occur under several parents,
+ * and a single collection user can still expose the same object in another scene. */
+static void shift_duplicate_memberships(Main *bmain,
+                                        Scene *scene,
+                                        Map<Object *, ShiftTarget> &targets)
+{
+  for (Scene &owner : bmain->scenes) {
+    FOREACH_SCENE_COLLECTION_BEGIN (&owner, collection) {
+      for (const CollectionObject &member : collection->gobject) {
+        if (ShiftTarget *target = targets.lookup_ptr(member.ob)) {
+          if (&owner != scene || collection->id.lib ||
+              !BKE_collection_is_content_editable(collection) ||
+              !shift_collection_uid(scene, collection))
+          {
+            target->restricted = true;
+          }
+          else {
+            target->collections.add(collection);
+          }
+        }
+      }
+    }
+    FOREACH_SCENE_COLLECTION_END;
+  }
+  /* Disallow any other counted users, including links to orphan collections. */
+  for (auto item : targets.items()) {
+    item.value.restricted |= item.key->id.us != item.value.collections.size();
+  }
+}
+
+static bool shift_duplicate_same_links(const Scene *scene,
+                                       const ShiftTarget &target,
+                                       const ShiftCopy &copy)
+{
+  if (target.restricted || target.collections.size() != copy.collections.size()) {
+    return false;
+  }
+  for (Collection *collection : target.collections) {
+    if (!copy.collections.contains(shift_collection_uid(scene, collection))) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /* Mirror the static-object restrictions of ED_view3d_axismeld_pivot_target without
@@ -5450,7 +5496,7 @@ static bool shift_duplicate_static(bContext *C, View3D *view, Base *base)
       ob->rigidbody_constraint || (ob->transflag & OB_DUPLI) || !ob->constraints.is_empty() ||
       !ob->modifiers.is_empty() || ob->id.lib || ob->data->lib || !ID_IS_EDITABLE(ob) ||
       !ID_IS_EDITABLE(ob->data) || ID_IS_OVERRIDE_LIBRARY(ob) || ID_IS_OVERRIDE_LIBRARY(ob->data) ||
-      ob->id.us != 1 || ob->data->us != 1 || ob->dt < OB_SOLID || (ob->dtx & OB_DRAW_IN_FRONT) ||
+      ob->data->us != 1 || ob->dt < OB_SOLID || (ob->dtx & OB_DRAW_IN_FRONT) ||
       (ob->protectflag & (OB_LOCK_LOC | OB_LOCK_ROT | OB_LOCK_ROTW | OB_LOCK_SCALE)) ||
       ob->rotmode == ROT_MODE_AXISANGLE || !is_zero_v3(ob->dloc) || !is_zero_v3(ob->drot) ||
       ob->dquat[0] != 1 || !is_zero_v3(ob->dquat + 1) || !is_finite_v3(ob->scale) ||
@@ -5509,27 +5555,13 @@ static bool shift_duplicate_targets(bContext *C, Map<Object *, ShiftTarget> &tar
     }
   }
 
-  /* Find the actual editable collection once, including the master collection.
-   * A collection shared across scenes would also expose the copy in another scene. */
-  bool valid = true;
-  for (Scene &owner : bmain->scenes) {
-    FOREACH_SCENE_COLLECTION_BEGIN (&owner, collection) {
-      for (const CollectionObject &member : collection->gobject) {
-        if (ShiftTarget *target = targets.lookup_ptr(member.ob)) {
-          valid &= &owner == scene && BKE_collection_is_content_editable(collection) &&
-                   shift_collection_uid(scene, collection) != 0;
-          target->collection = collection;
-        }
-      }
-    }
-    FOREACH_SCENE_COLLECTION_END;
-  }
+  shift_duplicate_memberships(bmain, scene, targets);
   for (const ShiftTarget &target : targets.values()) {
-    if (!target.collection) {
+    if (target.restricted || target.collections.is_empty()) {
       return false;
     }
   }
-  return valid && targets.contains(active->object);
+  return targets.contains(active->object);
 }
 
 static void shift_duplicate_notify(bContext *C, Scene *scene)
@@ -5556,26 +5588,30 @@ static void shift_duplicate_complete(bContext *C, void *userdata, const bool fin
     return;
   }
 
-  /* Never rely on current selection or names to identify disposable objects. */
-  Set<uint> owned;
-  FOREACH_SCENE_COLLECTION_BEGIN (scene, collection) {
-    const uint uid = shift_collection_uid(scene, collection);
-    for (const CollectionObject &member : collection->gobject) {
-      const uint object = member.ob->id.session_uid;
-      const ShiftCopy *copy = drag.copies.lookup_ptr(object);
-      if (copy && copy->collection == uid) {
-        owned.add(object);
-      }
+  /* Validate the actual links, including partial initialization. Replacing one
+   * collection with another must not pass merely because the user count matches. */
+  Map<Object *, ShiftTarget> candidates;
+  for (Object &ob : bmain->objects) {
+    const ShiftCopy *copy = drag.copies.lookup_ptr(ob.id.session_uid);
+    if (copy && !ob.id.lib && ID_IS_EDITABLE(&ob) && !ID_IS_OVERRIDE_LIBRARY(&ob) &&
+        ob.mode == OB_MODE_OBJECT && !ob.parent &&
+        (copy->collections.is_empty() ||
+         (ob.type == OB_MESH && ob.data && ob.data->session_uid == copy->mesh)))
+    {
+      candidates.add_new(&ob, ShiftTarget{});
     }
   }
-  FOREACH_SCENE_COLLECTION_END;
+  for (const Object &other : bmain->objects) {
+    if (other.parent) {
+      candidates.remove(other.parent);
+    }
+  }
+  shift_duplicate_memberships(bmain, scene, candidates);
   Set<ID *> remove;
-  for (Object &ob : bmain->objects) {
-    const uint uid = ob.id.session_uid;
-    if (drag.copies.contains(uid) && !ob.id.lib && !ID_IS_OVERRIDE_LIBRARY(&ob) &&
-        ob.mode == OB_MODE_OBJECT && (ob.id.us == 0 || (ob.id.us == 1 && owned.contains(uid))))
-    {
-      remove.add(&ob.id);
+  for (const auto item : candidates.items()) {
+    Object *ob = item.key;
+    if (shift_duplicate_same_links(scene, item.value, drag.copies.lookup(ob->id.session_uid))) {
+      remove.add(&ob->id);
     }
   }
   if (!remove.is_empty()) {
@@ -5618,6 +5654,28 @@ static void shift_duplicate_complete(bContext *C, void *userdata, const bool fin
   shift_duplicate_notify(C, scene);
 }
 
+static bool shift_duplicate_link(Main *bmain,
+                                 Scene *scene,
+                                 const Map<Object *, ShiftTarget> &targets,
+                                 ShiftDuplicate &drag)
+{
+  for (const ShiftTarget &target : targets.values()) {
+    Object *copy = target.copy;
+    ShiftCopy &ids = drag.copies.lookup(copy->id.session_uid);
+    if (!ids.mesh || !copy->data || copy->data->session_uid != ids.mesh || copy->data->us != 1) {
+      return false;
+    }
+    for (Collection *collection : target.collections) {
+      if (!BKE_collection_object_add(bmain, collection, copy)) {
+        return false;
+      }
+      ids.collections.add(shift_collection_uid(scene, collection));
+    }
+    DEG_id_tag_update_ex(bmain, copy->data, ID_RECALC_EDITORS);
+  }
+  return true;
+}
+
 static bool shift_duplicate_batch(bContext *C,
                                   Map<Object *, ShiftTarget> &targets,
                                   ShiftDuplicate &drag)
@@ -5644,8 +5702,7 @@ static bool shift_duplicate_batch(bContext *C,
     item.value.copy = copy;
     ID *mesh = source->data->newid;
     const uint mesh_uid = mesh && mesh != source->data ? mesh->session_uid : 0;
-    drag.copies.add_new(copy->id.session_uid,
-                        ShiftCopy{mesh_uid, shift_collection_uid(scene, item.value.collection)});
+    drag.copies.add_new(copy->id.session_uid, ShiftCopy{mesh_uid, {}});
     if (source->id.session_uid == drag.active) {
       drag.active_copy = copy->id.session_uid;
     }
@@ -5660,17 +5717,14 @@ static bool shift_duplicate_batch(bContext *C,
     return false;
   }
 
-  for (const ShiftTarget &target : targets.values()) {
-    Object *copy = target.copy;
-    const ShiftCopy &ids = drag.copies.lookup(copy->id.session_uid);
-    if (!ids.mesh || !copy->data || copy->data->session_uid != ids.mesh || copy->data->us != 1 ||
-        !BKE_collection_object_add(bmain, target.collection, copy))
-    {
-      return false;
-    }
-    DEG_id_tag_update_ex(bmain, copy->data, ID_RECALC_EDITORS);
-  }
-  if (!BKE_view_layer_synced_ensure(*bmain, scene, layer)) {
+  /* Each successful add normally syncs all scenes. Delay that work until after
+   * the last link, even when the batch stops part-way through. */
+  BKE_layer_collection_resync_forbid(*bmain);
+  const bool linked = shift_duplicate_link(bmain, scene, targets, drag);
+  BKE_layer_collection_resync_allow(*bmain);
+  if (!BKE_main_collection_sync(bmain) || !linked ||
+      !BKE_view_layer_synced_ensure(*bmain, scene, layer))
+  {
     return false;
   }
   Base *next_active = nullptr;
@@ -5701,7 +5755,7 @@ static bool shift_duplicate_batch(bContext *C,
 }
 
 /* Evaluation may have run arbitrary handlers. Resolve fresh bases and match every
- * selected object, its mesh and its collection before starting the transform. */
+ * selected object, its mesh and all its direct collections before starting the transform. */
 static bool shift_duplicate_ready(bContext *C, const ShiftDuplicate &drag)
 {
   Map<Object *, ShiftTarget> targets;
@@ -5715,7 +5769,7 @@ static bool shift_duplicate_ready(bContext *C, const ShiftDuplicate &drag)
   for (const auto item : targets.items()) {
     const ShiftCopy *copy = drag.copies.lookup_ptr(item.key->id.session_uid);
     if (!copy || copy->mesh != item.key->data->session_uid ||
-        copy->collection != shift_collection_uid(CTX_data_scene(C), item.value.collection))
+        !shift_duplicate_same_links(CTX_data_scene(C), item.value, *copy))
     {
       return false;
     }

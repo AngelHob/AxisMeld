@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R486–R489 · 大纲中键编排对象和多集合 Shift 复制（开发中）
+
+- [大纲中键](development/2026-12-20-outliner-mmb.md) 复用[父级](development/2026-12-20-treeparent.md)及[自定义排序](development/2026-12-20-treesort.md)。[多集合复制](development/2026-12-20-shiftmembers.md) 仅在同一场景。
+
 ## 2026-12-20 · R480–R485 · Shift 拖动手柄复制多物体、挤出面组与边界链（开发中）
 
 - [Shift 手柄](development/2026-12-20-shift-transform.md) 串起[多选复制](development/2026-12-20-shiftmulti.md)、[面组](development/2026-12-20-shiftregions.md)、[边界链](development/2026-12-20-shiftedgeborder.md)。[全局软选择](development/2026-12-20-softbatches.md) 限制临时记录量。

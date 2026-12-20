@@ -315,6 +315,13 @@ def generate_keymaps(base, bindings):
     for name, args, content in result:
         if name in {'Time Scrub', 'Dopesheet'}:
             _timeline_bindings(name, args, content['items'])
+        if (name == 'Outliner' and args.get('space_type') == 'OUTLINER' and
+                args.get('region_type') == 'WINDOW' and not args.get('modal')):
+            # Only a real, selected object row claims this gesture. Preserve Alt+MMB pan.
+            drag = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}
+            if not any(event.get('value') in {'PRESS', 'CLICK_DRAG', 'ANY'} and overlaps(event, drag)
+                       for _, event, _ in content['items']):
+                content['items'].append(('outliner.axismeld_hierarchy', drag, None))
         if (name == 'Dopesheet' and args.get('space_type') == 'DOPESHEET_EDITOR' and
                 args.get('region_type') == 'WINDOW' and not args.get('modal')):
             _bookmark_bindings(content['items'], result)
