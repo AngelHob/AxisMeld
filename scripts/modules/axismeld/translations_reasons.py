@@ -7,6 +7,16 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select unoccluded mesh components without changing X-Ray': '仅选择无遮挡的网格组件，保持透显设置不变',
+    'Pick visible mesh components only. The viewport shading stays unchanged.': '仅选择可见的网格组件，保持视图着色不变。',
+    'Select through in Wireframe and X-Ray, visible only otherwise. Turn off to follow the viewport.': '线框和透显时穿透选择，其余情况仅选择可见组件。关闭后跟随视图。',
+    'Drag across mesh components to select them. Turn off to draw a selection box.': '沿拖动路径选择网格组件。关闭后使用框选。',
+    'Use Solid, Wireframe or Material Preview with overlays and at least one mesh selection mode.': '请在实体、线框或材质预览中开启叠加层，并至少选择一种网格组件类型。',
+    'Depth for mesh selection gestures in this view': '此视图网格选择手势的遮挡规则',
+    'Select mesh components along a left-drag path instead of a rectangle': '按住左键拖动，选择路径上的网格组件',
+    "Use Blender's current X-Ray setting": '跟随 Blender 当前透显设置',
+    'Include occluded mesh components without changing X-Ray': '包含被遮挡的网格组件，保持透显设置不变',
+    'Select through in Wireframe and X-Ray, visible only otherwise': '在线框和透显时穿透选择，其余情况仅选择可见组件',
     'Use a shared default tool with gizmos enabled or a visible last mesh primitive editor': '请为所选对象指定相同的默认工具并启用操纵器，或在基本体创建后使用视图内编辑器',
     'Connect the current selection and return to the Select Tool': '连接当前选择，再返回选择工具',
     'Offset projected points along the live mesh normal in world space': '沿活动参考曲面的世界空间法线移动投射点',

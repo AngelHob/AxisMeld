@@ -294,7 +294,9 @@ def tool_companions(node):
         roots.append(node(p, 'menu', 'Select Menu', presentation='list',
                           children=[node(p + '.automatic', 'command',
                                          selection_depth.COMMANDS[selection_depth.AUTOMATIC][0],
-                                         command=selection_depth.AUTOMATIC)]))
+                                         command=selection_depth.AUTOMATIC),
+                                    node(p + '.drag', 'command', selection_depth.COMMANDS[selection_depth.DRAG][0],
+                                         command=selection_depth.DRAG)]))
     # Maya2026 translateMarkingMenuImpl.mel:133-138: ordinary lower row,
     # unlike the three Snap directions. No fabricated South direction.
     p = 'tools.move.snap_menu'

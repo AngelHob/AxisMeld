@@ -17,6 +17,7 @@
 
 #include <algorithm>
 
+#include "DNA_screen_types.h"
 #include "DNA_space_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_windowmanager_types.h"
@@ -42,6 +43,7 @@
 #include "ED_screen.hh"
 #include "ED_select_utils.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_view2d.hh"
 
 #include "RNA_access.hh"
@@ -265,6 +267,37 @@ static bool gesture_box_apply(bContext *C, wmOperator *op)
   return (retval & OPERATOR_FINISHED) ? true : false;
 }
 
+/* A drag is matched with the modifiers of the original press. For a waiting box, the
+ * modal map instead stores the actual button that began the rectangle in prev_type. */
+static bool gesture_box_axismeld_alt_move(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  const bool mapped = event->type == EVT_MODAL_MAP;
+  if ((mapped ? event->prev_type : event->type) != LEFTMOUSE ||
+      !ELEM(mapped ? event->prev_val : event->val, KM_PRESS, KM_PRESS_DRAG) ||
+      (event->modifier & KM_ALT) || !STREQ(op->type->idname, "VIEW3D_OT_select_box") ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_view3d(C) || !CTX_wm_region(C) ||
+      CTX_wm_region(C)->regiontype != RGN_TYPE_WINDOW || !CTX_wm_window(C) ||
+      !screen_maya_layout(CTX_wm_window(C)) || !op->type->modalkeymap)
+  {
+    return false;
+  }
+
+  /* Keep explicit Alt actions, including user-configured movement, entirely native. */
+  const wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);
+  if (!map) {
+    return false;
+  }
+  for (const wmKeyMapItem &item : map->items) {
+    if (!(item.flag & KMI_INACTIVE) &&
+        (ELEM(item.type, EVT_LEFTALTKEY, EVT_RIGHTALTKEY) ||
+         (item.type == LEFTMOUSE && item.alt == KM_MOD_HELD)))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
 wmOperatorStatus WM_gesture_box_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   wmWindow *win = CTX_wm_window(C);
@@ -282,6 +315,7 @@ wmOperatorStatus WM_gesture_box_invoke(bContext *C, wmOperator *op, const wmEven
   {
     wmGesture *gesture = static_cast<wmGesture *>(op->customdata);
     gesture->wait_for_input = wait_for_input;
+    gesture->axismeld_alt_move = !wait_for_input && gesture_box_axismeld_alt_move(C, op, event);
     if (ui::view2d_edge_pan_poll(C)) {
       gesture->edge_pan_data = MEM_new<ui::View2DEdgePanData>(__func__);
       ui::view2d_edge_pan_init(C,
@@ -325,6 +359,7 @@ wmOperatorStatus WM_gesture_box_modal(bContext *C, wmOperator *op, const wmEvent
         if (gesture->type == WM_GESTURE_CROSS_RECT && gesture->is_active == false) {
           gesture->is_active = true;
           if (op->type->modalkeymap && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+            gesture->axismeld_alt_move = gesture_box_axismeld_alt_move(C, op, event);
             gesture->modal_state = gesture_box_release_action(C, op, event);
           }
           wm_gesture_tag_redraw(win);
@@ -337,7 +372,17 @@ wmOperatorStatus WM_gesture_box_modal(bContext *C, wmOperator *op, const wmEvent
       case GESTURE_MODAL_IN:
       case GESTURE_MODAL_OUT: {
         if (gesture->wait_for_input && event->val != WM_TOOL_CONFIRM) {
-          gesture->modal_state = event->val;
+          /* Alt must not replace a more specific binding (e.g. Shift-LMB subtract)
+           * with the generic release action while moving the rectangle. */
+          const bool keep_begin = gesture->axismeld_alt_move && (event->modifier & KM_ALT) &&
+                                  event->prev_type == LEFTMOUSE && event->prev_val == KM_RELEASE &&
+                                  ELEM(event->val, GESTURE_MODAL_SELECT, GESTURE_MODAL_DESELECT) &&
+                                  ELEM(gesture->modal_state,
+                                       GESTURE_MODAL_SELECT,
+                                       GESTURE_MODAL_DESELECT);
+          if (!keep_begin) {
+            gesture->modal_state = event->val;
+          }
         }
         if (gesture_box_apply(C, op)) {
           gesture_modal_end(C, op);
@@ -355,10 +400,14 @@ wmOperatorStatus WM_gesture_box_modal(bContext *C, wmOperator *op, const wmEvent
   else {
     switch (event->type) {
       case MOUSEMOVE: {
+        /* Read the held modifier directly. Space and other modal MOVE events keep their
+         * own state even when pressed or released while Alt is held. */
+        const bool move = gesture->move ||
+                          (gesture->axismeld_alt_move && (event->modifier & KM_ALT));
         if (gesture->edge_pan_data) {
           const View2D *v2d = gesture->edge_pan_data->v2d;
           ui::view2d_edge_pan_apply_event(C, gesture->edge_pan_data, event);
-          if (!gesture->move) {
+          if (!move) {
             rect->xmin = ui::view2d_view_to_region_x(v2d, gesture->init_mval_view.x);
             rect->ymin = ui::view2d_view_to_region_y(v2d, gesture->init_mval_view.y);
           }
@@ -369,7 +418,7 @@ wmOperatorStatus WM_gesture_box_modal(bContext *C, wmOperator *op, const wmEvent
           rect->ymin = rect->ymax = event->xy[1] - gesture->winrct.ymin;
           gesture_init_mval_set(gesture, int2(rect->xmin, rect->ymin));
         }
-        else if (gesture->move) {
+        else if (move) {
           BLI_rcti_translate(rect,
                              (event->xy[0] - gesture->winrct.xmin) - rect->xmax,
                              (event->xy[1] - gesture->winrct.ymin) - rect->ymax);

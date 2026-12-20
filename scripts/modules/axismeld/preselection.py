@@ -28,8 +28,8 @@ def available(context, command):
         return True, ''
     shading = view.shading
     if (shading.type not in {'SOLID', 'WIREFRAME', 'MATERIAL'} or not view.overlay.show_overlays or
-            sum(context.tool_settings.mesh_select_mode) != 1):
-        return False, 'Use Solid, Wireframe or Material Preview with overlays and one mesh selection mode.'
+            not any(context.tool_settings.mesh_select_mode)):
+        return False, 'Use Solid, Wireframe or Material Preview with overlays and at least one mesh selection mode.'
     # Keep this in sync with ED_view3d.hh SHADING_XRAY_FLAG, including Material Preview.
     xray = shading.show_xray_wireframe if shading.type == 'WIREFRAME' else shading.show_xray
     if xray:

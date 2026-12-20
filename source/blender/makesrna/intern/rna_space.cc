@@ -2110,6 +2110,29 @@ static void rna_SpaceView3D_axismeld_move_surface_slide_set(PointerRNA *ptr, boo
   }
 }
 
+static int rna_SpaceView3D_axismeld_selection_depth_get(PointerRNA *ptr)
+{
+  return int(ED_view3d_axismeld_selection_depth(static_cast<View3D *>(ptr->data)));
+}
+
+static void rna_SpaceView3D_axismeld_selection_depth_set(PointerRNA *ptr, int value)
+{
+  if (value >= 0 && value <= int(AxisMeldSelectionDepth::Automatic)) {
+    ED_view3d_axismeld_selection_depth_set(static_cast<View3D *>(ptr->data),
+                                          AxisMeldSelectionDepth(value));
+  }
+}
+
+static bool rna_SpaceView3D_axismeld_drag_selection_get(PointerRNA *ptr)
+{
+  return ED_view3d_axismeld_drag_selection(static_cast<View3D *>(ptr->data));
+}
+
+static void rna_SpaceView3D_axismeld_drag_selection_set(PointerRNA *ptr, bool value)
+{
+  ED_view3d_axismeld_drag_selection_set(static_cast<View3D *>(ptr->data), value);
+}
+
 static float rna_SpaceView3D_axismeld_pick_angle_get(PointerRNA *ptr)
 {
   return ED_view3d_axismeld_pick_angle(static_cast<const View3D *>(ptr->data));
@@ -7505,6 +7528,34 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_float_default(prop, -1.0f);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Linked Face Angle", "Radians, or a negative value to follow Select Linked Flat Faces");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  static const EnumPropertyItem axismeld_depth_items[] = {
+      {0, "FOLLOW", 0, "Follow View", "Use Blender's current X-Ray setting"},
+      {1, "VISIBLE", 0, "Visible Only", "Select unoccluded mesh components without changing X-Ray"},
+      {2, "THROUGH", 0, "Select Through", "Include occluded mesh components without changing X-Ray"},
+      {3, "AUTO", 0, "Automatic", "Select through in Wireframe and X-Ray, visible only otherwise"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_property(srna, "axismeld_selection_depth", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_items(prop, axismeld_depth_items);
+  RNA_def_property_enum_funcs(prop,
+                              "rna_SpaceView3D_axismeld_selection_depth_get",
+                              "rna_SpaceView3D_axismeld_selection_depth_set",
+                              nullptr);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Camera-Based Selection", "Depth for mesh selection gestures in this view");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_drag_selection", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_drag_selection_get",
+                                 "rna_SpaceView3D_axismeld_drag_selection_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(
+      prop, "Drag Select", "Select mesh components along a left-drag path instead of a rectangle");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   static const EnumPropertyItem axismeld_pick_items[] = {

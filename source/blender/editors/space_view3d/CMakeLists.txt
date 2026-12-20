@@ -23,6 +23,7 @@ set(SRC
   view3d_axismeld_components.cc
   view3d_axismeld_control_walk.cc
   view3d_axismeld_copy_intern.hh
+  view3d_axismeld_drag.cc
   view3d_axismeld_masked_copy.cc
   view3d_axismeld_hotbox.cc
   view3d_axismeld_hotbox_draw.cc
@@ -86,6 +87,7 @@ set(SRC
 
   view3d_intern.hh
   view3d_axismeld.hh
+  view3d_axismeld_drag.hh
   view3d_axismeld_hotbox_drag.hh
   view3d_axismeld_hotbox_internal.hh
   view3d_axismeld_hotbox_icons.hh

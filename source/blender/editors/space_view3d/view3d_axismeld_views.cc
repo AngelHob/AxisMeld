@@ -393,6 +393,8 @@ static constexpr int live_history_limit = 8;
 struct ViewCache {
   /* A view setting, independent of scene or quad history. */
   bool preserve_uv = false;
+  AxisMeldSelectionDepth selection_depth = AxisMeldSelectionDepth::Follow;
+  bool drag_selection = false;
   float pick_angle = -1.0f;
   std::array<bool, 2> selected_lights{};
   ComponentPivot pivot;
@@ -477,6 +479,8 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
   auto *cache = static_cast<ViewCache *>(v3d->runtime.axismeld_view_cache);
   const auto signature = topology(area);
   const bool preserve_uv = cache && cache->preserve_uv;
+  const auto depth = cache ? cache->selection_depth : AxisMeldSelectionDepth::Follow;
+  const bool drag_selection = cache && cache->drag_selection;
   const float pick_angle = cache ? cache->pick_angle : -1.0f;
   const auto selected_lights = cache ? cache->selected_lights : std::array<bool, 2>{};
   if (cache && (cache->scene_uid != scene_uid || cache->topology != signature)) {
@@ -486,6 +490,8 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
   if (!cache) {
     cache = new ViewCache();
     cache->preserve_uv = preserve_uv;
+    cache->selection_depth = depth;
+    cache->drag_selection = drag_selection;
     cache->pick_angle = pick_angle;
     cache->selected_lights = selected_lights;
     cache->scene_uid = scene_uid;
@@ -714,6 +720,34 @@ void ED_view3d_axismeld_selected_lights_set(View3D *view, const bool rendered, c
   }
   if (ViewCache *cache = axismeld_option_cache(view, enable)) {
     cache->selected_lights[rendered] = enable;
+  }
+}
+
+AxisMeldSelectionDepth ED_view3d_axismeld_selection_depth(const View3D *view)
+{
+  const auto *cache = view ? static_cast<const ViewCache *>(view->runtime.axismeld_view_cache) :
+                             nullptr;
+  return cache ? cache->selection_depth : AxisMeldSelectionDepth::Follow;
+}
+
+void ED_view3d_axismeld_selection_depth_set(View3D *view, const AxisMeldSelectionDepth depth)
+{
+  if (ViewCache *cache = axismeld_option_cache(view, depth != AxisMeldSelectionDepth::Follow)) {
+    cache->selection_depth = depth;
+  }
+}
+
+bool ED_view3d_axismeld_drag_selection(const View3D *view)
+{
+  const auto *cache = view ? static_cast<const ViewCache *>(view->runtime.axismeld_view_cache) :
+                             nullptr;
+  return cache && cache->drag_selection;
+}
+
+void ED_view3d_axismeld_drag_selection_set(View3D *view, const bool enable)
+{
+  if (ViewCache *cache = axismeld_option_cache(view, enable)) {
+    cache->drag_selection = enable;
   }
 }
 

@@ -4,6 +4,8 @@
 
 /** Passive edit-mesh hover. Never register a keymap, a modal operator or a selectable gizmo. */
 
+#include <algorithm>
+
 #include "MEM_guardedalloc.h"
 
 #include "BKE_context.hh"
@@ -56,6 +58,7 @@ struct Hover {
   EditMesh_PreSelElem *outline = nullptr;
   float world[4][4], projection[4][4];
   int xy[2], domain, session, shading;
+  uint64_t scene_uid = 0;
   bool visible = false;
   bool direct = false;
   bool front_only = false;
@@ -83,7 +86,8 @@ static bool hover_allowed(const bContext *C, ARegion *region, const int xy[2])
       XRAY_FLAG_ENABLED(view) || (view->flag2 & V3D_HIDE_OVERLAYS) ||
       CTX_wm_manager(C)->runtime->is_interface_locked ||
       CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH ||
-      !ELEM(CTX_data_scene(C)->toolsettings->selectmode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE, SCE_SELECT_FACE) ||
+      !(CTX_data_scene(C)->toolsettings->selectmode &
+        (SCE_SELECT_VERTEX | SCE_SELECT_EDGE | SCE_SELECT_FACE)) ||
       BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, xy) != region ||
       ui::region_block_find_mouse_over(region, xy, true))
   {
@@ -174,6 +178,102 @@ static bool hover_front_facing(const RegionView3D *rv,
   return !has_face;
 }
 
+/* unified_findnearest uses a smaller radius near a face or edge center. Its screen
+ * iterators visit every face/edge; for hover project just the hit on its owning cage. */
+static float hover_center_limit(const ViewContext &vc,
+                                Object *object,
+                                BMElem *elem,
+                                const float limit)
+{
+  BMEditMesh *em = BKE_editmesh_from_object(object);
+  const Object *eval = DEG_get_evaluated(vc.depsgraph, object);
+  const Mesh *cage = eval ? BKE_object_get_editmesh_eval_cage(eval) : nullptr;
+  if (!em || !em->bm || !cage || BKE_mesh_wrapper_vert_len(cage) != em->bm->totvert) {
+    return limit;
+  }
+  const Span<float3> positions = BKE_mesh_wrapper_vert_coords(cage);
+  if (!positions.is_empty()) {
+    if (positions.size() != em->bm->totvert) {
+      return limit;
+    }
+    BM_mesh_elem_index_ensure(em->bm, BM_VERT);
+  }
+
+  const auto project = [&](const float co[3], float screen[2]) {
+    float world[3];
+    mul_v3_m4v3(world, object->object_to_world().ptr(), co);
+    return ED_view3d_project_float_global(vc.region, world, screen, V3D_PROJ_TEST_CLIP_DEFAULT) ==
+           V3D_PROJ_RET_OK;
+  };
+  float center[2];
+  if (elem->head.htype == BM_FACE) {
+    BMFace *face = reinterpret_cast<BMFace *>(elem);
+    float co[3];
+    if (positions.is_empty()) {
+      BM_face_calc_center_median(face, co);
+    }
+    else {
+      BM_face_calc_center_median_vcos(em->bm, face, co, positions);
+    }
+    if (!project(co, center)) {
+      return limit;
+    }
+  }
+  else {
+    BMEdge *edge = reinterpret_cast<BMEdge *>(elem);
+    const auto co = [&](BMVert *v) -> const float * {
+      return positions.is_empty() ? v->co : &positions[BM_elem_index_get(v)].x;
+    };
+    float a[2], b[2];
+    if (!project(co(edge->v1), a) || !project(co(edge->v2), b)) {
+      return limit;
+    }
+    mid_v2_v2v2(center, a, b);
+  }
+  const float mouse[2] = {float(vc.mval[0]), float(vc.mval[1])};
+  return std::min(limit, len_manhattan_v2v2(mouse, center));
+}
+
+static BMElem *hover_mixed(ViewContext &vc,
+                           const Span<Base *> bases,
+                           const int mode,
+                           const float radius,
+                           uint &r_index)
+{
+  /* Do not call WM_cursor_test_motion_and_update or request the z-buffer fallback
+   * pointers. Those pointers can be set without returning a corresponding base index. */
+  BMElem *best = nullptr;
+  float dist = radius;
+  const float limit = radius * 0.5f;
+  if (mode & SCE_SELECT_FACE) {
+    best = reinterpret_cast<BMElem *>(EDBM_face_find_nearest_ex(
+        &vc, &dist, nullptr, true, false, false, nullptr, bases, &r_index));
+    if (best && r_index < bases.size()) {
+      dist = hover_center_limit(vc, bases[r_index]->object, best, limit);
+    }
+  }
+  if (dist > 0.0f && (mode & SCE_SELECT_EDGE)) {
+    uint index = 0;
+    if (BMEdge *edge = EDBM_edge_find_nearest_ex(
+            &vc, &dist, nullptr, false, false, nullptr, bases, &index))
+    {
+      best = reinterpret_cast<BMElem *>(edge);
+      r_index = index;
+      if ((mode & SCE_SELECT_VERTEX) && index < bases.size()) {
+        dist = hover_center_limit(vc, bases[index]->object, best, limit);
+      }
+    }
+  }
+  if (dist > 0.0f && (mode & SCE_SELECT_VERTEX)) {
+    uint index = 0;
+    if (BMVert *vert = EDBM_vert_find_nearest_ex(&vc, &dist, false, false, bases, &index)) {
+      best = reinterpret_cast<BMElem *>(vert);
+      r_index = index;
+    }
+  }
+  return best;
+}
+
 static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
 {
   ARegion *region = CTX_wm_region(C);
@@ -205,6 +305,7 @@ static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
   BMElem *elem = nullptr;
   hit.shading = vc.v3d->shading.type;
   hit.direct = direct;
+  hit.scene_uid = vc.scene->id.session_uid;
   hit.domain = vc.scene->toolsettings->selectmode;
   switch (hit.domain) {
     case SCE_SELECT_VERTEX:
@@ -220,7 +321,8 @@ static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
           &vc, &dist, nullptr, direct, false, false, nullptr, bases, &index));
       break;
     default:
-      return false;
+      elem = hover_mixed(vc, bases, hit.domain, dist, index);
+      break;
   }
   if (!elem || index >= bases.size() || BM_elem_flag_test(elem, BM_ELEM_HIDDEN)) {
     return false;
@@ -233,8 +335,8 @@ static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
   BMesh *bm = em->bm;
   if (mask) {
     BM_mesh_elem_index_ensure(bm, elem->head.htype);
-    const auto &bits = hit.domain == SCE_SELECT_VERTEX ? mask->verts :
-                       hit.domain == SCE_SELECT_EDGE   ? mask->edges : mask->faces;
+    const auto &bits = elem->head.htype == BM_VERT ? mask->verts :
+                       elem->head.htype == BM_EDGE ? mask->edges : mask->faces;
     const int i = BM_elem_index_get(elem);
     if (i < 0 || i >= bits.size() || !bits[i]) {
       return false;
@@ -336,6 +438,7 @@ void axismeld_preselection_draw(const bContext *C, ARegion *region)
       hit->shading != view->shading.type ||
       hit->direct != ((view->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT_DIRECT) != 0) ||
       hit->front_only != ((view->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY) != 0) ||
+      hit->scene_uid != CTX_data_scene(C)->id.session_uid ||
       hit->domain != CTX_data_scene(C)->toolsettings->selectmode ||
       hit->session != ed::mesh::isolate::active_session(view) ||
       !equals_m4m4(hit->projection, rv->persmat))

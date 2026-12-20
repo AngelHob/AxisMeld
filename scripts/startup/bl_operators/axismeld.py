@@ -23,7 +23,7 @@ from axismeld.media_preview import AXISMELD_OT_view_media
 from axismeld.hotbox_profiles import DEFAULT_APPEARANCE
 from axismeld.tool_hotbox import TOOL_ROOTS
 from axismeld import empty_tool_select, look_through, modeling_common_ops, modeling_mesh_ops, modeling_shapes_ops
-from axismeld import append_polygon, brush_hold, quad_draw, sculpt_switch
+from axismeld import append_polygon, brush_hold, quad_draw, sculpt_switch, tab_stroke
 from axismeld import editor_scrub, graph_insert, key_mark, node_editor_ops, pick_walk_control, render_view_keys
 from axismeld import lock_camera, panel_camera_create, skin_weight_ops, stereo_camera
 from axismeld import edit_preselection, virtual_time
@@ -642,7 +642,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
             row.label(text=message, icon='ERROR')
 
 
-classes = (*brush_hold.classes, *append_polygon.classes, *quad_draw.classes, *sculpt_switch.classes, *editor_scrub.classes, *graph_insert.classes, *key_mark.classes, *node_editor_ops.classes,
+classes = (*brush_hold.classes, *append_polygon.classes, *quad_draw.classes, *tab_stroke.classes, *sculpt_switch.classes, *editor_scrub.classes, *graph_insert.classes, *key_mark.classes, *node_editor_ops.classes,
            *pick_walk_control.classes, *render_view_keys.classes,
            *interaction_keys.displacement_preview.classes,
            *interaction_keys.step_selected_key.classes, *control_target.classes, *pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,

@@ -5,7 +5,8 @@ from functools import cache
 
 import bpy
 from axismeld import adapter, menubar_runtime, modeling_adapter, selection_constraints as constraints
-from axismeld import modeling_tool_entries, pick_angle, property_navigation
+from axismeld import modeling_tool_entries, pick_angle, preselection, property_navigation, selection_depth
+from . import space_axismeld_toolkit_falloff, space_axismeld_toolkit_keys
 from axismeld.maya_options import OPTION_COMMANDS
 from axismeld.translations import tip
 from .space_axismeld_layout import _t, is_maya_panel
@@ -61,7 +62,57 @@ class AXISMELD_OT_toolkit_constraint(bpy.types.Operator):
             return constraints.run(bpy.context, self.command)
 
 
-classes = (AXISMELD_OT_toolkit_constraint,)
+_CONVERT = {
+    'selection.vertex_mode': 'selection.convert_vert',
+    'selection.edge_mode': 'selection.convert_edge',
+    'selection.face_mode': 'selection.convert_face',
+}
+
+
+class AXISMELD_OT_toolkit_mode(bpy.types.Operator):
+    bl_idname = 'axismeld.toolkit_mode'
+    bl_label = 'Modeling Toolkit'
+    bl_options = {'INTERNAL'}
+
+    command: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    hint: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        return properties.hint
+
+    def invoke(self, context, event):
+        if event.ctrl and self.command in _CONVERT and context.mode == 'EDIT_MESH':
+            self.command = _CONVERT[self.command]
+        return self.execute(context)
+
+    def execute(self, context):
+        if not self.token or not is_maya_panel(context):
+            return {'CANCELLED'}
+        source = menubar_runtime._from_token(context, self.token, True)
+        if not source or source.area != context.area:
+            return {'CANCELLED'}
+        key = self.command
+        with menubar_runtime._override(source):
+            ctx = bpy.context
+            if key in {'style.box', 'style.drag'}:
+                if not selection_depth.available(ctx, selection_depth.DRAG)[0]:
+                    return {'CANCELLED'}
+                ctx.space_data.axismeld_drag_selection = key == 'style.drag'
+                return {'FINISHED'}
+            if key in preselection.COMMANDS:
+                return preselection.run(ctx, key)
+            if key in {selection_depth.TOGGLE, selection_depth.AUTOMATIC}:
+                return selection_depth.xray_run(ctx, key)
+            if key not in _CONVERT.values() and not any(item[0] == key for item in _DOMAINS):
+                return {'CANCELLED'}
+            if not adapter.available(ctx, key, invoke=False)[0]:
+                return {'CANCELLED'}
+            return bpy.ops.axismeld.command('EXEC_DEFAULT', True, command=key)
+
+
+classes = (AXISMELD_OT_toolkit_constraint, AXISMELD_OT_toolkit_mode, *space_axismeld_toolkit_falloff.classes)
 
 
 def _constraints(layout, context, token, columns):
@@ -119,6 +170,7 @@ _DOMAINS = (
     ('selection.vertex_mode', 'VERTEXSEL', 'Vertex', '顶点'),
     ('selection.edge_mode', 'EDGESEL', 'Edge', '边'),
     ('selection.face_mode', 'FACESEL', 'Face', '面'),
+    ('selection.multi_component', 'MESH_DATA', 'Multi-Component', '多组件'),
 )
 _MESH = (
     ('mesh.combine_objects', 'Combine', '结合', 'AUTOMERGE_ON'),
@@ -248,33 +300,76 @@ def _availability(context, token, groups):
     return results
 
 
-def _selection(layout, context, status, edit):
-    modes = layout.split(factor=.73, align=True)
-    modes.scale_y = 1.25
-    modes.operator_context = 'EXEC_REGION_WIN'
+def _selection(layout, context, status, edit, token):
+    narrow = context.region.width < 220 * context.preferences.system.ui_scale
+    modes = layout.column(align=True) if narrow else layout.split(factor=.73, align=True)
     row = modes.split(align=True)
-    selection = (context.mode == 'OBJECT', *context.tool_settings.mesh_select_mode)
+    row.scale_y = 1.18
+    row.operator_context = 'INVOKE_DEFAULT'
+    domains = tuple(context.tool_settings.mesh_select_mode)
+    selection = (context.mode == 'OBJECT', *domains, all(domains))
     for (key, icon, en, zh), active in zip(_DOMAINS, selection):
         cell = row.column(align=True)
-        cell.context_string_set('axismeld_help', _t(context, en, zh))
         cell.enabled = status.get(key, False)
-        op = cell.operator('axismeld.command', icon=icon, text='',
+        op = cell.operator('axismeld.toolkit_mode', icon=icon, text='',
                            depress=active and (edit or key == 'mode.object'))
-        op.command = key
+        op.command, op.token = key, token
+        hint = _t(context, en, zh)
+        if edit and key in _CONVERT:
+            hint += _t(context, '  ·  Ctrl-click to convert selection', '  ·  Ctrl 单击转换选区')
+        op.hint = hint
+    modes.operator_context = 'EXEC_REGION_WIN'
     modes.operator_menu_enum('object.mode_set', 'mode', text=_t(context, 'Mode', '模式'), translate=False)
-    if context.mode not in {'OBJECT', 'EDIT_MESH'}:
+    if not edit:
         return
-    settings = context.tool_settings
-    prop = 'use_proportional_edit' if edit else 'use_proportional_edit_objects'
-    row = layout.row(align=True)
-    row.prop(settings, prop, text=_t(context, 'Soft Selection', '软选择'), translate=False, toggle=True)
-    if getattr(settings, prop):
-        row.prop(settings, 'proportional_edit_falloff', text='', icon_only=True)
-    if edit and context.object:
-        row = layout.row(align=True)
-        row.label(text=_t(context, 'Symmetry', '对称'), translate=False)
-        for axis in 'xyz':
-            row.prop(context.object, 'use_mesh_mirror_' + axis, text=axis.upper(), toggle=True)
+    header, body = layout.panel('AXISMELD_PT_toolkit_selection', default_closed=True)
+    header.label(text=_t(context, 'Selection Options', '选择选项'), translate=False)
+    if not body:
+        return
+    source = menubar_runtime._from_token(context, token, True)
+    if not source or source.area != context.area:
+        return
+    view = context.space_data
+    if hasattr(view, 'axismeld_drag_selection'):
+        row = body.row(align=True)
+        row.operator_context = 'EXEC_DEFAULT'
+        for drag, en, zh in ((False, 'Marquee', '框选'), (True, 'Drag Select', '拖选')):
+            label = _t(context, en, zh)
+            op = row.operator('axismeld.toolkit_mode', text=label, translate=False,
+                              depress=drag == view.axismeld_drag_selection)
+            op.command, op.token, op.hint = 'style.drag' if drag else 'style.box', token, label
+    if hasattr(view, 'axismeld_selection_depth'):
+        body.prop(view, 'axismeld_selection_depth', text=_t(context, 'Depth', '遮挡'), translate=False)
+    with menubar_runtime._override(source):
+        for key, en, zh in ((preselection.TOGGLE, 'Preselection Highlight', '预选高亮'),
+                            (preselection.CLOSEST, 'Highlight Nearest Component', '高亮最近组件'),
+                            (preselection.BACKFACES, 'Highlight Backfaces', '高亮背面')):
+            ctx = bpy.context
+            active = preselection.state(ctx, key)[1]
+            allowed, reason = preselection.available(ctx, key)
+            cell = body.row(align=True)
+            cell.enabled = allowed
+            cell.operator_context = 'EXEC_DEFAULT'
+            op = cell.operator('axismeld.toolkit_mode', text=_t(context, en, zh), translate=False,
+                               icon='CHECKBOX_HLT' if active else 'CHECKBOX_DEHLT', emboss=False)
+            op.command, op.token, op.hint = key, token, tip(reason or preselection.COMMANDS[key][1])
+
+
+def _xray_options(layout, context, token):
+    # Keep the previous solid/wireframe X-Ray pairing as an explicit display operation.
+    source = menubar_runtime._from_token(context, token, True)
+    if not source or source.area != context.area:
+        return
+    with menubar_runtime._override(source):
+        ctx = bpy.context
+        for key, en, zh in ((selection_depth.TOGGLE, 'Visible Only (X-Ray Off)', '仅可见（关闭透显）'),
+                            (selection_depth.AUTOMATIC, 'X-Ray in Wireframe Only', '仅线框模式透显')):
+            row = layout.row()
+            row.operator_context = 'EXEC_DEFAULT'
+            row.enabled, reason = selection_depth.xray_available(ctx, key)
+            op = row.operator('axismeld.toolkit_mode', text=_t(context, en, zh), translate=False,
+                              depress=selection_depth.xray_state(ctx, key)[1])
+            op.command, op.token, op.hint = key, token, tip(reason) if reason else _t(context, en, zh)
 
 
 @cache
@@ -383,9 +478,10 @@ def draw(layout, context):
     token = menubar_runtime.source_token(context)
     mesh_mode = edit or context.mode == 'OBJECT'
     status = _availability(context, token, (_MESH, components, _TOOLS) if mesh_mode else ())
-    _selection(layout, context, status, edit)
+    _selection(layout, context, status, edit, token)
     if mesh_mode:
         columns = 2 if context.region.width >= 242 * context.preferences.system.ui_scale else 1
+        space_axismeld_toolkit_falloff.draw(layout, context, token, edit)
         _constraints(layout, context, token, columns)
         option_columns = 1 if context.region.width < 312 * context.preferences.system.ui_scale else columns
         mesh_columns = columns if edit else option_columns
@@ -401,6 +497,9 @@ def draw(layout, context):
     if body:
         if edit:
             body.template_header_3D_mode()
+            _xray_options(body, context, token)
         col = body.column(align=True)
         for identifier in menus._CATALOG['modeling_roots']:
             menus._root_menu(col, identifier, icon='FILE_FOLDER')
+    if mesh_mode:
+        space_axismeld_toolkit_keys.draw(layout, context)

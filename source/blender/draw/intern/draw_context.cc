@@ -58,6 +58,7 @@
 #include "BKE_volume.hh"
 
 #include "DNA_camera_types.h"
+#include "DNA_fluid_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_modifier_types.h"
 #include "DNA_userdef_types.h"
@@ -2703,7 +2704,7 @@ void DRW_draw_select_id(Depsgraph *depsgraph, ARegion *region, View3D *v3d)
       drw_engines_cache_populate(ob_ref, duplis, extraction);
     }
 
-    if (RETOPOLOGY_ENABLED(v3d) && !XRAY_ENABLED(v3d)) {
+    if (sel_ctx->axismeld_external_depth || (RETOPOLOGY_ENABLED(v3d) && !XRAY_ENABLED(v3d))) {
       auto should_draw_object = [&](Object &ob, const bool has_duplis) -> DrawFilter {
         /* Check visibility first so an excluded instancer skips its duplis,
          * the type check below would otherwise reject a non-mesh instancer (an empty)
@@ -2722,6 +2723,23 @@ void DRW_draw_select_id(Depsgraph *depsgraph, ARegion *region, View3D *v3d)
         if (DRW_object_is_in_edit_mode(&ob)) {
           /* Only background (non-edit) objects are used for occlusion. */
           return DrawFilter::Skip;
+        }
+        if (sel_ctx->axismeld_external_depth) {
+          /* A particle-only emitter or gas volume has no opaque mesh surface here.
+           * Keep the instancer's own visibility separate from its visible instances. */
+          if (ob.dt < OB_SOLID || !(DRW_object_visibility_in_active_context(&ob) & OB_VISIBLE_SELF))
+          {
+            return DrawFilter::Skip;
+          }
+          if (!(ob.base_flag & BASE_FROM_DUPLI)) {
+            ModifierData *md = BKE_modifiers_findby_type(&ob, eModifierType_Fluid);
+            if (md && BKE_modifier_is_enabled(draw_ctx.scene, md, eModifierMode_Realtime)) {
+              const auto *domain = reinterpret_cast<FluidModifierData *>(md)->domain;
+              if (domain && domain->type == FLUID_DOMAIN_TYPE_GAS) {
+                return DrawFilter::Skip;
+              }
+            }
+          }
         }
         return DrawFilter::Draw;
       };

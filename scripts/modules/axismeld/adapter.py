@@ -476,6 +476,10 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         # Explicit selection is idempotent; repeated W must not cycle tools.
         root = mask_menu.TOOLS.get(command) or TOOL_ROOTS.get(command)
         result = _set_tool(TOOLS['tool.select' if command in mask_menu.TOOLS else command])
+        if (result == {'FINISHED'} and command == 'selection.marquee' and
+                hasattr(context.space_data, 'axismeld_drag_selection')):
+            # Explicit Marquee restores box selection. Q/W/E/R keep the chosen style.
+            context.space_data.axismeld_drag_selection = False
         if result == {'FINISHED'} and keyboard_tool_session and root:
             # The held menu takes a live snapshot on its first mouse press.
             return bpy.ops.view3d.axismeld_hotbox(

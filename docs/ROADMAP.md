@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R457–R469 · 建模工具包的选择与视窗拖选（开发中）
+
+- [选择控制](development/2026-12-20-toolkitselect.md) 与 [拖选](development/2026-12-20-dragselect.md) 已接入，验证排入功能完成后的清单。
+
 ## 2026-12-20 · R444–R456 · 目标焊接、折痕划动和四边形边角（开发中）
 
 - [多选焊接](development/2026-12-20-weldpaths.md)、[折痕手势](development/2026-12-20-creasegesture.md)、[边界补角](development/2026-12-20-quadcorner.md) 保留原生入口。网格边界、UV 及手势合并列入后续分项验证。

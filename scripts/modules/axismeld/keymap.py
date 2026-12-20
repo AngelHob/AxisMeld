@@ -387,6 +387,12 @@ def generate_keymaps(base, bindings):
         select_operator = DRAG_SELECTION_OPERATORS.get(name)
         if (select_operator and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type', 'WINDOW') == 'WINDOW'):
+            if select_operator == 'view3d.select_box':
+                # Both the primary tool and WM's active fallback precede the ordinary Tab search.
+                tab = {'type': 'TAB', 'value': 'PRESS'}
+                if (not any(evt and overlaps(evt, tab) for evt in bindings.values()) and
+                        not any(overlaps(evt, tab) for _, evt, _ in content['items'])):
+                    content['items'].append(('axismeld.tab_stroke', tab, None))
             # Box and lasso toggle with Shift and add with Ctrl+Shift in Maya.
             # Plain drag still uses the tool's mode, including Intersect.
             drag = {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG', 'shift': True}

@@ -58,6 +58,9 @@ struct SELECTID_Context {
   uint64_t depsgraph_last_update = 0;
   /** Two aligned views can show different subsets of the same edit mesh. */
   int axismeld_component_session = 0;
+  /** Cached SelectID policy, set only by explicit region-selection reads. */
+  bool axismeld_visible_only = false;
+  bool axismeld_external_depth = false;
 
   bool is_dirty(Depsgraph *depsgraph, RegionView3D *rv3d);
 };
@@ -76,14 +79,22 @@ uint DRW_select_buffer_context_offset_for_object_elem(Depsgraph *depsgraph,
 /**
  * Main function to read a block of pixels from the select frame buffer.
  */
-uint *DRW_select_buffer_read(
-    Depsgraph *depsgraph, ARegion *region, View3D *v3d, const rcti *rect, uint *r_buf_len);
+uint *DRW_select_buffer_read(Depsgraph *depsgraph,
+                             ARegion *region,
+                             View3D *v3d,
+                             const rcti *rect,
+                             uint *r_buf_len,
+                             bool axismeld_visible_only = false);
 /**
  * \param rect: The rectangle to sample indices from (min/max inclusive).
  * \returns a #BLI_bitmap the length of \a bitmap_len or NULL on failure.
  */
-uint *DRW_select_buffer_bitmap_from_rect(
-    Depsgraph *depsgraph, ARegion *region, View3D *v3d, const rcti *rect, uint *r_bitmap_len);
+uint *DRW_select_buffer_bitmap_from_rect(Depsgraph *depsgraph,
+                                         ARegion *region,
+                                         View3D *v3d,
+                                         const rcti *rect,
+                                         uint *r_bitmap_len,
+                                         bool axismeld_visible_only = false);
 /**
  * \param center: Circle center.
  * \param radius: Circle radius.
@@ -95,7 +106,20 @@ uint *DRW_select_buffer_bitmap_from_circle(Depsgraph *depsgraph,
                                            View3D *v3d,
                                            const int center[2],
                                            int radius,
-                                           uint *r_bitmap_len);
+                                           uint *r_bitmap_len,
+                                           bool axismeld_visible_only = false);
+/**
+ * Sample an open stroke in region pixels, including round end caps and single points.
+ * Radius is clamped to at least one pixel. Returns a selection bitmap or null on failure
+ * or if no pixel of the region is covered.
+ */
+uint *DRW_select_buffer_bitmap_from_stroke(Depsgraph *depsgraph,
+                                           ARegion *region,
+                                           View3D *v3d,
+                                           Span<int2> points,
+                                           int radius,
+                                           uint *r_bitmap_len,
+                                           bool axismeld_visible_only = false);
 /**
  * \param poly: The polygon array.
  * \param rect: Polygon boundaries.
@@ -106,7 +130,8 @@ uint *DRW_select_buffer_bitmap_from_poly(Depsgraph *depsgraph,
                                          View3D *v3d,
                                          Span<int2> poly,
                                          const rcti *rect,
-                                         uint *r_bitmap_len);
+                                         uint *r_bitmap_len,
+                                         bool axismeld_visible_only = false);
 /**
  * Samples a single pixel.
  */

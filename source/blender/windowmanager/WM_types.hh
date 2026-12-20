@@ -695,6 +695,8 @@ struct wmGesture {
   uint wait_for_input : 1;
   /** Use for gestures that can be moved, like box selection. */
   uint move : 1;
+  /** Eligible left-button Maya view box. Alt does not toggle the modal move bit. */
+  uint axismeld_alt_move : 1;
   /**
    * For gestures that support snapping,
    * stores if snapping is enabled using the modal keymap toggle.

@@ -6,6 +6,13 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Drag Select': '拖选',
+    'Temporary Drag Select': '临时拖选',
+    'Temporary Drag Selection': '临时拖选',
+    'Follow View': '跟随视图',
+    'Visible Only': '仅可见',
+    'Select Through': '穿透选择',
+    'Use Starting Component': '按起始组件决定加减选',
     'Merge to Target': '向目标合并',
     'Adjust UVs to preserve texture placement on the faces moved by Target Weld': '焊接时校正受影响面的 UV，尽量保持原贴图位置',
     'Cannot preserve UVs on this selection. Weld cancelled': '无法保留此选区的 UV，已取消焊接',

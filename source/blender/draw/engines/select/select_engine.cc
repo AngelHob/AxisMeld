@@ -141,7 +141,8 @@ struct Instance : public DrawEngine {
       state |= DRW_STATE_CULL_BACK;
     }
 
-    bool retopology_occlusion = RETOPOLOGY_ENABLED(draw_ctx->v3d) && !XRAY_ENABLED(draw_ctx->v3d);
+    const bool use_occlusion = e_data.context.axismeld_external_depth ||
+                               (RETOPOLOGY_ENABLED(draw_ctx->v3d) && !XRAY_ENABLED(draw_ctx->v3d));
     float retopology_offset = RETOPOLOGY_OFFSET(draw_ctx->v3d);
 
     for (int i : IndexRange(6)) {
@@ -173,7 +174,7 @@ struct Instance : public DrawEngine {
         sub.push_constant("select_id", 0);
         depth_only = &sub;
       }
-      if (retopology_occlusion) {
+      if (use_occlusion) {
         auto &sub = depth_only_ps.sub("Occlusion");
         sub.shader_set(sh->select_id_uniform);
         sub.push_constant("retopology_offset", 0.0f);
@@ -496,7 +497,10 @@ struct Instance : public DrawEngine {
   bool check_ob_drawface_dot(short select_mode, const View3D *v3d, eDrawType dt)
   {
     if (select_mode & SCE_SELECT_FACE) {
-      if ((dt < OB_SOLID) || XRAY_FLAG_ENABLED(v3d)) {
+      /* Do not introduce extra picking geometry merely because the view is transparent. */
+      if ((dt < OB_SOLID) || (!StaticData::get().context.axismeld_visible_only &&
+                             XRAY_FLAG_ENABLED(v3d)))
+      {
         return true;
       }
       if (v3d->overlay.edit_flag & V3D_OVERLAY_EDIT_FACE_DOT) {

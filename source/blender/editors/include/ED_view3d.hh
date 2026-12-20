@@ -109,6 +109,17 @@ void ED_view3d_axismeld_preserve_uv_set(View3D *view, bool enable);
 /** Independent material preview and EEVEE scene light filters for this viewport. */
 bool ED_view3d_axismeld_selected_lights(const View3D *view, bool rendered);
 void ED_view3d_axismeld_selected_lights_set(View3D *view, bool rendered, bool enable);
+/** Mesh gesture settings belong to a particular viewport, never to its scene or mesh. */
+enum class AxisMeldSelectionDepth : uint8_t {
+  Follow = 0,
+  Visible = 1,
+  Through = 2,
+  Automatic = 3,
+};
+AxisMeldSelectionDepth ED_view3d_axismeld_selection_depth(const View3D *view);
+void ED_view3d_axismeld_selection_depth_set(View3D *view, AxisMeldSelectionDepth depth);
+bool ED_view3d_axismeld_drag_selection(const View3D *view);
+void ED_view3d_axismeld_drag_selection_set(View3D *view, bool enable);
 float ED_view3d_axismeld_pick_angle(const View3D *view);
 void ED_view3d_axismeld_pick_angle_set(View3D *view, float angle);
 /** View-local default for explicit asset member actions. No scene or ID ownership changes. */

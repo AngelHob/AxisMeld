@@ -8,8 +8,12 @@
  * Utilities to read id buffer created in select_engine.
  */
 
+#include <algorithm>
 #include <cfloat>
 
+#include <cmath>
+
+#include "BLI_array.hh"
 #include "BLI_math_matrix.hh"
 #include "MEM_guardedalloc.h"
 
@@ -18,6 +22,8 @@
 #include "BLI_bitmap_draw_2d.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_rect.hh"
+
+#include "BLI_vector.hh"
 
 #include "DNA_layer_types.h"
 #include "DNA_scene_types.h"
@@ -31,6 +37,7 @@
 #include "DEG_depsgraph_query.hh"
 
 #include "ED_axismeld_isolate.hh"
+#include "ED_view3d.hh"
 
 #include "DRW_engine.hh"
 #include "DRW_render.hh"
@@ -66,8 +73,12 @@ bool SELECTID_Context::is_dirty(Depsgraph *depsgraph, RegionView3D *rv3d)
 /** \name Buffer of select ID's
  * \{ */
 
-uint *DRW_select_buffer_read(
-    Depsgraph *depsgraph, ARegion *region, View3D *v3d, const rcti *rect, uint *r_buf_len)
+uint *DRW_select_buffer_read(Depsgraph *depsgraph,
+                             ARegion *region,
+                             View3D *v3d,
+                             const rcti *rect,
+                             uint *r_buf_len,
+                             const bool axismeld_visible_only)
 {
   uint *buf = nullptr;
   uint buf_len = 0;
@@ -89,7 +100,19 @@ uint *DRW_select_buffer_read(
     DRW_gpu_context_enable();
 
     const int session = ed::mesh::isolate::selection_cache_key(v3d, depsgraph);
-    if (select_ctx->is_dirty(depsgraph, rv3d) || select_ctx->axismeld_component_session != session) {
+    const bool external_depth = axismeld_visible_only &&
+                                (v3d->shading.type >= OB_SOLID || RETOPOLOGY_ENABLED(v3d));
+    /* is_dirty updates the graph stamp and only checks transforms of selectable objects.
+     * The occluders have no element IDs, so invalidate their depth on graph updates too. */
+    const bool depth_dirty = external_depth &&
+                             select_ctx->depsgraph_last_update != DEG_get_update_count(depsgraph);
+    if (select_ctx->is_dirty(depsgraph, rv3d) || depth_dirty ||
+        select_ctx->axismeld_component_session != session ||
+        select_ctx->axismeld_visible_only != axismeld_visible_only ||
+        select_ctx->axismeld_external_depth != external_depth)
+    {
+      select_ctx->axismeld_visible_only = axismeld_visible_only;
+      select_ctx->axismeld_external_depth = external_depth;
       select_ctx->axismeld_component_session = session;
       /* Update drawing. */
       DRW_draw_select_id(depsgraph, region, v3d);
@@ -142,8 +165,12 @@ uint *DRW_select_buffer_read(
  *
  * \{ */
 
-uint *DRW_select_buffer_bitmap_from_rect(
-    Depsgraph *depsgraph, ARegion *region, View3D *v3d, const rcti *rect, uint *r_bitmap_len)
+uint *DRW_select_buffer_bitmap_from_rect(Depsgraph *depsgraph,
+                                         ARegion *region,
+                                         View3D *v3d,
+                                         const rcti *rect,
+                                         uint *r_bitmap_len,
+                                         const bool axismeld_visible_only)
 {
   SELECTID_Context *select_ctx = DRW_select_engine_context_get();
 
@@ -152,7 +179,8 @@ uint *DRW_select_buffer_bitmap_from_rect(
   rect_px.ymax += 1;
 
   uint buf_len;
-  uint *buf = DRW_select_buffer_read(depsgraph, region, v3d, &rect_px, &buf_len);
+  uint *buf = DRW_select_buffer_read(
+      depsgraph, region, v3d, &rect_px, &buf_len, axismeld_visible_only);
   if (buf == nullptr) {
     return nullptr;
   }
@@ -183,7 +211,8 @@ uint *DRW_select_buffer_bitmap_from_circle(Depsgraph *depsgraph,
                                            View3D *v3d,
                                            const int center[2],
                                            const int radius,
-                                           uint *r_bitmap_len)
+                                           uint *r_bitmap_len,
+                                           const bool axismeld_visible_only)
 {
   SELECTID_Context *select_ctx = DRW_select_engine_context_get();
 
@@ -193,7 +222,8 @@ uint *DRW_select_buffer_bitmap_from_circle(Depsgraph *depsgraph,
   rect.ymin = center[1] - radius;
   rect.ymax = center[1] + radius + 1;
 
-  const uint *buf = DRW_select_buffer_read(depsgraph, region, v3d, &rect, nullptr);
+  const uint *buf = DRW_select_buffer_read(
+      depsgraph, region, v3d, &rect, nullptr, axismeld_visible_only);
 
   if (buf == nullptr) {
     return nullptr;
@@ -225,6 +255,154 @@ uint *DRW_select_buffer_bitmap_from_circle(Depsgraph *depsgraph,
   return bitmap_buf;
 }
 
+/* Half-open pixel runs. A turn normally extends the latest run. Sort only the separate
+ * visits to a row, so repeated passes over an ID do not scan the same pixels again. */
+using StrokeRuns = Vector<int2, 1>;
+
+static void stroke_merge_runs(StrokeRuns &runs)
+{
+  if (runs.size() < 2) {
+    return;
+  }
+  std::sort(runs.begin(), runs.end(), [](const int2 &a, const int2 &b) { return a.x < b.x; });
+  int used = 0;
+  for (const int2 span : runs) {
+    if (used && runs[used - 1].y >= span.x) {
+      runs[used - 1].y = std::max(runs[used - 1].y, span.y);
+    }
+    else {
+      runs[used++] = span;
+    }
+  }
+  runs.resize(used);
+}
+
+static void stroke_segment(const int2 a,
+                           const int2 b,
+                           const double radius,
+                           const int width,
+                           MutableSpan<StrokeRuns> rows,
+                           rcti &bounds)
+{
+  /* Clip the scan range, not the segment. Clipping the endpoints would create false caps. */
+  if (std::max(a.x, b.x) + radius < 0 || std::min(a.x, b.x) - radius >= width) {
+    return;
+  }
+  const double height = double(rows.size());
+  const int first = int(std::clamp(std::min(a.y, b.y) - radius, 0.0, height));
+  const int end = int(std::clamp(std::max(a.y, b.y) + radius + 1.0, 0.0, height));
+  const double dx = double(b.x) - a.x, dy = double(b.y) - a.y;
+  const double length = std::hypot(dx, dy);
+  const double nx = length > 0 ? radius * dy / length : 0.0;
+  const double ny = length > 0 ? -radius * dx / length : 0.0;
+  for (int y = first; y < end; y++) {
+    double lo = width, hi = -1;
+    /* Each horizontal slice of the capsule is a single interval. Its extrema lie
+     * on the end circles or one of the two tangent segments. */
+    for (const int2 p : {a, b}) {
+      const double d = std::abs(double(y) - p.y);
+      if (d <= radius) {
+        const double x = std::sqrt((radius - d) * (radius + d));
+        lo = std::min(lo, p.x - x);
+        hi = std::max(hi, p.x + x);
+      }
+    }
+    if (dy != 0.0) {
+      for (const double side : {-1.0, 1.0}) {
+        const double t = (double(y) - a.y - side * ny) / dy;
+        if (t >= 0.0 && t <= 1.0) {
+          const double x = a.x + t * dx + side * nx;
+          lo = std::min(lo, x);
+          hi = std::max(hi, x);
+        }
+      }
+    }
+    /* Include integer samples on the tangent, allowing for projection round-off. */
+    const int left = int(std::max(0.0, std::ceil(lo - 1.0e-6)));
+    const int right = int(std::min(double(width), std::floor(hi + 1.0e-6) + 1.0));
+    if (left >= right) {
+      continue;
+    }
+    StrokeRuns &runs = rows[y];
+    if (!runs.is_empty() && runs.last().x <= right && runs.last().y >= left) {
+      runs.last().x = std::min(runs.last().x, left);
+      runs.last().y = std::max(runs.last().y, right);
+    }
+    else {
+      runs.append(int2(left, right));
+      if (runs.size() >= width) {
+        stroke_merge_runs(runs);
+      }
+    }
+    bounds.xmin = std::min(bounds.xmin, left);
+    bounds.xmax = std::max(bounds.xmax, right);
+    bounds.ymin = std::min(bounds.ymin, y);
+    bounds.ymax = std::max(bounds.ymax, y + 1);
+  }
+}
+
+uint *DRW_select_buffer_bitmap_from_stroke(Depsgraph *depsgraph,
+                                           ARegion *region,
+                                           View3D *v3d,
+                                           const Span<int2> points,
+                                           const int radius,
+                                           uint *r_bitmap_len,
+                                           const bool axismeld_visible_only)
+{
+  if (r_bitmap_len) {
+    *r_bitmap_len = 0;
+  }
+  if (points.is_empty() || region->winx <= 0 || region->winy <= 0) {
+    return nullptr;
+  }
+
+  Array<StrokeRuns> rows(region->winy);
+  rcti bounds = {region->winx, 0, region->winy, 0};
+  int2 prev = points.first();
+  const double brush = std::max(1, radius);
+  bool has_segment = false;
+  for (const int2 point : points) {
+    if (point != prev) {
+      stroke_segment(prev, point, brush, region->winx, rows, bounds);
+      prev = point;
+      has_segment = true;
+    }
+  }
+  if (!has_segment) {
+    stroke_segment(prev, prev, brush, region->winx, rows, bounds);
+  }
+  if (bounds.xmin >= bounds.xmax || bounds.ymin >= bounds.ymax) {
+    return nullptr;
+  }
+
+  const uint *buf = DRW_select_buffer_read(
+      depsgraph, region, v3d, &bounds, nullptr, axismeld_visible_only);
+  if (!buf) {
+    return nullptr;
+  }
+  const uint bitmap_len = DRW_select_engine_context_get()->max_index_drawn_len - 1;
+  BLI_bitmap *bitmap = BLI_BITMAP_NEW(bitmap_len, __func__);
+  const int stride = BLI_rcti_size_x(&bounds);
+  for (int y = bounds.ymin; y < bounds.ymax; y++) {
+    StrokeRuns &runs = rows[y];
+    stroke_merge_runs(runs);
+    const uint *row = buf + (y - bounds.ymin) * stride;
+    for (const int2 span : runs) {
+      for (int x = span.x; x < span.y; x++) {
+        const uint index = row[x - bounds.xmin] - 1;
+        if (index < bitmap_len) {
+          BLI_BITMAP_ENABLE(bitmap, index);
+        }
+      }
+    }
+  }
+  MEM_delete(buf);
+  if (r_bitmap_len) {
+    *r_bitmap_len = bitmap_len;
+  }
+  return bitmap;
+}
+
 struct PolyMaskData {
   BLI_bitmap *px;
   int width;
@@ -246,7 +424,8 @@ uint *DRW_select_buffer_bitmap_from_poly(Depsgraph *depsgraph,
                                          View3D *v3d,
                                          const Span<int2> poly,
                                          const rcti *rect,
-                                         uint *r_bitmap_len)
+                                         uint *r_bitmap_len,
+                                         const bool axismeld_visible_only)
 {
   SELECTID_Context *select_ctx = DRW_select_engine_context_get();
 
@@ -255,7 +434,8 @@ uint *DRW_select_buffer_bitmap_from_poly(Depsgraph *depsgraph,
   rect_px.ymax += 1;
 
   uint buf_len;
-  uint *buf = DRW_select_buffer_read(depsgraph, region, v3d, &rect_px, &buf_len);
+  uint *buf = DRW_select_buffer_read(
+      depsgraph, region, v3d, &rect_px, &buf_len, axismeld_visible_only);
   if (buf == nullptr) {
     return nullptr;
   }

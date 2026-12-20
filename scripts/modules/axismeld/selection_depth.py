@@ -1,13 +1,14 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Camera-based component selection, using Blender's two X-Ray channels."""
-
+"""Mesh gesture depth is per viewport. Older hosts keep the two X-Ray channels."""
 TOGGLE = 'selection.camera_depth'
 AUTOMATIC = 'selection.auto_depth'
+DRAG = 'selection.drag_style'
 COMMANDS = {
-    TOGGLE: ('Visible Only (X-Ray Off)', 'Use depth for mesh selection by turning off X-Ray in the current shading mode.'),
-    AUTOMATIC: ('Automatic Camera-Based Selection (X-Ray)',
-                'Use depth in Solid and select through in Wireframe. Turn off to use the current setting for both.'),
+    TOGGLE: ('Camera-Based Selection', 'Pick visible mesh components only. The viewport shading stays unchanged.'),
+    AUTOMATIC: ('Automatic Camera-Based Selection',
+                'Select through in Wireframe and X-Ray, visible only otherwise. Turn off to follow the viewport.'),
+    DRAG: ('Drag Select', 'Drag across mesh components to select them. Turn off to draw a selection box.'),
 }
 
 
@@ -29,9 +30,9 @@ def _target(shading, command):
     return (solid, not active) if current else (not active, wire)
 
 
-def available(context, command):
+def xray_available(context, command):
     view = getattr(context, 'space_data', None)
-    if (command not in COMMANDS or context.mode != 'EDIT_MESH' or
+    if (command not in {TOGGLE, AUTOMATIC} or context.mode != 'EDIT_MESH' or
             getattr(view, 'type', None) != 'VIEW_3D' or getattr(context.region, 'type', None) != 'WINDOW' or
             view.shading.type not in {'SOLID', 'WIREFRAME'}):
         return False, 'Edit a mesh in Solid or Wireframe view.'
@@ -43,7 +44,7 @@ def available(context, command):
     return True, ''
 
 
-def state(context, command):
+def xray_state(context, command):
     view = getattr(context, 'space_data', None)
     if getattr(view, 'type', None) != 'VIEW_3D' or context.mode != 'EDIT_MESH':
         return 'checkbox', False
@@ -56,8 +57,8 @@ def state(context, command):
     return 'checkbox', not (_pair(shading)[index] and _opacity(shading)[index] < 1.0)
 
 
-def run(context, command):
-    if not available(context, command)[0]:
+def xray_run(context, command):
+    if not xray_available(context, command)[0]:
         return {'CANCELLED'}
     shading = context.space_data.shading
     before = _pair(shading)
@@ -70,5 +71,55 @@ def run(context, command):
         if shading.show_xray != before[0]:
             shading.show_xray = before[0]
         return {'CANCELLED'}
+    context.area.tag_redraw()
+    return {'FINISHED'}
+
+
+def available(context, command):
+    view = getattr(context, 'space_data', None)
+    if (command not in COMMANDS or context.mode != 'EDIT_MESH' or
+            getattr(view, 'type', None) != 'VIEW_3D' or getattr(context.region, 'type', None) != 'WINDOW'):
+        return False, 'Requires a 3D view in Mesh Edit Mode.'
+    if command == DRAG:
+        if not hasattr(view, 'axismeld_drag_selection'):
+            return False, 'Requires a 3D view in Mesh Edit Mode.'
+    elif not hasattr(view, 'axismeld_selection_depth'):
+        return xray_available(context, command)
+    return True, ''
+
+
+def state(context, command):
+    view = getattr(context, 'space_data', None)
+    if getattr(view, 'type', None) != 'VIEW_3D' or context.mode != 'EDIT_MESH':
+        return 'checkbox', False
+    if command == DRAG:
+        return 'checkbox', getattr(view, 'axismeld_drag_selection', False)
+    policy = getattr(view, 'axismeld_selection_depth', None)
+    if policy is None:
+        return xray_state(context, command)
+    if command == AUTOMATIC:
+        return 'checkbox', policy == 'AUTO'
+    if policy == 'FOLLOW':
+        # Match XRAY_FLAG_ENABLED, including an opacity of 100 percent.
+        return 'checkbox', not _pair(view.shading)[int(view.shading.type == 'WIREFRAME')]
+    if policy == 'AUTO':
+        shading = view.shading
+        return 'checkbox', (shading.type != 'WIREFRAME' and not
+                            (shading.type == 'SOLID' and shading.show_xray and shading.xray_alpha < 1.0))
+    return 'checkbox', policy == 'VISIBLE'
+
+
+def run(context, command):
+    if not available(context, command)[0]:
+        return {'CANCELLED'}
+    view = context.space_data
+    if command == DRAG:
+        view.axismeld_drag_selection = not view.axismeld_drag_selection
+    elif not hasattr(view, 'axismeld_selection_depth'):
+        return xray_run(context, command)
+    elif command == AUTOMATIC:
+        view.axismeld_selection_depth = 'FOLLOW' if state(context, command)[1] else 'AUTO'
+    else:
+        view.axismeld_selection_depth = 'THROUGH' if state(context, command)[1] else 'VISIBLE'
     context.area.tag_redraw()
     return {'FINISHED'}

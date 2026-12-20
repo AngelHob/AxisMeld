@@ -58,11 +58,13 @@
 #include "BKE_workspace.hh"
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_toolsystem.hh"
 #include "WM_types.hh"
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
+#include "RNA_prototypes.hh"
 #include "RNA_enum_types.hh"
 
 #include "ED_armature.hh"
@@ -99,6 +101,7 @@
 #include "ANIM_armature.hh"
 
 #include "view3d_axismeld.hh"
+#include "view3d_axismeld_drag.hh"
 #include "view3d_intern.hh" /* own include */
 
 // #include "BLI_time_utildefines.hh"
@@ -314,7 +317,7 @@ static bool edbm_backbuf_check_and_select_verts(EditSelectBuf_Cache *esel,
 
   const BLI_bitmap *select_bitmap = esel->select_bitmap;
   uint index = DRW_select_buffer_context_offset_for_object_elem(depsgraph, ob, SCE_SELECT_VERTEX);
-  if (index == 0) {
+  if (!select_bitmap || index == 0) {
     return false;
   }
 
@@ -388,7 +391,7 @@ static bool edbm_backbuf_check_and_select_faces(EditSelectBuf_Cache *esel,
 
   const BLI_bitmap *select_bitmap = esel->select_bitmap;
   uint index = DRW_select_buffer_context_offset_for_object_elem(depsgraph, ob, SCE_SELECT_FACE);
-  if (index == 0) {
+  if (!select_bitmap || index == 0) {
     return false;
   }
 
@@ -883,6 +886,31 @@ static void do_lasso_select_mesh__doSelectFace(void *user_data,
   }
 }
 
+struct AxisMeldMeshDepth {
+  bool use_zbuf;
+  bool visible_only;
+};
+
+static AxisMeldMeshDepth mesh_gesture_depth(const ViewContext &vc)
+{
+  if (vc.C && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && ED_view3d_axismeld_maya_panel(vc.C)) {
+    switch (ED_view3d_axismeld_selection_depth(vc.v3d)) {
+      case AxisMeldSelectionDepth::Visible:
+        return {true, true};
+      case AxisMeldSelectionDepth::Through:
+        return {false, false};
+      case AxisMeldSelectionDepth::Automatic: {
+        const bool visible = vc.v3d->shading.type != OB_WIRE && !XRAY_ACTIVE(vc.v3d);
+        return {visible, visible};
+      }
+      case AxisMeldSelectionDepth::Follow:
+        break;
+    }
+  }
+  /* Blender's normal edit selection uses the flag, even at 100% X-Ray opacity. */
+  return {!XRAY_FLAG_ENABLED(vc.v3d), false};
+}
+
 static bool do_lasso_select_mesh(const ViewContext *vc,
                                  wmGenericUserData *wm_userdata,
                                  const Span<int2> mcoords,
@@ -916,7 +944,7 @@ static bool do_lasso_select_mesh(const ViewContext *vc,
 
   GPU_matrix_set(vc->rv3d->viewmat);
 
-  const bool use_zbuf = !XRAY_FLAG_ENABLED(vc->v3d);
+  const auto [use_zbuf, visible_only] = mesh_gesture_depth(*vc);
 
   EditSelectBuf_Cache *esel = static_cast<EditSelectBuf_Cache *>(wm_userdata->data);
   if (use_zbuf) {
@@ -924,7 +952,7 @@ static bool do_lasso_select_mesh(const ViewContext *vc,
       editselect_buf_cache_init_with_generic_userdata(wm_userdata, vc, ts->selectmode);
       esel = static_cast<EditSelectBuf_Cache *>(wm_userdata->data);
       esel->select_bitmap = DRW_select_buffer_bitmap_from_poly(
-          vc->depsgraph, vc->region, vc->v3d, mcoords, &rect, nullptr);
+          vc->depsgraph, vc->region, vc->v3d, mcoords, &rect, nullptr, visible_only);
     }
   }
 
@@ -947,18 +975,20 @@ static bool do_lasso_select_mesh(const ViewContext *vc,
                                                   vc->depsgraph, vc->obedit, SCE_SELECT_EDGE) :
                                               0;
 
-    const eV3DProjTest clip_flag = V3D_PROJ_TEST_CLIP_NEAR |
-                                   (use_zbuf ? eV3DProjTest(0) : V3D_PROJ_TEST_CLIP_BB);
-    /* Fully inside. */
-    mesh_foreachScreenEdge_clip_bb_segment(
-        vc, do_lasso_select_mesh__doSelectEdge_pass0, &data_for_edge, clip_flag);
-    if (data.is_done == false) {
-      /* Fall back to partially inside.
-       * Clip content to account for edges partially behind the view. */
-      mesh_foreachScreenEdge_clip_bb_segment(vc,
-                                             do_lasso_select_mesh__doSelectEdge_pass1,
-                                             &data_for_edge,
-                                             clip_flag | V3D_PROJ_TEST_CLIP_CONTENT_DEFAULT);
+    if (!visible_only || (esel->select_bitmap && data_for_edge.backbuf_offset)) {
+      const eV3DProjTest clip_flag = V3D_PROJ_TEST_CLIP_NEAR |
+                                     (use_zbuf ? eV3DProjTest(0) : V3D_PROJ_TEST_CLIP_BB);
+      /* Fully inside. */
+      mesh_foreachScreenEdge_clip_bb_segment(
+          vc, do_lasso_select_mesh__doSelectEdge_pass0, &data_for_edge, clip_flag);
+      if (data.is_done == false) {
+        /* Fall back to partially inside.
+         * Clip content to account for edges partially behind the view. */
+        mesh_foreachScreenEdge_clip_bb_segment(vc,
+                                               do_lasso_select_mesh__doSelectEdge_pass1,
+                                               &data_for_edge,
+                                               clip_flag | V3D_PROJ_TEST_CLIP_CONTENT_DEFAULT);
+      }
     }
   }
 
@@ -4350,13 +4380,115 @@ static void do_mesh_box_select__doSelectFace(void *user_data,
     data->is_changed = true;
   }
 }
+
+/* Only inspect the pre-gesture selection. History can identify an explicit vertex even if
+ * selecting its neighbors has also selected every incident edge. Box selections themselves
+ * need not populate history, so include independent components from the current flags too. */
+static short axismeld_box_mesh_domains(const BMesh *mesh)
+{
+  if (!mesh || mesh->totvertsel == 0) {
+    return 0;
+  }
+  const auto selected = [](const auto *elem) {
+    return BM_elem_flag_test(elem, BM_ELEM_SELECT) && !BM_elem_flag_test(elem, BM_ELEM_HIDDEN);
+  };
+  short domains = 0;
+  for (const BMEditSelection &item : mesh->selected) {
+    if (!selected(item.ele)) {
+      continue;
+    }
+    if (item.htype == BM_VERT) {
+      return SCE_SELECT_VERTEX;
+    }
+    if (item.htype == BM_EDGE) {
+      domains |= SCE_SELECT_EDGE;
+    }
+    else if (item.htype == BM_FACE) {
+      domains |= SCE_SELECT_FACE;
+    }
+  }
+
+  /* BMesh iterators take a mutable mesh, even for reading. */
+  BMesh *bm = const_cast<BMesh *>(mesh);
+  BMIter iter;
+  BMVert *vert;
+  BM_ITER_MESH (vert, &iter, bm, BM_VERTS_OF_MESH) {
+    if (!selected(vert)) {
+      continue;
+    }
+    BMIter incident;
+    BMEdge *edge;
+    bool from_edge = false;
+    BM_ITER_ELEM (edge, &incident, vert, BM_EDGES_OF_VERT) {
+      if (selected(edge)) {
+        from_edge = true;
+        break;
+      }
+    }
+    if (!from_edge) {
+      return SCE_SELECT_VERTEX;
+    }
+  }
+  if (domains & SCE_SELECT_EDGE) {
+    return SCE_SELECT_EDGE;
+  }
+  BMEdge *edge;
+  BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
+    if (!selected(edge)) {
+      continue;
+    }
+    BMIter incident;
+    BMFace *face;
+    bool from_face = false;
+    BM_ITER_ELEM (face, &incident, edge, BM_FACES_OF_EDGE) {
+      if (selected(face)) {
+        from_face = true;
+        domains |= SCE_SELECT_FACE;
+        break;
+      }
+    }
+    if (!from_face) {
+      return SCE_SELECT_EDGE;
+    }
+  }
+  return domains;
+}
+
+static short axismeld_box_mesh_override(const bContext *C, const ViewContext &vc)
+{
+  if (vc.obedit->type != OB_MESH ||
+      vc.scene->toolsettings->selectmode != (SCE_SELECT_VERTEX | SCE_SELECT_EDGE | SCE_SELECT_FACE) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_window(C) ||
+      !screen_maya_layout(CTX_wm_window(C)))
+  {
+    return 0;
+  }
+
+  short domains = 0;
+  FOREACH_OBJECT_IN_MODE_BEGIN (
+      vc.bmain, vc.scene, vc.view_layer, vc.v3d, vc.obedit->type, vc.obedit->mode, ob_iter)
+  {
+    domains |= axismeld_box_mesh_domains(BKE_editmesh_bmesh_get(ob_iter));
+    if (domains & SCE_SELECT_VERTEX) {
+      break;
+    }
+  }
+  FOREACH_OBJECT_IN_MODE_END;
+  if (domains == 0 || (domains & SCE_SELECT_VERTEX)) {
+    return SCE_SELECT_VERTEX;
+  }
+  return (domains & SCE_SELECT_EDGE) ? SCE_SELECT_EDGE : SCE_SELECT_FACE;
+}
+
 static bool do_mesh_box_select(const ViewContext *vc,
                                wmGenericUserData *wm_userdata,
                                const rcti *rect,
-                               const eSelectOp sel_op)
+                               const eSelectOp sel_op,
+                               const short mode_override)
 {
   BoxSelectUserData data;
   ToolSettings *ts = vc->scene->toolsettings;
+  const short select_mode = mode_override ? mode_override : ts->selectmode;
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc->obedit);
 
   view3d_userdata_boxselect_init(&data, vc, rect, sel_op);
@@ -4378,19 +4510,25 @@ static bool do_mesh_box_select(const ViewContext *vc,
 
   GPU_matrix_set(vc->rv3d->viewmat);
 
-  const bool use_zbuf = !XRAY_FLAG_ENABLED(vc->v3d);
+  const auto [use_zbuf, visible_only] = mesh_gesture_depth(*vc);
 
   EditSelectBuf_Cache *esel = static_cast<EditSelectBuf_Cache *>(wm_userdata->data);
   if (use_zbuf) {
     if (wm_userdata->data == nullptr) {
-      editselect_buf_cache_init_with_generic_userdata(wm_userdata, vc, ts->selectmode);
+      editselect_buf_cache_init_with_generic_userdata(wm_userdata, vc, select_mode);
       esel = static_cast<EditSelectBuf_Cache *>(wm_userdata->data);
       esel->select_bitmap = DRW_select_buffer_bitmap_from_rect(
-          vc->depsgraph, vc->region, vc->v3d, rect, nullptr);
+          vc->depsgraph, vc->region, vc->v3d, rect, nullptr, visible_only);
     }
   }
 
-  if (ts->selectmode & SCE_SELECT_VERTEX) {
+  /* The native deselect callbacks consult the BMesh mode to preserve shared vertices and
+   * edges. Do not change the persistent edit or tool settings, or convert the selection. */
+  const short saved_mode = bm->selectmode;
+  if (mode_override) {
+    bm->selectmode = mode_override;
+  }
+  if (select_mode & SCE_SELECT_VERTEX) {
     if (use_zbuf) {
       data.is_changed |= edbm_backbuf_check_and_select_verts(
           esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, sel_op);
@@ -4400,7 +4538,7 @@ static bool do_mesh_box_select(const ViewContext *vc,
           vc, do_mesh_box_select__doSelectVert, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
     }
   }
-  if (ts->selectmode & SCE_SELECT_EDGE) {
+  if (select_mode & SCE_SELECT_EDGE) {
     /* Does both use_zbuf and non-use_zbuf versions (need screen cos for both) */
     BoxSelectUserData_ForMeshEdge cb_data{};
     cb_data.data = &data;
@@ -4411,20 +4549,25 @@ static bool do_mesh_box_select(const ViewContext *vc,
 
     const eV3DProjTest clip_flag = V3D_PROJ_TEST_CLIP_NEAR |
                                    (use_zbuf ? eV3DProjTest(0) : V3D_PROJ_TEST_CLIP_BB);
-    /* Fully inside. */
-    mesh_foreachScreenEdge_clip_bb_segment(
-        vc, do_mesh_box_select__doSelectEdge_pass0, &cb_data, clip_flag);
-    if (data.is_done == false) {
-      /* Fall back to partially inside.
-       * Clip content to account for edges partially behind the view. */
-      mesh_foreachScreenEdge_clip_bb_segment(vc,
-                                             do_mesh_box_select__doSelectEdge_pass1,
-                                             &cb_data,
-                                             clip_flag | V3D_PROJ_TEST_CLIP_CONTENT_DEFAULT);
+    /* A missing depth-buffer offset must not turn this object's edges into X-Ray hits. */
+    if (!use_zbuf || (!mode_override && !visible_only) ||
+        (esel->select_bitmap && cb_data.backbuf_offset))
+    {
+      /* Fully inside. */
+      mesh_foreachScreenEdge_clip_bb_segment(
+          vc, do_mesh_box_select__doSelectEdge_pass0, &cb_data, clip_flag);
+      if (data.is_done == false) {
+        /* Fall back to partially inside.
+         * Clip content to account for edges partially behind the view. */
+        mesh_foreachScreenEdge_clip_bb_segment(vc,
+                                               do_mesh_box_select__doSelectEdge_pass1,
+                                               &cb_data,
+                                               clip_flag | V3D_PROJ_TEST_CLIP_CONTENT_DEFAULT);
+      }
     }
   }
 
-  if (ts->selectmode & SCE_SELECT_FACE) {
+  if (select_mode & SCE_SELECT_FACE) {
     if (use_zbuf) {
       data.is_changed |= edbm_backbuf_check_and_select_faces(
           esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, sel_op);
@@ -4436,7 +4579,10 @@ static bool do_mesh_box_select(const ViewContext *vc,
   }
 
   if (data.is_changed) {
-    EDBM_selectmode_flush(bm, vc->em->selectmode);
+    EDBM_selectmode_flush(bm, mode_override ? mode_override : vc->em->selectmode);
+  }
+  if (mode_override) {
+    bm->selectmode = saved_mode;
   }
 
   if (data.uv_selctx) {
@@ -4838,8 +4984,185 @@ static bool do_curves_sculpt_box_select(const ViewContext &vc,
   return do_curves_select_box(vc, object, rect, sel_op);
 }
 
+static bool axismeld_mesh_gesture_context(bContext *C)
+{
+  return STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_view3d(C) &&
+         CTX_wm_region_view3d(C) && CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH &&
+         ED_view3d_axismeld_maya_panel(C);
+}
+
+/** The entire stroke uses the starting domain and the starting component's selection state.
+ * Defer mesh edits to release. Escape needs no rollback and tool handoff commits one undo step. */
+static wmOperatorStatus axismeld_drag_select_exec(bContext *C, wmOperator *op)
+{
+  const Array<int2> points = WM_gesture_lasso_path_to_array(C, op);
+  if (points.is_empty() || !axismeld_mesh_gesture_context(C)) {
+    return OPERATOR_CANCELLED;
+  }
+
+  Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
+  view3d_operator_needs_gpu(C);
+  BKE_object_update_select_id(CTX_data_main(C));
+  ViewContext vc = ED_view3d_viewcontext_init(C, depsgraph);
+  if (!vc.obedit || vc.obedit->type != OB_MESH) {
+    return OPERATOR_CANCELLED;
+  }
+  ToolSettings *ts = vc.scene->toolsettings;
+  const short override_mode = axismeld_box_mesh_override(C, vc);
+  const short mode = override_mode ? override_mode : ts->selectmode;
+  const int radius = std::max(1, int(3.0f * UI_SCALE_FAC + 0.5f));
+  const auto [use_zbuf, visible_only] = mesh_gesture_depth(vc);
+  wmGenericUserData owner = {nullptr, nullptr, false};
+  EditSelectBuf_Cache *esel = nullptr;
+  GPU_matrix_set(vc.rv3d->viewmat);
+  if (use_zbuf) {
+    editselect_buf_cache_init_with_generic_userdata(&owner, &vc, mode);
+    esel = static_cast<EditSelectBuf_Cache *>(owner.data);
+  }
+  eSelectOp sel_op = eSelectOp(RNA_enum_get(op->ptr, "mode"));
+  if (RNA_boolean_get(op->ptr, "axismeld_drag_seed")) {
+    sel_op = axismeld_drag_seed_selected(vc, points.first(), radius, mode, use_zbuf, visible_only) ?
+                 SEL_OP_SUB :
+                 SEL_OP_ADD;
+  }
+  if (use_zbuf) {
+    esel->select_bitmap = DRW_select_buffer_bitmap_from_stroke(
+        depsgraph, vc.region, vc.v3d, points, radius, nullptr, visible_only);
+    if (!esel->select_bitmap) {
+      WM_generic_user_data_free(&owner);
+      return OPERATOR_CANCELLED;
+    }
+  }
+
+  bool changed_multi = false;
+  Set<const void *> visited;
+  FOREACH_OBJECT_IN_MODE_BEGIN (
+      vc.bmain, vc.scene, vc.view_layer, vc.v3d, vc.obedit->type, vc.obedit->mode, ob_iter)
+  {
+    if (!visited.add(ob_iter->data)) {
+      continue;
+    }
+    ED_view3d_viewcontext_init_object(&vc, ob_iter);
+    vc.em = BKE_editmesh_from_object(vc.obedit);
+    BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
+    ED_view3d_init_mats_rv3d(vc.obedit, vc.rv3d);
+    bool changed = false;
+    if (SEL_OP_USE_PRE_DESELECT(sel_op) && bm->totvertsel) {
+      EDBM_flag_disable_all(bm, BM_ELEM_SELECT);
+      changed = true;
+    }
+    std::unique_ptr<UVSyncSelectFromMesh> uv = UVSyncSelectFromMesh::create_if_needed(*ts, *bm);
+    const short saved_mode = bm->selectmode;
+    if (override_mode) {
+      bm->selectmode = mode;
+    }
+    if (use_zbuf) {
+      if (mode & SCE_SELECT_VERTEX) {
+        changed |= edbm_backbuf_check_and_select_verts(
+            esel, depsgraph, vc.obedit, bm, uv.get(), sel_op);
+      }
+      if (mode & SCE_SELECT_EDGE) {
+        changed |= edbm_backbuf_check_and_select_edges(
+            esel, depsgraph, vc.obedit, bm, uv.get(), sel_op);
+      }
+      if (mode & SCE_SELECT_FACE) {
+        changed |= edbm_backbuf_check_and_select_faces(
+            esel, depsgraph, vc.obedit, bm, uv.get(), sel_op);
+      }
+    }
+    else {
+      changed |= axismeld_drag_select_through(&vc, points, radius, mode, sel_op, uv.get());
+    }
+    if (changed) {
+      EDBM_selectmode_flush(bm, mode);
+    }
+    bm->selectmode = saved_mode;
+    if (uv) {
+      uv->apply();
+    }
+    if (changed) {
+      DEG_id_tag_update(vc.obedit->data, ID_RECALC_SELECT);
+      WM_event_add_notifier(C, NC_GEOM | ND_SELECT, vc.obedit->data);
+      changed_multi = true;
+    }
+  }
+  FOREACH_OBJECT_IN_MODE_END;
+  WM_generic_user_data_free(&owner);
+  return changed_multi ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+static wmOperatorStatus view3d_box_select_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  const bool tab = RNA_boolean_get(op->ptr, "axismeld_tab_drag");
+  const bool eligible = axismeld_mesh_gesture_context(C);
+  if (tab && !eligible) {
+    return OPERATOR_CANCELLED;
+  }
+  if (!tab && !(eligible && event->type == LEFTMOUSE &&
+                ELEM(event->val, KM_PRESS_DRAG, KM_PRESS) && !(event->modifier & KM_ALT) &&
+                ED_view3d_axismeld_drag_selection(CTX_wm_view3d(C))))
+  {
+    return WM_gesture_box_invoke(C, op, event);
+  }
+  /* A script invokes the temporary gesture from its left-press callback. The window event
+   * state may still carry the Tab key type. The actual press point is in event->xy. */
+  wmEvent press = *event;
+  if (tab) {
+    press.type = LEFTMOUSE;
+    press.val = KM_PRESS;
+  }
+  const bool seed = tab || ((event->modifier & KM_SHIFT) &&
+                            RNA_enum_get(op->ptr, "mode") == SEL_OP_XOR);
+  RNA_boolean_set(op->ptr, "axismeld_drag_seed", seed);
+  RNA_boolean_set(op->ptr, "axismeld_open_stroke", true);
+  const wmOperatorStatus result = WM_gesture_lines_invoke(C, op, &press);
+  if ((result & OPERATOR_RUNNING_MODAL) && press.val == KM_PRESS_DRAG) {
+    /* Keep the segment covered while Blender was waiting for its drag threshold. */
+    press.type = MOUSEMOVE;
+    press.val = KM_NOTHING;
+    WM_gesture_lines_modal(C, op, &press);
+  }
+  return result;
+}
+
+static wmOperatorStatus view3d_box_select_modal(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  const wmGesture *gesture = static_cast<const wmGesture *>(op->customdata);
+  if (gesture->type != WM_GESTURE_LINES) {
+    return WM_gesture_box_modal(C, op, event);
+  }
+  if (!axismeld_mesh_gesture_context(C) || event->type == WINDEACTIVATE ||
+      (event->type == EVT_MODAL_MAP && event->val == GESTURE_MODAL_CANCEL) ||
+      (event->type == RIGHTMOUSE && event->val == KM_PRESS))
+  {
+    WM_gesture_lines_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  if (event->type == MIDDLEMOUSE || event->type == RIGHTMOUSE) {
+    return OPERATOR_RUNNING_MODAL;
+  }
+  /* Box Select's modal keymap translates button release before it reaches this operator.
+   * Keep the original operation rather than interpreting the mapped release as a new mode. */
+  if ((event->type == LEFTMOUSE && event->val == KM_RELEASE) ||
+      (event->type == EVT_MODAL_MAP &&
+       ELEM(event->val, GESTURE_MODAL_SELECT, GESTURE_MODAL_DESELECT)))
+  {
+    wmEvent end = *event;
+    end.type = MOUSEMOVE;
+    end.val = KM_NOTHING;
+    WM_gesture_lines_modal(C, op, &end);
+    end.type = EVT_MODAL_MAP;
+    end.val = WM_TOOL_CONFIRM;
+    return WM_gesture_lines_modal(C, op, &end);
+  }
+  return WM_gesture_lines_modal(C, op, event);
+}
+
 static wmOperatorStatus view3d_box_select_exec(bContext *C, wmOperator *op)
 {
+  if (RNA_boolean_get(op->ptr, "axismeld_open_stroke")) {
+    return axismeld_drag_select_exec(C, op);
+  }
   Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
   rcti rect;
   bool changed_multi = false;
@@ -4857,6 +5180,8 @@ static wmOperatorStatus view3d_box_select_exec(bContext *C, wmOperator *op)
   WM_operator_properties_border_to_rcti(op, &rect);
 
   if (vc.obedit) {
+    /* SET clears each object in turn and all objects share the first selection bitmap. */
+    const short mesh_mode_override = axismeld_box_mesh_override(C, vc);
     FOREACH_OBJECT_IN_MODE_BEGIN (
         vc.bmain, vc.scene, vc.view_layer, vc.v3d, vc.obedit->type, vc.obedit->mode, ob_iter)
     {
@@ -4866,7 +5191,7 @@ static wmOperatorStatus view3d_box_select_exec(bContext *C, wmOperator *op)
       switch (vc.obedit->type) {
         case OB_MESH:
           vc.em = BKE_editmesh_from_object(vc.obedit);
-          changed = do_mesh_box_select(&vc, wm_userdata, &rect, sel_op);
+          changed = do_mesh_box_select(&vc, wm_userdata, &rect, sel_op, mesh_mode_override);
           if (changed) {
             DEG_id_tag_update(vc.obedit->data, ID_RECALC_SELECT);
             WM_event_add_notifier(C, NC_GEOM | ND_SELECT, vc.obedit->data);
@@ -4988,9 +5313,9 @@ void VIEW3D_OT_select_box(wmOperatorType *ot)
   ot->idname = "VIEW3D_OT_select_box";
 
   /* API callbacks. */
-  ot->invoke = WM_gesture_box_invoke;
+  ot->invoke = view3d_box_select_invoke;
   ot->exec = view3d_box_select_exec;
-  ot->modal = WM_gesture_box_modal;
+  ot->modal = view3d_box_select_modal;
   ot->poll = view3d_selectable_data;
   ot->cancel = WM_gesture_box_cancel;
 
@@ -5000,6 +5325,14 @@ void VIEW3D_OT_select_box(wmOperatorType *ot)
   /* rna */
   WM_operator_properties_gesture_box(ot);
   WM_operator_properties_select_operation(ot);
+  PropertyRNA *prop = RNA_def_collection_runtime(ot->srna, "path", RNA_OperatorMousePath, "Path", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "axismeld_tab_drag", false, "Temporary Drag Select", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "axismeld_open_stroke", false, "Drag Select", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "axismeld_drag_seed", false, "Use Starting Component", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 /** \} */
@@ -5130,7 +5463,7 @@ static bool mesh_circle_select(const ViewContext *vc,
   view3d_userdata_circleselect_init(&data, vc, select, mval, rad);
   data.bm = bm;
 
-  const bool use_zbuf = !XRAY_FLAG_ENABLED(vc->v3d);
+  const auto [use_zbuf, visible_only] = mesh_gesture_depth(*vc);
 
   if (use_zbuf) {
     if (wm_userdata->data == nullptr) {
@@ -5142,7 +5475,7 @@ static bool mesh_circle_select(const ViewContext *vc,
   if (use_zbuf) {
     if (esel->select_bitmap == nullptr) {
       esel->select_bitmap = DRW_select_buffer_bitmap_from_circle(
-          vc->depsgraph, vc->region, vc->v3d, mval, int(rad + 1.0f), nullptr);
+          vc->depsgraph, vc->region, vc->v3d, mval, int(rad + 1.0f), nullptr, visible_only);
     }
   }
 
