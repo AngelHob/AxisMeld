@@ -926,11 +926,11 @@ class VIEW3D_MT_axismeld_viewport(Menu):
         groups = (
             ('GEOMETRY', 'CURVE', 'nurbs_cvs', 'SURF', 'nurbs_hulls', 'MESH'),
             ('CONSTRUCTION_PLANES', 'SUBDIVISON_SURFACES'),
-            ('FX', 'HAIR', 'DYNAMICS', 'DYNAMIC_CONSTRAINTS', 'FLUIDS', 'NCLOTHS', 'NPARTICLES',
+            ('FX', 'HAIR', 'FOLLICLES', 'DYNAMICS', 'DYNAMIC_CONSTRAINTS', 'FLUIDS', 'NCLOTHS', 'NPARTICLES',
              'NRIGIDS', 'PARTICLE_INSTANCERS'),
             ('RIGGING', 'LATTICES', 'JOINTS', 'EMPTY', 'IMAGE_PLANES', 'MOTION_TRAILS', 'pivots', 'handles'),
             ('LIGHTING', 'CAMERA', 'LIGHT', 'HOLD_OUTS'),
-            ('UTILITIES', 'STROKES', 'GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION', 'DIMENSIONS'),
+            ('UTILITIES', 'STROKES', 'CLIP_GHOSTS', 'GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION', 'DIMENSIONS'),
         )
         for index, group in enumerate(groups):
             if index:

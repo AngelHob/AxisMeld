@@ -1743,6 +1743,17 @@ static const EnumPropertyItem *rna_SpaceView3D_axismeld_preview_transform_itemf(
   return items;
 }
 
+static float rna_SpaceView3D_axismeld_joint_size_get(PointerRNA *ptr)
+{
+  return static_cast<const View3D *>(ptr->data)->runtime.axismeld_joint_size_get();
+}
+
+static void rna_SpaceView3D_axismeld_joint_size_set(PointerRNA *ptr, float value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  view->runtime.axismeld_joint_size = value >= 0.01f && value <= 5.0f ? value : 1.0f;
+}
+
 static float rna_SpaceView3D_axismeld_manipulator_size_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
@@ -7567,6 +7578,20 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Preview View Transform", "Override the display view only in this viewport");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_joint_size", PROP_FLOAT, PROP_NONE);
+  RNA_def_property_float_funcs(prop,
+                               "rna_SpaceView3D_axismeld_joint_size_get",
+                               "rna_SpaceView3D_axismeld_joint_size_set",
+                               nullptr);
+  RNA_def_property_range(prop, 0.01f, 5.0f);
+  RNA_def_property_ui_range(prop, 0.01f, 5.0f, 1.0f, 2);
+  RNA_def_property_float_default(prop, 1.0f);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(
+      prop, "Bone Endpoint Size", "Scale bone endpoint spheres in this Maya viewport only");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_manipulator_size", PROP_FLOAT, PROP_NONE);

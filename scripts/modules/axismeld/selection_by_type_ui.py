@@ -15,6 +15,12 @@ def _available(context):
 
 
 def _matches(obj, action):
+    if action == 'ATTACHED_HAIR':
+        if obj.type != 'CURVES' or not obj.data or obj.data.is_missing:
+            return False
+        surface = obj.data.surface
+        return bool(surface and surface.type == 'MESH' and not surface.is_missing and
+                    surface.data and not surface.data.is_missing)
     if action == 'STROKES':
         return obj.type == 'GREASEPENCIL'
     if action == 'RIGID_BODY':

@@ -112,6 +112,9 @@ def _modify_option(reference, command):
 
 
 def _primitive_option(reference, command):
+    if command == 'object.assembly_definition' and _fixed_pair(
+            reference, 'maya.common.create.scene_assembly.assembly_definition', '', ''):
+        return command + '.options'
     if command == 'curve.sweep_copy' and _fixed_pair(reference, 'maya.common.create.sweep_mesh', '', ''):
         return command + '.options'
     entry = create_object_entries.resolve(reference, command) or curve_create_option(reference, command)
@@ -330,6 +333,7 @@ _RESOLVERS = {
     'modeling.mesh_display': _mesh_display_option,
 }
 DIALOGS = frozenset({
+    'object.assembly_definition.options',
     'curve.sweep_copy.options', 'curve.radius.options', 'curve.weight.options',
     *create_object_entries.OPTIONS, *CURVE_CREATE_OPTIONS,
     'transform.proportional.options', 'display.attribute_samples.options',
@@ -393,6 +397,9 @@ def resolve(root, reference, command):
             if command == edit_keys.PASTE:
                 return edit_keys.PASTE_OPTIONS, 'Choose a start frame and paste without replacing existing keys'
             return edit_keys.OPTIONS[command], 'Limit the selected keys to a time range'
+    if (root == 'common.edit' and command == edit_keys.BAKE and
+            _fixed_pair(reference, edit_keys.ROWS[edit_keys.BAKE], 'BakeSimulation')):
+        return edit_keys.BAKE_OPTIONS, 'Choose a range and frame step for baking selected visual transforms'
     if (root == 'common.edit' and command == edit_keys.SCALE and
             _fixed_pair(reference, edit_keys.ROWS[edit_keys.SCALE], 'ScaleKeys')):
         return edit_keys.SCALE_OPTIONS, 'Scale selected Graph Editor key times around a chosen frame'

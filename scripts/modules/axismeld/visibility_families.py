@@ -7,6 +7,7 @@ import bpy
 from bpy.props import EnumProperty
 
 from .construction_visibility import _LayerVisibility, _PAGE, _reachable, _snapshot, _text
+from .context_view import camera_hidden
 from .selection_by_type_ui import _matches
 from .visibility_family_entries import FAMILIES
 
@@ -14,13 +15,15 @@ from .visibility_family_entries import FAMILIES
 _ZH = {'TEXTURE_CONTROL': '纹理坐标空物体',
        'FLUID_DOMAIN': '流体域', 'CLOTH': '布料物体', 'HAIR': '毛发曲线物体',
        'STROKES': '蜡笔物体', 'IK_TARGET': 'IK 目标物体',
-       'COLLISION': '碰撞网格',
+       'RIGID_CONSTRAINT': '刚体约束物体', 'PARTICLE_EMITTER': '粒子发射物体',
+       'COLLISION': '碰撞网格', 'ATTACHED_HAIR': '附着曲面的毛发曲线',
        'KINEMATICS': '骨架与 IK 目标物体', 'SPHERE_CAST': '球形投射控制物体',
        'SKIN_RIG': '蒙皮骨架物体', 'BONE_CONTROL': '骨骼控制空物体'}
 _RELATIONS = frozenset({'IK_TARGET', 'KINEMATICS', 'SPHERE_CAST', 'SKIN_RIG', 'BONE_CONTROL', 'TEXTURE_CONTROL'})
-_KINDS = {'HAIR': 'CURVES', 'STROKES': 'GREASEPENCIL', 'CLOTH': 'MESH', 'FLUID_DOMAIN': 'MESH',
+_KINDS = {'HAIR': 'CURVES', 'ATTACHED_HAIR': 'CURVES', 'STROKES': 'GREASEPENCIL', 'CLOTH': 'MESH', 'FLUID_DOMAIN': 'MESH',
           'COLLISION': 'MESH', 'TEXTURE_CONTROL': 'EMPTY',
           'SKIN_RIG': 'ARMATURE', 'BONE_CONTROL': 'EMPTY'}
+_DIRECT_ROLES = frozenset({'RIGID_CONSTRAINT', 'PARTICLE_EMITTER'})
 _SUFFIX = {'GREASEPENCIL': 'grease_pencil', 'SURFACE': 'surf'}
 
 
@@ -40,7 +43,8 @@ def _allowed(family, context):
             not context.view_layer or not view or view.type != 'VIEW_3D' or _isolated(view)):
         return False
     # Mixed families have no single type switch. Resolve actual targets only on invocation.
-    if family not in FAMILIES or (family not in _KINDS and family not in _RELATIONS):
+    if family not in FAMILIES or (family not in _KINDS and family not in _RELATIONS and
+                                  family not in _DIRECT_ROLES):
         return False
     if family in _KINDS and not _type_visible(view, _KINDS[family]):
         return False
@@ -64,12 +68,17 @@ def _targets(context, family, show):
         if controllers is not None:
             if obj not in controllers or not _type_visible(context.space_data, obj.type):
                 continue
+        elif family in _DIRECT_ROLES:
+            if not _type_visible(context.space_data, obj.type):
+                continue
         elif obj.type != _KINDS[family]:
             continue
         if (obj.mode != 'OBJECT' or not obj.is_editable or
                 obj.library or obj.override_library or obj.hide_viewport or
                 obj.hide_get(view_layer=layer) != show or
-                (obj.type == 'MESH' and controllers is None and not _matches(obj, family))):
+                (controllers is None and (obj.type == 'MESH' or family == 'ATTACHED_HAIR' or family in _DIRECT_ROLES) and
+                 not _matches(obj, family)) or
+                ((family in _DIRECT_ROLES or family == 'ATTACHED_HAIR') and camera_hidden(context, obj))):
             continue
         if show or obj.visible_get(view_layer=layer, viewport=context.space_data):
             targets.append(obj)

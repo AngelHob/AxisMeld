@@ -86,7 +86,55 @@ def _selection_operation(context, command):
     return None
 
 
+def misc_pick_enabled(view):
+    return view.show_object_select_armature and view.axismeld_pick_image_empties
+
+
+def _misc_available(context):
+    ok, reason = available(context, mask_menu.IMAGES)
+    if not ok:
+        return False, reason
+    view = context.space_data
+    if not (view.show_object_viewport_armature and view.overlay.show_overlays and view.overlay.show_bones):
+        return False, 'Enable Armatures in Object Types and Bones in Overlays first'
+    if (context.window_manager.is_interface_locked or
+            view.is_property_readonly('show_object_select_armature') or
+            view.is_property_readonly('axismeld_pick_image_empties')):
+        return False, 'Armature and image empty picking must both be editable in this viewport'
+    # Re-enabling must not depend on being able to pick an excluded object first.
+    if misc_pick_enabled(view):
+        obj = context.active_object
+        if (not obj or not (obj.type == 'ARMATURE' or
+                            (obj.type == 'EMPTY' and obj.empty_display_type == 'IMAGE')) or
+                not obj.visible_get(view_layer=context.view_layer, viewport=view)):
+            return False, 'Activate a visible armature or image empty to disable both picking filters'
+    return True, ''
+
+
+def _toggle_misc_pick(context):
+    view = context.space_data
+    old = view.show_object_select_armature, view.axismeld_pick_image_empties
+    enabled = not all(old)
+    try:
+        if old[0] != enabled:
+            view.show_object_select_armature = enabled
+        if old[1] != enabled:
+            view.axismeld_pick_image_empties = enabled
+        if (view.show_object_select_armature, view.axismeld_pick_image_empties) != (enabled, enabled):
+            raise RuntimeError
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+        if view.show_object_select_armature != old[0]:
+            view.show_object_select_armature = old[0]
+        if view.axismeld_pick_image_empties != old[1]:
+            view.axismeld_pick_image_empties = old[1]
+        return {'CANCELLED'}
+    context.area.tag_redraw()
+    return {'FINISHED'}
+
+
 def available(context, command, *, source_id=None, cache=None, invoke=True):
+    if command == mask_menu.MISC:
+        return _misc_available(context)
     if command in mask_menu.PICK_FIELDS:
         field = mask_menu.PICK_FIELDS[command][0]
         if context.mode != 'OBJECT' or not modeling_context(context) or not hasattr(context.space_data, field):
@@ -444,6 +492,8 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=CREATE_ROOT)
+    if command == mask_menu.MISC:
+        return _toggle_misc_pick(context) if invoke else {'CANCELLED'}
     if command in mask_menu.PICK_FIELDS:
         if not invoke or not available(context, command)[0]:
             return {'CANCELLED'}

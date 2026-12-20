@@ -19,13 +19,17 @@ CAGE = 'selection.mask_cage_points'
 PIVOT = 'selection.mask_shared_pivot'
 JOINTS = 'selection.mask_joint_points'
 AXES = 'selection.mask_bone_axes'
+MISC = 'selection.mask_misc'
+MISC_PICK = 'Pick Armatures and Image Empties (Object Mode)'
+MISC_IGNORE = 'Ignore Armatures and Image Empties (Object Mode)'
 IMAGES = 'selection.mask_image_planes'
 HANDLES = 'selection.mask_selection_handles'
 PICK_FIELDS = {
     IMAGES: ('axismeld_pick_image_empties', 'Pick Image Empties', 'Ignore Image Empties'),
     HANDLES: ('axismeld_pick_selection_handles', 'Pick Selection Handles', 'Ignore Selection Handles'),
 }
-COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, PARTICLES, CAGE, PIVOT, JOINTS, AXES, *PICK_FIELDS))
+COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, PARTICLES, CAGE, PIVOT,
+                      JOINTS, AXES, MISC, *PICK_FIELDS))
 
 ROWS = {
     _COMPONENT + '.points.all': POINTS,
@@ -34,6 +38,7 @@ ROWS = {
     _COMPONENT + '.points.subdiv': CAGE,
     _COMPONENT + '.pivots.all': PIVOT,
     _COMPONENT + '.pivots.joint': JOINTS,
+    _COMPONENT + '.misc.all': MISC,
     _COMPONENT + '.misc.axes': AXES,
     _COMPONENT + '.lines.all': LINES,
     _POLYGON + '.vertices': 'selection.mask_vertices',
@@ -53,7 +58,6 @@ ROWS = {
     _COMPONENT + '.handles': HANDLES,
 }
 
-_MIXED = 'These component types cannot share a single picking mask'
 _SUBDIV = 'Subdivision previews have no separate component domain'
 _PIVOT = 'Transform centers are not independently selectable pivots'
 
@@ -98,7 +102,7 @@ _RINGS = {
         ('joint', 'SE', 'Select Bone Endpoints'),
     ),
     _COMPONENT + '.misc': (
-        ('all', 'NW', 'All Miscellaneous', _MIXED),
+        ('all', 'NW', MISC_PICK),
         ('axes', 'E', 'Show Local Bone Axes'),
         ('images', 'S', 'Pick Image Empties'),
     ),

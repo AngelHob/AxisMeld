@@ -44,6 +44,8 @@ def _original(bar, context, node):
         return None
     if kind == 'help_operator':
         root = bar.local_tutorials.ROOT if 'tutorial' in node else 'menubar.help'
+        if node.get('id') in bar._HELP_LINKS:
+            root = node['id'].rpartition('.')[0]
         return next((row for row in bar._menu_nodes(context, root) if row == node), None)
     if kind == 'native' and 'id' not in node:
         return next((row for rows in rendering.ENGINE_MENUS.values() for row in rows

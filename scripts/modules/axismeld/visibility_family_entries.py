@@ -28,6 +28,13 @@ FAMILIES = {
                   'Direct object targets of active bone IK constraints. Exclude pole targets and bone subtargets.'),
     'COLLISION': ('collision_meshes', 'Collision Meshes', 'NRigids',
                   'Only meshes with Collision enabled in the viewport for cloth or soft bodies.'),
+    'RIGID_CONSTRAINT': ('rigid_constraints', 'Rigid Body Constraint Objects', 'DynamicConstraints',
+                         'Whole constraint objects only. Connected bodies, simulation and render settings stay unchanged.'),
+    'PARTICLE_EMITTER': ('particle_emitters', 'Particle Emitter Objects', 'NParticles',
+                         'Whole objects with emitter particle systems, excluding hair-only objects. '
+                         'Simulation and render settings stay unchanged.'),
+    'ATTACHED_HAIR': ('attached_hair', 'Surface-Attached Hair Curves', 'Follicles',
+                      'Whole hair curves objects with a mesh surface. Keep the surface and unattached curves unchanged.'),
 }
 
 SPECS = tuple(

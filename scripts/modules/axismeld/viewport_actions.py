@@ -94,11 +94,17 @@ PANEL_OBJECT_DIALOGS = MappingProxyType({
     'panel.modifier_profiler': 'window.modifier_profiler',
     'panel.field_weights': 'window.field_weights',
     'panel.pose_assets': 'window.pose_assets',
+    'panel.stroke_paint': 'window.stroke_paint',
+    'panel.create_stereo_layer': 'window.create_stereo_layer',
+    'panel.stereo_eye_preview': 'window.stereo_eye_preview',
 })
 PANEL_ROWS = MappingProxyType({
     'panel.modifier_profiler': 'maya.pane.panels.panel.profiler',
     'panel.field_weights': 'maya.pane.panels.panel.dynamic_relationships_editor',
     'panel.pose_assets': 'maya.pane.panels.panel.pose_editor',
+    'panel.stroke_paint': 'maya.pane.panels.panel.paint_effects',
+    'panel.create_stereo_layer': 'maya.pane.panels.stereo.create_stereo_layer',
+    'panel.stereo_eye_preview': 'maya.pane.panels.stereo.axismeld_eye_preview',
     'panel.hypergraph_hierarchy': 'maya.pane.panels.hypergraph_panel.new_scene_hierarchy',
     'panel.hypergraph_connections': 'maya.pane.panels.hypergraph_panel.new_input_and_output_connections',
     'panel.relationship_editor': 'maya.pane.panels.panel.relationship_editor',

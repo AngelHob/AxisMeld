@@ -15,6 +15,7 @@ VIEWPORT_ROLES = {
     'HOLD_OUTS': (1 << 7, False, 'Hold-Outs', 'Objects with Holdout Enabled', '启用遮罩的物体'),
     'NPARTICLES': (1 << 8, False, 'nParticles', 'Emitter Particle Markers', '发射粒子标记'),
     'PARTICLE_INSTANCERS': (1 << 9, False, 'Particle Instancers', 'Particle Instances', '粒子实例'),
+    'FOLLICLES': (1 << 10, False, 'Follicles', 'Surface-Attached Hair Curves', '附着曲面的毛发曲线'),
 }
 
 # Show and Playblast have different reference IDs for subdivision surfaces.
@@ -24,7 +25,12 @@ PLAYBLAST_ROLES = {
 }
 
 LEGACY_MASK = (1 << 8) - 1
-_ALL = sum(row[0] for row in VIEWPORT_ROLES.values())
+PARTICLE_MASK = (1 << 10) - 1
+MASKS = (LEGACY_MASK, PARTICLE_MASK, sum(row[0] for row in VIEWPORT_ROLES.values()))
+
+
+def supported_bits(limit):
+    return next((mask for mask in reversed(MASKS) if limit >= mask), 0)
 
 
 def supported_mask(view):
@@ -32,6 +38,4 @@ def supported_mask(view):
     prop = view.bl_rna.properties.get('axismeld_hidden_roles')
     if not prop or prop.is_runtime or prop.type != 'INT' or prop.hard_min > 0:
         return 0
-    if prop.hard_max >= _ALL:
-        return _ALL
-    return LEGACY_MASK if prop.hard_max >= LEGACY_MASK else 0
+    return supported_bits(prop.hard_max)

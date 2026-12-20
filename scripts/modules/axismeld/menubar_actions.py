@@ -108,7 +108,9 @@ WINDOW_ADAPTERS = {
     'window.animation_layers': ('maya.common.windows.relationship_editors.animation_layers',
                                 'AnimLayerRelationshipEditor'),
     'window.motion_trail': ('maya.common.windows.animation_editors.motion_trail_editor', 'OpenMotionTrailEditor'),
+    'window.ghosting_editor': ('maya.common.windows.animation_editors.ghosting_editor', 'OpenGhostEditor'),
     'window.pose_assets': ('maya.common.windows.animation_editors.pose_editor', 'PoseEditor'),
+    'window.stroke_paint': ('maya.common.windows.modeling_editors.paint_effects', 'PaintEffectsWindow'),
     'editor.trax': ('maya.common.windows.animation_editors.trax_editor', 'CharacterAnimationEditor'),
     'editor.sequencer': ('maya.common.windows.animation_editors.camera_sequencer', 'SequenceEditor'),
     'window.channel_control': ('maya.common.windows.general_editors.channel_control', 'ChannelControlEditor'),
@@ -155,8 +157,16 @@ for _key, _label, _icon, _hint in (
          'Edit passes on the current view layer using the active render engine'),
         ('window.camera_markers', 'Camera Markers (Frame Switching)...', 'CAMERA_DATA',
          'Go to a timeline marker or bind the active camera for scene and render camera cuts'),
+        ('window.stroke_paint', 'Grease Pencil Drawing Tools', 'BRUSH_DATA',
+         'Open layer, material and drawing tools for the active Grease Pencil object'),
+        ('window.create_stereo_layer', 'Stereo Camera Collections…', 'OUTLINER_COLLECTION',
+         'Organize stereo cameras in a separate collection without changing scene links or compositing'),
+        ('window.stereo_eye_preview', 'New Stereo Eye Preview Window…', 'CAMERA_STEREO',
+         'Open a copy of this camera view for one eye without changing the source viewport'),
         ('window.pose_assets', 'Armature Pose Assets...', 'POSE_HLT',
          'Open the Blender Pose Library in Pose Mode. Click to apply a pose or right-click for editing options'),
+        ('window.ghosting_editor', 'Grease Pencil Onion Skinning', 'ONIONSKIN_ON',
+         'Edit onion skinning in this viewport and on the active Grease Pencil object and layer'),
         ('window.motion_trail', 'Motion Paths (Object)', 'CURVE_PATH',
          'Set the range, calculate and display the selected object’s motion path without editing keyframes'),
         ('editor.trax', 'Trax · Nonlinear Animation (New Window)', 'NLA',
@@ -251,7 +261,8 @@ def clip_rows(nodes, *, hotbox=False, panel=False):
 STEREO = 'create.stereo_camera'
 STEREO_GROUP = 'create.multi_stereo_rig'
 STEREO_ACTIONS = (STEREO, STEREO_GROUP)
-STEREO_EDITS = ('window.stereo_editor', 'window.stereo_group_editor')
+STEREO_PANEL_EDITS = ('window.create_stereo_layer', 'window.stereo_eye_preview')
+STEREO_EDITS = ('window.stereo_editor', 'window.stereo_group_editor', *STEREO_PANEL_EDITS)
 STEREO_ROWS = {
     'maya.menubar.rendering.stereo.' + parent + '.' + leaf: key
     for stem, suffix, actions in (
@@ -355,7 +366,7 @@ _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membe
 OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
     'window.field_weights', 'window.deformer_links', 'window.key_links', 'window.pass_links',
     'window.camera_markers',
-    'window.motion_trail', 'window.pose_assets', *STEREO_EDITS,
+    'window.motion_trail', 'window.ghosting_editor', 'window.pose_assets', 'window.stroke_paint', *STEREO_EDITS,
     *GRAPH_WINDOWS, *GRAPH_OPTIONS, 'window.asset_editor', 'window.modifier_profiler',
     'window.channel_control', 'window.animation_layers', 'window.connection_editor', 'window.namespace_editor',
 }
@@ -398,6 +409,12 @@ def _object_editor(key):
     if key in _MEMBERSHIP:
         from . import selection_relationships
         return selection_relationships
+    if key == 'window.stroke_paint':
+        from . import window_stroke_paint
+        return window_stroke_paint
+    if key == 'window.ghosting_editor':
+        from . import window_ghost
+        return window_ghost
     if key == 'window.motion_trail':
         from . import window_motion_paths
         return window_motion_paths
@@ -470,7 +487,7 @@ def available(context, key, *, hotbox=False):
             from . import stereo_camera
             return stereo_camera.available(context, key)
         if hotbox and key not in HOTBOX_CREATES:
-            if key not in WINDOW_EDITOR_ROWS and key != 'properties.render':
+            if key not in WINDOW_EDITOR_ROWS and key not in STEREO_PANEL_EDITS and key != 'properties.render':
                 return False, 'Unknown menubar action'
             from bl_ui import space_axismeld_dock
             if not space_axismeld_dock.hotbox_editor_available(context):

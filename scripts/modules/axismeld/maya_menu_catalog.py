@@ -222,6 +222,13 @@ def _binding(reference, root_id, candidates):
             return '', 'Maya command adapter not implemented'
         command = 'curve.' + suffix
         return command, SPECS[command].difference
+    if (root_id == 'common.create' and reference.get('kind') == 'item' and
+            reference.get('maya_command') == '' and not reference.get('children')):
+        for suffix, label in (('assembly_definition', 'Assembly Definition...'),
+                              ('assembly_reference', 'Assembly Reference...')):
+            if (reference.get('id') == 'maya.common.create.scene_assembly.' + suffix and
+                    tuple(reference.get('path', ())) == ('Create', 'Scene Assembly', label)):
+                return 'object.' + suffix, SPECS['object.' + suffix].difference
     if (root_id == 'common.create' and reference.get('id') == 'maya.common.create.sweep_mesh' and
             reference.get('kind') == 'item' and reference.get('maya_command') == '' and
             tuple(reference.get('path', ())) == ('Create', 'Sweep Mesh')):
@@ -303,6 +310,9 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if reference.get('id') == 'maya.common.select.all_by_type':
+        from .selection_by_type import unique_type_rows
+        return unique_type_rows(children, SPECS)
     if reference.get('id') == 'menubar.rendering.stereo' and len(children) == 12:
         # Maya's plugin initialized the entire menu twice at capture time. Preserve
         # source rows and only project once while the two groups remain identical.
@@ -348,6 +358,22 @@ def visible_children(reference):
             index = next((i for i, row in enumerate(children)
                           if row['id'] == 'maya.modeling.deform.delta_mush'), len(children))
             return (*children[:index], warp, *children[index:])
+    if reference.get('id') == 'maya.pane.panels.stereo' and any(
+            row['id'] == 'maya.pane.panels.stereo.create_stereo_layer' for row in children):
+        preview_id = PANEL_ROWS['panel.stereo_eye_preview']
+        if not any(row['id'] == preview_id for row in children):
+            label = ACTIONS['window.stereo_eye_preview']['label']
+            return (*children, dict(id=preview_id, kind='item', label=label, path=(*reference['path'], label),
+                                    maya_command='', indicator='', children=()))
+    if reference.get('id') == 'common.create' and not any(
+            row['id'] == 'maya.common.create.scene_assembly' for row in children):
+        from .menubar_reference import REFERENCE_MENUS as menubar
+        assembly = next((row for root in menubar if root['id'] == 'common.create'
+                         for row in root['children'] if row['id'] == 'maya.common.create.scene_assembly'), None)
+        if assembly:
+            index = next((i for i, row in enumerate(children) if row['id'] == 'maya.common.create.asset'),
+                         len(children))
+            children = (*children[:index], assembly, *children[index:])
     if reference.get('id') == 'common.create' and not any(
             row['id'] == 'maya.common.create.sweep_mesh' for row in children):
         # The hotbox capture omits this row. Reuse the menubar entry including its option box.
@@ -380,6 +406,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'object.assembly_definition', 'object.assembly_reference', 'display.joint_size',
     'display.cut_slider',
     'transform.type_layout',
     'modify.paint_color_attribute',
@@ -391,6 +418,8 @@ ADAPTED_LABELS = frozenset({
     'selection.visible_bones', 'selection.ik_targets', 'display.bone_names',
     'object.create_ambient_light', 'object.create_volume_light',
     'object.volume_sphere', 'object.volume_cube', 'object.volume_cone',
+    'display.hide_rigid_constraints', 'display.show_rigid_constraints',
+    'display.hide_particle_emitters', 'display.show_particle_emitters',
     'display.hide_fluid_domains', 'display.show_fluid_domains',
     'display.hide_cloth_objects', 'display.show_cloth_objects',
     'selection.collision_meshes', 'display.hide_collision_meshes', 'display.show_collision_meshes',
@@ -406,7 +435,8 @@ ADAPTED_LABELS = frozenset({
     'object.type_to_curves', 'object.displacement_to_polygons', 'object.displacement_to_polygons_with_history',
     'object.strokes_to_mesh', 'object.strokes_to_curves', 'object.strokes_to_nurbs',
     'selection.fluid_domains', 'selection.particle_emitters', 'selection.rigid_bodies',
-    'selection.rigid_constraints', 'selection.cloth_objects',
+    'selection.rigid_constraints', 'selection.cloth_objects', 'selection.attached_hair',
+    'display.hide_attached_hair', 'display.show_attached_hair',
     *BRUSH_LABELS, *STROKES, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
     'sculpt.smooth_target', 'sculpt.mask_target', 'sculpt.detail_filter',
     'sculpt.clone_target', 'sculpt.erase_target',
@@ -507,7 +537,7 @@ def rebuild_maya_menus(roots, node):
             reason = SPECS['color.bake_set_assign'].difference
         if identifier == _ASSET_MENU:
             reason = SPECS['asset.choose_current'].difference
-        if identifier == 'maya.pane.panels.hypergraph_panel':
+        if identifier in {'maya.pane.panels.hypergraph_panel', 'maya.common.create.scene_assembly'}:
             reason = ''
         if identifier == 'maya.pane.show.isolate_select.bookmarks':
             reason = 'Manage named bookmarks in the viewport Show menu.'
@@ -683,6 +713,8 @@ def rebuild_maya_menus(roots, node):
                 label = VIEWPORT_HUD_LABEL
             if command == SMOOTH_WIRE:
                 label = SMOOTH_WIRE_LABEL
+            if command == edit_keys.BAKE:
+                label = edit_keys.BAKE_LABEL
             if command in edit_by_type.COMMANDS:
                 label = edit_by_type.LABELS[command]
             if command in SPECS and not reused_setting:

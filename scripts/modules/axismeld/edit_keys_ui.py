@@ -37,7 +37,7 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
 
     def invoke(self, context, event):
         if (self.command not in edit_keys.ROWS or self.command == edit_keys.COPY or
-                self.command in edit_keys.RANGE_BODIES):
+                self.command in edit_keys.RANGE_BODIES or self.command in edit_keys.BAKING):
             return {'CANCELLED'}
         self._source = menubar_runtime.source_token(context)
         target, _reason = edit_keys.targets(context, self.command)

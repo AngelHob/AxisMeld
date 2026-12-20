@@ -175,6 +175,7 @@ _SELECTION_HINTS = {
     **{key: 'Use a Maya viewport in Object Mode with Solid or Wireframe shading' for key in CAMERA_VISIBILITY},
     **{key: color_preview.MATERIAL_REQUIRED if color_preview.needs_material(key) else color_preview.COLOR_REQUIRED
        for key in color_preview.CHOICES},
+    'display.joint_size': 'Use Object Mode, Pose Mode or armature Edit Mode in an updated Maya viewport',
     select_bones_entries.BONES: 'Use Pose Mode or edit one armature with bones visible and selectable',
     select_bones_entries.TARGETS: 'Use Object Mode to select IK target objects',
     select_bones_entries.NAMES: 'Select one local single-user armature with bone and text overlays in Object or Pose Mode',
@@ -251,6 +252,9 @@ _SELECTION_HINTS = {
     **{key: 'Select a single editable local root mesh in Object Mode, without modifiers, constraints, shape keys or locked transforms'
        for key in ('edit.duplicate_special', 'edit.duplicate_special.options')},
     'transform.show_manipulator': 'Use a shared default tool with gizmos enabled or a visible last mesh primitive editor',
+    'object.assembly_definition': 'Choose a nonempty local collection that is not already an asset',
+    'object.assembly_definition.options': 'Choose a nonempty local collection that is not already an asset',
+    'object.assembly_reference': 'Load a collection asset and choose a writable destination with Empties visible',
     'object.create_annotation': 'Select one local geometry object in a view that allows text and empties',
     'modify.prefix_hierarchy_names': 'Select local editable objects in Object Mode',
     'modify.search_replace_names': 'Select editable objects to rename',
@@ -372,7 +376,7 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if command in sculpt_brushes.BRUSHES:
         if not sculpt_brushes.available(context, command):
             return False, 'Requires a sculpt mesh in Sculpt Mode'
-    elif (command in {select_bones_entries.BONES, select_bones_entries.NAMES} and
+    elif (command in {select_bones_entries.BONES, select_bones_entries.NAMES, 'display.joint_size'} and
           context.mode in {'POSE', 'EDIT_ARMATURE'}):
         from .adapter import bone_tool_context
         if not bone_tool_context(context):
@@ -528,6 +532,7 @@ def run(context, command, *, invoke=True):
                                   'asset.remove_members', 'asset.remove_members.options',
                                   'object.create_asset', 'object.create_asset.options',
                                   'object.create_asset_with_transform', 'object.create_asset_with_transform.options',
+                                  'object.assembly_definition', 'object.assembly_reference', 'display.joint_size',
                                   'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
         return {'CANCELLED'}
     if not invoke and command in sculpt_targets.VERTEX_ROWS:
@@ -608,6 +613,8 @@ def run(context, command, *, invoke=True):
                                   'display.show_hook_controls', 'display.show_nonlinear_controls',
                                   'display.show_deformer_controls',
                                   'display.show_fluid_domains', 'display.show_cloth_objects', 'display.show_hair_curves',
+                                  'display.show_rigid_constraints', 'display.show_particle_emitters',
+                                  'display.show_attached_hair',
                                   'display.show_collision_meshes',
                                   'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.

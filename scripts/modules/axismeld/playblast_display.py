@@ -4,7 +4,7 @@
 
 from itertools import count
 
-from .viewport_roles import LEGACY_MASK, PLAYBLAST_ROLES, supported_mask
+from .viewport_roles import LEGACY_MASK, PLAYBLAST_ROLES, supported_bits, supported_mask
 
 TYPES = ('mesh', 'curve', 'surf', 'meta', 'font', 'curves', 'pointcloud', 'volume',
          'armature', 'lattice', 'empty', 'grease_pencil', 'camera', 'light', 'speaker', 'light_probe')
@@ -22,6 +22,8 @@ _ALL = (1 << len(TYPES)) - 1
 _OVERRIDE = 'playblast.override'
 _IMAGES = 'playblast.image_planes'
 _NO_IMAGES = 'Image Empty overrides require an updated application and a Maya viewport'
+_ATTACHED_HAIR = 'playblast.follicles'
+_NO_HAIR = 'Enable Hair Curves in Playblast first'
 _NO_EMPTIES = 'Enable Empties in Playblast first'
 ROLES = tuple(PLAYBLAST_ROLES)
 _ROLE_BITS = {'playblast.' + name: row[0] for name, row in PLAYBLAST_ROLES.items()}
@@ -40,11 +42,14 @@ _OVERLAYS = {
 _EDIT_OVERLAYS = {
     'playblast.nurbs_cvs': (1, 'Surface Control Points', '曲面控制点'),
     'playblast.nurbs_hulls': (2, 'Surface Hulls', '曲面控制网格'),
+    'playblast.clip_ghosts': (4, 'Grease Pencil Onion Skins', '蜡笔洋葱皮'),
     'playblast.dimensions': (8, 'Mesh Measurements', '网格测量值'),
 }
-_EDIT_ALL = 15  # Bit 2 reserved for interactive handles.
+_EDIT_ALL = sum(row[0] for row in _EDIT_OVERLAYS.values())
 _EDIT_HINT = 'Allow an existing edit overlay in Playblast. Never turn on hidden labels or controls.'
 _NEED_SURFACE = 'Enable surfaces in Playblast and show these controls in Surface Edit Mode first'
+_NEED_GHOSTS = ('Enable Grease Pencil in Playblast, show onion skins in Solid or Material Preview '
+                'and exit multi-frame editing')
 _NEED_MEASUREMENTS = 'Enable meshes in Playblast and show measurements and text in Mesh Edit Mode first'
 _NO_OVERLAYS = 'Playblast overlay overrides require an updated application'
 _OVERLAYS_OFF = 'Enable overlays in the source viewport first'
@@ -174,7 +179,7 @@ def capture_roles(context, override):
     try:
         prop = bpy.ops.render.opengl.get_rna_type().properties.get('axismeld_playblast_hidden_roles')
         if prop and prop.type == 'INT' and prop.hard_min <= -1 and prop.hard_max >= LEGACY_MASK:
-            supported = supported_mask(view) & (_ROLE_ALL if prop.hard_max >= _ROLE_ALL else LEGACY_MASK)
+            supported = supported_mask(view) & supported_bits(prop.hard_max)
     except _ERRORS:
         pass
     previous = _settings.get(_source(context)) if supported and override >= 0 else None
@@ -233,6 +238,9 @@ def capture_edit_overlays(context, override):
                 measures = sum(1 << i for i, field in enumerate(MEASUREMENT_FIELDS) if getattr(overlay, field))
                 if measures:
                     source = 8
+            if (view.shading.type in {'SOLID', 'MATERIAL'} and overlay.use_gpencil_onion_skin and
+                    (context.mode == 'OBJECT' or not context.tool_settings.use_grease_pencil_multi_frame_editing)):
+                source |= 4
         previous = _settings.get(_source(context)) if override >= 0 else None
         allowed = previous[7] if previous and previous[0] else -1
         return allowed, source, True, measures
@@ -245,9 +253,14 @@ def _edit_row(command, types, captured):
     if not supported:
         return False, _NO_OVERLAYS, False
     bit = _EDIT_OVERLAYS[command][0]
-    mesh = command == 'playblast.dimensions'
-    if not (source & bit and types & _BITS['playblast.mesh' if mesh else 'playblast.surf']):
-        return False, _NEED_MEASUREMENTS if mesh else _NEED_SURFACE, False
+    if command == 'playblast.dimensions':
+        parent, reason = 'playblast.mesh', _NEED_MEASUREMENTS
+    elif command == 'playblast.clip_ghosts':
+        parent, reason = 'playblast.grease_pencil', _NEED_GHOSTS
+    else:
+        parent, reason = 'playblast.surf', _NEED_SURFACE
+    if not (source & bit and types & _BITS[parent]):
+        return False, reason, False
     return True, _EDIT_HINT, bool(allowed & bit)
 
 
@@ -307,6 +320,8 @@ def available(context, command):
             return False, 'Stop playback or rendering before starting a Playblast'
         if command != _OVERRIDE and not _settings.get(key, (False,))[0]:
             return False, 'Enable the Playblast display override first'
+        if command == _ATTACHED_HAIR and not (_settings[key][1] & _BITS['playblast.curves']):
+            return False, _NO_HAIR
         if command == _HUD:
             selected, stamp, supported = capture_hud(context, _settings[key][1])
             if not supported:
@@ -396,7 +411,10 @@ def menu_state(context):
             if not (supported & _ROLE_BITS[key]):
                 status[key] = False, reason or _ROLE_UNAVAILABLE, None
                 continue
-            elif editable:
+            if key == _ATTACHED_HAIR and not bits & _BITS['playblast.curves']:
+                status[key] = False, _NO_HAIR if editable else why, False
+                continue
+            if editable:
                 why = _ROLE_HINT
         if key == _IMAGES:
             parent = bool(bits & _BITS['playblast.empty'])
@@ -419,6 +437,8 @@ def checked(context, command):
         active, source, _revision, _quad = capture(context)
         custom, viewport, supported = capture_roles(context, active)
         if command in _ROLE_BITS and not (supported & _ROLE_BITS[command]):
+            return False
+        if command == _ATTACHED_HAIR and not (active if active >= 0 else source) & _BITS['playblast.curves']:
             return False
         if command == _HUD:
             return capture_hud(context, active)[0]

@@ -6,7 +6,7 @@ import json
 import unicodedata
 
 from _bpy_internal.filesystem.locking import mutex_lock_and_open
-from .viewport_roles import LEGACY_MASK, VIEWPORT_ROLES, supported_mask
+from .viewport_roles import MASKS, VIEWPORT_ROLES, supported_mask
 from .workspace_config import _atomic_write
 
 
@@ -17,7 +17,8 @@ _active = {}
 _IMAGE = '@images'
 _ROLES = {'@role' + str(row[0].bit_length() - 1): row[0] for row in VIEWPORT_ROLES.values()}
 _EXTRA = frozenset((_IMAGE, *_ROLES))
-_LEGACY_EXTRA = frozenset({_IMAGE} | {key for key, bit in _ROLES.items() if bit & LEGACY_MASK})
+_PROFILE_GROUPS = tuple(frozenset({_IMAGE} | {key for key, bit in _ROLES.items() if bit & mask})
+                        for mask in MASKS)
 
 
 class PresetError(ValueError):
@@ -82,6 +83,7 @@ def _validate(profiles, fields):
     native = fields - _EXTRA
     if not native or not isinstance(profiles, dict):
         raise PresetError('DATA')
+    valid_fields = (native, *(native | group for group in _PROFILE_GROUPS))
     names = set()
     masks = set()
     for name, flags in profiles.items():
@@ -89,7 +91,7 @@ def _validate(profiles, fields):
             raise PresetError('NAME')
         names.add(name.casefold())
         if (not isinstance(flags, dict) or
-                flags.keys() not in (native, native | _LEGACY_EXTRA, native | _EXTRA) or
+                flags.keys() not in valid_fields or
                 any(type(value) is not bool for value in flags.values())):
             raise PresetError('DATA')
         shown = frozenset(flags.items())

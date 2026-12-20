@@ -17,11 +17,11 @@ from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets,
 from axismeld import menu_repeat, viewport_hud, object_partitions, vertex_bake_sets
 from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor, menubar_actions, window_channel_control,
                        asset_editor, namespace_editor, modifier_profiler, object_graph, window_layers, window_light_linking, window_lights, window_node_choice,
-                       window_motion_paths, window_stereo,
+                       window_ghost, window_motion_paths, window_stereo, window_stroke_paint,
                        window_deformer_links, window_field_weights, window_key_links, window_pass_links,
                        window_camera_markers,
                        window_playblast, window_render_properties)
-from axismeld import edit_by_type_ui, edit_keys_ui, key_range_options
+from axismeld import edit_by_type_ui, edit_keys_ui, key_bake, key_range_options
 from axismeld import file_format_options, file_reference_options, file_save_options
 from axismeld import cache_view, local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_menu_palette as palette, space_axismeld_partitions
@@ -585,8 +585,22 @@ def menu_columns(nodes, context, *, grip=False):
 _HELP_ROOT = 'maya.menubar.help.'
 _HELP_OMIT = frozenset(_HELP_ROOT + key for key in (
     'maya_help', 'quick_tour', 'youtube_learning_channel', 'advance', 'autodesk_app_store', 'about_maya',
-    'separator_42f9507be9',
+    'separator_42f9507be9', 'services_and_support.autodesk_account',
 ))
+_HELP_SCRIPTING = _HELP_ROOT + 'scripting_reference'
+_HELP_SUPPORT = _HELP_ROOT + 'services_and_support'
+# Match Blender's API preset version. Keep the API homepage and feedback editor separate.
+_API_ROOT = 'https://docs.blender.org/api/{:d}.{:d}/'.format(*bpy.app.version[:2])
+_HELP_LINKS = {
+    _HELP_SCRIPTING + '.python_command_reference': (
+        'Blender Python Operators (bpy.ops)', _API_ROOT + 'bpy.ops.html'),
+    _HELP_SCRIPTING + '.node_and_attribute_reference': (
+        'Blender Types and Properties (bpy.types)', _API_ROOT + 'bpy.types.html'),
+    _HELP_SUPPORT + '.release_notes_updates': (
+        'AxisMeld Releases', 'https://github.com/AngelHob/AxisMeld/releases'),
+    _HELP_SUPPORT + '.support_center': (
+        'AxisMeld Issues', 'https://github.com/AngelHob/AxisMeld/issues'),
+}
 
 
 def _feedback_chinese(context):
@@ -1167,6 +1181,13 @@ def _search_names(row, node, caption, *, options=False):
         names.extend((original, iface(original, MENU_CONTEXT)))
     if not options and node.get('action_key') == 'editor.nla':
         names.extend(('CharacterAnimationEditor', 'Trax Editor', iface('Trax Editor', MENU_CONTEXT)))
+    if not options and (node.get('command') or '').startswith('selection.'):
+        from axismeld.selection_by_type import TYPE_ALIASES
+        alias = TYPE_ALIASES.get(node['command'])
+        if alias:
+            names.extend(alias[2:])
+    if not options and node.get('command') == 'edit.bake_simulation':
+        names.extend(('Bake Simulation', '烘焙模拟'))
     if not options and node.get('command') == 'display.transform_center':
         names.extend(('ToggleRotationPivots', 'ToggleScalePivots', 'Rotate Pivots', 'Scale Pivots'))
     if caption and caption.isascii():
@@ -1208,6 +1229,8 @@ def _draw_item(layout, context, node):
         op = row.operator(node['operator'], text=node['label'], text_ctxt=_caption_context(node), icon=node['icon'])
         if 'tutorial' in node:
             op.topic = node['tutorial']
+        elif node['operator'] == 'wm.url_open':
+            op.url = _HELP_LINKS[node['id']][1]
         return
     if kind == 'skin_weight':
         from axismeld.skin_weight_ops import context_error
@@ -1401,7 +1424,7 @@ def _menu_nodes(context, identifier):
                      tutorial=local_tutorials.ROWS[node['id']])
                 if node['id'] in local_tutorials.ROWS and node['kind'] == 'disabled' else node
                 for node in nodes]
-    if identifier == 'menubar.help':
+    if identifier in {'menubar.help', _HELP_SCRIPTING, _HELP_SUPPORT}:
         # Keep the reference capture and IDs intact. Only replace the disabled preview entries.
         result = []
         for node in nodes:
@@ -1411,6 +1434,9 @@ def _menu_nodes(context, identifier):
                 node = dict(node, kind='help_operator', operator='wm.search_operator', icon='VIEWZOOM')
             elif node['id'] == _HELP_ROOT + 'feedback':
                 node = dict(node, kind='help_operator', operator='axismeld.feedback', icon='URL', children=[])
+            elif node['kind'] == 'disabled' and node['id'] in _HELP_LINKS:
+                node = dict(node, kind='help_operator', operator='wm.url_open', icon='URL',
+                            label=_HELP_LINKS[node['id']][0], reason='')
             result.append(node)
         return result
     if identifier == _TEST_RESOLUTION and getattr(context, 'scene', None):
@@ -1586,12 +1612,13 @@ def unregister_props():
 
 classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
             *asset_editor.classes, *namespace_editor.classes, *modifier_profiler.classes, *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
-            *cache_view.classes, *window_motion_paths.classes, *window_stereo.classes,
+            *cache_view.classes, *window_ghost.classes, *window_motion_paths.classes, *window_stereo.classes,
+            *window_stroke_paint.classes,
             *window_deformer_links.classes, *window_field_weights.classes,
             *window_key_links.classes, *window_pass_links.classes,
             *window_camera_markers.classes,
             *window_playblast.classes, *window_node_choice.classes,
-            *edit_by_type_ui.classes, *edit_keys_ui.classes, *key_range_options.classes,
+            *edit_by_type_ui.classes, *edit_keys_ui.classes, *key_bake.classes, *key_range_options.classes,
             *file_format_options.classes, *file_reference_options.classes,
             *file_save_options.classes,
             *local_tutorials.classes,

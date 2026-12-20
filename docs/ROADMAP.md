@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R681–R699 · 集合资产、蜡笔、立体相机、骨端显示和可视变换烘焙（开发中）
+
+- [组装和面板](development/2026-12-20-assembly-and-panel-entries.md)、[烘焙](development/2026-12-20-bake-keys-menu.md)、[骨端](development/2026-12-20-bone-size-menu.md)已登记。不能对应笔画显示百分比的功能继续保灰，原生和外部方案见[依据](development/2026-12-20-strokequality.md)。
+
 ## 2026-12-20 · R675–R680 · 拍屏的曲面控制元素与测量、视区其他物体、关闭镜像预览选项（开发中）
 
 - [拍屏](development/2026-12-20-edit-playblast-menus.md)、[镜像预览](development/2026-12-20-unmirror.md)和[其他物体](development/2026-12-20-viewutilities.md)进入功能分支，延后验证。

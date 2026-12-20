@@ -189,6 +189,10 @@ constexpr WindowEditorRow window_editors[] = {
     {"create.stereo_camera", "maya.common.create.cameras.stereo_camera"},
     {"create.multi_stereo_rig", "maya.common.create.cameras.multi_stereo_rig"},
     {"panel.create_stereo_camera", "maya.pane.panels.stereo.create_stereo_camera"},
+    {"panel.create_stereo_layer", "maya.pane.panels.stereo.create_stereo_layer"},
+    {"panel.stereo_eye_preview", "maya.pane.panels.stereo.axismeld_eye_preview"},
+    {"panel.stroke_paint", "maya.pane.panels.panel.paint_effects"},
+    {"window.stroke_paint", "maya.common.windows.modeling_editors.paint_effects"},
     {"panel.new_perspective", "maya.pane.panels.perspective.new"},
     {"panel.new_front", "maya.pane.panels.orthographic.new.front"},
     {"panel.new_back", "maya.pane.panels.orthographic.new.back"},
@@ -225,6 +229,7 @@ constexpr WindowEditorRow window_editors[] = {
     {"editor.console", "maya.common.windows.general_editors.command_shell"},
     {"editor.nla", "maya.common.windows.animation_editors.time_editor"},
     {"window.motion_trail", "maya.common.windows.animation_editors.motion_trail_editor"},
+    {"window.ghosting_editor", "maya.common.windows.animation_editors.ghosting_editor"},
     {"window.pose_assets", "maya.common.windows.animation_editors.pose_editor"},
     {"editor.trax", "maya.common.windows.animation_editors.trax_editor"},
     {"editor.sequencer", "maya.common.windows.animation_editors.camera_sequencer"},
@@ -291,6 +296,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.scale_keys.options",
                                                   "edit.snap_keys",
                                                   "edit.snap_keys.options",
+                                                  "edit.bake_simulation",
+                                                  "edit.bake_simulation.options",
                                                   "edit.clear_object_constraints",
                                                   "edit.clear_motion_paths",
                                                   "edit.clear_static_channels",
@@ -301,6 +308,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "create.stereo_camera",
                                                   "create.multi_stereo_rig",
                                                   "panel.create_stereo_camera",
+                                                  "panel.create_stereo_layer",
+                                                  "panel.stereo_eye_preview",
+                                                  "panel.stroke_paint",
+                                                  "window.stroke_paint",
                                                   "panel.new_perspective",
                                                   "panel.new_front",
                                                   "panel.new_back",
@@ -378,6 +389,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "editor.console",
                                                   "editor.nla",
                                                   "window.motion_trail",
+                                                  "window.ghosting_editor",
                                                   "window.pose_assets",
                                                   "editor.trax",
                                                   "editor.sequencer",
@@ -634,6 +646,7 @@ static constexpr std::pair<std::string_view, std::string_view> playblast_rows[] 
     {"playblast.nurbs_cvs", "maya.pane.show.playblast_display.nurbs_cvs"},
     {"playblast.nurbs_hulls", "maya.pane.show.playblast_display.nurbs_hulls"},
     {"playblast.dimensions", "maya.pane.show.playblast_display.dimensions"},
+    {"playblast.clip_ghosts", "maya.pane.show.playblast_display.clip_ghosts"},
     {"playblast.hud", "maya.pane.show.playblast_display.hud"},
     {"playblast.construction_planes", "maya.pane.show.playblast_display.construction_planes"},
     {"playblast.subdiv_surfaces", "maya.pane.show.playblast_display.subdiv_surfaces"},
@@ -644,6 +657,7 @@ static constexpr std::pair<std::string_view, std::string_view> playblast_rows[] 
     {"playblast.nrigids", "maya.pane.show.playblast_display.nrigids"},
     {"playblast.nparticles", "maya.pane.show.playblast_display.nparticles"},
     {"playblast.particle_instancers", "maya.pane.show.playblast_display.particle_instancers"},
+    {"playblast.follicles", "maya.pane.show.playblast_display.follicles"},
     {"playblast.hold_outs", "maya.pane.show.playblast_display.hold_outs"},
 };
 
@@ -1190,7 +1204,8 @@ struct Parser {
         !key_matches("edit.paste_keys", "maya.common.edit.keys.paste_keys") ||
         !key_matches("edit.delete_keys", "maya.common.edit.keys.delete_keys") ||
         !key_matches("edit.scale_keys", "maya.common.edit.keys.scale_keys") ||
-        !key_matches("edit.snap_keys", "maya.common.edit.keys.snap_keys"))
+        !key_matches("edit.snap_keys", "maya.common.edit.keys.snap_keys") ||
+        !key_matches("edit.bake_simulation", "maya.common.edit.keys.bake_simulation"))
     {
       return false;
     }

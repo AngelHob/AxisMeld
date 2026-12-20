@@ -356,6 +356,8 @@ struct DRWContext {
   /** Source viewport filter, also used by its Playblast view copy. */
   bool axismeld_hide_image_empties = false;
   bool axismeld_hide_particle_marks = false;
+  /** Shared by interactive endpoint drawing and its selection pass. */
+  float axismeld_joint_size = 1.0f;
   /** Borrowed from the window manager for this synchronous interactive draw only. */
   const bke::AxisMeldCameraVisibility *axismeld_camera_visibility = nullptr;
   unsigned int axismeld_camera_uid = 0;

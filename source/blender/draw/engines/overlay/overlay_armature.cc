@@ -625,6 +625,10 @@ static void drw_shgroup_bone_sphere(const Armatures::DrawContext *ctx,
   auto sel_id = (ctx->bone_buf) ? ctx->res->select_id(*ctx->ob_ref, select_id) :
                                   draw::select::SelectMap::select_invalid_id();
   float4x4 mat = ctx->ob->object_to_world() * float4x4(bone_mat);
+  if (ctx->joint_size != 1.0f) {
+    /* Scale only this endpoint instance. Keep the bone matrix and the joint center intact. */
+    rescale_m4(mat.ptr(), float3(ctx->joint_size));
+  }
 
   if (ctx->is_filled) {
     ctx->bone_buf->sphere_fill_buf.append({mat, bone_color, hint_color}, sel_id);

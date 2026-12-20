@@ -114,10 +114,11 @@ enum eAxisMeldHiddenRole : int {
   V3D_AXIS_HIDE_CLOTH = 1 << 5,
   V3D_AXIS_HIDE_COLLISION = 1 << 6,
   V3D_AXIS_HIDE_HOLDOUTS = 1 << 7,
-  V3D_AXIS_OBJECT_ROLE_MASK = (1 << 8) - 1,
   V3D_AXIS_HIDE_PARTICLE_MARKS = 1 << 8,
   V3D_AXIS_HIDE_PARTICLE_INSTANCES = 1 << 9,
-  V3D_AXIS_ROLE_MASK = (1 << 10) - 1,
+  V3D_AXIS_HIDE_ATTACHED_HAIR = 1 << 10,
+  V3D_AXIS_OBJECT_ROLE_MASK = ((1 << 8) - 1) | V3D_AXIS_HIDE_ATTACHED_HAIR,
+  V3D_AXIS_ROLE_MASK = (1 << 11) - 1,
 };
 
 /** #View3D_Runtime.axismeld_display_options. Keep the HUD and color overrides independent. */
@@ -880,8 +881,17 @@ struct View3D_Runtime {
   /** Move, rotate, scale. Negative modes remember the last choice while disabled. */
   int8_t axismeld_step_mode[3] = {};
   float axismeld_step_size[3] = {};
+  /** Display-only multiplier for the native bone endpoint spheres in a Maya viewport. */
+  float axismeld_joint_size = 0.0f;
+  char _pad_joint_size[4] = {};
 
 #ifdef __cplusplus
+  float axismeld_joint_size_get() const
+  {
+    return axismeld_joint_size >= 0.01f && axismeld_joint_size <= 5.0f ? axismeld_joint_size :
+                                                                        1.0f;
+  }
+
   static constexpr float axismeld_step_default(const int index)
   {
     /* Rotation is stored in radians (15 degrees). */

@@ -27,7 +27,7 @@
 {"tools.component_mask.pivots.rotate", "tools.component_mask.pivots", "NW", "disabled", "", 0},
 {"tools.component_mask.pivots.scale", "tools.component_mask.pivots", "NE", "disabled", "", 0},
 {"tools.component_mask.pivots.joint", "tools.component_mask.pivots", "SE", "command", "selection.mask_joint_points", 0},
-{"tools.component_mask.misc.all", "tools.component_mask.misc", "NW", "disabled", "", 0},
+{"tools.component_mask.misc.all", "tools.component_mask.misc", "NW", "command", "selection.mask_misc", 0},
 {"tools.component_mask.misc.axes", "tools.component_mask.misc", "E", "command", "selection.mask_bone_axes", 0},
 {"tools.component_mask.misc.images", "tools.component_mask.misc", "S", "command", "selection.mask_image_planes", 0},
 {"tools.polygon_mask.vertices", "tools.polygon_mask", "N", "command", "selection.mask_vertices", 0},

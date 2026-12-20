@@ -1556,6 +1556,12 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             from .translations import iface
             node['label'] = iface(mask_pivot.label(context))
             enabled, reason = adapter.available(context, node['command'])
+        elif node['command'] == mask_menu.MISC:
+            enabled, reason = adapter.available(context, node['command'])
+            if enabled:
+                from .translations import iface
+                node['label'] = iface(mask_menu.MISC_IGNORE if adapter.misc_pick_enabled(context.space_data)
+                                      else mask_menu.MISC_PICK)
         elif node['command'] in mask_menu.PICK_FIELDS:
             enabled, reason = adapter.available(context, node['command'])
             if enabled:

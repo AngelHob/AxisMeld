@@ -15,7 +15,7 @@ from .menubar_actions import (ACTIONS, CACHE_ROWS, CREATE_BINDINGS, GRAPH_OPTION
                               STEREO_ACTIONS, STEREO_ROWS, WINDOW_ADAPTERS, graph_option)
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
-from . import edit_by_type, export_selection, file_workflows, maya_options
+from . import edit_by_type, edit_keys, export_selection, file_workflows, maya_options
 from .modeling_registry import SPECS
 
 CATEGORY_ROOTS = {
@@ -270,6 +270,20 @@ KEY_ICONS = {
     'playblast.nparticles': 'PARTICLE_POINT',
     'display.viewport_particle_instancers': 'MOD_PARTICLE_INSTANCE',
     'playblast.particle_instancers': 'MOD_PARTICLE_INSTANCE',
+    'display.viewport_follicles': 'CURVES_DATA',
+    'playblast.follicles': 'CURVES_DATA',
+    'selection.attached_hair': 'CURVES_DATA',
+    'display.hide_attached_hair': 'HIDE_ON',
+    'display.show_attached_hair': 'HIDE_OFF',
+    'display.joint_size': 'BONE_DATA',
+    'object.assembly_definition': 'ASSET_MANAGER',
+    'object.assembly_reference': 'OUTLINER_OB_GROUP_INSTANCE',
+    'display.viewport_clip_ghosts': 'ONIONSKIN_ON',
+    'display.viewport_utilities': 'OUTLINER_OB_SPEAKER',
+    'playblast.clip_ghosts': 'ONIONSKIN_ON',
+    'playblast.nurbs_cvs': 'SNAP_VERTEX',
+    'playblast.nurbs_hulls': 'OUTLINER_DATA_SURFACE',
+    'playblast.dimensions': 'DRIVER_DISTANCE',
     'playblast.grid': 'GRID',
     'playblast.pivots': 'PIVOT_MEDIAN',
     'playblast.motion_trails': 'ANIM',
@@ -407,7 +421,8 @@ def build_menubar():
         result = deepcopy(reference)
         result['children'] = [convert(child, root_id) for child in visible_children(reference)]
         result['origin'] = 'maya'
-        result['reason'] = reference.get('dynamic', '') or ''
+        result['reason'] = ('' if reference['id'] == 'maya.common.create.scene_assembly'
+                            else reference.get('dynamic', '') or '')
         if reference['id'] == 'maya.common.modify.asset.advanced_assets.set_current_asset':
             result['reason'] = SPECS['asset.choose_current'].difference
         if reference.get('options'):
@@ -423,6 +438,8 @@ def build_menubar():
                 # Original shelf slots keep matching once or freeing handles, respectively.
                 result['id'] = 'menubar.command.' + command
                 result['icon'] = 'LOCKED' if command == 'curve.lock_anchor_tangents' else 'UNLOCKED'
+            if command == edit_keys.BAKE:
+                result.update(icon='ACTION', label=edit_keys.BAKE_LABEL)
             if command in edit_by_type.COMMANDS:
                 result.update(icon=edit_by_type.ICONS[command], label=edit_by_type.LABELS[command])
             if root_id == 'common.file' and command in file_workflows.ICONS:

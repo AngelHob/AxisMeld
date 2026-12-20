@@ -1,11 +1,15 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Edit > Keys delegates only to an unambiguous, already open Graph Editor."""
+"""Edit > Keys uses one Graph Editor for curves and the source viewport for visual baking."""
 
 from math import floor
 from struct import Struct
 
 _FLOAT = Struct('f')
+BAKE = 'edit.bake_simulation'
+BAKE_OPTIONS = BAKE + '.options'
+BAKING = {BAKE, BAKE_OPTIONS}
+BAKE_LABEL = 'Bake Selected Visual Transforms…'
 SCALE = 'edit.scale_keys'
 SCALE_OPTIONS = SCALE + '.options'
 SCALING = {SCALE, SCALE_OPTIONS}
@@ -20,10 +24,11 @@ PASTE_OPTIONS = PASTE + '.options'
 PASTING = {PASTE, PASTE_OPTIONS}
 RANGE_OPTIONS = {key: key + '.options' for key in (COPY, CUT, DELETE)}
 RANGE_BODIES = {value: key for key, value in RANGE_OPTIONS.items()}
-OPTIONS = {**RANGE_OPTIONS, PASTE: PASTE_OPTIONS, SNAP: SNAP_OPTIONS, SCALE: SCALE_OPTIONS}
+OPTIONS = {**RANGE_OPTIONS, PASTE: PASTE_OPTIONS, SNAP: SNAP_OPTIONS, SCALE: SCALE_OPTIONS, BAKE: BAKE_OPTIONS}
 ROWS = {key: PARENT + '.' + key.split('.')[1] for key in OPTIONS}
 ROWS.update({option: ROWS[key] + '.options' for key, option in OPTIONS.items()})
 BINDINGS = {
+    (ROWS[BAKE], 'BakeSimulation'): (BAKE, 'Confirm baking selected visual transforms to new actions without clearing parents or constraints'),
     (ROWS[SCALE], 'ScaleKeys'): (SCALE, 'Scale selected Graph Editor key times around the current frame'),
     (ROWS[PASTE], 'PasteKeys'): (PASTE, 'Paste one matching location or scale channel at the current frame without overwriting keys'),
     (ROWS[SNAP], 'SnapKeys'): (SNAP, 'Snap selected Graph Editor keys to the nearest whole frames'),
@@ -152,7 +157,8 @@ def _inspect(context, command, snapshot, *, range_filter=False):
     import bpy
     from bpy_extras.anim_utils import action_get_channelbag_for_slot
 
-    if (command not in ROWS or command in RANGE_BODIES or (range_filter and command not in RANGE_OPTIONS) or
+    if (command not in ROWS or command in BAKING or command in RANGE_BODIES or
+            (range_filter and command not in RANGE_OPTIONS) or
             context.mode != 'OBJECT' or context.area.type != 'VIEW_3D' or
             context.window_manager.is_interface_locked or context.screen.is_animation_playing):
         return None, _GRAPH
@@ -280,6 +286,9 @@ def targets(context, command, *, snapshot=True, range_filter=False):
 
 
 def available(context, command):
+    if command in BAKING:
+        from . import key_bake
+        return key_bake.available(context, command)
     if command in RANGE_BODIES:
         from . import key_range_options
         return key_range_options.available(context, command)
@@ -289,6 +298,9 @@ def available(context, command):
 
 def run(context, command):
     import bpy
+    if command in BAKING:
+        from . import key_bake
+        return key_bake.run(context, command)
     if command in RANGE_BODIES:
         from . import key_range_options
         return key_range_options.run(context, command)
@@ -304,6 +316,9 @@ def run(context, command):
 def hotbox(context, command):
     from bl_ui import space_axismeld_dock as dock
     def source(ctx):
+        if command in BAKING:
+            from . import key_bake
+            return key_bake.target(ctx, command)
         ranged = command in RANGE_BODIES
         target, _reason = targets(ctx, RANGE_BODIES.get(command, command), range_filter=ranged)
         if not target:

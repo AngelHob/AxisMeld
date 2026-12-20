@@ -7,7 +7,7 @@ from . import create_object_entries, curve_create_entries, gizmo_entries
 from . import stroke_convert_entries
 from . import pixel_move_entries, select_bones_entries, visibility_family_entries, volume_entries
 from .modeling_schema import NativeCall, op
-from .selection_by_type import TYPES as SELECTION_TYPES
+from .selection_by_type import TYPES as SELECTION_TYPES, TYPE_ALIASES
 from .viewport_roles import VIEWPORT_ROLES
 
 O = ('OBJECT',)
@@ -130,8 +130,9 @@ _specs = [
 ]
 
 for action, (command, label, rtc, hint) in SELECTION_TYPES.items():
+    identities = (rtc, TYPE_ALIASES[command][2]) if command in TYPE_ALIASES else (rtc,)
     _specs.append(op(command, label, 'Select', 'axismeld.select_by_type',
-                     kwargs={'action': action}, maya=(rtc,), section=('All by Type',),
+                     kwargs={'action': action}, maya=identities, section=('All by Type',),
                      difference=hint, source='scripts/modules/axismeld/selection_by_type_ui.py'))
 
 for kind, label, maya in (
@@ -1014,6 +1015,19 @@ for suffix, label, maya in (('locator', 'Locator (Empty)', 'CreateLocator'), ('e
                         kwargs={'kind': suffix.upper()}, maya=(maya,) if maya else (), section=('Objects',), line=2768,
                         difference='Creates the named native Blender object at the 3D Cursor; no Maya construction-node network.'))
 _specs.extend((
+    op('object.assembly_reference', 'Place Collection Asset Instance…', 'Create', 'axismeld.scene_assembly',
+       kwargs={'action': 'REFERENCE'}, modes=O, section=('Scene Assembly',), invoke=True, replayable=False,
+       source='scripts/modules/axismeld/scene_assembly.py',
+       difference='Place a loaded collection asset at the 3D Cursor in the active collection.'),
+    op('object.assembly_definition', 'Mark Existing Collection as Asset…', 'Create', 'axismeld.scene_assembly',
+       kwargs={'action': 'DEFINITION'}, modes=O, section=('Scene Assembly',), invoke=True, replayable=False,
+       source='scripts/modules/axismeld/scene_assembly.py',
+       difference='Register a local collection as an asset without moving its members.'),
+    op('object.assembly_definition.options', 'Mark Existing Collection as Asset Options', 'Create',
+       'axismeld.scene_assembly', kwargs={'action': 'DEFINITION', 'use_metadata': True},
+       modes=O, section=('Scene Assembly',), invoke=True, replayable=False,
+       source='scripts/modules/axismeld/scene_assembly.py',
+       difference='Optionally enter a description and author when marking this collection as an asset.'),
     _entry('object.create_annotation', 'Annotation...', 'Create', 'axismeld.m3_object_annotation',
            invoke=True, requires='object', maya=('CreateAnnotateNode',), section=('Objects',),
            difference='Create editable non-rendering text attached to one object. Relationship lines act as leaders.'),
@@ -1118,9 +1132,11 @@ VIEWPORT_FILTERS = {
     'RIGGING': ('Armatures, Lattices and Empties', None),
     'LIGHTING': ('Cameras, Lights and Light Probes', None),
     'IMAGE_PLANES': ('Image Empties', 'axismeld_show_image_empties'),
-    **{key: (role[3], None) for key, role in VIEWPORT_ROLES.items()},
+    **{key: (role[3], None) for key, role in VIEWPORT_ROLES.items() if key != 'FOLLICLES'},
     'DIMENSIONS': ('Mesh Measurements (Edit Mode)', None),
     'UTILITIES': ('Other Objects (Grease Pencil and Speakers)', None),
+    'CLIP_GHOSTS': ('Grease Pencil Onion Skins', 'use_gpencil_onion_skin'),
+    'FOLLICLES': (VIEWPORT_ROLES['FOLLICLES'][3], None),
 }
 # Show > Viewport identities, distinct from the same names under Playblast Display.
 # Reuse the original Display settings and their mode checks, including in the compact menu.
@@ -1132,10 +1148,13 @@ VIEWPORT_SETTINGS = {
 }
 _GROUP_HINT = 'Hide these three object types if all are enabled. Otherwise show all three in this viewport.'
 _PARTICLE_HINTS = {
+    'FOLLICLES': 'Object Mode with Hair Curves visible. Filter surface-attached hair curves objects without hiding their surface.',
     'NPARTICLES': 'Object Mode. Filter legacy emitter particle markers only. Keep emitters, hair and instances.',
     'PARTICLE_INSTANCERS': 'Object Mode. Filter particle instances only. Keep the original objects and emitters.',
 }
 ADAPTED_VIEWPORT_FILTERS = {
+    'CLIP_GHOSTS': ('clip_ghosts', 'Clip Ghosts', '蜡笔洋葱皮',
+                    'Show adjacent Grease Pencil frames in this viewport. Layer and material settings still apply.'),
     'DIMENSIONS': ('dimensions', 'Dimensions', '网格测量值（编辑模式）',
                    'Hide or restore mesh measurements. Start with edge length and face area. '
                    'Requires overlays and text in Edit Mode outside face isolation.'),
@@ -1184,6 +1203,11 @@ for action, (label, _attribute) in VIEWPORT_FILTERS.items():
                      difference=ADAPTED_VIEWPORT_FILTERS[action][3] if action in ADAPTED_VIEWPORT_FILTERS else FILTER_REASON))
 
 _specs.extend((
+    op('display.joint_size', 'Bone Endpoint Size…', 'Display', 'wm.call_panel',
+       modes=('OBJECT', 'EDIT_ARMATURE', 'POSE'), invoke=True, undo=False, replayable=False,
+       kwargs={'name': 'VIEW3D_PT_axismeld_joint_size', 'keep_open': True}, section=('Animation',),
+       maya=('JdsWin',), source='scripts/modules/axismeld/joint_size.py',
+       difference='Scale bone endpoint spheres in this viewport without editing the armature.'),
     _entry('display.isolate', 'Toggle Local View', 'Display', 'view3d.localview', modes=ALL,
            invoke=True, undo=False, section=('Viewport',), key='ONE', ctrl=True,
            kwargs={'frame_selected': False, 'allow_empty': True},

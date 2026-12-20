@@ -17,7 +17,7 @@ from . import cluster_curve, contiguous_options, euler_order, face_corners, simi
 from . import transform_options
 from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotation_order
 from . import custom_axis_ops
-from . import group_options, manual_lods, model_lods, parent_options, transfer_attribute_options
+from . import group_options, joint_size, manual_lods, model_lods, parent_options, scene_assembly, transfer_attribute_options
 from . import align_objects_options, align_tool, normal_move_options, point_to_point
 from . import bounds_options, convert_preview, convert_type_displace, display_options, edges_to_curve, pivot_options
 from . import liquid_mesh
@@ -698,7 +698,8 @@ def viewport_grid_property(view, context=None):
 def _filter_target(view, action, context=None):
     if action == 'GRID':
         return view.overlay, viewport_grid_property(view, context)
-    target = view.overlay if action in {'OUTLINE', 'JOINTS', 'MOTION_TRAILS', 'ANNOTATION'} else view
+    target = view.overlay if action in {
+        'OUTLINE', 'JOINTS', 'MOTION_TRAILS', 'ANNOTATION', 'CLIP_GHOSTS'} else view
     return target, VIEWPORT_FILTERS[action][1]
 
 
@@ -719,7 +720,8 @@ def image_filter_available(context):
 
 def _role_parent_visible(view, action):
     bit, mesh_only = VIEWPORT_ROLES[action][:2]
-    return bool(supported_role_mask(view) & bit) and (not mesh_only or view.show_object_viewport_mesh)
+    return (bool(supported_role_mask(view) & bit) and (not mesh_only or view.show_object_viewport_mesh) and
+            (action != 'FOLLICLES' or view.show_object_viewport_curves))
 
 
 def role_filter_available(context, action):
@@ -2228,8 +2230,10 @@ COMMAND_POLLS = {
     'selection.component_boundary': _component_boundary_poll,
     'display.viewport_image_planes': image_filter_available,
     'display.viewport_dimensions': measurement_filter_available,
+    'display.joint_size': joint_size.available,
     **{'display.viewport_' + action.lower(): lambda context, action=action: role_filter_available(context, action)
        for action in VIEWPORT_ROLES},
+    **scene_assembly.COMMAND_POLLS,
     'object.group_lods': manual_lods.can_create,
     'object.group_lods.options': manual_lods.has_groups,
     'object.ungroup_lods': manual_lods.has_groups,
@@ -2309,14 +2313,14 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *component_visibility.classes, *nurbs_display_options.classes, *visibility_options.classes,
            *node_evaluation.classes, *cluster_curve.classes, *contiguous_options.classes,
            *face_corners.classes, *similar_options.classes, *transform_options.classes,
-           *match_options.classes, *selection_by_type_ui.classes,
+           *match_options.classes, *selection_by_type_ui.classes, *joint_size.classes,
            *bounds_options.classes, *convert_preview.classes, *display_options.classes,
            *edges_to_curve.classes, *pivot_options.classes,
            *align_objects_options.classes, *align_tool.classes, *normal_move_options.classes,
            *point_to_point.classes, *replace_options.classes, *snap_together_options.classes, *universal_options.classes,
            *type_tool.classes,
            *parameter_pick.classes, *group_options.classes, *parent_options.classes, *transfer_attribute_options.classes,
-           *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
+           *scene_assembly.classes, *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
            *surface_cv_visibility.classes,
            position_markers.AXISMELD_OT_position_markers,
            AXISMELD_OT_m3_construction_visibility,

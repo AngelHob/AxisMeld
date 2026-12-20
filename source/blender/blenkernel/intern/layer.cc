@@ -38,6 +38,7 @@
 
 #include "DNA_ID.h"
 #include "DNA_collection_types.h"
+#include "DNA_curves_types.h"
 #include "DNA_layer_types.h"
 #include "DNA_modifier_types.h"
 #include "DNA_node_types.h"
@@ -1709,6 +1710,15 @@ bool BKE_viewport_role_excluded(const View3D &view, const Object &object)
       ((mask & V3D_AXIS_HIDE_RIGID_CONSTRAINTS) && ob->rigidbody_constraint))
   {
     return true;
+  }
+  if ((mask & V3D_AXIS_HIDE_ATTACHED_HAIR) && ob->type == OB_CURVES && ob->data &&
+      GS(ob->data->name) == ID_CV && !ID_MISSING(ob->data))
+  {
+    /* Use the original attachment for both picking and drawing. A generated curves
+     * component or a missing surface placeholder is not an attached hair object. */
+    const Object *surface = id_cast<const Curves *>(ob->data)->surface;
+    return surface && surface->type == OB_MESH && !ID_MISSING(&surface->id) &&
+           surface->data && GS(surface->data->name) == ID_ME && !ID_MISSING(surface->data);
   }
   if (ob->type != OB_MESH) {
     return false;

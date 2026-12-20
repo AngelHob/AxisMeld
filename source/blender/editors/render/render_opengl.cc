@@ -189,13 +189,17 @@ static View3D *opengl_playblast_view(const OGLRender &render, std::optional<View
   const int edit_overlays = render.axismeld_playblast_edit_overlays;
   if (edit_overlays >= 0) {
     /* The offscreen overlay has no window context. Carry the exclusion on the copy,
-     * independently of the interactive picking flag. Bit 2 remains reserved for handles. */
+     * independently of the interactive picking flag. */
     SET_FLAG_FROM_TEST(view.overlay.flag,
                        !(edit_overlays & (1 << 0)) ||
                            (view.runtime.flag & V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS),
                        V3D_OVERLAY_PLAYBLAST_HIDE_SURFACE_CVS);
     if (!(edit_overlays & (1 << 1))) {
       view.overlay.flag |= V3D_OVERLAY_HIDE_SURFACE_HULLS;
+    }
+    if (!(edit_overlays & (1 << 2))) {
+      /* Grease Pencil reads gp_flag, independently of the generic onion skin overlay. */
+      view.gp_flag &= ~V3D_GP_SHOW_ONION_SKIN;
     }
     if (!(edit_overlays & (1 << 3))) {
       view.overlay.edit_flag &= ~(V3D_OVERLAY_EDIT_EDGE_LEN | V3D_OVERLAY_EDIT_EDGE_ANG |
@@ -1672,8 +1676,9 @@ void RENDER_OT_opengl(wmOperatorType *ot)
                      -1,
                      15,
                      "Playblast Edit Overlays",
-                     "Allow existing surface control points (bit 0), surface hulls (bit 1) and "
-                     "mesh measurements (bit 3) with a type override, or -1 to inherit the view",
+                     "Allow existing surface control points (bit 0), surface hulls (bit 1), "
+                     "Grease Pencil onion skins (bit 2) and mesh measurements (bit 3) "
+                     "with a type override, or -1 to inherit the view",
                      -1,
                      15);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);

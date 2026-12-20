@@ -489,6 +489,7 @@ class Armatures : Overlay {
     const float *const_color = nullptr;
     /* Wire thickness. */
     float const_wire = 0.0f;
+    float joint_size = 1.0f;
 
     bool do_relations = false;
     bool transparent = false;
@@ -519,6 +520,7 @@ class Armatures : Overlay {
     ctx.dt = state.dt;
     ctx.draw_mode = draw_mode;
     ctx.drawtype = eArmature_Drawtype(arm.drawtype);
+    ctx.joint_size = DRW_context_get()->axismeld_joint_size;
 
     const bool is_edit_or_pose_mode = draw_mode != ARM_DRAW_MODE_OBJECT;
     const bool draw_as_wire = (ctx.ob->dt < OB_SOLID);

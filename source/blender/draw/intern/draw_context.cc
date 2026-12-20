@@ -420,6 +420,12 @@ DRWContext::DRWContext(Mode mode_,
       (this->v3d->runtime.axismeld_view_options & V3D_AXIS_HIDE_IMAGE_EMPTIES) &&
       STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
       (this->axismeld_shade_selected || axismeld_maya_view(*this));
+  if (this->v3d && this->rv3d && (mode == VIEWPORT || mode == SELECT_OBJECT || is_depth()) &&
+      this->v3d->runtime.axismeld_joint_size_get() != 1.0f &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && axismeld_maya_view(*this))
+  {
+    this->axismeld_joint_size = this->v3d->runtime.axismeld_joint_size_get();
+  }
   this->axismeld_hide_particle_marks =
       (mode == VIEWPORT || mode == VIEWPORT_RENDER || is_depth() || is_select()) && this->v3d &&
       (this->v3d->runtime.axismeld_hidden_roles & V3D_AXIS_HIDE_PARTICLE_MARKS) &&

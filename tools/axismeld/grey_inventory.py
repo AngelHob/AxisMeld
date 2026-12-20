@@ -62,11 +62,15 @@ def discover(root):
     recent = 'maya.common.edit.recent_commands_list'
     help_root = 'maya.menubar.help.'
     help_omit = {help_root + key for key in ('maya_help', 'quick_tour', 'youtube_learning_channel',
-                                             'advance', 'autodesk_app_store', 'about_maya')}
+                                             'advance', 'autodesk_app_store', 'about_maya',
+                                             'services_and_support.autodesk_account')}
     replacements = {**work, recent: 'AXISMELD_MT_recent_commands', quick: 'sets.quick_select',
                     rendering.ENGINE_SELECTOR: 'engine_selector',
                     help_root + 'search': 'wm.search_operator', help_root + 'feedback': 'axismeld.feedback'}
     replacements.update({rid: 'axismeld.local_tutorial.' + topic for rid, topic in tutorial_rows.ROWS.items()})
+    replacements.update({help_root + leaf: 'wm.url_open' for leaf in (
+        'scripting_reference.python_command_reference', 'scripting_reference.node_and_attribute_reference',
+        'services_and_support.release_notes_updates', 'services_and_support.support_center')})
     source = {n['id']: n for n in index(workspace['menus'])}
     for key in menubar_actions.LEGACY_EDITORS:
         alias = 'menubar.action.' + key
