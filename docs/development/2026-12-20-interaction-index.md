@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R912
+# 主界面交互开发索引 · R251–R917
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -176,5 +176,7 @@
 | R909 插件焦点 | [隔离检查](2026-12-20-sidebar-focus-boundary.md) | 仅观察页签、工具与焦点。 |
 | R910 右区插件 | [实例列表](2026-12-20-sidebar-instance-check.md) | 隔离注册两个实例和固定项，检查列表重建与下方层区。 |
 | R911–912 搜索 | [实际顶栏路径](2026-12-20-search-active-root.md) · [参数格命名](2026-12-20-search-option-titles.md) | 只在命令搜索时收集当前顶栏和选项标题。菜单中的按钮仍用原图标。 |
+| R913–914 参数按钮 | [热盒](2026-12-20-shelf-option-check.md) · [分离窗](2026-12-20-detached-gear-check.md) | 工具架按参数按钮单独添加，跨格松开取消。 |
+| R915–917 分离菜单 | [撤销](2026-12-20-pixel-move-window.md) · [松键更新](2026-12-20-posted-palette-refresh.md) · [网格历史](2026-12-20-palette-mesh-undo.md) | 由实际执行的工具登记操作历史，释放时仅更新父窗口下的分离菜单。 |
 
-**交接边界**　本页索引截至 R912 的开发代码。参见[交互预览实测记录](../compatibility/2026-12-20-interaction-preview.md)区分已验入口与待验场景。跨窗口、改键、拖动取消与单步撤销均按实际覆盖的分支判断。
+**交接边界**　本页索引截至 R917 的开发代码。参见[交互预览实测记录](../compatibility/2026-12-20-interaction-preview.md)区分已验入口与待验场景。跨窗口、改键、拖动取消与单步撤销均按实际覆盖的分支判断。

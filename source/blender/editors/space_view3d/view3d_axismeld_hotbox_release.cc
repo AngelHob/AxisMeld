@@ -3,9 +3,13 @@
 
 #include "AXM_context_modeling.hh"
 #include "BKE_context.hh"
+#include "BKE_screen.hh"
 #include "BKE_wm_runtime.hh"
 #include "BLI_listbase.hh"
+#include "DNA_screen_types.h"
+#include "DNA_space_types.h"
 #include "DNA_windowmanager_types.h"
+#include "ED_screen.hh"
 #include "RNA_access.hh"
 #include "RNA_define.hh"
 #include "RNA_enum_types.hh"
@@ -48,6 +52,32 @@ static bool window_is_live(const bContext *C, const wmWindow *window)
   return false;
 }
 
+/* A detached menu may have polled its commands while the parent was still waiting
+ * for Space release. Re-evaluate those buttons after retiring the guard. */
+static void tag_detached_menus(const bContext *C, const wmWindow *parent)
+{
+  const wmWindowManager *wm = CTX_wm_manager(C);
+  if (!wm || !parent) {
+    return;
+  }
+  for (const wmWindow &child : wm->windows) {
+    if (child.parent != parent || !child.workspace_hook) {
+      continue;
+    }
+    bScreen *screen = WM_window_get_active_screen(&child);
+    if (!screen || !screen->temp || !BLI_listbase_is_single(&screen->areabase)) {
+      continue;
+    }
+    ScrArea *area = screen->areabase.first();
+    if (area->spacetype == SPACE_INFO) {
+      ARegion *region = BKE_area_find_region_type(area, RGN_TYPE_WINDOW);
+      if (region && region->runtime && region->runtime->axismeld_menu) {
+        ED_region_tag_redraw(region);
+      }
+    }
+  }
+}
+
 static void cleanup(bContext *C, wmOperator *op)
 {
   auto *data = static_cast<ReleaseData *>(op->customdata);
@@ -57,6 +87,7 @@ static void cleanup(bContext *C, wmOperator *op)
   auto &capture = *data->capture;
   wmWindow *other = data->window == capture.source ? capture.receiver : capture.source;
   if (data->window == capture.source) {
+    tag_detached_menus(C, data->window);
     /* Source destruction invalidates the remaining receiver; never retain dead ownership. */
     capture.source = nullptr;
     capture.trigger_down = capture.mouse_down = false;

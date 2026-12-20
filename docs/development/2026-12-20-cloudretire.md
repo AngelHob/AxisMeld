@@ -7,6 +7,4 @@
 - 只处理服务依赖。保留本机点云、雕刻流量、粒子云、局部渲染、反馈、MEL 公开帮助和脚本参考。MotionMaker 运动生成在本地 CPU 运行，见 [Autodesk 技术问答第 7 项](https://www.autodesk.com/blogs/media-and-entertainment/ai-powered-motionmaker-for-animation-your-top-questions-answered/)，属于专用模型缺失，依前一个选择保灰。
 - [绑定修复](2026-12-20-bindrepair.md)和[抖动缓存](2026-12-20-jigglelinks.md)的四个命令保留禁用，逐项说明限制。首版这五个灰项连同历史三个保留项不作已接入，云服务五个移除项也不作已完成。专业模块、UV 及文件兼容范围不调整。
 
-验收 RET-02、BI-H01、RET-23 覆盖五个菜单集、热盒、分离窗、搜索及旧工具架。
-
-仅开发，交互验收随首版统一安排。
+MS-01、BI-H01、RET-03 分别补充菜单和搜索、热盒、旧工具架检查。见[交互预览实测](../compatibility/2026-12-20-interaction-preview.md)中各版本的实际覆盖。分离窗复用当前菜单目录，不能通过过期入口恢复移除的操作。

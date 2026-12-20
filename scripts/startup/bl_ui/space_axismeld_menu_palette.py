@@ -352,8 +352,10 @@ class AXISMELD_OT_palette_action(Operator):
                     if kind == 'action' and key in bar.menubar_actions.OBJECT_WINDOWS:
                         if not self.subject or self.subject != runtime.editor_stamp(view, key, palette.source):
                             return {'CANCELLED'}
+                    # Neither dispatcher owns undo. Suppressing it here would block native
+                    # undo registration for every tool invoked from a detached menu.
                     result = bpy.ops.axismeld.menubar_execute(
-                        'EXEC_REGION_WIN', False, kind=kind, key=key, token=palette.source,
+                        'EXEC_REGION_WIN', True, kind=kind, key=key, token=palette.source,
                         editor_subject=self.subject, repeat_owner=self.identifier,
                         axismeld_shelf_key=('#' + node['id'] if self.side == 'BODY' and node.get('id') else ''))
         except _ERRORS as error:

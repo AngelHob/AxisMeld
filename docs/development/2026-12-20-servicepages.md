@@ -1,5 +1,7 @@
 # R844 角色生成器、ReCap 与 Flow 的网页入口
 
+> 此方案已由 [R861 移除云服务](2026-12-20-cloudretire.md)替代。保留历史依据，不再安排开启这些网页的测试。
+
 Maya 2026 本机 paintEffects/buildCreatorMenu.mel 第 138–151 行对 Character Generator 和 ReCap 实际调用 showHelp 打开绝对网址。沿用 Blender wm.url_open，地址来自固定表，用户明确点击才使用外部浏览器。不传场景、选择、用户名或路径，不从工程或自定义架读取网址。菜单清楚标识外部服务。
 
 - [Character Generator 官方说明](https://help.autodesk.com/cloudhelp/ENU/CharacterGen-Help/files/GUID-9DDF2CE2-0C58-4F5A-9B42-8B11ABA513F5.htm)给出产品入口，访问权限由 Autodesk 控制。仅打开首页。

@@ -14,11 +14,11 @@
 | 原编号或范围 | 观察结果与证据入口 |
 | --- | --- |
 | O-01、D-01、BI-H01 | 修复两个窗口动作未登记导致的整份菜单拒绝。真实窗口中英文打开，法线列表回中心后可改选，边界停留在释放前不误选。核对点、边、面的参数入口，不能据此认定每个齿轮都已提交过数据。参见 `entry_menus`、`list_center_return`、`component_options`、`nested_edge_dwell`、`components`。 |
-| TS-08、D-03 | 多切割靠近端点的 10% 预览质心与实际落点相差约 0.53 像素。已画线后连续两次 Ctrl+D，副本保持未切割形状，继续画线后 Q 只提交原件，一次撤销与重做覆盖本次编辑。Esc 丢弃草稿保留已生成副本，逐段撤销与 Shift 等分另查。 |
+| 多切割与物体复制 | 多切割靠近端点的 10% 预览质心与实际落点相差约 0.53 像素。已画线后连续两次 Ctrl+D，副本保持未切割形状，继续画线后 Q 只提交原件，一次撤销与重做覆盖本次编辑。Esc 丢弃草稿保留已生成副本，逐段撤销与 Shift 等分另查。 |
 | 快捷键与工具 | 方向键跳过隐藏或不可选物体，逗号与句号跳关键帧，Alt 组合逐帧。工具交接与切换分别有 23、35 条通过记录。圈选转多切割、改键、插件冲突、原生预设、手柄按下和松开均有覆盖。切割、Shift＋右键挤出、输入位移和 W 的连续操作能分别撤销和重做。 |
-| RET-02、RET-18 | 视图与拍屏几何过滤分别开启，拍屏覆盖关闭再开启会恢复上次选择，第二窗口保持原值。检查视口 HUD、底部反馈、关闭状态栏及 UV 编辑器闭合时的接缝显示。此处未渲染视频。 |
+| 视口和底部反馈 | 视图与拍屏几何过滤分别开启，拍屏覆盖关闭再开启会恢复上次选择，第二窗口保持原值。检查视口 HUD、底部反馈、关闭状态栏及 UV 编辑器闭合时的接缝显示。此处未渲染视频。 |
 | RET-14、RET-19 | 通道数值 40 例含锁定、驱动、活动项和多选。确认上下分区常驻、调整分隔、短栏与独立滚动，通道与属性竖签拖出、停靠和重开，活动层、选行、右键及撤销。名称、圆圈和可见性按各自作用检查。 |
-| RET-23 | 工具架 Ctrl＋Shift 点击与中键拖入、分隔删除、末行移除、隐藏页签、旧历史命令、页顺序、导入导出和冲突拒绝。工作区独立交换、取消、移除和菜单联动。 |
+| PR-11、RET-03 | 工具架 Ctrl＋Shift 点击与中键拖入、分隔删除、末行移除、隐藏页签、旧历史命令、页顺序、导入导出和冲突拒绝。工作区独立交换、取消、移除和菜单联动。 |
 | 建模 | 六种交互创建、连续放置和取消。按类型与按材质选相似、单边拖焊与已选目标拒绝、混合闭壳倒角保护。环切用命令和真实鼠标分别覆盖独显条带、断开区域、多物体与普通编辑。两点弧、三点弧、编辑点曲线、放样、偏移、曲线曲面拆分、反向、闭合、缝合、权重与转换在自建场景运行。 |
 
 ## 热盒边界和立即退出
@@ -70,6 +70,14 @@
 - 在运行副本上按 Ctrl＋F，完整的 Flow、角色生成器、ReCap 菜单查询均无云服务结果。单独输入 Create New Job 仍可模糊匹配本地 Backburner 和创建关节，recap 仍可返回相机等本地结果。原有完整路径“Flow Wedging Create New Job”和“Generate ReCap”与无结果状态一致。
 - 底部搜索在同一副本完成物体聚焦与取消、编辑网格细分 8 → 26 点和一次撤销、四视图切换与合回、独立控制台和信息编辑器、没有三维视图时的原生全局搜索。未更新公开安装包。
 
+## R913 至 R917 · 工具架参数按钮和分离菜单
+
+- R913 首次只悬停标题，未打开目录。改为点击“修改”后划入变换工具。按住 Ctrl＋Shift 从移动工具的参数格拖到正文松开，磁盘配置不变。原位按放只存一个选项键，工具和选区不变。点击新按钮后，活动工具变成移动，右侧页为 Tool。R914 在热盒子菜单上沿虚线点击分离，真实分离窗将同一键送回父窗口。普通点击参数格才打开工具面板。
+- R915 对照 R912，立方体分别从 Alt＋↑ 和分离菜单向上微移 1 像素。分离入口执行后按 Ctrl＋Z 未还原。修复顶栏转发的撤销参数后，单次操作均能从纵坐标 363 到 364 并撤销回 363。只改变分离入口的透传，不手动插入历史。
+- R916 从热盒分离后，首次绘制时按键释放处理器尚在，四个微移按钮灰显。松键后重新查询返回可用，画面仍未更新。按来源刷新菜单后，不再需要用户再触发重绘。实测放开空格后第一下即可微移，关分离窗后 Ctrl＋Z 还原。开启自动关键帧后重新查询仍禁用。
+- R917 网格仅选中一个顶点，保持分离窗打开，点击两次向上微移，投影位移依次 (0, 1)、(0, 2)。Ctrl＋Z、Ctrl＋Z、Ctrl＋Y、Ctrl＋Z 依次回到第 1、0、1、0 步，核对了全部顶点坐标和选区。等比例窗口，未测不同 DPI 跨屏拖动。
+- R912 运行副本另查编辑数据。后台拒绝沿面内方向的退化挤出，两相邻四边面的区域与逐面挤出顶盖分别有 6 和 8 个不同顶点。共享边上的四个面角只改绿色，保留原其他通道。形态键成对交换拒绝过期和锁定目标，保留动作、驱动和未选物体。PR-04 和 PR-11 仅增加条件，历史结果未改。
+
 ## 复查与边界
 
 在 Windows 用独立配置运行。下列入口分别使用新的输出目录，图形程序串行启动。只复查发生变化的入口。历史未验项按[原清单](../development/2026-12-19-interaction-worklist.md)保留。
@@ -84,6 +92,12 @@ python -B tests/python/axismeld_status_search.py --blender $exe --output "$out/s
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/names" --only search_spacing search_selection
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/instances" --only channel_instances
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/gears" --only search_options
+foreach ($case in 'hotbox_shelf_options', 'palette_shelf_options', 'pixel_menu', 'pixel_edit', 'shape_swap_pair') {
+  python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/$case" --only $case
+}
+foreach ($case in 'extrude', 'color') {
+  & $exe --background --factory-startup --offline-mode --disable-autoexec --python-exit-code 1 --python tests/python/axismeld_mesh_dialog_cases.py -- --only $case
+}
 python -B tests/python/axismeld_sidebar_return.py --blender $exe --output "$out/tabs"
 python -B tests/python/axismeld_sidebar_focus.py --blender $exe --output "$out/focus" --other-areas
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/trax" --only panel_trax
