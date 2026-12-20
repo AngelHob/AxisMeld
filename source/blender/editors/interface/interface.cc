@@ -2616,6 +2616,7 @@ void block_draw(const bContext *C, Block *block)
     const int ymin = rect.ymin + ((block->flag & BLOCK_CLIPBOTTOM) ? arrow_size : 0.0f);
     GPU_scissor(rect.xmin, ymin, BLI_rcti_size_x(&rect), ymax - ymin);
   }
+  const Button *order_origin = nullptr;
   /* widgets */
   for (Button &but : block->buttons()) {
     if (but.flag & (UI_HIDDEN | UI_SCROLLED)) {
@@ -2642,6 +2643,9 @@ void block_draw(const bContext *C, Block *block)
     /* XXX: figure out why invalid coordinates happen when closing render window */
     /* and material preview is redrawn in main window (temp fix for bug #23848) */
     if (rect.xmin < rect.xmax && rect.ymin < rect.ymax) {
+      if (but.active && region->regiontype == RGN_TYPE_UI) {
+        order_origin = &but;
+      }
       draw_button(C, region, &style, &but, &rect);
     }
   }
@@ -2649,6 +2653,9 @@ void block_draw(const bContext *C, Block *block)
   widgetbase_draw_cache_end();
   BLF_batch_draw_end();
   block_views_draw_overlays(region, block);
+  if (order_origin && order_origin->active) {
+    axismeld_order_draw(region, order_origin);
+  }
   GPU_scissor(scissor[0], scissor[1], scissor[2], scissor[3]);
 
   /* restore matrix */

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R565–R569 · 通道盒下部的层名拖动与列宽（开发中）
+
+- [层名调序](development/2026-12-20-layer-track-order.md) 区分视图顺序和 NLA 混合顺序，入口索引补到 R569。
+
 ## 2026-12-20 · R561–R564 · 显示层线框颜色（开发中）
 
 - [显示层线框颜色](development/2026-12-20-layer-drawing-colors.md) 记录显式设色、叠加绘制及多路径的边界。

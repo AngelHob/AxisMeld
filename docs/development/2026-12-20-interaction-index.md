@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R517
+# 主界面交互开发索引 · R251–R569
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -9,6 +9,8 @@
 | R309–314 顶栏菜单上沿虚线 | [分离窗口](../../scripts/startup/bl_ui/space_axismeld_menu_palette.py) → [原生菜单](../../scripts/startup/bl_ui/space_axismeld_palette_host.py) | 同源同目录复用窗口；Ctrl+Shift 单击可收藏正文，不执行原命令 |
 | R318–322 Space 热盒上沿虚线 | [目录匹配](../../scripts/modules/axismeld/hotbox_tear.py) → [实时快照](../../scripts/modules/axismeld/hotbox_runtime.py) | 只响应单击，目录和命令必须匹配；来源丢失需显式重连 |
 | R315–317、323–324 中键单击菜单标题 | [主菜单重复](../../scripts/modules/axismeld/menu_repeat.py) · [视区重复](../../scripts/modules/axismeld/panel_repeat.py) | 仅重用允许的动作，视区设置随来源；中拖仍平移标题栏，G 独立 |
+| R518–526 热盒短按、个人标记子环 | [短按](2026-12-20-hotbox-tap-action.md) · [名称](2026-12-20-marking-labels.md) · [子环](2026-12-20-marking-branches.md) | 短按四视图独立开关。个人子环可取工具架按钮，检查循环、展开深度与当前按键归属 |
+| R527–537 空格菜单重复和收藏 | [中键](2026-12-20-hotbox-title-mmb.md) · [视区](2026-12-20-panel-to-shelf.md) · [菜单集](2026-12-20-workflowshelf.md) | 标题中键按来源重复，Ctrl+Shift 左键收藏正文，保留其他菜单和拖动手势 |
 
 | 数值输入与右侧双区 | 先看哪里 | 接手时保留 |
 |---|---|---|
@@ -90,5 +92,9 @@
 | R490–494 通道盒选择点、右栏平移 | [点行](../../scripts/startup/bl_ui/space_axismeld_channel_points.py) · [分区](2026-12-20-stackpan.md) | 局部 XYZ 一次只改一个显式目标，大选区需刷新。上下不可折叠，独立滚动 |
 | R495–504 属性页签和图钉 | [页签](../../scripts/startup/bl_ui/space_axismeld_attribute_tabs.py) · [固定](../../scripts/startup/bl_ui/space_axismeld_attribute_pin.py) | 滚轮和右键列表共用身份与顺序。固定页只向绑定对象写入，依赖当前选择的控件保留在普通页 |
 | R512–517 属性编辑器菜单 | [菜单](../../scripts/startup/bl_ui/space_axismeld_attribute_menus.py) → [焦点](2026-12-20-attribute-focus.md) · [排除](2026-12-20-attrfilter.md) · [额外属性](2026-12-20-attrextra.md) | 查看、固定和场景选择相互独立。通道盒跳转只恢复目标类型，额外属性不编辑插件注册字段 |
+| R538–545 组件行与数值剪贴 | [单元格](2026-12-20-channel-cells.md) · [贝塞尔](2026-12-20-bezierpoints.md) · [剪贴](2026-12-20-point-clipboard.md) | 当前页的矩形选区、同轴写入和相对值共用点快照。形态键、控制柄与原生单位独立处理 |
+| R546–555 形状入口与显示层 | [形状](2026-12-20-channel-shape-link.md) · [播放](2026-12-20-layer-playback.md) · [T/R](2026-12-20-layer-type-display.md) | 播放标记只在会话中生效。禁止选择和模板状态跟随集合，作用于共享场景 |
+| R556–564 显示层批量命令与线框色 | [播放多选](2026-12-20-playback-multiselect.md) · [清空](2026-12-20-emptylayers.md) · [删除](2026-12-20-deleteplan.md) · [线色](2026-12-20-layer-drawing-colors.md) | 清空只处理直接关系，删除仅限合规叶层。多归属颜色冲突时保留原色，不改材质 |
+| R565–569 层名中键拖动 | [布局](2026-12-20-layer-row-layout.md) · [落点](2026-12-20-layer-track-order.md) · [移动](../../scripts/startup/bl_ui/space_axismeld_row_order.py) | 显示层只排序同级行，动画页真实移动一条 NLA 轨道。反向显示时按屏幕上下换算 |
 
-**交接边界**　本页索引截至 R517 的开发代码，不代表编译或实窗验收结果。后续按入口分别确认跨窗来源失效、用户改键让行、拖动取消与单步撤销；不要从按钮可见推断原生路径已生效。
+**交接边界**　本页索引截至 R569 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。

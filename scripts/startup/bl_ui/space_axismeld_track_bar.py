@@ -10,6 +10,7 @@ from bpy.props import EnumProperty, StringProperty
 from bpy.types import Menu, Operator
 
 from .space_axismeld_layout import _t
+from . import space_axismeld_row_order as row_order
 from . import space_axismeld_track_batch as batch, space_axismeld_track_mix as mix, space_axismeld_track_ops as ops
 
 _FILTERS = (
@@ -210,6 +211,7 @@ class VIEW3D_MT_axismeld_anim_layers(Menu):
     def draw(self, context):
         if _live(context):
             ops.draw_layers(self.layout, context)
+            row_order.draw_moves(self.layout, context)
 
 
 class VIEW3D_MT_axismeld_anim_options(Menu):
@@ -297,6 +299,16 @@ def draw_rows(layout, context, source, data):
         layout.label(text=_t(context, 'No matching tracks', '没有匹配的轨道'), translate=False, icon='INFO')
         return
     stamp = _stamp(items, indices)
+    order_stamp = row_order.track_stamp(context, source, state, items, data)
+
+    def track_name(row, track, index):
+        name = row.row(align=True)
+        if order_stamp and not track.lock:
+            name.context_string_set('axismeld_order_kind', 'TRACK')
+            name.context_string_set('axismeld_order_key', str(index))
+            name.context_string_set('axismeld_order_stamp', order_stamp)
+        name.prop(track, 'name', text='', emboss=False)
+
     for index in indices:
         track = items[index]
         line = layout.row(align=True)
@@ -311,14 +323,14 @@ def draw_rows(layout, context, source, data):
         row = line.row(align=True)
         row.enabled = bool(source) and data.use_nla
         if state.right:
-            row.prop(track, 'name', text='', emboss=False)
+            track_name(row, track, index)
         row.prop(track, 'is_solo', text='', icon='SOLO_ON' if track.is_solo else 'SOLO_OFF', emboss=False)
         row.prop(track, 'mute', text='', icon='HIDE_ON' if track.mute else 'HIDE_OFF', emboss=False)
         row.prop(track, 'lock', text='', icon='LOCKED' if track.lock else 'UNLOCKED', emboss=False)
         if not state.right:
-            row.prop(track, 'name', text='', emboss=False)
+            track_name(row, track, index)
 
 
-classes = (*ops.classes, *batch.classes, *mix.classes, AXISMELD_OT_track_display,
+classes = (*ops.classes, *batch.classes, *mix.classes, *row_order.classes, AXISMELD_OT_track_display,
            VIEW3D_MT_axismeld_anim_layers, VIEW3D_MT_axismeld_anim_options,
            VIEW3D_MT_axismeld_anim_show, VIEW3D_MT_axismeld_anim_bar)

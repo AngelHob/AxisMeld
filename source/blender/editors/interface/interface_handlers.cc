@@ -78,6 +78,7 @@
 #include "UI_interface.hh"
 #include "UI_axismeld_dock.hh"
 #include "UI_interface_c.hh"
+#include "UI_resources.hh"
 #include "UI_string_search.hh"
 
 #include "BLF_api.hh"
@@ -452,6 +453,14 @@ struct AxisMeldValueEdit {
 };
 #endif
 
+struct AxisMeldRowDrag {
+  std::string kind;
+  std::string source;
+  std::string stamp;
+  int xy[2] = {};
+  bool moved = false;
+};
+
 struct HandleButtonData {
 #ifdef USE_ALLSELECT
   std::optional<AxisMeldValueEdit> axismeld_values;
@@ -490,6 +499,7 @@ struct HandleButtonData {
   int axismeld_point_modifiers = 0;
   bool axismeld_point_crossed = false;
   std::string axismeld_channel_stamp;
+  std::shared_ptr<AxisMeldRowDrag> axismeld_order;
   std::shared_ptr<MenuRepeatPress> axismeld_repeat;
   std::string axismeld_quick_token;
   std::string axismeld_search_draft;
@@ -6341,6 +6351,150 @@ static bool axismeld_point_context(bContext *C, const HandleButtonData &data)
   return win && win == data.window && data.area && data.region && CTX_wm_area(C) == data.area &&
          CTX_wm_region(C) == data.region && data.area->spacetype == SPACE_VIEW3D &&
          data.region->regiontype == RGN_TYPE_UI && screen_maya_layout(win->parent ? win->parent : win);
+}
+
+/* Display layers and NLA tracks share the gesture, not their ordering or data model. */
+static bool axismeld_order_enabled(const Button *but)
+{
+  return but && but->context && !but->block->handle && !block_is_menu(but->block) &&
+         !(but->flag &
+           (BUT_DISABLED | BUT_INACTIVE | UI_HIDDEN | UI_SCROLLED | UI_SEARCH_FILTER_NO_MATCH));
+}
+
+static bool axismeld_order_begin(bContext *C, Button *but, const wmEvent *event)
+{
+  HandleButtonData &data = *but->active;
+  if (!axismeld_order_enabled(but) || !axismeld_point_context(C, data)) {
+    return false;
+  }
+  const auto kind = button_context_string_get(but, "axismeld_order_kind");
+  if (!kind || (*kind != "TRACK" && *kind != "LAYER")) {
+    return false;
+  }
+  const auto key = button_context_string_get(but, "axismeld_order_key");
+  const auto stamp = button_context_string_get(but, "axismeld_order_stamp");
+  if (!key || key->is_empty() || !stamp || stamp->is_empty() ||
+      button_find_mouse_over_ex(data.region, event->xy, false, false, nullptr, nullptr) != but)
+  {
+    return false;
+  }
+  data.axismeld_order = std::make_shared<AxisMeldRowDrag>();
+  data.axismeld_order->kind = kind->c_str();
+  data.axismeld_order->source = key->c_str();
+  data.axismeld_order->stamp = stamp->c_str();
+  data.dragstartx = event->xy[0];
+  data.dragstarty = event->xy[1];
+  button_activate_state(C, but, BUTTON_STATE_WAIT_RELEASE);
+  return true;
+}
+
+static std::optional<StringRefNull> axismeld_order_key(const Button *but,
+                                                      const AxisMeldRowDrag &drag)
+{
+  if (!axismeld_order_enabled(but)) {
+    return std::nullopt;
+  }
+  const auto kind = button_context_string_get(but, "axismeld_order_kind");
+  const auto stamp = button_context_string_get(but, "axismeld_order_stamp");
+  if (!kind || drag.kind != kind->c_str() || !stamp || drag.stamp != stamp->c_str()) {
+    return std::nullopt;
+  }
+  return button_context_string_get(but, "axismeld_order_key");
+}
+
+/* Resolve both buttons again after any panel rebuild. Never retain a hovered button. */
+static std::optional<StringRefNull> axismeld_order_target(const Button *but,
+                                                         rcti &rect,
+                                                         bool &before)
+{
+  const HandleButtonData &data = *but->active;
+  const AxisMeldRowDrag &drag = *data.axismeld_order;
+  const int start[2] = {data.dragstartx, data.dragstarty};
+  const auto source = axismeld_order_key(but, drag);
+  if (!drag.moved || !source || drag.source != source->c_str() ||
+      button_find_mouse_over_ex(data.region, start, false, false, nullptr, nullptr) != but)
+  {
+    return std::nullopt;
+  }
+  const Button *hit = button_find_mouse_over_ex(
+      data.region, drag.xy, false, false, nullptr, nullptr);
+  if (!hit || hit->block != but->block) {
+    return std::nullopt;
+  }
+  const auto target = axismeld_order_key(hit, drag);
+  if (!target || target->is_empty() || drag.source == target->c_str()) {
+    return std::nullopt;
+  }
+  button_to_pixelrect(&rect, data.region, hit->block, hit);
+  const int y = drag.xy[1] - data.region->winrct.ymin;
+  before = y * 2 >= rect.ymin + rect.ymax;
+  /* Do not accept an insertion edge clipped by the pane boundary. */
+  const int edge[2] = {drag.xy[0],
+                       data.region->winrct.ymin + (before ? rect.ymax - 1 : rect.ymin)};
+  if (!region_contains_point_px(data.region, edge) ||
+      !channel_stack_hit(data.region, hit->block, edge))
+  {
+    return std::nullopt;
+  }
+  return target;
+}
+
+void axismeld_order_draw(const ARegion *region, const Button *but)
+{
+  const HandleButtonData &data = *but->active;
+  if (!data.axismeld_order || data.region != region || data.state != BUTTON_STATE_WAIT_RELEASE) {
+    return;
+  }
+  rcti rect;
+  bool before;
+  if (!axismeld_order_target(but, rect, before)) {
+    return;
+  }
+  const float width = std::max(2.0f, 2.0f * UI_SCALE_FAC);
+  const float y = before ? float(rect.ymax) - width : float(rect.ymin);
+  const rctf line = {float(rect.xmin), float(rect.xmax), y, y + width};
+  float color[4];
+  theme::get_color_4fv(TH_TAB_TEXT_HI, color);
+  draw_roundbox_4fv(&line, true, 0.0f, color);
+}
+
+static void axismeld_order_event(bContext *C, Button *but, const wmEvent *event)
+{
+  HandleButtonData &data = *but->active;
+  AxisMeldRowDrag &drag = *data.axismeld_order;
+  const bool release = event->type == MIDDLEMOUSE && event->val == KM_RELEASE;
+  const bool cancel = !axismeld_point_context(C, data) ||
+                      ELEM(event->type, WINDEACTIVATE, EVT_BUT_CANCEL, EVT_ESCKEY) ||
+                      (event->val == KM_PRESS &&
+                       (ISKEYBOARD(event->type) || ELEM(event->type, LEFTMOUSE, RIGHTMOUSE))) ||
+                      ((release || event->type == MOUSEMOVE) &&
+                       (event->modifier || event->keymodifier));
+  if (!cancel && (release || event->type == MOUSEMOVE)) {
+    drag.xy[0] = event->xy[0];
+    drag.xy[1] = event->xy[1];
+    drag.moved |= std::abs(drag.xy[1] - data.dragstarty) > WM_event_drag_threshold(event);
+    if (release) {
+      rcti rect;
+      bool before;
+      if (const auto target = axismeld_order_target(but, rect, before)) {
+        if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_row_reorder", true)) {
+          PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
+          RNA_string_set(props, "kind", drag.kind.c_str());
+          RNA_string_set(props, "source", drag.source.c_str());
+          RNA_string_set(props, "target", target->c_str());
+          RNA_string_set(props, "stamp", drag.stamp.c_str());
+          RNA_boolean_set(props, "before", before);
+          handle_afterfunc_add_operator_ex(ot, &props, wm::OpCallContext::ExecDefault, nullptr);
+        }
+      }
+    }
+    ED_region_tag_redraw_no_rebuild(data.region);
+  }
+  if (cancel || release) {
+    /* The source action (including rename) must never run on middle release. */
+    data.cancel = true;
+    button_activate_state(C, but, BUTTON_STATE_EXIT);
+  }
 }
 
 static int axismeld_point_hit(const Button *but,
@@ -12622,6 +12776,11 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
   int retval = WM_UI_HANDLER_CONTINUE;
 
   if (data->state == BUTTON_STATE_HIGHLIGHT) {
+    if (event->type == MIDDLEMOUSE && event->val == KM_PRESS && !event->modifier &&
+        !event->keymodifier && axismeld_order_begin(C, but, event))
+    {
+      return WM_UI_HANDLER_BREAK;
+    }
     if (!block_is_menu(block) && (shelf_button_event(C, event, but) ||
                                   dock_category_event(C, event, but, region))) {
       data->cancel = true;
@@ -12745,6 +12904,10 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 
     /* handle button type specific events */
     retval = do_button(C, block, but, event);
+  }
+  else if (data->state == BUTTON_STATE_WAIT_RELEASE && data->axismeld_order) {
+    axismeld_order_event(C, but, event);
+    retval = WM_UI_HANDLER_BREAK;
   }
 #ifdef USE_ALLSELECT
   else if (data->state == BUTTON_STATE_WAIT_RELEASE && data->axismeld_value_mask >= 0) {

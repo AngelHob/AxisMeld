@@ -7,9 +7,11 @@
  */
 
 #include <algorithm>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 #include "MEM_guardedalloc.h"
 
@@ -22,9 +24,11 @@
 #include "DNA_anim_types.h"
 #include "DNA_gpencil_legacy_types.h"
 #include "DNA_key_types.h"
+#include "DNA_layer_types.h"
 #include "DNA_mask_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
@@ -52,7 +56,9 @@
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_build.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
+#include "UI_interface_c.hh"
 #include "UI_view2d.hh"
 
 #include "ED_armature.hh"
@@ -2291,6 +2297,115 @@ static wmOperatorStatus animchannels_rearrange_exec(bContext *C, wmOperator *op)
   WM_event_add_notifier(C, NC_ANIMATION | ND_NLA_ORDER, nullptr);
 
   return OPERATOR_FINISHED;
+}
+
+/* The Channel Box owns the animation tab and drag snapshot. Recheck the native
+ * owner and both original list positions before changing the evaluation order. */
+static bool axismeld_track_move_poll(bContext *C)
+{
+  wmWindow *win = CTX_wm_window(C);
+  ARegion *region = CTX_wm_region(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!win || !screen_maya_view_interface(win) || !CTX_wm_view3d(C) || !region ||
+      region->regiontype != RGN_TYPE_UI || (region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)) ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT || ED_screen_animation_playing(CTX_wm_manager(C)) ||
+      !scene || !layer || WM_window_get_active_scene(win) != scene ||
+      WM_window_get_active_view_layer(win) != layer || (scene->flag & SCE_NLA_EDIT_ON))
+  {
+    return false;
+  }
+  const char *category = ui::panel_category_active_get(region, false);
+  Main *bmain = CTX_data_main(C);
+  if (!category || !STREQ(category, "Channel Box") || ID_IS_LINKED(scene) ||
+      ID_IS_OVERRIDE_LIBRARY(scene) || !BKE_id_is_editable(bmain, &scene->id) ||
+      !BKE_view_layer_synced_ensure(*bmain, scene, layer))
+  {
+    return false;
+  }
+
+  const Base *base = BKE_view_layer_active_base_get(layer);
+  Object *ob = CTX_data_active_object(C);
+  if (!base || !ob || base->object != ob || !(base->flag & BASE_SELECTED) ||
+      ob->mode != OB_MODE_OBJECT || !ob->id.session_uid ||
+      (ob->id.tag & (ID_TAG_NO_MAIN | ID_TAG_COPIED_ON_EVAL)) || ID_IS_LINKED(ob) ||
+      ID_IS_OVERRIDE_LIBRARY(ob) || !BKE_id_is_editable(bmain, &ob->id))
+  {
+    return false;
+  }
+  const AnimData *adt = ob->adt;
+  return adt && !(adt->flag & ADT_NLA_EDIT_ON) && !adt->actstrip && !adt->tmpact &&
+         !adt->act_track && adt->nla_tracks.first() != adt->nla_tracks.last();
+}
+
+static wmOperatorStatus axismeld_track_move_exec(bContext *C, wmOperator *op)
+{
+  Object *ob = CTX_data_active_object(C);
+  const int from = RNA_int_get(op->ptr, "source_index");
+  const int target = RNA_int_get(op->ptr, "target_index");
+  if (from < 0 || target < 0 || from == target ||
+      RNA_string_get(op->ptr, "obj_uid") != std::to_string(ob->id.session_uid) ||
+      !RNA_struct_property_is_set(op->ptr, "after") ||
+      !RNA_struct_property_is_set(op->ptr, "source_name") ||
+      !RNA_struct_property_is_set(op->ptr, "target_name"))
+  {
+    return OPERATOR_CANCELLED;
+  }
+
+  /* The visible list may be reversed or filtered. Only raw list order matters
+   * here. Removing an earlier source shifts the target slot down by one. */
+  const bool after = RNA_boolean_get(op->ptr, "after");
+  const int to = (from < target) ? target - int(!after) : target + int(after);
+  if (to == from) {
+    return OPERATOR_CANCELLED;
+  }
+  ListBaseT<NlaTrack> &tracks = ob->adt->nla_tracks;
+  const NlaTrack *source = static_cast<NlaTrack *>(BLI_findlink(&tracks, from));
+  const NlaTrack *anchor = static_cast<NlaTrack *>(BLI_findlink(&tracks, target));
+  if (!source || !anchor || RNA_string_get(op->ptr, "source_name") != source->name ||
+      RNA_string_get(op->ptr, "target_name") != anchor->name)
+  {
+    return OPERATOR_CANCELLED;
+  }
+
+  /* Locked tracks must not change position, including hidden rows between the
+   * endpoints. Selection, solo and active flags stay on the original nodes. */
+  const NlaTrack *last = from < target ? anchor : source;
+  for (const NlaTrack *track = from < target ? source : anchor; track; track = track->next) {
+    if (track->flag & (NLATRACK_PROTECTED | NLATRACK_DISABLED)) {
+      return OPERATOR_CANCELLED;
+    }
+    if (track == last) {
+      break;
+    }
+  }
+  if (!BLI_listbase_move_index(&tracks, from, to)) {
+    return OPERATOR_CANCELLED;
+  }
+  DEG_id_tag_update(&ob->id, ID_RECALC_ANIMATION);
+  WM_event_add_notifier(C, NC_ANIMATION | ND_ANIMCHAN | NA_EDITED, nullptr);
+  WM_event_add_notifier(C, NC_ANIMATION | ND_NLA_ORDER, nullptr);
+  return OPERATOR_FINISHED;
+}
+
+static void ANIM_OT_axismeld_track_move(wmOperatorType *ot)
+{
+  ot->name = "Move NLA Track";
+  ot->idname = "ANIM_OT_axismeld_track_move";
+  ot->poll = axismeld_track_move_poll;
+  ot->exec = axismeld_track_move_exec;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+
+  for (const char *key : {"obj_uid", "source_name", "target_name"}) {
+    RNA_def_property_flag(RNA_def_string(ot->srna, key, nullptr, 0, "", ""),
+                          PROP_HIDDEN | PROP_SKIP_SAVE);
+  }
+  for (const char *key : {"source_index", "target_index"}) {
+    RNA_def_property_flag(RNA_def_int(ot->srna, key, -1, INT_MIN, INT_MAX, "", "", 0, INT_MAX),
+                          PROP_HIDDEN | PROP_SKIP_SAVE);
+  }
+  RNA_def_property_flag(RNA_def_boolean(ot->srna, "after", false, "", ""),
+                        PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static void ANIM_OT_channels_move(wmOperatorType *ot)
@@ -5781,6 +5896,7 @@ void ED_operatortypes_animchannels()
   WM_operatortype_append(ANIM_OT_channels_editable_toggle);
 
   WM_operatortype_append(ANIM_OT_channels_move);
+  WM_operatortype_append(ANIM_OT_axismeld_track_move);
 
   WM_operatortype_append(ANIM_OT_channels_expand);
   WM_operatortype_append(ANIM_OT_channels_collapse);

@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Move Layer': '移动层',
+    'Move NLA Track': '移动 NLA 轨道',
     'Collection Name and Colors': '集合名称与颜色',
     'Index': '索引',
     'Delete Display Layers and Keep Objects': '删除显示层并保留物体',

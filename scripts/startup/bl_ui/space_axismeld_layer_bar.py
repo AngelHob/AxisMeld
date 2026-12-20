@@ -150,11 +150,20 @@ def _listed(context, state, *, empty_only=False):
         pending.extend(child for child in reversed(children) if child.children)
 
 
+def _slots(siblings):
+    return [i for i, child in enumerate(siblings)
+            if not child.exclude and not child.collection.hide_viewport]
+
+
+def _store_order(state, parent, siblings):
+    state.orders[_identity(parent)] = {child.collection.session_uid: i
+                                       for i, child in enumerate(siblings)}
+
+
 def _move(state, parent, step):
     # A failed or out-of-range move must not split the selection into movable blocks.
     siblings = [child for _, child in state.ordered(parent, enumerate(parent.children))]
-    slots = [i for i, child in enumerate(siblings)
-             if not child.exclude and not child.collection.hide_viewport]
+    slots = _slots(siblings)
     chosen = [i for i, slot in enumerate(slots) if _identity(siblings[slot]) in state.selected]
     if (not chosen or len(chosen) != len(state.selected) or
             chosen[0] + step < 0 or chosen[-1] + step >= len(slots)):
@@ -162,9 +171,59 @@ def _move(state, parent, step):
     for i in (chosen if step < 0 else reversed(chosen)):
         a, b = slots[i], slots[i + step]
         siblings[a], siblings[b] = siblings[b], siblings[a]
-    state.orders[_identity(parent)] = {child.collection.session_uid: i
-                                       for i, child in enumerate(siblings)}
+    _store_order(state, parent, siblings)
     return True
+
+
+def _order_stamp(context, state, parent, siblings):
+    from hashlib import blake2b
+
+    rows = tuple((_identity(child), child.name, child.exclude, child.collection.hide_viewport)
+                 for child in siblings)
+    signature = (_source(context), context.workspace.session_uid, context.mode,
+                 _identity(context.view_layer.active_layer_collection), _identity(parent),
+                 state.row, _menu_row(state), rows)
+    return blake2b(repr(signature).encode(), digest_size=16).hexdigest()
+
+
+def reorder(context, source, target, stamp, before):
+    """Move displayed sibling rows only. Never change collection links or native indices."""
+    from .space_axismeld_dock import _anim_views, _attribute_view
+
+    try:
+        if (not source or not target or source == target or not stamp or not context.area or
+                context.area.type != 'VIEW_3D' or not is_maya_panel(context) or
+                _attribute_view(context) in _anim_views or context.window_manager.is_interface_locked):
+            return {'CANCELLED'}
+        state = _display(context)
+        if state.alphabetical or state.isolate_names:
+            return {'CANCELLED'}
+        parent, layer = _row(context, source)
+        if not layer:
+            return {'CANCELLED'}
+        siblings = [child for _, child in state.ordered(parent, enumerate(parent.children))]
+        if stamp != _order_stamp(context, state, parent, siblings):
+            return {'CANCELLED'}
+
+        slots = _slots(siblings)
+        keys = [_identity(siblings[i]) for i in slots]
+        moving = state.selected if source in state.selected else {source}
+        if target in moving or target not in keys or not moving.issubset(keys):
+            return {'CANCELLED'}
+        block = [key for key in keys if key in moving]
+        rest = [key for key in keys if key not in moving]
+        position = rest.index(target) + (0 if before else 1)
+        rest[position:position] = block
+        if rest == keys:
+            return {'CANCELLED'}
+        rows = {key: siblings[i] for key, i in zip(keys, slots)}
+        for i, key in zip(slots, rest):
+            siblings[i] = rows[key]
+        _store_order(_display(context, write=True), parent, siblings)
+    except (AttributeError, ReferenceError, RuntimeError):
+        return {'CANCELLED'}
+    context.area.tag_redraw()
+    return {'FINISHED'}
 
 
 _ROW_SELECTION = {
@@ -424,6 +483,9 @@ def name_control(context):
 
     def draw(row, child, icon):
         token = _identity(child)
+        if not state.alphabetical:
+            row.context_string_set('axismeld_order_kind', 'LAYER')
+            row.context_string_set('axismeld_order_key', token)
         old = row.operator_context
         row.operator_context = 'INVOKE_DEFAULT'
         op = row.operator('axismeld.layer_name', text=child.name, icon=icon, translate=False,
@@ -437,6 +499,19 @@ def name_control(context):
 def collection_controls(context, draw_members):
     state = _display(context)
     source = repr(_source(context))
+    stamp = ''
+
+    def order(parent, entries):
+        nonlocal stamp
+        ordered = state.ordered(parent, entries)
+        if state.alphabetical or state.isolate_names:
+            return ordered
+        # The dock builds a fresh pair of callbacks for every parent, including leaves.
+        # Snapshot only this group, once, in the exact display order used for the names.
+        ordered = list(ordered)
+        if len(ordered) > 1:
+            stamp = _order_stamp(context, state, parent, (child for _, child in ordered))
+        return ordered
 
     def members(row, child, icon):
         token = _identity(child)
@@ -449,12 +524,15 @@ def collection_controls(context, draw_members):
                 icon='RADIOBUT_ON' if token in state.selected else 'RADIOBUT_OFF')
         row.operator_context = previous
         mark = draw_members(row, child, icon)
+        if stamp:
+            # Only the following name button receives the drag context.
+            row.context_string_set('axismeld_order_stamp', stamp)
         if mark != 'NONE':
             return mark
         # Keep layer names aligned when the active destination changes.
         return 'CHECKMARK' if child == context.view_layer.active_layer_collection else 'BLANK1'
 
-    return members, state.ordered
+    return members, order
 
 
 def _menu_row(state):
@@ -1073,6 +1151,8 @@ class VIEW3D_MT_axismeld_layer_help(Menu):
             if _display(context).isolate_names else (
                 ('CHECKMARK', 'Click a name to set the current layer. Double-click to edit.',
                  '单击层名设为当前集合，双击编辑名称和颜色'),
+                ('SORTSIZE', 'Manual order: middle-drag a name or selected sibling rows above or below a sibling.',
+                 '手动顺序下，中键拖动层名或所选同级行到同级目标的上方或下方'),
                 ('HIDE_OFF', 'Alt-click a name to isolate. Options restores Blender clicks.',
                  'Alt 单击独显。“选项”可恢复 Blender 单击方式')))
         for icon, en, zh in (

@@ -6415,7 +6415,8 @@ class VIEW3D_PT_collections(Panel):
     bl_options = {'DEFAULT_CLOSED'}
 
     def _draw_collection(self, layout, view_layer, use_local_collections, collection, index, *,
-                         draw_members=None, draw_actions=None, order_children=None, draw_name=None):
+                         draw_members=None, draw_actions=None, order_children=None, draw_name=None,
+                         stack_layer=False):
         need_separator = index
         # A display-only sibling order must not renumber Blender's hide/isolate targets.
         # Count all children, including excluded ones, and recurse in native order.
@@ -6445,11 +6446,27 @@ class VIEW3D_PT_collections(Panel):
                 # has_objects = False
                 pass
 
-            row = layout.row()
-            row.use_property_decorate = False
-            sub = row.split(factor=0.98)
-            subrow = sub.row()
-            subrow.alignment = 'LEFT'
+            # The combined Channel Box keeps its controls together at the leading
+            # edge. Only the eye is disabled by a hidden parent. Ordinary Blender
+            # collections retain the original split and the trailing eye.
+            if draw_actions is not None:
+                group = layout.column(align=True) if stack_layer else layout
+                row = group.row(align=True)
+                row.use_property_split = False
+                row.use_property_decorate = False
+                eye = row.row(align=True)
+                eye.ui_units_x = 1.05
+                draw_actions(row, child)
+                subrow = group.row(align=True) if stack_layer else row.row(align=True)
+                subrow.use_property_split = False
+                subrow.use_property_decorate = False
+            else:
+                row = layout.row()
+                row.use_property_decorate = False
+                sub = row.split(factor=0.98)
+                subrow = sub.row()
+                subrow.alignment = 'LEFT'
+
             if draw_members is not None:
                 icon = draw_members(subrow, child, icon)
             if draw_name is not None:
@@ -6460,19 +6477,17 @@ class VIEW3D_PT_collections(Panel):
                     translate=draw_members is None,
                 ).collection_index = child_index
 
-            sub = row.split()
-            subrow = sub.row(align=True)
-            subrow.alignment = 'RIGHT'
-            if draw_actions is not None:
-                draw_actions(subrow, child)
-                subrow = subrow.row(align=True)  # Only the eye inherits the parent's visibility.
+            if draw_actions is None:
+                sub = row.split()
+                eye = sub.row(align=True)
+                eye.alignment = 'RIGHT'
             if not use_local_collections:
-                subrow.active = collection.is_visible  # Parent collection runtime visibility
-                subrow.prop(child, "hide_viewport", text="", emboss=False)
+                eye.active = collection.is_visible
+                eye.prop(child, "hide_viewport", text="", emboss=False)
             else:
-                subrow.active = collection.visible_get()  # Parent collection runtime visibility
+                eye.active = collection.visible_get()
                 icon = 'HIDE_OFF' if child.visible_get() else 'HIDE_ON'
-                props = subrow.operator("object.hide_collection", text="", icon=icon, emboss=False)
+                props = eye.operator("object.hide_collection", text="", icon=icon, emboss=False)
                 props.collection_index = child_index
                 props.toggle = True
 

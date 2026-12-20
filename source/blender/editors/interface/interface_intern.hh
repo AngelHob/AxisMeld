@@ -1726,6 +1726,7 @@ bool button_opens_link(const Button *button);
 std::string button_get_link(const Button *button, bContext *C);
 bool button_draw_as_link(const Button *button);
 
+void axismeld_order_draw(const ARegion *region, const Button *but);
 Button *block_active_but_get(const Block *block);
 bool block_is_menu(const Block *block) ATTR_WARN_UNUSED_RESULT;
 bool block_is_popover(const Block *block) ATTR_WARN_UNUSED_RESULT;

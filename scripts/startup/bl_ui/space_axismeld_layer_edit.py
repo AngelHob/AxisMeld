@@ -519,14 +519,15 @@ def draw_edit_actions(layout, context, collection, request=''):
 
 
 def draw_actions(row, layer):
+    playback.draw_button(row, bpy.context, layer)
+    layer_type.draw_button(row, bpy.context, layer)
     button = row.row(align=True)
+    button.ui_units_x = 1.1
     button.enabled = _writable(layer.collection) and AXISMELD_OT_layer_edit.poll(bpy.context)
     button.context_string_set('axismeld_layer_token', str(layer.collection.session_uid))
     tag = layer.collection.color_tag
     icon = 'DOWNARROW_HLT' if tag == 'NONE' else 'COLLECTION_' + tag
     button.menu('VIEW3D_MT_axismeld_layer_edit', text='', icon=icon)
-    layer_type.draw_button(row, bpy.context, layer)
-    playback.draw_button(row, bpy.context, layer)
 
 
 classes = (
