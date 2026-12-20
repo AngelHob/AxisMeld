@@ -9,7 +9,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 from . import hotbox_catalog, hotbox_runtime, hotbox_zones, translations
-from .marking_profile import CUSTOM, DIRECTIONS, MENU_LABELS, ZONES, default_buttons, default_menus
+from .marking_profile import CUSTOM, DIRECTIONS, MENU_LABELS, ZONES, default_buttons, default_menus, link_error
 
 
 _BUTTONS = ('LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE')
@@ -50,6 +50,9 @@ def _choices(kind, chinese):
     entries = {None: ('留空' if chinese else 'Empty') if kind == 'action' else
                ('禁用' if chinese else 'Disabled')}
     if kind == 'action':
+        # Only the fixed slot number participates in search and history, never a draft name.
+        for i, key in enumerate(CUSTOM, 1):
+            entries[key] = ('子菜单 · 个人 ' if chinese else 'Submenu · Personal ') + str(i)
         source = hotbox_zones.action_labels().items()
     elif kind == 'center':
         source = (*hotbox_catalog.center_menu_choices(), *hotbox_catalog.registered_menu_choices())
@@ -78,6 +81,21 @@ def _search(kind):
     def search(_self, context, _text):
         return _choices(kind, _zh(context))[2]
     return search
+
+
+def _copyable(key):
+    return bool(key and (key in CUSTOM or key in hotbox_zones.PARENTS))
+
+
+def _link_message(menus, zh):
+    error = link_error(menus)
+    if error == 'cycle':
+        return '子菜单不能指向自身或形成循环。请更换或清空引用。' if zh else (
+            'A submenu links back to itself. Change or clear a link.')
+    if error:
+        return '展开的子菜单已超出容量，请减少引用。' if zh else (
+            'Expanded menus exceed capacity. Remove some submenu links.')
+    return ''
 
 
 def _assignment_fields(settings):
@@ -277,12 +295,12 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         field = f'item_{i}_{direction}'
         current = lookup.get(getattr(self, field))
         if verb == 'copy':
-            if current and current in hotbox_zones.PARENTS:
+            if _copyable(current):
                 # Snapshot the command, not a live reference to the source slot.
                 self._copied_item = (i, direction, current, getattr(self, f'caption_{i}_{direction}'))
         elif verb == 'paste' and self._copied_item:
             key, caption = self._copied_item[2:]
-            if key in names and key in hotbox_zones.PARENTS:
+            if key in names and _copyable(key):
                 setattr(self, field, names[key])
                 setattr(self, f'caption_{i}_{direction}', caption)
                 self._remember(i)
@@ -326,7 +344,13 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         else:
             self._ring(layout, context, int(self.page), zh)
         layout.separator()
-        layout.label(text=_storage(context, zh), icon='INFO', translate=False)
+        # Give users a chance to correct links before Apply closes the dialog.
+        lookup = _choices('action', zh)[1]
+        menus = {key: {**self._draft['marking_menus'][key],
+                       'actions': {d: lookup.get(getattr(self, f'item_{i}_{d}')) for d in DIRECTIONS}}
+                 for i, key in enumerate(CUSTOM, 1)}
+        warning = _link_message(menus, zh)
+        layout.label(text=warning or _storage(context, zh), icon='ERROR' if warning else 'INFO', translate=False)
 
     def _assignments(self, layout, zh):
         grid = layout.split(factor=0.14)
@@ -422,6 +446,11 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                 else:
                     field = f'item_{i}_{direction}'
                     current = lookup.get(getattr(self, field))
+                    linked = current in CUSTOM
+                    target = names.get(current, '')
+                    if linked:
+                        index = CUSTOM.index(current) + 1
+                        target = getattr(self, f'label_{index}').strip() or target
                     header = cell.row(align=True)
                     compass = _DIRECTION_NAMES[direction] if zh else direction
                     prop = f'caption_{i}_{direction}'
@@ -430,17 +459,19 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                         header.label(text=compass, translate=False)
                         editor = header.row(align=True)
                         editor.enabled = bool(current)
-                        editor.prop(self, prop, text='', placeholder=names.get(current, ''), translate=False)
+                        editor.prop(self, prop, text='', placeholder=target, translate=False)
                     else:
                         text = f'{compass} · {caption.strip()}' if caption.strip() and current else compass
                         header.label(text=text, translate=False)
                     copy_button = header.row(align=True)
-                    copy_button.enabled = bool(current and current in hotbox_zones.PARENTS)
+                    copy_button.enabled = _copyable(current)
                     copy_button.prop(self, f'copy_item_{direction}', text='', icon='COPYDOWN', toggle=True)
                     paste_button = header.row(align=True)
                     paste_button.enabled = bool(copied and copied[2:] != (current, caption))
                     paste_button.prop(self, f'paste_item_{direction}', text='', icon='PASTEDOWN', toggle=True)
                     cell.prop(self, field, text='')
+                    if linked:
+                        cell.label(text=target, icon='TRIA_RIGHT', translate=False)
         if self.edit_labels:
             layout.label(text=('标题最多 24 个字符，留空沿用操作名称。更换操作会清除原标题。' if zh else
                                'Up to 24 characters. Blank uses the action name. Changing actions clears the label.'),
@@ -488,6 +519,9 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                     entry['labels'] = captions
                 else:
                     entry.pop('labels', None)
+            warning = _link_message(candidate['marking_menus'], zh)
+            if warning:
+                raise ValueError(warning)
             hotbox_runtime.apply_marking(context, self._base, candidate)
         except ValueError as error:
             self.report({'ERROR'}, str(error))

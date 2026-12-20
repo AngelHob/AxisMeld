@@ -29,7 +29,7 @@ std::string hotbox_display_label(const MenuNode &node, const bool compact = fals
   if (node.id == "context.component_menu.object" ||
       (node.id.starts_with("zone.custom") &&
        (personal_marking_root(node.id) ||
-        personal_marking_root(std::string_view(node.id).substr(0, node.id.rfind('.'))))))
+        personal_marking_branch(std::string_view(node.id).substr(0, node.id.rfind('.'))))))
   {
     return node.label;
   }

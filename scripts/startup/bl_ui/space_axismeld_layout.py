@@ -1192,6 +1192,7 @@ def _status_context(self, context):
         op = row.operator('axismeld.shelf_drop', text=label, translate=False, icon='ADD')
         op.key, op.route, op.destination = add_key, 'add', tab
         op.drag_token = shelf._drag_token(tab)
+        shelf.shelf_marking.draw_toolbox(self.layout, context, add_key)
     if getattr(context, 'axismeld_status_live', None) == '1':
         _status_live_menu(self.layout, context)
     if getattr(context, 'axismeld_status_render', None) == '1':

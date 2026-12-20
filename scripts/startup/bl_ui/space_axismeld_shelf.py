@@ -8,6 +8,7 @@ from bpy.types import Menu, Operator
 from bpy.props import IntProperty, StringProperty
 from axismeld import shelf_config, menubar_runtime, popup_choices
 from . import space_axismeld_menubar as bar
+from . import space_axismeld_shelf_marking as shelf_marking
 from .space_axismeld_layout import _PRIMITIVES, _TOOLS, _TARGETS, _SHELVES, _t, _button, is_maya
 
 _DEFAULTS = {en: keys.split() for en, _, keys in _SHELVES}
@@ -1119,6 +1120,7 @@ class AXISMELD_OT_shelf_popup_command(_Shelf, Operator):
 
 
 def _popup_commands(layout, context, tab, index, item):
+    shelf_marking.draw(layout, context, tab, index, item)
     commands = shelf_config.popup(item)
     if not commands:
         return
@@ -1716,7 +1718,7 @@ def draw_items(layout, context, source):
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,
            AXISMELD_OT_shelf_appearance, AXISMELD_OT_shelf_popup_command, AXISMELD_OT_shelf_bindings,
            AXISMELD_OT_shelf_position, AXISMELD_OT_shelf_targets, AXISMELD_OT_shelf_jump,
-           AXISMELD_OT_shelf_find_copy,
+           AXISMELD_OT_shelf_find_copy, *shelf_marking.classes,
            AXISMELD_OT_hotbox_shelf,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,

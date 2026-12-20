@@ -3048,13 +3048,16 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
     return OPERATOR_FINISHED;
   }
   if (personal_marking_root(data.tool_root)) {
-    /* The snapshot parser already verifies zone_parent. Only a direct directional
-     * command of this posted ring may use the existing close-before-dispatch path. */
-    const MenuNode *root = radial_root(data.snapshot, data.tool_root);
-    if (!root || !source_context(C, data) || !leaf.enabled || leaf.kind != MenuKind::Command ||
-        !leaf.command.starts_with("zone.") || leaf.direction.empty() ||
-        leaf.id != data.tool_root + "." + leaf.direction ||
-        std::none_of(root->children.begin(), root->children.end(), [&](const MenuNode &item) {
+    /* A linked page is expanded under the exact parent direction, not submitted by
+     * the name of its source menu. Only the currently posted ring owns the leaf. */
+    const MenuNode *owner = data.open_path.empty() ? nullptr :
+                            hotbox_find_node(data.snapshot.menus, data.open_path.back());
+    if (!owner || !source_context(C, data) || data.open_path.front() != data.tool_root ||
+        !personal_marking_branch(owner->id) || owner->kind != MenuKind::Menu ||
+        !owner->enabled || owner->presentation != "radial" ||
+        !leaf.enabled || leaf.kind != MenuKind::Command || !leaf.command.starts_with("zone.") ||
+        leaf.direction.empty() || leaf.id != owner->id + "." + leaf.direction ||
+        std::none_of(owner->children.begin(), owner->children.end(), [&](const MenuNode &item) {
           return &item == &leaf;
         }))
     {

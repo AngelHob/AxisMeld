@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Add to Personal Marking Menu': '添加到个人标记菜单',
+    'Choose Direction': '选择方向',
     'Tap Hotbox Key to Toggle Single / Quad View': '轻按热盒键切换单视图／四视图',
     'Turn off to dismiss a quick tap without switching views. Playback shortcuts stay unchanged': '关闭后，轻按只收起热盒，保留原视图。播放快捷键不变',
     'Maximum tap duration for view switching or playback in Pose, Sculpt and Grease Pencil modes': '切换视图或在姿态、雕刻和蜡笔模式下控制播放的最大轻按时长',

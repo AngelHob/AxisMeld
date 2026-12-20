@@ -861,10 +861,25 @@ def validate_snapshot(value):
         if (restore != (identifier == 'center.controls.restore_sets') or
                 (restore and (parent_id != 'center.controls' or children))):
             raise ValueError('Invalid menu row restore entry')
+        personal_parent = marking_profile.branch(parent_id)
+        if personal_parent:
+            if (parent_presentation != 'radial' or node.get('direction') not in DIRECTIONS or
+                    identifier != parent_id + '.' + node['direction'] or kind not in {'menu', 'command'}):
+                raise ValueError('Invalid personal marking menu branch')
+            if kind == 'menu' and (not marking_profile.branch(identifier) or not children or
+                                   node.get('presentation') != 'radial' or not node['enabled'] or
+                                   'value' in node):
+                raise ValueError('Invalid personal marking submenu')
+        elif identifier.startswith('zone.custom') and (
+                identifier not in marking_profile.CUSTOM or kind != 'menu' or
+                node.get('presentation') != 'radial' or depth != 2 or
+                parent_id != 'internal' or parent_presentation != 'list'):
+            raise ValueError('Invalid personal marking root')
         if kind == 'menu':
             if node['command'] or item_value:
                 raise ValueError('menu nodes cannot carry command or value')
-            menu_ids.add(identifier)
+            if not personal_parent:
+                menu_ids.add(identifier)
         elif kind == 'command':
             panels = menubar_actions.HOTBOX_WINDOWS
             creates = menubar_actions.HOTBOX_CREATES

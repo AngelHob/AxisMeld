@@ -45,6 +45,36 @@ def validate_buttons(buttons, *, partial):
             raise ValueError('Unknown outer hotbox menu')
 
 
+def link_error(menus):
+    """Bound the total work of expanding all placements, including repeated submenus."""
+    counts = {}
+    active = set()
+
+    def size(key):
+        if key in active:
+            raise ValueError('cycle')
+        if key not in counts:
+            active.add(key)
+            counts[key] = 1 + sum(size(target) if target in CUSTOM else 1
+                                  for target in menus[key]['actions'].values() if target)
+            active.remove(key)
+        return counts[key]
+
+    try:
+        return 'capacity' if sum(size(root) for root in CUSTOM) > 256 else ''
+    except ValueError:
+        return 'cycle'
+
+
+def branch(identifier):
+    """Personal root and up to three directional menu segments, never a free-form path."""
+    if not identifier.startswith('zone.custom'):
+        return False
+    parts = identifier.split('.')
+    return (2 <= len(parts) <= 5 and '.'.join(parts[:2]) in CUSTOM and
+            all(part in DIRECTIONS for part in parts[2:]))
+
+
 def validate_menus(menus, *, partial):
     from . import hotbox_zones
     if (not isinstance(menus, dict) or not menus.keys() <= set(CUSTOM) or
@@ -61,7 +91,8 @@ def validate_menus(menus, *, partial):
         if not isinstance(actions, dict) or set(actions) != set(DIRECTIONS):
             raise ValueError('A marking menu must specify all eight directions')
         for action in actions.values():
-            if action is not None and (not isinstance(action, str) or action not in hotbox_zones.PARENTS):
+            if action is not None and (not isinstance(action, str) or
+                                       (action not in hotbox_zones.PARENTS and action not in CUSTOM)):
                 raise ValueError('Unknown marking menu action')
         if 'labels' in menu:
             labels = menu['labels']
@@ -73,3 +104,9 @@ def validate_menus(menus, *, partial):
                     raise ValueError('Use a printable label of 1 to 24 characters for an assigned direction')
         if not any(actions.values()):
             raise ValueError('Assign at least one action to each marking menu')
+    # Partial layers can point at pages from another layer. Validate the complete merged graph.
+    if not partial:
+        error = link_error(menus)
+        if error:
+            raise ValueError('Circular personal marking menu link' if error == 'cycle' else
+                             'Expanded personal marking menus exceed the menu budget')

@@ -31,7 +31,7 @@ def action_labels():
 def command_allowed(identifier, parent, direction, command):
     if command not in PARENTS:
         return False
-    if parent in marking_profile.CUSTOM:
+    if marking_profile.branch(parent):
         return direction in marking_profile.DIRECTIONS and identifier == parent + '.' + direction
     return bool(parent) and command == identifier and PARENTS[command] == parent
 
@@ -44,16 +44,22 @@ def bound_menus(settings):
 def attach(context, menus, settings, *, personal_only=False):
     from .hotbox_catalog import _node
 
+    # One read per action even when multiple menus refer to the same branch.
+    availability = {}
+
     def row(root, module, entry, *, slot=None):
         suffix, direction, label, key = entry
         if not key:
             return _node(root + '.' + suffix, 'disabled', label, enabled=False, direction=direction,
                          reason='No matching Blender operation is available')
-        try:
-            enabled, reason = module.available(context, key) if context is not None else (False, '')
-            state = module.state(context, key) if context is not None and hasattr(module, 'state') else None
-        except _ERRORS:
-            enabled, reason, state = False, 'Source window is unavailable', None
+        if key not in availability:
+            try:
+                enabled, reason = module.available(context, key) if context is not None else (False, '')
+                state = module.state(context, key) if context is not None and hasattr(module, 'state') else None
+            except _ERRORS:
+                enabled, reason, state = False, 'Source window is unavailable', None
+            availability[key] = enabled, reason, state
+        enabled, reason, state = availability[key]
         node = _node(slot or key, 'command', label, command=key, enabled=bool(enabled),
                      direction=direction, reason=reason or '')
         if state:
@@ -70,28 +76,39 @@ def attach(context, menus, settings, *, personal_only=False):
                                                               for item in module.ATTRIBUTES]))
         internal['children'].append(_node(root, 'menu', label, presentation='radial', children=children))
 
+    personal = settings.get('marking_menus', {})
+    if not personal:
+        return
+    marking_profile.validate_menus(personal, partial=False)
     labels = action_labels()
-    used = bound_menus(settings)
-    for root, menu in settings.get('marking_menus', {}).items():
-        if root not in used:
-            continue
+
+    def expand(key, path):
+        menu = personal[key]
         children = []
         for direction in marking_profile.DIRECTIONS:
             action = menu['actions'][direction]
-            if action:
-                module = _ENTRIES[action][1]
-                # The native renderer treats each resolved personal caption as user text.
-                # Translate only factory names, using the same context as other zone commands.
-                caption = menu.get('labels', {}).get(direction)
-                if not caption:
-                    caption = labels[action]
-                    if context is not None:
-                        from .translations import iface
-                        caption = iface(caption, 'AxisMeld Maya')
-                entry = (direction.lower(), direction, caption, action)
-                children.append(row(root, module, entry, slot=root + '.' + direction))
-        internal['children'].append(_node(root, 'menu', menu['label'], presentation='radial',
-                                          children=children))
+            if not action:
+                continue
+            slot = path + '.' + direction
+            caption = menu.get('labels', {}).get(direction)
+            if action in personal:
+                children.append(_node(slot, 'menu', caption or personal[action]['label'], direction=direction,
+                                      presentation='radial', children=expand(action, slot)))
+                continue
+            if not caption:
+                caption = labels[action]
+                if context is not None:
+                    from .translations import iface
+                    caption = iface(caption, 'AxisMeld Maya')
+            entry = (direction.lower(), direction, caption, action)
+            children.append(row(path, _ENTRIES[action][1], entry, slot=slot))
+        return children
+
+    used = bound_menus(settings)
+    for root, menu in personal.items():
+        if root in used:
+            internal['children'].append(_node(root, 'menu', menu['label'], presentation='radial',
+                                              children=expand(root, root)))
 
 
 def run(context, key):

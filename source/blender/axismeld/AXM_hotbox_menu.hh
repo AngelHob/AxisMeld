@@ -20,6 +20,27 @@ inline constexpr bool personal_marking_root(const std::string_view id)
   return id == "zone.custom1" || id == "zone.custom2" || id == "zone.custom3" ||
          id == "zone.custom4";
 }
+/* Path syntax only. A child ring must never become a standalone binding target. */
+inline constexpr bool personal_marking_branch(std::string_view id)
+{
+  if (!id.starts_with("zone.custom")) {
+    return false;
+  }
+  for (int depth = 0; depth < 3 && !personal_marking_root(id); depth++) {
+    const auto dot = id.rfind('.');
+    if (dot == std::string_view::npos) {
+      return false;
+    }
+    const auto direction = id.substr(dot + 1);
+    if (direction != "N" && direction != "NE" && direction != "E" && direction != "SE" &&
+        direction != "S" && direction != "SW" && direction != "W" && direction != "NW")
+    {
+      return false;
+    }
+    id = id.substr(0, dot);
+  }
+  return personal_marking_root(id);
+}
 inline constexpr bool hotbox_zone_root(const std::string_view id)
 {
   return id == "zone.north" || id == "zone.east" || id == "zone.south" ||

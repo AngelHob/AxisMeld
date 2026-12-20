@@ -902,6 +902,32 @@ struct Parser {
         (!text(*dict, "presentation", out.presentation) || kind != "menu" ||
          (out.presentation != "radial" && out.presentation != "list")))
       return false;
+    /* Validate the whole personal subtree before any specialized command dispatch.
+     * A terminal command may have one more direction than the deepest menu. */
+    const bool personal_parent = personal_marking_branch(parent_id);
+    if (personal_parent) {
+      if (parent_presentation != "radial" || out.direction.empty() ||
+          out.id != std::string(parent_id) + "." + out.direction)
+      {
+        return false;
+      }
+      if (kind == "menu") {
+        if (!personal_marking_branch(out.id) || out.presentation != "radial" || !out.enabled ||
+            children->elements().is_empty() || !out.command.empty() || dict->lookup("value"))
+        {
+          return false;
+        }
+      }
+      else if (kind != "command" || !children->elements().is_empty()) {
+        return false;
+      }
+    }
+    else if (out.id.starts_with("zone.custom") &&
+             (!personal_marking_root(out.id) || kind != "menu" || depth != 2 ||
+              parent_id != "internal" || parent_presentation != "list"))
+    {
+      return false;
+    }
     const auto is_bezier_root = [](const std::string_view id) {
       return id == bezier_anchor_root || id == bezier_handle_root || id == bezier_menu;
     };
@@ -1218,14 +1244,18 @@ struct Parser {
       {
         return false;
       }
-      if (out.id.starts_with("zone.") &&
+      if (!personal_parent && out.id.starts_with("zone.") &&
           (out.presentation != "radial" ||
            (out.id == "zone.east.attributes" ? parent_id != "zone.east" :
                                                (!hotbox_zone_root(out.id) || parent_id != "internal"))))
       {
         return false;
       }
-      menu_ids.insert(out.id);
+      /* Keep descendants reachable only through their owning ring. Both center-button
+       * bindings and center settings consult this set after parsing. */
+      if (!personal_parent) {
+        menu_ids.insert(out.id);
+      }
       if (!out.command.empty() || !out.value.empty())
         return false;
     }
@@ -1260,10 +1290,9 @@ struct Parser {
         const bool zone = out.id.starts_with("zone.") || out.command.starts_with("zone.");
         if (zone) {
           const auto binding = zone_parent.find(out.command);
-          const bool personal = personal_marking_root(parent_id);
           if (binding == zone_parent.end() || !children->elements().is_empty() ||
-              (personal ? (out.direction.empty() || out.id != std::string(parent_id) + "." + out.direction) :
-                          (parent_id.empty() || out.id != out.command || binding->second != parent_id)))
+              (!personal_parent &&
+               (parent_id.empty() || out.id != out.command || binding->second != parent_id)))
           {
             return false;
           }
