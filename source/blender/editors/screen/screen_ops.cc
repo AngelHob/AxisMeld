@@ -6099,6 +6099,7 @@ static wmOperatorStatus region_quadview_exec(bContext *C, wmOperator *op)
       }
     }
     ED_area_tag_redraw(area);
+    screen_maya_view_source_changed(CTX_wm_window(C), area);
     WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
   }
   else if (region->next) {
@@ -6157,6 +6158,7 @@ static wmOperatorStatus region_quadview_exec(bContext *C, wmOperator *op)
 #endif
     }
     ED_area_tag_redraw(area);
+    screen_maya_view_source_changed(CTX_wm_window(C), area);
     WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
   }
 

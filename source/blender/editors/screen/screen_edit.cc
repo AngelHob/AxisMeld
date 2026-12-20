@@ -1728,6 +1728,25 @@ bool screen_maya_layout(const wmWindow *win)
   return !win->parent && screen_dock_enabled(win);
 }
 
+void screen_maya_view_source_changed(wmWindow *win, ScrArea *area)
+{
+  if (!area || area->spacetype != SPACE_VIEW3D || !screen_maya_view_interface(win) ||
+      BLI_findindex(&WM_window_get_active_screen(win)->areabase, area) < 0)
+  {
+    return;
+  }
+
+  /* Refresh before the next press. A redraw triggered by focusing the search field is
+   * already too late, as the text edit has captured the previous pane's token. */
+  ED_area_tag_redraw_regiontype(area, RGN_TYPE_HEADER);
+  ED_area_tag_redraw_regiontype(area, RGN_TYPE_TOOL_HEADER);
+  for (ScrArea &bar : win->global_areas.areabase) {
+    if (ELEM(bar.spacetype, SPACE_TOPBAR, SPACE_STATUSBAR)) {
+      ED_area_tag_redraw(&bar);
+    }
+  }
+}
+
 static void screen_global_topbar_area_refresh(wmWindow *win, bScreen *screen)
 {
   const bool maya = screen_maya_layout(win);

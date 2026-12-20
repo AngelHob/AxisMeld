@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Native application menus for the AxisMeld Maya key configuration."""
+from contextlib import contextmanager, nullcontext
 from hashlib import sha256
 import bpy
 import blf
@@ -438,11 +439,13 @@ def draw_compact_view(layout, context):
     from . import space_axismeld_shelf as shelf
     panel_repeat.mark_view(all_row, context, 'view.frame_all', token)
     shelf.panel_row(all_row, context, 'view.frame_all')
-    all_row.operator("view3d.view_all", text=iface('Frame All', MENU_CONTEXT), translate=False).center = False
+    with _view_search_names(all_row, context, 'view.frame_all', 'Frame All'):
+        all_row.operator("view3d.view_all", text=iface('Frame All', MENU_CONTEXT), translate=False).center = False
     selected = frame.row()
     panel_repeat.mark_view(selected, context, 'view.focus_selected', token)
     shelf.panel_row(selected, context, 'view.focus_selected')
-    selected.operator("view3d.view_selected", text=iface('Frame Selection', MENU_CONTEXT), translate=False)
+    with _view_search_names(selected, context, 'view.focus_selected', 'Frame Selection'):
+        selected.operator("view3d.view_selected", text=iface('Frame Selection', MENU_CONTEXT), translate=False)
     if context.space_data.region_quadviews:
         layout.operator("view3d.view_selected", text="Frame Selected (Quad View)").use_all_regions = True
     _view_command(layout, context, actions.FRAME_CHILDREN, token)
@@ -1237,8 +1240,36 @@ def _quick_entry(layout, context, node):
         row.menu(_MENU_NAMES[_QUICK_SELECT], **caption)
 
 
-def _search_names(row, node, caption, *, options=False):
+@contextmanager
+def _search_aliases(row, names):
+    # A subsequent layout context in this block can copy the previous entries.
+    # End the alias after drawing its owner, including early returns.
+    if not names:
+        yield
+        return
+    row.context_string_set('axismeld_search_names', ' '.join(dict.fromkeys(names))[:256])
+    try:
+        yield
+    finally:
+        row.context_string_set('axismeld_search_names', '')
+
+
+def _view_search_names(row, context, key, caption):
+    if not getattr(context, 'is_menu_search', False):
+        return nullcontext()
+    from axismeld.commands import COMMANDS
+    native = COMMANDS[key].label
+    return _search_aliases(row, (native, iface(native), caption, iface(caption, MENU_CONTEXT)))
+
+
+def _search_names(row, context, node, caption, *, options=False):
     """Only label fixed catalog buttons. This text is never a command argument."""
+    if not node or not getattr(context, 'is_menu_search', False):
+        return nullcontext()
+    # TOPBAR_MT_render draws a group, including add-on items. Its title is not a
+    # second name for every child. The F6 catalog still names individual actions.
+    if node.get('native_key') == 'render.native':
+        return nullcontext()
     identity = (node.get('options') or {}).get('maya_command') if options else node.get('maya_command')
     names = []
     if identity and identity.isascii() and identity.isidentifier():
@@ -1249,7 +1280,13 @@ def _search_names(row, node, caption, *, options=False):
     if not options and node.get('action_key') == 'editor.nla':
         names.extend(('CharacterAnimationEditor', 'Trax Editor', iface('Trax Editor', MENU_CONTEXT)))
     if not options and (node.get('command') or '').startswith('selection.'):
+        from axismeld.commands import COMMANDS
         from axismeld.selection_by_type import TYPE_ALIASES
+        command = COMMANDS.get(node['command'])
+        if command and command.label != caption:
+            # A short menu leaf like Select > All does not contain the standalone
+            # translated command (e.g. 全选). Give search the registered name too.
+            names.extend((command.label, iface(command.label, 'Operator')))
         alias = TYPE_ALIASES.get(node['command'])
         if alias:
             names.extend(alias[2:])
@@ -1265,8 +1302,7 @@ def _search_names(row, node, caption, *, options=False):
         joined = ''.join(char for char in caption if char.isalnum())
         if joined and joined != caption:
             names.append(joined + ('Options' if options else ''))
-    if names:
-        row.context_string_set('axismeld_search_names', ' '.join(dict.fromkeys(names))[:256])
+    return _search_aliases(row, names)
 
 
 def _draw_item(layout, context, node):
@@ -1291,9 +1327,8 @@ def _draw_item(layout, context, node):
     if kind == 'help_operator':
         row = layout.row(align=True)
         row.operator_context = 'INVOKE_DEFAULT'
-        if 'tutorial' in node:
-            _search_names(row, node, node['label'])
-        op = row.operator(node['operator'], text=node['label'], text_ctxt=_caption_context(node), icon=node['icon'])
+        with _search_names(row, context, node if 'tutorial' in node else None, node['label']):
+            op = row.operator(node['operator'], text=node['label'], text_ctxt=_caption_context(node), icon=node['icon'])
         if 'tutorial' in node:
             op.topic = node['tutorial']
         elif node['operator'] == 'wm.url_open':
@@ -1308,8 +1343,8 @@ def _draw_item(layout, context, node):
                       else 'axismeld.skin_prune_weights')
         body = row.row(align=True)
         body.operator_context = 'EXEC_REGION_WIN'
-        _search_names(body, node, node['label'])
-        op = body.operator(identifier, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
+        with _search_names(body, context, node, node['label']):
+            op = body.operator(identifier, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
         op.show_options = False
         # Explicit defaults prevent a previous F9/Options run changing body semantics.
         if node['skin_operation'] == 'NORMALIZE':
@@ -1319,8 +1354,8 @@ def _draw_item(layout, context, node):
         cell = row.row(align=True)
         cell.alignment = 'RIGHT'
         cell.operator_context = 'INVOKE_REGION_WIN'
-        _search_names(cell, node, node['label'], options=True)
-        options = cell.operator(identifier, text='', icon='PREFERENCES')
+        with _search_names(cell, context, node, node['label'], options=True):
+            options = cell.operator(identifier, text='', icon='PREFERENCES')
         options.show_options = True
         if node['skin_operation'] == 'NORMALIZE':
             options.lock_active = False
@@ -1369,9 +1404,9 @@ def _draw_item(layout, context, node):
         title = menu_repeat.mark_title(row, context, node['id'], menu)
         title.menu(menu, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
     elif kind == 'native':
-        _search_names(row, node, node['label'])
-        menubar_native.draw_native(row, context, node['native_key'], text=node['label'], icon=_icon(node),
-                                   text_ctxt=_caption_context(node))
+        with _search_names(row, context, node, node['label']):
+            menubar_native.draw_native(row, context, node['native_key'], text=node['label'], icon=_icon(node),
+                                       text_ctxt=_caption_context(node))
     else:
         token = menubar_runtime.source_token(context) if kind in {'command', 'action'} else ''
         key = node.get('command', '') if kind == 'command' else node.get('action_key', '')
@@ -1400,12 +1435,11 @@ def _draw_item(layout, context, node):
         if key == 'file.import_svg':
             from axismeld import svg_creation
             caption = svg_creation.label(context)
-        if kind in {'command', 'action'} and key:
-            _search_names(body, node, caption)
         if kind == 'command' and key and node.get('id') and available:
             body.context_string_set('axismeld_menu_marking', '#' + node['id'])
-        op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=caption,
-                           text_ctxt=_caption_context(node), icon=_icon(node))
+        with _search_names(body, context, node if key else None, caption):
+            op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=caption,
+                               text_ctxt=_caption_context(node), icon=_icon(node))
         op.kind, op.key, op.token, op.reason = kind, key, token, reason or node.get('reason', '')
         if available and kind == 'action' and key in menubar_actions.OBJECT_WINDOWS:
             stamp = menubar_runtime.editor_stamp(context, key, token)
@@ -1426,8 +1460,8 @@ def _draw_item(layout, context, node):
             available, reason = menubar_runtime.available(context, 'action', key, token)
             stamp = menubar_runtime.editor_stamp(context, key, token) if available else ''
             cell.enabled = bool(stamp)
-            _search_names(cell, node, node['label'], options=True)
-            op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
+            with _search_names(cell, context, node, node['label'], options=True):
+                op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
             op.kind, op.key, op.token = 'action', key, token
             op.editor_subject = stamp
             op.reason = reason or option['reason']
@@ -1437,8 +1471,8 @@ def _draw_item(layout, context, node):
         if option.get('kind') == 'command' and option.get('command') in OPTION_COMMANDS:
             token = menubar_runtime.source_token(context)
             cell.enabled, reason = menubar_runtime.available(context, 'command', option['command'], token)
-            _search_names(cell, node, node['label'], options=True)
-            op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
+            with _search_names(cell, context, node, node['label'], options=True):
+                op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
             op.kind, op.key, op.token = 'command', option['command'], token
             op.reason = reason or option['reason']
             if cell.enabled:

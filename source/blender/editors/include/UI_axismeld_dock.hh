@@ -17,6 +17,8 @@ struct wmEventHandler_UI;
 bool screen_maya_layout(const wmWindow *win);
 /** A Maya view, including detached views and Space-maximized editors. */
 bool screen_maya_view_interface(const wmWindow *win);
+/** Refresh controls that captured a specific 3D pane before a quad-view change. */
+void screen_maya_view_source_changed(wmWindow *win, ScrArea *area);
 bool screen_maya_layout_locked(const wmWindow *win);
 /** Only the compressed labels, never the grip or editor content. */
 bool screen_dock_overflow_hit(const wmWindow *win, const ScrArea *area, const int xy[2]);

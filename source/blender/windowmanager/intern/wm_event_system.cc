@@ -1338,7 +1338,13 @@ void WM_operator_region_active_win_set(bContext *C)
   if (area) {
     ARegion *region = CTX_wm_region(C);
     if (region && region->regiontype == RGN_TYPE_WINDOW) {
+      const int previous = area->region_active_win;
       area->region_active_win = BLI_findindex(&area->regionbase, region);
+      if (area->spacetype == SPACE_VIEW3D && region->alignment == RGN_ALIGN_QSPLIT &&
+          area->region_active_win != previous)
+      {
+        screen_maya_view_source_changed(CTX_wm_window(C), area);
+      }
     }
   }
 }

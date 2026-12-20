@@ -33,13 +33,29 @@ class Layout:
 
 def load_ui():
     bpy = types.ModuleType('bpy')
-    bpy.types = types.SimpleNamespace(Menu=type('Menu', (), {}), Operator=type('Operator', (), {}), WindowManager=type('WindowManager', (), {}))
+    class Operator:
+        axismeld_show_settings = False
+        editor_subject = repeat_owner = ''
+    bpy.types = types.SimpleNamespace(Menu=type('Menu', (), {}), Operator=Operator, WindowManager=type('WindowManager', (), {}))
+    bookmarks = []
+    bpy.types.FILEBROWSER_PT_bookmarks_favorites = types.SimpleNamespace(
+        prepend=lambda callback: bookmarks.insert(0, callback), remove=bookmarks.remove)
     bpy.types.UIList = type('UIList', (), {})
     bpy.types.PropertyGroup = type('PropertyGroup', (), {})
-    bpy.app = types.SimpleNamespace(handlers=types.SimpleNamespace(persistent=lambda fn: fn, load_pre=[]))
+    bpy.types.Panel = type('Panel', (), {})
+    bpy.app = types.ModuleType('bpy.app')
+    bpy.app.version = (5, 4, 0)
+    bpy.app.handlers = types.ModuleType('bpy.app.handlers')
+    bpy.app.handlers.persistent = lambda fn: fn
+    bpy.app.handlers.load_pre = []
+    bpy.app.handlers.load_post = []
+    bpy.app.handlers.save_post = []
+    bpy.app.translations = types.ModuleType('bpy.app.translations')
+    bpy.app.translations.pgettext_iface = lambda text, context='*': text
     props = bpy.props = types.ModuleType('bpy.props')
     props.CollectionProperty = props.FloatProperty = props.FloatVectorProperty = lambda **kw: kw
     props.IntProperty = props.BoolProperty = props.StringProperty = props.EnumProperty = lambda **kw: kw
+    props.BoolVectorProperty = props.IntVectorProperty = props.FloatVectorProperty
     nodes = [{'id':'common.file','kind':'menu','label':'File','children':[
         {'id':'new','kind':'command','label':'New','command':'new'},
         {'id':'missing','kind':'disabled','label':'Unavailable','reason':'No adapter', 'options':{'id':'missing.options','kind':'disabled','label':'Options'}},
@@ -55,17 +71,34 @@ def load_ui():
     runtime.state = lambda *args: None
     runtime.run = lambda *args: args
     runtime.shortcut_source = lambda *args: None
+    runtime.shelf_handoff_origin = lambda *_: ''
     native = types.ModuleType('axismeld.menubar_native')
     native.draw_native = lambda layout, context, key, **kw: layout.log.append(('native', context, key, kw))
     blf = types.ModuleType('blf'); blf.size = lambda *args: None
     blf.dimensions = lambda font, text: (len(text)*10, 12)
-    commands = types.ModuleType('axismeld.commands'); commands.PRESET_NAME = 'AxisMeld_Maya_2026'
     translations = types.ModuleType('axismeld.translations')
     translations.iface = translations.tip = lambda text, context='*': text
     # Use the checkout's workflow modules and mock only Blender-facing adapters.
     package = types.ModuleType('axismeld')
     package.__path__ = [str(ROOT / 'scripts/modules/axismeld')]
-    modules = {'blf':blf,'bpy':bpy,'bpy.types':bpy.types,'bpy.props':props,'axismeld':package,'axismeld.commands':commands,'axismeld.menubar_catalog':cat,'axismeld.workspace_menu_catalog':projection,'axismeld.menubar_runtime':runtime,'axismeld.menubar_native':native,'axismeld.translations':translations}
+    mathutils = types.ModuleType('mathutils')
+    mathutils.Vector = type('Vector', (), {})
+    mathutils.Matrix = type('Matrix', (), {})
+    extras = types.ModuleType('bpy_extras')
+    extras.anim_utils = types.ModuleType('bpy_extras.anim_utils')
+    # These helpers can be imported, but menu drawing must not run them.
+    def no_animation(*args, **kwargs):
+        raise AssertionError('Menu drawing must not access action channels')
+    extras.anim_utils.action_ensure_channelbag_for_slot = no_animation
+    extras.anim_utils.action_get_channelbag_for_slot = no_animation
+    modules = {'blf': blf, 'bpy': bpy, 'bpy.types': bpy.types, 'bpy.props': props,
+               'bpy.app': bpy.app, 'bpy.app.handlers': bpy.app.handlers,
+               'bpy.app.translations': bpy.app.translations,
+               'bmesh': types.ModuleType('bmesh'), 'mathutils': mathutils,
+               'bpy_extras': extras, 'bpy_extras.anim_utils': extras.anim_utils,
+               'axismeld': package, 'axismeld.menubar_catalog': cat,
+               'axismeld.workspace_menu_catalog': projection, 'axismeld.menubar_runtime': runtime,
+               'axismeld.menubar_native': native, 'axismeld.translations': translations}
     # Use a real package path for UI siblings without starting Blender's registration.
     ui_package = types.ModuleType('bl_ui')
     ui_package.__path__ = [str(UI.parent)]
@@ -79,15 +112,32 @@ def load_ui():
         for name in tuple(sys.modules):
             if name == 'axismeld.workflows' or name.startswith('axismeld.workflows.'):
                 del sys.modules[name]
+        # The original shelf IDs are indexed from the Windows entries at import.
+        from axismeld import menubar_actions as actions
+        editors = {'editor.geometry_nodes': actions.GEOMETRY_EDITOR_ROW,
+                   **{key: actions.WINDOW_EDITOR_ROWS[key] for key in actions.LEGACY_EDITORS}}
+        nodes.extend(dict(id=row, kind='action', action_key=key, label=actions.ACTIONS[key]['label'])
+                     for key, row in editors.items())
         spec=importlib.util.spec_from_file_location('bl_ui.space_axismeld_menubar', UI)
         mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
-    return mod
+    ui_package.space_axismeld_menubar = mod
+    # Keep the same host API for lazy imports during draw and unregister, but
+    # release the mock catalog so coverage tests read the actual workspace rows.
+    lazy = {name: module for name, module in modules.items() if name.startswith('bpy.')}
+    lazy.update({'bpy': bpy, 'bl_ui': ui_package, mod.__name__: mod})
+    return mod, lazy
 
 class MenuBarUIContract(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(sys, 'path', [str(ROOT / 'scripts/modules'), *sys.path]))
-        self.ui=load_ui()
+        self.ui, lazy = load_ui()
+        # draw_grip lazily resolves these siblings. Our mock window has no tagged layout.
+        layout = types.ModuleType('bl_ui.space_axismeld_layout')
+        layout.is_maya = lambda context: False
+        lazy[layout.__name__] = layout
+        self.enterContext(patch.dict(sys.modules, lazy))
         self.context=types.SimpleNamespace(window_manager=types.SimpleNamespace(keyconfigs=types.SimpleNamespace(active=types.SimpleNamespace(name='Blender')), axismeld_menubar_set='MODELING'), window=types.SimpleNamespace(height=300), preferences=types.SimpleNamespace(system=types.SimpleNamespace(ui_scale=2),ui_styles=[types.SimpleNamespace(widget=types.SimpleNamespace(points=11))]))
+        self.context.window.parent = None
     def test_opt_in_and_original_header_survives(self):
         layout=Layout(); self.assertFalse(self.ui.draw_bar(layout,self.context)); self.assertEqual(layout.log,[])
         self.context.window_manager.keyconfigs.active.name='AxisMeld_Maya_2026'
@@ -125,7 +175,27 @@ class MenuBarUIContract(unittest.TestCase):
             self.ui.draw_menu(Layout(), self.context, 'test')
         self.assertEqual(contexts, [('Heading','*'),('Submenu','*'),('Empty','Operator'),('Action','Operator')])
         self.assertEqual([call.args[1] for call in measured.call_args_list], ['分组标题','子菜单','空菜单','操作'])
+    def test_search_aliases_end_with_their_owner_and_skip_native_groups(self):
+        row = Layout()
+        name = 'axismeld_search_names'
+        item = {'id': 'image', 'kind': 'native', 'native_key': 'render.image', 'label': 'Render Image'}
+        group = dict(item, native_key='render.native', label='Render')
+        with patch.object(self.ui, 'iface', return_value='渲染'):
+            with self.ui._search_names(row, self.context, item, item['label']):
+                self.assertNotIn(name, row.context_strings)
+            self.context.is_menu_search = True
+            with self.ui._search_names(row, self.context, item, item['label']):
+                self.assertIn('Render Image', row.context_strings[name])
+            self.assertFalse(row.context_strings[name])
+            with self.ui._search_names(row, self.context, group, group['label']):
+                self.assertFalse(row.context_strings[name])
+            with self.assertRaises(RuntimeError):
+                with self.ui._search_aliases(row, ('Frame Selection',)):
+                    raise RuntimeError
+            self.assertFalse(row.context_strings[name])
+
     def test_maya_and_blender_rows_keep_distinct_drawing_and_measurement_contexts(self):
+        self.context.is_menu_search = True
         for origin, expected in (('maya', 'AxisMeld Maya'), ('blender_extension', 'Operator')):
             node = {'id': 'combine', 'kind': 'command', 'label': 'Combine', 'origin': origin,
                     'command': 'mesh.combine_objects'}
@@ -192,7 +262,14 @@ class MenuBarUIContract(unittest.TestCase):
                 yield from walk(node.get('children',()))
         empty=[node for node in walk(catalog['menus']) if node['kind']=='menu' and
                not any(child['kind']!='separator' for child in node['children'])]
-        self.assertEqual(len(empty),9)
+        self.assertCountEqual([node['id'] for node in empty], [
+            'maya.common.edit.delete_by_type.sounds',
+            'maya.common.select.quick_select_sets',
+            'maya.menubar.fx.effects.apply_effect',
+            'maya.menubar.fx.effects.collide_with_effect',
+            'maya.menubar.rendering.lighting_shading.assign_existing_material',
+            'maya.menubar.rendering.toon.set_camera_background_color',
+        ])
         for node in empty:
             with self.subTest(menu=node['id']):
                 layout=Layout()
@@ -202,6 +279,15 @@ class MenuBarUIContract(unittest.TestCase):
                 self.assertEqual((row[2]['text'],row[2]['icon']), (node['label'],node['icon']))
                 self.assertFalse(row[4])
                 self.assertTrue(row[3].reason)
+        # Quick Select Sets becomes a live submenu only in supported Maya modes.
+        quick = next(node for node in empty if node['id'] == self.ui._QUICK_SELECT)
+        self.context.window_manager.keyconfigs.active.name = 'AxisMeld_Maya_2026'
+        self.context.mode = 'OBJECT'
+        layout = Layout()
+        with patch.dict(self.ui._MENU_NAMES, {quick['id']: 'AXISMELD_MT_test_quick'}):
+            self.ui._draw_item(layout, self.context, quick)
+        self.assertEqual([row[1] for row in layout.log if row[0] == 'menu'], ['AXISMELD_MT_test_quick'])
+        self.assertFalse(any(row[0] == 'operator' for row in layout.log))
         self.assertEqual(catalog,before)
     def test_hair_curves_header_keeps_actual_native_plugin_host(self):
         for mode, host in [('EDIT_CURVES', 'VIEW3D_MT_edit_curves'), ('EDIT_CURVE', 'VIEW3D_MT_edit_curve')]:
@@ -276,12 +362,16 @@ class MenuBarUIContract(unittest.TestCase):
                 wm.axismeld_viewport_menus = style
                 layout = Layout()
                 ui.draw_viewport_menu_choice(layout, context)
-                self.assertEqual(layout.log, [('enum', wm, 'axismeld_viewport_menus')])
+                expected = [('enum', wm, 'axismeld_viewport_menus')]
+                if style == 'MAYA':
+                    expected.append(('menu', 'AXISMELD_MT_view_pies',
+                                     {'text': 'Blender Pie Menus', 'translate': False}, True))
+                self.assertEqual(layout.log, expected)
                 active = ui.viewport_menu_layout(layout, context)
                 for menu in sorted(roots):
                     active.menu(menu)
                 visible = [row[1] for row in layout.log if row[0] == 'menu']
-                self.assertEqual(visible, sorted(roots) if style == 'BLENDER' else [])
+                self.assertEqual(visible, sorted(roots) if style == 'BLENDER' else ['AXISMELD_MT_view_pies'])
                 if style == 'BLENDER':
                     self.assertIs(active, layout)
                     self.assertFalse(ui.draw_native_modeling_menu(layout, context, 'modeling.mesh'))
@@ -299,13 +389,16 @@ class MenuBarUIContract(unittest.TestCase):
             wm.keyconfigs.active.name = key
             layout = Layout()
             self.ui.draw_viewport_menu_choice(layout, self.context)
-            self.assertEqual(layout.log, [])
+            pies = [('menu', 'AXISMELD_MT_view_pies', {'text': 'Blender Pie Menus', 'translate': False}, True)]
+            self.assertEqual(layout.log, pies if key == 'AxisMeld_Maya_2026' else [])
             self.assertIs(self.ui.viewport_menu_layout(layout, self.context), layout)
 
     def test_viewport_menu_choice_is_temporary_and_unregisters(self):
         self.ui.register_props()
         wm = self.ui.bpy.types.WindowManager
-        self.assertEqual(self.ui.bpy.app.handlers.load_pre, [self.ui.clear_ignored_frames])
+        self.assertEqual(self.ui.bpy.app.handlers.load_pre, [
+            self.ui.surface_ink.clear, self.ui.menu_repeat.clear,
+            self.ui.palette.clear, self.ui.clear_ignored_frames])
         prop = wm.axismeld_viewport_menus
         self.assertEqual([item[0] for item in prop['items']],
                          ['MAYA', 'BLENDER', 'MODELING', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'])

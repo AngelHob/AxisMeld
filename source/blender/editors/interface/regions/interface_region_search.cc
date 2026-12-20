@@ -32,6 +32,7 @@
 
 #include "RNA_access.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface_icons.hh"
 #include "UI_view2d.hh"
 
@@ -87,6 +88,7 @@ struct uiSearchboxData {
   bool preview;
   /** Use the #UI_SEP_CHAR char for splitting shortcuts (good for operators, bad for data). */
   bool use_shortcut_sep;
+  bool axismeld_menu_search;
   int prv_rows, prv_cols;
   /**
    * Show the active icon and text after the last instance of this string.
@@ -684,6 +686,27 @@ static void searchbox_draw_clip_tri_up(rcti *rect, const float zoom)
   GPU_blend(GPU_BLEND_NONE);
 }
 
+/* Keep the command, icon and key hint inside a menu search result. The full
+ * path remains available for matching, tooltips and command dispatch. */
+static int axismeld_search_action_width(const uiFontStyle &style,
+                                        const char *label,
+                                        const int height,
+                                        const int icon,
+                                        const MenuItemSeparatorType separator)
+{
+  fontstyle_set(&style);
+  const char *key = (separator != UI_MENU_ITEM_SEPARATOR_NONE) ? strrchr(label, UI_SEP_CHAR) :
+                                                               nullptr;
+  const size_t len = key ? size_t(key - label) : strlen(label);
+  /* Same padding and square icon space as draw_menu_item(). */
+  int width = height / 2 + (icon == ICON_NONE ? 0 : height);
+  width += int(ceilf(BLF_width(style.uifont_id, label, len)));
+  if (key) {
+    width += int(ceilf(BLF_width(style.uifont_id, key + 1, strlen(key + 1)))) + UI_ICON_SIZE;
+  }
+  return width;
+}
+
 static void searchbox_region_draw_fn(const bContext *C, ARegion *region)
 {
   uiSearchboxData *data = static_cast<uiSearchboxData *>(region->regiondata);
@@ -789,34 +812,45 @@ static void searchbox_region_draw_fn(const bContext *C, ARegion *region)
           } while (name_sep_test != nullptr);
 
           name_sep += search_sep_len;
-          const char name_sep_prev = *name_sep;
-          *name_sep = '\0';
-          int name_width = 0;
-          draw_menu_item(&data->fstyle,
-                         &rect,
-                         &rect,
-                         data->zoom,
-                         data->noback,
-                         name,
-                         ICON_NONE,
-                         but_flag | BUT_INACTIVE,
-                         UI_MENU_ITEM_SEPARATOR_NONE,
-                         &name_width);
-          *name_sep = name_sep_prev;
-          rect.xmin += name_width;
-          rect.xmin += UI_UNIT_X / 4;
-
           if (icon == ICON_BLANK1) {
             icon = ICON_NONE;
           }
-          if (icon != ICON_NONE) {
-            rect.xmin += UI_UNIT_X / 8;
+
+          const int gap = UI_UNIT_X / 4 + (icon == ICON_NONE ? 0 : UI_UNIT_X / 8);
+          rcti path_rect = rect;
+          if (data->axismeld_menu_search) {
+            const int action_width = axismeld_search_action_width(
+                data->fstyle, name_sep, BLI_rcti_size_y(&rect), icon, separator_type);
+            path_rect.xmax -= gap + action_width;
           }
 
-          /* The previous menu item draws the active selection. */
+          /* With very little space, let the action draw the whole row. */
+          const bool show_path = !data->axismeld_menu_search ||
+                                 BLI_rcti_size_x(&path_rect) >= UI_UNIT_X;
+          if (show_path) {
+            const char name_sep_prev = *name_sep;
+            *name_sep = '\0';
+            int name_width = 0;
+            draw_menu_item(&data->fstyle,
+                           &path_rect,
+                           &rect,
+                           data->zoom,
+                           data->noback,
+                           name,
+                           ICON_NONE,
+                           but_flag | BUT_INACTIVE,
+                           UI_MENU_ITEM_SEPARATOR_NONE,
+                           &name_width);
+            *name_sep = name_sep_prev;
+            if (data->axismeld_menu_search) {
+              name_width = min_ii(name_width, BLI_rcti_size_x(&path_rect));
+            }
+            rect.xmin += name_width + gap;
+          }
+
           draw_menu_item(&data->fstyle,
                          &rect,
-                         nullptr,
+                         show_path ? nullptr : &rect,
                          data->zoom,
                          data->noback,
                          name_sep,
@@ -1051,6 +1085,8 @@ static ARegion *searchbox_create_generic_ex(bContext *C,
     data->use_shortcut_sep = true;
   }
   data->sep_string = but->item_sep_string;
+  data->axismeld_menu_search = but->axismeld_full_menu_search &&
+                               screen_maya_view_interface(CTX_wm_window(C));
 
   /* Adds sub-window. */
   ED_region_floating_init(region);

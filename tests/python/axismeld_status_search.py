@@ -74,6 +74,7 @@ class WM_OT_status_test_probe(bpy.types.Operator):
     """Return the actual menu result context, including the exact quad pane"""
     bl_idname = 'wm.status_test_probe'
     bl_label = 'Status Context Probe'
+    bl_options = {'REGISTER'}
 
     def execute(self, context):
         observed.append((context.window.as_pointer(), context.area.type, context.area.as_pointer(),
@@ -237,9 +238,24 @@ def suite():
         yield from wait(12)
         panes = [r for r in large.regions if r.type == 'WINDOW']
         assert len(panes) == 4
-        pane = min(panes, key=lambda r: (-r.width * r.height, r.x, r.y))
+        # A header has no WINDOW of its own. R620 follows Blender's recorded
+        # pane or the default 3D view, independent of odd-pixel rounding.
+        default = large.spaces.active.region_3d
+        pane = large.axismeld_active_view_region or next(p for p in panes if p.data == default)
         yield from probe(large, pane, '05-quad')
-        print('PASS largest view, exact quad pane', flush=True)
+        other = next(p for p in panes if p != pane)
+        with context.temp_override(window=win, area=large, region=other):
+            assert bpy.ops.wm.status_test_probe('EXEC_DEFAULT', True) == {'FINISHED'}
+        yield from wait(6)
+        assert large.axismeld_active_view_region == other
+        yield from probe(large, other, '05-active')
+        # Keep the default pane, which may differ from the last registered one.
+        with context.temp_override(window=win, area=large, region=pane):
+            assert bpy.ops.screen.region_quadview() == {'FINISHED'}
+        yield from wait(12)
+        single, = (r for r in large.regions if r.type == 'WINDOW')
+        yield from probe(large, single, '05-single')
+        print('PASS largest view, exact quad pane, active change and restore', flush=True)
         small.type = 'TEXT_EDITOR'
         large.type = 'INFO'
         yield from wait(12)

@@ -534,7 +534,9 @@ def invoke_row(point, label):
         status = bpy.ops.wm.call_menu(name='OUTLINER_MT_object')
         assert status in ({'INTERFACE'}, {'FINISHED'}, {'RUNNING_MODAL'}), status
     yield from settle()
-    for key in ('END', 'UP_ARROW'):
+    # Frame Selection is the final (disabled without sync) entry. The row
+    # command is above both that entry and the viewport selection command.
+    for key in ('END', 'UP_ARROW', 'UP_ARROW'):
         event(key, point)
         yield from settle(4)
     shot(label + '-command')

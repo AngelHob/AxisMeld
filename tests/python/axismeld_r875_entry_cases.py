@@ -202,13 +202,60 @@ def _cloud_ui(api):
         prefs.language, prefs.use_translate_interface = original
 
 
-def _cloud_search(api):
-    """Compare native Ctrl-F results to an empty search without accepting a command."""
-    import numpy as np
-    from axismeld_r4_channel_cases import _changed, _panel_image
+def _menu_query(api, query):
+    yield from api['tap']('F', ctrl=True, count=8)
+    for ch in query:
+        key = 'SPACE' if ch == ' ' else ch.upper() if ch.isascii() else 'A'
+        api['put'](key, unicode=ch)
+        api['put'](key, 'RELEASE')
+    yield from api['wait'](9)
+
+
+def _search_selection(api):
+    """Press Return and check the operation, including the active selection domain."""
+    ctx = bpy.context
+    prefs = ctx.preferences.view
+    original = prefs.language, prefs.use_translate_interface
+    with api['view']():
+        active = ctx.active_object
+        selected = set(ctx.selected_objects)
+        targets = set(ctx.selectable_objects)
+        assert ctx.mode == 'OBJECT' and active.type == 'MESH' and selected == {active}
+        assert len(targets) > 1 and selected < targets
+
+    try:
+        prefs.language, prefs.use_translate_interface = 'zh_HANS', True
+        yield from api['wait'](10)
+        yield from _menu_query(api, '全选')
+        api['grab']('select-objects')
+        yield from api['tap']('RET', count=10)
+        with api['view']():
+            assert ctx.mode == 'OBJECT' and set(ctx.selected_objects) == targets
+            api['log']('SEARCH_OBJECTS', len(targets))
+            for obj in targets - selected:
+                obj.select_set(False)
+            ctx.view_layer.objects.active = active
+            assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+            assert bpy.ops.mesh.select_all(action='DESELECT') == {'FINISHED'}
+            assert active.data.total_vert_sel == 0
+        yield from api['wait'](8)
+        yield from _menu_query(api, 'select all')
+        api['grab']('select-vertices')
+        yield from api['tap']('RET', count=10)
+        with api['view']():
+            assert ctx.mode == 'EDIT_MESH' and active.data.total_vert_sel == len(active.data.vertices) > 0
+            api['log']('SEARCH_VERTICES', active.data.total_vert_sel)
+            assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+            assert ctx.active_object == active and set(ctx.selected_objects) == selected
+    finally:
+        prefs.language, prefs.use_translate_interface = original
+
+
+def _menu_probe(api):
+    from axismeld_r4_channel_cases import _panel_image
 
     ctx, win = bpy.context, api['win']
-    tap, wait, put = api['tap'], api['wait'], api['put']
+    tap = api['tap']
     region = api['loc']()[1]
 
     def state():
@@ -217,20 +264,53 @@ def _cloud_search(api):
                     ctx.active_object.session_uid, tuple(o.session_uid for o in ctx.selected_objects))
 
     initial = state()
-    before = _panel_image(api, region, 'search-before')
 
-    def search(query):
-        yield from tap('F', ctrl=True, count=8)
-        for ch in query:
-            key = 'SPACE' if ch == ' ' else ch.upper()
-            put(key, unicode=ch)
-            put(key, 'RELEASE')
-        yield from wait(9)
-        image = _panel_image(api, region, 'search-' + query.replace(' ', '-'))
+    def search(query, tag='search'):
+        yield from _menu_query(api, query)
+        image = _panel_image(api, region, tag + '-' + query.replace(' ', '-'))
         yield from tap('ESC', count=7)
         assert not win.modal_operators and state() == initial, query
         return image
 
+    return search
+
+
+def _search_spacing(api):
+    """The command icon and name must not extend past the search popup."""
+    import numpy as np
+    from axismeld_r4_channel_cases import _panel_image
+
+    prefs = bpy.context.preferences.view
+    original = prefs.language, prefs.use_translate_interface
+    try:
+        for language, query in (('en_US', 'recap'), ('zh_HANS', '全选')):
+            prefs.language, prefs.use_translate_interface = language, True
+            yield from api['wait'](10)
+            search = _menu_probe(api)
+            before = _panel_image(api, api['loc']()[1], 'bounds-' + language)
+            empty = yield from search('wxzqxz', language)
+            hits = yield from search(query, language)
+            # Measure the popup using its actual background. Ignore the drop
+            # shadow and the first 2 px of antialiasing around the border.
+            counts = np.sum(np.max(np.abs(empty - before), axis=2) > .04, axis=0)
+            cols = np.flatnonzero(counts > counts.max() * .65)
+            assert len(cols) > 200 and cols[-1] + 30 < len(counts), cols
+            ink = np.max(np.abs(hits - empty), axis=2) > .10
+            inside = np.count_nonzero(ink[:, cols[0]:cols[-1] + 1])
+            outside = np.count_nonzero(ink[:, cols[-1] + 3:])
+            api['log']('SEARCH_BOUNDS', language, int(cols[0]), int(cols[-1]), inside, outside)
+            assert inside > 900 and outside == 0, (language, inside, outside)
+    finally:
+        prefs.language, prefs.use_translate_interface = original
+
+
+def _cloud_search(api):
+    """Compare native Ctrl-F results to an empty search without accepting a command."""
+    import numpy as np
+    from axismeld_r4_channel_cases import _changed, _panel_image
+
+    search = _menu_probe(api)
+    before = _panel_image(api, api['loc']()[1], 'search-before')
     empty = yield from search('qzxqzxqzx')
     probe = yield from search('zwzwzwzwzwzwzw')
     assert _changed(before, empty) > 2500
@@ -265,4 +345,5 @@ def _cloud_search(api):
 
 def cases():
     return [('entry_roster', _roster), ('entry_menus', _menus), ('entry_capture', _capture),
-            ('cloud_ui', _cloud_ui), ('cloud_search', _cloud_search)]
+            ('cloud_ui', _cloud_ui), ('cloud_search', _cloud_search), ('search_spacing', _search_spacing),
+            ('search_selection', _search_selection)]

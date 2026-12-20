@@ -42,6 +42,14 @@
 - Ctrl＋F 的 `cloud_search` 也返回 0。“Create New Job”首次断言失败，截图显示命中本地网络渲染和创建关节的近似名称。“ReCap”也会模糊匹配其他本地路径。五项命令按原菜单限定核对后均无相应结果，直接查“Flow Wedging”也没有结果。正向对照“Select All”可见，Esc 后场景未变。搜索中部分长路径会挤压右侧的操作名称，需单独跟进。
 - [人工清单](2026-09-14-manual-test-ledger.md)沿用 MS-01、BI-H01、RET-03、RET-14。保留 572 个编号、历史步骤和原有手工状态。网站继续指向已发布的下载，新增条件只对标明的开发版适用。
 
+## R902 至 R908 · 搜索、面板和网格
+
+- MS-01。初次英文搜索 recap 时，右边界约在 x=1459，图标却出现在 x=1468。R902 优先保留动作和键位。R906 的中英文窗口用空结果与实际结果对比，弹窗右边界外新增的文字和图标像素均为 0。完整名称、模糊匹配和可点击区域仍保留。Ctrl＋F 的五条云命令检查通过。
+- RET-18。搜索 Frame Selected 曾先出现顶点颜色打键，首次加别名又命中相邻的相机按钮。修正作用域后，Esc 保持视距 50，回车聚焦令视距小于 10。在网格内取消细分维持 8 点，执行后 26 点，撤销后 8 点。另核对控制台、信息窗口、分屏、四视图及无 3D 视窗时的全局搜索。
+- 首次切换四视图后曾因失效的输入框来源取消提交。R905 重新编译后，逐次按回车检查实际收到命令的窗口、视区和画面，覆盖默认格、登记另一活动格、合回单格。附加检查发现中文输入“全选”曾命中“体积”。R907 加入完整的本地化命令名。实际回车选中 3 个物体，编辑模式在中文界面输入 Select All 选中 8 个顶点。菜单离线检查更新了 Blender 接口模拟、6 个静态空目录与饼菜单的预期，30 项通过。该检查没有执行渲染或插件。
+- 通道盒和属性编辑器的中英文竖签共 8 条返回记录，含同组非活动签、Esc 和原宽度恢复。面板 Trax 的热盒快照与分派、锁定拒绝及当前区返回通过。大纲反查初次选到了视口选择的命令。R908 仅修正测试按键顺序，保留菜单最末的框显行。在大纲右击立方体，以相机为活动项，单集直接定位，多集可 Esc 取消，搜索 Zircon 后回车定位且视口选择未变。
+- 在独显网格中运行环切，核对切前、切后、撤销、重做和滑移的面、属性、贴图坐标和选择状态。后台另验合并为 16 个顶点及来源改变时拒绝、转换预览失败回滚、轮廓打孔副本与倾斜拒绝、边链转曲线与分叉拒绝。后台路径只检验逻辑与数据。以上均未改用户工程。
+
 ## 复查与边界
 
 在 Windows 用独立配置运行。下列入口分别使用新的输出目录，图形程序串行启动。只复查发生变化的入口。历史未验项按[原清单](../development/2026-12-19-interaction-worklist.md)保留。
@@ -52,6 +60,12 @@ python -B tests/python/axismeld_cloud_legacy.py --blender $exe --output "$out/le
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/menu" --only cloud_ui
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/search" --only cloud_search
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/input" --only channel_inputs
+python -B tests/python/axismeld_status_search.py --blender $exe --output "$out/status"
+python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/names" --only search_spacing search_selection
+python -B tests/python/axismeld_sidebar_return.py --blender $exe --output "$out/tabs"
+python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/trax" --only panel_trax
+python -B tests/python/axismeld_outliner_sets.py --blender $exe --output "$out/sets" --language zh_HANS
+python -B tests/python/axismeld_loopcut_attributes.py --blender $exe --output "$out/attributes" --case isolated
 ```
 
 仅在副本上试用。Maya 布局保存会清除有 UV 的本地可写网格接缝，包括隐藏与共享数据。关闭 UV 编辑器只改变接缝显示。未对客户资产、全部插件或 Maya、3ds Max 格式往返作出通过结论。整包升级、长测、不同 DPI 显示器间的实际拖动和驱动风险继续记录在[整包清单](2026-12-18-deferred-package.md)与[待验场景](../development/2026-12-19-interaction-worklist.md)。
