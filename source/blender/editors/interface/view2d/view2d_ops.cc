@@ -10,12 +10,14 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "DNA_space_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_windowmanager_types.h"
 
 #include "BLI_math_base_c.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_time.hh" /* USER_ZOOM_CONTINUE */
+#include "BLI_string.hh"
 #include "BLI_utildefines.hh"
 
 #include "BKE_context.hh"
@@ -28,9 +30,12 @@
 
 #include "ED_screen.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
+#include "UI_interface_c.hh"
 #include "UI_view2d.hh"
 
+#include "../interface_axismeld_channels.hh"
 #include "view2d_intern.hh"
 
 namespace blender::ui {
@@ -107,6 +112,7 @@ struct v2dViewPanData {
   /** Tag if the scroll is done in the category tab. */
   bool do_category_scroll;
   bool own_cursor;
+  rctf axismeld_pan_origin;
 
   /** for MMB in scrollers (old feature in past, but now not that useful) */
   short in_scroller;
@@ -380,6 +386,82 @@ static void VIEW2D_OT_pan(wmOperatorType *ot)
 }
 
 /** \} */
+
+/* AxisMeld fast panning uses the existing view conversion, constraints and cursor wrapping.
+ * It must not turn the 3D viewport, a vertical tab strip, or another editor into a pan surface. */
+static bool axismeld_fast_pan_poll(bContext *C)
+{
+  ARegion *region = CTX_wm_region(C);
+  ScrArea *area = CTX_wm_area(C);
+  const wmWindow *win = CTX_wm_window(C);
+  if (!area || !win || !screen_maya_view_interface(win) || !view_pan_poll(C)) {
+    return false;
+  }
+  if (area->spacetype == SPACE_OUTLINER && region->regiontype == RGN_TYPE_WINDOW) {
+    const SpaceOutliner *space = CTX_wm_space_outliner(C);
+    return space && space->outlinevis == SO_VIEW_LAYER;
+  }
+  if (area->spacetype != SPACE_VIEW3D || region->regiontype != RGN_TYPE_UI ||
+      channel_stack_active(region))
+  {
+    return false;
+  }
+  const char *tab = panel_category_active_get(region, false);
+  return tab && STR_ELEM(tab, "Attribute Editor", "Modeling Toolkit", "Tool");
+}
+
+static wmOperatorStatus axismeld_fast_pan_invoke(bContext *C,
+                                                wmOperator *op,
+                                                const wmEvent *event)
+{
+  if (event->type != MIDDLEMOUSE || event->val != KM_PRESS ||
+      event->modifier != (KM_CTRL | KM_ALT) || event->keymodifier ||
+      ED_region_panel_category_gutter_isect_xy(CTX_wm_region(C), event->xy))
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
+  const wmOperatorStatus result = view_pan_invoke(C, op, event);
+  if (result & OPERATOR_RUNNING_MODAL) {
+    auto *pan = static_cast<v2dViewPanData *>(op->customdata);
+    pan->axismeld_pan_origin = pan->v2d->cur;
+    pan->facx *= 3.0f;
+    pan->facy *= 3.0f;
+  }
+  return result;
+}
+
+static wmOperatorStatus axismeld_fast_pan_modal(bContext *C,
+                                               wmOperator *op,
+                                               const wmEvent *event)
+{
+  if (event->type == WINDEACTIVATE ||
+      (ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE) && event->val == KM_PRESS))
+  {
+    auto *pan = static_cast<v2dViewPanData *>(op->customdata);
+    pan->v2d->cur = pan->axismeld_pan_origin;
+    view2d_curRect_changed(C, pan->v2d);
+    ED_region_tag_redraw_no_rebuild(pan->region);
+    if (pan->own_cursor) {
+      WM_cursor_modal_restore(CTX_wm_window(C));
+    }
+    view_pan_exit(op);
+    return OPERATOR_CANCELLED;
+  }
+  return view_pan_modal(C, op, event);
+}
+
+static void VIEW2D_OT_axismeld_fast_pan(wmOperatorType *ot)
+{
+  VIEW2D_OT_pan(ot);
+  ot->name = "Fast Pan";
+  ot->description = "Quickly pan the Outliner or scroll the active tool or attribute panel";
+  ot->idname = "VIEW2D_OT_axismeld_fast_pan";
+  ot->poll = axismeld_fast_pan_poll;
+  ot->exec = nullptr;
+  ot->invoke = axismeld_fast_pan_invoke;
+  ot->modal = axismeld_fast_pan_modal;
+  ot->flag |= OPTYPE_INTERNAL;
+}
 
 /* -------------------------------------------------------------------- */
 /** \name View Edge Pan Operator (modal)
@@ -2343,6 +2425,7 @@ static void VIEW2D_OT_reset(wmOperatorType *ot)
 void ED_operatortypes_view2d()
 {
   WM_operatortype_append(VIEW2D_OT_pan);
+  WM_operatortype_append(VIEW2D_OT_axismeld_fast_pan);
   WM_operatortype_append(VIEW2D_OT_edge_pan);
 
   WM_operatortype_append(VIEW2D_OT_scroll_left);

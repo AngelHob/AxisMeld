@@ -315,6 +315,11 @@ def generate_keymaps(base, bindings):
     for name, args, content in result:
         if name in {'Time Scrub', 'Dopesheet'}:
             _timeline_bindings(name, args, content['items'])
+        if (name in {'Outliner', 'View2D Buttons List'} and args.get('region_type') == 'WINDOW'
+                and not args.get('modal')):
+            pan = {'type': 'MIDDLEMOUSE', 'value': 'PRESS', 'ctrl': True, 'alt': True}
+            if not any(overlaps(event, pan) for _, event, _ in content['items']):
+                content['items'].append(('view2d.axismeld_fast_pan', pan, None))
         if (name == 'Outliner' and args.get('space_type') == 'OUTLINER' and
                 args.get('region_type') == 'WINDOW' and not args.get('modal')):
             # Only a real, selected object row claims this gesture. Preserve Alt+MMB pan.

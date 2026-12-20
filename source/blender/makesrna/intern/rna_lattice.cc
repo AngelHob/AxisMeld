@@ -287,6 +287,12 @@ static void rna_def_latticepoint(BlenderRNA *brna)
   RNA_def_property_boolean_sdna(prop, nullptr, "f1", SELECT);
   RNA_def_property_ui_text(prop, "Point selected", "Selection status");
 
+  /* Channel Box reads the edit lattice. Do not expose an alternate way to hide its points. */
+  prop = RNA_def_property(srna, "hide", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "hide", 0);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE | PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Hidden", "The lattice point is hidden");
+
   prop = RNA_def_property(srna, "co", PROP_FLOAT, PROP_TRANSLATION);
   RNA_def_property_array(prop, 3);
   RNA_def_property_clear_flag(prop, PROP_EDITABLE);

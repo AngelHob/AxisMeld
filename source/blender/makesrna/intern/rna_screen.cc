@@ -518,6 +518,12 @@ static void rna_Region_tag_refresh_ui(ARegion *region, ReportList *reports)
   ED_region_tag_refresh_ui(region);
 }
 
+static int rna_Region_axismeld_point_revision_get(PointerRNA *ptr)
+{
+  const ARegion *region = static_cast<const ARegion *>(ptr->data);
+  return region->runtime ? int(region->runtime->axismeld_point_revision & 0x7fffffffU) : 0;
+}
+
 static void rna_Region_axismeld_menu_token_get(PointerRNA *ptr, char *value)
 {
   const ARegion *region = static_cast<const ARegion *>(ptr->data);
@@ -881,6 +887,11 @@ static void rna_def_region(BlenderRNA *brna)
       "The current active panel category, may be Null if the region does not "
       "support this feature (NOTE: these categories are generated at runtime, so list may be "
       "empty at initialization, before any drawing took place)");
+
+  prop = RNA_def_property(srna, "axismeld_point_revision", PROP_INT, PROP_NONE);
+  RNA_def_property_int_funcs(prop, "rna_Region_axismeld_point_revision_get", nullptr, nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE | PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Point Revision", "Runtime selection and geometry revision");
 
   prop = RNA_def_property(srna, "axismeld_menu_token", PROP_STRING, PROP_NONE);
   RNA_def_property_string_funcs(prop,

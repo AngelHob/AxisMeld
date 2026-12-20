@@ -1482,6 +1482,15 @@ static void view3d_buttons_region_listener(const wmRegionListenerParams *params)
   }
   const wmNotifier *wmn = params->notifier;
 
+  if (region->regiontype == RGN_TYPE_UI &&
+      ((wmn->category == NC_GEOM && (ELEM(wmn->data, ND_DATA, ND_SELECT) || wmn->action == NA_EDITED)) ||
+       (wmn->category == NC_OBJECT && ELEM(wmn->data, ND_TRANSFORM, ND_MODIFIER, ND_DRAW)) ||
+       (wmn->category == NC_SCENE && ELEM(wmn->data, ND_MODE, ND_OB_ACTIVE, ND_OB_SELECT)) ||
+       (wmn->category == NC_WM && wmn->data == ND_UNDO)))
+  {
+    ++region->runtime->axismeld_point_revision;
+  }
+
   /* context changes */
   switch (wmn->category) {
     case NC_ANIMATION:

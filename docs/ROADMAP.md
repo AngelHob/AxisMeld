@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R490–R494 · 通道盒按点读写局部坐标与右侧面板中键平移（开发中）
+
+- [通道盒局部坐标](development/2026-12-20-channel-point-panel.md) 复用[顶点](development/2026-12-20-vertexchannels.md)与[控制点](development/2026-12-20-pointchannels.md)。[上下双区](development/2026-12-20-stackpan.md)与[大纲快速平移](development/2026-12-20-fast-tree-pan.md)使用同一加速倍率。
+
 ## 2026-12-20 · R486–R489 · 大纲中键编排对象和多集合 Shift 复制（开发中）
 
 - [大纲中键](development/2026-12-20-outliner-mmb.md) 复用[父级](development/2026-12-20-treeparent.md)及[自定义排序](development/2026-12-20-treesort.md)。[多集合复制](development/2026-12-20-shiftmembers.md) 仅在同一场景。

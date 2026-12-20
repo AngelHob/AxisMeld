@@ -651,6 +651,8 @@ struct ARegionRuntime {
 
   /** Per-sidebar UI state, allocated only for a visible AxisMeld Channel Box. */
   std::shared_ptr<ui::ChannelStack> channel_stack;
+  /** Edit selection/data revision for the optional point page, never stored in a file. */
+  uint32_t axismeld_point_revision = 0;
 
   /** Only assigned when a Maya sidebar category floats directly from its owner. */
   std::shared_ptr<ui::SidebarOrigin> sidebar_origin;

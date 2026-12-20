@@ -1,0 +1,177 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Channel Box rows for local coordinates in the active legacy edit cage."""
+
+from hashlib import blake2s
+from math import isfinite
+
+from .quick_transform import _single, _t
+
+
+def _source(context):
+    obj = context.edit_object
+    if (context.mode not in {'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'} or not obj or
+            obj != context.active_object or context.mode != 'EDIT_' + obj.type or
+            not obj.data.is_editmode or not context.scene or not context.scene.is_editable or
+            not context.screen or context.screen.is_animation_playing):
+        raise ValueError(_t(context, 'Edit the active curve, surface or lattice with playback stopped',
+                            '请停止播放并编辑活动曲线、曲面或晶格'))
+    data = obj.data
+    view = context.space_data
+    visibility = {'view_layer': context.view_layer}
+    if getattr(view, 'type', '') == 'VIEW_3D':
+        visibility['viewport'] = view
+    if (data.users != 1 or data.shape_keys or data.animation_data or
+            any(not item.is_editable or item.library or item.override_library for item in (obj, data)) or
+            not obj.visible_get(**visibility) or
+            any(m.show_viewport and m.show_in_editmode and m.show_on_cage for m in obj.modifiers)):
+        raise ValueError(_t(context, 'Use visible, local, single-user data without shape keys, data animation or a modified cage',
+                            '需要可见且独享的本地数据，不能有形态键、数据动画或修改器编辑笼'))
+    return obj
+
+
+def _groups(context, obj, only=None):
+    """Yield (spline ordinal, signature, points, grid size, label prefix)."""
+    data = obj.data
+    identity = (obj.type, obj.session_uid, data.session_uid)
+    if obj.type == 'LATTICE':
+        if only not in {None, 0}:
+            return
+        size = (data.points_u, data.points_v, data.points_w)
+        if min(size) < 1:
+            return
+        if not hasattr(data.points[0], 'hide'):
+            raise ValueError(_t(context, 'Lattice point visibility is unavailable',
+                                '当前版本无法读取晶格点的隐藏状态'))
+        yield 0, (identity, size, data.use_outside), data.points, size, ''
+        return
+
+    count = len(data.splines)
+    if only is not None:
+        if not 0 <= only < count:
+            return
+        splines = ((only, data.splines[only]),)
+    else:
+        splines = enumerate(data.splines)
+    for number, spline in splines:
+        if spline.hide or spline.type not in {'NURBS', 'POLY'}:
+            continue
+        u, v = spline.point_count_u, max(1, spline.point_count_v)
+        if u < 1 or (obj.type == 'CURVE' and v != 1):
+            continue
+        signature = (identity, count, data.dimensions, spline.as_pointer(), spline.type, u, v,
+                     spline.order_u, spline.order_v, spline.use_cyclic_u, spline.use_cyclic_v)
+        yield number, signature, spline.points, (u, v, 1), f'[{number}]' if count > 1 else ''
+
+
+def _location(obj, point, size, index):
+    if not point.select or point.hide:
+        return None
+    u, v, w = size
+    coords = (index % u, index // u % v, index // (u * v))
+    if obj.type == 'LATTICE':
+        if obj.data.use_outside and all(0 < i < n - 1 for i, n in zip(coords, size)):
+            return None
+        return coords
+    return coords[:2] if obj.type == 'SURFACE' else coords[:1]
+
+
+def _record(context, obj, point, signature, number, index):
+    lattice = obj.type == 'LATTICE'
+    prop = 'co_deform' if lattice else 'co'
+    original = tuple(getattr(point, prop))
+    weight = None if lattice else point.weight
+    if (len(original) not in ((3,) if lattice else (3, 4)) or
+            not all(map(isfinite, original)) or (not lattice and not isfinite(weight)) or
+            point.is_property_readonly(prop)):
+        raise ValueError(_t(context, 'Point coordinates or weight cannot be edited safely',
+                            '控制点坐标或权重无法安全编辑'))
+    state = (signature, number, index, point.as_pointer(), original, weight)
+    digest = blake2s(repr(state).encode('ascii'), digest_size=16).hexdigest()
+    return f'{number:x}.{index:x}.{digest}', prop, original, weight
+
+
+def page(context, start, limit):
+    """Return a page of selected rows and whether another visible selected point follows."""
+    if type(start) is not int or type(limit) is not int or start < 0 or limit < 1:
+        raise ValueError(_t(context, 'Invalid point page', '控制点分页参数无效'))
+    obj = _source(context)
+    rows = []
+    for number, signature, points, size, prefix in _groups(context, obj):
+        for index, point in enumerate(points):
+            location = _location(obj, point, size, index)
+            if location is None:
+                continue
+            if start:
+                start -= 1
+                continue
+            if len(rows) == limit:
+                return tuple(rows), True
+            key, _, original, _ = _record(context, obj, point, signature, number, index)
+            label = prefix + ''.join(f'[{i}]' for i in location)
+            rows.append((key, label, original[:3]))
+    return tuple(rows), False
+
+
+def _resolve(context, key):
+    obj = _source(context)
+    stale = _t(context, 'The selected control point changed. Reopen the row',
+               '选中的控制点已变化，请重新打开该行')
+    if not isinstance(key, str) or len(key) > 64:
+        raise ValueError(stale)
+    try:
+        group, position, _ = key.split('.')
+        number, index = int(group, 16), int(position, 16)
+    except ValueError:
+        raise ValueError(stale) from None
+    for _, signature, points, size, _ in _groups(context, obj, number):
+        u, v, w = size
+        if not 0 <= index < u * v * w:
+            break
+        point = points[index]
+        if _location(obj, point, size, index) is None:
+            break
+        current, prop, original, weight = _record(context, obj, point, signature, number, index)
+        if current == key:
+            return obj, point, prop, original, weight
+    raise ValueError(stale)
+
+
+def read(context, key):
+    """Re-resolve the exact point without keeping any live RNA references between calls."""
+    return _resolve(context, key)[3][:3]
+
+
+def apply(context, key, xyz):
+    """Update just one point. The caller owns the undo step."""
+    obj, point, prop, original, weight = _resolve(context, key)
+    try:
+        x, y, z = xyz
+        values = tuple(_single(context, value) for value in (x, y, z))
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(_t(context, 'Enter three finite coordinates within range',
+                            '请输入三个范围内的有限坐标')) from None
+    if obj.type != 'LATTICE' and obj.data.dimensions == '2D' and (values[2] or original[2]):
+        raise ValueError(_t(context, 'Keep local Z at zero for 2D control points',
+                            '二维控制点的局部 Z 必须保持为零'))
+    if values == original[:3]:
+        return
+    updated = values + original[3:]
+    try:
+        setattr(point, prop, updated)
+        if tuple(getattr(point, prop)) == updated and (weight is None or point.weight == weight):
+            return
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError):
+        pass
+
+    try:
+        if tuple(getattr(point, prop)) != original:
+            setattr(point, prop, original)
+        if weight is not None and point.weight != weight:
+            point.weight = weight
+        if tuple(getattr(point, prop)) != original or (weight is not None and point.weight != weight):
+            raise RuntimeError
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError):
+        raise ValueError(_t(context, 'Could not restore the control point. Undo the edit',
+                            '未能恢复控制点，请撤销编辑')) from None
+    raise ValueError(_t(context, 'Could not apply the point coordinates', '无法应用控制点坐标'))

@@ -11,6 +11,7 @@ from . import space_axismeld_channel_links as channel_links
 from . import space_axismeld_channel_keys as channel_keys
 from . import space_axismeld_channel_sync as channel_sync
 from . import space_axismeld_channel_values as channel_values
+from . import space_axismeld_channel_points as channel_points
 from . import space_axismeld_channel_presets as channel_presets
 from . import space_axismeld_track_bar as track_bar
 from axismeld.translations import iface, tip
@@ -1683,7 +1684,8 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             heading.context_string_set('axismeld_channel_short_name', target.name)
         heading.prop(target, 'name', text='', icon='BONE_DATA' if target != context.active_object else 'OBJECT_DATA')
         channel_values.heading(heading, value_mask, value_stamp)
-        if context.mode == 'EDIT_MESH':
+        if context.mode in {'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'}:
+            channel_points.draw(layout, context)
             op = layout.operator('axismeld.dock_page', text='Component Transform', icon='EDITMODE_HLT')
             op.page, op.token = 'Item', menubar_runtime.source_token(context)
         if context.mode == 'EDIT_ARMATURE':
@@ -3447,6 +3449,7 @@ def _reset(_unused):
     track_bar.reset()
     _channel_selection.clear()
     channel_values.reset()
+    channel_points.reset()
     channel_sync.reset()
     channel_attributes.reset()
     channel_links.reset()
@@ -3501,6 +3504,7 @@ classes = (
     *track_bar.classes,
     AXISMELD_OT_channel_filter,
     *channel_values.classes,
+    *channel_points.classes,
     *channel_presets.classes,
     AXISMELD_OT_channel_lead,
     VIEW3D_MT_axismeld_channel_types,

@@ -6,6 +6,16 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Fast Pan': '快速平移',
+    'Quickly pan the Outliner or scroll the active tool or attribute panel': '快速平移大纲或滚动当前工具、属性面板。',
+    'Channel Box Points': '通道盒选点',
+    'Edit Local Coordinates': '编辑局部坐标',
+    'The lattice point is hidden': '此晶格点处于隐藏状态。',
+    'Previous Points': '上一页选点',
+    'Next Points': '下一页选点',
+    'Hide Coordinates': '隐藏坐标',
+    'Show Selected Points': '显示选点',
+    'Refresh Selection': '刷新选择',
     'Middle Drag Hierarchy': '中键拖动对象层级',
     'Middle-drag selected objects onto a parent or below the tree to unparent': '中键拖动选中对象到父对象上，拖至列表下方解除父级。',
     'Shift-drag a transform handle to extrude a face region or boundary edges.': '按住 Shift 拖动变换手柄，挤出成片的选面或边界边。',

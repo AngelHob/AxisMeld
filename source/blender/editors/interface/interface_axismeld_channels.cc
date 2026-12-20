@@ -66,6 +66,8 @@ struct ChannelStack {
   bool animation_page = false;
   bool reveal_input = false;
   std::array<int, 2> limit{};
+  /* Compact headers share the body clip, but are not pan handles. */
+  std::array<int, 2> inline_header{};
   rcti grip{};
   int split_min = 0;
   int split_max = 0;
@@ -315,6 +317,7 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
   s.bounds[Channels] = {left, right, upper, top_bar_bottom};
   s.bounds[LayerBar] = {left, right, layer_bar_bottom, lower};
   s.bounds[Layers] = {left, right, 0, layer_bar_bottom};
+  s.inline_header = {compact ? pixels(ChannelBar) : 0, compact ? pixels(LayerBar) : 0};
   if (compact) {
     s.bounds[ChannelBar] = s.bounds[Channels];
     s.bounds[LayerBar] = s.bounds[Layers];
@@ -520,10 +523,39 @@ struct ChannelDrag {
   float initial_fraction;
   std::array<int, 2> scroll_origin;
   bool animation_page;
+  int pan_rate = 0; /* Zero keeps the original left-button divider/scrollbar behavior. */
 };
+
+/* Esc may end the modal handler before the mouse is released outside the sidebar. */
+static int pan_release(bContext *C, const wmEvent *event, void * /*userdata*/)
+{
+  if (event->type != WINDEACTIVATE && event->type != MIDDLEMOUSE) {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  WM_event_remove_ui_handler(
+      &CTX_wm_window(C)->runtime->modalhandlers, pan_release, nullptr, nullptr, true);
+  return event->type == MIDDLEMOUSE && event->val == KM_RELEASE ? WM_UI_HANDLER_BREAK :
+                                                                 WM_UI_HANDLER_CONTINUE;
+}
 
 static void drag_remove(bContext *C, void *userdata)
 {
+  const ChannelDrag &drag = *static_cast<ChannelDrag *>(userdata);
+  if (drag.pan_rate) {
+    /* Also handles teardown by the window manager without a final mouse event. */
+    if (const auto stack = drag.stack.lock()) {
+      if (drag.pane == 1 && drag.animation_page != stack->animation_page) {
+        stack->other_layer_scroll = drag.start_offset;
+      }
+      else {
+        stack->scroll[drag.pane] = drag.start_offset;
+      }
+      ARegion *region = CTX_wm_region(C);
+      if (region && region->runtime->channel_stack == stack) {
+        ED_region_tag_redraw(region);
+      }
+    }
+  }
   if (wmWindow *win = CTX_wm_window(C)) {
     WM_cursor_modal_restore(win);
     win->tag_cursor_refresh = true;
@@ -538,9 +570,11 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
   ChannelDrag &drag = *static_cast<ChannelDrag *>(userdata);
   const auto stack = drag.stack.lock();
   const bool valid = region && stack && stack->active && region->runtime->channel_stack == stack &&
+                     (!drag.pan_rate || screen_maya_view_interface(win)) &&
                      (drag.pane != 1 || drag.animation_page == stack->animation_page);
   const bool cancel = ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE, WINDEACTIVATE);
-  const bool finish = event->type == LEFTMOUSE && event->val == KM_RELEASE;
+  const bool finish = event->type == (drag.pan_rate ? MIDDLEMOUSE : LEFTMOUSE) &&
+                      event->val == KM_RELEASE;
   if (valid && (cancel || finish || event->type == MOUSEMOVE)) {
     const int dy = event->xy[1] - drag.start_y;
     if (drag.pane < 0) {
@@ -564,6 +598,11 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
       stack->layer_fraction = (cancel || dy == 0) ? drag.initial_fraction :
                                                    float(split) / std::max(1, int(region->winy));
     }
+    else if (drag.pan_rate) {
+      /* Content follows the pointer. Both coordinates and limits are in window pixels. */
+      stack->scroll[drag.pane] = std::clamp(
+          drag.start_offset + dy * drag.pan_rate, 0, stack->limit[drag.pane]);
+    }
     else {
       const int pane = drag.pane;
       const rcti knob = thumb(*stack, pane);
@@ -577,10 +616,24 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
     ED_region_tag_redraw(region);
   }
   if (!valid || finish || cancel) {
+    if (drag.pan_rate && valid && finish && !cancel) {
+      drag.pan_rate = 0; /* Commit only on release over the original stack's lifetime. */
+    }
+    else if (drag.pan_rate && !finish && event->type != WINDEACTIVATE) {
+      WM_event_add_ui_handler(nullptr,
+                              &win->runtime->modalhandlers,
+                              pan_release,
+                              nullptr,
+                              nullptr,
+                              eWM_EventHandlerFlag(0));
+    }
     WM_event_remove_ui_handler(
         &win->runtime->modalhandlers, drag_handle, drag_remove, userdata, true);
     drag_remove(C, userdata);
     WM_event_add_mousemove(win);
+    return WM_UI_HANDLER_BREAK;
+  }
+  if (drag.pan_rate && event->type == MIDDLEMOUSE) {
     return WM_UI_HANDLER_BREAK;
   }
   return ELEM(event->type, LEFTMOUSE, MOUSEMOVE, WHEELUPMOUSE, WHEELDOWNMOUSE, MOUSEPAN) ?
@@ -668,7 +721,24 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
     }
     return WM_UI_HANDLER_CONTINUE;
   }
-  if (!inside) {
+  const bool pan = event->type == MIDDLEMOUSE && event->val == KM_PRESS &&
+                   !event->keymodifier && ELEM(event->modifier, KM_ALT, KM_ALT | KM_CTRL);
+  if (pan) {
+    if (pane < 0 || !stack->limit[pane] || !screen_maya_view_interface(CTX_wm_window(C)) ||
+        CTX_wm_manager(C)->runtime->drags.first_)
+    {
+      return WM_UI_HANDLER_CONTINUE;
+    }
+    const rcti &body = stack->bounds[pane ? Layers : Channels];
+    const int header = std::max(0, stack->inline_header[pane] - stack->scroll[pane]);
+    const Button *active = region_find_active_but(region);
+    if (x < body.xmin || x >= body.xmax || y < body.ymin || y >= body.ymax - header ||
+        (x >= knob.xmin && x < knob.xmax) || (active && button_is_editing(active)))
+    {
+      return WM_UI_HANDLER_CONTINUE;
+    }
+  }
+  else if (!inside) {
     return WM_UI_HANDLER_CONTINUE;
   }
   if (pane < 0 && event->type == LEFTMOUSE && event->val == KM_DBL_CLICK) {
@@ -692,9 +762,9 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
     }
     return WM_UI_HANDLER_BREAK;
   }
-  if (event->type == LEFTMOUSE && event->val == KM_PRESS) {
+  if (pan || (event->type == LEFTMOUSE && event->val == KM_PRESS)) {
     wmWindow *win = CTX_wm_window(C);
-    if (pane >= 0 && !on_thumb) {
+    if (!pan && pane >= 0 && !on_thumb) {
       const rcti &body = stack->bounds[pane ? Layers : Channels];
       if (x < knob.xmin || x >= knob.xmax || y < body.ymin || y >= body.ymax) {
         return WM_UI_HANDLER_CONTINUE;
@@ -712,6 +782,7 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
     ChannelDrag *drag = MEM_new<ChannelDrag>(__func__);
     drag->stack = stack;
     drag->pane = pane;
+    drag->pan_rate = pan ? ((event->modifier & KM_CTRL) ? 3 : 1) : 0;
     drag->animation_page = stack->animation_page;
     drag->start_y = event->xy[1];
     drag->initial_fraction = stack->layer_fraction;
