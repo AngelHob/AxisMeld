@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R669 · 恢复拍屏显示的热盒分组（开发中）
+
+- [拍屏显示热盒](development/2026-12-20-playblast-hotbox-rows.md)与视区菜单共用注册表。
+
 ## 2026-12-20 · R665–R668 · 右键直接点选材质（开发中）
 
 - [右键材质短列表](development/2026-12-20-rmb-material-shortlist.md)组合[原生分发](development/2026-12-20-materialrows.md)、[指派](development/2026-12-20-materialquick.md)和[原名与图标](development/2026-12-20-materialicon.md)。

@@ -389,13 +389,19 @@ def checked(context, command):
 
 
 def populate(context, menu, chinese):
-    """Only replace the authored placeholders. Keep the remaining filter entries reachable."""
+    """Resolve authored slots once, retaining unrelated filters and existing matching bindings."""
     if menu.get('id') != PARENT or menu.get('kind') != 'menu':
         return
     current = {row['id']: row for row in menu['children']}
-    if any(row_id in current and current[row_id]['kind'] != 'disabled'
-           for row_id, _, _ in ROWS.values()):
+    if 'panel.playblast.more' in current or 'panel.separator.playblast.all' in current:
         return
+    # Some captured labels (Cameras, Lights) already resolve through PATH_BINDINGS.
+    # They belong to this group. An unrelated action on a reserved row still wins.
+    for command, (row_id, _, _) in ROWS.items():
+        row = current.get(row_id)
+        if row and row['kind'] != 'disabled' and not (
+                row['kind'] == 'command' and row.get('command') == command and not row.get('children')):
+            return
     menu['label'] = '拍屏显示' if chinese else 'Playblast Display'
     state = menu_state(context)
     items = []
