@@ -18,6 +18,8 @@
 #include "DNA_collection_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_userdef_types.h"
+#include "DNA_windowmanager_types.h"
 
 #include "BLI_listbase.hh"
 #include "BLI_path_utils.hh"
@@ -47,6 +49,7 @@
 #include "BKE_report.hh"
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
+#include "BKE_wm_runtime.hh"
 #include "BKE_workspace.hh"
 
 #include "DEG_depsgraph.hh"
@@ -2906,6 +2909,136 @@ void OUTLINER_OT_orphans_purge(wmOperatorType *ot)
 /* -------------------------------------------------------------------- */
 /** \name Manage Orphan Data-Blocks Operator
  * \{ */
+
+static bool axismeld_brush_window_poll(bContext *C)
+{
+  wmWindow *win = CTX_wm_window(C);
+  ARegion *region = CTX_wm_region(C);
+  return win && win->runtime && win->runtime->ghostwin && WM_window_is_main_top_level(win) &&
+         screen_maya_view_interface(win) && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+         CTX_wm_view3d(C) && region && region->regiontype == RGN_TYPE_WINDOW &&
+         CTX_wm_workspace(C) == WM_window_get_active_workspace(win) &&
+         CTX_data_scene(C) == WM_window_get_active_scene(win) &&
+         CTX_data_view_layer(C) == WM_window_get_active_view_layer(win) &&
+         !CTX_wm_manager(C)->runtime->is_interface_locked && CTX_data_main(C)->brushes.first();
+}
+
+static void axismeld_brush_window_setup(bScreen * /*screen*/, ScrArea *area, void *user_data)
+{
+  bContext *C = static_cast<bContext *>(user_data);
+  CTX_wm_area_set(C, area);
+  ED_area_newspace(C, area, SPACE_OUTLINER, false);
+  SpaceOutliner *space = area->spacedata.first_as<SpaceOutliner>();
+  space->outlinevis = SO_LIBRARIES;
+  space->filter = SO_FILTER_ID_TYPE;
+  space->filter_id_type = ID_BR;
+  space->flag &= ~(SO_SYNC_SELECT | SO_SCROLL_TO_ACTIVE);
+  space->runtime->axismeld_brush_window = true;
+}
+
+static wmWindow *axismeld_brush_window(bContext *C)
+{
+  wmWindow *parent = CTX_wm_window(C);
+  for (wmWindow &win : CTX_wm_manager(C)->windows) {
+    if (win.parent != parent || !win.runtime || !win.runtime->ghostwin ||
+        !BLI_listbase_is_empty(&win.runtime->modalhandlers) ||
+        WM_window_get_active_workspace(&win) != CTX_wm_workspace(C) ||
+        WM_window_get_active_scene(&win) != CTX_data_scene(C) ||
+        WM_window_get_active_view_layer(&win) != CTX_data_view_layer(C))
+    {
+      continue;
+    }
+    bScreen *screen = WM_window_get_active_screen(&win);
+    if (!screen || !screen->temp || !BLI_listbase_is_single(&screen->areabase)) {
+      continue;
+    }
+    ScrArea *area = screen->areabase.first();
+    if (area->spacetype != SPACE_OUTLINER || area->butspacetype) {
+      continue;
+    }
+    SpaceOutliner *space = area->spacedata.first_as<SpaceOutliner>();
+    if (space && space->runtime && space->runtime->axismeld_brush_window &&
+        space->outlinevis == SO_LIBRARIES && space->filter == SO_FILTER_ID_TYPE &&
+        space->filter_id_type == ID_BR && !(space->flag & SO_SYNC_SELECT) &&
+        !space->search_string[0] &&
+        !outliner_flag_is_any_test(&space->runtime->tree, TSE_TEXTBUT, 1))
+    {
+      wm_window_raise(&win);
+      return &win;
+    }
+  }
+
+  /* A non-null setup callback also prevents WM from reusing an unrelated temporary
+   * Outliner (e.g. Manage Unused Data). Keep all child initialization off the caller. */
+  bContext *child = CTX_copy(C);
+  bContext_PyState state;
+  CTX_py_state_push(child, &state, nullptr);
+  CTX_store_set(child, nullptr);
+  CTX_wm_region_popup_set(child, nullptr);
+  CTX_wm_window_set(child, parent);
+  const rcti rect = {0, int(23 * UI_UNIT_X), 0, int(28 * UI_UNIT_Y)};
+  wmWindow *win = WM_window_open(child,
+                                 IFACE_("Loaded Brushes"),
+                                 &rect,
+                                 SPACE_EMPTY,
+                                 false,
+                                 false,
+                                 true,
+                                 WIN_ALIGN_PARENT_CENTER,
+                                 axismeld_brush_window_setup,
+                                 child);
+  CTX_py_state_pop(child, &state);
+  CTX_free(child);
+  WM_window_dpi_set_userdef(parent);
+  return win;
+}
+
+static wmOperatorStatus axismeld_select_brushes_exec(bContext *C, wmOperator * /*op*/)
+{
+  wmWindow *win = axismeld_brush_window(C);
+  if (!win) {
+    return OPERATOR_CANCELLED;
+  }
+  ScrArea *area = WM_window_get_active_screen(win)->areabase.first();
+  ARegion *region = BKE_area_find_region_type(area, RGN_TYPE_WINDOW);
+  SpaceOutliner *space = area->spacedata.first_as<SpaceOutliner>();
+  if (!region || !space->runtime->axismeld_brush_window) {
+    return OPERATOR_CANCELLED;
+  }
+  /* Clear RGN_DRAW_NO_REBUILD before resolving rows. A fresh window has not drawn yet. */
+  ED_region_tag_redraw(region);
+  outliner_build_tree(win,
+                      CTX_data_main(C),
+                      WM_window_get_active_workspace(win),
+                      WM_window_get_active_scene(win),
+                      WM_window_get_active_view_layer(win),
+                      space,
+                      region);
+  bool found = false;
+  tree_iterator::all(space->runtime->tree, [&](TreeElement *te) {
+    TreeStoreElem *tse = TREESTORE(te);
+    tse->flag &= ~(TSE_SELECTED | TSE_ACTIVE);
+    /* Library parents are also IDs. Never leak them into context.selected_ids. */
+    if (tse->type == TSE_SOME_ID && tse->id && GS(tse->id->name) == ID_BR) {
+      tse->flag |= TSE_SELECTED;
+      outliner_open_back(te);
+      found = true;
+    }
+  });
+  ED_region_tag_redraw_no_rebuild(region);
+  return found ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+void OUTLINER_OT_axismeld_select_brushes(wmOperatorType *ot)
+{
+  ot->idname = "OUTLINER_OT_axismeld_select_brushes";
+  ot->name = "Select Loaded Brushes in Outliner";
+  ot->description = "Select loaded brush data-blocks in a dedicated Outliner without changing "
+                    "the active brush";
+  ot->flag = OPTYPE_INTERNAL;
+  ot->poll = axismeld_brush_window_poll;
+  ot->exec = axismeld_select_brushes_exec;
+}
 
 static wmOperatorStatus outliner_orphans_manage_invoke(bContext *C,
                                                        wmOperator * /*op*/,

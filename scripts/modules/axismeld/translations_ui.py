@@ -6,6 +6,15 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Select Loaded Brushes in Outliner': '在大纲中全选已加载的笔刷',
+    'Loaded Brushes': '已加载笔刷',
+    'VR Guides and Annotations': 'VR 辅助图形及批注',
+    'VR Scene Inspection Guides': 'VR 场景检查辅助图形',
+    'VR Landmarks and Annotations': 'VR 地标及批注',
+    'Static VR Landmarks': '静态 VR 地标',
+    'Static VR landmarks in front of geometry': '置顶绘制静态 VR 地标',
+    'VR landmarks unavailable in this view. They will be omitted.': '当前视区无法绘制 VR 地标，拍屏将略过。',
+    'Distribution Bodies with Copied Solver Settings…': '复制求解参数创建分布刚体副本…',
     'Character Generator (Web)': '角色生成器（网页）',
     'ReCap Projects (Web)…': 'ReCap 项目（网页）…',
     'ReCap Projects (Web)': 'ReCap 项目（网页）',

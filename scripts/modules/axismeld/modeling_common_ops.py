@@ -8,7 +8,7 @@ from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
 from .object_annotation import AXISMELD_OT_m3_object_annotation
-from . import camera_cuts
+from . import camera_cuts, plugin_vr_shapes
 from . import parameter_pick, position_markers
 from .construction_visibility import (
     AXISMELD_OT_m3_construction_visibility, AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility,
@@ -807,6 +807,8 @@ def _toggle_measurements(view):
 
 
 def viewport_filter_checked(view, action, context=None):
+    if action in plugin_vr_shapes.FILTERS:
+        return plugin_vr_shapes.checked(view, action)
     if action in view_target_filters.ROWS:
         return bool(context and view_target_filters.checked(context, action))
     if action == 'ALL' and context and view_target_filters.capture(context)[0] > 0:
@@ -840,6 +842,11 @@ class AXISMELD_OT_viewport_filter(Operator):
 
     def execute(self, context):
         view = context.space_data
+        if self.action in plugin_vr_shapes.FILTERS:
+            if not plugin_vr_shapes.toggle(view, self.action):
+                return {'CANCELLED'}
+            context.area.tag_redraw()
+            return {'FINISHED'}
         if self.action in view_target_filters.ROWS:
             if not view_target_filters.toggle(context, self.action):
                 self.report({'WARNING'}, iface(view_target_filters.FAILED))
@@ -2322,6 +2329,7 @@ COMMAND_POLLS = {
     **parameter_pick.COMMAND_POLLS,
     **euler_order.COMMAND_POLLS,
     'selection.component_boundary': _component_boundary_poll,
+    **{'display.viewport_' + action.lower(): plugin_vr_shapes.can_toggle for action in plugin_vr_shapes.FILTERS},
     'display.viewport_image_planes': image_filter_available,
     'display.viewport_dimensions': measurement_filter_available,
     'display.joint_size': joint_size.available,

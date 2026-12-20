@@ -158,6 +158,9 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'selection.loaded_brushes': 'Load at least one brush into the current file first',
+    'display.viewport_plugin_shapes': 'Enable the VR Scene Inspection add-on to use VR guides',
+    'display.viewport_plugins': 'Enable the VR Scene Inspection add-on to group guides with annotations',
     'object.fluid_to_polygons': 'Select one baked liquid domain with a visible surface at this frame',
     **dict.fromkeys(('object.create_ambient_light', 'object.create_ambient_light.options'),
                     'Use Object Mode with a local editable World and EEVEE or Cycles'),

@@ -1105,11 +1105,14 @@ class VIEW3D_MT_axismeld_layers(Menu):
             layout.label(text=_t(context, 'Choose a row with its circle', '请单击圆点选择一行'),
                          translate=False, icon='RADIOBUT_OFF')
             return
-        token = _draw_members(layout, context, layer)
+        request = _request(context, layer)
+        layout.label(text=layer.name, translate=False, icon='OUTLINER_COLLECTION')
+        token = _draw_members(layout, context, layer, request)
         _draw_current(layout, context, layer)
         row = layout.row()
         row.enabled = _writable(layer.collection) and bpy.ops.axismeld.layer_edit.poll()
         row.context_string_set('axismeld_layer_token', token)
+        row.context_string_set('axismeld_layer_edit_request', request)
         row.menu('VIEW3D_MT_axismeld_layer_edit', text=_t(context, 'Edit Collection', '编辑集合'),
                  translate=False, icon='OUTLINER_COLLECTION')
 

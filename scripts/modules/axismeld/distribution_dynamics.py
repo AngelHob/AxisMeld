@@ -6,7 +6,7 @@ from math import isfinite
 
 import bmesh
 import bpy
-from bpy.props import BoolProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 from mathutils import Vector
 
 from . import context_view, distribution_copy as copies, layer_cleanup as layer, menubar_runtime
@@ -16,12 +16,57 @@ from .translations import iface
 
 SHELL = 'mash.shell_dynamics'
 WORLD = 'mash.add_solver'
-COMMANDS = frozenset((SHELL, WORLD))
+ASSIGN = 'mash.assign_solver'
+COMMANDS = frozenset((SHELL, WORLD, ASSIGN))
+_DONOR = 'Create a rigid body world in another local scene first'
+_SETTINGS = ('time_scale', 'substeps_per_frame', 'solver_iterations', 'use_split_impulse')
 _WORLD = 'Use a scene without a rigid body world, rigid bodies or rigid body constraints'
 _MESH = 'Use Instances output with one closed, connected mesh shell and positive scale'
 _STALE = 'The source, frame or rigid body state changed. Reopen the command.'
 _BUSY = 'Requires Bullet in an idle Maya 3D Viewport with Auto Keying off'
 _ERRORS = copies._ERRORS + (ArithmeticError,)
+
+
+def _solvers(source):
+    for scene in bpy.data.scenes:
+        if scene == source or scene.library or scene.override_library:
+            continue
+        world = scene.rigidbody_world
+        if world is None:
+            continue
+        values = tuple(getattr(world, name) for name in _SETTINGS)
+        speed, substeps, iterations, _ = values
+        if 0 <= speed <= 100 and 1 <= substeps <= 32767 and 1 <= iterations <= 1000:
+            yield str(scene.session_uid), (layer._id(scene), world.as_pointer(), values)
+
+
+def _solver_items(self, context):
+    return getattr(self, '_choices', ())
+
+
+def _solver_changed(self, context):
+    self.confirm = False
+
+
+def _copy_solver(context, scene, donor, known):
+    # Setting these RNA fields invalidates the receiving cache. Only touch our fresh world.
+    world = scene.rigidbody_world
+    identity, pointer, values = donor
+    if (scene == context.scene or world.id_data != scene or world.as_pointer() == pointer or
+            world.collection.session_uid in known):
+        raise ValueError(_STALE)
+    for name, value in zip(_SETTINGS, values):
+        setattr(world, name, value)
+    if tuple(getattr(world, name) for name in _SETTINGS) != values:
+        raise ValueError(_STALE)
+    scene['_axismeld_distribution_snapshot'] = {
+        'scene': context.scene.name,
+        'distribution': context.active_object.name,
+        'frame': context.scene.frame_current_final,
+        'solver_scene': identity[2],
+        **dict(zip(_SETTINGS, values)),
+    }
+
 
 
 def _state(context, key):
@@ -48,6 +93,8 @@ def _state(context, key):
     if (obj.hide_select or context_view.camera_hidden(context, obj) or not sample.data.polygons or
             not matrix.to_3x3().determinant() > 1e-10 or min(matrix.to_scale()) < 1e-5):
         raise ValueError(_MESH)
+    if key == ASSIGN and next(_solvers(scene), None) is None:
+        raise ValueError(_DONOR)
     return stamp + (info,)
 
 
@@ -179,7 +226,7 @@ def _failed(op, context, incomplete):
     return {'CANCELLED'}
 
 
-def _create(op, context, sample):
+def _create(op, context, sample, donor=None):
     if sample is None:
         scene = context.scene
         try:
@@ -217,6 +264,8 @@ def _create(op, context, sample):
             obj.location = origin
             scene.collection.objects.link(obj)
         _add_bodies(context, scene, objects)
+        if donor is not None:
+            _copy_solver(context, scene, donor, known)
     except Exception:
         try:
             complete = _rollback(scene, objects, meshes, known)
@@ -233,6 +282,7 @@ class AXISMELD_OT_distribution_dynamics(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    solver: EnumProperty(items=_solver_items, update=_solver_changed, options={'SKIP_SAVE'})
     confirm: BoolProperty(default=False, options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
@@ -240,12 +290,24 @@ class AXISMELD_OT_distribution_dynamics(bpy.types.Operator):
             self._stamp, sample = _capture(context, self.command)
             self._label = context.active_object.name if sample else context.scene.name
             self._count = len(sample[1]) if sample else 0
+            if self.command == ASSIGN:
+                self._solvers = dict(_solvers(context.scene))
+                if not self._solvers:
+                    raise ValueError(_DONOR)
+                prompt = _text(context, 'Choose a source scene', '选择求解参数来源场景')
+                # Keep the strings alive and enum numbers stable for the life of the dialog.
+                self._choices = [('NONE', prompt, '', 0)]
+                self._choices.extend((uid, data[0][2], '', i)
+                                     for i, (uid, data) in enumerate(self._solvers.items(), 1))
+                self.solver = 'NONE'
         except _ERRORS as exc:
             self.report({'WARNING'}, iface(str(exc) if isinstance(exc, ValueError) else _MESH))
             return {'CANCELLED'}
         self.confirm = False
         title = (_text(context, 'Distribution Rigid Bodies in New Scene', '分布刚体副本（新场景）')
                  if self._count else _text(context, 'Add Empty Rigid Body World', '新建空刚体世界'))
+        if self.command == ASSIGN:
+            title = _text(context, 'Copy Solver Settings to New Distribution Scene', '复制求解参数到新分布场景')
         return context.window_manager.invoke_props_dialog(
             self, width=530, title=title, confirm_text=_text(context, 'Create', '创建'), translate=False)
 
@@ -254,6 +316,22 @@ class AXISMELD_OT_distribution_dynamics(bpy.types.Operator):
         layout.label(text=self._label, translate=False)
         if self._count:
             count = self._count
+            if self.command == ASSIGN:
+                layout.label(text=_text(context, 'New scene · Distribution Dynamics (unique name)',
+                                        '新场景 · Distribution Dynamics（自动避重名）'), translate=False)
+                layout.prop(self, 'solver', text=_text(context, 'Settings from', '参数来源'), translate=False)
+                donor = self._solvers.get(self.solver)
+                if donor is None:
+                    return
+                speed, steps, iterations, split = donor[2]
+                state = _text(context, 'On', '开') if split else _text(context, 'Off', '关')
+                box = layout.box()
+                box.label(text=_text(context, f'Time scale {speed:.9g} · Substeps per frame {steps}',
+                                     f'时间倍率 {speed:.9g} · 每帧子步数 {steps}'), translate=False)
+                box.label(text=_text(context, f'Solver iterations {iterations} · Split impulse {state}',
+                                     f'求解迭代次数 {iterations} · 分离冲量 {state}'), translate=False)
+                layout.label(text=_text(context, 'Four current values only. No shared world, cache or animation.',
+                                        '只复制这四项当前值，不共享世界、缓存或动画。'), translate=False)
             layout.label(text=_text(context, f'{count} single-shell copies · Active convex hulls',
                                     f'{count} 个单闭壳副本 · 活动刚体 · 凸包碰撞'), translate=False)
             layout.label(text=_text(context, 'Current geometry only. No materials or live link.',
@@ -280,7 +358,12 @@ class AXISMELD_OT_distribution_dynamics(bpy.types.Operator):
                 try:
                     actual, sample = _capture(ctx, self.command)
                     if actual == stamp:
-                        return _create(self, ctx, sample)
+                        donor = None
+                        if self.command == ASSIGN:
+                            donor = self._solvers.get(self.solver)
+                            if donor is None or dict(_solvers(ctx.scene)).get(self.solver) != donor:
+                                raise ValueError(_STALE)
+                        return _create(self, ctx, sample, donor)
                 except _ERRORS as exc:
                     self.report({'WARNING'}, iface(str(exc) if isinstance(exc, ValueError) else _STALE))
                     return {'CANCELLED'}

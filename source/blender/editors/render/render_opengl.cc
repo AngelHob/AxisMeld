@@ -6,10 +6,13 @@
  * \ingroup render
  */
 
+#include <charconv>
+#include <cmath>
 #include <condition_variable>
 #include <cstddef>
 #include <cstring>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "BKE_blender_project.hh"
@@ -788,6 +791,44 @@ static void gather_frames_to_render(bContext *C, OGLRender *oglrender)
   CTX_DATA_END;
 }
 
+static bool opengl_playblast_parse_lines(const std::string &text,
+                                         Vector<AxisMeldPlayblastLine> &lines)
+{
+  const char *cursor = text.data();
+  const char *end = cursor + text.size();
+  while (cursor != end) {
+    if (lines.size() >= 512) {
+      return false;
+    }
+    float values[9];
+    for (int i = 0; i < 9; i++) {
+      const auto number = std::from_chars(cursor, end, values[i]);
+      if (number.ec != std::errc() || !std::isfinite(values[i]) ||
+          (i >= 6 && (values[i] < 0.0f || values[i] > 1.0f)))
+      {
+        return false;
+      }
+      cursor = number.ptr;
+      if (i != 8) {
+        if (cursor == end || *cursor != ',') {
+          return false;
+        }
+        cursor++;
+      }
+    }
+    lines.append(AxisMeldPlayblastLine{float3(values[0], values[1], values[2]),
+                                       float3(values[3], values[4], values[5]),
+                                       float3(values[6], values[7], values[8])});
+    if (cursor != end) {
+      if (*cursor != ';' || cursor + 1 == end) {
+        return false;
+      }
+      cursor++;
+    }
+  }
+  return !lines.is_empty();
+}
+
 static bool screen_opengl_render_init(bContext *C, wmOperator *op)
 {
   /* new render clears all callbacks */
@@ -843,6 +884,16 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
                                  RNA_struct_property_is_set(op->ptr, "axismeld_playblast_types")) &&
                                 BLI_thread_is_main() && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
                                 screen_maya_layout(win);
+  Vector<AxisMeldPlayblastLine> lines;
+  const int line_bytes = RNA_string_length(op->ptr, "axismeld_playblast_lines");
+  if (line_bytes != 0) {
+    if (!target_playblast || playblast_types < 0 || line_bytes < 0 || line_bytes > 131072 ||
+        !opengl_playblast_parse_lines(RNA_string_get(op->ptr, "axismeld_playblast_lines"), lines))
+    {
+      BKE_report(op->reports, RPT_ERROR, "Invalid playblast overlay lines or missing type override");
+      return false;
+    }
+  }
   const bool frame_hud = is_animation && is_view_context && !is_sequencer &&
                          RNA_boolean_get(op->ptr, "axismeld_playblast_frame_hud");
   if (frame_hud && (scene->r.stamp & R_STAMP_DRAW)) {
@@ -863,6 +914,15 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
     {
       BKE_report(op->reports, RPT_ERROR, "Source window is unavailable");
       return false;
+    }
+    if (!lines.is_empty()) {
+      const View3D *view = CTX_wm_view3d(C);
+      if (CTX_data_mode_enum(C) != CTX_MODE_OBJECT || (view->flag2 & V3D_HIDE_OVERLAYS) ||
+          !ELEM(view->shading.type, OB_SOLID, OB_WIRE))
+      {
+        BKE_report(op->reports, RPT_ERROR, "Playblast lines require visible Object Mode overlays");
+        return false;
+      }
     }
   }
   else if (is_sequencer) {
@@ -977,6 +1037,14 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
         if (!handles.ids.is_empty()) {
           oglrender->axismeld_handles.emplace(std::move(handles));
         }
+      }
+      if (!lines.is_empty()) {
+        if (!oglrender->axismeld_handles) {
+          auto &snapshot = oglrender->axismeld_handles.emplace();
+          snapshot.scene_uid = scene->id.session_uid;
+          snapshot.layer = reinterpret_cast<uintptr_t>(oglrender->view_layer);
+        }
+        oglrender->axismeld_handles->lines = std::move(lines);
       }
     }
 
@@ -1724,6 +1792,14 @@ void RENDER_OT_opengl(wmOperatorType *ot)
                      "with a type override, or -1 to inherit the view",
                      -1,
                      15);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  /* Check the complete payload before output, never truncate it to a valid prefix. */
+  prop = RNA_def_string(ot->srna,
+                        "axismeld_playblast_lines",
+                        "",
+                        0,
+                        "Playblast Overlay Lines",
+                        "Up to 512 static world-space lines with RGB colors for a type override");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_playblast_handles",

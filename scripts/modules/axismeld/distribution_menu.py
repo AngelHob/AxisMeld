@@ -14,6 +14,7 @@ ROWS = {
     (_UTIL + 'connect_mash_to_type_svg', 'ConnectMashToVector'): 'mash.connect_type_svg',
     (_UTIL + 'add_trails_to_particles', 'AddTrailsToParticles'): 'mash.distribution_trails',
     (_ROOT + 'dynamics.add_shell_dynamics', 'AddShellDynamics'): 'mash.shell_dynamics',
+    (_ROOT + 'dynamics.assign_solver', 'AssignMashBulletSolver'): 'mash.assign_solver',
     (_ROOT + 'dynamics.add_solver', 'AddMashBulletSolver'): 'mash.add_solver',
     (_UTIL + 'create_mash_deformer', 'AddMashDeformer'): 'mash.deform_points',
     (_UTIL + 'create_mash_blend_deformer', 'AddMashBlendDeformer'): 'mash.blend_mesh',
@@ -33,6 +34,8 @@ _DETAILS = {
                       'Create a linked mesh copy. Match connected islands to distribution positions one to one, not to letters'),
     'mash.distribution_trails': ('Distribution Point Trails to Curve Copy…', 'CURVE_DATA',
                       'Sample stable distribution points back from the current frame into a static world-space curve. Skip stationary points'),
+    'mash.assign_solver': ('Distribution Bodies with Copied Solver Settings…', 'RIGID_BODY',
+                      'Copy four current Bullet settings from another local scene to a new single-shell distribution scene'),
     'mash.shell_dynamics': ('Single-Shell Distribution Bodies in New Scene…', 'RIGID_BODY',
                       'Copy up to 128 single-shell instances as active convex hull rigid bodies in a new scene without materials or ground'),
     'mash.add_solver': ('Add Empty Rigid Body World…', 'WORLD',
@@ -65,7 +68,7 @@ _DETAILS = {
 def _section(key):
     if key in CREATE_KEYS or key == EDIT:
         return ()
-    return ('Dynamics',) if key in {'mash.shell_dynamics', 'mash.add_solver'} else ('Utilities',)
+    return ('Dynamics',) if key in {'mash.shell_dynamics', 'mash.add_solver', 'mash.assign_solver'} else ('Utilities',)
 
 
 ACTIONS = {key: dict(label=title, category='MASH', section=_section(key),

@@ -482,6 +482,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'selection.loaded_brushes',
     'modify.snapshots',
     'modify.paint_spheres',
     'deform.ml_deformer',

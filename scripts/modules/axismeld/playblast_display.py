@@ -56,6 +56,13 @@ _NEED_MEASUREMENTS = 'Enable meshes in Playblast and show measurements and text 
 _NO_OVERLAYS = 'Playblast overlay overrides require an updated application'
 _OVERLAYS_OFF = 'Enable overlays in the source viewport first'
 _OVERLAY_HINT = 'Allow this overlay in Playblast without changing the source viewport.'
+_PLUGINS = 'playblast.plugins'
+_SHAPES = 'playblast.plugin_shapes'
+_PLUGIN_ROWS = (_PLUGINS, _SHAPES)
+_ANNOTATION = _OVERLAYS['playblast.blue_pencil'][0]
+_LINE_HINT = 'Include static Custom Pose VR landmarks as foreground lines.'
+_PLUGINS_HINT = 'Include static VR landmarks and allow 3D annotations in this Playblast.'
+_NO_LINES = 'Show Custom Pose VR landmarks, gizmos and overlays in Object Mode, Solid or Wireframe'
 _HANDLES = 'playblast.handles'
 _HANDLES_HINT = 'Include marked selection handles in the Playblast copy only.'
 _NO_HANDLES = 'Use Object Mode, Solid or Wireframe shading and overlays for Playblast handles'
@@ -63,10 +70,10 @@ _HUD = 'playblast.hud'
 _NO_HUD = 'Playblast Frame HUD requires an updated application'
 _STAMP_ON = 'Turn off Stamp Output before adding frame numbers to Playblast'
 _HUD_HINT = 'Burn the frame number and timecode into the Playblast output copy.'
-COMMANDS = (_OVERRIDE, _HUD, _HANDLES, 'playblast.all', 'playblast.none', *_BITS, *_ROLE_BITS, _IMAGES, *_OVERLAYS,
+COMMANDS = (_OVERRIDE, _HUD, _HANDLES, *_PLUGIN_ROWS, 'playblast.all', 'playblast.none', *_BITS, *_ROLE_BITS, _IMAGES, *_OVERLAYS,
             *_EDIT_OVERLAYS, *_TARGETS)
 _ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError)
-# (enabled, visible types, revision, hidden roles, image empties, overlays, frame HUD, allowed edit overlays, handles).
+# (enabled, visible types, revision, hidden roles, image empties, overlays, frame HUD, allowed edit overlays, handles, VR lines).
 _settings = {}
 _revisions = count(1)
 
@@ -101,6 +108,8 @@ ROWS = {
     'playblast.utilities': (PARENT + '.viewport_utilities', 'Other Objects', '其他物体'),
     'playblast.grease_pencil': (PARENT + '.strokes', 'Grease Pencil', '蜡笔'),
     'playblast.speaker': ('panel.playblast.speaker', 'Speakers', '扬声器'),
+    _PLUGINS: (PARENT + '.plugins', 'VR Landmarks and Annotations', 'VR 地标及批注'),
+    _SHAPES: (PARENT + '.plugin_shapes', 'Static VR Landmarks', '静态 VR 地标'),
     **{key: (PARENT + '.' + key.partition('.')[2], en, zh) for key, (_, en, zh) in _OVERLAYS.items()},
     **{key: (PARENT + '.' + key.partition('.')[2], en, zh) for key, (_, en, zh) in _EDIT_OVERLAYS.items()},
     _HANDLES: (PARENT + '.handles', 'Selection Handles', '选择手柄'),
@@ -294,6 +303,42 @@ def capture_handles(context, override):
         return False, False
 
 
+def capture_lines(context, override):
+    """Only an explicit per-view choice can include extension guides in output."""
+    import bpy
+    previous = _settings.get(_source(context)) if override >= 0 else None
+    selected = bool(previous and len(previous) > 9 and previous[0] and previous[9])
+    if override < 0:
+        return False, False
+    try:
+        view = context.space_data
+        if context.mode != 'OBJECT' or view.shading.type not in {'SOLID', 'WIREFRAME'}:
+            return selected, False
+        prop = bpy.ops.render.opengl.get_rna_type().properties.get('axismeld_playblast_lines')
+        if prop and prop.type == 'STRING' and hasattr(view.shading, 'vr_show_landmarks'):
+            from . import plugin_vr_shapes
+            return selected, plugin_vr_shapes.available(context)
+    except _ERRORS:
+        pass
+    return selected, False
+
+
+def line_snapshot(context, override):
+    """Empty means off. None means requested but not drawable in this view."""
+    selected, eligible = capture_lines(context, override)
+    if not selected:
+        return ''
+    if not eligible:
+        return None
+    from . import plugin_vr_shapes
+    return ';'.join(','.join(format(value, '.9g') for value in line)
+                    for line in plugin_vr_shapes.segments(context))
+
+
+def _plugin_mark(command, lines, overlays):
+    return bool(lines and (command == _SHAPES or (overlays >= 0 and overlays & _ANNOTATION)))
+
+
 def capture_hud(context, override):
     """Only an explicit session choice can burn a frame into the output."""
     import bpy
@@ -347,6 +392,13 @@ def available(context, command):
             return False, view_target_filters.UNAVAILABLE
         if command == _ATTACHED_HAIR and not (_settings[key][1] & _BITS['playblast.curves']):
             return False, _NO_HAIR
+        if command in _PLUGIN_ROWS:
+            selected, eligible = capture_lines(context, _settings[key][1])
+            if command == _PLUGINS:
+                _, _, supported, master = capture_overlays(context, _settings[key][1])
+                eligible = eligible and supported and master
+            if not eligible and not (selected and command == _SHAPES):
+                return False, _NO_LINES
         if command == _HANDLES:
             selected, can_draw = capture_handles(context, _settings[key][1])
             if not selected and not can_draw:
@@ -396,6 +448,7 @@ def menu_state(context):
         custom, viewport, supported = capture_roles(context, active)
         hidden = custom if custom >= 0 else viewport
         handles, can_draw = capture_handles(context, active)
+        lines, can_draw_lines = capture_lines(context, active)
         frame_hud, stamp, hud_supported = capture_hud(context, active)
         image_override, view_images, can_override = capture_images(context, active)
         target_mask = view_target_filters.capture(context, active >= 0)[0]
@@ -410,6 +463,7 @@ def menu_state(context):
         target_mask, target_editable = -1, False
         edit_overlays = -1, 0, False, 0
         handles, can_draw = False, False
+        lines, can_draw_lines = False, False
         frame_hud, stamp, hud_supported = False, False, False
         ok, reason = False, 'Source window is unavailable'
     enabled = active >= 0
@@ -418,6 +472,13 @@ def menu_state(context):
     for key in ROWS:
         editable = ok and (key == _OVERRIDE or enabled)
         why = HINT if editable else reason or 'Enable the Playblast display override first'
+        if key in _PLUGIN_ROWS:
+            allowed = can_draw_lines and (key == _SHAPES or (can_overlay and master))
+            if editable:
+                why = (_PLUGINS_HINT if key == _PLUGINS else _LINE_HINT) if allowed else _NO_LINES
+            mark = _plugin_mark(key, lines, overlays)
+            status[key] = editable and (allowed or (key == _SHAPES and lines)), why, mark
+            continue
         if key == _HANDLES:
             if editable:
                 why = _HANDLES_HINT if can_draw else _NO_HANDLES
@@ -492,6 +553,13 @@ def checked(context, command):
                 return False
         if command == _ATTACHED_HAIR and not (active if active >= 0 else source) & _BITS['playblast.curves']:
             return False
+        if command in _PLUGIN_ROWS or command == 'playblast.none':
+            lines = capture_lines(context, active)[0]
+            if command in _PLUGIN_ROWS:
+                saved, inherited, _supported, _master = capture_overlays(context, active)
+                return _plugin_mark(command, lines, saved if saved >= 0 else inherited)
+            if lines:
+                return False
         if command == _HANDLES or command in _PLAIN:
             handles, can_draw = capture_handles(context, active)
             if command == _HANDLES:
@@ -600,12 +668,13 @@ def run(context, command):
         images = previous[4] if previous else -1
         if can_override and images < 0:
             images = source_images
-        hud = handles = False
+        hud = handles = lines = False
         edit_overlays = _EDIT_ALL
         if previous is None:
             enabled, bits, hidden = False, _viewport(context.space_data), -1
         else:
-            enabled, bits, _, hidden, _images, _overlays, hud, edit_overlays, handles = previous
+            enabled, bits, _, hidden, _images, _overlays, hud, edit_overlays, handles = previous[:9]
+            lines = len(previous) > 9 and previous[9]
         if supported and hidden < 0:
             hidden = source_roles & supported
         if command == _OVERRIDE:
@@ -615,7 +684,14 @@ def run(context, command):
                     if not view_target_filters.replace(context, initial, playblast=True):
                         return {'CANCELLED'}
             enabled = not enabled
-            hud = handles = False
+            hud = handles = lines = False
+        elif command == _SHAPES:
+            lines = not lines
+        elif command == _PLUGINS:
+            if not can_overlay or not master:
+                return {'CANCELLED'}
+            lines = not _plugin_mark(command, lines, overlays)
+            overlays = overlays | _ANNOTATION if lines else overlays & ~_ANNOTATION
         elif command == _HANDLES:
             handles = not handles
         elif command == _HUD:
@@ -633,7 +709,7 @@ def run(context, command):
             if supported:
                 hidden = 0
         elif command == 'playblast.none':
-            bits, hud, edit_overlays, handles = 0, False, 0, False
+            bits, hud, edit_overlays, handles, lines = 0, False, 0, False, False
             if can_overlay:
                 overlays &= ~_overlay_mask(context, command)
             if can_override:
@@ -657,7 +733,7 @@ def run(context, command):
         else:
             selected = _BITS[command]
             bits = bits & ~selected if bits & selected == selected else bits | selected
-        tail = (hidden, images, overlays, hud, edit_overlays, handles)
+        tail = (hidden, images, overlays, hud, edit_overlays, handles, lines)
         if previous is None or previous[:2] != (enabled, bits) or previous[3:] != tail:
             context.area.tag_redraw()
             _settings[key] = (enabled, bits, next(_revisions), *tail)

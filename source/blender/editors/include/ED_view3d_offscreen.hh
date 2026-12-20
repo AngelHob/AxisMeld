@@ -10,7 +10,9 @@
 
 #include <cstdint>
 
+#include "BLI_math_vector_types.hh"
 #include "BLI_set.hh"
+#include "BLI_vector.hh"
 
 #include "DNA_object_enums.h"
 #include "DNA_view3d_types.h"
@@ -29,9 +31,14 @@ struct Scene;
 struct View3D;
 struct View3DShading;
 
+struct AxisMeldPlayblastLine {
+  float3 start, end, rgb;
+};
+
 /** Main-thread snapshot, with no borrowed view cache or object pointers. */
 struct AxisMeldPlayblastHandles {
   Set<unsigned int> ids;
+  Vector<AxisMeldPlayblastLine> lines;
   unsigned int scene_uid = 0;
   uintptr_t layer = 0;
 };

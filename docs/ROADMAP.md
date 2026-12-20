@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R845–R851 · 笔刷大纲、层弹窗与 VR 视图过滤（开发中）
+
+- [笔刷大纲](development/2026-12-20-brushselection.md)、[分布求解参数](development/2026-12-20-solverassign.md)、[层弹窗](development/2026-12-20-channelcontext.md)与[插件拍屏](development/2026-12-20-pluginblast.md)限已识别的原生子集，未运行验收。
+
 ## 2026-12-20 · R838–R844 · 拖放预览、热盒标题与键盘交接（开发中）
 
 - [插入预览](development/2026-12-20-shelfdrop.md)、[键盘交接](development/2026-12-20-toolswitch.md)、[热盒悬停](development/2026-12-20-hotkeylabels.md)以及[网页目标](development/2026-12-20-servicepages.md)待宿主验收。

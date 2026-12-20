@@ -447,7 +447,7 @@ def _object_editor(key):
     if key in {'mash.deform_points', 'mash.blend_mesh'}:
         from . import distribution_deform
         return distribution_deform
-    if key in {'mash.shell_dynamics', 'mash.add_solver'}:
+    if key in {'mash.shell_dynamics', 'mash.add_solver', 'mash.assign_solver'}:
         from . import distribution_dynamics
         return distribution_dynamics
     if key in {'mash.distribution_trails'}:

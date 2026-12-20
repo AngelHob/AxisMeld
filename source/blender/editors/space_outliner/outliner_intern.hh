@@ -75,6 +75,8 @@ struct SpaceOutliner_Runtime {
   /** Whether the displayed tree was built with the Maya object filter. */
   bool axismeld_filter_hidden = false;
   bool axismeld_short_names = false;
+  /** A temporary Brush ID selection view. Not copied on space duplication. */
+  bool axismeld_brush_window = false;
 
   SpaceOutliner_Runtime() = default;
   /** Used for copying runtime data to a duplicated space. */
@@ -540,6 +542,7 @@ void OUTLINER_OT_drivers_delete_selected(wmOperatorType *ot);
 
 void OUTLINER_OT_orphans_purge(wmOperatorType *ot);
 void OUTLINER_OT_orphans_manage(wmOperatorType *ot);
+void OUTLINER_OT_axismeld_select_brushes(wmOperatorType *ot);
 
 /* `outliner_query.cc` */
 

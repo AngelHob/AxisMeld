@@ -212,6 +212,11 @@ class AXISMELD_OT_layer_create(Operator):
         return {'FINISHED'}
 
 
+def _affected(objects):
+    from hashlib import sha256
+    return sha256(repr(sorted(obj.session_uid for obj in objects)).encode()).hexdigest()
+
+
 class AXISMELD_OT_layer_edit(Operator):
     bl_idname = 'axismeld.layer_edit'
     bl_label = 'Edit Collection Membership'
@@ -219,6 +224,7 @@ class AXISMELD_OT_layer_edit(Operator):
 
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     row_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    affected: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     action: EnumProperty(items=(('ADD', 'Add', ''), ('REMOVE', 'Remove', '')),
                          options={'HIDDEN', 'SKIP_SAVE'})
 
@@ -244,7 +250,7 @@ class AXISMELD_OT_layer_edit(Operator):
         add = self.action == 'ADD'
         direct = set(collection.objects)
         objects = [obj for obj in context.selected_objects if (obj in direct) != add]
-        if not objects:
+        if not objects or (self.affected and self.affected != _affected(objects)):
             return {'CANCELLED'}
         changes = []
         if add:
@@ -483,16 +489,39 @@ class AXISMELD_OT_layer_properties(Operator):
         return {'FINISHED'}
 
 
+def _button_origin(context, layer):
+    # Constant cost per drawn swatch. Capture the selection only when its menu opens.
+    return repr((_source(context), context.workspace.session_uid, context.mode, layer.name))
+
+
 class VIEW3D_MT_axismeld_layer_edit(Menu):
     bl_label = 'Edit Collection Membership'
 
     def draw(self, context):
-        layout = self.layout
-        token = getattr(context, 'axismeld_layer_token', '')
-        collection = _target(context, token)
-        if not collection or not _writable(collection):
+        from . import space_axismeld_layer_bar as bar
+
+        if not AXISMELD_OT_layer_edit.poll(context):
             return
-        draw_edit_actions(layout, context, collection)
+        token = getattr(context, 'axismeld_layer_token', '')
+        request = getattr(context, 'axismeld_layer_edit_request', '')
+        if request:
+            # The Layers menu captured the one focused row before opening this submenu.
+            state = bar._display(context)
+            if len(state.selected) != 1 or state.row != request.partition('|')[0]:
+                return
+            layer = bar.requested_layer(context, token, request)
+            if not layer:
+                return
+        else:
+            # The swatch can belong to any row, independent of the current row selection.
+            occurrence = getattr(context, 'axismeld_layer_edit_path', '')
+            _, layer = bar._row(context, occurrence)
+            if (not layer or token != str(layer.collection.session_uid) or
+                    getattr(context, 'axismeld_layer_edit_origin', '') != _button_origin(context, layer)):
+                return
+            request = bar._request(context, layer)
+        if _writable(layer.collection):
+            draw_edit_actions(self.layout, context, layer.collection, request)
 
 
 def draw_edit_actions(layout, context, collection, request=''):
@@ -513,18 +542,23 @@ def draw_edit_actions(layout, context, collection, request=''):
         op = row.operator('axismeld.layer_edit', text=label, translate=False, icon=icon)
         op.action = action
         op.token, op.row_request = token, request
+        op.affected = _affected(enabled)
     layout.separator()
     layout.label(text=_t(context, 'May affect rendering in shared scenes', '可能影响使用该集合的场景渲染'),
                  translate=False, icon='INFO')
 
 
 def draw_actions(row, layer):
+    from .space_axismeld_layer_bar import _identity
+
     playback.draw_button(row, bpy.context, layer)
     layer_type.draw_button(row, bpy.context, layer)
     button = row.row(align=True)
     button.ui_units_x = 1.1
     button.enabled = _writable(layer.collection) and AXISMELD_OT_layer_edit.poll(bpy.context)
     button.context_string_set('axismeld_layer_token', str(layer.collection.session_uid))
+    button.context_string_set('axismeld_layer_edit_path', _identity(layer))
+    button.context_string_set('axismeld_layer_edit_origin', _button_origin(bpy.context, layer))
     tag = layer.collection.color_tag
     icon = 'DOWNARROW_HLT' if tag == 'NONE' else 'COLLECTION_' + tag
     button.menu('VIEW3D_MT_axismeld_layer_edit', text='', icon=icon)

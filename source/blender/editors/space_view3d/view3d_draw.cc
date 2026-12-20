@@ -2726,6 +2726,35 @@ static void view3d_stereo3d_setup_offscreen(Depsgraph *depsgraph,
   }
 }
 
+static void playblast_draw_lines(const RegionView3D &rv3d, const AxisMeldPlayblastHandles &handles)
+{
+  const float width = GPU_line_width_get();
+  GPU_line_width(1.0f);
+  GPU_matrix_push();
+  GPU_matrix_push_projection();
+  GPU_matrix_set(rv3d.viewmat);
+  GPU_matrix_projection_set(rv3d.winmat);
+
+  GPUVertFormat *format = immVertexFormat();
+  const uint pos = GPU_vertformat_attr_add(format, "pos", gpu::VertAttrType::SFLOAT_32_32_32);
+  const uint col = GPU_vertformat_attr_add(format, "color", gpu::VertAttrType::SFLOAT_32_32_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_FLAT_COLOR);
+  immBegin(GPU_PRIM_LINES, uint(handles.lines.size() * 2));
+  for (const AxisMeldPlayblastLine &line : handles.lines) {
+    const float rgba[4] = {line.rgb.x, line.rgb.y, line.rgb.z, 1.0f};
+    immAttr4fv(col, rgba);
+    immVertex3fv(pos, line.start);
+    immAttr4fv(col, rgba);
+    immVertex3fv(pos, line.end);
+  }
+  immEnd();
+  immUnbindProgram();
+
+  GPU_matrix_pop_projection();
+  GPU_matrix_pop();
+  GPU_line_width(width);
+}
+
 static void playblast_draw_handles(Depsgraph *depsgraph,
                                    const View3D *view,
                                    ARegion *region,
@@ -2739,7 +2768,7 @@ static void playblast_draw_handles(Depsgraph *depsgraph,
     return;
   }
   ViewLayer *layer = DEG_get_evaluated_view_layer(depsgraph);
-  if (!layer || handles.ids.is_empty()) {
+  if (!layer || (handles.ids.is_empty() && handles.lines.is_empty())) {
     return;
   }
 
@@ -2751,8 +2780,13 @@ static void playblast_draw_handles(Depsgraph *depsgraph,
   GPU_depth_test(GPU_DEPTH_NONE);
   GPU_depth_mask(false);
   GPU_blend(GPU_BLEND_NONE);
-  ED_region_pixelspace(region);
-  selection_handles_project(nullptr, nullptr, view, region, layer, rect, handles.ids);
+  if (!handles.lines.is_empty()) {
+    playblast_draw_lines(*static_cast<const RegionView3D *>(region->regiondata), handles);
+  }
+  if (!handles.ids.is_empty()) {
+    ED_region_pixelspace(region);
+    selection_handles_project(nullptr, nullptr, view, region, layer, rect, handles.ids);
+  }
   GPU_blend(blend);
   GPU_depth_mask(depth_write);
   GPU_depth_test(depth);

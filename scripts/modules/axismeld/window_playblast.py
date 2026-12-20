@@ -74,6 +74,7 @@ def _capture(context):
                 display=display, roles=playblast_display.capture_roles(context, display[0]), images=images,
                 overlays=overlays, edit_overlays=edit_overlays, overlay_changes=changes,
                 targets=view_target_filters.capture(context, display[0] >= 0),
+                lines=playblast_display.line_snapshot(context, display[0]),
                 handles=playblast_display.capture_handles(context, display[0]),
                 frame_hud=frame_hud, camera=camera.session_uid if camera else 0, perspective=rv.view_perspective,
                 shading=view.shading.type, file=bpy.data.filepath, prefix=prefix, raw=render.filepath,
@@ -139,6 +140,14 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                 for bit, _, _, title, _ in playblast_display.PLAYBLAST_ROLES.values():
                     if hidden & bit:
                         entries.label(text=iface(title), icon='HIDE_ON', translate=False)
+        lines = source['lines']
+        if lines:
+            count = (lines.count(';') + 1) // 8
+            layout.label(text=iface('Static VR landmarks in front of geometry') + f'  {count}',
+                         icon='CAMERA_DATA', translate=False)
+        elif lines is None:
+            layout.label(text=iface('VR landmarks unavailable in this view. They will be omitted.'),
+                         icon='INFO', translate=False)
         handles, can_draw = source['handles']
         if handles:
             layout.label(text=iface('Include marked selection handles' if can_draw else
@@ -226,6 +235,8 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                     extra['axismeld_playblast_overlays'] = source['overlays'][0]
                 if mask >= 0 and source['edit_overlays'][0] >= 0:
                     extra['axismeld_playblast_edit_overlays'] = source['edit_overlays'][0]
+                if mask >= 0 and source['lines']:
+                    extra['axismeld_playblast_lines'] = source['lines']
                 if mask >= 0 and all(source['handles']):
                     extra['axismeld_playblast_handles'] = True
                 frame_hud, stamp, _supports_hud = source['frame_hud']
