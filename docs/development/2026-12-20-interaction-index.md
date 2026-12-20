@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R884
+# 主界面交互开发索引 · R251–R894
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -166,5 +166,7 @@
 | R870–874 编辑器编译与网格保护 | [原生声明](2026-12-20-nativeincludes.md) · [网格编辑](2026-12-20-meshcompile.md) · [视窗与大纲](2026-12-20-viewcompile.md) · [通道驱动](2026-12-20-channelcompile.md) · [边环与弧线](2026-12-20-loopvalence.md) | 保留原生数据类型、只读检查和菜单范围。额外检查分叉时的拒绝。 |
 | R875–879 首次宿主与热盒 | [首窗和边环](2026-12-20-firsthost.md) · [曲线会话](2026-12-20-arc-session.md) · [启动注册](2026-12-20-host-registration.md) · [实时菜单](2026-12-20-live-snapshots.md) · [方向环](2026-12-20-radial-states.md) | 首窗和原生菜单校验分开记录，保留空选、禁用与跨域限制。 |
 | R880–884 建模与通道 | [首点分度](2026-12-20-knife-firstpoint.md) · [菜单分类](2026-12-20-model-domains.md) · [无视图圆角](2026-12-20-surface-context.md) · [通道输入](2026-12-20-channel-row-target.md) · [默认菜单](2026-12-20-hotbox-read.md) | 预览和实际切点、通道批改与原生对照分别核对。 |
+| R885–889 工具交接和工具架 | [按键原值](2026-12-20-modal-original-key.md) · [虚拟时间与多切割](2026-12-20-virtual-time-poll.md) · [可拖菜单](2026-12-20-shelf-menu-hit.md) · [折痕与分度](2026-12-20-model-controls.md) · [末行删除](2026-12-20-shelf-editor.md) | 保留自定义快捷键、旧版手势、阶段取消与撤销边界。 |
+| R890–894 菜单与建模交互 | [云服务退出](2026-12-20-cloud-ui-checks.md) · [相似与焊接](2026-12-20-object-similar-edge-weld.md) · [交互创建](2026-12-20-placement-session.md) · [历史命令](2026-12-20-shelf-history-grip.md) · [反馈提示](2026-12-20-feedback-hints.md) | 已移除的五个云服务入口不再计入可用动作。旧工具架按操作标识过滤，保留同名本地项。 |
 
-**交接边界**　本页索引截至 R884 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。
+**交接边界**　本页索引截至 R894 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。

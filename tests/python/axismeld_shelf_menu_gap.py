@@ -130,12 +130,28 @@ def suite():
     for slot in (4, 1, 2, 3):
         x = targets[slot]
         assert path.read_bytes() == original and shelf.active(ctx) == tab
-        yield from event(172, 13)
-        yield from event(172, 13, 'LEFTMOUSE', 'PRESS')
-        yield from event(172, 13, 'LEFTMOUSE', 'RELEASE')
-        yield from event(206, 35)
+        from bl_ui import space_axismeld_menubar as bar
+        draw = bar.draw_menu.__code__
+        menus = []
+
+        def observe(frame, event_type, value):
+            if event_type == 'return' and frame.f_code is draw:
+                data = frame.f_locals
+                menus.append((data['identifier'], bool(data.get('grip'))))
+
+        previous = sys.getprofile()
+        sys.setprofile(observe)
+        try:
+            yield from event(172, 13)
+            yield from event(172, 13, 'LEFTMOUSE', 'PRESS')
+            yield from event(172, 13, 'LEFTMOUSE', 'RELEASE')
+        finally:
+            sys.setprofile(previous)
+        assert menus and menus[-1][0] == 'common.select', menus
+        y = 35 + (round(.55 * 22) if menus[-1][1] else 0)
+        yield from event(206, y)
         shot(f'menu-{slot}')
-        yield from event(206, 35, 'MIDDLEMOUSE', 'PRESS')
+        yield from event(206, y, 'MIDDLEMOUSE', 'PRESS')
         yield from event((x+206)//2, 65)
         yield from event(x, 96)
         calls = []

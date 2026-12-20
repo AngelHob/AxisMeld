@@ -144,5 +144,64 @@ def _menus(api):
         prefs.language, prefs.use_translate_interface = previous
 
 
+def _cloud_ui(api):
+    from axismeld_cloud_retirement_test import REMOVED, RETIRED, walk
+    from bl_ui import space_axismeld_layout as layout, space_axismeld_menubar as bar
+    from bl_ui import space_axismeld_shelf as shelf
+
+    ctx, win = bpy.context, api['win']
+    put, wait = api['put'], api['wait']
+
+    def state():
+        with api['view']():
+            view = ctx.space_data.region_3d
+            return (win.workspace.session_uid, win.screen.session_uid, ctx.mode,
+                    win.scene.session_uid, ctx.active_object.session_uid,
+                    tuple(obj.session_uid for obj in ctx.selected_objects),
+                    view.view_perspective, tuple(view.view_location), tuple(view.view_rotation),
+                    view.view_distance, ctx.space_data.lens)
+
+    initial = state()
+    for key, mode in (('F2', 'MODELING'), ('F3', 'RIGGING'), ('F4', 'ANIMATION'),
+                      ('F5', 'FX'), ('F6', 'RENDERING'), ('F2', 'MODELING')):
+        yield from api['tap'](key, count=10)
+        with api['view']():
+            assert ctx.window_manager.axismeld_viewport_menus == mode
+            assert layout._top_menu_set(ctx) == mode
+            roots = bar._CATALOG['sets'][mode]
+            ids = {n['id'] for n in walk(bar._NODES[root] for root in roots)}
+            assert not REMOVED.intersection(ids)
+            assert 'menubar.help' in roots and 'menubar.cache' in roots
+            assert not {'#' + name for name in RETIRED}.intersection(shelf._ALLOWED)
+        assert state() == initial, (key, state(), initial)
+        api['log']('MENU_SET', key, mode, len(ids))
+        api['grab']('retired-' + mode)
+
+    prefs = ctx.preferences.view
+    original = prefs.language, prefs.use_translate_interface
+    try:
+        prefs.language, prefs.use_translate_interface = 'zh_HANS', True
+        yield from wait(8)
+        x, y = api['mid']()
+        # Bottom-right root in the 1x General modeling layout.
+        target = (x + 144, y - 76)
+        put('SPACE', 'PRESS', (x, y))
+        yield from wait(14)
+        put('MOUSEMOVE', 'NOTHING', target)
+        yield from wait(10)
+        put('LEFTMOUSE', 'PRESS', target)
+        yield from wait(12)
+        assert any(op.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for op in win.modal_operators)
+        api['grab']('generate-zh_HANS')
+        for key, value in (('ESC', 'PRESS'), ('ESC', 'RELEASE'), ('LEFTMOUSE', 'RELEASE'), ('SPACE', 'RELEASE')):
+            put(key, value, target)
+            yield from wait(2)
+        yield from wait(6)
+        assert not win.modal_operators and state() == initial
+    finally:
+        prefs.language, prefs.use_translate_interface = original
+
+
 def cases():
-    return [('entry_roster', _roster), ('entry_menus', _menus), ('entry_capture', _capture)]
+    return [('entry_roster', _roster), ('entry_menus', _menus), ('entry_capture', _capture),
+            ('cloud_ui', _cloud_ui)]

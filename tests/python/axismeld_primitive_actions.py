@@ -238,7 +238,36 @@ def snap():
     return C.tool_settings.use_snap, frozenset(C.tool_settings.snap_elements)
 
 
+def gesture(kind):
+    from axismeld import primitive_workflow
+    from axismeld.creation_hotbox import PLACEMENT
+    args = getattr(primitive_workflow, 'placement_args', None)
+    item = PLACEMENT.get('mesh.create_' + kind)
+    return args(item[0]) if args and item else None
+
+
+def waiting(kind):
+    op, = WIN.modal_operators
+    assert op.bl_idname == 'VIEW3D_OT_interactive_add'
+    props = op.properties
+    args = gesture(kind)
+    assert props.wait_for_input and props.axismeld_repeat
+    assert (props.axismeld_shape, props.primitive_type) == (args['axismeld_shape'], args['primitive_type'])
+
+
+def end_repeat(kind):
+    waiting(kind)
+    before, initial, snapping = inventory(), tool(), snap()
+    yield from event('ESC')
+    yield from event('ESC', 'RELEASE')
+    yield from wait()
+    assert not WIN.modal_operators and inventory() == before
+    assert tool() == initial and snap() == snapping
+
+
 def place(kind, *, cancel='', shift=0, continuous=False):
+    modern = bool(gesture(kind))
+    single_drag = modern and kind in {'sphere', 'plane'}
     before = inventory()
     initial, snapping = tool(), snap()
     record('placing', shape=kind, cancel=cancel, tool=initial)
@@ -253,33 +282,51 @@ def place(kind, *, cancel='', shift=0, continuous=False):
         yield from event('MOUSEMOVE', 'NOTHING', shift, -31)
         yield from event('MOUSEMOVE', 'NOTHING', shift+46, 5)
         assert any(op.bl_idname == 'VIEW3D_OT_interactive_add' for op in WIN.modal_operators)
+        assert inventory() == before
         if cancel != 'base':
             yield from event('LEFTMOUSE', 'RELEASE', shift+46, 5)
-            yield from event('MOUSEMOVE', 'NOTHING', shift+46, 87)
-            assert any(op.bl_idname == 'VIEW3D_OT_interactive_add' for op in WIN.modal_operators)
-    assert inventory() == before
+            if not single_drag:
+                yield from event('MOUSEMOVE', 'NOTHING', shift+46, 87)
+                assert any(op.bl_idname == 'VIEW3D_OT_interactive_add' for op in WIN.modal_operators)
+    if cancel or not single_drag:
+        assert inventory() == before
     if cancel:
         yield from event('ESC')
         yield from event('ESC', 'RELEASE')
         if cancel == 'base':
             yield from event('LEFTMOUSE', 'RELEASE')
-    else:
+    elif not single_drag:
         yield from event('LEFTMOUSE', 'PRESS', shift+46, 87)
-        yield from event('LEFTMOUSE', 'RELEASE', shift+46, 87)
+        if modern:
+            # Mesh torus sets the section radius, other solids set height.
+            yield from event('MOUSEMOVE', 'NOTHING', shift+46, 55)
+            assert inventory() == before
+            yield from event('LEFTMOUSE', 'RELEASE', shift+46, 55)
+        else:
+            yield from event('LEFTMOUSE', 'RELEASE', shift+46, 87)
     yield from wait()
-    assert not WIN.modal_operators and initial == tool() and snap() == snapping
+    if modern and continuous and not cancel:
+        waiting(kind)
+    else:
+        assert not WIN.modal_operators
+    assert initial == tool() and snap() == snapping
     if cancel:
         assert inventory() == before
         record('cancelled', phase=cancel)
         return
     obj = created(before, kind, cursor=False)
-    closed(obj)
+    if kind != 'plane':
+        closed(obj)
     sizes = Counter(len(p.vertices) for p in obj.data.polygons)
     record('faces', shape=kind, sizes=sizes)
     if kind == 'cube':
         assert sizes == {4: 6}
     elif kind == 'cylinder':
         assert sizes == {4: 32, 32: 2}
+    elif kind == 'plane':
+        assert len(obj.data.vertices) == 4 and sizes == {4: 1}
+    elif kind == 'torus':
+        assert sizes == {4: 48 * 12}
     elif kind == 'cone':
         assert sizes == {3: 32, 32: 1}
     else:
@@ -292,7 +339,8 @@ def once():
     assert bpy.ops.ed.undo_push(message='Before placement') == OK
     for phase in ('waiting', 'base', 'depth'):
         yield from place('cube', cancel=phase)
-    for kind in ('cube', 'cylinder', 'cone', 'sphere'):
+    extra = [kind for kind in ('plane', 'torus') if gesture(kind)]
+    for kind in ('cube', 'cylinder', 'cone', 'sphere', *extra):
         before = inventory()
         yield from place(kind)
         yield from event('LEFT_CTRL', ctrl=True)
@@ -313,18 +361,25 @@ def repeat():
     initial = tool()
     obj = yield from popup('cube')
     assert tool() == initial and tuple(obj.dimensions) == (1, 1, 1)
-    assert command('mesh.create_cube') == OK
+    modern = bool(gesture('cube'))
+    assert command('mesh.create_cube') == ({'RUNNING_MODAL'} if modern else OK)
     yield from wait()
-    assert tool() == 'builtin.primitive_cube_add'
+    assert tool() == (initial if modern else 'builtin.primitive_cube_add')
+    if modern:
+        waiting('cube')
     for shift in (-95, 95):
         yield from place('cube', continuous=True, shift=shift)
+    if modern:
+        yield from end_repeat('cube')
     assert command(EXIT_AFTER) == OK
     yield from wait()
-    assert tool() == 'builtin.select_box'
+    assert tool() == (initial if modern else 'builtin.select_box')
     assert command(EXIT_AFTER) == OK
-    assert command('mesh.create_cylinder') == OK
+    assert command('mesh.create_cylinder') == ({'RUNNING_MODAL'} if modern else OK)
     yield from wait()
-    assert tool() == 'builtin.primitive_cylinder_add'
+    assert tool() == (initial if modern else 'builtin.primitive_cylinder_add')
+    if modern:
+        yield from end_repeat('cylinder')
     assert bpy.ops.wm.tool_set_by_id(name='builtin.move') == OK
     yield from wait()
     assert command(EXIT_AFTER) == OK

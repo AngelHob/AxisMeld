@@ -3176,6 +3176,10 @@ static wmToolHandoff wm_event_tool_handoff(bContext *C,
           return Action::Keep;
         }
         r_finish = *event;
+        /* Match wm_event_modalkeymap_begin. A mapped action must identify its own
+         * key, even when the preceding event was a modifier press. */
+        r_finish.prev_type = event->type;
+        r_finish.prev_val = event->val;
         r_finish.type = EVT_MODAL_MAP;
         r_finish.val = local_action;
         return Action::Handle;

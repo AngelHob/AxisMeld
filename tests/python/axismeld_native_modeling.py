@@ -685,7 +685,20 @@ def similar(win, area, region):
     for name in ('Body', 'Cap'):
         ctx.object.data.materials.append(bpy.data.materials.new(name))
     ctx.object.data.polygons[5].material_index = 1
-    assert not adapter.available(ctx, key)[0]
+    origin = ctx.object.name
+    bpy.ops.mesh.primitive_plane_add(location=(3, 0, 0))
+    reference = ctx.object.name
+    assert {obj.name for obj in ctx.selected_objects} == {reference}
+    assert adapter.available(ctx, key)[0]
+    assert bpy.ops.ed.undo_push(message='Before Object Similar') == {'FINISHED'}
+    assert runtime.dispatch(ctx, key) == {'FINISHED'}
+    assert origin in {obj.name for obj in ctx.selected_objects}
+    assert ctx.object.name == reference and all(obj.type == 'MESH' for obj in ctx.selected_objects)
+    assert bpy.ops.ed.undo() == {'FINISHED'}
+    assert {obj.name for obj in ctx.selected_objects} == {reference} and ctx.object.name == reference
+    ctx.object.select_set(False)
+    ctx.view_layer.objects.active = bpy.data.objects[origin]
+    ctx.object.select_set(True)
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_mode(type='FACE')
     bpy.ops.mesh.select_all(action='DESELECT')
@@ -812,11 +825,41 @@ def edge_weld(win, area, region):
         return int(local.x)+region.x, int(local.y)+region.y
 
     a, middle, b = map(coord, (-0.5, 0, 0.5))
-    for typ, value, where in (('MOUSEMOVE', 'NOTHING', a), ('LEFTMOUSE', 'PRESS', a),
-                              ('MOUSEMOVE', 'NOTHING', middle), ('MOUSEMOVE', 'NOTHING', b),
-                              ('LEFTMOUSE', 'RELEASE', b)):
-        win.event_simulate(type=typ, value=value, x=where[0], y=where[1])
+
+    def selected_edges():
+        mesh = bmesh.from_edit_mesh(ctx.edit_object.data)
+        return sorted(tuple(sorted(v.co.x for v in e.verts)) for e in mesh.edges if e.select)
+
+    def drag():
+        for typ, value, where in (('MOUSEMOVE', 'NOTHING', a), ('LEFTMOUSE', 'PRESS', a),
+                                  ('MOUSEMOVE', 'NOTHING', middle), ('MOUSEMOVE', 'NOTHING', b)):
+            win.event_simulate(type=typ, value=value, x=where[0], y=where[1])
+            yield
+        operators = [op.bl_idname for op in win.modal_operators]
+        tool = ctx.workspace.tools.from_space_view3d_mode('EDIT_MESH').idname
+        print('MODEL_EDGE_DRAG', a, b, selected_edges(), tool, operators, flush=True)
+        assert tool == 'builtin.axismeld_target_weld' and 'MESH_OT_axismeld_target_weld' in operators
+        win.event_simulate(type='LEFTMOUSE', value='RELEASE', x=b[0], y=b[1])
         yield
+
+    # Undo restored both edges for Merge Borders. A selected source chain
+    # must not weld to its own selection or silently downgrade to one edge.
+    both = [(-0.5, -0.5), (0.5, 0.5)]
+    assert selected_edges() == both, selected_edges()
+    yield from drag()
+    check()
+    assert selected_edges() == both, selected_edges()
+
+    # The single-edge workflow needs an unselected target.
+    bm = bmesh.from_edit_mesh(ctx.edit_object.data)
+    for edge in bm.edges:
+        if edge.select and all(v.co.x == 0.5 for v in edge.verts):
+            edge.select_set(False)
+    bm.select_flush_mode()
+    bmesh.update_edit_mesh(ctx.edit_object.data, loop_triangles=False, destructive=False)
+    assert selected_edges() == both[:1], selected_edges()
+    yield
+    yield from drag()
     check(0.5)
     assert bpy.ops.ed.undo() == {'FINISHED'}
     check()

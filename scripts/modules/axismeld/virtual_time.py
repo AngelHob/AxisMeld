@@ -76,10 +76,15 @@ class AXISMELD_OT_virtual_time(bpy.types.Operator):
     fallback: EnumProperty(items=(('NONE', 'None', ''), ('KNIFE', 'Cycle Knife Tool', '')),
                            default='NONE', options={'HIDDEN', 'SKIP_SAVE'})
 
+    @classmethod
+    def poll(cls, context):
+        # Handoff checks poll before invoke. Let the next live binding compete while a modal owns input.
+        return context.window is not None and not context.window.modal_operators
+
     def invoke(self, context, event):
         from .keymap import interaction_key_free
         if (event.type not in KEY_TYPES or event.type.endswith('MOUSE') or event.value != 'PRESS' or event.is_repeat or
-                not context.window or context.window.modal_operators):
+                not self.poll(context)):
             return {'PASS_THROUGH'}
         self._owner = _source(context)
         if (not self._owner or not _inside(context, event) or

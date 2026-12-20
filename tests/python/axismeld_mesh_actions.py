@@ -216,7 +216,8 @@ def crease():
             for relative, expected in ((False, .625), (True, 1.)):
                 captured = crease_tool._capture(C, domain)
                 if source:
-                    state = SimpleNamespace(_token=token, _state=captured, domain=domain, report=print,
+                    state = SimpleNamespace(_token=token, _state=captured, _tool_state=None, _extend=False,
+                                            domain=domain, report=print,
                                             weight=.625, relative=relative, delta=.75,
                                             _reject=lambda context: {'CANCELLED'})
                     result = crease_tool.AXISMELD_OT_crease_components.execute(state, C)

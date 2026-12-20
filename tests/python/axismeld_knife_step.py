@@ -102,19 +102,18 @@ def suite():
     assert not C.preferences.view.use_axismeld_blender_ui
     name = live.prepare(C.area, cut_face=True)
     C.space_data.show_gizmo = True
-    C.preferences.themes[0].user_interface.gizmo_secondary = (0, 1, 1)
     yield from panel.settle(12)
     pos = [0, 0]
 
     def send(key, value='PRESS', **mods):
         C.window.event_simulate(type=key, value=value, x=pos[0], y=pos[1], **mods)
 
-    def move(xy, dx=0, ctrl=False):
+    def move(xy, dx=0, shift=False):
         x, y = panel.project(C.area, xy)
         r = C.region
         assert 20 < x + dx < r.width - 20 and 20 < y < r.height - 20
         pos[:] = r.x + x + dx, r.y + y
-        send('MOUSEMOVE', 'NOTHING', ctrl=ctrl)
+        send('MOUSEMOVE', 'NOTHING', shift=shift)
         yield from panel.settle(6)
 
     def tap(key, ctrl=True, shift=False):
@@ -130,10 +129,10 @@ def suite():
             send('LEFT_CTRL', 'RELEASE')
         yield from panel.settle(10)
 
-    def click(ctrl=False):
-        send('LEFTMOUSE', ctrl=ctrl)
+    def click(shift=False):
+        send('LEFTMOUSE', shift=shift)
         yield from panel.settle(2)
-        send('LEFTMOUSE', 'RELEASE', ctrl=ctrl)
+        send('LEFTMOUSE', 'RELEASE', shift=shift)
         yield from panel.settle(5)
         assert [op.bl_idname for op in C.window.modal_operators] == [live.KNIFE]
 
@@ -146,6 +145,7 @@ def suite():
     assert tool.idname == 'builtin.knife'
     props = tool.operator_properties('mesh.knife_tool')
     assert props.axismeld_snap_step == 'HALF' and not props.axismeld_snap_first
+    props.axismeld_edge_color = (0, 1, 1)
     props.axismeld_snap_step = 'QUARTER'
     props.axismeld_snap_first = True
     yield from move((-2, -.72), -5)
@@ -159,10 +159,10 @@ def suite():
     copies = live.validate(row, name, copies=1, live=True)
     assert copies[name] == initial[name] and first['ids'][name] == row['ids'][name]
     shot('duplicate')
-    send('LEFT_CTRL', ctrl=True)
-    yield from move((2, .72), -5, ctrl=True)
-    yield from click(ctrl=True)
-    send('LEFT_CTRL', 'RELEASE')
+    send('LEFT_SHIFT', shift=True)
+    yield from move((2, .72), -5, shift=True)
+    yield from click(shift=True)
+    send('LEFT_SHIFT', 'RELEASE')
     yield from move((0, -2))
     continued = live.record('continued')
     assert continued['ids'] == row['ids']

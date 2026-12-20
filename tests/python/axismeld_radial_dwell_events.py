@@ -125,8 +125,8 @@ def suite():
             event('LEFTMOUSE')
             yield from settle()
 
-        # The upper margin still hits Select. On its child ring, the same
-        # position hits the NW Marquee extension, despite no new motion.
+        # The upper margin still hits Select. Its child opens at the dwell
+        # point, and a stationary release must not choose a child action.
         # The lower margin belongs to the companion's occlusion corridor.
         assert initial[0], 'Clear Selection check needs an actual selected object'
         failures = []
@@ -144,8 +144,10 @@ def suite():
             if case == 'lower':
                 assert (child, child_columns) == (root, columns), 'Companion corridor opened a radial menu'
             else:
-                assert not child_columns and np.allclose(child['center'], south, atol=2 * scale), (
-                    'Expected a Select child at the observed parent', child, child_columns)
+                # This central fixture has room for the ring without edge fitting.
+                posted = tuple(map(round, point))  # Same window coordinates as event_simulate.
+                assert not child_columns and np.allclose(child['center'], posted, rtol=0, atol=2 * scale), (
+                    'Expected a Select child at the dwell point', posted, child, child_columns)
             if case == 'jitter':
                 # A duplicate motion or two pixels of noise must not choose Marquee.
                 event('MOUSEMOVE', 'NOTHING', point)

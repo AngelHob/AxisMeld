@@ -211,14 +211,43 @@ def check_editor(shelf, click, ev):
 
     def editor():
         yield from click(19, 84)
-        for key in ('HOME', 'DOWN_ARROW', 'RIGHT_ARROW'):
+        # Shelf Tabs, Button Display, Shelf Editor.
+        for key in ('HOME', 'DOWN_ARROW', 'DOWN_ARROW', 'RIGHT_ARROW'):
             yield from tap(key)
         yield from wait(12)
 
+    def last_cell_pixels(name):
+        import numpy as np
+        report(name)
+        image = bpy.data.images.load(str(root / (name + '.png')), check_existing=False)
+        try:
+            image.colorspace_settings.name = 'Non-Color'
+            w, h = image.size
+            assert (w, h) == (C.window.width, C.window.height)
+            data = np.empty(w * h * 4, dtype=np.float32)
+            image.pixels.foreach_get(data)
+            # Only the lower item rows of the 1x submenu, excluding its page controls.
+            return data.reshape(h, w, 4)[::-1, :, :3][290:455, 290:830].mean(axis=2)
+        finally:
+            bpy.data.images.remove(image)
+
     yield from editor()
-    report('shelf-editor-hidden-tabs')
-    # In the previous layout this cell was beyond the window's right edge.
-    yield from click(538, 343)
+    # The last navigable button is Remove on row six. Locate its actual highlight,
+    # then move focus away so only a real mouse hit can remove the item.
+    yield from tap('HOME')
+    first = last_cell_pixels('shelf-editor-hidden-tabs')
+    yield from tap('END')
+    last = last_cell_pixels('shelf-editor-remove')
+    changed = abs(last - first) > 10 / 255
+    rows = (changed.sum(axis=1) >= 6).nonzero()[0]
+    cols = (changed.sum(axis=0) >= 6).nonzero()[0]
+    assert len(rows) and len(cols), 'No visible highlight on the final Remove cell'
+    x0, x1 = int(cols[0]) + 290, int(cols[-1]) + 290
+    y0, y1 = int(rows[0]) + 290, int(rows[-1]) + 290
+    print('SHELF_REMOVE_CELL', x0, y0, x1, y1, flush=True)
+    assert 10 <= x1 - x0 <= 36 and 10 <= y1 - y0 <= 26, (x0, y0, x1, y1)
+    yield from tap('HOME')
+    yield from click((x0 + x1) // 2, (y0 + y1) // 2)
     yield from wait()
     assert shelf.pages()[tab] == entries[:-1]
     assert edit(action='restore') == ok and shelf.pages()[tab] == entries
@@ -415,28 +444,28 @@ def run():
         yield from click(87, 13)
         yield from wait()
         report('history-menu')
-        yield from click(145, 75, ctrl=True, shift=True)
+        yield from click(145, 91, ctrl=True, shift=True)
         yield from wait()
         assert shelf.pages()[tab] == old[:1], shelf.pages()[tab]
-        yield from ev(145, 75, 'ESC', 'PRESS')
-        yield from ev(145, 75, 'ESC', 'RELEASE')
+        yield from ev(145, 91, 'ESC', 'PRESS')
+        yield from ev(145, 91, 'ESC', 'RELEASE')
         yield from click(87, 13)
-        yield from ev(154, 115)
+        yield from ev(154, 134)
         yield from wait(21)
         report('history-submenu')
         # Just left of the submenu. Returning the event to the parent must
         # neither read a deactivated button nor start a shelf drag on Search.
-        yield from drag(340, 141, before_first, item_y)
+        yield from drag(340, 156, before_first, item_y)
         yield from wait()
         assert shelf.pages()[tab] == old[:1], shelf.pages()[tab]
         print('SHELF_PARENT_RETURN_OK', flush=True)
         for _ in range(2):
-            yield from ev(340, 141, 'ESC', 'PRESS')
-            yield from ev(340, 141, 'ESC', 'RELEASE')
+            yield from ev(340, 156, 'ESC', 'PRESS')
+            yield from ev(340, 156, 'ESC', 'RELEASE')
         yield from click(87, 13)
-        yield from ev(154, 124)
+        yield from ev(154, 134)
         yield from wait(21)
-        yield from drag(434, 145, before_first, item_y)
+        yield from drag(434, 158, before_first, item_y)
         yield from wait()
         assert shelf.pages()[tab] == old[::-1], shelf.pages()[tab]
         assert len(C.scene.objects) == count
@@ -504,16 +533,48 @@ def run():
         yield from drag(tool_x, rotate_y, before_first, item_y)
         assert shelf.pages()[tab] == ['rotate']
         assert win.workspace.tools.from_space_view3d_mode('OBJECT').idname == 'builtin.select_box'
-        yield from click(172, 13)
-        yield from click(230, 35, ctrl=True, shift=True)
-        assert shelf.pages()[tab] == ['rotate', '#maya.common.select.all']
-        yield from click(172, 13)
-        yield from drag(206, 35, before_first, item_y)
+        from bl_ui import space_axismeld_menubar as bar
+
+        def select_all_row(x, label):
+            menus = []
+            code = bar.draw_menu.__code__
+
+            def observe(frame, event, value):
+                if event == 'return' and frame.f_code is code:
+                    data = frame.f_locals
+                    columns = data.get('columns')
+                    first = columns[0][0]['id'] if columns and columns[0] else None
+                    menus.append((data['identifier'], first, bool(data.get('grip'))))
+
+            previous = sys.getprofile()
+            sys.setprofile(observe)
+            try:
+                yield from click(172, 13)
+            finally:
+                sys.setprofile(previous)
+            # The optional tear-off strip precedes the first command at 1x UI scale.
+            y = 35 + (round(.55 * 22) if menus and menus[-1][2] else 0)
+            print('SHELF_MENU', label, menus, x, y, flush=True)
+            yield from ev(x, y)
+            report(label)
+            assert menus and menus[-1][:2] == ('common.select', 'maya.common.select.all'), menus
+            return y
+
+        selected = set(C.selected_objects)
+        y = yield from select_all_row(230, 'select-add')
+        yield from click(230, y, ctrl=True, shift=True)
+        assert shelf.pages()[tab] == ['rotate', '#maya.common.select.all'], shelf.pages()[tab]
+        assert set(C.selected_objects) == selected
+        y = yield from select_all_row(206, 'select-drag')
+        yield from drag(206, y, before_first, item_y)
+        assert set(C.selected_objects) == selected
         assert shelf.pages()[tab] == ['#maya.common.select.all', 'rotate', '#maya.common.select.all']
         assert len(C.selected_objects) == 1 and len(C.scene.objects) == 3
         assert edit(action='remove', index=0, expected='#maya.common.select.all') == ok
         assert edit(action='separator') == ok
+        assert shelf.pages()[tab] == ['rotate', '#maya.common.select.all', '|']
         assert edit(action='remove', index=2, expected='|') == ok
+        assert shelf.pages()[tab] == ['rotate', '#maya.common.select.all']
         assert edit(action='right', index=0, expected='rotate') == ok
         assert edit(action='left', index=1, expected='rotate') == ok
         yield from wait()
