@@ -21,7 +21,7 @@ from .context_hotbox import (COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COM
                              target_provider, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS)
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
 from .history_hotbox import HISTORY_LINKS, HISTORY_ROOT
-from . import bezier_hotbox, context_face_mapping, control_hotbox, hotbox_generate, hotbox_uv
+from . import bezier_hotbox, context_face_mapping, control_hotbox, hotbox_generate, hotbox_materials, hotbox_uv
 from .context_modeling_hotbox import (modeling_root, MODEL_ROOTS, MODEL_COMPANION_MAP,
                                      MODEL_COMPANION_ROOTS, MODEL_MENU_COMMANDS, requires_explicit_selection)
 from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
@@ -710,6 +710,10 @@ def _validate_text(value, name, *, ascii_only=False, nonempty=False, max_length=
         raise ValueError(f'{name} must contain ASCII characters only')
 
 
+class _SnapshotBudget(ValueError):
+    """Only bounded optional items can be removed on this error."""
+
+
 def validate_snapshot(value):
     """Strictly validate the complete Python-to-native snapshot contract."""
     if not isinstance(value, dict) or set(value) != {
@@ -777,7 +781,7 @@ def validate_snapshot(value):
         count += 1
         limit = MAX_WORKFLOW_NODES if current_row else MAX_NODES
         if count > limit:
-            raise ValueError(f'menu tree exceeds {limit} nodes')
+            raise _SnapshotBudget(f'menu tree exceeds {limit} nodes')
         custom = current_row == hotbox_custom.ROW
         if custom and depth > 1 and (identifier != hotbox_custom.ITEM or node['kind'] != 'command'):
             raise ValueError('Unexpected custom entry')
@@ -824,6 +828,12 @@ def validate_snapshot(value):
         children = node['children']
         if not isinstance(children, list):
             raise ValueError('node children must be an array')
+        quick_material = hotbox_materials.binding(identifier)
+        if quick_material and (depth != 3 or kind != 'command' or fields != NODE_FIELDS or
+                               node['command'] != quick_material or children or parent_presentation != 'list' or
+                               identifier.rpartition('.')[0] != parent_id or
+                               not hotbox_materials.displayable(node['label'])):
+            raise ValueError('Invalid material shortcut')
         if identifier == viewport_actions.sequence_view.CUT_MENU:
             if (kind != 'menu' or parent_id != 'pane.view' or node.get('presentation') != 'list' or
                     tuple(child.get('command') if isinstance(child, dict) else None for child in children)
@@ -938,7 +948,7 @@ def validate_snapshot(value):
                     raise ValueError('Invalid history modifier link')
             elif (identifier.startswith(COMPONENT_MENU + '.') or node['command'] in TARGET_COMMANDS or
                   node['command'] == 'context.select_target'):
-                if (COMPONENT_MENU_COMMANDS.get(identifier) != node['command'] or
+                if ((quick_material or COMPONENT_MENU_COMMANDS.get(identifier)) != node['command'] or
                         identifier.rpartition('.')[0] != parent_id or
                         (children and identifier != COMPONENT_MENU + '.select_similar')):
                     raise ValueError('Invalid target command placement')
@@ -1260,7 +1270,7 @@ def serialize_snapshot(value):
     if hotbox_workflow.rows(value['settings']):
         limit += MAX_WORKFLOW_BYTES
     if len(payload.encode('utf-8')) > limit:
-        raise ValueError('snapshot exceeds the active hotbox menu budget')
+        raise _SnapshotBudget('snapshot exceeds the active hotbox menu budget')
     return payload
 
 
@@ -1654,6 +1664,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                     node['reason'] = viewport_actions.COMMANDS[node['command']][2]
                 else:
                     node['reason'] = MAYA_ADAPTATION_REASONS.get(identifier, '')
+    if component_actions and not preselection:
+        hotbox_materials.attach(context, menus, capability_cache)
     return menus
 
 
@@ -1706,4 +1718,11 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
             settings['center_buttons'] = {button: personal_menu if button == 'LEFTMOUSE' else None
                                           for button in marking_profile.BUTTONS}
             hotbox_zones.attach(context, menus, settings, personal_only=True)
-    return serialize_snapshot(make_snapshot(generation=_next_generation(), settings=settings, menus=menus))
+    generation = _next_generation()
+    try:
+        return serialize_snapshot(make_snapshot(generation=generation, settings=settings, menus=menus))
+    except _SnapshotBudget:
+        # Retain the complete original catalog even in files with many long material names.
+        if not component_actions or not hotbox_materials.remove(menus):
+            raise
+        return serialize_snapshot(make_snapshot(generation=generation, settings=settings, menus=menus))

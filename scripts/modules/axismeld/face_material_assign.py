@@ -237,6 +237,8 @@ class AXISMELD_OT_face_assign_material(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    quick_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    quick_name: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     new_name: StringProperty(options={'SKIP_SAVE'})
     choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     existing: StringProperty(search=_search, options={'SKIP_SAVE'})
@@ -253,10 +255,15 @@ class AXISMELD_OT_face_assign_material(bpy.types.Operator):
             return False
 
     def invoke(self, context, event):
+        quick = materials._quick_choice(self)
+        if quick == ():
+            return {'CANCELLED'}
         self._stamp = _snapshot(context, self.command, self.include_default)
         if not self._stamp:
             self.report({'WARNING'}, _text(context, _REASON, '请选择单用户本地网格中的可见面，并使用数据关联材质槽'))
             return {'CANCELLED'}
+        if quick:
+            return self._commit(context, quick)
         if self.command in _REUSE:
             slots, active = self._stamp[-5:-3]
             self._choices = {mat.name: mat.session_uid for mat in
@@ -290,6 +297,11 @@ class AXISMELD_OT_face_assign_material(bpy.types.Operator):
         self.layout.prop(self, field, text=_text(context, 'Material', '材质'), translate=False)
 
     def execute(self, context):
+        if materials._quick_choice(self) is not None:
+            return {'CANCELLED'}
+        return self._commit(context)
+
+    def _commit(self, context, quick=None):
         stamp = getattr(self, '_stamp', None)
         self._stamp = None
         if not stamp or stamp != _snapshot(context, self.command, self.include_default):
@@ -298,11 +310,14 @@ class AXISMELD_OT_face_assign_material(bpy.types.Operator):
         created = None
         try:
             if self.command in _REUSE:
-                name = self.existing
-                uid = self._choices.get(name)
+                if quick:
+                    name, uid = quick
+                else:
+                    name = self.existing
+                    uid = self._choices.get(name)
                 slots, active = stamp[-5:-3]
                 source = _choices(self.command, _indices(slots, active), len(slots) >= materials._MAXMAT)
-                mat = next((m for m in source if m.session_uid == uid and m.name == name), None)
+                mat = materials._resolve_choice(source, name, uid)
                 if mat is None:
                     self.report({'WARNING'}, _text(context, 'Select an available material', '请选择可用材质'))
                     return {'CANCELLED'}

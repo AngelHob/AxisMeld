@@ -1494,6 +1494,34 @@ static Base *component_captured_base(bContext *C,
   return nullptr;
 }
 
+static wmOperatorStatus component_material_invoke(bContext *C,
+                                                 const bool faces,
+                                                 const std::string &command,
+                                                 const std::string &uid,
+                                                 const std::string &name)
+{
+  const char *operator_id = faces ? "AXISMELD_OT_face_assign_material" :
+                                    "AXISMELD_OT_context_assign_material";
+  if (!WM_operatortype_find(operator_id, true)) {
+    return OPERATOR_CANCELLED;
+  }
+  PointerRNA props = WM_operator_properties_create(operator_id);
+  for (const char *key : {"command", "quick_uid", "quick_name"}) {
+    PropertyRNA *prop = RNA_struct_find_property(&props, key);
+    if (!prop || RNA_property_type(prop) != PROP_STRING) {
+      WM_operator_properties_free(&props);
+      return OPERATOR_CANCELLED;
+    }
+  }
+  RNA_string_set(&props, "command", command.c_str());
+  RNA_string_set(&props, "quick_uid", uid.c_str());
+  RNA_string_set(&props, "quick_name", name.c_str());
+  const wmOperatorStatus result = WM_operator_name_call(
+      C, operator_id, wm::OpCallContext::InvokeDefault, &props, nullptr);
+  WM_operator_properties_free(&props);
+  return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
+}
+
 static bool component_face_material_command(const std::string_view command)
 {
   return command == "context.assign_new_material" || command == "context.assign_surface_material" ||
@@ -3247,6 +3275,16 @@ static wmOperatorStatus submit(bContext *C,
   }
   const bool setting = leaf.kind == MenuKind::Setting;
   const bool bezier = bezier_tool_root(data.tool_root);
+  const std::string_view material_uid = component_material_uid(leaf.id, command);
+  if (!material_uid.empty() &&
+      (!data.component_session || data.tool_root != "context.components" ||
+       !ELEM(data.mode, CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) ||
+       leaf.kind != MenuKind::Command || !leaf.enabled ||
+       hotbox_find_node(data.snapshot.menus, leaf.id) != &leaf))
+  {
+    cleanup(C, op);
+    return OPERATOR_CANCELLED;
+  }
   if (bezier || data.tool_root == control_rmb_root || command.starts_with("bezier.") ||
       command.starts_with("control."))
   {
@@ -3500,6 +3538,13 @@ static wmOperatorStatus submit(bContext *C,
                (!component_menu_selection_wide(command) && !component_selected_context(C, data))) {
         cleanup(C, op);
         return OPERATOR_CANCELLED;
+      }
+      if (!material_uid.empty()) {
+        const bool faces = data.mode == CTX_MODE_EDIT_MESH;
+        const std::string uid(material_uid);
+        const std::string name = leaf.label;
+        cleanup(C, op);
+        return component_material_invoke(C, faces, command, uid, name);
       }
       // Companion selection operations never preselect the captured pointer target.
       cleanup(C, op);

@@ -1102,6 +1102,27 @@ struct Parser {
     {
       return false;
     }
+    if (out.id == "context.component_menu.assign_existing_material" ||
+        out.id == "context.component_menu.assign_favorite_material")
+    {
+      if (depth != 2 || parent_id != "context.component_menu" || parent_presentation != "list" ||
+          kind != "menu" || out.presentation != "list")
+      {
+        return false;
+      }
+    }
+    if ((out.id.starts_with("context.component_menu.assign_existing_material.m") ||
+         out.id.starts_with("context.component_menu.assign_favorite_material.m")) &&
+        out.id != "context.component_menu.assign_favorite_material.manage")
+    {
+      /* No settings, options, checkmarks or other optional fields on material names. */
+      if (depth != 3 || parent_presentation != "list" || kind != "command" ||
+          component_material_uid(out.id, out.command).empty() || out.label.empty() ||
+          !children->elements().is_empty() || dict->elements().size() != 7)
+      {
+        return false;
+      }
+    }
     /* Bind the complete list path, not just the immediate parent of a captured command. */
     if (out.id == "context.component_menu.time_editor" ||
         out.id == "context.component_menu.time_editor.select_clip" ||

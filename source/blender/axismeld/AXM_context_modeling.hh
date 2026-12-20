@@ -530,8 +530,35 @@ inline std::string_view unavailable_indicator(const std::string_view id)
   return {};
 }
 
+/* Only the canonical session UID suffix identifies a direct material pick.
+ * The existing search and favorites management rows keep their fixed bindings. */
+inline std::string_view component_material_uid(std::string_view id, const std::string_view command)
+{
+  constexpr std::string_view existing = "context.component_menu.assign_existing_material.m";
+  constexpr std::string_view favorite = "context.component_menu.assign_favorite_material.m";
+  if (command == "context.assign_existing_material" && id.starts_with(existing)) {
+    id.remove_prefix(existing.size());
+  }
+  else if (command == "context.assign_favorite_material" && id.starts_with(favorite)) {
+    id.remove_prefix(favorite.size());
+  }
+  else {
+    return {};
+  }
+  if (id.empty() || id.front() == '0' || id.size() > 10 ||
+      (id.size() == 10 && id > "4294967295") ||
+      id.find_first_not_of("0123456789") != std::string_view::npos)
+  {
+    return {};
+  }
+  return id;
+}
+
 inline bool component_menu_allows_command(const std::string_view id, const std::string_view command)
 {
+  if (!component_material_uid(id, command).empty()) {
+    return true;
+  }
   constexpr std::pair<std::string_view, std::string_view> entries[] = {
       {"context.component_menu.object", "context.object_attributes"},
       {"context.component_menu.select", "context.select_target"},

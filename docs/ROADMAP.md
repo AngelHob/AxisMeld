@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R665–R668 · 右键直接点选材质（开发中）
+
+- [右键材质短列表](development/2026-12-20-rmb-material-shortlist.md)组合[原生分发](development/2026-12-20-materialrows.md)、[指派](development/2026-12-20-materialquick.md)和[原名与图标](development/2026-12-20-materialicon.md)。
+
 ## 2026-12-20 · R661–R664 · 大纲分隔方向与显示菜单（开发中）
 
 - [大纲显示菜单](development/2026-12-20-outliner-content-menu.md)连接[切换分隔方向](development/2026-12-20-treeaxis.md)、[内容筛选](development/2026-12-20-treecontent.md)和[名称显示](development/2026-12-20-treens.md)。

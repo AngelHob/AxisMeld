@@ -22,11 +22,23 @@
 
 namespace blender::axismeld {
 namespace {
+bool material_choice_row(const MenuNode &node)
+{
+  return node.kind == MenuKind::Command && node.children.empty() &&
+         !component_material_uid(node.id, node.command).empty();
+}
+
+int hotbox_display_icon(const MenuNode &node)
+{
+  /* Use the existing semantic icon cell, without resolving IDs or rendering previews. */
+  return material_choice_row(node) ? ICON_MATERIAL : hotbox_semantic_icon(node);
+}
+
 std::string hotbox_display_label(const MenuNode &node, const bool compact = false)
 {
   // Scene names and personal captions are literal. The zone snapshot resolves defaults
   // in the same context used below, without translating any user-provided caption.
-  if (node.id == "context.component_menu.object" ||
+  if (node.id == "context.component_menu.object" || material_choice_row(node) ||
       (node.id.starts_with("zone.custom") &&
        (personal_marking_root(node.id) ||
         personal_marking_branch(std::string_view(node.id).substr(0, node.id.rfind('.'))))))
@@ -144,7 +156,7 @@ void hotbox_measure(HotboxVisual &data)
       const float icon_width =
           node.kind == MenuKind::Separator ?
               0.0f :
-              (hotbox_semantic_icon(node) != ICON_NONE ? 20.0f : 0.0f) +
+              (hotbox_display_icon(node) != ICON_NONE ? 20.0f : 0.0f) +
                   (state_column || menu_radio_icon(data.snapshot, node) != ICON_NONE ? 20.0f : 0.0f);
       data.label_widths[node.id] = BLF_width(font, label.data(), label.size()) / data.scale +
                                    icon_width;
@@ -341,7 +353,7 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
                          !rect.interactive,
                          node && node->kind == MenuKind::Separator,
                          node && node->kind == MenuKind::Disabled,
-                         back ? ICON_BACK : node ? hotbox_semantic_icon(*node) : ICON_NONE,
+                         back ? ICON_BACK : node ? hotbox_display_icon(*node) : ICON_NONE,
                          !back && node ? menu_radio_icon(data.snapshot, *node) : ICON_NONE,
                          !back && state_columns.contains(rect.id)});
     }

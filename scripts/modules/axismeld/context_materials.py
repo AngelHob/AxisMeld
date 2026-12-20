@@ -38,6 +38,31 @@ def _materials():
     return (mat for mat in bpy.data.materials if _local(mat) and not mat.is_grease_pencil)
 
 
+def _quick_choice(operator):
+    """None opens the regular dialog. An empty tuple rejects malformed quick requests."""
+    props = operator.properties
+    has_uid = props.is_property_set('quick_uid')
+    has_name = props.is_property_set('quick_name')
+    if not has_uid and not has_name:
+        return None
+    if (not has_uid or not has_name or operator.command not in {EXISTING, FAVORITE} or
+            any(key not in {'command', 'quick_uid', 'quick_name'} for key in props.keys())):
+        return ()
+    raw = operator.quick_uid
+    if (not operator.quick_name or not 1 <= len(raw) <= 10 or raw[0] == '0' or
+            not raw.isascii() or not raw.isdecimal() or int(raw) > 0xFFFFFFFF):
+        return ()
+    return operator.quick_name, int(raw)
+
+
+def _resolve_choice(source, name, uid):
+    if uid is None:
+        return None
+    # RNA may expose an unsigned ID.session_uid through a signed integer.
+    return next((mat for mat in source
+                 if (mat.session_uid & 0xFFFFFFFF) == (uid & 0xFFFFFFFF) and mat.name == name), None)
+
+
 def clear_favorites(*_args):
     _favorites.clear()
 
@@ -300,6 +325,8 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    quick_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    quick_name: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     new_name: StringProperty(options={'SKIP_SAVE'})
     shader: EnumProperty(items=surface_shaders.items, default=0, options={'SKIP_SAVE'})
     include_default: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -308,10 +335,15 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
     favorite: StringProperty(search=_search_favorites, options={'SKIP_SAVE'})
 
     def invoke(self, context, _event):
+        quick = _quick_choice(self)
+        if quick == ():
+            return {'CANCELLED'}
         targets = _targets(context)
         self._stamp = _snapshot(context, self.command, targets)
         if not self._stamp:
             return {'CANCELLED'}
+        if quick:
+            return self._commit(context, quick)
         self._choices = {}
         if self.command in {EXISTING, FAVORITE}:
             materials = _favorite_materials() if self.command == FAVORITE else _materials()
@@ -343,8 +375,14 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
                          text=_text(context, 'Material', '材质'), translate=False)
 
     def execute(self, context):
-        targets = _targets(context)
+        if _quick_choice(self) is not None:
+            return {'CANCELLED'}
+        return self._commit(context)
+
+    def _commit(self, context, quick=None):
         stamp = getattr(self, '_stamp', None)
+        self._stamp = None
+        targets = _targets(context) if stamp else ()
         if not stamp or stamp != _snapshot(context, self.command, targets):
             self.report({'WARNING'}, _text(context, 'Selection or material slots changed',
                                            '选择或材质槽已改变'))
@@ -353,10 +391,13 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
         touched = []
         try:
             if self.command in {EXISTING, FAVORITE}:
-                name = self.favorite if self.command == FAVORITE else self.existing
-                uid = self._choices.get(name)
+                if quick:
+                    name, uid = quick
+                else:
+                    name = self.favorite if self.command == FAVORITE else self.existing
+                    uid = self._choices.get(name)
                 materials = _favorite_materials() if self.command == FAVORITE else _materials()
-                mat = next((m for m in materials if m.session_uid == uid and m.name == name), None)
+                mat = _resolve_choice(materials, name, uid)
                 if mat is None:
                     self.report({'WARNING'}, _text(context, 'Select an available material', '请选择可用材质'))
                     return {'CANCELLED'}
