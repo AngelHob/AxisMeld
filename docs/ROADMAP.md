@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R780 补充 · 保留清理活动组入口（开发中）
+
+- 按菜单原行 ID 和正文、参数格去重，R780 的主界面、交互和建模在 4,309 项中接入 4,215 项，剩 94 项。全项目 5,338 项中全部接入 4,316 项，部分接入 34 项，未接入 988 项。仅用于排开发顺序，不代表生产验收或独立功能数。
+
 ## 2026-12-20 · R766–R780 · 原生表面绑定、蜡笔预览与缓存（开发中）
 
 - [绑定范围](development/2026-12-20-muscle-menu.md)、[选择与历史](development/2026-12-20-muscle-history.md)、[蜡笔预览](development/2026-12-20-strokepreview.md)、[PC2](development/2026-12-20-mashcache.md)均保留原有入口，待统一验证。

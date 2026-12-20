@@ -145,7 +145,7 @@ COMMAND_SECTION_PATHS = {
     'deform.lattice_flip_x': ('Lattice',),
     'deform.shape_key_mirror': ('Blend Shape',),
     **{key: ('Vertex Groups',) for key in ('deform.vertex_group_assign',
-        'deform.vertex_group_remove', 'deform.vertex_group_normalize')},
+        'deform.vertex_group_remove', 'deform.vertex_group_normalize', 'deform.vertex_group_clean')},
     'deform.hook_assign': ('Blender Hook Membership',),
 }
 
