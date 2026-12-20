@@ -9,16 +9,9 @@ from bpy.props import EnumProperty
 from .commands import PRESET_NAME
 from .hotkey_keyboard import binding_command
 from .keymap import command_targets
+from .tutorial_rows import ROOT, ROWS
 
 
-ROOT = 'maya.menubar.help.interactive_tutorials'
-ROWS = {
-    ROOT + '.basic_skills': 'BASIC',
-    ROOT + '.intro_to_modeling': 'MODEL',
-    ROOT + '.intro_to_animation': 'ANIM',
-    ROOT + '.intro_to_lighting_and_shading': 'LIGHT',
-    ROOT + '.view_all_interactive_tutorials': 'INDEX',
-}
 _TITLES = {
     'INDEX': ('All', '全部'),
     'BASIC': ('Basics', '基础'),

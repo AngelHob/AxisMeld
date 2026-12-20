@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R674 · 菜单接线进度与当前布局入口（开发中）
+
+- [R674 入口统计口径](development/2026-12-20-menu-progress.md)区分接线、待处理和已决定的后置范围。
+
 ## 2026-12-20 · R670–R673 · “编辑 → 关键帧”的四个参数格（开发中）
 
 - [四个关键帧参数格](development/2026-12-20-key-options-menu.md)沿用[原生粘贴](development/2026-12-20-pastetime.md)和[范围选择](development/2026-12-20-keyrange.md)，从[热盒选项](development/2026-12-20-keycells.md)与顶栏进入。

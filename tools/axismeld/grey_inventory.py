@@ -37,10 +37,11 @@ def discover(root):
     sys.path.insert(0, str(root / 'scripts/modules'))
     from axismeld import (hotbox_runtime, hotbox_sets, hotbox_workflow, hotbox_zones,
                           maya_menu_reference, menubar_actions, menubar_native,
-                          menubar_runtime, viewport_actions, workspace_menu_catalog)
+                          menubar_runtime, tutorial_rows, viewport_actions, workspace_menu_catalog)
     from axismeld.modeling_registry import SPECS
     from axismeld.workflows import rendering
-    from axismeld.workflows.workspaces import MENU_LINK_PRESETS, WORKSPACE_COMMANDS, WORKSPACE_ROWS
+    from axismeld.workflows.workspaces import (MENU_LINK_PRESETS, PRESETS, WORKSPACE_COMMANDS,
+                                               WORKSPACE_MENU, WORKSPACE_ROWS, _file_rows, window_items)
 
     workspace = workspace_menu_catalog.build_workspace_menubar()
     visible = set().union(*workspace['sets'].values())
@@ -65,6 +66,7 @@ def discover(root):
     replacements = {**work, recent: 'AXISMELD_MT_recent_commands', quick: 'sets.quick_select',
                     rendering.ENGINE_SELECTOR: 'engine_selector',
                     help_root + 'search': 'wm.search_operator', help_root + 'feedback': 'axismeld.feedback'}
+    replacements.update({rid: 'axismeld.local_tutorial.' + topic for rid, topic in tutorial_rows.ROWS.items()})
     source = {n['id']: n for n in index(workspace['menus'])}
     for key in menubar_actions.LEGACY_EDITORS:
         alias = 'menubar.action.' + key
@@ -83,7 +85,8 @@ def discover(root):
         placement = n.get('id', '')
         ref = appearances.get(placement, n)
         rid = ref.get('id') or placement
-        if surface == 'top' and rid in help_omit:
+        if surface == 'top' and (rid in help_omit or rid in {
+                'menubar.command.edit.repeat_native', 'menubar.command.edit.adjust_last_operation'}):
             return
         original = refs.get(rid, {})
         label = n.get('label', '')
@@ -93,6 +96,19 @@ def discover(root):
         if rid == menubar_actions.ANIMATION_MENU or (rid == menubar_actions.PANEL_MENU and surface == 'space'):
             children = menubar_actions.clip_rows(children, hotbox=surface != 'top',
                                                  panel=rid == menubar_actions.PANEL_MENU)
+        if surface == 'top' and rid == help_root + 'feedback':
+            # The feedback operator replaces the old four-entry Maya directory.
+            children, kind = (), 'help_operator'
+        if rid == WORKSPACE_MENU:
+            if surface == 'top':
+                children = window_items(children)
+            elif surface == 'space':
+                children = _file_rows(children)
+                seen = {child['id'] for child in children}
+                if WORKSPACE_MENU + '.factory_workspaces' in seen:
+                    children.extend(dict(id=ident, kind='command', label=PRESETS[target][0], children=[])
+                                    for ident, (action, target) in WORKSPACE_ROWS.items()
+                                    if action == 'PRESET' and ident not in seen)
         if surface == 'top' and rid in rendering.ENGINE_MENUS:
             children = [entry if 'kind' in entry else dict(source[entry['id']], options=None)
                         for entry in rendering.ENGINE_MENUS[rid]]
@@ -117,10 +133,6 @@ def discover(root):
             # The idle radial row has no pending tool. Placement owns its own completion ring.
             evidence = 'view3d_axismeld_hotbox.cc:completion_event (placement only)'
             key = 'placement.complete'
-        if surface == 'gesture' and rid in {'context.component_menu.scene_assembly.data',
-                                            'context.component_menu.assign_new_material.plugins'}:
-            evidence = 'context_hotbox.py:dynamic (provider placeholder)'
-            key = ''
         if surface == 'space' and rid in work:
             evidence = 'bl_ui/space_axismeld_workspaces.py:populate_hotbox'
             key = work[rid]
@@ -179,6 +191,28 @@ def discover(root):
     return rows, SPECS
 
 
+def separate_scope(r):
+    """Classify ownership consistently for connected and pending menu entries."""
+    rid, cell, group = r['id'], r['cell'], r['group']
+    if cell == 'heading':
+        return 'structure'
+    if rid.endswith('.preserve_children'):
+        return 'user-hold'
+    if group == 'modeling.uv' or '.mapping.' in rid or rid.endswith('.texture_border') or re.search(
+            r'(?i)(?:^|[ ._>/-])(?:uvs?|uvset|uvmap|udim|preserve_uv|texture_border_edges)(?:$|[ ._>/-])',
+            rid + ' ' + r['path']):
+        return 'uv'
+    if (re.search(r'(?i)(?:^|[ ._>/-])(?:fbx|usd[a-z]?|alembic|obj|gltf|glb|dae|ma|mb|max|'
+                    r'file_translators|export|import|interoperability|send_to|atom|offline_file|'
+                    r'game_exporter|live_link|illustrator|materialx)(?:$|[ ._>/-])',
+                    rid + ' ' + r['path']) or rid.startswith('maya.common.file.references')):
+        return 'formats-review'
+    if rid.startswith('context.component_menu.time_editor.') or r['surface'] == 'workflow' or group.startswith(('menubar.rigging', 'menubar.fx',
+                                                        'menubar.animation', 'menubar.rendering')):
+        return 'specialist'
+    return ''
+
+
 def classify(rows, specs, root):
     # M3's reviewed identities are hints only; a match cannot make a grey slot executable.
     inventory = root / 'docs/maya-mapping/2026-09-14-m3-modeling-coverage.json'
@@ -208,22 +242,8 @@ def classify(rows, specs, root):
             r['registry'] = {key: sorted({call.operator for call in specs[key].calls}) for key in operators}
         if rtc in audit:
             r['m3'] = audit[rtc]['classification']
-        if cell == 'heading':
-            bucket = 'structure'
-        elif rid.endswith('.preserve_children'):
-            bucket = 'user-hold'
-        elif group == 'modeling.uv' or '.mapping.' in rid or rid.endswith('.texture_border') or re.search(
-                r'(?i)(?:^|[ ._>/-])(?:uvs?|uvset|uvmap|udim|preserve_uv|texture_border_edges)(?:$|[ ._>/-])',
-                rid + ' ' + r['path']):
-            bucket = 'uv'
-        elif (re.search(r'(?i)(?:^|[ ._>/-])(?:fbx|usd[a-z]?|alembic|obj|gltf|glb|dae|ma|mb|max|'
-                        r'file_translators|export|import|interoperability|send_to|atom|offline_file|'
-                        r'game_exporter|live_link|illustrator|materialx)(?:$|[ ._>/-])',
-                        rid + ' ' + r['path']) or rid.startswith('maya.common.file.references')):
-            bucket = 'formats-review'
-        elif rid.startswith('context.component_menu.time_editor.') or r['surface'] == 'workflow' or group.startswith(('menubar.rigging', 'menubar.fx',
-                                                            'menubar.animation', 'menubar.rendering')):
-            bucket = 'specialist'
+        if (separate := separate_scope(r)):
+            bucket = separate
         elif r['status'] == 'inspect-dispatch':
             bucket = 'dispatch'
         elif rid in LEADS:

@@ -12,7 +12,7 @@ from bpy.app.handlers import persistent
 
 from axismeld import panel_icon_bar, workspace_config as config
 from axismeld.workflows.workspaces import (PRESETS, REMOVE_CURRENT, WORKSPACE_COMMANDS, WORKSPACE_FILES,
-                                              WORKSPACE_MENU, WORKSPACE_ROWS, preset)
+                                          WORKSPACE_MENU, WORKSPACE_ROWS, _file_rows, preset, window_items)
 from . import space_axismeld_layout as general
 from . import space_axismeld_menubar as bar
 from . import space_axismeld_workspace_options as menu_options
@@ -874,35 +874,14 @@ def _remove_after_release(context):
 
 
 
-def _file_rows(nodes):
-    # Preserve the Maya import row, and insert our single-file export only at runtime.
-    source, target = (WORKSPACE_COMMANDS[key] for key in WORKSPACE_FILES)
-    result = [node for node in nodes if node['id'] != target]
-    for index, node in enumerate(result):
-        if node['id'] == source:
-            result.insert(index + 1, dict(id=target, kind='command', label='Export Saved Workspace…',
-                                          children=[]))
-            break
-    return result
-
-
-def window_items(nodes):
-    """Add the AxisMeld FX layout without claiming Maya's Bifrost module workspace."""
-    nodes = _file_rows(nodes)
-    identifier = WORKSPACE_MENU + '.fx'
-    if any(node['id'] == identifier for node in nodes):
-        return nodes
-    result = list(nodes)
-    index = next((i + 1 for i, node in enumerate(nodes) if node['id'] == WORKSPACE_MENU + '.animation'),
-                 len(result))
-    result.insert(index, dict(id=identifier, kind='command', label=PRESETS['FX'][0],
-                              indicator='radio', children=[], origin='axismeld'))
-    return result
-
-
 def draw_window_item(row, context, node):
     action, target = WORKSPACE_ROWS[node['id']]
     row.operator_context = 'INVOKE_DEFAULT'
+    if action == 'DELETE_CURRENT':
+        row.enabled = bool(_bound_record(context))
+        row.operator('axismeld.forget_current_layout', text=_t(context, *_REMOVE_TITLE),
+                     icon='TRASH', translate=False)
+        return True
     row.enabled = _route_allowed(context, action)
     if action == 'PRESET' and target in _MODE_SAFE:
         row.enabled = row.enabled and _mode_safe(context, target)

@@ -42,9 +42,37 @@ WORKSPACE_ROWS = {
     WORKSPACE_MENU + '.disable_docking_undocking': ('LOCK', ''),
 }
 WORKSPACE_COMMANDS = {'workspace.' + row.rsplit('.', 1)[-1]: row for row in WORKSPACE_ROWS}
-# The top bar already has its own deletion submenu for arbitrary personal layouts.
+# The Windows menu acts only on the saved record backing this window's current layout.
+# The separate workspace picker can still manage other, non-current records.
 REMOVE_CURRENT = 'workspace.delete_current_workspace'
 WORKSPACE_COMMANDS[REMOVE_CURRENT] = WORKSPACE_MENU + '.delete_current_workspace'
+WORKSPACE_ROWS[WORKSPACE_COMMANDS[REMOVE_CURRENT]] = ('DELETE_CURRENT', '')
+
+
+def _file_rows(nodes):
+    # Preserve the Maya import row, and insert our single-file export only at runtime.
+    source, target = (WORKSPACE_COMMANDS[key] for key in WORKSPACE_FILES)
+    result = [node for node in nodes if node['id'] != target]
+    for index, node in enumerate(result):
+        if node['id'] == source:
+            result.insert(index + 1, dict(id=target, kind='command', label='Export Saved Workspace…',
+                                          children=[]))
+            break
+    return result
+
+
+def window_items(nodes):
+    """Add the AxisMeld FX layout without claiming Maya's Bifrost module workspace."""
+    nodes = _file_rows(nodes)
+    identifier = WORKSPACE_MENU + '.fx'
+    if any(node['id'] == identifier for node in nodes):
+        return nodes
+    result = list(nodes)
+    index = next((i + 1 for i, node in enumerate(nodes) if node['id'] == WORKSPACE_MENU + '.animation'),
+                 len(result))
+    result.insert(index, dict(id=identifier, kind='command', label=PRESETS['FX'][0],
+                              indicator='radio', children=[], origin='axismeld'))
+    return result
 
 
 # Stable menu, shelf, 3D sidebar and companion editor IDs. Labels never serve as IDs.
