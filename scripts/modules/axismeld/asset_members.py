@@ -3,9 +3,9 @@
 """Explicit selection, membership and viewport targeting of native collection assets."""
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty, IntProperty
+from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 
-from . import asset_links, namespace_io
+from . import asset_links, namespace_io, popup_choices
 from .custom_axis import text
 
 
@@ -42,11 +42,6 @@ def _stamp(collection):
     return collection.session_uid, collection.name, collection.asset_data.as_pointer()
 
 
-def _choices(self, _context):
-    # A dynamic EnumProperty must keep its strings alive until the dialog closes.
-    return getattr(self, '_labels', ())
-
-
 def _start(self, context):
     self._source = namespace_io.capture(context)
     self._current_uid = _current(context)
@@ -59,6 +54,7 @@ def _start(self, context):
         raise ValueError('请先创建本地集合资产', 'Create a local collection asset first')
     self._labels = tuple((key, value[1], '') for key, value in sorted(
         self._entries.items(), key=lambda pair: pair[1][1].casefold()))
+    popup_choices.bind(self, asset=self._labels)
     self.asset = str(self._current_uid) if str(self._current_uid) in self._entries else self._labels[0][0]
 
 
@@ -82,7 +78,8 @@ class AXISMELD_OT_current_asset(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     clear: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})
-    asset: EnumProperty(items=_choices, options={'SKIP_SAVE'})
+    choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    asset: EnumProperty(items=popup_choices.items('asset'), options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -134,7 +131,8 @@ class AXISMELD_OT_asset_members(bpy.types.Operator):
     action: EnumProperty(items=_ACTIONS, options={'HIDDEN', 'SKIP_SAVE'})
     advanced: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     hierarchy: BoolProperty(options={'SKIP_SAVE'})
-    asset: EnumProperty(items=_choices, options={'SKIP_SAVE'})
+    choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    asset: EnumProperty(items=popup_choices.items('asset'), options={'SKIP_SAVE'})
     page: IntProperty(default=1, min=1, options={'SKIP_SAVE'})
 
     @classmethod

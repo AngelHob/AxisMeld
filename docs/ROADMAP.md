@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R750–R757 · 集合资产公开控件、快速绑定、褶皱及模拟显示（开发中）
+
+- [公开控件](development/2026-12-20-asset-controls.md) · [快速绑定](development/2026-12-20-quickrig.md) · [褶皱](development/2026-12-20-wrinkle.md) · [模拟显示](development/2026-12-20-simulationview.md)　采用原生数据与工程内引用，发布参数时保留旧值。
+
 ## 2026-12-20 · R736–R749 · 原生分布编辑、转换及按类型清理（开发中）
 
 - [原生转换](development/2026-12-20-native-conversion.md) · [分布编辑](development/2026-12-20-distribution-ui.md) · [绑定权重](development/2026-12-20-prune-groups.md)　扩展已具备相近原生能力的菜单，位点与文件功能分开记录。

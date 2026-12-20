@@ -3,6 +3,7 @@
 """Fixed Common menu commands; executable names and RNA paths never come from profiles."""
 from dataclasses import replace
 
+from . import asset_control_entries
 from . import create_object_entries, curve_create_entries, gizmo_entries
 from . import stroke_convert_entries
 from . import pixel_move_entries, select_bones_entries, visibility_family_entries, volume_entries
@@ -1230,6 +1231,31 @@ _specs.extend((
        section=('Object Display',), maya=('UseHardwareShader',),
        source='source/blender/editors/space_view3d/view3d_axismeld_views.cc',
        difference='Restore material colors on selected meshes. With no selection restore this entire viewport'),
+    op('modify.fluids', 'Fluid Viewport Modifiers…', 'Modify',
+       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       kwargs={'command': 'modify.fluids'}, section=('Evaluate Nodes',), maya=('EnableFluids',),
+       source='scripts/modules/axismeld/simulation_view.py',
+       difference='Review selected fluid modifiers. Replay and protected caches are read-only'),
+    op('modify.ncloths', 'Cloth Viewport Modifiers…', 'Modify',
+       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       kwargs={'command': 'modify.ncloths'}, section=('Evaluate Nodes',), maya=('EnableNCloths',),
+       source='scripts/modules/axismeld/simulation_view.py',
+       difference='Review viewport settings of cloth modifiers on selected meshes. Memory caches may recalculate'),
+    op('modify.particles', 'Legacy Particle Viewport Modifiers…', 'Modify',
+       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       kwargs={'command': 'modify.particles'}, section=('Evaluate Nodes',), maya=('EnableParticles',),
+       source='scripts/modules/axismeld/simulation_view.py',
+       difference='Review legacy particle modifiers on selected meshes without changing render visibility'),
+    op('deform.wrinkle', 'Create Wrinkle Copy Along Curve…', 'Deform',
+       'axismeld.wrinkle', modes=O, invoke=True, replayable=False, requires='selection',
+       kwargs={'show_options': False}, maya=('WrinkleTool',),
+       source='scripts/modules/axismeld/wrinkle.py',
+       difference='Create a live wrinkle on a mesh copy using distance to an open 3D curve. May affect both sides'),
+    op('deform.wrinkle.options', 'Wrinkle Copy Options…', 'Deform',
+       'axismeld.wrinkle', modes=O, invoke=True, replayable=False, requires='selection',
+       kwargs={'show_options': True}, maya=('WrinkleToolOptions',),
+       source='scripts/modules/axismeld/wrinkle.py',
+       difference='Set the width, depth and display offset of the wrinkle copy'),
     op('deform.sculpt', 'Sphere Cast with Empty Controller…', 'Deform',
        'axismeld.sculpt_cast', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'show_options': False}, maya=('CreateSculptDeformer',),
@@ -1373,6 +1399,7 @@ for _options in (False, True):
                      source='source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_border.py',
                      difference=('Choose the first and last U and V borders. Periodic directions have no border.'
                                  if _options else 'Select visible border control points of one open NURBS patch.')))
+_specs.extend(asset_control_entries.SPECS)
 for _identifier, _label, _action, _rtc, _hint in (
         ('asset.add_members', 'Add to Asset', 'ADD', 'AddToContainer',
          'Link the selection to a standalone collection asset after previewing its members'),

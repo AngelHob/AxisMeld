@@ -7,7 +7,7 @@ No command text from Maya or from a user profile is evaluated here.
 """
 from hashlib import sha256
 
-from . import bezier_hotbox, hotbox_generate, hotbox_uv
+from . import asset_control_entries, bezier_hotbox, hotbox_generate, hotbox_uv
 from .context_hotbox import COMPONENT_ROOT
 from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
@@ -147,6 +147,9 @@ _VIEWPORT_SETTINGS = {
     for suffix, (source, command, label, _) in VIEWPORT_SETTINGS.items()
 }
 LIVE_INDICATORS = {
+    'modify.fluids': '',
+    'modify.ncloths': '',
+    'modify.particles': '',
     # Selection-scoped review dialogs do not represent a scene-wide on/off switch.
     'modify.constraints': '',
     'modify.ik_solvers': '',
@@ -208,6 +211,7 @@ _LIGHT_MENU = 'maya.modeling.mesh_display.color_material_channel'
 _STUDIO_CHOICE = _LIGHT_MENU + '.studio'
 _BAKE_MENU = 'maya.modeling.mesh_display.assign_existing_set'
 _BAKE_CHOICE = _BAKE_MENU + '.choose'
+_CONTROLS = 'maya.common.modify.asset.axismeld_controls'
 _ASSET_MENU = 'maya.common.modify.asset.advanced_assets.set_current_asset'
 _ASSET_CHOICE = _ASSET_MENU + '.choose'
 
@@ -219,6 +223,9 @@ def _binding(reference, root_id, candidates):
             reference.get('maya_command') == '' and tuple(reference.get('path', ())) ==
             ('Modify', 'Convert', 'Convert XGen Primitives to Polygons')):
         return 'object.hair_to_polygons', SPECS['object.hair_to_polygons'].difference
+    if (root_id == 'common.modify' and reference.get('id') == _CONTROLS and
+            reference.get('kind') == 'item' and not identity and not reference.get('children')):
+        return 'asset.controls', SPECS['asset.controls'].difference
     if (root_id == 'common.modify' and reference.get('id') == _ASSET_CHOICE and
             reference.get('kind') == 'item' and not identity and not reference.get('children')):
         return 'asset.choose_current', SPECS['asset.choose_current'].difference
@@ -358,6 +365,14 @@ def visible_children(reference):
                               if row['id'] == 'maya.common.display.heads_up_display.viewport_renderer'),
                              len(children))
                 return (*children[:index], item, *children[index:])
+    if (reference.get('id') == 'maya.common.modify.asset' and reference.get('kind') == 'menu' and
+            not any(row.get('id') == _CONTROLS for row in children)):
+        label = SPECS['asset.controls'].label
+        pos = next((i for i, row in enumerate(children) if row.get('maya_command') == 'PublishAttributes'),
+                   len(children))
+        return (*children[:pos], dict(id=_CONTROLS, kind='item', label=label, indicator='',
+                                      path=(*reference['path'], label), maya_command='', children=()),
+                *children[pos:])
     if (reference.get('id') == _ASSET_MENU and reference.get('kind') == 'menu' and
             len(children) == 1 and children[0].get('maya_command') == 'ClearCurrentContainer'):
         # Never turn the names in a .blend into executable commands in the menu.
@@ -429,7 +444,9 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
-    'modify.constraints', 'modify.ik_solvers', 'deform.sculpt',
+    'modify.fluids', 'modify.ncloths', 'modify.particles',
+    *asset_control_entries.ICONS,
+    'modify.constraints', 'modify.ik_solvers', 'deform.sculpt', 'deform.wrinkle',
     'deform.prune_cluster', 'deform.prune_lattice', 'deform.prune_sculpt', 'deform.prune_wire',
     'deform.jiggle_cache', 'deform.jiggle_cache_attributes',
     'deform.pose_correction', 'deform.pose_interpolator', 'deform.jiggle', 'deform.paint_jiggle',

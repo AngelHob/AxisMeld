@@ -7,7 +7,7 @@ from .modeling_common import NURBS_OPTIONS, nurbs_option
 from . import edit_by_type, edit_keys, sculpt_targets
 from . import file_workflows, mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
 from . import create_object_entries, pane_renderer, viewport_actions
-from . import stroke_convert_entries
+from . import asset_control_entries, stroke_convert_entries
 from .modeling_mesh import NORMAL_OPTIONS, normal_option
 from .modeling_registry import SPECS
 from .modeling_shapes import CURVE_OPTIONS, curve_option
@@ -59,6 +59,7 @@ _MATCH_BOXES = {
 
 
 _MODIFY_BOXES = {
+    **asset_control_entries.BOXES,
     'modify.paint_color_attribute': ('paint_attributes_tool', 'ArtPaintAttrTool'),
     'asset.add_members': ('asset.add_to_asset', 'AddToContainer'),
     'asset.remove_members': ('asset.remove_from_asset', 'RemoveFromContainer'),
@@ -336,7 +337,7 @@ _RESOLVERS = {
     'modeling.mesh_display': _mesh_display_option,
 }
 DIALOGS = frozenset({
-    'deform.sculpt.options',
+    'deform.sculpt.options', 'deform.wrinkle.options',
     'deform.jiggle_cache.options',
     'deform.pose_interpolator.options', 'deform.jiggle.options', 'deform.paint_jiggle.options',
     'object.hair_to_polygons.options',
@@ -391,6 +392,9 @@ def extension_options(used):
 
 
 def resolve(root, reference, command):
+    if (root == 'modeling.deform' and command == 'deform.wrinkle' and
+            _fixed_pair(reference, 'maya.modeling.deform.wrinkle', 'WrinkleTool')):
+        return command + '.options', SPECS[command + '.options'].difference
     if (root == 'modeling.deform' and command == 'deform.sculpt' and
             _fixed_pair(reference, 'maya.modeling.deform.sculpt', 'CreateSculptDeformer')):
         return command + '.options', SPECS[command + '.options'].difference

@@ -132,6 +132,7 @@ WINDOW_ADAPTERS = {
     'window.motion_trail': ('maya.common.windows.animation_editors.motion_trail_editor', 'OpenMotionTrailEditor'),
     'window.ghosting_editor': ('maya.common.windows.animation_editors.ghosting_editor', 'OpenGhostEditor'),
     'window.pose_assets': ('maya.common.windows.animation_editors.pose_editor', 'PoseEditor'),
+    'window.quick_rig': ('maya.common.windows.animation_editors.quick_rig', 'QuickRigEditor'),
     'window.ik_editor': ('maya.common.windows.animation_editors.humanik', 'HIKCharacterControlsTool'),
     'window.hair_curves': ('maya.common.windows.modeling_editors.xgen_editor', 'OpenXGenEditor'),
     'window.stroke_paint': ('maya.common.windows.modeling_editors.paint_effects', 'PaintEffectsWindow'),
@@ -182,6 +183,8 @@ for _key, _label, _icon, _hint in (
          'Edit passes on the current view layer using the active render engine'),
         ('window.camera_markers', 'Camera Markers (Frame Switching)...', 'CAMERA_DATA',
          'Go to a timeline marker or bind the active camera for scene and render camera cuts'),
+        ('window.quick_rig', 'Quick Rig', 'ARMATURE_DATA',
+         'Place a starter bone, edit an armature or open native armature binding tools'),
         ('window.ik_editor', 'Armature IK Editor', 'CON_KINEMATIC',
          'Inspect IK and Spline IK on the active armature and locate the owner bone in Pose Mode'),
         ('window.hair_curves', 'Hair Curves Editor', 'CURVES_DATA',
@@ -398,6 +401,7 @@ OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
     *distribution_menu.ACTIONS, *cache_menu.ACTIONS, 'create.geometry_nodes_modifier',
     'window.field_weights', 'window.deformer_links', 'window.key_links', 'window.pass_links',
     'window.camera_markers',
+    'window.quick_rig',
     'window.ik_editor',
     'window.hair_curves',
     'window.motion_trail', 'window.ghosting_editor', 'window.pose_assets', 'window.stroke_paint', *STEREO_EDITS,
@@ -473,6 +477,9 @@ def _object_editor(key):
     if key in _MEMBERSHIP:
         from . import selection_relationships
         return selection_relationships
+    if key == 'window.quick_rig':
+        from . import window_quick_rig
+        return window_quick_rig
     if key == 'window.ik_editor':
         from . import window_ik
         return window_ik

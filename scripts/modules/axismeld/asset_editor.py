@@ -369,7 +369,7 @@ class AXISMELD_OT_asset_editor(bpy.types.Operator):
             right.label(text=_t(context, 'Current collection asset', '当前集合资产'), icon='PINNED', translate=False)
         if self.action == 'CURRENT':
             right.label(text=title + ' · ' + item.name, icon='OUTLINER_COLLECTION', translate=False)
-            right.label(text=_t(context, 'Default for member commands only', '仅作为成员操作的默认集合'),
+            right.label(text=_t(context, 'Current for members and published controls', '用于成员和公开控件操作'),
                         translate=False)
             right.label(text=_t(context, 'New objects are not added automatically', '新物体不会自动加入'),
                         translate=False)

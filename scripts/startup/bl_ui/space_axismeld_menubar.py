@@ -22,7 +22,7 @@ from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor
                        window_camera_markers,
                        window_playblast, window_render_properties)
 from axismeld import asset_cleanup, brush_presets, channel_cleanup, layer_cleanup, layer_static
-from axismeld import driver_cleanup, rigid_cleanup, window_ik
+from axismeld import driver_cleanup, rigid_cleanup, window_ik, window_quick_rig
 from axismeld import surface_ink, type_unlink, window_evaluation, window_node_groups
 from axismeld import edit_by_type_ui, edit_keys_ui, key_bake, key_range_options
 from axismeld import file_format_options, file_reference_options, file_save_options
@@ -1639,7 +1639,7 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *window_key_links.classes, *window_pass_links.classes,
             *window_camera_markers.classes,
             *window_playblast.classes, *window_node_choice.classes,
-            *driver_cleanup.classes, *rigid_cleanup.classes, *window_ik.classes,
+            *driver_cleanup.classes, *rigid_cleanup.classes, *window_ik.classes, *window_quick_rig.classes,
             *asset_cleanup.classes, *channel_cleanup.classes, *layer_cleanup.classes,
             *type_unlink.classes, *layer_static.classes, *brush_presets.classes, *surface_ink.classes,
             *edit_by_type_ui.classes, *edit_keys_ui.classes, *key_bake.classes, *key_range_options.classes,

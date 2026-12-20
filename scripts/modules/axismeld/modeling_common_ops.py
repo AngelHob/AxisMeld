@@ -21,7 +21,9 @@ from . import group_options, joint_size, manual_lods, model_lods, parent_options
 from . import jiggle_cache, jiggle, pose_correction, pose_interpolator, scene_assembly, transfer_attribute_options, view_target_filters
 from . import align_objects_options, align_tool, normal_move_options, point_to_point
 from . import bounds_options, convert_preview, convert_type_displace, display_options, edges_to_curve, pivot_options
-from . import constraint_mute, prune_groups, sculpt_cast
+from . import asset_attach, asset_controls, asset_fields, asset_locks, asset_nodes, asset_templates
+from . import simulation_view
+from . import constraint_mute, prune_groups, sculpt_cast, wrinkle
 from . import hair_mesh, liquid_mesh, point_mesh
 from . import joint_mask, mask_return, mask_select, object_walk, particle_mask, pixel_move
 from . import asset_members, create_asset, create_camera, create_light, create_set, curve_create_options, free_image_plane
@@ -2224,8 +2226,15 @@ COMMAND_POLLS = {
     **visibility_families.COMMAND_POLLS, **select_bones.COMMAND_POLLS,
     **convert_type_displace.COMMAND_POLLS, **pixel_move.COMMAND_POLLS,
     **constraint_mute.COMMAND_POLLS,
+    **asset_controls.COMMAND_POLLS,
+    **asset_nodes.COMMAND_POLLS,
+    **asset_fields.COMMAND_POLLS,
+    **asset_locks.COMMAND_POLLS,
+    **asset_templates.COMMAND_POLLS,
     **prune_groups.COMMAND_POLLS,
+    **simulation_view.COMMAND_POLLS,
     **sculpt_cast.COMMAND_POLLS,
+    **wrinkle.COMMAND_POLLS,
     **hair_mesh.COMMAND_POLLS,
     **point_mesh.COMMAND_POLLS,
     **liquid_mesh.COMMAND_POLLS,
@@ -2333,7 +2342,10 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *camera_cuts.classes,
            *attribute_sample_options.classes, *visibility_families.classes, *select_bones.classes,
            *convert_type_displace.classes, *pixel_move.classes, *mask_select.classes, *object_walk.classes,
-           *constraint_mute.classes, *prune_groups.classes, *sculpt_cast.classes,
+           *asset_attach.classes, *asset_controls.classes, *asset_nodes.classes,
+           *asset_fields.classes, *asset_locks.classes, *asset_templates.classes,
+           *simulation_view.classes,
+           *constraint_mute.classes, *prune_groups.classes, *sculpt_cast.classes, *wrinkle.classes,
            *hair_mesh.classes, *point_mesh.classes, *liquid_mesh.classes,
            *joint_mask.classes, *mask_return.classes, *particle_mask.classes,
            *stroke_convert.classes, *stroke_nurbs.classes, *texture_to_geometry.classes, *illustrator_create.classes,

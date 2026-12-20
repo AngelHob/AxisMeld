@@ -95,6 +95,10 @@ def _read(context, collection, remove, hierarchy):
                     raise ValueError('不支持嵌套集合实例', 'Nested collection instances are not supported')
             parents.append((uid, obj.parent.session_uid if obj.parent else 0))
         if remove and change:
+            # A lock receipt needs its original collection member to restore the axes.
+            from . import asset_locks
+            if any(r.obj and r.obj.session_uid in change for r in asset_locks._read(collection)):
+                raise ValueError('请先还原该成员的资产变换锁', 'Restore asset transform locks before removing members')
             if change == members:
                 raise ValueError('资产集合至少要保留一个成员', 'Keep at least one member in the asset')
             # Eligible objects also have a real link in the current scene.

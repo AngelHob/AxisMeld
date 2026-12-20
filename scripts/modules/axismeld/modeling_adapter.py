@@ -8,6 +8,7 @@ from .modeling_registry import SPECS
 from .modeling_mesh import VERTEX_BAKE, VERTEX_PRELIGHT
 from .modeling_common import CAMERA_CLEAR, CAMERA_VISIBILITY, WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
+from . import asset_control_entries
 from . import sculpt_targets
 from . import color_preview, sculpt_brushes, select_bones_entries
 
@@ -456,6 +457,18 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if call.operator in {'axismeld.jiggle_cache', 'axismeld.jiggle_cache_range'}:
         from . import jiggle_cache
         return _cached(cache, ('jiggle_cache', command), lambda: jiggle_cache.available(context, command))
+    if command in asset_control_entries.BACKENDS:
+        from . import asset_controls, asset_fields, asset_locks, asset_nodes, asset_templates
+        backends = {'asset_controls': asset_controls, 'asset_fields': asset_fields, 'asset_locks': asset_locks,
+                    'asset_nodes': asset_nodes, 'asset_templates': asset_templates}
+        module = backends[asset_control_entries.BACKENDS[command]]
+        return _cached(cache, ('asset_controls', command), lambda: module.available(context, command))
+    if call.operator == 'axismeld.wrinkle':
+        from . import wrinkle
+        return _cached(cache, ('wrinkle', command), lambda: wrinkle.available(context, command))
+    if call.operator == 'axismeld.simulation_view':
+        from . import simulation_view
+        return _cached(cache, ('simulation_view', command), lambda: simulation_view.available(context, command))
     if call.operator == 'axismeld.sculpt_cast':
         from . import sculpt_cast
         return _cached(cache, ('sculpt_cast', command), lambda: sculpt_cast.available(context, command))
@@ -564,6 +577,8 @@ def run(context, command, *, invoke=True):
         return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
     if not invoke and command in CAMERA_CLEAR:
         return {'CANCELLED'}
+    if not invoke and command in asset_control_entries.BACKENDS:
+        return {'CANCELLED'}
     if not invoke and command in {'asset.choose_current', 'asset.select_contents',
                                   'asset.add_members', 'asset.add_members.options',
                                   'asset.remove_members', 'asset.remove_members.options',
@@ -580,6 +595,8 @@ def run(context, command, *, invoke=True):
     if not invoke and command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         return {'CANCELLED'}
     if not invoke and (command.startswith('deform.paint_') or command in {
+            'deform.wrinkle', 'deform.wrinkle.options',
+            'modify.fluids', 'modify.ncloths', 'modify.particles',
             'modify.constraints', 'modify.ik_solvers', 'deform.sculpt', 'deform.sculpt.options',
             'deform.prune_cluster', 'deform.prune_lattice', 'deform.prune_sculpt', 'deform.prune_wire',
             'deform.pose_correction', 'deform.pose_interpolator', 'deform.pose_interpolator.options',

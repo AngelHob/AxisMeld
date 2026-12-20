@@ -31,6 +31,8 @@ def _local(item):
 def _risk(item):
     if not _local(item) or item.is_embedded_data or item.is_property_readonly('use_fake_user'):
         return _READ_ONLY
+    if '_axismeld_asset_locks_v1' in item:
+        return 'Restore the recorded asset transform locks first'
     # A single incoming collection link already accounts for one real user.
     # Other scene links, other parents and instance objects also count as users.
     if item.users - int(item.use_fake_user) != 1:

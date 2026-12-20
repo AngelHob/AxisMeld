@@ -8,7 +8,7 @@ text is provenance, never code. This tree is separate from the hotbox protocol.
 from copy import deepcopy
 from hashlib import sha256
 
-from . import bezier_hotbox
+from . import asset_control_entries, bezier_hotbox
 from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
                                 visible_children)
 from .menubar_actions import (ACTIONS, ACTION_OPTIONS, CACHE_ROWS, CREATE_BINDINGS, PANEL_BINDINGS, PANEL_ROWS,
@@ -224,6 +224,7 @@ ROOT_ICONS = {
     'menubar.cache': 'FILE_CACHE', 'menubar.help': 'HELP',
 }
 KEY_ICONS = {
+    **asset_control_entries.ICONS,
     'color.attribute_active': 'VIEWZOOM',
     'color.attribute_editor': 'GROUP_VCOL',
     'color.key_selected': 'KEY_HLT',
@@ -282,6 +283,10 @@ KEY_ICONS = {
     'display.show_attached_hair': 'HIDE_OFF',
     'deform.pose_correction': 'SHAPEKEY_DATA',
     'deform.pose_interpolator': 'DRIVER',
+    'deform.wrinkle': 'MOD_WAVE',
+    'modify.fluids': 'MOD_FLUIDSIM',
+    'modify.ncloths': 'MOD_CLOTH',
+    'modify.particles': 'MOD_PARTICLES',
     'deform.sculpt': 'MOD_CAST',
     'deform.prune_cluster': 'HOOK',
     'deform.prune_lattice': 'MOD_LATTICE',
