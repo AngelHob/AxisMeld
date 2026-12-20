@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R900 · 本地交互预览与旧版工具架兼容
+
+- 按[接手指南](development/2026-12-20-workflow-guide.md)阅读 R900 的运行记录。搜索长路径会挤压操作名，后续优先核对。专业模块和工程交换保持现状，整包长测沿用原计划。
+
 ## 2026-12-20 · R895–R900 · 修复折叠后退出，复核层、拍屏和热盒边界（逐项验证）
 
 - [R900 交接](development/2026-12-20-interaction-handoff.md)只从新安装树准备独立预览。依[实测记录](compatibility/2026-12-20-interaction-preview.md)延续原编号，优先未覆盖的实际操作。设备、长时间使用、专业模块与跨软件工程按原范围分开。

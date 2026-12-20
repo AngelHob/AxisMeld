@@ -202,6 +202,67 @@ def _cloud_ui(api):
         prefs.language, prefs.use_translate_interface = original
 
 
+def _cloud_search(api):
+    """Compare native Ctrl-F results to an empty search without accepting a command."""
+    import numpy as np
+    from axismeld_r4_channel_cases import _changed, _panel_image
+
+    ctx, win = bpy.context, api['win']
+    tap, wait, put = api['tap'], api['wait'], api['put']
+    region = api['loc']()[1]
+
+    def state():
+        with api['view']():
+            return (ctx.mode, win.workspace.session_uid, tuple(o.session_uid for o in ctx.scene.objects),
+                    ctx.active_object.session_uid, tuple(o.session_uid for o in ctx.selected_objects))
+
+    initial = state()
+    before = _panel_image(api, region, 'search-before')
+
+    def search(query):
+        yield from tap('F', ctrl=True, count=8)
+        for ch in query:
+            key = 'SPACE' if ch == ' ' else ch.upper()
+            put(key, unicode=ch)
+            put(key, 'RELEASE')
+        yield from wait(9)
+        image = _panel_image(api, region, 'search-' + query.replace(' ', '-'))
+        yield from tap('ESC', count=7)
+        assert not win.modal_operators and state() == initial, query
+        return image
+
+    empty = yield from search('qzxqzxqzx')
+    probe = yield from search('zwzwzwzwzwzwzw')
+    assert _changed(before, empty) > 2500
+    # Locate the text field using two impossible queries. Compare the remaining
+    # rows in the same window so the test cannot pass if the popup never opened.
+    ys = np.flatnonzero(np.max(np.abs(empty - probe), axis=(1, 2)) > .04)
+    assert len(ys) and 5 <= ys[-1] - ys[0] < 32, ys
+    rows = np.arange(len(empty))
+    outside = (rows < ys[0] - 5) | (rows > ys[-1] + 5)
+    local = yield from search('select all')
+    found = _changed(local[outside], empty[outside])
+    assert found > 180, found
+    # The native search is fuzzy. "Create New Job" also finds Backburner and
+    # Create Joints. Keep unqualified screenshots, and check the original path
+    # when an unrelated command is returned for a leaf alone.
+    for group, query in (('', 'flow wedging'), ('flow wedging', 'create new job'),
+                         ('flow wedging', 'open job monitor'), ('flow', 'open web monitor'),
+                         ('generate', 'character generator'), ('generate', 'recap')):
+        current = yield from search(query)
+        text = _changed(current[~outside], empty[~outside])
+        different = _changed(current[outside], empty[outside])
+        api['log']('SEARCH_DELTA', query, text, different, found)
+        assert text > 20, query
+        if different >= 30 and group:
+            path = group + ' ' + query
+            qualified = yield from search(path)
+            assert _changed(qualified[~outside], current[~outside]) > 20, path
+            different = _changed(qualified[outside], empty[outside])
+            api['log']('SEARCH_QUALIFIED', path, different)
+        assert different < 30, query
+
+
 def cases():
     return [('entry_roster', _roster), ('entry_menus', _menus), ('entry_capture', _capture),
-            ('cloud_ui', _cloud_ui)]
+            ('cloud_ui', _cloud_ui), ('cloud_search', _cloud_search)]

@@ -17,6 +17,7 @@ CHECKS = (
     ("tests/python/axismeld_delivery_targets_test.py",),
     ("tests/python/axismeld_workflows_test.py",),
     ("tests/python/axismeld_shelf_config_test.py",),
+    ("tests/python/axismeld_cloud_retirement_test.py",),
     ("tests/python/axismeld_shelf_separator_test.py",),
     ("tests/python/axismeld_shelf_duplicate_test.py",),
     ("tests/python/axismeld_animation_render_test.py",),

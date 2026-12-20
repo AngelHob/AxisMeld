@@ -10,11 +10,17 @@ AxisMeld 官方版本永久免费，不销售软件，不设置付费功能，�
 
 AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、赞助或官方背书关系。Blender、Autodesk 和 Maya 等名称仅用于事实性说明软件基础及兼容目标。
 
-## 当前版本与开发入口 · 2026-12-18
+## 当前版本与开发入口 · 2026-12-20
 
 **[从现有代码继续开发](CONTRIBUTING.md)** · [最新开发分支](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) · [进度、可领取任务与验收标准](docs/ROADMAP.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md)
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。默认分支 `axismeld/integration` 保留较早的代码。普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](CONTRIBUTING.md)。
+
+### 交互开发预览 R900 · [源码](https://github.com/AngelHob/AxisMeld/commit/e5ac1819d20800ef8edc1e379df88b93b4f0a2c1)
+
+本分支已移除 Autodesk Flow 云作业及监视器、角色生成器和 ReCap 云项目。旧工具架会跳过这些按钮。网格编辑时 Ctrl+D 复制整个物体，组件复制保留在“编辑网格”。多切割过程中可先复制未切割物体，按 Q 只提交原件。已修复收起通道盒输入列表后立即退出时的重复释放。
+
+先在工程副本上试用。Maya 布局保存时会清除带 UV 的本地可写网格的接缝标记，包括隐藏或共享的网格。见[已验范围与限制](docs/compatibility/2026-12-20-interaction-preview.md)。以下 Selection 下载和操作说明对应 12 月 18 日的公开版本。
 
 ## Selection · Windows x64 生产试用
 

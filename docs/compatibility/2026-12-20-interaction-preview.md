@@ -33,14 +33,24 @@
 - 其余 930 个部分或未接入项分为其他专业菜单 774、UV 81、格式 67、按决定保灰 8。统计不涵盖纯键位、拖动体验或每一种工程状态。
 - 早期隔离窗口检查 1,482 个注册命令的 1,506 次操作器绑定、590 个不同操作器、1,510 个参数、758 个静态和 1 个动态枚举。属于实际程序注册核对，不代表逐个运行命令或逐个生成几何。原生热盒的 103 个布局、30 个模型和 30 个状态检查按受影响的失败项复跑后归并，保留首次差异。
 
+## R900 独立预览实测
+
+[程序对应源码 e5ac1819d20](https://github.com/AngelHob/AxisMeld/commit/e5ac1819d20800ef8edc1e379df88b93b4f0a2c1)。Windows x64，独立便携目录，现有安装、注册表和用户启动配置不变。R900 是本地开发预览编号，公开下载仍对应 Selection。没有制作新的安装包或签名。
+
+- 校验新安装目录和预览目录。比对 1,636 份脚本和 930 项资源，清单列出 7,283 个文件，含清单共 7,284 个。顶层只有一个可执行文件 `AxisMeld.exe`。测试后 `portable` 仅保留说明。
+- 该 EXE 在单独的 Windows 桌面以新配置启动，未指定 `--factory-startup`。验证首帧、默认布局、键位和偏好设置中的兼容入口。另一次启动依次运行 `cloud_ui` 和 `channel_inputs`，切完菜单后折叠修改器立即关闭，退出码 0。三次检查都只向临时配置写入。
+- Ctrl＋F 的 `cloud_search` 也返回 0。“Create New Job”首次断言失败，截图显示命中本地网络渲染和创建关节的近似名称。“ReCap”也会模糊匹配其他本地路径。五项命令按原菜单限定核对后均无相应结果，直接查“Flow Wedging”也没有结果。正向对照“Select All”可见，Esc 后场景未变。搜索中部分长路径会挤压右侧的操作名称，需单独跟进。
+- [人工清单](2026-09-14-manual-test-ledger.md)沿用 MS-01、BI-H01、RET-03、RET-14。保留 572 个编号、历史步骤和原有手工状态。网站继续指向已发布的下载，新增条件只对标明的开发版适用。
+
 ## 复查与边界
 
 在 Windows 用独立配置运行。下列入口分别使用新的输出目录，图形程序串行启动。只复查发生变化的入口。历史未验项按[原清单](../development/2026-12-19-interaction-worklist.md)保留。
 
 ```powershell
-python -B tests/python/axismeld_cloud_retirement_test.py
+python -B tools/axismeld/quickcheck.py --only axismeld_cloud_retirement_test validate_site
 python -B tests/python/axismeld_cloud_legacy.py --blender $exe --output "$out/legacy"
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/menu" --only cloud_ui
+python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/search" --only cloud_search
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/input" --only channel_inputs
 ```
 

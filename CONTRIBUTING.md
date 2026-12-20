@@ -1,6 +1,6 @@
 # 在现有 AxisMeld 上继续开发
 
-当前主线先看[操作与实现索引](docs/development/2026-12-20-interaction-map.md)和[主界面与建模接手指南](docs/development/2026-12-20-workflow-guide.md)，按入口找代码、设计和[待验记录](docs/development/2026-12-19-interaction-worklist.md)。交互预览 R17 和之后的源码处于不同阶段。这轮先完成功能，后续再集中逐项验证，整包长测另排。
+当前主线先看[操作与实现索引](docs/development/2026-12-20-interaction-map.md)和[主界面与建模接手指南](docs/development/2026-12-20-workflow-guide.md)，按入口找代码、设计和[待验记录](docs/development/2026-12-19-interaction-worklist.md)。先看 [R900 的实际运行范围](docs/compatibility/2026-12-20-interaction-preview.md)。R17 是历史预览。增量检查按入口去重，整包长测另排。涉及菜单、热盒、旧工具架时，用 `python -B tools/axismeld/quickcheck.py --only axismeld_cloud_retirement_test` 核对五个退役入口与保留项。
 
 ## 进入验收阶段后
 
