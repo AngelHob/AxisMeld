@@ -36,6 +36,7 @@
 #include "BLI_set.hh"
 #include "BLI_stack_c.hh"
 #include "BLI_string_utf8.hh"
+#include "BLI_time.hh"
 #include "BLI_vector.hh"
 
 #include "BLT_translation.hh"
@@ -448,6 +449,8 @@ struct KnifeTool_OpData : KnifeStroke {
   bool snap_midpoints;
   /** Zero keeps the native midpoint path outside the Maya tool. */
   bool axismeld_maya_modifiers = false;
+  bool point_snap_enabled = false;
+  ed::transform::AxisMeldSnapKeys point_snap_keys{};
   bool axismeld_perpendicular = false;
   float3 guide_axes[2]{};
   Vector<float2> step_marks;
@@ -467,6 +470,11 @@ struct KnifeTool_OpData : KnifeStroke {
   Vector<LoopTarget> loop_targets;
   bool ignore_edge_snapping;
   bool ignore_vert_snapping;
+
+  /* Only an isolated stroke-local press can replay a modal action on key-up. */
+  int point_tap = EVENT_NONE;
+  int point_press[2] = {};
+  double point_time = 0.0;
 
   NumInput num;
   float angle_snapping_increment; /* Degrees */
@@ -1616,6 +1624,16 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
     status.item(IFACE_("Click Opposite Empty Space to Slice"), ICON_MOUSE_LMB);
   }
   status.opmodal(IFACE_("Cut"), op->type, KNF_MODAL_ADD_CUT);
+  if (kcd->point_snap_enabled) {
+    using ed::transform::AxisMeldSnapKey;
+    const AxisMeldSnapKey key = kcd->point_snap_keys.active();
+    if (key == AxisMeldSnapKey::Grid) {
+      status.item(IFACE_("Snap to Grid"), ICON_EVENT_X);
+    }
+    else if (key == AxisMeldSnapKey::Vertex) {
+      status.item(IFACE_("Snap to Vertices"), ICON_EVENT_V);
+    }
+  }
   if (kcd->reposition.enabled) {
     status.item(IFACE_("Adjust Last Cut Point"), ICON_MOUSE_MMB_DRAG);
     status.item(IFACE_("Remove Last Cut Point"), ICON_EVENT_BACKSPACE);
@@ -2375,6 +2393,8 @@ static void knife_snap_curr(KnifeTool_OpData *kcd,
                             const float3 *curr_cage_constrain,
                             const float3 *fallback);
 
+static void knife_snap_draw_point(KnifeTool_OpData &data, const float2 &mouse);
+
 /* User has just clicked for first time or first time after a restart (E key).
  * Copy the current position data into prev. */
 static void knife_start_cut(KnifeTool_OpData *kcd, const float2 &mval)
@@ -2395,6 +2415,7 @@ static void knife_start_cut(KnifeTool_OpData *kcd, const float2 &mval)
   const bool saved_midpoints = kcd->snap_midpoints;
   kcd->snap_midpoints |= kcd->axismeld_snap_first;
   knife_snap_curr(kcd, mval, ray_orig, ray_dir, nullptr, nullptr);
+  knife_snap_draw_point(*kcd, mval);
   kcd->snap_midpoints = saved_midpoints;
   kcd->axismeld_snap_first = false;
   kcd->axismeld_restarting = false;
@@ -4597,6 +4618,191 @@ static void knife_snap_curr(KnifeTool_OpData *kcd,
   }
 }
 
+/* Grid projection is shared with the slice handles, not their independent snap keys. */
+static bool knife_grid_screen(const KnifeTool_OpData &data,
+                              const float2 &mouse,
+                              float2 &r_screen)
+{
+  const float spacing = ED_view3d_grid_view_scale(data.scene, data.vc.v3d, data.region, nullptr);
+  const RegionView3D &view = *data.vc.rv3d;
+  const int normal = !data.is_ortho ? 2 :
+                     ELEM(view.view, RV3D_VIEW_LEFT, RV3D_VIEW_RIGHT) ? 0 :
+                     ELEM(view.view, RV3D_VIEW_FRONT, RV3D_VIEW_BACK) ? 1 :
+                                                                       2;
+  float plane[4] = {};
+  plane[normal] = 1.0f;
+  float3 world;
+  if (!(spacing > 0) || !std::isfinite(spacing) ||
+      !ED_view3d_win_to_3d_on_plane(data.region, plane, mouse, true, world))
+  {
+    return false;
+  }
+  for (int i = 0; i < 3; i++) {
+    world[i] = std::round(world[i] / spacing) * spacing;
+  }
+  const auto clip = eV3DProjTest(V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR |
+                                 V3D_PROJ_TEST_CLIP_WIN);
+  return is_finite_v3(world) &&
+         ED_view3d_project_float_global(data.region, world, r_screen, clip) == V3D_PROJ_RET_OK;
+}
+
+static bool knife_point_vertex(KnifeTool_OpData &data,
+                               const float2 &mouse,
+                               KnifePosData &candidate)
+{
+  /* Use the raw pointer, not its projection onto the edge. Do not promote an
+   * unrelated vertex simply because it projects over an already acquired edge. */
+  float best_sq = square_f(18.0f * UI_SCALE_FAC);
+  bool found = false;
+  auto consider = [&](KnifeEdge *edge) {
+    if (edge->is_invalid || (edge->e && BM_elem_flag_test(edge->e, BM_ELEM_HIDDEN))) {
+      return;
+    }
+    for (KnifeVert *vert : {edge->v1, edge->v2}) {
+      float2 screen;
+      if (!vert->v || vert->is_invalid || vert->ob_index != candidate.ob_index ||
+          BM_elem_flag_test(vert->v, BM_ELEM_HIDDEN) ||
+          ED_view3d_project_float_global(data.region,
+                                         vert->cageco,
+                                         screen,
+                                         V3D_PROJ_TEST_CLIP_DEFAULT | V3D_PROJ_TEST_CLIP_FAR) !=
+              V3D_PROJ_RET_OK)
+      {
+        continue;
+      }
+      const float distance_sq = math::length_squared(screen - mouse);
+      if (distance_sq < best_sq &&
+          point_is_visible(&data, vert->cageco, screen, reinterpret_cast<BMElem *>(vert->v)))
+      {
+        best_sq = distance_sq;
+        candidate.edge = edge;
+        candidate.vert = vert;
+        candidate.cage = vert->cageco;
+        candidate.mval = screen;
+        found = true;
+      }
+    }
+  };
+  if (candidate.edge) {
+    consider(candidate.edge);
+  }
+  else {
+    for (LinkData &ref : *knife_get_face_kedges(&data, candidate.ob_index, candidate.bmface)) {
+      consider(static_cast<KnifeEdge *>(ref.data));
+    }
+  }
+  return found;
+}
+
+static bool knife_point_grid(KnifeTool_OpData &data,
+                             const float2 &mouse,
+                             KnifePosData &candidate)
+{
+  const float limit_sq = square_f(24.0f * UI_SCALE_FAC);
+  float2 grid;
+  if (!knife_grid_screen(data, mouse, grid) || math::length_squared(grid - mouse) > limit_sq) {
+    return false;
+  }
+
+  float3 origin, direction;
+  ED_view3d_win_to_ray_clipped(
+      data.vc.depsgraph, data.region, data.vc.v3d, grid, origin, direction, false);
+  candidate.vert = nullptr;
+  if (!candidate.edge) {
+    int index;
+    BMFace *face = knife_bvh_raycast(&data, origin, direction, 0.0f, nullptr, candidate.cage, &index);
+    if (!face || face != candidate.bmface || index != candidate.ob_index ||
+        !data.isolation.contains(face) || BM_elem_flag_test(face, BM_ELEM_HIDDEN))
+    {
+      return false;
+    }
+    if (!is_finite_v3(candidate.cage)) {
+      return false;
+    }
+    candidate.mval = grid;
+    /* Keep the exact grid ray on the face. Only promote an actual boundary hit,
+     * never a nearby edge within the normal interactive pick radius. */
+    KnifePosData boundary = candidate;
+    float distance_sq;
+    if (!knife_find_closest_edge_of_face(
+            &data, index, face, grid, nullptr, origin, direction, &boundary, &distance_sq) ||
+        distance_sq > square_f(KNIFE_FLT_EPS_PX_EDGE))
+    {
+      return point_is_visible(&data, candidate.cage, grid, reinterpret_cast<BMElem *>(face));
+    }
+    candidate = boundary;
+  }
+
+  KnifeEdge *edge = candidate.edge;
+  if (edge->is_invalid || (edge->e && BM_elem_flag_test(edge->e, BM_ELEM_HIDDEN))) {
+    return false;
+  }
+  if (data.curr.edge) {
+    /* Preserve the acquired silhouette even when the grid ray misses the surface. */
+    closest_ray_to_segment_v3(
+        origin, direction, edge->v1->cageco, edge->v2->cageco, candidate.cage);
+  }
+  const auto clip = V3D_PROJ_TEST_CLIP_DEFAULT | V3D_PROJ_TEST_CLIP_FAR;
+  if (!is_finite_v3(candidate.cage) ||
+      ED_view3d_project_float_global(data.region, candidate.cage, candidate.mval, clip) !=
+          V3D_PROJ_RET_OK ||
+      math::length_squared(candidate.mval - mouse) > limit_sq ||
+      !point_is_visible(&data, candidate.cage, candidate.mval, bm_elem_from_knife_edge(edge)))
+  {
+    return false;
+  }
+
+  /* Reuse an endpoint instead of making a coincident split, including temporary
+   * vertices created by an earlier segment in the same knife operation. */
+  const float2 edge_screen = candidate.mval;
+  for (KnifeVert *vert : {edge->v1, edge->v2}) {
+    float2 screen;
+    if (ED_view3d_project_float_global(data.region, vert->cageco, screen, clip) ==
+            V3D_PROJ_RET_OK &&
+        math::length_squared(screen - edge_screen) <= square_f(KNIFE_FLT_EPS_PX_VERT))
+    {
+      if (candidate.vert || vert->is_invalid || math::length_squared(screen - mouse) > limit_sq ||
+          (vert->v && BM_elem_flag_test(vert->v, BM_ELEM_HIDDEN)) ||
+          !point_is_visible(&data,
+                            vert->cageco,
+                            screen,
+                            vert->v ? reinterpret_cast<BMElem *>(vert->v) :
+                                      bm_elem_from_knife_edge(edge)))
+      {
+        return false;
+      }
+      candidate.vert = vert;
+      candidate.mval = screen;
+      candidate.cage = vert->cageco;
+    }
+  }
+  return true;
+}
+
+static void knife_snap_draw_point(KnifeTool_OpData &data, const float2 &mouse)
+{
+  using ed::transform::AxisMeldSnapKey;
+  const AxisMeldSnapKey key = data.point_snap_keys.active();
+  if (!ELEM(key, AxisMeldSnapKey::Grid, AxisMeldSnapKey::Vertex) || !data.axismeld_edge_snap ||
+      !data.is_interactive || data.slice.active || data.snap_midpoints || data.ignore_edge_snapping ||
+      data.ignore_vert_snapping || data.axis_constrained || data.angle_snapping ||
+      data.curr.is_space() || !data.curr.bmface)
+  {
+    return;
+  }
+
+  /* Through cutting affects line intersections, not the added point magnet. */
+  KnifePosData candidate = data.curr;
+  const bool through = data.cut_through;
+  data.cut_through = false;
+  const bool found = key == AxisMeldSnapKey::Grid ? knife_point_grid(data, mouse, candidate) :
+                                                   knife_point_vertex(data, mouse, candidate);
+  data.cut_through = through;
+  if (found) {
+    data.curr = candidate;
+  }
+}
+
 /**
  * \return true when `kcd->curr.co` & `kcd->curr.cage` are set.
  *
@@ -4675,6 +4881,9 @@ static void knife_snap_update_from_mval(KnifeTool_OpData *kcd, const float2 &mva
                   ray_dir,
                   is_constrained ? &curr_cage_constrain : nullptr,
                   is_constrained ? &fallback : nullptr);
+  if (!is_constrained) {
+    knife_snap_draw_point(*kcd, mval);
+  }
 }
 
 /**
@@ -5345,6 +5554,38 @@ static wmOperatorStatus knife_cancel_changed_isolation(bContext *C, wmOperator *
   return knife_discard_stroke(C, op);
 }
 
+/* Also used by the first-point preview. A custom press or release must keep its
+ * normal timing, even if it happens to map to the same action as the default. */
+static bool knife_point_snap_binding(const wmKeyMap *map, const int type)
+{
+  if (!map || (map->flag & KEYMAP_USER_MODIFIED) || !ELEM(type, EVT_XKEY, EVT_VKEY)) {
+    return false;
+  }
+  const int action = type == EVT_XKEY ? KNF_MODAL_X_AXIS : KNF_MODAL_DEPTH_TEST_TOGGLE;
+  bool found = false;
+  for (const wmKeyMapItem &item : map->items) {
+    if (item.type != type) {
+      continue;
+    }
+    if (found || item.id < 0 || (item.flag & (KMI_USER_MODIFIED | KMI_INACTIVE)) ||
+        item.propvalue != action || item.val != KM_PRESS || item.keymodifier || item.shift ||
+        item.ctrl || item.alt || item.oskey || item.hyper)
+    {
+      return false;
+    }
+    found = true;
+  }
+  return found;
+}
+
+static ed::transform::AxisMeldSnapKey knife_point_key(const int type)
+{
+  using ed::transform::AxisMeldSnapKey;
+  return type == EVT_XKEY ? AxisMeldSnapKey::Grid :
+         type == EVT_VKEY ? AxisMeldSnapKey::Vertex :
+                            AxisMeldSnapKey::None;
+}
+
 /* A plain Ctrl binding misses transitions while Shift temporarily suppresses snapping.
  * Let the actual modal map match first. Only complete the unchanged default pair here. */
 static int knife_axismeld_step_transition(bContext *C,
@@ -5715,6 +5956,7 @@ static bool knife_point_event(KnifeTool_OpData &data,
       return false;
     }
     if (event.modifier || event.keymodifier != EVENT_NONE || !inside ||
+        (data.point_snap_enabled && data.point_snap_keys.size) ||
         !((middle && event.val == KM_PRESS) || (left && event.prev_val == KM_PRESS)) ||
         !knife_points_editable(data))
     {
@@ -5800,25 +6042,7 @@ static bool knife_slice_snap(KnifeTool_OpData &data, const float2 &mouse, float2
   const auto clip = eV3DProjTest(V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR |
                                  V3D_PROJ_TEST_CLIP_WIN);
   if (key == AxisMeldSnapKey::Grid) {
-    const float spacing = ED_view3d_grid_view_scale(data.scene, data.vc.v3d, data.region, nullptr);
-    const RegionView3D &view = *data.vc.rv3d;
-    const int normal = !data.is_ortho ? 2 :
-                       ELEM(view.view, RV3D_VIEW_LEFT, RV3D_VIEW_RIGHT) ? 0 :
-                       ELEM(view.view, RV3D_VIEW_FRONT, RV3D_VIEW_BACK) ? 1 :
-                                                                         2;
-    float plane[4] = {};
-    plane[normal] = 1.0f;
-    float3 world;
-    if (!(spacing > 0) || !std::isfinite(spacing) ||
-        !ED_view3d_win_to_3d_on_plane(data.region, plane, mouse, true, world))
-    {
-      return false;
-    }
-    for (int i = 0; i < 3; i++) {
-      world[i] = std::round(world[i] / spacing) * spacing;
-    }
-    return is_finite_v3(world) &&
-           ED_view3d_project_float_global(data.region, world, r_screen, clip) == V3D_PROJ_RET_OK;
+    return knife_grid_screen(data, mouse, r_screen);
   }
   if (key != AxisMeldSnapKey::Vertex) {
     return false;
@@ -5981,6 +6205,12 @@ static void knife_slice_begin(KnifeTool_OpData &data,
 {
   KnifeSlice &slice = data.slice;
   slice.pending = slice.waiting_for_second = false;
+  if (data.point_snap_enabled) {
+    slice.snap_keys = data.point_snap_keys;
+    data.point_snap_keys = {};
+    data.point_snap_enabled = false;
+    data.point_tap = EVENT_NONE;
+  }
   slice.active = true;
   slice.quick = quick;
   slice.button = quick ? MIDDLEMOUSE : LEFTMOUSE;
@@ -6001,6 +6231,10 @@ static void knife_slice_begin(KnifeTool_OpData &data,
   data.show_dist_angle = false;
   data.mode = MODE_DRAGGING;
   knife_recalc_ortho(&data);
+  float2 snapped_start;
+  if (knife_slice_snap(data, slice.ends[0], snapped_start)) {
+    slice.ends[0] = slice.original[0] = snapped_start;
+  }
   knife_slice_update(data);
 }
 
@@ -6173,7 +6407,9 @@ static bool knife_maya_input(bContext *C,
     ED_region_tag_redraw(data.region);
     return true;
   }
-  if (left && event.prev_val == KM_PRESS && event.modifier == KM_SHIFT && !event.keymodifier &&
+  if (left && event.prev_val == KM_PRESS && event.modifier == KM_SHIFT &&
+      (!event.keymodifier ||
+       (data.point_snap_enabled && data.point_snap_keys.held(knife_point_key(event.keymodifier)))) &&
       data.mode == MODE_DRAGGING && !data.reposition.button && !data.is_drag_hold &&
       !data.angle_snapping && !data.axis_constrained)
   {
@@ -6187,6 +6423,92 @@ static bool knife_maya_input(bContext *C,
     }
   }
   return false;
+}
+
+/* Track interruptions before the numeric input, navigation and tool handoff paths
+ * can return early. Only one completely independent key can ever be a tap. */
+static void knife_point_snap_interrupt(KnifeTool_OpData &data, const wmEvent &event)
+{
+  if (event.type == WINDEACTIVATE) {
+    data.point_snap_keys.size = 0;
+    data.point_tap = EVENT_NONE;
+    return;
+  }
+  if (data.point_tap == EVENT_NONE || ISTIMER(event.type)) {
+    return;
+  }
+  const int type = event.type == EVT_MODAL_MAP ? event.prev_type : event.type;
+  const bool own = type == data.point_tap;
+  if (event.modifier || (ISMOUSE_MOTION(type) && WM_event_drag_test(&event, data.point_press)) ||
+      (!own && (event.type == EVT_MODAL_MAP || ISKEYBOARD_OR_BUTTON(type) ||
+                ISMOUSE_WHEEL(type) || ISMOUSE_GESTURE(type) || ISNDOF(type))))
+  {
+    data.point_tap = EVENT_NONE;
+  }
+}
+
+static bool knife_point_snap_event(bContext *C,
+                                   wmOperator *op,
+                                   KnifeTool_OpData &data,
+                                   const wmEvent &event,
+                                   const float2 &mouse,
+                                   int &action)
+{
+  using ed::transform::AxisMeldSnapKey;
+  const int type = event.type == EVT_MODAL_MAP ? event.prev_type : event.type;
+  const int value = event.type == EVT_MODAL_MAP ? event.prev_val : event.val;
+  const AxisMeldSnapKey key = knife_point_key(type);
+  if (key == AxisMeldSnapKey::None || !ELEM(value, KM_PRESS, KM_RELEASE)) {
+    return false;
+  }
+  auto &keys = data.point_snap_keys;
+  const int original = type == EVT_XKEY ? KNF_MODAL_X_AXIS : KNF_MODAL_DEPTH_TEST_TOGGLE;
+  const wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);
+  const bool mapped = knife_point_snap_binding(map, type);
+  const bool ordinary = !data.step_edge && !data.reposition.button &&
+                        !hasNumInput(&data.num) && !ED_numinput_is_editing_expression(data.num);
+  const bool inside = CTX_wm_area(C) &&
+                      BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event.xy) == data.region;
+  if (value == KM_PRESS) {
+    if (!ordinary || !inside || !mapped || action != original || event.modifier ||
+        (event.keymodifier && !keys.held(knife_point_key(event.keymodifier))))
+    {
+      return false;
+    }
+    if ((event.flag & WM_EVENT_IS_REPEAT) || keys.held(key)) {
+      return keys.held(key);
+    }
+    if (!keys.size && !data.is_drag_hold) {
+      data.point_tap = type;
+      data.point_time = BLI_time_now_seconds();
+      copy_v2_v2_int(data.point_press, event.xy);
+    }
+    keys.press(key);
+  }
+  else {
+    if (!keys.release(key)) {
+      return false;
+    }
+    const bool tap = data.point_tap == type && !event.modifier && !keys.size &&
+                     !data.is_drag_hold && ordinary && inside &&
+                     !WM_event_drag_test(&event, data.point_press) &&
+                     (BLI_time_now_seconds() - data.point_time) * 1000 <= U.dbl_click_time;
+    data.point_tap = EVENT_NONE;
+    if (action != -1 || !mapped) {
+      /* A live replacement binding owns its own release. */
+      return false;
+    }
+    if (tap) {
+      action = original;
+    }
+  }
+  /* Unlike a synthetic MOUSEMOVE, this cannot add a freehand cut. */
+  if (inside && ordinary && (value == KM_PRESS || action != KNF_MODAL_X_AXIS)) {
+    knifetool_update_mval(&data, mouse);
+  }
+  knife_update_header(C, op, &data);
+  ED_region_tag_redraw(data.region);
+  return value == KM_PRESS || action == -1;
 }
 
 static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEvent *event)
@@ -6218,6 +6540,10 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   bool handled = false;
   float snapping_increment_temp;
   const float2 mval = {float(event->mval[0]), float(event->mval[1])};
+
+  if (kcd->point_snap_enabled && !kcd->slice.active && kcd->point_snap_keys.size) {
+    knife_point_snap_interrupt(*kcd, *event);
+  }
 
   /* Keep ordinary point snapping and its finite hit list up to the second press.
    * A loose first point alone never makes a plane or commits an edit. */
@@ -6311,6 +6637,12 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
       knife_slice_prepare_output(*kcd);
       knife_add_cut(kcd);
     }
+  }
+
+  if (kcd->point_snap_enabled && !kcd->slice.active &&
+      knife_point_snap_event(C, op, *kcd, *event, mval, action))
+  {
+    return OPERATOR_RUNNING_MODAL;
   }
 
   if (kcd->axismeld_restarting && (event->modifier & KM_CTRL)) {
@@ -6728,43 +7060,41 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
     }
   }
 
-  /* Constrain axes with X,Y,Z keys. */
-  if (event->type == EVT_MODAL_MAP) {
-    if (ELEM(event->val, KNF_MODAL_X_AXIS, KNF_MODAL_Y_AXIS, KNF_MODAL_Z_AXIS)) {
-      if (event->val == KNF_MODAL_X_AXIS && kcd->constrain_axis != KNF_CONSTRAIN_AXIS_X) {
-        kcd->constrain_axis = KNF_CONSTRAIN_AXIS_X;
-        kcd->constrain_axis_mode = KNF_CONSTRAIN_AXIS_MODE_GLOBAL;
-        kcd->axis_string[0] = 'X';
-      }
-      else if (event->val == KNF_MODAL_Y_AXIS && kcd->constrain_axis != KNF_CONSTRAIN_AXIS_Y) {
-        kcd->constrain_axis = KNF_CONSTRAIN_AXIS_Y;
-        kcd->constrain_axis_mode = KNF_CONSTRAIN_AXIS_MODE_GLOBAL;
-        kcd->axis_string[0] = 'Y';
-      }
-      else if (event->val == KNF_MODAL_Z_AXIS && kcd->constrain_axis != KNF_CONSTRAIN_AXIS_Z) {
-        kcd->constrain_axis = KNF_CONSTRAIN_AXIS_Z;
-        kcd->constrain_axis_mode = KNF_CONSTRAIN_AXIS_MODE_GLOBAL;
-        kcd->axis_string[0] = 'Z';
+  /* Includes a clean X tap resolved on release, without synthesizing WM events. */
+  if (ELEM(action, KNF_MODAL_X_AXIS, KNF_MODAL_Y_AXIS, KNF_MODAL_Z_AXIS)) {
+    if (action == KNF_MODAL_X_AXIS && kcd->constrain_axis != KNF_CONSTRAIN_AXIS_X) {
+      kcd->constrain_axis = KNF_CONSTRAIN_AXIS_X;
+      kcd->constrain_axis_mode = KNF_CONSTRAIN_AXIS_MODE_GLOBAL;
+      kcd->axis_string[0] = 'X';
+    }
+    else if (action == KNF_MODAL_Y_AXIS && kcd->constrain_axis != KNF_CONSTRAIN_AXIS_Y) {
+      kcd->constrain_axis = KNF_CONSTRAIN_AXIS_Y;
+      kcd->constrain_axis_mode = KNF_CONSTRAIN_AXIS_MODE_GLOBAL;
+      kcd->axis_string[0] = 'Y';
+    }
+    else if (action == KNF_MODAL_Z_AXIS && kcd->constrain_axis != KNF_CONSTRAIN_AXIS_Z) {
+      kcd->constrain_axis = KNF_CONSTRAIN_AXIS_Z;
+      kcd->constrain_axis_mode = KNF_CONSTRAIN_AXIS_MODE_GLOBAL;
+      kcd->axis_string[0] = 'Z';
+    }
+    else {
+      /* Cycle through modes with repeated key presses. */
+      if (kcd->constrain_axis_mode != KNF_CONSTRAIN_AXIS_MODE_LOCAL) {
+        kcd->constrain_axis_mode++;
+        kcd->axis_string[0] += 32; /* Lower case. */
       }
       else {
-        /* Cycle through modes with repeated key presses. */
-        if (kcd->constrain_axis_mode != KNF_CONSTRAIN_AXIS_MODE_LOCAL) {
-          kcd->constrain_axis_mode++;
-          kcd->axis_string[0] += 32; /* Lower case. */
-        }
-        else {
-          kcd->constrain_axis = KNF_CONSTRAIN_AXIS_NONE;
-          kcd->constrain_axis_mode = KNF_CONSTRAIN_AXIS_MODE_NONE;
-        }
+        kcd->constrain_axis = KNF_CONSTRAIN_AXIS_NONE;
+        kcd->constrain_axis_mode = KNF_CONSTRAIN_AXIS_MODE_NONE;
       }
-      kcd->axis_constrained = (kcd->constrain_axis != KNF_CONSTRAIN_AXIS_NONE);
-      knifetool_disable_angle_snapping(kcd);
-
-      /* Needed so changes to constraints are re-evaluated without any cursor motion. */
-      knifetool_update_mval(kcd, mval);
-
-      do_refresh = true;
     }
+    kcd->axis_constrained = (kcd->constrain_axis != KNF_CONSTRAIN_AXIS_NONE);
+    knifetool_disable_angle_snapping(kcd);
+
+    /* Needed so changes to constraints are re-evaluated without any cursor motion. */
+    knifetool_update_mval(kcd, mval);
+
+    do_refresh = true;
   }
 
   if (kcd->mode == MODE_DRAGGING) {
@@ -6944,6 +7274,69 @@ static bool knife_preview_poll(bContext *C)
 
 /* Preset values are denominators >= 2. Zero means native behavior. */
 static constexpr int KNIFE_AXISMELD_CUSTOM_STEP = 1;
+
+/* A first point may inherit a key pressed before Knife was modal. Only take
+ * ownership of the preset LMB route, never a user's X/V gesture. */
+static bool knife_point_snap_inherit(bContext *C, const wmEvent &event)
+{
+  wmWindowManager *wm = CTX_wm_manager(C);
+  wmEvent key = event;
+  key.type = event.keymodifier;
+  key.keymodifier = EVENT_NONE;
+  key.val = KM_PRESS;
+  wmEvent click = event;
+  click.type = LEFTMOUSE;
+  click.val = KM_PRESS;
+  for (const char *name : {"Mesh", "Object Non-modal", "3D View", "3D View Generic",
+                           "AxisMeld Hotbox", "Frames", "Screen", "Window"})
+  {
+    wmKeyMap *map = WM_keymap_find_all_spaceid_or_empty(wm, name, SPACE_VIEW3D, RGN_TYPE_WINDOW);
+    if (!map || !WM_keymap_poll(C, map)) {
+      continue;
+    }
+    for (const wmKeyMapItem &item : map->items) {
+      if ((item.flag & KMI_INACTIVE) ||
+          (item.id > 0 && !(item.flag & KMI_USER_MODIFIED)))
+      {
+        continue;
+      }
+      if (WM_event_match(&key, &item) ||
+          (item.keymodifier == event.keymodifier && WM_event_match(&click, &item)))
+      {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+static void knife_point_snap_init(bContext *C,
+                                  KnifeTool_OpData &data,
+                                  const wmKeyMap *map,
+                                  const wmEvent &event)
+{
+  using ed::transform::AxisMeldSnapKey;
+  if (!data.axismeld_edge_snap || (U.flag & USER_AXISMELD_BLENDER_UI) ||
+      !map || (map->flag & KEYMAP_USER_MODIFIED) || !ED_view3d_axismeld_maya_panel(C))
+  {
+    return;
+  }
+  const wmKeyMap *tool = WM_keymap_find_all(
+      CTX_wm_manager(C), "3D View Tool: Edit Mesh, Knife", SPACE_VIEW3D, RGN_TYPE_WINDOW);
+  if (!tool || (tool->flag & KEYMAP_USER_MODIFIED)) {
+    return;
+  }
+  data.point_snap_enabled = true;
+  const AxisMeldSnapKey target = ed::transform::axismeld_view_snap_target(C);
+  if (ELEM(target, AxisMeldSnapKey::Grid, AxisMeldSnapKey::Vertex)) {
+    data.point_snap_keys.fallback = target;
+  }
+  if (!event.modifier && knife_point_snap_binding(map, event.keymodifier) &&
+      knife_point_snap_inherit(C, event))
+  {
+    data.point_snap_keys.press(knife_point_key(event.keymodifier));
+  }
+}
 
 static void knife_axismeld_step_init(KnifeTool_OpData &data,
                                       PointerRNA *props,
@@ -7509,6 +7902,12 @@ static void knife_preview_draw(bContext *C,
     }
   }
   else {
+    if (ot->modalkeymap &&
+        (!has_props || RNA_boolean_get(&props, "axismeld_maya_modifiers")))
+    {
+      knife_point_snap_init(
+          C, data, WM_keymap_active(CTX_wm_manager(C), ot->modalkeymap), *event);
+    }
     const bool snap_first = data.axismeld_snap_first;
     knife_start_cut(&data, mouse);
     knife_step_marks(data, snap_first);
@@ -7721,6 +8120,11 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
                                  kcd->reposition.enabled && ED_view3d_axismeld_maya_panel(C);
     kcd->axismeld_maya_modifiers = first_click && kcd->reposition.enabled &&
                                      RNA_boolean_get(op->ptr, "axismeld_maya_modifiers");
+    if ((kcd->axismeld_can_restart || quick_slice || shift_slice) &&
+        RNA_boolean_get(op->ptr, "axismeld_maya_modifiers"))
+    {
+      knife_point_snap_init(C, *kcd, map, *event);
+    }
   }
 
   kcd->slice.visible_only = RNA_boolean_get(op->ptr, "axismeld_slice_visible_only");

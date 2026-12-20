@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R589–R592 · 多切割的栅格和顶点吸附延伸到普通放点（开发中）
+
+- [多切割首点与按住吸附](development/2026-12-20-multicut-held-targets.md) 结合[候选](development/2026-12-20-knifetarget.md)、[短按](development/2026-12-20-knifehold.md)和[键位提示](development/2026-12-20-knifekeys.md)。
+
 ## 2026-12-20 · R585–R588 · 标记菜单独立文件与整页编辑（开发中）
 
 - [标记菜单交换](development/2026-12-20-marking-menu-files.md) 记录文件内容、分项导入、个人页复制与当前视区动作。

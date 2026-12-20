@@ -1463,6 +1463,39 @@ class _defs_edit_mesh:
 
     @ToolDef.from_fn
     def knife():
+        def snap_keys_available(configs, tool_map):
+            # The ordinary LMB item already accepts a held X/V. Never add a second binding.
+            if tool_map.is_user_modified or tool_map.space_type != 'VIEW_3D' or tool_map.is_modal:
+                return False
+            first_click = False
+            for name in (tool_map.name, 'Mesh', '3D View', '3D View Generic', 'Object Non-modal',
+                         'Window', 'Screen', 'Frames', 'AxisMeld Hotbox'):
+                km = configs.user.keymaps.get(name)
+                if not km or km.region_type != 'WINDOW':
+                    continue
+                # The preset reserves both bare keys. Only inspect other maps with overrides.
+                if (name != tool_map.name and not km.is_user_modified and
+                        not (configs.addon and configs.addon.keymaps.get(name))):
+                    continue
+                for item in km.keymap_items:
+                    if (not item.active or item.type not in {'X', 'V', 'LEFTMOUSE'} or
+                            not item.any and 1 in (item.ctrl, item.alt, item.shift, item.oskey, item.hyper)):
+                        continue
+                    if item.type in {'X', 'V'} and item.key_modifier == 'NONE':
+                        return False
+                    if item.type != 'LEFTMOUSE':
+                        continue
+                    if item.key_modifier in {'X', 'V'}:
+                        return False
+                    if name != tool_map.name or item.key_modifier != 'NONE':
+                        continue
+                    if (first_click or item.idname != 'mesh.knife_tool' or item.value != 'PRESS' or
+                            item.any or item.is_user_modified or item.is_user_defined or item.id <= 0 or
+                            item.properties.wait_for_input):
+                        return False
+                    first_click = True
+            return first_click
+
         def draw_settings(_context, layout, tool, *, extra=False):
             show_extra = False
             props = tool.operator_properties("mesh.knife_tool")
@@ -1565,6 +1598,15 @@ class _defs_edit_mesh:
                     tool_map = bpy.context.window_manager.keyconfigs.user.keymaps.get(
                         "3D View Tool: Edit Mesh, Knife")
                     if tool_map:
+                        if (stock and props.axismeld_maya_modifiers and bpy.context.mode == 'EDIT_MESH' and
+                                bpy.context.area and bpy.context.area.type == 'VIEW_3D' and
+                                is_maya_panel(bpy.context) and
+                                snap_keys_available(bpy.context.window_manager.keyconfigs, tool_map)):
+                            keys = layout.column(align=True)
+                            keys.label(text=_t(bpy.context, "Hold: X Grid · V Vertex", "按住吸附：X 栅格 · V 点"),
+                                       translate=False)
+                            keys.label(text=_t(bpy.context, "Tap in Cut: X Axis · V Depth", "切割中短按：X 轴向 · V 深度"),
+                                       translate=False)
                         titles = {
                             'POINTER': _t(bpy.context, "Loop at Pointer", "指针位置插环"),
                             'CENTER': _t(bpy.context, "Loop at Midpoint", "中点插环"),
