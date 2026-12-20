@@ -654,9 +654,9 @@ void MESH_OT_axismeld_walk_visible(wmOperatorType *ot)
   ot->poll = walk_visible_poll;
   ot->exec = walk_visible_exec;
   ot->flag = OPTYPE_INTERNAL;
-  PropertyRNA *prop = RNA_def_string(ot->srna, "indices", "", 0, "Edit Indices", "");
+  PropertyRNA *prop = RNA_def_string(ot->srna, "indices", nullptr, 0, "Edit Indices", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
-  prop = RNA_def_string(ot->srna, "batch", "", 0, "Edit Indices by Object", "");
+  prop = RNA_def_string(ot->srna, "batch", nullptr, 0, "Edit Indices by Object", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "expand_loop", false, "Include Edge Loop", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);

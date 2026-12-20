@@ -7334,11 +7334,11 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_function_ui_description(func, "Replace all three target lists for this view layer");
   prop = RNA_def_int(func, "mask", 0, 0, 7, "", "Hide IK (1), bone (2), texture (4)", 0, 7);
   RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
-  prop = RNA_def_string(func, "ik", "", 0, "", "Comma-separated IK target session UIDs");
+  prop = RNA_def_string(func, "ik", nullptr, 0, "", "Comma-separated IK target session UIDs");
   RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
-  prop = RNA_def_string(func, "bones", "", 0, "", "Comma-separated bone control session UIDs");
+  prop = RNA_def_string(func, "bones", nullptr, 0, "", "Comma-separated bone control session UIDs");
   RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
-  prop = RNA_def_string(func, "textures", "", 0, "", "Comma-separated texture control session UIDs");
+  prop = RNA_def_string(func, "textures", nullptr, 0, "", "Comma-separated texture control session UIDs");
   RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
   RNA_def_boolean(func, "playblast", false, "", "Use the separate playblast list");
   prop = RNA_def_boolean(func, "success", false, "", "The entire snapshot was accepted");
@@ -7368,7 +7368,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   func = RNA_def_function(srna, "axismeld_live_history", "rna_SpaceView3D_axismeld_live_history");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Read the move snap menu for this view");
-  prop = RNA_def_string(func, "rows", "", 0, "", "Current and recent target labels with identity");
+  prop = RNA_def_string(func, "rows", nullptr, 0, "", "Current and recent target labels with identity");
   RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
 
   func = RNA_def_function(srna, "axismeld_live_restore", "rna_SpaceView3D_axismeld_live_restore");

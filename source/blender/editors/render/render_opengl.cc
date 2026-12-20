@@ -1796,7 +1796,7 @@ void RENDER_OT_opengl(wmOperatorType *ot)
   /* Check the complete payload before output, never truncate it to a valid prefix. */
   prop = RNA_def_string(ot->srna,
                         "axismeld_playblast_lines",
-                        "",
+                        nullptr,
                         0,
                         "Playblast Overlay Lines",
                         "Up to 512 static world-space lines with RGB colors for a type override");

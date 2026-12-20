@@ -1880,7 +1880,7 @@ void MESH_OT_loopcut(wmOperatorType *ot)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "axismeld_auto_complete", true, "Auto Complete", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
-  prop = RNA_def_string(ot->srna, "axismeld_path", "", 0, "Picked Edges", "");
+  prop = RNA_def_string(ot->srna, "axismeld_path", nullptr, 0, "Picked Edges", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "axismeld_flip", false, "Flip Reference Side", "");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
