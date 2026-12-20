@@ -7,6 +7,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 
 #include "BLI_bit_span_ops.hh"
 #include "BLI_index_mask.hh"
@@ -16,11 +17,13 @@
 #include "BLI_math_vector_c.hh"
 
 #include "DNA_screen_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 
 #include "BKE_attribute_storage.hh"
 #include "BKE_bvhutils.hh"
+#include "BKE_context.hh"
 #include "BKE_duplilist.hh"
 #include "BKE_geometry_set_instances.hh"
 #include "BKE_layer.hh"
@@ -1894,6 +1897,78 @@ eSnapMode snap_object_project_view3d(SnapObjectContext *sctx,
                                        nullptr,
                                        nullptr,
                                        nullptr);
+}
+
+bool axismeld_snap_draw_point(bContext *C,
+                              const AxisMeldSnapKey target,
+                              const float2 &mouse,
+                              const float3 &free_point,
+                              float3 &r_hit)
+{
+  if (!C || !ELEM(target, AxisMeldSnapKey::Grid, AxisMeldSnapKey::Vertex, AxisMeldSnapKey::Curve)) {
+    return false;
+  }
+
+  const ARegion *region = CTX_wm_region(C);
+  const View3D *view = CTX_wm_view3d(C);
+  Scene *scene = CTX_data_scene(C);
+  if (!region || region->regiontype != RGN_TYPE_WINDOW || !region->regiondata || !view ||
+      !scene || !CTX_wm_window(C) || !screen_maya_view_interface(CTX_wm_window(C)) ||
+      !is_finite_v2(mouse) || mouse.x < 0 || mouse.y < 0 || mouse.x >= region->winx ||
+      mouse.y >= region->winy)
+  {
+    return false;
+  }
+
+  float3 hit;
+  if (target == AxisMeldSnapKey::Grid) {
+    const float step = ED_view3d_grid_view_scale(scene, view, region, nullptr);
+    if (!(step > 0.0f) || !std::isfinite(step) || !is_finite_v3(free_point)) {
+      return false;
+    }
+    /* The drawing plane already has a depth. Project the grid displacement onto it
+     * instead of deriving a new depth from a surface under the cursor. */
+    const auto *rv3d = static_cast<const RegionView3D *>(region->regiondata);
+    float3 normal;
+    if (normalize_v3_v3(normal, rv3d->viewinv[2]) == 0.0f) {
+      return false;
+    }
+    const float3 grid = math::round(free_point / step) * step;
+    hit = grid - normal * math::dot(grid - free_point, normal);
+  }
+  else {
+    Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
+    if (!depsgraph) {
+      return false;
+    }
+    SnapObjectParams params{};
+    params.snap_target_select = SCE_SNAP_TARGET_ALL;
+    params.edit_mode_type = SNAP_GEOM_EDIT;
+    params.occlusion_test = SNAP_OCCLUSION_AS_SEEM;
+    params.axismeld_curve_only = target == AxisMeldSnapKey::Curve;
+    const eSnapMode mode = params.axismeld_curve_only ? SCE_SNAP_TO_POINT : SCE_SNAP_TO_VERTEX;
+    float distance = 12.0f * U.pixelsize;
+    SnapObjectContext *sctx = ED_view3d_cursor_snap_context_ensure(scene);
+    const eSnapMode result = snap_object_project_view3d(
+        sctx, depsgraph, region, view, mode, &params, nullptr, mouse, nullptr, &distance, hit, nullptr);
+    if (!(result & mode)) {
+      return false;
+    }
+  }
+
+  float2 screen;
+  if (!is_finite_v3(hit) ||
+      ED_view3d_project_float_global(region,
+                                     hit,
+                                     screen,
+                                     V3D_PROJ_TEST_CLIP_DEFAULT | V3D_PROJ_TEST_CLIP_FAR |
+                                         V3D_PROJ_TEST_CLIP_ZERO) != V3D_PROJ_RET_OK ||
+      !is_finite_v2(screen))
+  {
+    return false;
+  }
+  r_hit = hit;
+  return true;
 }
 
 bool object_project_all_view3d_ex(SnapObjectContext *sctx,

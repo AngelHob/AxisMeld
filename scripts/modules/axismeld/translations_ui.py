@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Current View · Snap to Grid': '当前视图 · 吸附到栅格',
+    'Current View · Snap to Curves': '当前视图 · 吸附到曲线',
+    'Current View · Snap to Points': '当前视图 · 吸附到点',
     'Viewport Snapping': '视图吸附',
     'Snap Target': '吸附目标',
     'Status line snap target for this viewport': '当前视图的状态行吸附目标',

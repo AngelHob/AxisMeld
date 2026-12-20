@@ -298,5 +298,9 @@ def tool_companions(node):
         _snap(node, p, 'relative', tool_snap.INCREMENT),
         node(p + '.enabled', 'command', 'Shared Snapping', command='snap.enabled'),
         _snap(node, p, 'translate', tool_snap.TRANSLATE),
+        sep(p, 'current_view'),
+        _snap(node, p, 'view_grid', tool_snap.VIEW_GRID),
+        _snap(node, p, 'view_curve', tool_snap.VIEW_CURVE),
+        _snap(node, p, 'view_vertex', tool_snap.VIEW_VERTEX),
     ]))
     return roots

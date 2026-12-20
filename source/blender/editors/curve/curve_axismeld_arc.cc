@@ -13,6 +13,7 @@
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 
 #include "BLI_array.hh"
@@ -22,6 +23,7 @@
 #include "BLI_math_vector.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_rect.hh"
+#include "BLI_string.hh"
 
 #include "BKE_collection.hh"
 #include "BKE_context.hh"
@@ -36,9 +38,11 @@
 
 #include "DEG_depsgraph.hh"
 
+#include "ED_axismeld_snap_keys.hh"
 #include "ED_object.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
+#include "ED_transform_snap_object_context.hh"
 #include "ED_view3d.hh"
 
 #include "GPU_immediate.hh"
@@ -46,6 +50,8 @@
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
+
+#include "UI_axismeld_dock.hh"
 
 #include "WM_api.hh"
 #include "WM_event_types.hh"
@@ -100,6 +106,10 @@ struct CurveStroke {
   float center_offset = 0;
   bool flipped = false;
   bool hovering = false;
+  bool maya = false;
+  bool snapped = false;
+  float2 last_mouse = float2(0);
+  ed::transform::AxisMeldSnapKeys keys{};
 };
 
 static bool stroke_poll(bContext *C)
@@ -328,7 +338,8 @@ static bool arc_hit(const ARegion *region, const float2 &mouse, const CircularAr
 static void stroke_draw(const bContext *C, ARegion *region, void *arg)
 {
   const CurveStroke &state = *static_cast<CurveStroke *>(arg);
-  if (state.region != region || !state.count() || CTX_data_view_layer(C) != state.layer ||
+  if (state.region != region || (!state.count() && !(state.hovering && state.snapped)) ||
+      CTX_data_view_layer(C) != state.layer ||
       !CTX_data_scene(C) || CTX_data_scene(C)->id.session_uid != state.scene_uid)
   {
     return;
@@ -385,6 +396,10 @@ static void stroke_draw(const bContext *C, ARegion *region, void *arg)
   for (int i = 0; i < state.count(); i++) {
     handle(state.points[i]);
   }
+  if (state.hovering && state.snapped && state.count() < state.limit()) {
+    immUniformColor3f(0.2f, 1.0f, 0.45f);
+    handle(state.hover);
+  }
   if (state.required == 2 && state.count() == 2 && valid) {
     immUniformColor3f(0.25f, 0.9f, 1.0f);
     handle(arc.center);
@@ -409,6 +424,11 @@ static wmOperatorStatus stroke_invoke(bContext *C, wmOperator *op, const int req
 {
   CurveStroke *state = MEM_new<CurveStroke>(__func__);
   state->required = required;
+  state->maya = CTX_wm_window(C) && screen_maya_view_interface(CTX_wm_window(C)) &&
+                STREQ(U.keyconfigstr, "AxisMeld_Maya_2026");
+  if (state->maya) {
+    state->keys.fallback = ed::transform::axismeld_view_snap_target(C);
+  }
   state->resolution_u = RNA_int_get(op->ptr, "resolution_u");
   if (!state->ep()) {
     state->minimum_spans = RNA_int_get(op->ptr, "minimum_spans");
@@ -519,6 +539,129 @@ static void stroke_move(CurveStroke &state, const float3 &point)
   }
 }
 
+using ed::transform::AxisMeldSnapKey;
+
+static AxisMeldSnapKey stroke_key(const wmEventType type, const int modifiers)
+{
+  if (modifiers & (KM_ALT | KM_CTRL | KM_OSKEY)) {
+    return AxisMeldSnapKey::None;
+  }
+  switch (type) {
+    case EVT_XKEY:
+      return AxisMeldSnapKey::Grid;
+    case EVT_CKEY:
+      return (modifiers & KM_SHIFT) ? AxisMeldSnapKey::None : AxisMeldSnapKey::Curve;
+    case EVT_VKEY:
+      return AxisMeldSnapKey::Vertex;
+    default:
+      return AxisMeldSnapKey::None;
+  }
+}
+
+static bool stroke_snap_event(CurveStroke &state, const wmEvent *event)
+{
+  if (!state.maya) {
+    return false;
+  }
+  if (event->val == KM_RELEASE) {
+    /* A modifier pressed afterwards must not strand a held key. */
+    return state.keys.release(stroke_key(event->type, 0));
+  }
+  return event->val == KM_PRESS && !(event->flag & WM_EVENT_IS_REPEAT) &&
+         state.keys.press(stroke_key(event->type, event->modifier));
+}
+
+static bool stroke_snap_point(bContext *C,
+                              const CurveStroke &state,
+                              const float2 &mouse,
+                              float3 &point)
+{
+  const AxisMeldSnapKey key = state.keys.active();
+  float3 hit;
+  float2 screen;
+  if (key == AxisMeldSnapKey::None ||
+      !ed::transform::axismeld_snap_draw_point(C, key, mouse, point, hit) ||
+      !is_finite_v3(hit) || !arc_project(state.region, hit, screen))
+  {
+    return false;
+  }
+  if (state.ep()) {
+    point = hit;
+    return true;
+  }
+
+  /* Preserve the projected target in perspective too. An orthogonal projection
+   * onto the original arc plane would shift the point away from the hit. */
+  float3 planar;
+  if (!ED_view3d_win_to_3d_on_plane(state.region, state.plane, screen, true, planar) ||
+      !is_finite_v3(planar) || !arc_project(state.region, planar, screen))
+  {
+    return false;
+  }
+  point = planar;
+  return true;
+}
+
+static void stroke_update(bContext *C, CurveStroke &state, const wmEvent *event, const bool press)
+{
+  state.hovering = state.snapped = false;
+  if (!BLI_rcti_isect_pt_v(&state.region->winrct, event->xy)) {
+    return;
+  }
+  if (!state.count()) {
+    if (!press && state.keys.active() == AxisMeldSnapKey::None) {
+      return;
+    }
+    copy_v3_v3(state.normal, CTX_wm_region_view3d(C)->viewinv[2]);
+    state.normal = math::normalize(state.normal);
+    copy_v3_v3(state.plane, state.normal);
+    state.plane.w = -dot_v3v3(state.normal, CTX_data_scene(C)->cursor.location);
+  }
+  const float2 mouse(float(event->mval[0]), float(event->mval[1]));
+  state.last_mouse = mouse;
+  float3 point;
+  float2 projected;
+  if (!ED_view3d_win_to_3d_on_plane(state.region, state.plane, mouse, true, point) ||
+      !arc_project(state.region, point, projected))
+  {
+    return;
+  }
+  if (state.drag < 0 && state.keys.active() != AxisMeldSnapKey::None) {
+    /* Existing handles and the two-point arc flip take priority over a new point. */
+    if (state.count() == state.limit()) {
+      if (press) {
+        stroke_press(state, mouse, point);
+      }
+      return;
+    }
+    for (int i = 0; i < state.count(); i++) {
+      if (arc_near(state.region, mouse, state.points[i])) {
+        if (press) {
+          state.drag = i;
+        }
+        return;
+      }
+    }
+  }
+  const bool snapped = stroke_snap_point(C, state, mouse, point);
+  if (snapped && state.drag < 0 && state.count() > 0 &&
+      math::distance(point, state.points.last()) <= 1e-6f)
+  {
+    return;
+  }
+  if (press) {
+    const int previous = state.count();
+    stroke_press(state, mouse, point);
+    if (state.maya && state.count() > previous) {
+      state.drag = previous;
+    }
+    return;
+  }
+  stroke_move(state, point);
+  state.snapped = snapped && state.hovering;
+}
+
+
 static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   CurveStroke &state = *static_cast<CurveStroke *>(op->customdata);
@@ -531,6 +674,10 @@ static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent 
     stroke_cancel(C, op);
     return OPERATOR_CANCELLED;
   }
+  const bool changed = stroke_snap_event(state, event);
+  if (event->type == WINDEACTIVATE) {
+    state.keys.size = 0;
+  }
   if (event->type == WINDEACTIVATE || event->type == MIDDLEMOUSE ||
       ISMOUSE_WHEEL(event->type) || ISNDOF(event->type) ||
       ELEM(event->type, MOUSEPAN, MOUSEZOOM, MOUSEROTATE, MOUSESMARTZOOM) ||
@@ -542,6 +689,12 @@ static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent 
     return OPERATOR_PASS_THROUGH;
   }
   if (event->type == LEFTMOUSE && event->val == KM_RELEASE) {
+    if (state.maya && state.drag >= 0 &&
+        (event->mval[0] != state.last_mouse.x || event->mval[1] != state.last_mouse.y))
+    {
+      stroke_update(C, state, event, false);
+      ED_region_tag_redraw(state.region);
+    }
     state.drag = -1;
   }
   if (ELEM(event->type, EVT_RETKEY, EVT_PADENTER) && event->val == KM_PRESS) {
@@ -574,34 +727,15 @@ static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent 
     state.center_offset = 0;
     ED_region_tag_redraw(state.region);
   }
-  else if ((event->type == LEFTMOUSE && event->val == KM_PRESS) || event->type == MOUSEMOVE) {
-    state.hovering = false;
-    if (!BLI_rcti_isect_pt_v(&state.region->winrct, event->xy)) {
-      ED_region_tag_redraw(state.region);
-      return OPERATOR_RUNNING_MODAL;
+  else if ((event->type == LEFTMOUSE && event->val == KM_PRESS) || event->type == MOUSEMOVE ||
+           (changed && !(event->modifier & KM_ALT)))
+  {
+    const bool press = event->type == LEFTMOUSE;
+    if (state.maya && !state.keys.size && !changed) {
+      /* The key can already be down when the tool receives its first mouse event. */
+      state.keys.press(stroke_key(event->keymodifier, event->modifier));
     }
-    if (!state.count()) {
-      if (event->type != LEFTMOUSE) {
-        return OPERATOR_RUNNING_MODAL;
-      }
-      copy_v3_v3(state.normal, CTX_wm_region_view3d(C)->viewinv[2]);
-      state.normal = math::normalize(state.normal);
-      copy_v3_v3(state.plane, state.normal);
-      state.plane.w = -dot_v3v3(state.normal, CTX_data_scene(C)->cursor.location);
-    }
-    const float2 mouse(float(event->mval[0]), float(event->mval[1]));
-    float3 point;
-    float2 projected;
-    if (ED_view3d_win_to_3d_on_plane(state.region, state.plane, mouse, true, point) &&
-        arc_project(state.region, point, projected))
-    {
-      if (event->type == LEFTMOUSE) {
-        stroke_press(state, mouse, point);
-      }
-      else {
-        stroke_move(state, point);
-      }
-    }
+    stroke_update(C, state, event, press);
     ED_region_tag_redraw(state.region);
   }
   return OPERATOR_RUNNING_MODAL;

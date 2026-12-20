@@ -8,8 +8,12 @@
 
 #pragma once
 
+#include "BLI_math_vector_types.hh"
+
 #include "DNA_listBase.h"
 #include "DNA_scene_types.h"
+
+#include "ED_axismeld_snap_keys.hh"
 
 namespace blender {
 
@@ -96,6 +100,14 @@ struct SnapObjectParams {
 struct SnapObjectContext;
 SnapObjectContext *snap_object_context_create();
 void snap_object_context_destroy(SnapObjectContext *sctx);
+
+/** Region pixels in, world coordinates out. The caller resolves the gesture target.
+ * Grid keeps the view depth of free_point. A miss leaves r_hit untouched. */
+bool axismeld_snap_draw_point(bContext *C,
+                              AxisMeldSnapKey target,
+                              const float2 &mouse,
+                              const float3 &free_point,
+                              float3 &r_hit);
 
 /** Temporary legacy-curve reading at a screen point. No settings, selection or ID changes. */
 bool snap_curve_measure(SnapObjectContext *sctx,

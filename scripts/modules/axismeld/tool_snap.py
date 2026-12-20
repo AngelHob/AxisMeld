@@ -10,6 +10,12 @@ TRANSLATE = 'tool_snap.translate'
 ROTATE = 'tool_snap.rotate'
 SCALE = 'tool_snap.scale'
 
+VIEW_GRID = 'tool_snap.view_grid'
+VIEW_CURVE = 'tool_snap.view_curve'
+VIEW_VERTEX = 'tool_snap.view_vertex'
+_VIEW_TARGETS = {VIEW_GRID: 'GRID', VIEW_CURVE: 'CURVE', VIEW_VERTEX: 'VERTEX'}
+_VIEW_HINT = 'For this view. Click again to clear. Held snap keys take priority during a drag'
+
 ROTATE_RELATIVE = 'tool_snap.rotate_relative'
 SCALE_RELATIVE = 'tool_snap.scale_relative'
 
@@ -27,6 +33,9 @@ COMMANDS = {
     TRANSLATE: ('Affect Move', 'Allow shared snapping for moves without changing the main switch.'),
     ROTATE: ('Affect Rotate', 'Allow shared snapping for rotations. Choose Increment for angular steps.'),
     SCALE: ('Affect Scale', 'Allow shared snapping for scaling. Choose Increment for scale steps.'),
+    VIEW_GRID: ('Current View · Snap to Grid', _VIEW_HINT),
+    VIEW_CURVE: ('Current View · Snap to Curves', _VIEW_HINT),
+    VIEW_VERTEX: ('Current View · Snap to Points', _VIEW_HINT),
 }
 
 _TARGETS = {GRID: 'GRID', VERTEX: 'VERTEX', FACE_CENTER: 'FACE_MIDPOINT', INCREMENT: 'INCREMENT'}
@@ -34,6 +43,19 @@ _FLAGS = {TRANSLATE: 'use_snap_translate', ROTATE: 'use_snap_rotate', SCALE: 'us
 
 
 def available(context, command):
+    if command in _VIEW_TARGETS:
+        view = context.space_data
+        if (context.mode not in {'OBJECT', 'EDIT_MESH'} or getattr(view, 'type', '') != 'VIEW_3D' or
+                getattr(context.region, 'type', '') != 'WINDOW'):
+            return False, 'Requires a Maya 3D View in Object or Mesh Edit Mode.'
+        if getattr(view, 'axismeld_snap_target', None) is None:
+            return False, 'This version does not support per-view snap targets.'
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        from .commands import PRESET_NAME
+        if (not is_maya_panel(context) or
+                getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
+            return False, 'Requires the Maya layout and keymap.'
+        return True, ''
     if (command not in COMMANDS or context.mode not in {'OBJECT', 'EDIT_MESH'} or
             getattr(context.space_data, 'type', '') != 'VIEW_3D' or
             getattr(context.region, 'type', '') != 'WINDOW' or not context.tool_settings or
@@ -51,6 +73,8 @@ def available(context, command):
 
 
 def state(context, command):
+    if command in _VIEW_TARGETS:
+        return 'checkbox', getattr(context.space_data, 'axismeld_snap_target', None) == _VIEW_TARGETS[command]
     if command in _RELATIVE:
         return 'checkbox', bool(getattr(context.space_data, _RELATIVE[command], True))
     kind = 'radio' if command in _TARGETS else 'checkbox'
@@ -65,6 +89,13 @@ def state(context, command):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
+    if command in _VIEW_TARGETS:
+        from bl_ui.space_axismeld_shelf import _redraw
+        view = context.space_data
+        target = _VIEW_TARGETS[command]
+        view.axismeld_snap_target = 'OFF' if view.axismeld_snap_target == target else target
+        _redraw(context)
+        return {'FINISHED'}
     if command in _RELATIVE:
         prop = _RELATIVE[command]
         view = context.space_data

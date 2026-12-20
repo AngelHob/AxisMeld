@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R578–R580 · 画曲线时吸附，W 子环同步（开发中）
+
+- [曲线放点](development/2026-12-20-curvesnap.md) 和 [W 左键吸附](development/2026-12-20-snaphotbox.md) 共用原生投影与当前视区目标。
+
 ## 2026-12-20 · R573–R577 · 当前视区的点击吸附（开发中）
 
 - [状态行吸附](development/2026-12-20-status-snap.md) 记录按钮、视区状态、临时键和交互创建之间的优先级。
