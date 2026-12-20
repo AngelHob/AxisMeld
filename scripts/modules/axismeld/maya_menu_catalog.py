@@ -147,6 +147,7 @@ _VIEWPORT_SETTINGS = {
     for suffix, (source, command, label, _) in VIEWPORT_SETTINGS.items()
 }
 LIVE_INDICATORS = {
+    'modify.expressions': '',
     'modify.fluids': '',
     'modify.ncloths': '',
     'modify.particles': '',
@@ -444,6 +445,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'modify.expressions',
     'modify.fluids', 'modify.ncloths', 'modify.particles',
     *asset_control_entries.ICONS,
     'modify.constraints', 'modify.ik_solvers', 'deform.sculpt', 'deform.wrinkle',

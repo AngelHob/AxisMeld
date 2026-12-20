@@ -11,14 +11,14 @@ import tempfile
 from textwrap import wrap
 
 import bpy
-from bpy.props import BoolProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, FloatProperty, IntProperty, StringProperty
 
 from . import context_view, layer_cleanup, menubar_runtime, mesh_cache_create as pc2, shelf_config
 from .context_history import _text
 from .modal_timer import timer_advanced
 
 
-from .cache_menu import APPEND, TRIM, FRAME_REPLACE as REPLACE, EDIT_COMMANDS as COMMANDS
+from .cache_menu import APPEND, MERGE, TRIM, FRAME_REPLACE as REPLACE, EDIT_COMMANDS as COMMANDS
 
 _ONE = 'Select one local mesh with a PC2 Mesh Cache in Scene / Frame mode'
 _TWO = 'Select two compatible PC2 meshes. The active mesh supplies the base cache.'
@@ -102,11 +102,51 @@ def _index(header, frame):
     return round(sample) if abs(sample - round(sample)) <= 1e-5 else -1
 
 
-def _plan(stamp, files, first, last):
+def _merge(stamp, files, weight):
+    a, b = (info for _, info in files)
+    start, step = min(a[0], b[0]), a[1]
+    if not 0.0 <= weight <= 1.0 or step != b[1]:
+        raise ValueError
+    origins = []
+    for info in (a, b):
+        offset = (info[0] - start) / step
+        if abs(offset - round(offset)) > 1e-5:
+            raise ValueError
+        origins.append(round(offset))
+    x, y = origins
+    stop_a, stop_b = x + a[2], y + b[2]
+    count = max(stop_a, stop_b)
+    stride = stamp[2][0][2][0] * 12
+    size = pc2._HEADER.size + count * stride
+    if size > pc2._LIMIT:
+        raise ValueError
+    bounds = sorted({x, y, stop_a, stop_b})
+    chunks = []
+    overlap = 0
+    for left, right in zip(bounds, bounds[1:]):
+        use_a = x <= left < stop_a
+        use_b = y <= left < stop_b
+        if not (use_a or use_b):
+            raise ValueError
+        length = (right - left) * stride
+        if use_a:
+            chunk = (0, pc2._HEADER.size + (left - x) * stride, length)
+            if use_b:
+                overlap += right - left
+                chunk += (pc2._HEADER.size + (left - y) * stride, weight)
+        else:
+            chunk = (1, pc2._HEADER.size + (left - y) * stride, length)
+        chunks.append(chunk)
+    return tuple(chunks), count, size, start, start + (count - 1) * step, overlap
+
+
+def _plan(stamp, files, first, last, weight=0.5):
     command, time, rows = stamp
     kind = command.removesuffix('.options')
     base = files[0][1]
     total = base[2]
+    if kind == MERGE:
+        return _merge(stamp, files, weight if command.endswith('.options') else 0.5)
     src = files[1][1] if kind == APPEND else base
     if kind == APPEND:
         default = (1, src[2])
@@ -203,6 +243,8 @@ class AXISMELD_OT_cache_edit_review(bpy.types.Operator):
 
     first: IntProperty(min=1, default=1, options={'SKIP_SAVE'}, update=_reset)
     last: IntProperty(min=1, default=1, options={'SKIP_SAVE'}, update=_reset)
+    weight: FloatProperty(min=0.0, max=1.0, default=0.5, subtype='FACTOR',
+                          options={'SKIP_SAVE'}, update=_reset)
     confirmed: BoolProperty(options={'SKIP_SAVE'})
     unsaved_ok: BoolProperty(options={'SKIP_SAVE'})
 
@@ -212,7 +254,10 @@ class AXISMELD_OT_cache_edit_review(bpy.types.Operator):
             return {'CANCELLED'}
         self._stamp, self._dest, self._files = payload
         self._kind = self._stamp[0].removesuffix('.options')
-        if self._kind == APPEND:
+        if self._kind == MERGE:
+            self.weight = 0.5
+            title = _text(context, 'Merge A and B by sample time · New PC2', '按采样时间合并 A 与 B · 新 PC2')
+        elif self._kind == APPEND:
             self.first, self.last = 1, self._files[1][1][2]
             title = _text(context, 'Append B after A · New PC2', '将 B 紧接到 A 末尾 · 新 PC2')
         else:
@@ -232,7 +277,7 @@ class AXISMELD_OT_cache_edit_review(bpy.types.Operator):
                          translate=False)
             for line in wrap(str(path), 58):
                 layout.label(text=line, translate=False)
-        if self._stamp[0].endswith('.options'):
+        if self._kind != MERGE and self._stamp[0].endswith('.options'):
             source = 'B' if self._kind == APPEND else 'A'
             layout.label(text=source + _text(context, ' · Sample numbers (from 1)', ' · 样本序号（从 1 开始）'),
                          translate=False)
@@ -240,15 +285,35 @@ class AXISMELD_OT_cache_edit_review(bpy.types.Operator):
             row.prop(self, 'first', text=_text(context, 'First', '起始'), translate=False)
             row.prop(self, 'last', text=_text(context, 'Last', '结束'), translate=False)
         try:
-            _, count, size, start, end = _plan(self._stamp, self._files, self.first, self.last)
+            plan = _plan(self._stamp, self._files, self.first, self.last, self.weight)
+            _, count, size, start, end = plan[:5]
         except ValueError:
+            if self._kind == MERGE:
+                layout.label(text=_text(context, 'Align samples without gaps. Output must be under 2 GiB.',
+                                        '样本须对齐且无空档，结果须小于 2 GiB。'), icon='ERROR', translate=False)
+                return
             layout.label(text=_text(context, 'Choose matching samples and leave a nonempty result under 2 GiB.',
                                     '请选择匹配的样本，结果不能为空且须小于 2 GiB。'),
                          icon='ERROR', translate=False)
             return
         base = self._files[0][1]
-        layout.label(text=f'{start:g} – {end:g}  →  {count:,} · {base[0]:g} – {base[0]+(count-1)*base[1]:g} · {size/1048576:.2f} MiB',
-                     icon='FILE_TICK', translate=False)
+        if self._kind == MERGE:
+            overlap = plan[5]
+            layout.label(text=f'{start:g} – {end:g} · {count:,} · {size/1048576:.2f} MiB',
+                         icon='FILE_TICK', translate=False)
+            if overlap:
+                if self._stamp[0].endswith('.options'):
+                    layout.prop(self, 'weight', text=_text(context, 'B Weight in Overlap', '重叠区 B 权重'),
+                                slider=True, translate=False)
+                weight = self.weight if self._stamp[0].endswith('.options') else 0.5
+                layout.label(text=_text(context, 'Shared samples', '重叠样本') +
+                             f' · {overlap:,} · A {1-weight:.1%} + B {weight:.1%}', translate=False)
+            else:
+                layout.label(text=_text(context, 'Adjacent ranges. No blending needed.',
+                                        '两段首尾相接，无需混合。'), translate=False)
+        else:
+            layout.label(text=f'{start:g} – {end:g}  →  {count:,} · {base[0]:g} – {base[0]+(count-1)*base[1]:g} · {size/1048576:.2f} MiB',
+                         icon='FILE_TICK', translate=False)
         for line in wrap(str(self._dest), 58):
             layout.label(text=line, translate=False)
         layout.label(text=_text(context, 'No rebinding. Undo will not remove the copy.',
@@ -265,7 +330,7 @@ class AXISMELD_OT_cache_edit_review(bpy.types.Operator):
                     ((self._unsaved or not bpy.data.is_saved or bpy.data.is_dirty) and not self.unsaved_ok)):
                 return {'CANCELLED'}
             stamp, self._stamp = self._stamp, None
-            plan = _plan(stamp, self._files, self.first, self.last)
+            plan = _plan(stamp, self._files, self.first, self.last, self.weight)
             source = menubar_runtime._from_token(context, stamp[2][0][0][1], True)
             if not source:
                 raise ValueError(pc2._STALE)
@@ -304,6 +369,8 @@ class AXISMELD_OT_cache_edit_copy(bpy.types.Operator):
             self._identity = os.fstat(out.fileno())
             self._temp = Path(out.name)
             start, step = self._files[0][1][:2]
+            if self._stamp[0].removesuffix('.options') == MERGE:
+                start = plan[3]
             out.write(pc2._HEADER.pack(pc2._MAGIC, 1, self._stamp[2][0][2][0], start, step, count))
             self._cursor = self._remaining = 0
             wm = context.window_manager
@@ -327,14 +394,36 @@ class AXISMELD_OT_cache_edit_copy(bpy.types.Operator):
 
     def _copy(self, context):
         if not self._remaining:
-            i, offset, self._remaining = self._chunks[self._cursor]
+            chunk = self._chunks[self._cursor]
+            i, offset, self._remaining = chunk[:3]
             self._cursor += 1
             self._reader = self._inputs[i]
             self._reader.seek(offset)
+            self._weight = None
+            if len(chunk) == 5:
+                self._inputs[1].seek(chunk[3])
+                self._weight = chunk[4]
         size = min(self._remaining, 2 ** 21)
         block = self._reader.read(size)
         if len(block) != size or not all(map(isfinite, memoryview(block).cast('f'))):
             raise ValueError
+        if self._weight is not None:
+            import numpy as np
+            other = self._inputs[1].read(size)
+            if len(other) != size:
+                raise ValueError
+            b = np.frombuffer(other, dtype='<f4')
+            if not np.isfinite(b).all():
+                raise ValueError
+            if self._weight == 1.0:
+                block = other
+            elif self._weight:
+                a = np.frombuffer(block, dtype='<f4')
+                blend = a.astype('d') * (1.0 - self._weight) + b.astype('d') * self._weight
+                result = blend.astype('<f4')
+                if not np.isfinite(result).all():
+                    raise ValueError
+                block = result.tobytes()
         if self._out.write(block) != size:
             raise OSError
         self._remaining -= size

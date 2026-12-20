@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R758–R765 · 蜡笔生成、简单表达式和几何缓存（开发中）
+
+- [蜡笔](development/2026-12-20-ink-controls.md)、[简单表达式](development/2026-12-20-expressionview.md)、[合并采样](development/2026-12-20-cachemerge.md)与[缓存历史](development/2026-12-20-cachehistory.md)已接入开发分支，运行验证后置。
+
 ## 2026-12-20 · R750–R757 · 集合资产公开控件、快速绑定、褶皱及模拟显示（开发中）
 
 - [公开控件](development/2026-12-20-asset-controls.md) · [快速绑定](development/2026-12-20-quickrig.md) · [褶皱](development/2026-12-20-wrinkle.md) · [模拟显示](development/2026-12-20-simulationview.md)　采用原生数据与工程内引用，发布参数时保留旧值。

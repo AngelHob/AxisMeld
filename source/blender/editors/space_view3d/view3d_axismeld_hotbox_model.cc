@@ -828,6 +828,48 @@ bool generate_menu_binding(const MenuNode &node,
   if (node.indicator != (radio ? "radio" : "")) {
     return false;
   }
+  if (suffix == "auto_paint.paint_grid") {
+    return depth == 4 && parent_command.empty() && child_count == 1;
+  }
+  if (suffix == "auto_paint.paint_grid.options") {
+    return depth == 5 && child_count == 0 &&
+           parent_command == "generate.auto_paint.paint_grid";
+  }
+  if (suffix == "auto_paint.paint_random") {
+    return depth == 4 && parent_command.empty() && child_count == 1;
+  }
+  if (suffix == "auto_paint.paint_random.options") {
+    return depth == 5 && child_count == 0 &&
+           parent_command == "generate.auto_paint.paint_random";
+  }
+  if (suffix == "curve_utilities.attach_brush_to_curves") {
+    return depth == 4 && parent_command.empty() && child_count == 0;
+  }
+  if (suffix == "curve_utilities.make_pressure_curve") {
+    return depth == 4 && parent_command.empty() && child_count == 1;
+  }
+  if (suffix == "curve_utilities.make_pressure_curve.options") {
+    return depth == 5 && child_count == 0 &&
+           parent_command == "generate.curve_utilities.make_pressure_curve";
+  }
+  if (suffix == "share_one_brush") {
+    return depth == 3 && parent_command.empty() && child_count == 0;
+  }
+  if (suffix == "remove_brush_sharing") {
+    return depth == 3 && parent_command.empty() && child_count == 0;
+  }
+  if (suffix == "select_brush_stroke_names_containing") {
+    return depth == 3 && parent_command.empty() && child_count == 0;
+  }
+  if (suffix == "paint_effects_globals") {
+    return depth == 3 && parent_command.empty() && child_count == 0;
+  }
+  if (suffix == "apply_settings_to_last_stroke") {
+    return depth == 3 && parent_command.empty() && child_count == 0;
+  }
+  if (suffix == "create_modifier") {
+    return depth == 3 && parent_command.empty() && child_count == 0;
+  }
   if (suffix == "paint_effects_tool") {
     return child_count == 1;
   }

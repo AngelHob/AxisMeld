@@ -423,6 +423,9 @@ def _object_editor(key):
     if key in distribution_menu.ACTIONS:
         from . import distribution_copy
         return distribution_copy
+    if key == cache_menu.HISTORY:
+        from . import cache_history
+        return cache_history
     if key in cache_menu.PAINT_COMMANDS:
         from . import cache_paint
         return cache_paint

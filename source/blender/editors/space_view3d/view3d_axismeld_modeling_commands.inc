@@ -836,6 +836,7 @@
 "mesh.wedge_face.options",
 "mesh.wireframe_faces",
 "modify.constraints",
+"modify.expressions",
 "modify.fluids",
 "modify.ik_solvers",
 "modify.ncloths",

@@ -287,6 +287,7 @@ KEY_ICONS = {
     'modify.fluids': 'MOD_FLUIDSIM',
     'modify.ncloths': 'MOD_CLOTH',
     'modify.particles': 'MOD_PARTICLES',
+    'modify.expressions': 'DRIVER',
     'deform.sculpt': 'MOD_CAST',
     'deform.prune_cluster': 'HOOK',
     'deform.prune_lattice': 'MOD_LATTICE',

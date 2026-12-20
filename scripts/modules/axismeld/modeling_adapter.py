@@ -469,6 +469,9 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if call.operator == 'axismeld.simulation_view':
         from . import simulation_view
         return _cached(cache, ('simulation_view', command), lambda: simulation_view.available(context, command))
+    if call.operator == 'axismeld.expression_view':
+        from . import expression_view
+        return _cached(cache, ('expression_view', command), lambda: expression_view.available(context, command))
     if call.operator == 'axismeld.sculpt_cast':
         from . import sculpt_cast
         return _cached(cache, ('sculpt_cast', command), lambda: sculpt_cast.available(context, command))
@@ -597,6 +600,7 @@ def run(context, command, *, invoke=True):
     if not invoke and (command.startswith('deform.paint_') or command in {
             'deform.wrinkle', 'deform.wrinkle.options',
             'modify.fluids', 'modify.ncloths', 'modify.particles',
+            'modify.expressions',
             'modify.constraints', 'modify.ik_solvers', 'deform.sculpt', 'deform.sculpt.options',
             'deform.prune_cluster', 'deform.prune_lattice', 'deform.prune_sculpt', 'deform.prune_wire',
             'deform.pose_correction', 'deform.pose_interpolator', 'deform.pose_interpolator.options',

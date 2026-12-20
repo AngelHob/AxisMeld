@@ -23,10 +23,11 @@ from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor
                        window_playblast, window_render_properties)
 from axismeld import asset_cleanup, brush_presets, channel_cleanup, layer_cleanup, layer_static
 from axismeld import driver_cleanup, rigid_cleanup, window_ik, window_quick_rig
+from axismeld import auto_strokes, ink_controls, ink_curves, ink_latest, ink_modifier, ink_sharing
 from axismeld import surface_ink, type_unlink, window_evaluation, window_node_groups
 from axismeld import edit_by_type_ui, edit_keys_ui, key_bake, key_range_options
 from axismeld import file_format_options, file_reference_options, file_save_options
-from axismeld import cache_edit, cache_files, cache_paint, cache_view, mesh_cache_create
+from axismeld import cache_edit, cache_files, cache_history, cache_paint, cache_view, mesh_cache_create
 from axismeld import cloud_instances, distribution_copy, distribution_edit, instance_distribution
 from axismeld import local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_menu_palette as palette, space_axismeld_partitions
@@ -1632,7 +1633,7 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *asset_editor.classes, *namespace_editor.classes, *modifier_profiler.classes, *window_evaluation.classes, *window_node_groups.classes,
             *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
             *cloud_instances.classes, *distribution_copy.classes, *distribution_edit.classes,
-            *instance_distribution.classes, *cache_paint.classes,
+            *instance_distribution.classes, *cache_history.classes, *cache_paint.classes,
             *cache_edit.classes, *cache_files.classes, *cache_view.classes, *mesh_cache_create.classes, *window_ghost.classes, *window_motion_paths.classes, *window_stereo.classes,
             *window_hair.classes, *window_stroke_paint.classes,
             *window_deformer_links.classes, *window_field_weights.classes,
@@ -1641,6 +1642,8 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *window_playblast.classes, *window_node_choice.classes,
             *driver_cleanup.classes, *rigid_cleanup.classes, *window_ik.classes, *window_quick_rig.classes,
             *asset_cleanup.classes, *channel_cleanup.classes, *layer_cleanup.classes,
+            *auto_strokes.classes, *ink_controls.classes, *ink_curves.classes,
+            *ink_latest.classes, *ink_modifier.classes, *ink_sharing.classes,
             *type_unlink.classes, *layer_static.classes, *brush_presets.classes, *surface_ink.classes,
             *edit_by_type_ui.classes, *edit_keys_ui.classes, *key_bake.classes, *key_range_options.classes,
             *file_format_options.classes, *file_reference_options.classes,

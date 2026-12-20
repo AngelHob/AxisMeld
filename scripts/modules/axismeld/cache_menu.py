@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed Cache menu actions and separate option cells. Safe to import outside Blender."""
 
+HISTORY = 'cache.fold_history'
 PAINT = 'cache.paint_weights'
 PAINT_COMMANDS = frozenset({PAINT, PAINT + '.options'})
 REFRESH = 'cache.refresh_archives'
@@ -14,11 +15,13 @@ PC2_COMMANDS = frozenset({CREATE, CREATE + '.options', REPLACE, REPLACE + '.opti
 APPEND = 'cache.append_pc2'
 TRIM = 'cache.trim_pc2_frames'
 FRAME_REPLACE = 'cache.replace_pc2_frames'
-EDIT_COMMANDS = frozenset(key + suffix for key in (APPEND, TRIM, FRAME_REPLACE)
+MERGE = 'cache.merge_pc2'
+EDIT_COMMANDS = frozenset(key + suffix for key in (APPEND, TRIM, FRAME_REPLACE, MERGE)
                           for suffix in ('', '.options'))
 _ROOT = 'maya.menubar.cache.'
 _GEOMETRY = _ROOT + 'geometry_cache.'
 ROWS = {
+    (_GEOMETRY + 'delete_history_ahead_of_cache', 'deleteHistoryAheadOfGeomCache'): HISTORY,
     (_GEOMETRY + 'paint_cache_weights_tool', 'PaintGeomCacheTool'): PAINT,
     (_GEOMETRY + 'paint_cache_weights_tool.options', 'PaintGeomCacheToolOptions'): PAINT + '.options',
     (_ROOT + 'gpu_cache.refresh_all', 'GpuCacheRefreshAll'): REFRESH,
@@ -30,11 +33,14 @@ ROWS = {
     (_GEOMETRY + 'delete_cache.options', 'geometryDeleteCacheOpt'): OPTIONS,
 }
 for _row, _rtc, _cmd in (('append_to_cache', 'geometryAppendCache', APPEND),
+                         ('merge_caches', 'geometryMergeCache', MERGE),
                          ('delete_cache_frame', 'geometryDeleteCacheFrames', TRIM),
                          ('replace_cache_frame', 'geometryReplaceCacheFrames', FRAME_REPLACE)):
     ROWS[_GEOMETRY + _row, _rtc] = _cmd
     ROWS[_GEOMETRY + _row + '.options', _rtc + 'Opt'] = _cmd + '.options'
 _OVERRIDE = {
+    HISTORY: ('Fold Pre-Cache History on a Copy (PC2)…', 'MODIFIER',
+              'Fold static modifiers before an Overwrite PC2 on a new mesh. Keep the original and file untouched'),
     PAINT: ('Paint Mesh Cache Weights', 'WPAINT_HLT',
             'Paint the vertex group bound to the Mesh Cache modifier without changing the cache file'),
     PAINT + '.options': ('Paint Mesh Cache Weights Options', 'PREFERENCES',
@@ -42,6 +48,10 @@ _OVERRIDE = {
     APPEND: ('Save Appended PC2 Copy…', 'SEQ_STRIP_DUPLICATE',
              'Append the second selected mesh cache to the active cache in a new PC2 file'),
     APPEND + '.options': ('Append PC2 Samples', 'PREFERENCES', 'Choose a sample range from the second cache to append'),
+    MERGE: ('Save Merged PC2 Copy…', 'SEQ_STRIP_DUPLICATE',
+            'Combine two PC2 timelines without gaps. Average positions at shared sample times'),
+    MERGE + '.options': ('Merge PC2 Samples', 'PREFERENCES',
+                         'Choose the weight of the second cache at shared sample times'),
     TRIM: ('Save Trimmed PC2 Copy…', 'PREVIEW_RANGE',
            'Omit the current frame and shift later samples forward in a new PC2 file'),
     TRIM + '.options': ('Trim PC2 Samples', 'PREFERENCES', 'Choose a range of PC2 samples to omit from the copy'),

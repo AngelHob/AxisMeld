@@ -23,6 +23,7 @@ from . import align_objects_options, align_tool, normal_move_options, point_to_p
 from . import bounds_options, convert_preview, convert_type_displace, display_options, edges_to_curve, pivot_options
 from . import asset_attach, asset_controls, asset_fields, asset_locks, asset_nodes, asset_templates
 from . import simulation_view
+from . import expression_view
 from . import constraint_mute, prune_groups, sculpt_cast, wrinkle
 from . import hair_mesh, liquid_mesh, point_mesh
 from . import joint_mask, mask_return, mask_select, object_walk, particle_mask, pixel_move
@@ -2233,6 +2234,7 @@ COMMAND_POLLS = {
     **asset_templates.COMMAND_POLLS,
     **prune_groups.COMMAND_POLLS,
     **simulation_view.COMMAND_POLLS,
+    **expression_view.COMMAND_POLLS,
     **sculpt_cast.COMMAND_POLLS,
     **wrinkle.COMMAND_POLLS,
     **hair_mesh.COMMAND_POLLS,
@@ -2345,6 +2347,7 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *asset_attach.classes, *asset_controls.classes, *asset_nodes.classes,
            *asset_fields.classes, *asset_locks.classes, *asset_templates.classes,
            *simulation_view.classes,
+           *expression_view.classes,
            *constraint_mute.classes, *prune_groups.classes, *sculpt_cast.classes, *wrinkle.classes,
            *hair_mesh.classes, *point_mesh.classes, *liquid_mesh.classes,
            *joint_mask.classes, *mask_return.classes, *particle_mask.classes,

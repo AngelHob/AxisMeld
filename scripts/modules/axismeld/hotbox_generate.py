@@ -49,6 +49,48 @@ _ACTIONS = {
         'PfxBrushTransfer', 'Separate Selected Strokes',
         'Move selected strokes to a new Grease Pencil object. Moving all leaves the original empty'),
 }
+_INK = {
+    'auto_paint.paint_grid': (
+        'auto_strokes', 'PaintGrid', 'Draw Grease Pencil Grid on Mesh…',
+        'Draw grid lines clipped to the UV triangles of a selected static mesh'),
+    'auto_paint.paint_grid.options': (
+        'auto_strokes', 'PaintGridOptions', 'Options',
+        'Set the number of grid lines and the surface offset'),
+    'auto_paint.paint_random': (
+        'auto_strokes', 'PaintRandom', 'Draw Random Surface Strokes…',
+        'Draw seeded random strokes on the selected mesh using its active UV map'),
+    'auto_paint.paint_random.options': (
+        'auto_strokes', 'PaintRandomOptions', 'Options',
+        'Adjust stroke density and random seed'),
+    'curve_utilities.attach_brush_to_curves': (
+        'ink_curves', 'AttachBrushToCurves', 'Create Strokes from Curves…',
+        'Select open static curves and an active Grease Pencil with a solid stroke material'),
+    'curve_utilities.make_pressure_curve': (
+        'ink_curves', 'MakePressureCurve', 'Create Stroke Radius Profile…',
+        'Select one static Grease Pencil with a single open stroke on one layer and frame'),
+    'curve_utilities.make_pressure_curve.options': (
+        'ink_curves', 'MakePressureCurveOptions', 'Options',
+        'Choose the sample count for a Thickness modifier using the stored radii'),
+    'share_one_brush': (
+        'ink_sharing', 'ShareOneBrush', 'Share Active Grease Pencil Material Slots…',
+        'Share the active material across the active slots on selected Grease Pencil objects'),
+    'remove_brush_sharing': (
+        'ink_sharing', 'RemoveBrushSharing', 'Make Active Grease Pencil Materials Single User…',
+        'Copy shared Grease Pencil materials in the active slots without changing brushes'),
+    'select_brush_stroke_names_containing': (
+        'ink_controls', 'SelectBrushNames', 'Select Grease Pencil Objects by Name…',
+        'Find visible Grease Pencil objects by object, layer or material name'),
+    'paint_effects_globals': (
+        'ink_controls', 'PaintEffectsGlobalSettings', 'Grease Pencil Scene Settings',
+        'Edit scene anti-aliasing and simplification for Grease Pencil'),
+    'apply_settings_to_last_stroke': (
+        'ink_latest', 'ApplySettingsToLastStroke', 'Assign Material to Latest Timed Stroke…',
+        'Use the active slot on the stroke with the latest recorded start time in the current drawing'),
+    'create_modifier': (
+        'ink_modifier', 'CreateLineModifier', 'Create Grease Pencil Hook…',
+        'Bind the active layer to a new or selected Empty for local deformation across frames'),
+}
+_ACTIONS.update({key: entry[1:] for key, entry in _INK.items()})
 ROWS = {_ROW + key: _PREFIX + key for key in _ACTIONS}
 COMMANDS = frozenset(ROWS.values())
 _SURFACE = 'paint_on_paintable_objects'
@@ -107,13 +149,25 @@ def _view(context):
             context.view_layer.objects.active == context.active_object and not context.screen.is_animation_playing)
 
 
+def _ink_backend(suffix):
+    # Catalog import must stay usable without Blender. Resolve only fixed implementation names.
+    from . import auto_strokes, ink_controls, ink_curves, ink_latest, ink_modifier, ink_sharing
+
+    return {
+        'auto_strokes': auto_strokes,
+        'ink_controls': ink_controls,
+        'ink_curves': ink_curves,
+        'ink_latest': ink_latest,
+        'ink_modifier': ink_modifier,
+        'ink_sharing': ink_sharing,
+    }[_INK[suffix][0]]
+
+
 def available(context, key, *, cache=None):
     if key not in COMMANDS:
         return False, 'Unknown Generate command'
     try:
         obj = context.active_object
-        if not obj or obj.type != 'GREASEPENCIL':
-            return False, 'Choose an active Grease Pencil object'
         if cache is None:
             cache = {}
         if 'generate.view' not in cache:
@@ -121,6 +175,10 @@ def available(context, key, *, cache=None):
         if not cache['generate.view']:
             return False, 'Stop playback and use the original Maya viewport'
         suffix = key.removeprefix(_PREFIX)
+        if suffix in _INK:
+            return _ink_backend(suffix).available(context, suffix, cache=cache)
+        if not obj or obj.type != 'GREASEPENCIL':
+            return False, 'Choose an active Grease Pencil object'
         if suffix in _PLACEMENTS:
             if context.mode != 'PAINT_GREASE_PENCIL':
                 return False, 'Enter Grease Pencil Draw Mode first'
@@ -180,6 +238,8 @@ def run(context, key):
     if not available(context, key, cache=cache)[0]:
         return {'CANCELLED'}
     suffix = key.removeprefix(_PREFIX)
+    if suffix in _INK:
+        return _ink_backend(suffix).run(context, suffix, cache=cache)
     if suffix in _PLACEMENTS:
         return _place(context, suffix)
     from . import brush_presets, generate_draw, generate_strokes, stroke_style, surface_ink
