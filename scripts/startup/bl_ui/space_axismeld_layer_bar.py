@@ -998,6 +998,8 @@ class VIEW3D_MT_axismeld_layers(Menu):
         from . import space_axismeld_layer_playback as playback
         _draw_current(layout, context, context.view_layer.layer_collection, root=True)
         playback.draw_reset(layout, context)
+        from . import space_axismeld_layer_display as layer_type
+        layer_type.draw_menu(layout, context, state)
         source = repr(_source(context))
         _, enabled, revision = _row_selection(context, state)
         for action, (en, zh, icon) in _ROW_SELECTION.items():

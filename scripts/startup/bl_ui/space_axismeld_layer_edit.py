@@ -9,6 +9,7 @@ from bpy.types import Menu, Operator
 from axismeld import north_membership
 
 from . import space_axismeld_layer_playback as playback
+from . import space_axismeld_layer_display as layer_type
 from .space_axismeld_layout import _t, is_maya_panel
 
 
@@ -389,12 +390,14 @@ def draw_actions(row, layer):
     tag = layer.collection.color_tag
     icon = 'DOWNARROW_HLT' if tag == 'NONE' else 'COLLECTION_' + tag
     button.menu('VIEW3D_MT_axismeld_layer_edit', text='', icon=icon)
+    layer_type.draw_button(row, bpy.context, layer)
     playback.draw_button(row, bpy.context, layer)
 
 
 classes = (
     *north_membership.classes,
     *playback.classes,
+    *layer_type.classes,
     AXISMELD_OT_layer_create,
     AXISMELD_OT_layer_edit,
     AXISMELD_OT_layer_properties,

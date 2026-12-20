@@ -136,9 +136,18 @@ bool DRWContext::axismeld_mesh_bounds(const draw::ObjectRef &ob_ref) const
 
 bool DRWContext::axismeld_wire_unselected(const Object &ob) const
 {
-  return axismeld_shade_selected && ob.type == OB_MESH && ob.dt >= OB_SOLID &&
-         ob.mode == OB_MODE_OBJECT && !(ob.base_flag & (BASE_SELECTED | BASE_FROM_DUPLI)) &&
-         ob.particlesystem.is_empty() && !BKE_modifiers_findby_type(&ob, eModifierType_Fluid);
+  if (!axismeld_shade_selected && axismeld_template_wires.is_empty()) {
+    return false;
+  }
+  if (ob.type != OB_MESH || ob.dt < OB_SOLID || ob.mode != OB_MODE_OBJECT ||
+      (ob.base_flag & BASE_FROM_DUPLI) || !ob.particlesystem.is_empty() ||
+      BKE_modifiers_findby_type(&ob, eModifierType_Fluid))
+  {
+    return false;
+  }
+  return (axismeld_shade_selected && !(ob.base_flag & BASE_SELECTED)) ||
+         (!(ob.base_flag & BASE_FROM_SET) && !axismeld_template_wires.is_empty() &&
+          axismeld_template_wires.contains(DEG_get_original(&ob)->id.session_uid));
 }
 
 bool DRWContext::axismeld_affected_mesh(const Object &ob) const
@@ -316,6 +325,23 @@ DRWContext::DRWContext(Mode mode_,
       ELEM(mode, VIEWPORT, SELECT_OBJECT, SELECT_OBJECT_MATERIAL, DEPTH, DEPTH_ACTIVE_OBJECT) &&
       ED_view3d_axismeld_bounds_active(this->v3d, depsgraph);
   this->axismeld_shade_selected = !this->axismeld_box_view && axismeld_shade_selected_view(*this);
+  /* The overlay supplies all template wires. Keep a solid surface if the
+   * current pass would drop those wires, including fast navigation. */
+  if (!this->axismeld_box_view && this->v3d && this->rv3d && this->region &&
+      this->object_mode == OB_MODE_OBJECT && this->v3d->shading.type == OB_SOLID &&
+      ELEM(mode, VIEWPORT, SELECT_OBJECT, SELECT_OBJECT_MATERIAL, DEPTH, DEPTH_ACTIVE_OBJECT) &&
+      !this->is_image_render() && !this->is_viewport_image_render() &&
+      !(this->v3d->flag2 & V3D_HIDE_OVERLAYS) && !XRAY_FLAG_ENABLED(this->v3d) &&
+      !((this->v3d->runtime.flag & V3D_RUNTIME_AXIS_FAST_INTERACTION) &&
+        (this->rv3d->rflag & RV3D_NAVIGATING)) &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+      (this->axismeld_shade_selected || axismeld_maya_view(*this)))
+  {
+    const ViewLayer *input = DEG_get_input_view_layer(depsgraph);
+    if (input && BKE_view_layer_is_synced(*input)) {
+      this->axismeld_template_wires = draw::axismeld_template_objects(*input, *this->v3d);
+    }
+  }
   if (this->v3d && this->rv3d && this->rv3d->persp == RV3D_CAMOB &&
       this->v3d->camera && this->v3d->camera->type == OB_CAMERA &&
       this->object_mode == OB_MODE_OBJECT && ELEM(this->v3d->shading.type, OB_SOLID, OB_WIRE) &&

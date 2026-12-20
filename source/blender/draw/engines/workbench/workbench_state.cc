@@ -113,6 +113,9 @@ void SceneState::init(const DRWContext *context,
   if (assign_if_different(axismeld_box_view, context->axismeld_box_view)) {
     reset_taa = true;
   }
+  if (assign_if_different(axismeld_has_templates, !context->axismeld_template_wires.is_empty())) {
+    reset_taa = true;
+  }
   if (assign_if_different(axismeld_camera_uid, context->axismeld_camera_uid)) {
     reset_taa = true;
   }

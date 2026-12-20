@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R552–R555 · 显示层支持普通、模板和参考类型（开发中）
+
+- [显示层类型](development/2026-12-20-layer-type-display.md)接入原生集合锁和视区线框，明确与播放列、原生布局及多集合路径的边界。后验清单单独保留。
+
 ## 2026-12-20 · R546–R551 · 通道盒形状数据与显示层播放开关（开发中）
 
 - [形状与数据入口](development/2026-12-20-channel-shape-link.md)与[层播放显示](development/2026-12-20-layer-playback.md)已串接。仅完成开发，播放前后与跨视区验证留后。

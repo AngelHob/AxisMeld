@@ -168,6 +168,7 @@ struct SceneState {
   int flat_triangles = 0;
   bool axismeld_single_sided = false;
   bool axismeld_box_view = false;
+  bool axismeld_has_templates = false;
   int axismeld_vertex_blend = 0;
   unsigned int axismeld_camera_uid = 0;
   uint64_t axismeld_camera_revision = 0;

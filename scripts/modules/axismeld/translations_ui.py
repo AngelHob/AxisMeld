@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Display Layer Type': '显示层类型',
+    'Selected Layer Type': '所选层类型',
     'Layer Playback Display': '显示层播放设置',
     'Set Bézier Anchor Coordinates': '设置贝塞尔锚点坐标',
     'Copy Coordinate Values': '复制坐标值',
