@@ -934,5 +934,7 @@ def rebuild_maya_menus(roots, node):
                       children=(marking, blender)))
     identifiers = [entry['id'] for entry in _walk(roots)]
     if len(identifiers) != len(set(identifiers)):
-        raise ValueError('Duplicate catalog node IDs after Maya hierarchy conversion')
+        from collections import Counter
+        duplicates = [key for key, count in Counter(identifiers).items() if count > 1]
+        raise ValueError('Duplicate catalog node IDs after Maya hierarchy conversion: ' + ', '.join(duplicates))
     return tuple(roots)

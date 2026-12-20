@@ -60,6 +60,7 @@ _MATCH_BOXES = {
 
 _MODIFY_BOXES = {
     **asset_control_entries.BOXES,
+    'modify.paint_spheres': ('paint_scripts_tool', 'ScriptPaintTool'),
     'modify.paint_color_attribute': ('paint_attributes_tool', 'ArtPaintAttrTool'),
     'asset.add_members': ('asset.add_to_asset', 'AddToContainer'),
     'asset.remove_members': ('asset.remove_from_asset', 'RemoveFromContainer'),

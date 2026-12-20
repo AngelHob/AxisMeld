@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R823 补充 · 球体绘制参数格和菜单进度（开发中）
+
+- R823 以原行与正文、参数格去重，主界面、交互与建模 4,336 项中接入 4,297 项，剩 39 项。全项目 5,365 项中接入 4,401 项，部分接入 34 项，未接入 930 项。相比 R780 补齐旧项 58 项，新增登记 27 项，不含交互验收。
+
 ## 2026-12-20 · R818–R823 · 动作快照、笔画网格和分布驱动（开发中）
 
 - [动作快照](development/2026-12-20-animshots.md)、[球体预设](development/2026-12-20-scriptpaint.md)和[网格岛分布](development/2026-12-20-distributiontype.md)按子集开发。[菜单进度](development/2026-12-20-menuledger.md)分清入口覆盖与宿主验收。
