@@ -36,12 +36,14 @@ def resolve(obj, page):
 
 
 def signature(context, obj):
+    from . import space_axismeld_attribute_filter as filters
     # Role buttons and input buttons share a token. Reject an old popup, including after reorder.
     inputs = tuple((mod.persistent_uid, mod.as_pointer(), mod.type, mod.name) for mod in obj.modifiers)
     constraints = tuple((con.as_pointer(), con.type, con.name) for con in obj.constraints)
     return str(hash((context.scene.session_uid, context.workspace.session_uid, context.view_layer.name,
                      obj.data.session_uid if obj.data else None,
-                     obj.active_material.session_uid if obj.active_material else None, inputs, constraints)))
+                     obj.active_material.session_uid if obj.active_material else None, inputs, constraints,
+                     filters.flags(context))))
 
 
 def label_icon(context, page, modifiers=None):

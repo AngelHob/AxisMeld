@@ -6,6 +6,12 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Attribute Editor Focus': '属性编辑器焦点',
+    'Browse Object Attributes': '查看物体属性',
+    'Extra Attributes': '额外属性',
+    'Filter Attribute Tabs by Node Type': '按节点类型筛选属性页签',
+    'Exclude by Node Type': '按节点类型排除',
+    'Focus': '焦点',
     'Subdivision Cage Points': '细分控制笼点',
     'Could not restore every mesh selection. Undo the step': '部分网格的选区未能还原，请撤销这一步',
     'Pin in Attribute Editor': '在属性编辑器内固定',

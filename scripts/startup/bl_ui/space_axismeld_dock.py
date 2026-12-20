@@ -7,6 +7,9 @@ from bpy.types import Menu, Operator, Panel
 from axismeld import channel_actions, channel_mute, menubar_runtime, panel_node_create, popup_choices
 from . import space_axismeld_attribute_tabs as attribute_tabs
 from . import space_axismeld_attribute_pin as attribute_pin
+from . import space_axismeld_attribute_filter as attribute_filter
+from . import space_axismeld_attribute_focus as attribute_focus
+from . import space_axismeld_attribute_menus as attribute_menus
 from . import space_axismeld_constraint_fields as constraint_fields
 from . import space_axismeld_object_fields as object_fields
 from . import space_axismeld_shape_fields as shape_fields
@@ -2206,11 +2209,9 @@ def _attribute_pages(context):
     pages = ['OBJECT']
     if obj.data is not None:
         pages.append('SHAPE' if obj.type in {'MESH', 'CURVE', 'SURFACE', 'FONT'} else 'DATA')
-        pages.extend(attribute_tabs.inputs(obj))
-        if hasattr(obj.data, 'materials'):
-            pages.append('MATERIAL')
-    else:
-        pages.extend(attribute_tabs.inputs(obj))
+    pages.extend(attribute_filter.apply(context, obj, attribute_tabs.inputs(obj)))
+    if obj.data is not None and hasattr(obj.data, 'materials'):
+        pages.append('MATERIAL')
     if target != obj:
         pages.append('BONE')
     return tuple(pages)
@@ -2266,6 +2267,7 @@ def _attribute_page(context, pages):
 
 
 def _remember_attribute_page(context, obj, page):
+    attribute_focus.follow(context)
     attribute_pin.follow(context)
     key = _attribute_view(context)
     if key not in _attribute_tabs:
@@ -2409,7 +2411,8 @@ class AXISMELD_OT_attribute_tab(Operator):
                 _target(context) is None or self.token != _attribute_token(context)):
             return {'CANCELLED'}
         pages = _attribute_pages(context)
-        if self.page not in pages:
+        if self.page not in pages and not (
+                self.input_source and attribute_tabs.resolve(context.active_object, self.page) is not None):
             return {'CANCELLED'}
         page = self.page
         if self.current:
@@ -2443,6 +2446,8 @@ class AXISMELD_OT_attribute_tab(Operator):
             # Only switch an existing, visible sidebar. Do not queue a deferred change
             # that could run after a page has been detached or the object replaced.
             if not _activate(context.area, _ATTRIBUTE):
+                return {'CANCELLED'}
+            if self.input_source and not attribute_filter.reveal(context, context.active_object, page):
                 return {'CANCELLED'}
             _pending.pop((context.window.as_pointer(), context.screen.as_pointer(),
                           context.area.as_pointer(), context.space_data.as_pointer()), None)
@@ -2489,8 +2494,11 @@ class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
         pages = _attribute_pages(context)
         page = _attribute_page(context, pages)
         width = context.region.width / context.preferences.system.ui_scale
-        pin = attribute_pin.current(context)
+        attribute_focus.observe(context)
+        viewing = attribute_focus.preview(context)
+        pin = viewing or attribute_pin.current(context)
         pinned = bool(pin and pin.active)
+        attribute_menus.draw(layout, context, width)
         if pages:
             attribute_tabs.draw(layout, context, pages, page, _attribute_token(context), width, focused=not pinned)
 
@@ -2498,7 +2506,7 @@ class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
         body = layout.column()
         body.use_property_split = width >= 280
         if pinned:
-            attribute_pin.draw_body(body, context, pin)
+            attribute_pin.draw_body(body, context, pin, temporary=bool(viewing))
         elif page == 'OBJECT':
             object_fields.draw(body, context, obj)
         elif page in {'SHAPE', 'DATA'}:
@@ -3491,6 +3499,7 @@ def _reset(_unused):
     _attribute_tabs.clear()
     attribute_tabs.reset()
     attribute_pin.reset()
+    attribute_menus.clear()
     _input_rows.clear()
     _anim_views.clear()
     track_bar.reset()
@@ -3509,6 +3518,7 @@ def _reset(_unused):
 
 
 def register_props():
+    attribute_menus.register()
     bpy.types.UI_MT_button_context_menu.append(_channel_context)
     for host, draw in _return_hooks():
         host.prepend(draw)
@@ -3517,6 +3527,7 @@ def register_props():
 
 
 def unregister_props():
+    attribute_menus.unregister()
     bpy.types.UI_MT_button_context_menu.remove(_channel_context)
     for host, draw in _return_hooks():
         host.remove(draw)
@@ -3545,6 +3556,7 @@ classes = (
     AXISMELD_OT_pin_attribute,
     *attribute_tabs.classes,
     *attribute_pin.classes,
+    *attribute_menus.classes,
     AXISMELD_OT_attribute_tab,
     AXISMELD_OT_channel_input,
     AXISMELD_OT_layer_members,

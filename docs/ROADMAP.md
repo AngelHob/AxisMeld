@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R512–R517 · 属性编辑器的所选、焦点、属性与显示菜单（开发中）
+
+- [属性菜单行](development/2026-12-20-attribute-menu-line.md)串联[焦点](development/2026-12-20-attribute-focus.md)、[所选](development/2026-12-20-attrobjects.md)、[显示](development/2026-12-20-attrfilter.md)和[额外属性](development/2026-12-20-attrextra.md)。[字段保护](development/2026-12-20-extraguard.md)限于新入口。
+
 ## 2026-12-20 · R509–R511 · 组件环拾取细分笼点，工具包跟随编辑键图（开发中）
 
 - [细分笼入口](development/2026-12-20-mask-cage.md)使用[已有预览](development/2026-12-20-cagepoints.md)和[生效键图](development/2026-12-20-meshkeytips.md)。

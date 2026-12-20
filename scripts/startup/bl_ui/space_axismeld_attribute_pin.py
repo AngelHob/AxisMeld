@@ -47,6 +47,20 @@ def follow(context):
         pin.number = str(next(_serial))
 
 
+def object_page(obj):
+    return _Pin(str(next(_serial)), obj.session_uid, obj.name, 'OBJECT', obj.session_uid)
+
+
+def _keep(context, pin):
+    # Keep views in inactive workspaces too. Prune only editors that were closed.
+    live = {(screen.session_uid, space.as_pointer()) for screen in bpy.data.screens
+            for area in screen.areas for space in area.spaces if space.type == 'VIEW_3D'}
+    for saved in tuple(_pins):
+        if saved[2:4] not in live:
+            del _pins[saved]
+    _pins[_view(context)] = pin
+
+
 def _candidate(context):
     from . import space_axismeld_dock as dock
     obj = context.active_object
@@ -124,19 +138,20 @@ class AXISMELD_OT_attribute_hold(bpy.types.Operator):
             return {'CANCELLED'}
         key = _view(context)
         pin = _pins.get(key)
-        if self.action == 'SET' and not pin:
+        from . import space_axismeld_attribute_focus as focus
+        viewing = focus.preview(context)
+        if self.action == 'KEEP' and not pin:
+            if (not viewing or viewing.number != self.source or
+                    not focus._visible(context, _resolve(context, viewing))):
+                return {'CANCELLED'}
+            _keep(context, viewing)
+        elif self.action == 'SET' and not pin and not viewing:
             target = _candidate(context)
             if not target or self.source != _stamp(context, target):
                 return {'CANCELLED'}
             obj, page, data = target
-            # Keep all live editors, including workspaces behind the current one.
-            live = {(screen.session_uid, space.as_pointer()) for screen in bpy.data.screens
-                    for area in screen.areas for space in area.spaces if space.type == 'VIEW_3D'}
-            for saved in tuple(_pins):
-                if saved[2:4] not in live:
-                    del _pins[saved]
             name = data.name if page == 'MATERIAL' else obj.name
-            _pins[key] = _Pin(str(next(_serial)), obj.session_uid, name, page, data.session_uid)
+            _keep(context, _Pin(str(next(_serial)), obj.session_uid, name, page, data.session_uid))
         elif not pin or self.source != pin.number:
             return {'CANCELLED'}
         elif self.action == 'CLEAR':
@@ -146,6 +161,7 @@ class AXISMELD_OT_attribute_hold(bpy.types.Operator):
             pin.number = str(next(_serial))
         else:
             return {'CANCELLED'}
+        focus.follow(context)
         context.area.tag_redraw()
         return {'FINISHED'}
 
@@ -153,10 +169,16 @@ class AXISMELD_OT_attribute_hold(bpy.types.Operator):
 def draw_header(layout, context):
     if context.mode != 'OBJECT':
         return
+    from . import space_axismeld_attribute_focus as focus
     pin = current(context)
+    viewing = focus.preview(context)
     if pin:
         action = 'CLEAR' if pin.active else 'RETURN'
         stamp = pin.number
+    elif viewing:
+        if not focus._visible(context, _resolve(context, viewing)):
+            return
+        action, stamp = 'KEEP', viewing.number
     else:
         target = _candidate(context)
         if not target:
@@ -169,12 +191,17 @@ def draw_header(layout, context):
     op.action, op.source = action, stamp
 
 
-def draw_body(layout, context, pin):
+def draw_body(layout, context, pin, *, temporary=False):
     from . import space_axismeld_object_fields as objects
     from . import space_axismeld_shape_fields as shapes
     from .space_axismeld_dock import _material_properties
 
     item = _resolve(context, pin)
+    if temporary:
+        from . import space_axismeld_attribute_focus as focus
+        if not focus._visible(context, item):
+            layout.label(text=_t(context, 'Object unavailable', '查看对象已不可用'), icon='ERROR', translate=False)
+            return
     if not item:
         layout.label(text=_t(context, 'Pinned item unavailable', '固定项已失效'), icon='ERROR', translate=False)
         return
@@ -189,7 +216,7 @@ def draw_body(layout, context, pin):
         title += ' · ' + item.data.name
     elif pin.page not in {'MATERIAL', 'OBJECT'}:
         title += ' · ' + tabs.resolve(item, pin.page).name
-    layout.label(text=title, translate=False, icon='PINNED')
+    layout.label(text=title, translate=False, icon='VIEWZOOM' if temporary else 'PINNED')
     body = layout.column(align=True)
     body.context_string_set('axismeld_pinned_attribute', '1')
     body.use_property_decorate = False

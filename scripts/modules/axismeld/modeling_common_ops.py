@@ -1378,8 +1378,14 @@ class AXISMELD_OT_m3_wire_color(Operator):
         return {'FINISHED'}
 
 
-def _custom_keys(context):
+def _custom_keys(context, *, extra_only=False):
     obj = context.active_object
+    if extra_only and obj:
+        # Match Channel Box extra attributes without depending on the UI package.
+        registered = obj.bl_rna.properties
+        return tuple(key for key, value in obj.items()
+                     if key and not key.startswith('_') and isinstance(value, (float, int, bool, str)) and
+                     registered.get(key) is None)
     return tuple(key for key in obj.keys() if not key.startswith('_') and
                  isinstance(obj[key], (str, float, int, bool))) if obj else ()
 
@@ -1391,10 +1397,28 @@ _custom_dialogs = WeakValueDictionary()
 # Blender borrows dynamic-enum strings even outside dialogs (EXEC/F9). Keep one
 # copy of each encountered user name for this module's lifetime, not per call.
 _custom_property_names = {}
+# Dynamic enum numbers survive a redraw or F9. Removing a newly registered RNA
+# property must never transfer its number to the following editable property.
+_extra_property_numbers = {}
 
 
 def _property_items(self, context):
     draft = _custom_dialogs.get(self.as_pointer())
+    if draft and draft._custom_dialog_extra != self.extra_only:
+        return []
+    if self.extra_only:
+        if draft:
+            keys = draft._custom_dialog_keys
+            if context:
+                if draft._custom_dialog_source != _custom_source(context):
+                    return []
+                live = set(_custom_keys(context, extra_only=True))
+                keys = tuple(key for key in keys if key in live)
+        else:
+            keys = _custom_keys(context, extra_only=True) if context else ()
+        return [(_custom_property_names.setdefault(key, key), _custom_property_names[key], '',
+                 _extra_property_numbers.setdefault(key, len(_extra_property_numbers) + 1))
+                for key in keys]
     keys = draft._custom_dialog_keys if draft else (_custom_keys(context) if context else ())
     return [(_custom_property_names.setdefault(key, key),
              _custom_property_names[key], '') for key in keys]
@@ -1411,10 +1435,11 @@ def _custom_source(context):
 
 
 def _custom_load_draft(self, context):
-    if self.property not in _custom_keys(context):
+    key = self.property
+    if key not in _custom_keys(context, extra_only=self.extra_only):
         return
-    value = context.active_object[self.property]
-    self.name = self.property
+    value = context.active_object[key]
+    self.name = key
     self.kind = ('BOOLEAN' if isinstance(value, bool) else 'INTEGER' if isinstance(value, int)
                  else 'FLOAT' if isinstance(value, float) else 'STRING')
     self.value = str(value)
@@ -1431,6 +1456,7 @@ class AXISMELD_OT_m3_custom_property(Operator):
     bl_label = 'Object Custom Property'
     bl_options = {'REGISTER', 'UNDO'}
     action: EnumProperty(items=[(key, key.title(), '') for key in ('ADD', 'EDIT', 'DELETE')])
+    extra_only: bpy.props.BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
     property: EnumProperty(name='Property', items=_property_items, update=_custom_property_update,
                            translation_context='AxisMeld Custom Property Data')
     name: StringProperty(name='Name', default='Property')
@@ -1446,12 +1472,16 @@ class AXISMELD_OT_m3_custom_property(Operator):
         if source is None:
             self.report({'WARNING'}, 'Custom property source context or object changed')
             return {'CANCELLED'}
-        keys = _custom_keys(context)
+        keys = _custom_keys(context, extra_only=self.extra_only)
         if self.action != 'ADD':
             if not keys:
                 self.report({'WARNING'}, 'No supported custom property on the active object')
                 return {'CANCELLED'}
+            if self.extra_only and self.properties.is_property_set('property') and self.property not in keys:
+                self.report({'WARNING'}, 'Selected custom property is missing or unsupported')
+                return {'CANCELLED'}
         self._custom_dialog_source = source
+        self._custom_dialog_extra = self.extra_only
         self._custom_dialog_keys = keys
         _custom_dialogs[self.properties.as_pointer()] = self
         if self.action != 'ADD':
@@ -1479,19 +1509,21 @@ class AXISMELD_OT_m3_custom_property(Operator):
         selected = self.property if self.action != 'ADD' else None
         _custom_dialogs.pop(self.properties.as_pointer(), None)
         source = getattr(self, '_custom_dialog_source', None)
-        if source is not None and source != _custom_source(context):
+        if source is not None and (source != _custom_source(context) or
+                                   self._custom_dialog_extra != self.extra_only):
             self.report({'WARNING'}, 'Custom property source context or object changed')
             return {'CANCELLED'}
         obj = context.active_object
-        if self.action != 'ADD' and selected not in _custom_keys(context):
+        if self.action != 'ADD' and selected not in _custom_keys(context, extra_only=self.extra_only):
             self.report({'WARNING'}, 'Selected custom property is missing or unsupported')
             return {'CANCELLED'}
         if self.action == 'DELETE':
             del obj[selected]
             self._custom_dialog_source = None
             return {'FINISHED'}
-        if not self.name.strip() or self.name.startswith('_') or (self.name in obj and
-                (self.action == 'ADD' or self.name != selected)):
+        if (not self.name.strip() or self.name.startswith('_') or
+                (self.extra_only and obj.bl_rna.properties.get(self.name) is not None) or
+                (self.name in obj and (self.action == 'ADD' or self.name != selected))):
             self.report({'ERROR'}, 'Choose a unique non-reserved property name')
             return {'CANCELLED'}
         try:

@@ -58,3 +58,6 @@ def draw(layout, context, obj, *, pinned=False):
                   invert_checkbox=True)
         body.prop(obj, 'hide_select', text=_t(context, 'Selectable', '可选择'), translate=False,
                   invert_checkbox=True)
+    if context.mode == 'OBJECT':
+        from . import space_axismeld_attribute_extra
+        space_axismeld_attribute_extra.draw(layout, context, obj, pinned=pinned)
