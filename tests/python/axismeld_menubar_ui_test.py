@@ -175,6 +175,16 @@ class MenuBarUIContract(unittest.TestCase):
             self.ui.draw_menu(Layout(), self.context, 'test')
         self.assertEqual(contexts, [('Heading','*'),('Submenu','*'),('Empty','Operator'),('Action','Operator')])
         self.assertEqual([call.args[1] for call in measured.call_args_list], ['分组标题','子菜单','空菜单','操作'])
+    def test_search_options_carry_owner_and_keep_user_names(self):
+        gear = self.ui.gear_button
+        self.assertEqual(gear(self.context, 'Cube'), dict(text='', icon='PREFERENCES'))
+        self.context.is_menu_search = True
+        lookup = {('Cube', 'Operator'): '立方体', ('Options', '*'): '选项', ('Rename', 'Operator'): '重命名'}
+        with patch.object(self.ui, 'iface', side_effect=lambda label, ctxt='*': lookup[label, ctxt]):
+            self.assertEqual(gear(self.context, 'Cube'),
+                             dict(text='立方体 · 选项', translate=False, icon='PREFERENCES'))
+            self.assertEqual(gear(self.context, 'Cube', rename=True)['text'], 'Cube · 重命名')
+
     def test_search_aliases_end_with_their_owner_and_skip_native_groups(self):
         row = Layout()
         name = 'axismeld_search_names'

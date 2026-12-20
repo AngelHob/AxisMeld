@@ -251,6 +251,48 @@ def _search_selection(api):
         prefs.language, prefs.use_translate_interface = original
 
 
+def _search_options(api):
+    """Use the command's option alias. Search must never run its main action."""
+    from axismeld_r4_channel_cases import _panel_image, _changed
+
+    ctx, win = bpy.context, api['win']
+    prefs = ctx.preferences.view
+    original = prefs.language, prefs.use_translate_interface
+    region = api['loc']()[1]
+
+    def state():
+        with api['view']():
+            return (win.workspace.session_uid, ctx.mode, ctx.active_object.name,
+                    tuple(sorted(o.name for o in ctx.scene.objects)),
+                    tuple(sorted(o.name for o in ctx.selected_objects)))
+
+    initial = state()
+    try:
+        for language, confirm in (('zh_HANS', False), ('en_US', True)):
+            prefs.language, prefs.use_translate_interface = language, True
+            yield from api['wait'](10)
+            baseline = _panel_image(api, region, 'gear-before-' + language)
+            yield from _menu_query(api, 'createpolygoncubeoptions')
+            results = _panel_image(api, region, 'gear-results-' + language)
+            yield from api['tap']('RET', count=10)
+            dialog = _panel_image(api, region, 'gear-dialog-' + language)
+            assert _changed(results, dialog) > 1200 and _changed(baseline, dialog) > 1200
+            assert state() == initial, 'Search ran the body without showing its options'
+            yield from api['tap']('RET' if confirm else 'ESC', count=12)
+            if confirm:
+                with api['view']():
+                    obj = ctx.active_object
+                    assert len(ctx.scene.objects) == len(initial[3]) + 1 and obj.name not in initial[3]
+                    assert obj.type == 'MESH' and len(obj.data.vertices) == 8
+                    assert all(isclose(d, 1, abs_tol=1e-5) for d in obj.dimensions), tuple(obj.dimensions)
+                    assert bpy.ops.ed.undo() == {'FINISHED'}
+                yield from api['wait'](10)
+            assert not win.modal_operators and state() == initial
+            api['log']('SEARCH_GEAR', language, 'confirm and undo' if confirm else 'escape')
+    finally:
+        prefs.language, prefs.use_translate_interface = original
+
+
 def _menu_probe(api):
     from axismeld_r4_channel_cases import _panel_image
 
@@ -346,4 +388,4 @@ def _cloud_search(api):
 def cases():
     return [('entry_roster', _roster), ('entry_menus', _menus), ('entry_capture', _capture),
             ('cloud_ui', _cloud_ui), ('cloud_search', _cloud_search), ('search_spacing', _search_spacing),
-            ('search_selection', _search_selection)]
+            ('search_selection', _search_selection), ('search_options', _search_options)]

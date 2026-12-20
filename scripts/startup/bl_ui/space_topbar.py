@@ -132,6 +132,13 @@ class TOPBAR_MT_editor_menus(Menu):
         layout.menu("TOPBAR_MT_window")
         layout.menu("TOPBAR_MT_help")
 
+        # Native search starts here, not at TOPBAR_HT_upper_bar. Register the visible
+        # roots before the browser under Window claims a shared menu for another set.
+        if getattr(context, 'is_menu_search', False):
+            from bl_ui import space_axismeld_layout as shell
+            if shell.is_maya(context) and not context.screen.show_fullscreen:
+                shell.draw_main_menus(layout, context, shell._top_menu_set(context))
+
 
 class TOPBAR_MT_blender(Menu):
     bl_label = "Blender"

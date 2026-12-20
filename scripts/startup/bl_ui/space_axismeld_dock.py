@@ -3470,7 +3470,8 @@ class VIEW3D_MT_axismeld_panels(Menu):
                           translate=False, icon='VIEW_CAMERA')
         op.token = _panel_token(context, context.area)
         op.camera_uid = str(camera.session_uid) if camera else ''
-        settings = row.operator('axismeld.look_through_options', text='', icon='PREFERENCES')
+        from .space_axismeld_menubar import gear_button
+        settings = row.operator('axismeld.look_through_options', **gear_button(context, 'Look Through Selected', '*'))
         settings.source_panel = op.token
         settings.target_uid = op.camera_uid
         from axismeld import menubar_actions, viewport_actions

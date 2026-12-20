@@ -58,6 +58,12 @@
 - 运行副本未使用 `--factory-startup`。在隔离配置、中文界面和专用桌面下，鼠标分别放在原生 Item、临时注册的第三方面板、大纲上，按 W、E、R、Ctrl＋A 检查活动工具与页签，三组通过。未发生前台切换。此检查仅覆盖按键焦点，未证明任意插件都兼容。
 - 公开页面和开发目录保留各自已有的手测步骤。MS-01、RET-18、BI-H01、RET-03、RET-14 增加带适用版本的检查条件，572 个编号、17 个历史项及 47 条历史已测状态均保持原样。公开下载仍为 Selection，未打包 R908 安装程序。
 
+## R910 至 R912 · 插件实例和参数格
+
+- R910 在 R908 运行副本注册临时实例及固定面板。首次预检使用了不适用的 RNA 查询，改用 `bl_rna_get_subclass_py` 后，分别点击第一、第二实例的子按钮，只改变目标项。加入第三项、移除第二项后显示第一及第三项。分隔位置和下层内容保持不变。未实现或验证测试插件的手动重排。
+- R911 在建模页按 Ctrl＋F，中文全选显示“选择 → 全部”。回车分别选中三个物体和八个顶点。中英文搜索结果的图标、动作与键位保留在结果框内。保留其他菜单集的搜索路径。
+- R912 通过菜单搜索 `CreatePolygonCubeOptions`，显示“立方体 · 选项”。中文界面回车后按 Esc，物体数不变。英文界面确认生成一个 8 点立方体，一次撤销恢复原场景。只改变搜索中的标题，原菜单仍是图标按钮。仅核对所列操作。
+
 ## 复查与边界
 
 在 Windows 用独立配置运行。下列入口分别使用新的输出目录，图形程序串行启动。只复查发生变化的入口。历史未验项按[原清单](../development/2026-12-19-interaction-worklist.md)保留。
@@ -70,6 +76,8 @@ python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/searc
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/input" --only channel_inputs
 python -B tests/python/axismeld_status_search.py --blender $exe --output "$out/status"
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/names" --only search_spacing search_selection
+python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/instances" --only channel_instances
+python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/gears" --only search_options
 python -B tests/python/axismeld_sidebar_return.py --blender $exe --output "$out/tabs"
 python -B tests/python/axismeld_sidebar_focus.py --blender $exe --output "$out/focus" --other-areas
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/trax" --only panel_trax

@@ -204,6 +204,16 @@ def _manual_set(context):
     return None
 
 
+def gear_button(context, label, text_ctxt='Operator', *, rename=False):
+    """Icon-only in the menu. Name both owner and operation in command search."""
+    if not getattr(context, 'is_menu_search', False):
+        return dict(text='', icon='PREFERENCES')
+    # Quick set names are user data, never translation keys.
+    owner = label if rename else iface(label, text_ctxt)
+    action = iface('Rename', 'Operator') if rename else iface('Options')
+    return dict(text=owner + ' · ' + action, translate=False, icon='PREFERENCES')
+
+
 class AXISMELD_MT_camera_tools(Menu):
     bl_label = 'Camera Tools'
 
@@ -225,7 +235,8 @@ class AXISMELD_MT_camera_tools(Menu):
                 row.operator('view3d.axismeld_camera_tool', text=iface(label), translate=False).action = action
                 cell = row.row(align=True)
                 cell.alignment = 'RIGHT'
-                cell.operator('axismeld.navigation_options', text='', icon='PREFERENCES').command = action + '.options'
+                gear = cell.operator('axismeld.navigation_options', **gear_button(context, label, '*'))
+                gear.command = action + '.options'
             if _compact_view_source(context):
                 self.layout.separator()
                 for key, label, operator in (('view.fly', 'Fly Tool', 'view3d.fly'),
@@ -236,8 +247,8 @@ class AXISMELD_MT_camera_tools(Menu):
                     if key == 'view.walk':
                         cell = row.row(align=True)
                         cell.alignment = 'RIGHT'
-                        cell.operator('axismeld.navigation_options', text='', icon='PREFERENCES').command = (
-                            'view.walk.options')
+                        gear = cell.operator('axismeld.navigation_options', **gear_button(context, label, MENU_CONTEXT))
+                        gear.command = 'view.walk.options'
 
 
 class AXISMELD_MT_view_along_axis(Menu):
@@ -912,7 +923,8 @@ class AXISMELD_MT_recent_commands(Menu):
                     gear = row.row(align=True)
                     if ok:
                         gear.enabled, reason = adapter.modeling_adapter.available(bpy.context, option, cache=cache)
-                    op = gear.operator(AXISMELD_OT_recent_command.bl_idname, text='', icon='PREFERENCES')
+                    op = gear.operator(AXISMELD_OT_recent_command.bl_idname,
+                                       **gear_button(context, runtime.COMMANDS[command].label))
                     op.slot, op.command, op.token, op.reason = slot, command, token, reason
                     op.show_options = True
 
@@ -1226,7 +1238,7 @@ def _draw_quick_sets(layout, context):
         op.action, op.token, op.source = 'SELECT', token, source
         cell = row.row(align=True)
         cell.enabled = writable
-        op = _set_operator(cell, owners, pose=pose, text='', icon='PREFERENCES')
+        op = _set_operator(cell, owners, pose=pose, **gear_button(context, name, rename=True))
         op.action, op.token, op.source = 'RENAME', token, source
 
 
@@ -1355,7 +1367,7 @@ def _draw_item(layout, context, node):
         cell.alignment = 'RIGHT'
         cell.operator_context = 'INVOKE_REGION_WIN'
         with _search_names(cell, context, node, node['label'], options=True):
-            options = cell.operator(identifier, text='', icon='PREFERENCES')
+            options = cell.operator(identifier, **gear_button(context, node['label'], _caption_context(node)))
         options.show_options = True
         if node['skin_operation'] == 'NORMALIZE':
             options.lock_active = False
@@ -1453,6 +1465,7 @@ def _draw_item(layout, context, node):
     option = node.get('options')
     if option:
         cell = row.row(align=True)
+        gear = gear_button(context, node['label'], _caption_context(node))
         if (option.get('kind') == 'action' and option.get('action_key') in menubar_actions.ACTION_OPTIONS and
                 option['action_key'] == node.get('action_key', '') + '.options'):
             key = option['action_key']
@@ -1461,7 +1474,7 @@ def _draw_item(layout, context, node):
             stamp = menubar_runtime.editor_stamp(context, key, token) if available else ''
             cell.enabled = bool(stamp)
             with _search_names(cell, context, node, node['label'], options=True):
-                op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
+                op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, **gear)
             op.kind, op.key, op.token = 'action', key, token
             op.editor_subject = stamp
             op.reason = reason or option['reason']
@@ -1472,14 +1485,14 @@ def _draw_item(layout, context, node):
             token = menubar_runtime.source_token(context)
             cell.enabled, reason = menubar_runtime.available(context, 'command', option['command'], token)
             with _search_names(cell, context, node, node['label'], options=True):
-                op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
+                op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, **gear)
             op.kind, op.key, op.token = 'command', option['command'], token
             op.reason = reason or option['reason']
             if cell.enabled:
                 _option_shelf_source(context, node, op)
             return
         cell.enabled = False
-        op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
+        op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, **gear)
         op.kind, op.key, op.token = 'disabled', '', ''
         op.reason = option.get('reason') or 'Maya option parameters are not implemented'
 

@@ -1570,6 +1570,14 @@ def _status(layout, context):
         quick.dismiss(context)
 
 
+def draw_main_menus(layout, context, style):
+    """Use the same visible roots for the Maya top bar and native command search."""
+    if style == 'BLENDER' or _hidden_bars(context) & _BAR_BITS['MAIN_MENU']:
+        return
+    for identifier in bar._CATALOG['sets'].get(style, bar._CATALOG['sets']['MODELING']):
+        bar._root_menu(layout, identifier, context=context)
+
+
 def draw_topbar(layout, context):
     region = context.region
     headers = [r for r in context.area.regions if r.type == 'HEADER']
@@ -1605,9 +1613,8 @@ def draw_topbar(layout, context):
             from .space_topbar import TOPBAR_MT_editor_menus
             TOPBAR_MT_editor_menus.draw_collapsible(context, layout)
             layout.menu('AXISMELD_MT_editors', text=_t(context, 'Editors', '编辑器'))
-        elif not (_hidden_bars(context) & _BAR_BITS['MAIN_MENU']):
-            for identifier in bar._CATALOG['sets'].get(style, bar._CATALOG['sets']['MODELING']):
-                bar._root_menu(layout, identifier, context=context)
+        else:
+            draw_main_menus(layout, context, style)
         if context.screen.show_fullscreen:
             layout.operator('screen.back_to_previous', icon='SCREEN_BACK', text='Back to Previous')
     elif slot == 2:

@@ -8939,12 +8939,12 @@
       "steps": [
         "在临时场景启用 AxisMeld Maya 2026 键位，保持 Layout 工作区。把指针放在 3D 视窗中间，依次单按 F2、F3、F4、F5、F6。每次重复按同一键，再展开一项菜单查看后按 Esc。",
         "依次查找 Mesh Tools、Skeleton、Playback、nParticles、Lighting/Shading。核对顶部 File、Edit、Render、Window、Help 和 Window → Maya Menu Sets。",
-        "仅 R900 及后续开发版。选中物体后依次按 F2 至 F6，再按 F2。展开顶部菜单并在命令搜索里查找 Flow Wedging 和 Open Web Monitor。R902 起在 Ctrl＋F 查找 recap 或全选，检查长路径的实际命令和键位。R907 起，在临时测试场景中输入“全选”，按回车后查看选区。"
+        "仅 R900 及后续开发版。选中物体后依次按 F2 至 F6，再按 F2。展开顶部菜单并在命令搜索里查找 Flow Wedging 和 Open Web Monitor。R902 起在 Ctrl＋F 查找 recap 或全选，检查长路径的实际命令和键位。R907 起，在临时测试场景中输入“全选”，按回车后查看选区。R912 起另查找 CreatePolygonCubeOptions 并回车，按 Esc。"
       ],
       "expected": [
         "视窗菜单依次切到 Modeling（建模）、Rigging（绑定）、Animation（动画）、FX（特效）、Rendering（渲染）。每组对应的入口均能展开，重按不会叠加菜单或切回上一个集合。",
         "当前工作区、视角和布局不变。顶部全局菜单仍可用，未适配命令与参数格保持灰显。",
-        "五套菜单和搜索均无 Autodesk Flow 云作业及网页监视器。缓存、当前渲染器和帮助仍在。选择、视角和工作区不变。允许本地近似名称。R902 起优先显示动作、图标和快捷键，内容留在结果框内。R907 起，“全选”作用于当前选择域。不会只选择某一物体类型。"
+        "五套菜单和搜索均无 Autodesk Flow 云作业及网页监视器。缓存、当前渲染器和帮助仍在。选择、视角和工作区不变。允许本地近似名称。R902 起优先显示动作、图标和快捷键，内容留在结果框内。R907 起，“全选”作用于当前选择域。不会只选择某一物体类型。R912 起结果显示当前顶栏的实际路径和“立方体 · 选项”，取消后没有新物体。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
