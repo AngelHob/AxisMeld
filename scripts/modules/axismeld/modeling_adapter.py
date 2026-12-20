@@ -472,6 +472,12 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         from . import muscle_smooth_attach
         from . import muscle_master
         from . import muscle_rest
+        from . import muscle_shapes
+        from . import muscle_multi
+        from . import muscle_skin
+        from . import muscle_relative
+        from . import muscle_fat
+        from . import muscle_unlink
         from . import muscle_attach, muscle_capsule, muscle_spline, muscle_weight
         module = {
             'muscle_keepout': muscle_keepout,
@@ -487,6 +493,12 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
             'muscle_smooth_attach': muscle_smooth_attach,
             'muscle_master': muscle_master,
             'muscle_rest': muscle_rest,
+            'muscle_shapes': muscle_shapes,
+            'muscle_multi': muscle_multi,
+            'muscle_skin': muscle_skin,
+            'muscle_relative': muscle_relative,
+            'muscle_fat': muscle_fat,
+            'muscle_unlink': muscle_unlink,
             'muscle_attach': muscle_attach,
             'muscle_capsule': muscle_capsule,
             'muscle_spline': muscle_spline,

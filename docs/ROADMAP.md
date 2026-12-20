@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R831–R837 · 肌腹修形、原生蒙皮与碰撞组（开发中）
+
+- [双端修形](development/2026-12-20-muscleshapes.md)、[蒙皮](development/2026-12-20-muscleskin.md)、[相对位置](development/2026-12-20-musclerelative.md)和[归档范围](development/2026-12-20-muscleunlink.md)均是原生子集。[抖动缓存](development/2026-12-20-jigglelinks.md)不映射到整份删除。
+
 ## 2026-12-20 · R824–R830 · 表面基准、形变着色与独立骨架链接（开发中）
 
 - [表面重绑](development/2026-12-20-musclerest.md)、[细分前挂点](development/2026-12-20-smoothattach.md)、[静态骨架](development/2026-12-20-jointunlink.md)与[弹簧清理](development/2026-12-20-dynamiclinks.md)已定适用范围，保留宿主验收。

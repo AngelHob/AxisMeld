@@ -6,6 +6,17 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Archive Stretch Proxy and Unlink from Scene…': '归档双端拉伸代理并解除场景链接…',
+    'Copy Skin with Sliding Surface Gaps…': '保留当前表面间距的滑动蒙皮副本…',
+    'Layer Surface Offset on a Rigged Copy…': '在骨架蒙皮副本上叠加表面偏移…',
+    'Add Surface Offset to Armature Result…': '在骨架结果上叠加表面偏移…',
+    'Use Surface Positions Alone…': '仅使用表面变形位置…',
+    'Copy Skin with Preserve Volume…': '保留骨骼权重建立保体积蒙皮副本…',
+    'Copy Skin with Bone Envelope Weights…': '按骨骼包络赋权建立蒙皮副本…',
+    'Create Cloth Copy with Selected Colliders…': '创建使用指定碰撞体的布料副本…',
+    'Create Cloth Copy with Self-Collision Exclusion…': '创建带自碰撞排除组的布料副本…',
+    'Build a Two-End Spindle Muscle…': '创建双端梭形肌腹…',
+    'Distance-Driven Corrective Shape Copy…': '端点距离驱动修形副本…',
     'Keep Wire Driver Rest Copy…': '保留驱动面线框基准…',
     'Reset Skin Rest Shape on a New Copy…': '以当前外形重设新蒙皮基准…',
     'Rebind Undeformed Skin on a Copy…': '以未变形底网重绑副本…',
