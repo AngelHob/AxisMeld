@@ -11,11 +11,11 @@ from hashlib import sha256
 from . import bezier_hotbox
 from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
                                 visible_children)
-from .menubar_actions import (ACTIONS, CACHE_ROWS, CREATE_BINDINGS, GRAPH_OPTIONS, PANEL_BINDINGS, PANEL_ROWS,
-                              STEREO_ACTIONS, STEREO_ROWS, WINDOW_ADAPTERS, graph_option)
+from .menubar_actions import (ACTIONS, ACTION_OPTIONS, CACHE_ROWS, CREATE_BINDINGS, PANEL_BINDINGS, PANEL_ROWS,
+                              NODE_MENU_ROWS, STEREO_ACTIONS, STEREO_ROWS, WINDOW_ADAPTERS, graph_option)
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
-from . import edit_by_type, edit_keys, export_selection, file_workflows, maya_options
+from . import cache_menu, edit_by_type, edit_keys, export_selection, file_workflows, maya_options
 from .modeling_registry import SPECS
 
 CATEGORY_ROOTS = {
@@ -276,6 +276,13 @@ KEY_ICONS = {
     'display.hide_attached_hair': 'HIDE_ON',
     'display.show_attached_hair': 'HIDE_OFF',
     'deform.pose_correction': 'SHAPEKEY_DATA',
+    'deform.pose_interpolator': 'DRIVER',
+    'deform.jiggle_cache': 'FILE_CACHE',
+    'deform.jiggle_cache_attributes': 'INFO',
+    'deform.jiggle': 'MOD_SOFT',
+    'deform.paint_jiggle': 'WPAINT_HLT',
+    'display.object_color_preview': 'OBJECT_DATA',
+    'display.restore_material_color': 'MATERIAL',
     'display.joint_size': 'BONE_DATA',
     'display.ik_joint_size': 'CON_KINEMATIC',
     'display.ik_handle_size': 'EMPTY_AXIS',
@@ -476,7 +483,13 @@ def build_menubar():
             stereo_key = (STEREO_ROWS.get(reference['id']) if root_id == 'menubar.rendering.stereo' and
                           not identity else option_body if root_id == 'common.create' and
                           option_body in STEREO_ACTIONS else None)
-            if stereo_key:
+            node_key = NODE_MENU_ROWS.get((root_id, reference['id'], identity))
+            if (node_key and reference['kind'] == 'item' and not reference.get('children') and
+                    not reference.get('options')):
+                data = ACTIONS[node_key]
+                result.update(kind='action', command='', action_key=node_key, icon=data['icon'],
+                              label=data['label'], reason=data['reason'])
+            elif stereo_key:
                 if reference['kind'] != 'item' or reference.get('children') or reference.get('options'):
                     raise ValueError('Invalid Stereo Camera row')
                 stereo = ACTIONS[stereo_key]
@@ -501,6 +514,8 @@ def build_menubar():
                 key = CACHE_ROWS[reference['id'], identity]
                 result.update(kind='action', command='', action_key=key, icon=ACTIONS[key]['icon'],
                               label=ACTIONS[key]['label'], reason=ACTIONS[key]['reason'])
+                if option_key := cache_menu.option(reference, key):
+                    result['options'].update(kind='action', action_key=option_key, reason=ACTIONS[option_key]['reason'])
             elif identity in NATIVE_BINDINGS:
                 if identity in {'PreferencesWindow', 'ViewImage', 'ViewSequence'}:
                     result['command'] = ''  # The hotbox action shares this native destination.
@@ -562,7 +577,7 @@ def build_menubar():
 
     used_actions = {item.get('action_key') for item in _walk(menus)}
     for key, metadata in ACTIONS.items():
-        if key in used_actions or key in GRAPH_OPTIONS or key == 'window.home':
+        if key in used_actions or key in ACTION_OPTIONS or key == 'window.home':
             continue
         root = roots[CATEGORY_ROOTS[metadata['category']]]
         path = EDITOR_PATHS[key] if key.startswith('editor.') else metadata['section']

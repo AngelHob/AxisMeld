@@ -18,7 +18,7 @@ from . import transform_options
 from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotation_order
 from . import custom_axis_ops
 from . import group_options, joint_size, manual_lods, model_lods, parent_options
-from . import pose_correction, scene_assembly, transfer_attribute_options, view_target_filters
+from . import jiggle_cache, jiggle, pose_correction, pose_interpolator, scene_assembly, transfer_attribute_options, view_target_filters
 from . import align_objects_options, align_tool, normal_move_options, point_to_point
 from . import bounds_options, convert_preview, convert_type_displace, display_options, edges_to_curve, pivot_options
 from . import liquid_mesh
@@ -2247,6 +2247,9 @@ COMMAND_POLLS = {
     'display.joint_size': joint_size.available,
     'display.ik_joint_size': joint_size.chain_available,
     'display.ik_handle_size': joint_size.handle_available,
+    **jiggle_cache.COMMAND_POLLS,
+    **jiggle.COMMAND_POLLS,
+    **pose_interpolator.COMMAND_POLLS,
     pose_correction.KEY: lambda context: pose_correction.available(context)[0],
     **{'display.viewport_' + action.lower(): view_target_filters.editable for action in view_target_filters.ROWS},
     **{'display.viewport_' + action.lower(): lambda context, action=action: role_filter_available(context, action)
@@ -2338,7 +2341,7 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *point_to_point.classes, *replace_options.classes, *snap_together_options.classes, *universal_options.classes,
            *type_tool.classes,
            *parameter_pick.classes, *group_options.classes, *parent_options.classes, *transfer_attribute_options.classes,
-           *pose_correction.classes, *scene_assembly.classes, *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
+           *jiggle_cache.classes, *jiggle.classes, *pose_correction.classes, *pose_interpolator.classes, *scene_assembly.classes, *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
            *surface_cv_visibility.classes,
            position_markers.AXISMELD_OT_position_markers,
            AXISMELD_OT_m3_construction_visibility,

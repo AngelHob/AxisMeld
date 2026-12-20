@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed native object additions and editor windows; metadata imports without bpy."""
 
+from . import cache_menu
 from .workflows import CREATES as _CREATES, EDITORS as _EDITORS
 
 ACTIONS = {}
@@ -26,7 +27,25 @@ for _key, _label, _icon in (
         'reason': 'Navigate native Blender properties in an existing editor; preserve pins and scene data',
     }
 
-CACHE_ROWS = {}
+GEOMETRY_EDITOR_ROW = 'maya.common.windows.bifrost_graph_editor'
+GROUP_BROWSERS = {'editor.geometry_groups', 'editor.shader_groups'}
+NODE_MENU_ROWS = {
+    ('common.create', 'maya.common.create.bifrost_graph', 'CreateNewBifrostGraph'): 'create.geometry_nodes_modifier',
+    ('common.windows', GEOMETRY_EDITOR_ROW, ''): 'editor.geometry_nodes',
+    ('common.windows', 'maya.common.windows.bifrost_browser', ''): 'editor.geometry_groups',
+    ('common.windows', 'maya.common.windows.lookdevx_graph_editor', ''): 'editor.shader_groups',
+}
+ACTIONS['create.geometry_nodes_modifier'] = dict(
+    label='New Geometry Nodes Modifier', category='Create', section=(), icon='MODIFIER',
+    reason='Add a new geometry node group and modifier to the active selected object. Keep existing modifiers')
+ACTIONS['editor.geometry_groups'] = dict(
+    label='Browse Geometry Modifier Groups…', category='Windows', section=(), icon='NODE_SEL',
+    reason='Find a geometry modifier group in this file and open it in a new pinned editor')
+ACTIONS['editor.shader_groups'] = dict(
+    label='Browse Shader Node Groups…', category='Windows', section=(), icon='NODE_MATERIAL',
+    reason='Find a shader node group in this file and open it in a new pinned editor')
+ACTIONS.update(cache_menu.ACTIONS)
+CACHE_ROWS = {row: key for row, key in cache_menu.ROWS.items() if key not in cache_menu.OPTION_ROWS}
 CACHE_SWITCHES = {}
 for _enable, _verb, _rtc in ((False, 'Disable', 'DisableAllGeometryCache'),
                               (True, 'Enable', 'EnableAllGeometryCache')):
@@ -76,6 +95,7 @@ GRAPH_WINDOWS = {
 }
 GRAPH_ROWS = frozenset(row for row, _ in GRAPH_WINDOWS.values())
 GRAPH_OPTIONS = {key + '.options': row + '.options' for key, (row, _) in GRAPH_WINDOWS.items()}
+ACTION_OPTIONS = {**GRAPH_OPTIONS, **cache_menu.OPTION_ROWS}
 
 
 def graph_option(reference, key):
@@ -127,6 +147,7 @@ WINDOW_ADAPTERS = {
     'window.connection_editor': (_PANEL_PREFIX + 'connection_editor', 'ConnectionEditor'),
     'window.namespace_editor': (_PANEL_PREFIX + 'namespace_editor', 'NamespaceEditor'),
     'window.modifier_profiler': (_PANEL_PREFIX + 'profiler', 'ProfilerTool'),
+    'window.evaluation_graph': (_PANEL_PREFIX + 'evaluation_toolkit', 'EvaluationToolkit'),
     'window.asset_editor': (_PANEL_PREFIX + 'asset_editor', 'AssetEditor'),
     'window.component_editor': (_PANEL_PREFIX + 'component_editor', 'ComponentEditor'),
     'editor.viewport': ('maya.common.windows.general_editors.viewport', 'DisplayViewport'),
@@ -209,6 +230,8 @@ for _key, _label, _icon, _hint in (
          'Choose inputs, outputs or both and start from the active object or list for this opening.'),
         ('window.asset_editor', 'Asset Editor', 'OUTLINER_OB_GROUP_INSTANCE',
          'Browse object and collection assets in this file, select available members or edit local metadata'),
+        ('window.evaluation_graph', 'Viewport Dependency Graph…', 'RNA',
+         'Read graph statistics and count data-blocks in this view layer without forcing evaluation'),
         ('window.modifier_profiler', 'Modifier Timings (Active Object)…', 'MOD_TIME',
          'Read the latest viewport modifier timings for the active object without forcing an update'),
         ('window.namespace_editor', 'Namespace Editor', 'SORTALPHA',
@@ -364,15 +387,28 @@ _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
 _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
 OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
+    *cache_menu.ACTIONS, 'create.geometry_nodes_modifier',
     'window.field_weights', 'window.deformer_links', 'window.key_links', 'window.pass_links',
     'window.camera_markers',
     'window.motion_trail', 'window.ghosting_editor', 'window.pose_assets', 'window.stroke_paint', *STEREO_EDITS,
-    *GRAPH_WINDOWS, *GRAPH_OPTIONS, 'window.asset_editor', 'window.modifier_profiler',
+    *GRAPH_WINDOWS, *GRAPH_OPTIONS, 'window.asset_editor', 'window.modifier_profiler', 'window.evaluation_graph',
     'window.channel_control', 'window.animation_layers', 'window.connection_editor', 'window.namespace_editor',
 }
 
 
 def _object_editor(key):
+    if key in cache_menu.EDIT_COMMANDS:
+        from . import cache_edit
+        return cache_edit
+    if key in cache_menu.PC2_COMMANDS:
+        from . import mesh_cache_create
+        return mesh_cache_create
+    if key == 'create.geometry_nodes_modifier':
+        from . import window_node_groups
+        return window_node_groups
+    if key in cache_menu.ARCHIVE_COMMANDS:
+        from . import cache_files
+        return cache_files
     if key == 'window.field_weights':
         from . import window_field_weights
         return window_field_weights
@@ -397,6 +433,9 @@ def _object_editor(key):
     if key == 'window.asset_editor':
         from . import asset_editor
         return asset_editor
+    if key == 'window.evaluation_graph':
+        from . import window_evaluation
+        return window_evaluation
     if key == 'window.modifier_profiler':
         from . import modifier_profiler
         return modifier_profiler
@@ -495,6 +534,9 @@ def available(context, key, *, hotbox=False):
         if key in OBJECT_WINDOWS:
             editor = _object_editor(key)
             return editor.available(context) if key == 'window.channel_control' else editor.available(context, key)
+        if key in GROUP_BROWSERS:
+            from . import window_node_groups
+            return window_node_groups.available(context, key)
         if key == 'window.light_editor':
             from . import window_lights
             return window_lights.available(context)
@@ -544,7 +586,7 @@ def available(context, key, *, hotbox=False):
         return False, 'Source context or native operation is unavailable'
 
 
-def _open_editor(context, key):
+def _open_editor(context, key, *, group=None):
     import bpy
     manager = context.window_manager
     subject = None
@@ -587,6 +629,18 @@ def _open_editor(context, key):
                 area.spaces.active.tree_type = subtype
                 if area.spaces.active.tree_type != subtype:
                     raise RuntimeError('Node editor subtype did not change')
+                if group is not None:
+                    from . import window_node_groups
+                    tree = window_node_groups.resolve(*group)
+                    if not tree or tree.bl_idname != subtype:
+                        raise RuntimeError('Node group changed')
+                    space = area.spaces.active
+                    if subtype == 'GeometryNodeTree':
+                        space.node_tree_sub_type = 'MODIFIER'
+                    space.pin = True
+                    space.node_tree = tree
+                    if not space.pin or space.node_tree != tree:
+                        raise RuntimeError('Unable to pin the requested node group')
             elif subtype == 'SHAPEKEY':
                 area.spaces.active.mode = 'SHAPEKEY'
                 if area.spaces.active.mode != 'SHAPEKEY':
@@ -665,6 +719,9 @@ def run(context, key, *, hotbox=False):
     if key in OBJECT_WINDOWS:
         editor = _object_editor(key)
         return editor.run(context) if key == 'window.channel_control' else editor.run(context, key)
+    if key in GROUP_BROWSERS:
+        from . import window_node_groups
+        return window_node_groups.run(context, key)
     if key == 'window.light_editor':
         from . import window_lights
         return window_lights.run(context)

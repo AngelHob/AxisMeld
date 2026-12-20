@@ -15,6 +15,7 @@ TARGETS = {
     'shrinkwrap': ('PaintShrinkWrapWeightsTool', 'Shrinkwrap', ('SHRINKWRAP',)),
     'wire': ('PaintWireWeightsTool', 'Curve Deform', ('CURVE',)),
     'nonlinear': ('PaintNonlinearWeightsTool', 'Simple Deform or Wave', ('SIMPLE_DEFORM', 'WAVE')),
+    'tension': ('PaintTensionWeightsTool', 'Edge Correction Blend', ()),
     'texture_deformer': ('PaintTextureDeformerWeightsTool', 'Texture Displace', ('DISPLACE',)),
 }
 OPTIONS = {

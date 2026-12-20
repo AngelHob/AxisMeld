@@ -126,6 +126,9 @@ def _checked_group(context, obj, owner, show_options):
 def _target(context, target, show_options):
     obj = _mesh(context)
     types = TARGETS[target][2]
+    if target == 'tension':
+        from . import paint_tension
+        paint_tension.require(obj)
     owner, identity = _modifier(context, obj, types) if types else _shape(obj)
     return obj, owner, _checked_group(context, obj, owner, show_options), identity
 
@@ -147,6 +150,9 @@ def _snapshot(context, target, show_options):
     topology = _topology(obj.data)
     if topology is None:
         raise ValueError(_GEOMETRY)
+    if target == 'tension':
+        from . import paint_tension
+        paint_tension.require(obj, topology)
     # Preserve paint._enter's desired group / previous group / settings contract.
     return (obj.name, owner.name, group.name, getattr(owner, 'invert_vertex_group', False),
             target, identity, context.scene.session_uid, context.view_layer.as_pointer(),
@@ -179,12 +185,15 @@ class AXISMELD_OT_deformer_paint(bpy.types.Operator):
 
     def draw(self, context):
         obj, owner, group, inverted, target = self._target[:5]
-        label = ('Shape Key', '形态键') if target == 'blend_shape' else ('Modifier', '修改器')
+        label = ('Shape Key', '形态键') if not TARGETS[target][2] else ('Modifier', '修改器')
         for en, zh, name in (('Object', '物体', obj), (*label, owner), ('Vertex Group', '顶点组', group)):
             self.layout.label(text=f"{_text(context, en, zh)} · {name}", translate=False)
         if inverted:
             self.layout.label(text=_text(context, 'The modifier inverts this group.',
                                          '修改器使用该组的反相权重。'), translate=False)
+        if target == 'tension':
+            self.layout.label(text=_text(context, 'Correction blend: 0 = Simple Deform, 1 = full correction',
+                                         '校正混合权重，0 为简单形变，1 为完整校正'), translate=False)
         if target == 'blend_shape' and not self._target[5][-1]:
             self.layout.label(text=_text(context, 'Shape key value is zero. Painting changes the mask only.',
                                          '形态键值为零，绘制只会改变遮罩。'), translate=False)

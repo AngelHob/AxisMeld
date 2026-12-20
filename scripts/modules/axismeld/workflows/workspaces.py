@@ -15,6 +15,10 @@ PRESETS = {
     'FX': ('FX', '特效'),
     'RENDERING': ('Rendering - Standard', '渲染 - 标准'),
     'RENDERING_EXPERT': ('Rendering - Expert', '渲染 - 专家'),
+    'HAIR_CURVES': ('Hair Curves (Shading and Data)', '毛发曲线（着色与数据）'),
+    'HAIR_GROOM': ('Hair Grooming', '毛发梳理'),
+    'INSTANCING': ('Instances and Distribution', '实例与分布'),
+    'SIMULATION': ('Simulation (Nodes and Graph)', '模拟（节点与曲线图）'),
     'MOTION_GRAPHICS': ('Motion Graphics (Shader and Graph)', '运动图形（着色器与曲线图）'),
 }
 
@@ -22,7 +26,8 @@ PRESETS = {
 WORKSPACE_MENU = 'maya.common.windows.workspaces'
 WORKSPACE_FILES = ('workspace.import_workspace_files', 'workspace.export_workspace_file')
 MENU_LINK_PRESETS = frozenset({'GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING', 'RIGGING', 'ANIMATION',
-                               'RENDERING', 'RENDERING_EXPERT', 'POSE_SCULPTING', 'MOTION_GRAPHICS'})
+                               'RENDERING', 'RENDERING_EXPERT', 'POSE_SCULPTING', 'MOTION_GRAPHICS',
+                               'HAIR_CURVES', 'HAIR_GROOM', 'INSTANCING', 'SIMULATION'})
 WORKSPACE_ROWS = {
     **{WORKSPACE_MENU + '.' + key.split('.')[1]: ('FILE', key) for key in WORKSPACE_FILES},
     WORKSPACE_MENU + '.general': ('PRESET', 'GENERAL'),
@@ -36,6 +41,10 @@ WORKSPACE_ROWS = {
     WORKSPACE_MENU + '.fx': ('PRESET', 'FX'),
     WORKSPACE_MENU + '.rendering_standard': ('PRESET', 'RENDERING'),
     WORKSPACE_MENU + '.rendering_expert': ('PRESET', 'RENDERING_EXPERT'),
+    WORKSPACE_MENU + '.xgen': ('PRESET', 'HAIR_CURVES'),
+    WORKSPACE_MENU + '.xgen_interactive_groom': ('PRESET', 'HAIR_GROOM'),
+    WORKSPACE_MENU + '.mash': ('PRESET', 'INSTANCING'),
+    WORKSPACE_MENU + '.bifrost_fluids': ('PRESET', 'SIMULATION'),
     WORKSPACE_MENU + '.motion_graphics': ('PRESET', 'MOTION_GRAPHICS'),
     WORKSPACE_MENU + '.reset_current_workspace_to_factory_default': ('RESET', ''),
     WORKSPACE_MENU + '.save_current_workspace_as': ('SAVE', ''),
@@ -82,6 +91,10 @@ _LAYOUTS = {
     'MODELING_EXPERT': ('MODELING', 'Poly Modeling', '', ()),
     'SCULPTING': ('MODELING', 'Sculpting', 'Tool', ()),
     'POSE_SCULPTING': ('MODELING', 'Sculpting', 'Tool', ('DOPESHEET_EDITOR', 'ASSETS', 'PROPERTIES')),
+    'HAIR_CURVES': ('MODELING', 'FX', 'Attribute Editor', ('ShaderNodeTree', 'PROPERTIES', 'SPREADSHEET')),
+    'HAIR_GROOM': ('MODELING', 'Sculpting', 'Tool', ('ASSETS', 'PROPERTIES')),
+    'INSTANCING': ('MODELING', 'Poly Modeling', 'Modeling Toolkit', ('GeometryNodeTree', 'ASSETS', 'SPREADSHEET')),
+    'SIMULATION': ('FX', 'FX', 'Attribute Editor', ('GeometryNodeTree', 'GRAPH_EDITOR', 'PROPERTIES')),
     'MOTION_GRAPHICS': ('ANIMATION', 'Animation', 'Attribute Editor', ('ShaderNodeTree', 'ASSETS', 'GRAPH_EDITOR')),
     'UV': ('MODELING', 'UV Editing', '', ('UV', 'IMAGE_EDITOR')),
     'RIGGING': ('RIGGING', 'Rigging', 'Channel Box', ('DRIVERS', 'PROPERTIES')),
@@ -135,12 +148,13 @@ def preset(key, width, height, scale=1.0):
             view_w = round(max(360 * scale, available * 0.43))
             companion = _area(left + view_w, bottom, body_w - view_w, body_h, *tabs)
 
-    if key == 'RENDERING_EXPERT' and body_w >= 1200 * scale:
-        view_w = round(body_w * 0.60)
+    if key in {'RENDERING_EXPERT', 'HAIR_CURVES', 'INSTANCING'} and body_w >= 1200 * scale:
+        view_w = round(body_w * (0.60 if key == 'RENDERING_EXPERT' else 0.55))
         companion = _area(left + view_w, bottom, body_w - view_w, body_h, *tabs)
 
     if tabs and companion is None and body_h >= 430 * scale:
-        lower = round(body_h * (0.45 if key == 'UV' else 0.32))
+        ratio = {'UV': 0.45, 'HAIR_GROOM': 0.24, 'INSTANCING': 0.40, 'SIMULATION': 0.40}
+        lower = round(body_h * ratio.get(key, 0.32))
         view_y += lower
         # Span the graph across the window only when enough height remains for the toolbox.
         start = left

@@ -6,7 +6,7 @@ from hashlib import sha256
 from math import isfinite
 
 import bpy
-from bpy.props import FloatProperty, IntProperty
+from bpy.props import BoolProperty, FloatProperty, IntProperty
 
 from . import menubar_runtime, rigid_translation, shape_bake
 from .cleanup_selection import _text
@@ -143,13 +143,14 @@ def _solve(rest, moved, pairs, triangles, linear, strength, steps):
     return result, start, score
 
 
-def _create(context, obj, coords, offset):
+def _create(context, obj, coords, offset, moved=None):
     import numpy as np
     mesh = copy = None
     try:
         mesh = obj.data.copy()
         mesh.name = _text(context, 'Static Edge Correction', '静态边长校正')
-        mesh.vertices.foreach_set('co', coords.ravel())
+        base = coords if moved is None else moved
+        mesh.vertices.foreach_set('co', base.ravel())
         mesh.update()
         copy = bpy.data.objects.new(mesh.name, mesh)
         matrix = obj.matrix_world.copy()
@@ -157,12 +158,17 @@ def _create(context, obj, coords, offset):
         copy.matrix_world = matrix
         copy.hide_render = True
         context.scene.collection.objects.link(copy)
+        if moved is not None:
+            from . import paint_tension
+            paint_tension.bind(copy, coords)
         context.view_layer.update()
         if (not copy.hide_render or not copy.visible_get(view_layer=context.view_layer,
                                                         viewport=context.space_data) or
                 not np.allclose(copy.matrix_world, matrix, rtol=1e-6, atol=1e-6) or
-                not np.array_equal(shape_bake._array(mesh.vertices, 'co', 3, 'float32'), coords)):
+                not np.array_equal(shape_bake._array(mesh.vertices, 'co', 3, 'float32'), base)):
             raise ValueError
+        if moved is not None:
+            paint_tension.ensure_result(context, copy, coords)
     except Exception:
         if copy is not None:
             bpy.data.objects.remove(copy, do_unlink=True)
@@ -179,6 +185,7 @@ class AXISMELD_OT_tension_copy(bpy.types.Operator):
     strength: FloatProperty(subtype='FACTOR', default=0.75, min=0.01, max=1, options={'SKIP_SAVE'})
     steps: IntProperty(default=4, min=1, max=8, options={'SKIP_SAVE'})
     offset: FloatProperty(subtype='DISTANCE', unit='LENGTH', options={'SKIP_SAVE'})
+    paintable: BoolProperty(default=False, options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -207,6 +214,13 @@ class AXISMELD_OT_tension_copy(bpy.types.Operator):
         for field, en, zh in (('strength', 'Step Strength', '单步强度'), ('steps', 'Iterations', '迭代次数'),
                               ('offset', 'World X Offset', '世界 X 偏移')):
             layout.prop(self, field, text=_text(context, en, zh), translate=False)
+        layout.prop(self, 'paintable', text=_text(
+            context, 'Add Paintable Correction Blend', '添加可绘制的校正混合权重'), translate=False)
+        if self.paintable:
+            layout.label(text=_text(context, 'New shape key and group on the copy. Initial weight 1.',
+                                    '在副本上新建形态键和顶点组，初始权重为 1。'), translate=False)
+            layout.label(text=_text(context, '0 = Simple Deform, 1 = full correction',
+                                    '0 为简单形变，1 为完整校正'), translate=False)
 
     def execute(self, context):
         source = menubar_runtime._from_token(context, getattr(self, '_token', ''), True)
@@ -224,7 +238,7 @@ class AXISMELD_OT_tension_copy(bpy.types.Operator):
                 return {'CANCELLED'}
             try:
                 coords, start, end = _solve(*data, self.strength, self.steps)
-                _create(ctx, obj, coords, self.offset)
+                _create(ctx, obj, coords, self.offset, data[1] if self.paintable else None)
             except Exception:
                 self.report({'WARNING'}, _text(ctx, 'Cannot safely improve relative edge lengths.',
                                                '无法安全降低相对边长误差。'))

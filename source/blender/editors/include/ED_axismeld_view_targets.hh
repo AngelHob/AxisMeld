@@ -38,6 +38,10 @@ AxisMeldViewTargetsPtr ED_view3d_axismeld_targets(const View3D *view,
                                                  const ViewLayer *layer,
                                                  bool playblast = false);
 
+/** Immutable direct mesh IDs for the interactive Solid material-color preview. */
+std::shared_ptr<const Set<unsigned int>> ED_view3d_axismeld_object_colors(const View3D *view,
+                                                                        const Scene *scene);
+
 bool ED_view3d_axismeld_target_hidden(const bContext *C, const Object *object);
 bool ED_view3d_axismeld_set_targets(bContext *C,
                                     View3D *view,

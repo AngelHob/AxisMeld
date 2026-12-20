@@ -144,15 +144,23 @@ const char *ED_view3d_axismeld_current_asset_label(const bContext *C);
 
 /** Strong identity check at gesture boundaries. Zero when the edit target is invalid. */
 uint64_t ED_view3d_axismeld_component_pivot_stamp(const bContext *C);
-/** Cached read for gizmos and drawing. The output may be null for an existence check. */
-bool ED_view3d_axismeld_component_pivot_get(const bContext *C, float r_position[3]);
+enum class AxisMeldPivotTarget { Shared, Rotate, Scale, Any };
+/** Any is only an existence query for shared pin/reset controls. */
+bool ED_view3d_axismeld_component_pivot_get(
+    const bContext *C,
+    float r_position[3],
+    AxisMeldPivotTarget target = AxisMeldPivotTarget::Any);
+bool ED_view3d_axismeld_component_pivot_split(const bContext *C);
+bool ED_view3d_axismeld_component_pivot_translate(bContext *C, const float delta[3]);
 /** World-space column vectors belonging to the same selection and viewport as the center. */
 bool ED_view3d_axismeld_component_pivot_axes_get(const bContext *C, float r_axes[3][3]);
-/** Leave the orientation intact for position-only edits and for a confirmed Move drag. */
-bool ED_view3d_axismeld_component_pivot_set(bContext *C,
-                                          const float position[3],
-                                          uint64_t stamp,
-                                          const float axes[3][3] = nullptr);
+/** A shared placement replaces both tool-specific positions. */
+bool ED_view3d_axismeld_component_pivot_set(
+    bContext *C,
+    const float position[3],
+    uint64_t stamp,
+    const float axes[3][3] = nullptr,
+    AxisMeldPivotTarget target = AxisMeldPivotTarget::Shared);
 bool ED_view3d_axismeld_component_pivot_axes_clear(bContext *C);
 bool ED_view3d_axismeld_component_pivot_clear(bContext *C);
 /** A pin survives temporary empty selection, but get() still requires a selection. */

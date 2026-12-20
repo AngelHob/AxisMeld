@@ -2517,10 +2517,14 @@ static void WIDGETGROUP_gizmo_refresh(const bContext *C, wmGizmoGroup *gzgroup)
     return;
   }
 
-  ggd->component_pivot = gzgroup->type == g_GGT_xform_gizmo && axismeld_tool(C) &&
+  const int pivot_tool = axismeld_tool(C);
+  const AxisMeldPivotTarget pivot_target = pivot_tool == MAN_AXES_ROTATE ? AxisMeldPivotTarget::Rotate :
+                                     pivot_tool == MAN_AXES_SCALE ? AxisMeldPivotTarget::Scale :
+                                                              AxisMeldPivotTarget::Shared;
+  ggd->component_pivot = gzgroup->type == g_GGT_xform_gizmo && pivot_tool &&
                          CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH && CTX_wm_window(C) &&
                          screen_maya_layout(CTX_wm_window(C)) &&
-                         ED_view3d_axismeld_component_pivot_get(C, rv3d->twmat[3]);
+                         ED_view3d_axismeld_component_pivot_get(C, rv3d->twmat[3], pivot_target);
   float axes[3][3];
   ggd->component_axes = ggd->component_pivot &&
                         ED_view3d_axismeld_component_pivot_axes_get(C, axes);

@@ -26,6 +26,7 @@
 #include "DNA_pointcloud_types.h"
 #include "DNA_world_types.h"
 
+#include "ED_axismeld_view_targets.hh"
 #include "ED_paint.hh"
 #include "ED_view3d.hh"
 #include "UI_axismeld_dock.hh"
@@ -164,6 +165,25 @@ void SceneState::init(const DRWContext *context,
 
   const View3DShading previous_shading = shading;
   shading = is_render_mode ? scene->display.shading : v3d->shading;
+
+  std::shared_ptr<const Set<unsigned int>> object_colors;
+  if (!is_render_mode && rv3d && context->mode == DRWContext::VIEWPORT &&
+      !context->is_image_render() && !context->is_viewport_image_render() &&
+      object_mode == CTX_MODE_OBJECT && shading.type == OB_SOLID &&
+      shading.color_type == V3D_SHADING_MATERIAL_COLOR && !v3d->localvd &&
+      (!(v3d->flag2 & V3D_SHOW_VIEWER) || v3d->viewer_path.path.is_empty()) &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && context->evil_C)
+  {
+    const wmWindow *win = CTX_wm_window(context->evil_C);
+    if (win && screen_maya_layout(win)) {
+      object_colors = ED_view3d_axismeld_object_colors(
+          v3d, DEG_get_input_scene(context->depsgraph));
+    }
+  }
+  if (axismeld_object_colors != object_colors) {
+    axismeld_object_colors = std::move(object_colors);
+    reset_taa = true;
+  }
 
   int vertex_channel = 0;
   int vertex_blend = 0;

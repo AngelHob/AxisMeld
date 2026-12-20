@@ -333,6 +333,8 @@ _RESOLVERS = {
     'modeling.mesh_display': _mesh_display_option,
 }
 DIALOGS = frozenset({
+    'deform.jiggle_cache.options',
+    'deform.pose_interpolator.options', 'deform.jiggle.options', 'deform.paint_jiggle.options',
     'object.assembly_definition.options',
     'curve.sweep_copy.options', 'curve.radius.options', 'curve.weight.options',
     *create_object_entries.OPTIONS, *CURVE_CREATE_OPTIONS,
@@ -384,6 +386,20 @@ def extension_options(used):
 
 
 def resolve(root, reference, command):
+    if (root == 'modeling.deform' and command == 'deform.jiggle_cache' and
+            _fixed_pair(reference, 'maya.modeling.deform.jiggle.jiggle_disk_cache', 'CreateDiskCache')):
+        return command + '.options', SPECS[command + '.options'].difference
+    if root == 'modeling.deform' and command in {'deform.jiggle', 'deform.paint_jiggle'}:
+        if command == 'deform.jiggle':
+            match = _fixed_pair(reference, 'maya.modeling.deform.jiggle.jiggle_deformer',
+                                'CreateJiggleDeformer', 'CreateJiggleOptions')
+        else:
+            match = _fixed_pair(reference, 'maya.modeling.deform.paint_weights.jiggle', 'PaintJiggleWeightsTool')
+        return (command + '.options', SPECS[command + '.options'].difference) if match else None
+    if (root == 'modeling.deform' and command == 'deform.pose_interpolator' and
+            _fixed_pair(reference, 'maya.modeling.deform.pose_space_deformation.create_pose_interpolator',
+                        'CreatePoseInterpolator')):
+        return command + '.options', SPECS[command + '.options'].difference
     if (root == 'modeling.mesh_display' and command == 'color.prelight' and
             _fixed_pair(reference, 'maya.modeling.mesh_display.prelight_maya', 'PreflightPolygon')):
         return 'color.prelight_options', SPECS['color.prelight_options'].difference

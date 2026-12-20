@@ -20,7 +20,7 @@ def label(context):
     return 'Edit Shared Pivot'
 
 
-def _target(context):
+def _target(context, target='SHARED'):
     from bl_ui.space_axismeld_layout import is_maya_panel
 
     mode = context.mode
@@ -31,6 +31,12 @@ def _target(context):
             context.screen.is_animation_playing or wm.is_interface_locked or not is_maya_panel(context) or
             getattr(wm.keyconfigs.active, 'name', '') != PRESET_NAME):
         return None, _VIEW
+    if target != 'SHARED':
+        if mode != 'EDIT_MESH' or target not in {'ROTATE', 'SCALE'}:
+            return None, _EDIT
+        prop = bpy.ops.view3d.axismeld_component_pivot.get_rna_type().properties.get('pivot_target')
+        if not prop or target not in prop.enum_items:
+            return None, 'Separate rotation and scale pivots require an updated application'
     obj = context.active_object
     if not obj or obj.type != 'MESH' or obj != context.view_layer.objects.active:
         return None, _OBJECT if mode == 'OBJECT' else _EDIT
@@ -50,22 +56,27 @@ def _target(context):
     counts = (mesh.total_vert_sel, mesh.total_edge_sel, mesh.total_face_sel)
     if not any(count for flag, count in zip(enabled, counts) if flag):
         return None, _EDIT
-    return (*stamp, enabled, counts), 'Set a shared rotation and scale pivot in this view. Enter exits'
+    reason = {
+        'ROTATE': 'Set only the rotation pivot for this selection. Right-click resets all pivots',
+        'SCALE': 'Set only the scale pivot for this selection. Right-click resets all pivots',
+        'SHARED': 'Set a shared rotation and scale pivot in this view. Enter exits',
+    }[target]
+    return (*stamp, enabled, counts, target), reason
 
 
-def available(context):
+def available(context, target='SHARED'):
     try:
-        owner, reason = _target(context)
+        owner, reason = _target(context, target)
         return owner is not None, reason
     except _ERRORS:
         return False, _VIEW
 
 
-def run(context):
+def run(context, target='SHARED'):
     from bl_ui import space_axismeld_dock as dock
 
     try:
-        original, _ = _target(context)
+        original, _ = _target(context, target)
         if not original:
             return {'CANCELLED'}
     except _ERRORS:
@@ -73,11 +84,12 @@ def run(context):
 
     def released(ctx, _token):
         try:
-            if ctx.window.modal_operators or _target(ctx)[0] != original:
+            if ctx.window.modal_operators or _target(ctx, target)[0] != original:
                 return {'CANCELLED'}
             operation = (bpy.ops.view3d.axismeld_pivot if original[0] == 'OBJECT' else
                          bpy.ops.view3d.axismeld_component_pivot)
-            return operation('INVOKE_DEFAULT', False, from_menu=True, toggle=True)
+            kwargs = {} if target == 'SHARED' else {'pivot_target': target}
+            return operation('INVOKE_DEFAULT', False, from_menu=True, toggle=True, **kwargs)
         except _ERRORS:
             return {'CANCELLED'}
 

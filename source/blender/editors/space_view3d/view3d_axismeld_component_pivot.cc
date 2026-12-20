@@ -53,6 +53,7 @@ struct ComponentPivotDrag {
   const ViewLayer *layer;
   uint scene, workspace, object, mesh;
   uint64_t stamp;
+  AxisMeldPivotTarget target;
   rcti rect;
   float projection[4][4];
 
@@ -165,17 +166,20 @@ static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEv
   {
     return rejected;
   }
+  const auto target = from_menu ? AxisMeldPivotTarget(RNA_enum_get(op->ptr, "pivot_target")) :
+                                  AxisMeldPivotTarget::Shared;
   const uint64_t stamp = ED_view3d_axismeld_component_pivot_stamp(C);
   const Object *ob = CTX_data_edit_object(C);
   float center[3];
   if (!stamp || !ob || !ob->data ||
-      (!ED_view3d_axismeld_component_pivot_get(C, center) &&
+      (!ED_view3d_axismeld_component_pivot_get(C, center, target) &&
        !ed::transform::calc_pivot_pos(C, V3D_AROUND_CENTER_MEDIAN, center)) ||
       !is_finite_v3(center))
   {
     return rejected;
   }
   auto *d = MEM_new<ComponentPivotDrag>(__func__);
+  d->target = target;
   d->window = CTX_wm_window(C);
   d->area = CTX_wm_area(C);
   d->region = CTX_wm_region(C);
@@ -208,7 +212,15 @@ static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEv
                   (d->toggle ?
                        "LMB Align  Shift Move  Ctrl Orient  Ctrl+Shift Aim  V/C/X Vertex/Edge/Grid  RMB Reset  Enter Exit  Esc Cancel" :
                        "LMB Align  Shift Move  Ctrl Orient  Ctrl+Shift Aim  V/C/X Vertex/Edge/Grid  RMB Reset  Release to Exit  Esc Cancel");
-  if (from_menu) {
+  if (target != AxisMeldPivotTarget::Shared) {
+    const bool rotate = target == AxisMeldPivotTarget::Rotate;
+    d->status = zh ?
+                    (rotate ? "旋转中心  左键定位  拖动移动  V/C/X 吸附  右键重置全部  回车退出" :
+                              "缩放中心  左键定位  拖动移动  V/C/X 吸附  右键重置全部  回车退出") :
+                    (rotate ? "Rotate Pivot  LMB Place  Drag Move  V/C/X Snap  RMB Reset All  Enter Exit" :
+                              "Scale Pivot  LMB Place  Drag Move  V/C/X Snap  RMB Reset All  Enter Exit");
+  }
+  else if (from_menu) {
     d->status = zh ?
                     "旋转与缩放共用枢轴  左键对齐  Shift 移动  Ctrl 定向  Ctrl+Shift 指向  V/C/X 点/边/网格  右键重置  回车退出  Esc 取消" :
                     "Rotate/Scale Pivot  LMB Align  Shift Move  Ctrl Orient  Ctrl+Shift Aim  V/C/X Vertex/Edge/Grid  RMB Reset  Enter Exit  Esc Cancel";
@@ -336,7 +348,7 @@ static bool component_preview(bContext *C, ComponentPivotDrag &d, const wmEvent 
   {
     return false;
   }
-  if (!click || (d.shift && !d.ctrl)) {
+  if (d.target != AxisMeldPivotTarget::Shared || !click || (d.shift && !d.ctrl)) {
     return true;
   }
   if (!axismeld_component_pivot_axes(
@@ -443,7 +455,7 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
     }
     d.button = event->type;
     /* Freeze click semantics even if a modifier is released before the mouse button. */
-    d.ctrl = (event->modifier & KM_CTRL) != 0;
+    d.ctrl = d.target == AxisMeldPivotTarget::Shared && (event->modifier & KM_CTRL) != 0;
     d.shift = (event->modifier & KM_SHIFT) != 0;
     d.start[0] = event->xy[0];
     d.start[1] = event->xy[1];
@@ -471,7 +483,7 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
   if (key_up || (release && event->type == d.button)) {
     if (d.valid && (!key_up || d.dragged)) {
       if (!ED_view3d_axismeld_component_pivot_set(
-              C, d.preview, d.stamp, d.orient ? d.preview_axes : nullptr))
+              C, d.preview, d.stamp, d.orient ? d.preview_axes : nullptr, d.target))
       {
         return stop(OPERATOR_CANCELLED);
       }
@@ -522,6 +534,15 @@ void VIEW3D_OT_axismeld_component_pivot(wmOperatorType *ot)
                                            "From Menu",
                                            "Edit the shared rotation and scale pivot until exit");
   RNA_def_property_flag(from_menu, PROP_HIDDEN | PROP_SKIP_SAVE);
+  static const EnumPropertyItem targets[] = {
+      {int(AxisMeldPivotTarget::Shared), "SHARED", 0, "Shared", ""},
+      {int(AxisMeldPivotTarget::Rotate), "ROTATE", 0, "Rotate", ""},
+      {int(AxisMeldPivotTarget::Scale), "SCALE", 0, "Scale", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  PropertyRNA *target = RNA_def_enum(
+      ot->srna, "pivot_target", targets, int(AxisMeldPivotTarget::Shared), "Pivot Target", "");
+  RNA_def_property_flag(target, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 void VIEW3D_OT_axismeld_reset_component_pivot(wmOperatorType *ot)

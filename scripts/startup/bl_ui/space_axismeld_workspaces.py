@@ -506,7 +506,8 @@ def _label(context, workspace):
     return workspace.name
 
 
-_MODE_SAFE = {'SCULPTING', 'MODELING_EXPERT', 'RENDERING_EXPERT', 'POSE_SCULPTING', 'MOTION_GRAPHICS'}
+_MODE_SAFE = {'SCULPTING', 'MODELING_EXPERT', 'RENDERING_EXPERT', 'POSE_SCULPTING', 'MOTION_GRAPHICS',
+              'HAIR_CURVES', 'HAIR_GROOM', 'INSTANCING', 'SIMULATION'}
 _MODE_BLOCKED = ('This layout requires unpinned workspaces with default mode settings.',
                  '此布局要求两个工作区均未固定场景，且工作区模式设置为默认值。')
 
@@ -662,6 +663,18 @@ class AXISMELD_OT_workspace_profile(Operator):
             if properties.target == 'POSE_SCULPTING':
                 return _t(context, 'Show Shape Keys, Assets and Properties without creating keys or changing mode.',
                           '显示形态键、资产和属性，不创建形态键或切换模式。')
+            if properties.target == 'HAIR_CURVES':
+                return _t(context, 'Show shaders, properties and attributes for hair curves.',
+                          '查看毛发曲线的着色器、属性和数据。')
+            if properties.target == 'HAIR_GROOM':
+                return _t(context, 'Show the sculpting shelf, tool settings, assets and properties without changing mode.',
+                          '显示雕刻工具架、工具设置、资产和属性，保留当前模式。')
+            if properties.target == 'INSTANCING':
+                return _t(context, 'Show Geometry Nodes, Assets and the Spreadsheet without adding a modifier.',
+                          '显示几何节点、资产和电子表格，不添加修改器。')
+            if properties.target == 'SIMULATION':
+                return _t(context, 'Show Geometry Nodes, Graph and Properties. No simulation or cache is created.',
+                          '显示几何节点、曲线图和属性，不创建模拟或缓存。')
             if properties.target == 'MOTION_GRAPHICS':
                 return _t(context, 'Show Shader, Assets and Graph editors with the Animation shelf.',
                           '显示着色器、资产和曲线图编辑器，使用动画工具架。')
@@ -895,7 +908,9 @@ def draw_window_item(row, context, node):
     elif action == 'PRESET':
         state = row.row(align=True)
         state.label(text='', icon='RADIOBUT_ON' if _checked_preset(context) == target else 'RADIOBUT_OFF')
-        icon = {'POSE_SCULPTING': 'SHAPEKEY_DATA', 'MOTION_GRAPHICS': 'GRAPH'}.get(target, bar._icon(node))
+        icon = {'POSE_SCULPTING': 'SHAPEKEY_DATA', 'MOTION_GRAPHICS': 'GRAPH',
+                'HAIR_CURVES': 'CURVES_DATA', 'HAIR_GROOM': 'BRUSH_DATA',
+                'INSTANCING': 'OUTLINER_OB_POINTCLOUD', 'SIMULATION': 'MOD_FLUID'}.get(target, bar._icon(node))
         _button(row.row(align=True), context, action, target, _t(context, *PRESETS[target]), icon)
         if node.get('options') and target in menu_options.TARGETS:
             return menu_options.draw_option(row.row(align=True), context, target)

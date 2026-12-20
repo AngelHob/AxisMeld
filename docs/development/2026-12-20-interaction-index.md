@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R718
+# 主界面交互开发索引 · R251–R735
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -127,5 +127,8 @@
 | R700–705 控制物体与姿态 | [名单](2026-12-20-viewtargets.md) · [绘制与拾取](2026-12-20-targetdraw.md) · [视区与拍屏](2026-12-20-target-filter-menu.md) · [形态键](2026-12-20-posecorrection.md) · [姿态入口](2026-12-20-pose-menu.md) | 只在切换时采集角色，姿态权重不覆盖驱动。 |
 | R706–713 通道、拍屏与清理 | [集合标记](2026-12-20-assetcleanup.md) · [物体清理](2026-12-20-layercleanup.md) · [共用入口](2026-12-20-confirmed-cleanup-menus.md) · [动作分配](2026-12-20-channelcleanup.md) · [解除链接](2026-12-20-typeunlink.md) · [顶点照明](2026-12-20-colorchannels.md) · [选择手柄](2026-12-20-playhandles.md) · [IK 大小](2026-12-20-iksize.md) | 清理需勾选，解除场景链接影响所有视图层。照明只是实体预览。 |
 | R714–718 蜡笔、遮罩与清单 | [笔画材质](2026-12-20-strokestyle.md) · [表面投射](2026-12-20-surfaceink.md) · [笔刷资产](2026-12-20-brushpresets.md) · [弹簧拾取](2026-12-20-springmask.md) · [入口](2026-12-20-review-controls.md) · [静态通道](2026-12-20-layerstatic.md) | 不靠笔画顺序推断最后一笔。静态通道仅限严格恒定的 XYZ。 |
+| R719–725 组件与预览 | [旋转缩放中心](2026-12-20-pivotcenters.md) · [姿态插值](2026-12-20-poseinterpolator.md) · [枢轴热盒](2026-12-20-pivot-mask-menu.md) · [裁剪组件](2026-12-20-trimdomain.md) · [求值统计](2026-12-20-depsgraph-summary.md) · [材质预览](2026-12-20-hardwarepreview.md) | 当前视窗临时中心，裁剪仅作用于保有来源的网格 |
+| R721–731 缓存与节点 | [缓存文件](2026-12-20-cachefiles.md) · [创建 PC2](2026-12-20-meshcachecreate.md) · [节点组](2026-12-20-node-groups.md) · [缓存菜单](2026-12-20-cache-menu.md) · [编辑副本](2026-12-20-cacheedit.md) | 文件不覆盖，顺序追加不承担混合合并 |
+| R729–735 变形与工作区 | [笔划边界](2026-12-20-strokequality.md) · [软体目标](2026-12-20-jiggle.md) · [扩展边界](2026-12-20-extensiondrawing.md) · [校正权重](2026-12-20-painttension.md) · [软体缓存](2026-12-20-jigglecache.md) · [专用工作区](2026-12-20-workspace-modules.md) | 不自动烘焙，既有副本保持原样，布局沿用原生编辑器 |
 
-**交接边界**　本页索引截至 R718 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。
+**交接边界**　本页索引截至 R735 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。

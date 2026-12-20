@@ -173,6 +173,7 @@ struct SceneState {
   int axismeld_vertex_blend = 0;
   unsigned int axismeld_camera_uid = 0;
   uint64_t axismeld_camera_revision = 0;
+  std::shared_ptr<const Set<unsigned int>> axismeld_object_colors;
   uint64_t axismeld_target_revision = 0;
   uint64_t axismeld_playback_revision = 0;
 

@@ -421,7 +421,9 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
-    'deform.pose_correction',
+    'deform.jiggle_cache', 'deform.jiggle_cache_attributes',
+    'deform.pose_correction', 'deform.pose_interpolator', 'deform.jiggle', 'deform.paint_jiggle',
+    'display.object_color_preview', 'display.restore_material_color',
     'object.assembly_definition', 'object.assembly_reference', 'display.joint_size',
     'display.ik_handle_size', 'display.ik_joint_size',
     'display.cut_slider',

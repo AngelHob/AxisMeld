@@ -17,11 +17,15 @@ LATTICE = 'selection.mask_lattice'
 PARTICLES = 'selection.mask_particle_keys'
 CAGE = 'selection.mask_cage_points'
 PIVOT = 'selection.mask_shared_pivot'
+ROTATE = 'selection.mask_rotate_pivot'
+SCALE = 'selection.mask_scale_pivot'
+PIVOT_TARGETS = {PIVOT: 'SHARED', ROTATE: 'ROTATE', SCALE: 'SCALE'}
 JOINTS = 'selection.mask_joint_points'
 AXES = 'selection.mask_bone_axes'
 MISC = 'selection.mask_misc'
 MISC_PICK = 'Pick Armatures and Image Empties (Object Mode)'
 MISC_IGNORE = 'Ignore Armatures and Image Empties (Object Mode)'
+TRIM = 'selection.mask_trim'
 SPRINGS = 'selection.mask_springs'
 IMAGES = 'selection.mask_image_planes'
 HANDLES = 'selection.mask_selection_handles'
@@ -30,8 +34,8 @@ PICK_FIELDS = {
     IMAGES: ('axismeld_pick_image_empties', 'Pick Image Empties', 'Ignore Image Empties'),
     HANDLES: ('axismeld_pick_selection_handles', 'Pick Selection Handles', 'Ignore Selection Handles'),
 }
-COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, PARTICLES, CAGE, PIVOT,
-                      JOINTS, AXES, MISC, *PICK_FIELDS))
+COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, PARTICLES, CAGE, *PIVOT_TARGETS,
+                      JOINTS, AXES, MISC, TRIM, *PICK_FIELDS))
 
 ROWS = {
     _COMPONENT + '.points.all': POINTS,
@@ -39,11 +43,14 @@ ROWS = {
     _COMPONENT + '.points.particles': PARTICLES,
     _COMPONENT + '.points.subdiv': CAGE,
     _COMPONENT + '.pivots.all': PIVOT,
+    _COMPONENT + '.pivots.rotate': ROTATE,
+    _COMPONENT + '.pivots.scale': SCALE,
     _COMPONENT + '.pivots.joint': JOINTS,
     _COMPONENT + '.misc.all': MISC,
     _COMPONENT + '.misc.axes': AXES,
     _COMPONENT + '.lines.all': LINES,
     _COMPONENT + '.lines.springs': SPRINGS,
+    _COMPONENT + '.lines.trim': TRIM,
     _POLYGON + '.vertices': 'selection.mask_vertices',
     _POLYGON + '.edges': 'selection.mask_edges',
     _POLYGON + '.faces': 'selection.mask_faces',
@@ -62,7 +69,6 @@ ROWS = {
 }
 
 _SUBDIV = 'Subdivision previews have no separate component domain'
-_PIVOT = 'Transform centers are not independently selectable pivots'
 
 # The optional fourth field explains why a reference slot cannot dispatch.
 _RINGS = {
@@ -95,13 +101,13 @@ _RINGS = {
         ('all', 'E', 'Mesh Edges (Keep Selection)'),
         ('edges', 'S', 'Polygon Edges'),
         ('isoparms', 'W', 'Pick Surface Isoparms…'),
-        ('trim', 'N', 'Trim Edges', 'No native trimmed surface edge picking domain'),
+        ('trim', 'N', 'Select Trim Copy Boundary'),
         ('springs', 'SE', 'Pick Spring Empties'),
     ),
     _COMPONENT + '.pivots': (
         ('all', 'SW', 'Edit Shared Pivot'),
-        ('rotate', 'NW', 'Rotate Pivots', _PIVOT),
-        ('scale', 'NE', 'Scale Pivots', _PIVOT),
+        ('rotate', 'NW', 'Edit Rotation Pivot'),
+        ('scale', 'NE', 'Edit Scale Pivot'),
         ('joint', 'SE', 'Select Bone Endpoints'),
     ),
     _COMPONENT + '.misc': (

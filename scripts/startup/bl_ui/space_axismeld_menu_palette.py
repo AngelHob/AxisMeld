@@ -237,7 +237,7 @@ def _route(bar, context, node, options):
         return None
     if options:
         if kind == 'action':
-            if key not in bar.menubar_actions.GRAPH_OPTIONS or key != node.get('action_key', '') + '.options':
+            if key not in bar.menubar_actions.ACTION_OPTIONS or key != node.get('action_key', '') + '.options':
                 return None
         elif key not in bar.OPTION_COMMANDS:
             return None

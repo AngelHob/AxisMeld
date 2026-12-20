@@ -209,6 +209,8 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_surface_cage_clear);
   WM_operatortype_append(VIEW3D_OT_axismeld_live);
   WM_operatortype_append(VIEW3D_OT_axismeld_live_clear);
+  WM_operatortype_append(VIEW3D_OT_axismeld_object_color_preview);
+  WM_operatortype_append(VIEW3D_OT_axismeld_restore_material_color);
   WM_operatortype_append(VIEW3D_OT_axismeld_selection_handles);
   WM_operatortype_append(VIEW3D_OT_axismeld_camera_visibility);
   WM_operatortype_append(VIEW3D_OT_axismeld_view_back);

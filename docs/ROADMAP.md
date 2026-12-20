@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R719–R735 · 补齐布局、组件中心、变形与缓存入口（开发中）
+
+- [菜单接线](development/2026-12-20-correction-menu.md) · [缓存](development/2026-12-20-cache-menu.md) · [四种布局](development/2026-12-20-workspace-modules.md)　工作区、变形与缓存先落地原生流程，专用插件功能保留说明。
+
 ## 2026-12-20 · R700–R718 · 控制物体过滤、可确认的清理与顶点色照明（开发中）
 
 - [视区与生成控制](development/2026-12-20-review-controls.md)和[按类型清理](development/2026-12-20-confirmed-cleanup-menus.md)接入源码。保留旧入口，整合验证统一后置。

@@ -25,6 +25,7 @@
 #include "BKE_global.hh"
 #include "BKE_image.hh"
 #include "BKE_lib_id.hh"
+#include "BKE_lib_remap.hh"
 #include "DNA_image_types.h"
 #include "RE_pipeline.h"
 #include "BKE_library.hh"
@@ -388,7 +389,10 @@ struct ComponentPivot {
   uint64_t stamp = 0;
   uint64_t quick = 0;
   uintptr_t active = 0;
-  float position[3] = {};
+  struct Center {
+    float position[3] = {};
+    bool set = false;
+  } centers[3];
   float axes[3][3] = {};
   bool oriented = false;
   bool dirty = false;
@@ -417,6 +421,8 @@ struct ViewCache {
     uintptr_t area = 0;
     uintptr_t layer = 0;
   } bounds;
+  std::shared_ptr<const Set<unsigned int>> object_colors;
+  uint64_t object_color_generation = 0;
   Set<unsigned int> selection_handles;
   unsigned int asset_uid = 0;
   std::string asset_label;
@@ -499,6 +505,9 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
   const float pick_angle = cache ? cache->pick_angle : -1.0f;
   const auto selected_lights = cache ? cache->selected_lights : std::array<bool, 2>{};
   std::array<AxisMeldViewTargetsPtr, 2> targets;
+  const bool same_scene = cache && cache->scene_uid == scene_uid;
+  const auto object_colors = same_scene ? cache->object_colors : nullptr;
+  const uint64_t color_generation = same_scene ? cache->object_color_generation : 0;
   if (cache && cache->scene_uid == scene_uid && cache->topology != signature) {
     targets = std::move(cache->targets);
   }
@@ -516,6 +525,8 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
     cache->soft_profile = soft_profile;
     cache->pick_angle = pick_angle;
     cache->selected_lights = selected_lights;
+    cache->object_colors = object_colors;
+    cache->object_color_generation = color_generation;
     cache->targets = std::move(targets);
     cache->scene_uid = scene_uid;
     cache->topology = signature;
@@ -1294,14 +1305,30 @@ static ComponentPivot *component_pivot_current(const bContext *C)
   return pivot;
 }
 
-bool ED_view3d_axismeld_component_pivot_get(const bContext *C, float r_position[3])
+bool ED_view3d_axismeld_component_pivot_split(const bContext *C)
+{
+  const ComponentPivot *pivot = component_pivot_current(C);
+  return pivot && pivot->stamp && (pivot->centers[1].set || pivot->centers[2].set);
+}
+
+bool ED_view3d_axismeld_component_pivot_get(const bContext *C,
+                                           float r_position[3],
+                                           const AxisMeldPivotTarget target)
 {
   const ComponentPivot *pivot = component_pivot_current(C);
   if (!pivot || !pivot->stamp) {
     return false;
   }
+  if (target == AxisMeldPivotTarget::Any && !r_position) {
+    return true;
+  }
+  const int index = target == AxisMeldPivotTarget::Any ? 0 : int(target);
+  const auto &center = pivot->centers[index].set ? pivot->centers[index] : pivot->centers[0];
+  if (!center.set) {
+    return false;
+  }
   if (r_position) {
-    copy_v3_v3(r_position, pivot->position);
+    copy_v3_v3(r_position, center.position);
   }
   return true;
 }
@@ -1375,16 +1402,37 @@ bool ED_view3d_axismeld_component_pivot_pin(bContext *C, const bool pin)
   return true;
 }
 
+bool ED_view3d_axismeld_component_pivot_translate(bContext *C, const float delta[3])
+{
+  ComponentPivot *pivot = component_pivot_current(C);
+  if (!pivot || !pivot->stamp || pivot->pinned_topology || !is_finite_v3(delta)) {
+    return false;
+  }
+  ComponentPivot next = *pivot;
+  for (auto &center : next.centers) {
+    if (center.set) {
+      add_v3_v3(center.position, delta);
+      if (!is_finite_v3(center.position)) {
+        return false;
+      }
+    }
+  }
+  *pivot = next;
+  component_pivot_refresh(CTX_wm_area(C));
+  return true;
+}
+
 bool ED_view3d_axismeld_component_pivot_set(bContext *C,
                                            const float position[3],
                                            const uint64_t stamp,
-                                           const float axes[3][3])
+                                           const float axes[3][3],
+                                           const AxisMeldPivotTarget target)
 {
   View3D *view = CTX_wm_view3d(C);
   ComponentPivot next;
   ComponentPivot *prior = component_pivot_cache(view);
   const bool pinned = prior && prior->pinned_topology;
-  if (!stamp || !position || !is_finite_v3(position)) {
+  if (!stamp || !position || !is_finite_v3(position) || target == AxisMeldPivotTarget::Any) {
     return false;
   }
   const uint64_t current = component_pivot_source(
@@ -1411,7 +1459,14 @@ bool ED_view3d_axismeld_component_pivot_set(bContext *C,
     copy_m3_m3(next.axes, prior->axes);
   }
   next.stamp = stamp;
-  copy_v3_v3(next.position, position);
+  if (target != AxisMeldPivotTarget::Shared && prior && (pinned || prior->stamp == stamp)) {
+    for (int i = 0; i < 3; i++) {
+      next.centers[i] = prior->centers[i];
+    }
+  }
+  auto &center = next.centers[int(target)];
+  center.set = true;
+  copy_v3_v3(center.position, position);
   auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
   if (!cache || cache->scene_uid != CTX_data_scene(C)->id.session_uid) {
     cache = &cache_ensure(C, view, CTX_wm_area(C));
@@ -1449,6 +1504,7 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
     ED_view3d_axismeld_global_soft_set(view, false);
   }
   if (cache && scene && scene->id.session_uid != cache->scene_uid) {
+    cache->object_colors.reset();
     cache->cage = {};
     ED_view3d_axismeld_bounds_reset(view);
     cache->asset_uid = 0;
@@ -2824,6 +2880,130 @@ static bool selection_handles_poll(bContext *C)
 {
   return view_operator_poll(C) && CTX_data_mode_enum(C) == CTX_MODE_OBJECT &&
          CTX_wm_window(C) && screen_maya_layout(CTX_wm_window(C));
+}
+
+std::shared_ptr<const Set<unsigned int>> ED_view3d_axismeld_object_colors(const View3D *view,
+                                                                        const Scene *scene)
+{
+  if (!view || !scene || !BLI_thread_is_main()) {
+    return nullptr;
+  }
+  const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
+  if (!cache || cache->scene_uid != scene->id.session_uid ||
+      cache->object_color_generation != targets_generation)
+  {
+    return nullptr;
+  }
+  return cache->object_colors;
+}
+
+void axismeld_object_colors_remap(View3D *view, const bke::id::IDRemapper &mappings)
+{
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (!cache || !cache->object_colors) {
+    return;
+  }
+  std::shared_ptr<Set<unsigned int>> next;
+  mappings.iter([&](ID *old_id, ID *new_id) {
+    if (old_id != new_id && GS(old_id->name) == ID_OB &&
+        cache->object_colors->contains(old_id->session_uid))
+    {
+      if (!next) {
+        next = std::make_shared<Set<unsigned int>>(*cache->object_colors);
+      }
+      next->remove(old_id->session_uid);
+    }
+  });
+  if (next) {
+    cache->object_colors = next->is_empty() ? nullptr : std::move(next);
+  }
+}
+
+static bool object_color_preview_poll(bContext *C)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  return view && selection_handles_poll(C) && view->shading.type == OB_SOLID &&
+         view->shading.color_type == V3D_SHADING_MATERIAL_COLOR && !view->localvd &&
+         !ED_view3d_axismeld_bounds_requested(view) &&
+         (!(view->flag2 & V3D_SHOW_VIEWER) || view->viewer_path.path.is_empty());
+}
+
+static bool restore_material_color_poll(bContext *C)
+{
+  return object_color_preview_poll(C) &&
+         ED_view3d_axismeld_object_colors(CTX_wm_view3d(C), CTX_data_scene(C));
+}
+
+template<bool Restore>
+static wmOperatorStatus object_color_preview_exec(bContext *C, wmOperator *op)
+{
+  View3D *view = CTX_wm_view3d(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!BKE_view_layer_synced_ensure(*CTX_data_main(C), scene, layer)) {
+    return OPERATOR_CANCELLED;
+  }
+  const auto previous = ED_view3d_axismeld_object_colors(view, scene);
+  const bool clear_all = Restore && RNA_boolean_get(op->ptr, "clear_all");
+  auto next = std::make_shared<Set<unsigned int>>();
+  if (previous && !clear_all) {
+    *next = *previous;
+  }
+  bool changed = clear_all && previous;
+  for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    if (!BASE_SELECTED(view, &base)) {
+      continue;
+    }
+    if (clear_all) {
+      return OPERATOR_CANCELLED;
+    }
+    const Object *ob = base.object;
+    if (ob->type != OB_MESH) {
+      continue;
+    }
+    if (ob->mode != OB_MODE_OBJECT || !ob->id.session_uid || !BASE_SELECTABLE(view, &base) ||
+        ED_view3d_axismeld_camera_hidden(C, ob) || (!Restore && ob->dt < OB_SOLID))
+    {
+      BKE_report(op->reports, RPT_WARNING, "Select visible, selectable solid meshes");
+      return OPERATOR_CANCELLED;
+    }
+    changed |= Restore ? next->remove(ob->id.session_uid) : next->add(ob->id.session_uid);
+  }
+  if (!changed) {
+    return OPERATOR_CANCELLED;
+  }
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (!cache || cache->scene_uid != scene->id.session_uid) {
+    cache = &cache_ensure(C, view, CTX_wm_area(C));
+  }
+  cache->object_color_generation = targets_generation;
+  cache->object_colors = next->is_empty() ? nullptr : std::move(next);
+  ED_area_tag_redraw(CTX_wm_area(C));
+  return OPERATOR_FINISHED;
+}
+
+void VIEW3D_OT_axismeld_object_color_preview(wmOperatorType *ot)
+{
+  ot->idname = "VIEW3D_OT_axismeld_object_color_preview";
+  ot->name = "Preview Object Color on Selected Meshes";
+  ot->description = "Use object RGB in place of material RGB in this Solid view only";
+  ot->poll = object_color_preview_poll;
+  ot->exec = object_color_preview_exec<false>;
+  ot->flag = OPTYPE_INTERNAL;
+}
+
+void VIEW3D_OT_axismeld_restore_material_color(wmOperatorType *ot)
+{
+  ot->idname = "VIEW3D_OT_axismeld_restore_material_color";
+  ot->name = "Restore Material Color";
+  ot->description = "Restore material colors on selected meshes or explicitly clear all previews "
+                    "in this view with nothing selected";
+  ot->poll = restore_material_color_poll;
+  ot->exec = object_color_preview_exec<true>;
+  ot->flag = OPTYPE_INTERNAL;
+  PropertyRNA *prop = RNA_def_boolean(
+      ot->srna, "clear_all", false, "Restore All Material Colors in This View", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static wmOperatorStatus selection_handles_exec(bContext *C, wmOperator *op)

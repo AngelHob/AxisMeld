@@ -743,6 +743,13 @@ static bool transform_modal_item_poll(const wmOperator *op, int value)
       {
         return false;
       }
+      /* A modal mode switch reuses the old center. Only rotation and trackball share one. */
+      if (t->axismeld_split_pivot_stamp &&
+          !(ELEM(t->mode, TFM_ROTATION, TFM_TRACKBALL) &&
+            ELEM(value, TFM_MODAL_ROTATE, TFM_MODAL_TRACKBALL)))
+      {
+        return false;
+      }
       if (!transform_mode_is_changeable(t->mode)) {
         return false;
       }
@@ -1188,6 +1195,12 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
           break;
         }
         /* Only switch when supported. */
+        if (t->axismeld_split_pivot_stamp &&
+            !(ELEM(t->mode, TFM_ROTATION, TFM_TRACKBALL) &&
+              ELEM(event->val, TFM_MODAL_ROTATE, TFM_MODAL_TRACKBALL)))
+        {
+          break;
+        }
         if (!transform_mode_is_changeable(t->mode)) {
           break;
         }

@@ -1771,6 +1771,7 @@ static void view3d_id_remap(ScrArea *area, SpaceLink *slink, const bke::id::IDRe
   }
 
   View3D *view3d = reinterpret_cast<View3D *>(slink);
+  axismeld_object_colors_remap(view3d, mappings);
   view3d_id_remap_v3d(area, slink, view3d, mappings, false);
   view3d_id_remap_v3d_ob_centers(view3d, mappings);
   if (view3d->localvd != nullptr) {

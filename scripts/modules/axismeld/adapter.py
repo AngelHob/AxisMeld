@@ -133,6 +133,9 @@ def _toggle_misc_pick(context):
 
 
 def available(context, command, *, source_id=None, cache=None, invoke=True):
+    if command == mask_menu.TRIM:
+        from . import trim_domain
+        return trim_domain.available(context)
     if command == mask_menu.MISC:
         return _misc_available(context)
     if command in mask_menu.PICK_FIELDS:
@@ -152,9 +155,9 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
         if command == mask_menu.IMAGES and not getattr(context.space_data, 'axismeld_show_image_empties', True):
             return False, 'Enable Image Empties in Show > Viewport first'
         return True, ''
-    if command == mask_menu.PIVOT:
+    if command in mask_menu.PIVOT_TARGETS:
         from . import mask_pivot
-        return mask_pivot.available(context)
+        return mask_pivot.available(context, mask_menu.PIVOT_TARGETS[command])
     if command == mask_menu.CAGE:
         from . import cage_points
         return cage_points.available(context)
@@ -492,6 +495,9 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=CREATE_ROOT)
+    if command == mask_menu.TRIM:
+        from . import trim_domain
+        return trim_domain.run(context) if invoke else {'CANCELLED'}
     if command == mask_menu.MISC:
         return _toggle_misc_pick(context) if invoke else {'CANCELLED'}
     if command in mask_menu.PICK_FIELDS:
@@ -502,9 +508,9 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         setattr(view, field, not getattr(view, field))
         context.area.tag_redraw()
         return {'FINISHED'}
-    if command == mask_menu.PIVOT:
+    if command in mask_menu.PIVOT_TARGETS:
         from . import mask_pivot
-        return mask_pivot.run(context) if invoke else {'CANCELLED'}
+        return mask_pivot.run(context, mask_menu.PIVOT_TARGETS[command]) if invoke else {'CANCELLED'}
     if command == mask_menu.PARTICLES:
         from . import particle_mask
         return particle_mask.run(context) if invoke else {'CANCELLED'}

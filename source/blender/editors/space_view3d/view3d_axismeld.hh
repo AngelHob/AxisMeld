@@ -18,6 +18,12 @@ bool axismeld_image_empty(const Object &object);
 constexpr int AXISMELD_HANDLE_LIMIT = 128;
 const Set<unsigned int> *axismeld_selection_handles(const bContext *C);
 Base *axismeld_pick_selection_handle(const bContext *C, const int mval[2]);
+namespace bke::id {
+class IDRemapper;
+}
+void axismeld_object_colors_remap(View3D *view, const bke::id::IDRemapper &mappings);
+void VIEW3D_OT_axismeld_object_color_preview(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_restore_material_color(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_selection_handles(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_camera_visibility(wmOperatorType *ot);
 struct wmOperator;

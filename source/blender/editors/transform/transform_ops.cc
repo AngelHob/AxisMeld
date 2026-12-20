@@ -581,16 +581,30 @@ static const View3D *mesh_tool_drag_view(bContext *C,
   return v3d;
 }
 
+static AxisMeldPivotTarget component_pivot_target(const int mode)
+{
+  if (ELEM(mode, TFM_ROTATION, TFM_TRACKBALL)) {
+    return AxisMeldPivotTarget::Rotate;
+  }
+  return mode == TFM_RESIZE ? AxisMeldPivotTarget::Scale : AxisMeldPivotTarget::Shared;
+}
+
 static bool component_pivot_confirm(bContext *C, TransInfo *t)
 {
+  const uint64_t stamp = t->axismeld_component_pivot_stamp ?
+                             t->axismeld_component_pivot_stamp :
+                             t->axismeld_split_pivot_stamp;
   if (CTX_wm_view3d(C) != t->view || CTX_wm_region(C) != t->region ||
-      ED_view3d_axismeld_component_pivot_stamp(C) != t->axismeld_component_pivot_stamp)
+      ED_view3d_axismeld_component_pivot_stamp(C) != stamp ||
+      ED_view3d_axismeld_component_pivot_split(C) != bool(t->axismeld_split_pivot_stamp))
   {
     return false;
   }
   float axes[3][3], position[3];
-  if (!ED_view3d_axismeld_component_pivot_get(C, position) ||
-      !equals_v3v3(position, t->axismeld_component_pivot) ||
+  const bool has_center = ED_view3d_axismeld_component_pivot_get(
+      C, position, component_pivot_target(t->mode));
+  if (has_center != bool(t->axismeld_component_pivot_stamp) ||
+      (has_center && !equals_v3v3(position, t->axismeld_component_pivot)) ||
       ED_view3d_axismeld_component_pivot_pinned(C) != t->axismeld_component_pinned ||
       ED_view3d_axismeld_component_pivot_axes_get(C, axes) != t->axismeld_component_axes ||
       (t->axismeld_component_axes && !equals_m3m3(axes, t->orient[O_SCENE].matrix)))
@@ -609,12 +623,16 @@ static bool component_pivot_confirm(bContext *C, TransInfo *t)
   /* Use the same final world delta as gizmo_modal, including snapping and numeric input. */
   float matrix[4][4];
   unit_m4(matrix);
-  copy_v3_v3(matrix[3], t->axismeld_component_pivot);
+  if (has_center) {
+    copy_v3_v3(matrix[3], t->axismeld_component_pivot);
+  }
   if (!transform_apply_matrix(t, matrix) || !is_finite_v3(matrix[3])) {
     return false;
   }
-  return equals_v3v3(matrix[3], t->axismeld_component_pivot) ||
-         ED_view3d_axismeld_component_pivot_set(C, matrix[3], t->axismeld_component_pivot_stamp);
+  if (has_center) {
+    sub_v3_v3(matrix[3], t->axismeld_component_pivot);
+  }
+  return is_zero_v3(matrix[3]) || ED_view3d_axismeld_component_pivot_translate(C, matrix[3]);
 }
 
 static void transformops_exit(bContext *C, wmOperator *op)
@@ -635,6 +653,7 @@ static void transformops_exit(bContext *C, wmOperator *op)
     axismeld_pivot_finish(C, t->axismeld_pivot);
   }
   if ((t->axismeld_world_mirror_axis || t->axismeld_component_pivot_stamp ||
+       (t->axismeld_split_pivot_stamp && t->mode == TFM_TRANSLATION) ||
        t->axismeld_uv_corrected || t->axismeld_global_soft_written ||
        (t->axismeld_soft_curve && (t->flag & T_PROP_EDIT))) &&
       t->state == TRANS_CONFIRM)
@@ -689,11 +708,15 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
           ED_view3d_axismeld_component_pivot_get(C, nullptr))
       {
         /* A strong check can invalidate the old center while reporting a new valid selection. */
-        t->axismeld_component_pivot_stamp = ED_view3d_axismeld_component_pivot_stamp(C);
+        const uint64_t stamp = ED_view3d_axismeld_component_pivot_stamp(C);
+        const bool split = ED_view3d_axismeld_component_pivot_split(C);
+        const bool has_center = ED_view3d_axismeld_component_pivot_get(
+            C, t->axismeld_component_pivot, component_pivot_target(mode));
+        t->axismeld_split_pivot_stamp = split ? stamp : 0;
+        t->axismeld_component_pivot_stamp = has_center ? stamp : 0;
         t->axismeld_component_pinned = ED_view3d_axismeld_component_pivot_pinned(C);
-        if (!t->axismeld_component_pivot_stamp ||
-            !ED_view3d_axismeld_component_pivot_get(C, t->axismeld_component_pivot) ||
-            !is_finite_v3(t->axismeld_component_pivot))
+        if (!stamp || (!has_center && !split) ||
+            (has_center && !is_finite_v3(t->axismeld_component_pivot)))
         {
           BKE_report(op->reports,
                      RPT_WARNING,
@@ -840,7 +863,9 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
                          "Extrusion cancelled: overlapping cap, crossing or degenerate sides"));
     t->state = TRANS_CANCEL;
   }
-  if (t->axismeld_component_pivot_stamp && t->state == TRANS_CONFIRM &&
+  if ((t->axismeld_component_pivot_stamp ||
+       (t->axismeld_split_pivot_stamp && t->mode == TFM_TRANSLATION)) &&
+      t->state == TRANS_CONFIRM &&
       !component_pivot_confirm(C, t))
   {
     BKE_report(op->reports,

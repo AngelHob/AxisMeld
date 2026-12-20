@@ -175,6 +175,10 @@ _SELECTION_HINTS = {
     **{key: 'Use a Maya viewport in Object Mode with Solid or Wireframe shading' for key in CAMERA_VISIBILITY},
     **{key: color_preview.MATERIAL_REQUIRED if color_preview.needs_material(key) else color_preview.COLOR_REQUIRED
        for key in color_preview.CHOICES},
+    'deform.pose_interpolator': 'Choose one local mesh with relative shape keys and one simple armature binding',
+    'deform.pose_interpolator.options': 'Choose one local mesh with relative shape keys and one simple armature binding',
+    'display.object_color_preview': 'Select solid meshes in a Solid viewport using Material color',
+    'display.restore_material_color': 'Use the Solid viewport with Material color where mesh previews are active',
     'deform.pose_correction': 'Select one visible mesh with an enabled Armature modifier and relative shape keys',
     **{'display.viewport_' + suffix: 'Use Object Mode in a main Maya viewport with Solid or Wireframe shading'
        for suffix in ('ik_handles', 'controllers', 'texture_placements')},
@@ -398,6 +402,12 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         from . import primitive_workflow
         if primitive_workflow.uses_placement(command, context, invoke=invoke):
             return primitive_workflow.available(context, command)
+    if command in {'display.object_color_preview', 'display.restore_material_color'}:
+        selected = context.selected_objects
+        if selected or command == 'display.object_color_preview':
+            if not any(obj.type == 'MESH' and obj.display_type not in {'BOUNDS', 'WIRE'} for obj in selected):
+                if command == 'display.object_color_preview' or not any(obj.type == 'MESH' for obj in selected):
+                    return False, _SELECTION_HINTS[command]
     if command in VERTEX_PRELIGHT:
         if context.scene.render.engine != 'CYCLES':
             return False, 'Vertex prelight requires Cycles. The render engine will not switch automatically.'
@@ -443,6 +453,12 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         from . import paint_membership
         return _cached(cache, ('paint_membership', command),
                        lambda: paint_membership.available(context, command.endswith('.options')))
+    if call.operator in {'axismeld.jiggle_cache', 'axismeld.jiggle_cache_range'}:
+        from . import jiggle_cache
+        return _cached(cache, ('jiggle_cache', command), lambda: jiggle_cache.available(context, command))
+    if call.operator == 'axismeld.jiggle':
+        from . import jiggle
+        return _cached(cache, ('jiggle', command), lambda: jiggle.available(context, command))
     if call.operator == 'axismeld.deformer_paint':
         from . import deformer_paint
         return _cached(cache, ('deformer_paint', command), lambda: deformer_paint.available(context, command))
@@ -548,7 +564,10 @@ def run(context, command, *, invoke=True):
         return {'CANCELLED'}
     if not invoke and command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         return {'CANCELLED'}
-    if not invoke and (command.startswith('deform.paint_') or command == 'deform.pose_correction'):
+    if not invoke and (command.startswith('deform.paint_') or command in {
+            'deform.pose_correction', 'deform.pose_interpolator', 'deform.pose_interpolator.options',
+            'deform.jiggle_cache', 'deform.jiggle_cache.options', 'deform.jiggle_cache_attributes',
+            'deform.jiggle', 'deform.jiggle.options'}):
         return {'CANCELLED'}
     if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight', 'mesh.paint_reduce_weights',
                                   'mesh.paint_transfer_attributes',
@@ -628,6 +647,8 @@ def run(context, command, *, invoke=True):
         return {'CANCELLED'}
     call = resolve(context, command)
     kwargs = dict(call.kwargs)
+    if command == 'display.restore_material_color':
+        kwargs['clear_all'] = not context.selected_objects
     if command == 'modify.search_replace_names':
         # An explicit empty list clears previous global actions. Blender's own invoke()
         # adds one fresh BatchRenameAction, whose first enum item is REPLACE.

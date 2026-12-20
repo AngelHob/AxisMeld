@@ -22,10 +22,11 @@ from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor
                        window_camera_markers,
                        window_playblast, window_render_properties)
 from axismeld import asset_cleanup, brush_presets, channel_cleanup, layer_cleanup, layer_static
-from axismeld import surface_ink, type_unlink
+from axismeld import surface_ink, type_unlink, window_evaluation, window_node_groups
 from axismeld import edit_by_type_ui, edit_keys_ui, key_bake, key_range_options
 from axismeld import file_format_options, file_reference_options, file_save_options
-from axismeld import cache_view, local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
+from axismeld import cache_edit, cache_files, cache_view, mesh_cache_create
+from axismeld import local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_menu_palette as palette, space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
 from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
@@ -44,6 +45,8 @@ def _index(nodes):
 _index(_CATALOG['menus'])
 # Earlier shelves and the renderer use these extension IDs. Keep their fixed
 # action payload available without drawing a second menu row.
+_NODES['menubar.action.editor.geometry_nodes'] = dict(
+    _NODES[menubar_actions.GEOMETRY_EDITOR_ROW], id='menubar.action.editor.geometry_nodes')
 for _key in menubar_actions.LEGACY_EDITORS:
     _legacy = 'menubar.action.' + _key
     _NODES[_legacy] = dict(_NODES[menubar_actions.WINDOW_EDITOR_ROWS[_key]], id=_legacy)
@@ -1325,6 +1328,12 @@ def _draw_item(layout, context, node):
         body.enabled = available
         _shortcut_context(body, menubar_runtime.shortcut_source(context, kind, key, token))
         caption = viewport_hud.COMMANDS[key][1] if key in viewport_hud.COMMANDS else node['label']
+        if key == 'display.restore_material_color' and available:
+            source = menubar_runtime._from_token(context, token, True)
+            if source:
+                with menubar_runtime._override(source):
+                    if not bpy.context.selected_objects:
+                        caption = 'Restore All Material Colors in This Viewport'
         if key == 'file.import_svg':
             from axismeld import svg_creation
             caption = svg_creation.label(context)
@@ -1347,7 +1356,7 @@ def _draw_item(layout, context, node):
     option = node.get('options')
     if option:
         cell = row.row(align=True)
-        if (option.get('kind') == 'action' and option.get('action_key') in menubar_actions.GRAPH_OPTIONS and
+        if (option.get('kind') == 'action' and option.get('action_key') in menubar_actions.ACTION_OPTIONS and
                 option['action_key'] == node.get('action_key', '') + '.options'):
             key = option['action_key']
             token = menubar_runtime.source_token(context)
@@ -1618,8 +1627,9 @@ def unregister_props():
 
 
 classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
-            *asset_editor.classes, *namespace_editor.classes, *modifier_profiler.classes, *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
-            *cache_view.classes, *window_ghost.classes, *window_motion_paths.classes, *window_stereo.classes,
+            *asset_editor.classes, *namespace_editor.classes, *modifier_profiler.classes, *window_evaluation.classes, *window_node_groups.classes,
+            *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
+            *cache_edit.classes, *cache_files.classes, *cache_view.classes, *mesh_cache_create.classes, *window_ghost.classes, *window_motion_paths.classes, *window_stereo.classes,
             *window_stroke_paint.classes,
             *window_deformer_links.classes, *window_field_weights.classes,
             *window_key_links.classes, *window_pass_links.classes,

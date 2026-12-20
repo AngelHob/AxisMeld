@@ -10,6 +10,7 @@
 #include "BLI_string.hh"
 
 #include "DNA_fluid_types.h"
+#include "DNA_layer_types.h"
 
 #include "BKE_editmesh.hh"
 #include "BKE_material.hh"
@@ -297,9 +298,18 @@ class Instance : public DrawEngine {
      * Keep the vertex mode's original roughness, metallic and opacity. */
     const bool blend_vertex_colors = scene_state_.axismeld_vertex_blend != 0 &&
                                      object_state.color_type == V3D_SHADING_VERTEX_COLOR;
+    const bool preview_object_color =
+        scene_state_.axismeld_object_colors &&
+        object_state.color_type == V3D_SHADING_MATERIAL_COLOR &&
+        !(ob_ref.object->base_flag & (BASE_FROM_DUPLI | BASE_FROM_SET)) &&
+        scene_state_.axismeld_object_colors->contains(DEG_get_original(ob_ref.object)->id.session_uid);
     const int slot_count = blend_vertex_colors ? BKE_object_material_count_eval(ob_ref.object) : 0;
     const auto mesh_material = [&](const int slot) {
       Material mat = this->get_material(ob_ref, object_state.color_type, slot);
+      if (preview_object_color) {
+        /* Preserve the material slot's opacity, roughness, metallic and pass classification. */
+        mat.base_color = ob_ref.object->color;
+      }
       if (slot < slot_count) {
         if (const blender::Material *source = BKE_object_material_get_eval(ob_ref.object, slot + 1))
         {

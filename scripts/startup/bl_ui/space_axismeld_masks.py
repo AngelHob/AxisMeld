@@ -212,4 +212,6 @@ def draw(layout, context, source, hidden):
                   icon='RESTRICT_SELECT_ON' if locked else 'RESTRICT_SELECT_OFF')
 
 
-classes = (AXISMELD_OT_reset_pick_mask, AXISMELD_MT_pick_types, AXISMELD_MT_pick_mask)
+from axismeld import trim_domain
+
+classes = (*trim_domain.classes, AXISMELD_OT_reset_pick_mask, AXISMELD_MT_pick_types, AXISMELD_MT_pick_mask)

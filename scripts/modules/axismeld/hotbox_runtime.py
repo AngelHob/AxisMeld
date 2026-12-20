@@ -1479,6 +1479,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
         if identifier == 'm3.edit.repeat_native' and node['command'] == 'edit.repeat_native':
             from .menubar_native import repeat_caption
             node['label'] = repeat_caption(context) or node['label']
+        if node['command'] == 'display.restore_material_color' and not context.selected_objects:
+            from .translations import iface
+            node['label'] = iface('Restore All Material Colors in This Viewport')
         if node['command'] == 'file.import_svg':
             from . import svg_creation
             node['label'] = svg_creation.label(context)
