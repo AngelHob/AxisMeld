@@ -43,7 +43,7 @@ class DeliveryTargets(unittest.TestCase):
         plan = wd.build_plan(args, self.directory)
         self.assertEqual((plan['mode'], plan['jobs'], plan['requestedJobs']), ('delivery-targets', 1, 8))
         targets = ['blender-launcher', 'locales', 'bf_intern_draco_bridge', 'bf_intern_meshopt_bridge',
-                   'BlendThumb', *(name + '_test' for name in wd.NATIVE_TESTS), 'blender']
+                   'BlendThumb', 'cycles_osl_shaders', *(name + '_test' for name in wd.NATIVE_TESTS), 'blender']
         self.assertEqual(plan['targets'], targets)
         self.assertEqual(plan['buildCommand'], [
             str(self.cmake), '--build', str(self.directory), '--config', 'Release',
@@ -56,7 +56,8 @@ class DeliveryTargets(unittest.TestCase):
 
     def test_standalone_install_inputs(self):
         flags = wd.build_flags(self.options('--delivery-targets'))
-        for option in ('WITH_DRACO', 'WITH_MESHOPTIMIZER', 'WITH_BLENDER_THUMBNAILER'):
+        for option in ('WITH_DRACO', 'WITH_MESHOPTIMIZER', 'WITH_BLENDER_THUMBNAILER',
+                       'WITH_CYCLES', 'WITH_CYCLES_OSL'):
             self.assertEqual(flags[option], 'ON')
         with tempfile.TemporaryDirectory() as root:
             build, candidate = Path(root) / 'cache', Path(root) / 'candidate'
@@ -87,7 +88,7 @@ class DeliveryTargets(unittest.TestCase):
         with patch.object(wd, 'NATIVE_TESTS', names):
             plan = wd.build_plan(self.options('--delivery-targets'), self.directory)
             self.assertEqual(plan['nativeTests'], list(names))
-            self.assertEqual(plan['targets'][5:-1], [name + '_test' for name in names])
+            self.assertEqual(plan['targets'][6:-1], [name + '_test' for name in names])
             test = plan['ctestCommand']
             self.assertEqual(test[:-1], [str(self.cmake.with_name('ctest.exe')), '--test-dir', str(self.directory),
                                          '-C', 'Release', '--no-tests=error', '--output-on-failure', '-R'])

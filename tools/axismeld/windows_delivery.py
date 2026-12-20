@@ -465,6 +465,8 @@ BUILD_FLAGS = {
     'WITH_GTESTS': 'ON',
     'WITH_TESTS_SINGLE_BINARY': 'OFF',
     'WITH_WINDOWS_BUNDLE_CRT': 'ON',
+    'WITH_CYCLES': 'ON',
+    'WITH_CYCLES_OSL': 'ON',
     'WITH_CYCLES_NATIVE_ONLY': 'OFF',
     'WITH_ASSERT_RELEASE': 'OFF',
     'WITH_PYTHON_SAFETY': 'ON',
@@ -539,7 +541,7 @@ def build_plan(args, build_dir):
     cmake = Path(args.cmake)
     build = [str(cmake), '--build', str(build_dir), '--config', 'Release', '--parallel', str(jobs)]
     if targeted:
-        targets = ['blender-launcher', 'locales', *DELIVERY_LIBRARIES,
+        targets = ['blender-launcher', 'locales', *DELIVERY_LIBRARIES, 'cycles_osl_shaders',
                    *(name + '_test' for name in NATIVE_TESTS), 'blender']
         build.extend(['--target', *targets])
     build.extend(['--', '/p:CL_MPCount=2'])
