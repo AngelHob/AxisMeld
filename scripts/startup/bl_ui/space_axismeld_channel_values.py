@@ -47,8 +47,11 @@ def _editable(context, shown):
 def snapshot(context, token, view):
     """Look up once for all rows. An inactive panel never enumerates the selection."""
     from . import space_axismeld_dock as dock
-    if not token or context.mode != 'OBJECT' or token in dock._scrub_preview:
+    if not token or context.mode != 'OBJECT':
         forget(context)
+        return 0, -1, ''
+    if token in dock._scrub_preview:
+        # Suppress editing during preview. On cancel, revalidate the original pick below.
         return 0, -1, ''
     key = _key(context)
     source = repr((token, view[0], view[1]))
@@ -85,10 +88,7 @@ def _pick(mask, anchor, shown, first, last, ctrl):
         bits, _ = channel_actions.select(0, first, last if last >= 0 else first, shift=True)
         bits &= shown
         if mask & (1 << first):
-            result = mask & ~bits
-            if anchor < 0 or not result & (1 << anchor):
-                anchor = (result & -result).bit_length() - 1
-            return result, anchor
+            return channel_actions.deselect_rows(mask, anchor, bits)
         return mask | bits, first
     if last >= 0:
         bits, _ = channel_actions.select(0, first, last, shift=True)

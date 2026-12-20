@@ -31,6 +31,14 @@ def rows(obj):
                  for index in range(length))
 
 
+def deselect_rows(mask, anchor, removed):
+    """Keep the next range anchored to a row that is still selected."""
+    remaining = mask & ~removed
+    if anchor < 0 or not remaining & (1 << anchor):
+        anchor = (remaining & -remaining).bit_length() - 1
+    return remaining, anchor
+
+
 def select(mask, anchor, row, *, shift=False, ctrl=False):
     """Return a mask of selected rows and the anchor for the next range."""
     bit = 1 << row
@@ -38,8 +46,9 @@ def select(mask, anchor, row, *, shift=False, ctrl=False):
         first, last = sorted((anchor, row))
         span = (1 << (last + 1)) - (1 << first)
         return (mask | span if ctrl else span), anchor
-    new_mask = mask ^ bit if ctrl else bit
-    return new_mask, row if new_mask else -1
+    if ctrl and mask & bit:
+        return deselect_rows(mask, anchor, bit)
+    return (mask | bit if ctrl else bit), row
 
 
 def fields(obj, mask):

@@ -83,6 +83,7 @@
 #include "UI_interface_c.hh"
 #include "UI_resources.hh"
 #include "UI_string_search.hh"
+#include "UI_view2d.hh"
 
 #include "BLF_api.hh"
 
@@ -12363,6 +12364,9 @@ struct ShelfDrag {
   int start[2];
   wmWindow *window = nullptr;
   void *callback = nullptr;
+  wmTimer *scroll_timer = nullptr;
+  bool awaiting_draw = false;
+  bool scrolled = false;
   bool preview = false;
   rctf line{};
 };
@@ -12371,6 +12375,7 @@ struct ShelfDrop {
   std::string token;
   std::string tab;
   int index = -1;
+  bool reorder_row = false;
   rctf line{};
 };
 
@@ -12515,6 +12520,8 @@ static bool shelf_drop_target(ARegion *shelf,
       }
     }
   }
+  /* A no-op insertion at the source may still need to scroll past that slot. */
+  drop.reorder_row = drag.source >= 0 && drag.source <= last && !drop.token.empty();
   const int index = drop.index == -1 ? last + 1 : drop.index;
   if (drop.token.empty() || (drag.source >= 0 && (drag.source > last || index == drag.source ||
                                                  index == drag.source + 1)))
@@ -12529,9 +12536,41 @@ static bool shelf_drop_target(ARegion *shelf,
   return true;
 }
 
-static void shelf_drop_draw(const wmWindow * /*win*/, void *data)
+static float shelf_scroll_step(const ARegion &shelf, const int x)
 {
-  const auto &drag = *static_cast<const ShelfDrag *>(data);
+  const View2D &view = shelf.v2d;
+  const float width = BLI_rcti_size_x(&shelf.winrct) + 1;
+  if ((view.keepofs & V2D_LOCKOFS_X) || width < 3 * UI_UNIT_X ||
+      BLI_rctf_size_x(&view.tot) <= BLI_rctf_size_x(&view.cur))
+  {
+    return 0.0f;
+  }
+  const float band = std::min(width * 0.25f, 1.5f * UI_UNIT_X);
+  const int left = x - shelf.winrct.xmin;
+  const int right = shelf.winrct.xmax - x;
+  const int distance = std::min(left, right);
+  if (distance < 0 || distance >= band) {
+    return 0.0f;
+  }
+  const float step = std::round(UI_UNIT_X * (0.5f - 0.4f * distance / band));
+  const float room = left < right ? view.cur.xmin - view.tot.xmin :
+                                    view.tot.xmax - view.cur.xmax;
+  return room < 0.5f ? 0.0f : std::min(room, std::max(1.0f, step)) * (left < right ? -1 : 1);
+}
+
+static void shelf_drop_draw(const wmWindow *win, void *data)
+{
+  auto &drag = *static_cast<ShelfDrag *>(data);
+  if (drag.awaiting_draw) {
+    /* The header draw has now updated the blocks' window matrices. Don't extrapolate
+     * slot coordinates from a scroll delta, especially with text labels and dividers. */
+    drag.awaiting_draw = false;
+    ARegion *shelf = win == drag.window ? shelf_region(drag.window) : nullptr;
+    ShelfDrop drop;
+    drag.preview = shelf && win->runtime->eventstate &&
+                   shelf_drop_target(shelf, win->runtime->eventstate, drag, drop);
+    drag.line = drop.line;
+  }
   if (drag.preview) {
     float color[4];
     theme::get_color_4fv(TH_TAB_TEXT_HI, color);
@@ -12544,6 +12583,9 @@ static void shelf_drag_remove(bContext *C, void *data)
   auto *drag = static_cast<ShelfDrag *>(data);
   wmWindow *win = drag->window;
   if (win && (win == CTX_wm_window(C) || BLI_findindex(&CTX_wm_manager(C)->windows, win) != -1)) {
+    if (drag->scroll_timer) {
+      WM_event_timer_remove(CTX_wm_manager(C), win, drag->scroll_timer);
+    }
     if (drag->callback) {
       WM_draw_cb_exit(win, drag->callback);
       WM_window_get_active_screen(win)->do_draw = true;
@@ -12560,28 +12602,58 @@ static int shelf_drag_event(bContext *C, const wmEvent *event, void *data)
   ARegion *shelf = win == drag.window ? shelf_region(win) : nullptr;
   const bool release = event->type == MIDDLEMOUSE && event->val == KM_RELEASE;
   const bool motion = ISMOUSE_MOTION(event->type);
-  const bool moved = (release || motion) &&
-                     abs(drag.start[0] - event->xy[0]) + abs(drag.start[1] - event->xy[1]) >
-                         WM_event_drag_threshold(event);
+  const bool tick = drag.scroll_timer && event->type == TIMER &&
+                    event->customdata == drag.scroll_timer;
+  const wmEvent *pointer = tick ? win->runtime->eventstate : event;
+  const bool moved = tick || ((release || motion) &&
+                              (drag.scrolled ||
+                               abs(drag.start[0] - event->xy[0]) + abs(drag.start[1] - event->xy[1]) >
+                                   WM_event_drag_threshold(event)));
   ShelfDrop drop;
-  const bool valid = shelf && moved && shelf_drop_target(shelf, event, drag, drop);
+  const bool valid = shelf && pointer && moved && shelf_drop_target(shelf, pointer, drag, drop);
   if (!release && !ELEM(event->type, WINDEACTIVATE, EVT_BUT_CANCEL, EVT_ESCKEY, RIGHTMOUSE) &&
       shelf)
   {
-    if (motion) {
-      if (valid && !drag.callback) {
+    if (motion || tick) {
+      const float step = drop.reorder_row ? shelf_scroll_step(*shelf, pointer->xy[0]) : 0.0f;
+      if ((valid || step != 0.0f) && !drag.callback) {
         drag.callback = WM_draw_cb_activate(win, shelf_drop_draw, data);
+      }
+      if (step == 0.0f && drag.scroll_timer) {
+        WM_event_timer_remove(CTX_wm_manager(C), win, drag.scroll_timer);
+        drag.scroll_timer = nullptr;
+      }
+      else if (step != 0.0f && drag.callback) {
+        if (!drag.scroll_timer) {
+          drag.scroll_timer = WM_event_timer_add(CTX_wm_manager(C), win, TIMER, 1.0 / 30.0);
+        }
+        else if (tick && !drag.awaiting_draw) {
+          /* Only this timer advances the header. Mouse event frequency must not affect speed. */
+          View2D &view = shelf->v2d;
+          const float previous = view.cur.xmin;
+          BLI_rctf_translate(&view.cur, step, 0.0f);
+          view2d_curRect_validate(&view);
+          if (view.cur.xmin != previous) {
+            drag.scrolled = true;
+            drag.awaiting_draw = true;
+            ED_region_tag_redraw(shelf);
+          }
+          else {
+            WM_event_timer_remove(CTX_wm_manager(C), win, drag.scroll_timer);
+            drag.scroll_timer = nullptr;
+          }
+        }
       }
       if (valid || drag.preview) {
         drag.preview = valid;
         drag.line = drop.line;
         WM_window_get_active_screen(win)->do_draw = true;
       }
-      const bool over = moved && (BLI_rcti_isect_pt_v(&shelf->winrct, event->xy) ||
-                                  shelf_tab_at(shelf, event));
+      const bool over = moved && pointer && (BLI_rcti_isect_pt_v(&shelf->winrct, pointer->xy) ||
+                                             shelf_tab_at(shelf, pointer));
       WM_cursor_modal_set(win, valid ? WM_CURSOR_EDIT : over ? WM_CURSOR_STOP : WM_CURSOR_MOVE);
     }
-    return ISTIMER(event->type) ? WM_UI_HANDLER_CONTINUE : WM_UI_HANDLER_BREAK;
+    return !tick && ISTIMER(event->type) ? WM_UI_HANDLER_CONTINUE : WM_UI_HANDLER_BREAK;
   }
   if (release && valid) {
     if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true)) {

@@ -19,6 +19,8 @@ _PANEL_ROWS, _panel_nodes = pane_shelf.build(_COMMANDS, extra=pane_shelf.DIRECT)
 _COMMANDS.update(_panel_nodes)
 _PANEL_KEYS = {command: key for _, key, command in _PANEL_ROWS.values()}
 del _panel_nodes
+# Keep pane matching and old body IDs independent of the adjacent settings buttons.
+_COMMANDS.update(('#' + entry['id'], entry) for entry in bar._SHELF_OPTIONS.values())
 # Stable IDs for saved slots whose old commands differ from the new length constraints.
 _LEGACY_TANGENTS = {
     '#maya.modeling.curves.bezier_curves.tangent_options.uneven_anchor_tangents':
@@ -312,7 +314,8 @@ def _undo_transfer(op, context, value, tab):
 def _search_command(key, command):
     """Accept only a fixed menu body, never the search text or the captured source."""
     node = _COMMANDS.get(key)
-    if key in _LEGACY_TANGENTS or not node or node.get('kind') != 'command' or node.get('command') != command:
+    if (key in _LEGACY_TANGENTS or not node or node.get('option_owner') or
+            node.get('kind') != 'command' or node.get('command') != command):
         return False
     if command in menubar_runtime.CORE_COMMANDS:
         return True
@@ -971,6 +974,10 @@ def _label(key, context):
         return _t(context, 'Separator', '分隔线')
     if key.startswith('#'):
         node = _COMMANDS[key]
+        if node.get('option_owner'):
+            owner = bar._NODES[node['option_owner']]
+            return (bar.iface(owner['label'], bar._caption_context(owner)) +
+                    _t(context, ' · Options', ' · 选项'))
         if node.get('command') == pane_shelf.pane_renderer.MENU:
             return _t(context, 'Scene Renderer', '场景渲染器')
         return bar.iface(node['label'], bar._caption_context(node))
@@ -1966,6 +1973,10 @@ def draw_items(layout, context, source):
             op = cell.operator('axismeld.menubar_execute', text=caption, translate=False,
                                icon=icon or 'NONE', depress=placing)
             op.kind, op.key, op.token, op.reason = kind, command, token, reason or node.get('reason', '')
+            if available and kind == 'action' and node.get('option_owner'):
+                stamp = menubar_runtime.editor_stamp(context, command, token)
+                cell.enabled = bool(stamp)
+                op.editor_subject = stamp
             op.axismeld_shelf_index, op.axismeld_shelf_key = index, key
             op.axismeld_shelf_revision = _drag_token(tab)
             if style:

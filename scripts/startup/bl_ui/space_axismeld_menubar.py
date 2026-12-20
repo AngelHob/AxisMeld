@@ -59,6 +59,48 @@ def _index(nodes):
         _index(node.get('children', ()))
 
 _index(_CATALOG['menus'])
+
+
+def _shelf_options():
+    """Index the same two fixed option-cell routes as _draw_item, before legacy aliases."""
+    result = {}
+    for owner, node in _NODES.items():
+        option = node.get('options')
+        if not option or not option.get('id') or node.get('kind') not in {'command', 'action'}:
+            continue
+        if any(option.get(k) for k in ('children', 'params', 'kwargs', 'properties', 'preset')):
+            continue
+        kind = option.get('kind')
+        if kind == 'command' and option.get('command') in OPTION_COMMANDS:
+            field = 'command'
+        elif (kind == 'action' and option.get('action_key') in menubar_actions.ACTION_OPTIONS and
+              option['action_key'] == node.get('action_key', '') + '.options'):
+            field = 'action_key'
+        else:
+            continue
+        # An option may have a different command stem from its body. Never derive
+        # the payload from the persisted key, or retain an invocation's arguments.
+        identity = f"axismeld.option:{owner}:{kind}:{option[field]}"
+        result[owner] = {'id': identity, 'kind': kind, field: option[field],
+                         'label': node['label'], 'reason': option.get('reason', ''),
+                         'option_owner': owner}
+    return result
+
+
+_SHELF_OPTIONS = _shelf_options()
+
+
+def _option_shelf_source(context, node, op):
+    if (getattr(context, 'is_menu_search', False) or not enabled(context) or
+            not context.window or context.window.parent):
+        return
+    owner = node.get('id')
+    entry = _SHELF_OPTIONS.get(owner)
+    if (entry and _NODES[owner] is node and entry['kind'] == op.kind and
+            (entry.get('command') or entry.get('action_key')) == op.key):
+        op.axismeld_shelf_key = '#' + entry['id']
+
+
 # Earlier shelves and the renderer use these extension IDs. Keep their fixed
 # action payload available without drawing a second menu row.
 _NODES['menubar.action.editor.geometry_nodes'] = dict(
@@ -1402,6 +1444,8 @@ def _draw_item(layout, context, node):
             op.kind, op.key, op.token = 'action', key, token
             op.editor_subject = stamp
             op.reason = reason or option['reason']
+            if stamp:
+                _option_shelf_source(context, node, op)
             return
         if option.get('kind') == 'command' and option.get('command') in OPTION_COMMANDS:
             token = menubar_runtime.source_token(context)
@@ -1410,6 +1454,8 @@ def _draw_item(layout, context, node):
             op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
             op.kind, op.key, op.token = 'command', option['command'], token
             op.reason = reason or option['reason']
+            if cell.enabled:
+                _option_shelf_source(context, node, op)
             return
         cell.enabled = False
         op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')

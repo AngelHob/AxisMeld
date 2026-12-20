@@ -735,9 +735,7 @@ class AXISMELD_OT_select_channel(Operator):
                 if self.expected_mask != mask:
                     return {'CANCELLED'}
                 if mask & (1 << self.row):
-                    bits = mask & ~bits
-                    start = (anchor if anchor >= 0 and bits & (1 << anchor)
-                             else (bits & -bits).bit_length() - 1)
+                    bits, start = channel_actions.deselect_rows(mask, anchor, bits)
                 else:
                     bits |= mask
             selection = bits, start
@@ -1251,6 +1249,8 @@ class AXISMELD_OT_channel_scrub(Operator):
             if not isfinite(result) or not prop.hard_min <= result <= prop.hard_max:
                 return {'CANCELLED'}
         result = channel_actions.apply_selected(context, 'OFFSET', self._offsets)
+        if context.mode == 'OBJECT' and result is not None and result.changed:
+            channel_values.forget(context)
         return _channel_result(self, context, 'OFFSET', result)
 
 

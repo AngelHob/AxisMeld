@@ -83,12 +83,14 @@
   <header>
     <h1>AxisMeld <small>／</small> 菜单开发进度 <small id="version"></small></h1>
     <nav aria-label="下载清单">
+      <a id="alternate" href="by-source/progress.html">按菜单来源合并</a>
+      <a id="mapping" href="entry-map.tsv" download hidden>编号对应表</a>
       <a href="menu-items.tsv" download>全部条目</a><a href="unresolved.tsv" download>全部尚缺</a>
       <a href="current-scope.tsv" download>本期尚缺</a><a id="changes" href="changes.tsv" download>前后对照</a>
     </nav>
   </header>
   <div class="summary" id="summary"></div>
-  <p class="note">按条目 ID 和控件类型去重。正文和参数格分别计数。已接表示所有登记位置均有命令或动态入口，仍可能只提供 Blender 可实现的部分能力。快捷键手感、窗口停靠和运行稳定性另行验收。</p>
+  <p class="note"><span id="method">当前按登记 ID 计数。同一项在顶栏与热盒可能有不同编号。</span>正文和参数格分别计数。已接表示所有登记位置均有命令或动态入口，仍可能只提供 Blender 可实现的部分能力。快捷键手感、窗口停靠和运行稳定性另行验收。</p>
   <div class="panel">
     <table id="scope-table" aria-label="各范围接入量，选择范围可筛选下方清单">
       <thead><tr><th>范围</th><th>总数</th><th>全部接入</th><th>部分接入</th><th>未接入</th><th>待梳理</th><th>尚缺</th><th>接入率</th></tr></thead>
@@ -122,7 +124,7 @@
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const {label, baseline, scopes, states, rows, history: changes, totals} = JSON.parse($("data").textContent);
+const {label, baseline, scopes, states, rows, history: changes, totals, aliases, bySource} = JSON.parse($("data").textContent);
 const fmt = n => n.toLocaleString("zh-CN");
 function append(parent, tag, text, className = "") {
   const el = document.createElement(tag);
@@ -137,7 +139,13 @@ function choices(id, options) {
 function names(items) { return items.map(s => [s, s]); }
 const locations = {top: "顶栏", gesture: "标记菜单", space: "热盒", workflow: "工作流热盒"};
 const place = t => t.split(" · ").map(k => locations[k] || k).join("、");
-const search = rows.map(r => (r.join(" ") + " " + place(r[6]) + " " + place(r[7])).toLowerCase());
+if (bySource) {
+  $("alternate").href = "../progress.html";
+  $("alternate").textContent = "按登记编号查看";
+  $("mapping").hidden = false;
+  $("method").textContent = "已合并同一来源的顶栏与热盒编号。不同原始菜单共用一个命令时仍分别计数。";
+}
+const search = rows.map((r, i) => (r.join(" ") + " " + (aliases[i] || "") + " " + place(r[6]) + " " + place(r[7])).toLowerCase());
 const size = 40;
 let page = 0, matches = [];
 $("version").textContent = label;
@@ -184,6 +192,7 @@ function redraw() {
     if (changes[index]) append(first, "span", changes[index], "delta");
     const main = append(row, "td", path);
     append(main, "code", id, "sub");
+    if (aliases[index]) append(main, "code", "另见 " + aliases[index], "sub");
     const at = append(row, "td", cell);
     if (waiting) append(at, "span", "缺 " + place(waiting), "sub");
     if (active) append(at, "span", "已接 " + place(active), "sub");

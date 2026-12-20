@@ -3725,7 +3725,7 @@ static bool open_menu(bContext *C, HotboxData &data, const MenuRect &rect)
 }
 
 /* Like native popup menus, allow a diagonal stroke to cross sibling rows on its
- * way to a child. Only a flush side-by-side cascade has an unambiguous near edge. */
+ * way to a child. Space lists may open against the entire parent column group. */
 static bool towards_list_child(HotboxData &data,
                                     const MenuRect &row,
                                     const std::string &child,
@@ -3741,29 +3741,56 @@ static bool towards_list_child(HotboxData &data,
   const float *start = data.cascade_start;
   const MenuRect *parent = hit_menu_rect(data.menu_layout, start[0], start[1]);
   if (!parent || parent->companion != row.companion || parent->id != child ||
-      parent->owner != row.owner || parent->column != row.column || row.id == child)
+      parent->owner != row.owner || parent->depth != row.depth || row.id == child ||
+      (row.companion && parent->column != row.column))
   {
     return false;
   }
   const float *point = data.pointer_position;
+  float left = parent->x, right = parent->x + parent->width;
+  float bottom = parent->y, top = parent->y + parent->height;
+  if (!row.companion) {
+    /* Match cascade_columns, including parents with different column widths. */
+    for (const MenuRect &column : data.menu_layout.native_columns) {
+      if (!column.companion && column.owner == parent->owner && column.depth == parent->depth) {
+        left = std::min(left, column.x);
+        right = std::max(right, column.x + column.width);
+        bottom = std::min(bottom, column.y);
+        top = std::max(top, column.y + column.height);
+      }
+    }
+  }
+  const auto towards = [&](const int axis, const float direction, const float edge,
+                           const float low, const float high) {
+    if ((point[axis] - previous[axis]) * direction < 0 ||
+        (point[axis] - start[axis]) * direction <= 0 || (edge - point[axis]) * direction <= 0)
+    {
+      return false;
+    }
+    float a[2], b[2];
+    a[axis] = b[axis] = edge;
+    a[1 - axis] = low;
+    b[1 - axis] = high;
+    return isect_point_tri_v2(point, start, a, b) != 0;
+  };
   for (const MenuRect &column : data.menu_layout.native_columns) {
     if (column.companion != row.companion || column.owner != child) {
       continue;
     }
-    const bool right = std::abs(column.x - (parent->x + parent->width)) < 0.5f;
-    const float edge = right ? column.x : column.x + column.width;
-    if (!right && std::abs(edge - parent->x) >= 0.5f) {
-      continue;
-    }
-    const float direction = right ? 1.0f : -1.0f;
-    if ((point[0] - previous[0]) * direction < 0 || (point[0] - start[0]) * direction <= 0 ||
-        (edge - point[0]) * direction <= 0)
+    const float x = column.x, x_end = x + column.width;
+    const float y = column.y, y_end = y + column.height;
+    /* An overlap fallback can still touch the original row instead of its group.
+     * Never infer a bridge to a detached corner from a single aligned coordinate. */
+    const bool beside = y < top && y_end > bottom;
+    const bool stacked = !row.companion && x < right && x_end > left;
+    const bool same = parent->column == row.column;
+    if ((((same && std::abs(x - (parent->x + parent->width)) < 0.5f) ||
+          (beside && std::abs(x - right) < 0.5f)) && towards(0, 1, x, y, y_end)) ||
+        (((same && std::abs(x_end - parent->x) < 0.5f) ||
+          (beside && std::abs(x_end - left) < 0.5f)) && towards(0, -1, x_end, y, y_end)) ||
+        (stacked && std::abs(y - top) < 0.5f && towards(1, 1, y, x, x_end)) ||
+        (stacked && std::abs(y_end - bottom) < 0.5f && towards(1, -1, y_end, x, x_end)))
     {
-      return false;
-    }
-    const float bottom[2] = {edge, column.y};
-    const float top[2] = {edge, column.y + column.height};
-    if (isect_point_tri_v2(point, start, bottom, top)) {
       if (!data.cascade_deadline) {
         data.cascade_deadline = now + 0.140;
       }
@@ -3865,7 +3892,13 @@ static bool cascade_navigation(bContext *C, HotboxData &data, const wmEvent *eve
     data.pointer_position[1] = (event->xy[1] - data.region->winrct.ymin) / data.scale;
   }
   const auto *hit = hit_menu_rect(data.menu_layout, data.pointer_position[0], data.pointer_position[1]);
-  if (!hit || (!hit->companion && !standard_list_row(data, *hit)) || hit->owner.empty() ||
+  /* The multi-column hull owns the gaps. It can carry an aimed motion across
+   * a gutter but is never an actionable row, including on timer expiry. */
+  const bool gutter = motion && hit && hit->id.empty() && !hit->interactive && !hit->native_menu &&
+                      !hit->companion && hit->depth > 0 && data.tool_root.empty() &&
+                      ISKEYBOARD(data.trigger) && !data.marking && !data.open_path.empty() &&
+                      data.open_path.front() != "center";
+  if (!hit || (!hit->companion && !gutter && !standard_list_row(data, *hit)) || hit->owner.empty() ||
       (expired && hit->id != data.hover_id))
   {
     data.cascade_deadline = 0;
@@ -4669,6 +4702,30 @@ static const MenuRect *pointer_menu_hit(const HotboxData &data, const float x, c
   }
   if (const MenuRect *hit = hit_menu_rect(data.menu_layout, x, y)) {
     return hit;
+  }
+  /* A clamped child can leave its posting point in a different direction's
+   * extended hit area. Once the stroke has left RadialDwell's initial park,
+   * keep the same three logical pixels neutral on return. Real rows above
+   * and the visible center handled by retract_menu still take precedence. */
+  if (data.active_mouse && data.open_path.size() > 1 &&
+      !data.menu_layout.return_regions.empty() &&
+      (data.component_session || data.creation_session || data.modeling_session ||
+       data.direct_context_session || data.tool_root == "tools.select" ||
+       data.tool_root == "tools.move" || data.tool_root == "tools.rotate" ||
+       data.tool_root == "tools.scale"))
+  {
+    const MenuRect &center = data.menu_layout.return_regions.back();
+    const auto posted = data.radial_centers.find(center.id);
+    if (center.id == data.open_path.back() && posted != data.radial_centers.end()) {
+      const float px = posted->second[0], py = posted->second[1];
+      const float dx = x - px, dy = y - py;
+      if (dx * dx + dy * dy <= 3.0f * 3.0f &&
+          (px < center.x || px >= center.x + center.width || py < center.y ||
+           py >= center.y + center.height))
+      {
+        return nullptr;
+      }
+    }
   }
   return data.active_mouse ? radial_hover(data, x, y) : nullptr;
 }

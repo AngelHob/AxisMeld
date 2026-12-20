@@ -37,6 +37,42 @@ def joined(values):
     return ' · '.join(dict.fromkeys(v for v in values if v))
 
 
+def by_source(rows, specs):
+    """Fold proven aliases, keeping different captured uses of one operation distinct."""
+    from axismeld.maya_menu_catalog import MAYA_SOURCE_ROWS
+
+    # Blender extensions use a synthetic ID on each surface, derived from a
+    # registered command. Only collapse an actual pair for the same type of cell.
+    pairs = {(r['id'], r['cell']) for r in rows if r['surface'] == 'space'
+             and r['id'].startswith('m3.') and r['cell'] in CELLS}
+    aliases = {}
+    for row in rows:
+        rid, cell = row['id'], row['cell']
+        if cell not in CELLS:
+            continue
+        normalized = rid
+        if rid.startswith('menubar.command.'):
+            command = rid.removeprefix('menubar.command.')
+            candidate = 'm3.' + command
+            if command in specs and (candidate, cell) in pairs:
+                normalized = candidate
+        source = MAYA_SOURCE_ROWS.get(normalized, normalized)
+        aliases[rid, cell] = source
+
+    mapped, records = [], defaultdict(list)
+    for row in rows:
+        rid, cell = row['id'], row['cell']
+        if cell not in CELLS:
+            continue
+        source = aliases[rid, cell]
+        mapped.append(dict(row, id=source))
+        records[source, cell, rid].append(row)
+    crosswalk = [(source, CELLS[cell], rid, joined(r['surface'] for r in places),
+                  joined(r['path'] for r in places), joined(r['key'] for r in places))
+                 for (source, cell, rid), places in sorted(records.items())]
+    return mapped, crosswalk
+
+
 def summarize(rows):
     entries = defaultdict(list)
     for row in rows:
@@ -128,9 +164,15 @@ def compare(entries, previous):
     return history, changes
 
 
-def render(folder, entries, label, baseline, history, changes):
+def render(folder, entries, label, baseline, history, changes, crosswalk):
     # Treat every menu name and note as text, including data coming from the older file.
+    ids = defaultdict(list)
+    for source, cell, rid, *_ in crosswalk:
+        if rid != source:
+            ids[source, cell].append(rid)
+    aliases = [joined(ids[row[5], row[2]]) for row in entries] if crosswalk else []
     data = dict(label=label, baseline=baseline, scopes=list(BUCKETS.values()), states=STATES,
+                aliases=aliases, bySource=bool(crosswalk),
                 rows=entries, history=history, totals=Counter(r[0] for r in changes))
     payload = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     template = Path(__file__).with_suffix('.html').read_text(encoding='utf-8')
@@ -143,11 +185,15 @@ def line(label, rows):
     return '| ' + label + ' | ' + ' | '.join(map(str, values)) + ' |'
 
 
-def report(entries, label='', baseline='', changes=()):
+def report(entries, label='', baseline='', changes=(), *, by_source=False):
+    target = '../progress.html' if by_source else 'by-source/progress.html'
+    switch = '查看登记编号口径' if by_source else '按菜单来源合并重复入口'
+    measure = '按原始菜单来源合并顶栏与热盒的对应编号，正文和参数格分别计数。' if by_source else (
+        '按当前登记 ID 与正文或参数格去重，跨入口的同一项可能有不同编号。')
     result = [
         '# 菜单入口开发进度' + (' · ' + label if label else ''), '',
-        '[筛选入口、查看缺口和变更](progress.html)', '',
-        '按原行 ID 与正文或参数格去重，每项只计一次。全部接入指所有登记位置都有命令或明确动态入口。'
+        f'[筛选入口、查看缺口和变更](progress.html) · [{switch}]({target})', '',
+        measure + '全部接入指所有登记位置都有命令或明确动态入口。'
         '尚缺包含部分接入、未接和分派待梳理。此表不涉及运行验收。', '',
         '| 统计范围 | 总数 | 全部接入 | 部分接入 | 未接入 | 分派待梳理 | 尚缺 |',
         '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
@@ -172,6 +218,25 @@ def report(entries, label='', baseline='', changes=()):
     return '\n'.join(result)
 
 
+def write_summary(folder, rows, label, previous, baseline, crosswalk=()):
+    entries = sorted(summarize(rows), key=lambda r: (r[1], r[4], r[2], r[5]))
+    pending = [r for r in entries if r[0] != STATES[0]]
+    current = [r for r in pending if r[1] == BUCKETS['']]
+    folder.mkdir(parents=True, exist_ok=False)
+    export(folder, 'menu-items.tsv', entries)
+    export(folder, 'unresolved.tsv', pending)
+    export(folder, 'current-scope.tsv', current)
+    if crosswalk:
+        export(folder, 'entry-map.tsv', crosswalk, ('原始条目 ID', '类型', '登记 ID', '入口', '路径', '命令'))
+    history, changes = compare(entries, previous)
+    if previous is not None:
+        export(folder, 'changes.tsv', changes, ('变化', '上次状态', '当前状态', '范围', '类型', '路径', '条目 ID'))
+    render(folder, entries, label, baseline, history, changes, crosswalk)
+    content = report(entries, label, baseline, changes, by_source=bool(crosswalk))
+    (folder / 'progress.md').write_text(content, encoding='utf-8')
+    return content
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[2])
@@ -185,20 +250,13 @@ def main():
     root = args.root.resolve()
     rows, specs = catalog.discover(root)
     catalog.classify(rows, specs, root)
-    entries = sorted(summarize(rows), key=lambda r: (r[1], r[4], r[2], r[5]))
-    pending = [r for r in entries if r[0] != STATES[0]]
-    current = [r for r in pending if r[1] == BUCKETS['']]
-    args.output.mkdir(parents=True, exist_ok=False)
-    export(args.output, 'menu-items.tsv', entries)
-    export(args.output, 'unresolved.tsv', pending)
-    export(args.output, 'current-scope.tsv', current)
-    history, changes = compare(entries, previous)
-    if previous is not None:
-        export(args.output, 'changes.tsv', changes, ('变化', '上次状态', '当前状态', '范围', '类型', '路径', '条目 ID'))
-    render(args.output, entries, args.label, baseline, history, changes)
-    text = report(entries, args.label, baseline, changes)
-    (args.output / 'progress.md').write_text(text, encoding='utf-8')
-    print(text)
+    grouped, crosswalk = by_source(rows, specs)
+    older = args.compare / 'by-source' if args.compare else None
+    prior = read_previous(older) if older and (older / 'menu-items.tsv').is_file() else None
+    write_summary(args.output, rows, args.label, previous, baseline)
+    summary = write_summary(args.output / 'by-source', grouped, args.label, prior,
+                            baseline if prior is not None else '', crosswalk)
+    print(summary)
 
 
 if __name__ == '__main__':
