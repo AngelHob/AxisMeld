@@ -40,6 +40,7 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--endpoint', action='store_true', help='Only the 2 px first-step regression')
     parser.add_argument('--preview', action='store_true', help='Check actual hover screenshots before clicking')
     args = parser.parse_args()
     if sys.platform != 'win32':
@@ -51,7 +52,8 @@ def launch():
     target.mkdir(parents=True, exist_ok=False)
     env = isolated_environment(target)
     env['AXISMELD_TEST_ARTIFACTS'] = str(target)
-    env['AXISMELD_KNIFE_PREVIEW'] = str(int(args.preview))
+    env['AXISMELD_KNIFE_ENDPOINT'] = str(int(args.endpoint))
+    env['AXISMELD_KNIFE_PREVIEW'] = str(int(args.preview or args.endpoint))
     # Exercise the normal AxisMeld startup with an empty isolated profile. Factory
     # startup may put Blender's first-run popup over the viewport before the timer.
     command = [str(binary), '--offline-mode', '--disable-autoexec',
@@ -65,7 +67,8 @@ def launch():
     records = json.loads(evidence.read_text('utf8')) if evidence.exists() else []
     result['passed'] = (not result['returncode'] and b'Traceback' not in output and
                         b'AXISMELD_KNIFE_EDGE_PASS' in output and
-                        [r['case'] for r in records if r['passed']] == [case[0] for case in CASES])
+                        [r['case'] for r in records if r['passed']] ==
+                        (['endpoint2'] if args.endpoint else [case[0] for case in CASES]))
     with binary.open('rb') as stream:
         result['binarySha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
     (target / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
@@ -173,6 +176,16 @@ def suite():
             edge = (r > .65) & (b > .65) & (g < .15)
             point = (r < .15) & (g > .65) & (b > .65)
             ep, pp = int(edge.sum()), int(point[h - w:h + w].sum())
+            if tag.startswith('endpoint2'):
+                # Source point is a colored disk. Exclude a full-height edge highlight.
+                cy, cx = np.nonzero(point[h - w:h + w])
+                mid = region.y + center[1]
+                r, g, b = pixels[mid - w:mid + w, x - w:x + w, :3].transpose(2, 0, 1)
+                full = int(((r < .15) & (g > .65) & (b > .65)).sum())
+                centroid = ([expected[0] + float(cx.mean()) + .5 - w,
+                             expected[1] + float(cy.mean()) + .5 - w] if pp else None)
+                report[tag] = dict(center=centroid, midEdgePixels=full, diskPixels=pp)
+                assert full == 0 and pp >= 4 and math.dist(expected, centroid) < 1.5, report[tag]
         finally:
             bpy.data.images.remove(image)
         ok = (ep >= 8 and pp >= 4) if shown else (ep == 0 and pp == 0)
@@ -283,7 +296,10 @@ def suite():
                 C.view_layer.objects.active = guard
             bpy.ops.object.mode_set(mode='EDIT')
             bpy.ops.mesh.select_mode(type='FACE')
-            bpy.ops.mesh.select_all(action='SELECT')
+            bpy.ops.mesh.select_all(action='DESELECT' if name == 'endpoint2' else 'SELECT')
+            if name == 'endpoint2':
+                win.workspace['axismeld_maya_layout'] = 1
+                area.spaces.active.show_gizmo = True
             bpy.ops.wm.tool_set_by_id(name='builtin.select_box')
         yield from settle(8)
         original = state()
@@ -337,6 +353,38 @@ def suite():
             h = round(8 * scale) if layout == 'dense' else high
             points = [(-side, h), (-dx, y), (side, h)]
             target = (0, 0) if landing == 'middle' else (-dx if landing == 'raw' else 0, y)
+        if name == 'endpoint2':
+            assert preview and not C.preferences.view.use_axismeld_blender_ui
+            props = win.workspace.tools.from_space_view3d_mode('EDIT_MESH').operator_properties('mesh.knife_tool')
+            props.axismeld_snap_first = True
+            props.axismeld_snap_step = 'TENTH'
+            props.axismeld_maya_modifiers = True
+            props.axismeld_edge_color = (0, 1, 1)
+            props.axismeld_vertex_color = (0, 1, 0)
+            props.only_selected = False
+            yield from settle(6)
+            seam = sorted(project(Vector(co))[:2] for co in coords if abs(project(Vector(co))[0]) < .1)
+            seam.sort(key=lambda pt: pt[1])
+            assert len(seam) == 2 and abs(seam[0][1] + side) < .1 and abs(seam[1][1] - side) < .1
+            points = [(0, 2 - side), (side, high)]
+            target = (0, round(-.8 * side))
+            report.update(seam=seam, tenthPx=-.8 * side, pointerPx=points[0])
+            assert math.dist(points[0], target) > 10 * scale
+            km = wm.keyconfigs.user.keymaps['3D View Tool: Edit Mesh, Knife']
+            assert any(k.active and k.idname == 'mesh.axismeld_knife_dissolve' and
+                       k.type == 'DEL' and k.value == 'PRESS' for k in km.keymap_items)
+            yield from move(*points[0])
+            yield from settle(5)
+            with override():
+                assert bpy.ops.mesh.axismeld_knife_dissolve.poll()
+            marker('endpoint2-delete', target, True, report)
+            yield from tap('DEL')
+            report['deleteUnchanged'] = not owners() and state() == original
+            assert report['deleteUnchanged']
+            yield from move(side // 2, 0)
+            yield from move(*points[0])
+            yield from settle(5)
+            marker(name, target, True, report)
         modifier = None
         if layout in {'ignore', 'midpoint'}:
             modifier = 'ctrl' if (layout == 'ignore') == native else 'shift'
@@ -345,7 +393,7 @@ def suite():
             # finish on the edge, away from its midpoint, after the modifier is released.
             points[-1] = (side - round(5 * scale), high)
         report.update(clicks=points, target=target)
-        if preview and not native and not modifier and layout != 'exit':
+        if preview and not native and not modifier and layout != 'exit' and name != 'endpoint2':
             yield from move(*points[0 if outline else 1])
             marker(name, target, landing == 'edge', report)
             if name == 'outline12':
@@ -430,6 +478,11 @@ def suite():
         assert report['undo'], 'No cut or one undo failed to restore the original topology and selection'
         assert after[2] > before[2] and not rear
         assert error is not None and error < 1.1, (error, target)
+        if name == 'endpoint2':
+            first = min(added, key=lambda pt: math.dist(pt[:2], target))
+            report['previewErrorPx'] = math.dist(first[:2], report[name]['center'])
+            assert after == [8, 10, 3] and abs(first[1] - report['tenthPx']) < .2
+            assert report['previewErrorPx'] < 1.5
         if modifier:
             assert any(math.dist(pt[:2], (side, high)) < 1.1 for pt in added), 'Snap not restored'
         if outline:
@@ -445,7 +498,8 @@ def suite():
             assert not owners() and state() == original
         assert all(item['passed'] for item in report.get('preview', {}).values()), report.get('preview')
 
-    for case in CASES:
+    endpoint = os.environ.get('AXISMELD_KNIFE_ENDPOINT') == '1'
+    for case in ((('endpoint2', 'tool', 'split', 2, 'first'),) if endpoint else CASES):
         report = {'case': case[0], 'passed': False}
         try:
             yield from test(case, report)

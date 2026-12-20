@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R875–R884 · 恢复首次启动、热盒和多切割首点吸附（逐项验证）
+
+- [宿主检查](development/2026-12-20-firsthost.md)、[热盒读取](development/2026-12-20-hotbox-read.md)、[首点吸附](development/2026-12-20-knife-firstpoint.md)与[通道数值](development/2026-12-20-channel-row-target.md)已有针对性结果。继续核对多切割中的复制、K 键交接、停留与工具架。
+
 ## 2026-12-20 · R870–R874 · 编辑器编译和边环保护（逐项验证）
 
 - [迭代器与编辑器](development/2026-12-20-nativeincludes.md)、[网格](development/2026-12-20-meshcompile.md)、[视区](development/2026-12-20-viewcompile.md)和[操作保护](development/2026-12-20-loopvalence.md)与原生构建同步。

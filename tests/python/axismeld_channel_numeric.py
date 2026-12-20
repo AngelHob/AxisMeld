@@ -20,7 +20,10 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--only', nargs='+', help='Run only the named case(s)')
     args = parser.parse_args()
+    if args.only and len(set(args.only)) != len(args.only):
+        parser.error('Duplicate cases')
     if sys.platform != 'win32':
         raise SystemExit('Windows and a private desktop are required')
     binary = args.blender.resolve(strict=True)
@@ -30,7 +33,9 @@ def launch():
                '--window-border', '--window-geometry', '70', '70', '1440', '900',
                '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
     log = root / 'events.log'
-    result = run_private(command, isolated_environment(root), log, timeout=180)
+    env = isolated_environment(root)
+    env['AXISMELD_NUMERIC_ONLY'] = json.dumps(args.only or [])
+    result = run_private(command, env, log, timeout=180)
     data = log.read_bytes()
     sample_path = root / 'samples.json'
     records = json.loads(sample_path.read_text(encoding='utf8')) if sample_path.exists() else []
@@ -40,6 +45,7 @@ def launch():
     result['failures'] = [case['case'] for case in records if not case['passed']]
     result['binarySha256'] = hashlib.sha256(binary.read_bytes()).hexdigest()
     result['passed'] = (bool(records) and not result['failures'] and not result['returncode'] and
+                        (not args.only or sorted(case['case'] for case in records) == sorted(args.only)) and
                         not result['foreground'] and b'AXISMELD_CHANNEL_NUMERIC_PASS' in data and
                         b'Traceback' not in data)
     (root / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
@@ -71,6 +77,7 @@ C.preferences.edit.use_global_undo = True
 NAMES = ('Active', 'Other')
 samples = []
 failures = []
+ONLY = set(json.loads(os.environ['AXISMELD_NUMERIC_ONLY']))
 
 
 def settle(n=6):
@@ -188,7 +195,8 @@ def create_fixture():
 
 def point_for(ui, row):
     scale = C.preferences.system.ui_scale
-    x, y = (.39, 66) if ui.active_panel_category == 'Item' else (.545, 71 + 20 * row)
+    # The split Channel Box starts with a menu strip and the editable object name.
+    x, y = (.39, 66) if ui.active_panel_category == 'Item' else (.545, 98 + 20 * row)
     return ui.x + round(ui.width * x), ui.y + ui.height - round(y * scale)
 
 
@@ -258,6 +266,8 @@ def operate(window, point, label, *, click_alt=False, content='7', finish='RET',
 
 def run_case(window, label, expected, *, row=0, locks=(), autokey=False, driven=None, empty=False,
              native=False, mixed=False, quaternion_4d=None, redo=False, **operation):
+    if ONLY and label not in ONLY:
+        return
     reset_scene(locks=locks, autokey=autokey, driven=driven, empty=empty, mixed=mixed, quaternion_4d=quaternion_4d)
     yield from settle()
     assert bpy.ops.ed.undo_push(message='Channel fixture ' + label) == {'FINISHED'}
@@ -386,7 +396,8 @@ def suite():
     yield from run_case(window, 'autokey-escape', (1, 4), autokey=True, finish='ESC')
     yield from run_case(window, 'autokey-invalid', (1, 4), autokey=True, content='7/')
     yield from run_case(window, 'empty', (1, 4), empty=True)
-    yield from use_native_interface(window)
+    if not ONLY or any(name.startswith('native-') for name in ONLY):
+        yield from use_native_interface(window)
     yield from run_case(window, 'native-plain', (7, 4), native=True)
     yield from run_case(window, 'native-alt-click', (7, 7), native=True, click_alt=True)
     assert not failures, failures

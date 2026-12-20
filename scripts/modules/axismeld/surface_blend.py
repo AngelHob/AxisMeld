@@ -235,7 +235,9 @@ def _build(operator, context, objects, paths):
 
 
 def _can_free(context):
-    return not context.space_data.use_local_collections and bool(surface_seams._targets(context, 'EDGE'))
+    view = context.space_data
+    return (getattr(view, 'type', None) == 'VIEW_3D' and not view.use_local_collections and
+            bool(surface_seams._targets(context, 'EDGE')))
 
 
 def _can_paths(context):

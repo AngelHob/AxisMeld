@@ -536,6 +536,7 @@ static void stroke_cancel(bContext *C, wmOperator *op)
 static wmOperatorStatus stroke_invoke(bContext *C, wmOperator *op, const int required)
 {
   auto *state = MEM_new<StrokeSession>(__func__);
+  state->required = required;
   state->maya = CTX_wm_window(C) && screen_maya_view_interface(CTX_wm_window(C)) &&
                 STREQ(U.keyconfigstr, "AxisMeld_Maya_2026");
   if (state->maya) {

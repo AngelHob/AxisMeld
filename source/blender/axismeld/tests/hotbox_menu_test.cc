@@ -93,6 +93,19 @@ static void visit(const std::vector<MenuNode> &nodes,
   }
 }
 
+static MenuNode *find_mutable(std::vector<MenuNode> &nodes, const std::string_view id)
+{
+  for (auto &node : nodes) {
+    if (node.id == id) {
+      return &node;
+    }
+    if (auto *found = find_mutable(node.children, id)) {
+      return found;
+    }
+  }
+  return nullptr;
+}
+
 static std::unordered_map<std::string, float> measured(const MenuSnapshot &snapshot)
 {
   std::unordered_map<std::string, float> result;
@@ -194,7 +207,16 @@ TEST(axismeld_hotbox_menu, HistoryTreeKeepsEightSlotsAndRejectsCrossBoundCommand
     if (node.id == history_root) { history = &node; }
   });
   ASSERT_NE(history, nullptr);
-  EXPECT_TRUE(history_tree_allowed(*history));
+  ASSERT_TRUE(history_tree_allowed(*history));
+  ASSERT_EQ(history->children.size(), 8);
+  ASSERT_EQ(history->children[6].children.size(), 1);
+  ASSERT_EQ(history->children[7].children.size(), 1);
+  const MenuNode &freeze = history->children[6].children[0];
+  const MenuNode &reset = history->children[7].children[0];
+  EXPECT_TRUE(freeze.enabled);
+  EXPECT_TRUE(reset.enabled);
+  EXPECT_EQ(freeze.command, "transform.apply_all.options");
+  EXPECT_EQ(reset.command, "transform.reset_all.options");
   auto changed = *history;
   changed.children[0].command = "selection.select_all";
   EXPECT_FALSE(history_tree_allowed(changed));
@@ -202,7 +224,10 @@ TEST(axismeld_hotbox_menu, HistoryTreeKeepsEightSlotsAndRejectsCrossBoundCommand
   changed.children[4].command = "transform.reset_all";
   EXPECT_FALSE(history_tree_allowed(changed));
   changed = *history;
-  changed.children[6].children[0].enabled = true;
+  changed.children[6].children[0].command = reset.command;
+  EXPECT_FALSE(history_tree_allowed(changed));
+  changed = *history;
+  changed.children[7].children[0].command = freeze.command;
   EXPECT_FALSE(history_tree_allowed(changed));
   changed = *history;
   changed.children.pop_back();
@@ -414,15 +439,8 @@ TEST(axismeld_hotbox_menu, CreationCompanionAndRadialCommandAdmissionStayExact)
 TEST(axismeld_hotbox_menu, RadialOptionsPreserveCombinedInnerEdgesAndCannotRunTheirMainAction)
 {
   auto snapshot = default_snapshot();
-  const auto find_mutable = [&](auto &&self, std::vector<MenuNode> &nodes, const std::string &id) -> MenuNode * {
-    for (auto &node : nodes) {
-      if (node.id == id) { return &node; }
-      if (auto *found = self(self, node.children, id)) { return found; }
-    }
-    return nullptr;
-  };
   for (const auto root : {creation_root, object_modeling_root}) {
-    auto *node = find_mutable(find_mutable, snapshot.menus, std::string(root));
+    auto *node = find_mutable(snapshot.menus, root);
     ASSERT_NE(node, nullptr);
     for (const std::string direction : {"N", "E", "S", "W"}) {
       SCOPED_TRACE(std::string(root) + " " + direction);
@@ -593,43 +611,71 @@ TEST(axismeld_hotbox_menu, ObjectDirectRootHasOnlyFixedToolsAndDisabledMayaDirec
   });
   ASSERT_NE(root, nullptr);
   EXPECT_EQ(root->presentation, "radial");
-  EXPECT_EQ(root->children.size(), 8);
+  ASSERT_EQ(root->children.size(), 8);
   EXPECT_EQ(modeling_root_domain(root->id), -1);
   std::set<std::string_view> actual;
-  for (const MenuNode &child : root->children) {
-    EXPECT_NE(child.kind, MenuKind::Setting);
-    if (child.kind == MenuKind::Command) {
-      EXPECT_TRUE(modeling_root_allows_command(root->id, child.command));
-      actual.insert(child.command);
+  const auto check_command = [&](const MenuNode &node, const std::string_view command) {
+    EXPECT_EQ(node.kind, MenuKind::Command) << node.id;
+    EXPECT_TRUE(node.enabled) << node.id;
+    EXPECT_EQ(node.command, command) << node.id;
+    EXPECT_TRUE(modeling_root_allows_command(root->id, node.command)) << node.id;
+    EXPECT_TRUE(actual.insert(node.command).second) << node.id;
+  };
+  const auto check_row = [&](const MenuNode &node,
+                             const std::string &id,
+                             const char *command,
+                             const char *option = nullptr) {
+    EXPECT_EQ(node.id, id);
+    check_command(node, command);
+    ASSERT_EQ(node.children.size(), option ? 1u : 0u) << id;
+    if (option) {
+      const MenuNode &cell = node.children.front();
+      EXPECT_EQ(cell.id, id + ".options");
+      check_command(cell, option);
+      EXPECT_TRUE(cell.children.empty());
     }
-    else if (child.direction == "SE") {
-      EXPECT_EQ(child.kind, MenuKind::Menu);
-      EXPECT_EQ(child.presentation, "list");
-      ASSERT_EQ(child.children.size(), 4);
-      const std::array<std::string, 4> suffixes = {"display", "harden", "angle", "soften"};
-      for (size_t i = 0; i < suffixes.size(); i++) {
-        EXPECT_EQ(child.children[i].id, child.id + "." + suffixes[i]);
-        EXPECT_EQ(child.children[i].kind, MenuKind::Disabled);
-        EXPECT_FALSE(child.children[i].enabled);
-        EXPECT_TRUE(child.children[i].command.empty());
-      }
-      ASSERT_EQ(child.children[2].children.size(), 1);
-      EXPECT_EQ(child.children[2].children[0].id, child.id + ".angle.options");
-      EXPECT_FALSE(child.children[2].children[0].enabled);
-    }
-    else {
-      EXPECT_EQ(child.kind, MenuKind::Disabled);
-      EXPECT_FALSE(child.enabled);
-      EXPECT_TRUE(child.command.empty());
-    }
+  };
+  const auto &rows = root->children;
+  const char *directions[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+  for (size_t i = 0; i < rows.size(); i++) {
+    EXPECT_EQ(rows[i].direction, directions[i]) << rows[i].id;
   }
+  check_row(rows[0], root->id + ".weld", "tool.mesh_target_weld", "tool.mesh_target_weld.options");
+  check_row(rows[1], root->id + ".fill", "object.modeling_fill_holes");
+  check_row(rows[2], root->id + ".append", "tool.object_mesh_append", "tool.mesh_append.options");
+  const MenuNode &normals = rows[3];
+  EXPECT_EQ(normals.id, root->id + ".normals");
+  EXPECT_EQ(normals.kind, MenuKind::Menu);
+  EXPECT_EQ(normals.presentation, "list");
+  EXPECT_TRUE(normals.enabled);
+  EXPECT_TRUE(normals.command.empty());
+  ASSERT_EQ(normals.children.size(), 4);
+  check_row(normals.children[0], normals.id + ".display", "object.modeling_edge_display");
+  check_row(normals.children[1], normals.id + ".harden", "object.modeling_harden_edges");
+  check_row(normals.children[2],
+            normals.id + ".angle",
+            "object.modeling_edge_angle",
+            "object.modeling_edge_angle_options");
+  check_row(normals.children[3], normals.id + ".soften", "object.modeling_soften_edges");
+  check_row(rows[4], root->id + ".extrude", "object.modeling_extrude");
+  check_row(rows[5], root->id + ".loopcut", "tool.object_mesh_loopcut", "tool.mesh_loopcut.options");
+  check_row(rows[6], root->id + ".knife", "tool.object_mesh_knife", "tool.mesh_knife.options");
+  check_row(rows[7], root->id + ".sculpt", "object.modeling_sculpt", "object.modeling_sculpt_options");
+
+  EXPECT_EQ(actual.size(), 17);
+  EXPECT_EQ(actual.size(), sizeof(object_modeling_commands) / sizeof(object_modeling_commands[0]));
   for (const auto command : object_modeling_commands) {
-    EXPECT_TRUE(actual.contains(command));
+    EXPECT_TRUE(actual.contains(command)) << command;
     for (const auto edit_root : modeling_roots) {
-      EXPECT_FALSE(modeling_root_allows_command(edit_root, command));
+      const bool shares_weld = (edit_root == "context.modeling_vertex" ||
+                                edit_root == "context.modeling_edge") &&
+                               (command == "tool.mesh_target_weld" ||
+                                command == "tool.mesh_target_weld.options");
+      EXPECT_EQ(modeling_root_allows_command(edit_root, command),
+                shares_weld || command == "tool.mesh_knife.options")
+          << edit_root << " " << command;
     }
   }
-  EXPECT_EQ(actual.size(), 3);
   EXPECT_FALSE(modeling_root_allows_command(root->id, "mesh.extrude_region"));
   EXPECT_FALSE(modeling_root_allows_command(root->id, "mesh.create_cube"));
 }
@@ -981,7 +1027,12 @@ TEST(axismeld_hotbox_menu, EveryRadialMatchesViewsHorizontalClearanceAndCenterCa
               EXPECT_EQ(option->width, 24); EXPECT_EQ(option->height, 22);
               EXPECT_EQ(option->x, item->x + item->width);
               EXPECT_EQ(option->y, item->y);
-              EXPECT_EQ(hit_menu(layout, option->x + 12, option->y + 12), "");
+              ASSERT_EQ(node.children.size(), 1);
+              EXPECT_EQ(node.children.front().id, node.id + ".options");
+              EXPECT_TRUE(node.children.front().enabled);
+              EXPECT_EQ(node.children.front().kind, MenuKind::Command);
+              EXPECT_EQ(hit_menu(layout, option->x + 12, option->y + 12), node.id + ".options");
+              EXPECT_EQ(hit_menu(layout, item->x + 12, item->y + 12), node.id);
               combined.width += option->width;
             }
             // Maya centers the complete label+parameter-box group, not the label cell.
@@ -1062,7 +1113,12 @@ TEST(axismeld_hotbox_menu, SelectRootHasFourDirectionsAndNoDiagonalActions)
 
 TEST(axismeld_hotbox_menu, NarrowRadialsRejectAtomicallyInsteadOfReducingViewsClearance)
 {
-  const auto snapshot = default_snapshot();
+  auto snapshot = default_snapshot();
+  // Like the runtime snapshot, reserve the radio glyph on Surface Normal alone.
+  auto *normal = find_mutable(snapshot.menus, "tools.move.axis.normal");
+  ASSERT_NE(normal, nullptr);
+  ASSERT_EQ(normal->command, "orientation.move.surface_normal");
+  normal->indicator = "radio";
   const auto widths = measured(snapshot);
   for (const std::string owner : {"tools.select", "tools.move", "tools.rotate", "tools.scale"}) {
     const auto roomy = layout_menu(snapshot, 960, 540, 480, 270,
@@ -1529,7 +1585,7 @@ TEST(axismeld_hotbox_menu, DirectionalListsResumeVisibleSiblingsIncludingOuterSt
 
 TEST(axismeld_hotbox_menu, ReturningFromDirectionalListsDoesNotStealOtherTargets)
 {
-  const auto snapshot = native_child_snapshot();
+  auto snapshot = native_child_snapshot();
   const auto widths = measured(snapshot);
   std::vector<std::string> path{"context.components", "context.components.uv"};
   auto layout = layout_menu(snapshot, 1600, 960, 800, 450, path, {}, widths, nullptr, path.front());
@@ -1541,9 +1597,20 @@ TEST(axismeld_hotbox_menu, ReturningFromDirectionalListsDoesNotStealOtherTargets
   ASSERT_NE(uv, nullptr);
   EXPECT_FALSE(retract_marking_list(layout, path, 1550, uv->y + 12));
   EXPECT_FALSE(retract_marking_list(layout, path, NAN, 400));
-  const auto *disabled = rect(layout, "context.components.multi");
-  ASSERT_NE(disabled, nullptr);
-  const float x = disabled->x + 12, y = disabled->y + 12;
+  auto *multi = find_mutable(snapshot.menus, "context.components.multi");
+  ASSERT_NE(multi, nullptr);
+  ASSERT_EQ(multi->command, "selection.multi_component");
+  ASSERT_TRUE(multi->enabled);
+  const auto *target = rect(layout, multi->id);
+  ASSERT_NE(target, nullptr);
+  const float x = target->x + 12, y = target->y + 12;
+  ASSERT_TRUE(retract_marking_list(layout, path, x, y));
+  EXPECT_EQ(hit_menu(layout, x, y), multi->id);
+
+  multi->enabled = false;
+  path = {"context.components", "context.components.uv"};
+  layout = layout_menu(snapshot, 1600, 960, 800, 450, path, {}, widths, nullptr, path.front());
+  ASSERT_TRUE(layout.supported);
   ASSERT_TRUE(retract_marking_list(layout, path, x, y));
   EXPECT_TRUE(hit_menu(layout, x, y).empty());
   ASSERT_NE(hit_menu_rect(layout, x, y), nullptr);

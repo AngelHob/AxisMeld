@@ -43,8 +43,9 @@ class ContentRuntimeTest(unittest.TestCase):
     def test_disabled_states_have_exact_ids_styles_and_false_values(self):
         snap = hotbox_runtime.make_snapshot(generation=1)
         nodes = {n['id']: n for n in walk(snap['menus'])}
-        checkbox = nodes['tools.select_menu.transform_constraints.normals']
-        radio = nodes['tools.select_menu.selection_constraints.off']
+        checkbox = nodes['tools.move_menu.preserve_children']
+        radio = nodes['tools.select_menu.selection_constraints.uv_loop']
+        self.assertEqual((checkbox['kind'], radio['kind']), ('disabled', 'disabled'))
         self.assertEqual((checkbox['indicator'], checkbox['checked']), ('checkbox', False))
         self.assertEqual((radio['indicator'], radio['checked']), ('radio', False))
         self.assertTrue(nodes['context.create_menu.exit_on_completion']['checked'])
@@ -59,6 +60,25 @@ class ContentRuntimeTest(unittest.TestCase):
             else:
                 node['id'] = 'tools.select.unregistered_state'
             with self.subTest(change=change), self.assertRaises(ValueError):
+                hotbox_runtime.serialize_snapshot(bad)
+
+    def test_selection_angle_keeps_its_radio_outside_the_option_cell(self):
+        snap = hotbox_runtime.make_snapshot(generation=1)
+        rows = {node['id']: node for node in walk(snap['menus'])}
+        for tool in ('select', 'move', 'rotate', 'scale'):
+            key = 'tools.' + tool + '_menu.selection_constraints.angle'
+            item = rows[key]
+            self.assertEqual((item['command'], item['indicator'], item['checked']),
+                             ('selection.constraint_angle', 'radio', False))
+            option, = item['children']
+            self.assertEqual(option['command'], 'selection.constraint_angle.options')
+            self.assertNotIn('indicator', option)
+        for option, style in ((False, 'checkbox'), (True, 'radio')):
+            bad = deepcopy(snap)
+            target = key + ('.options' if option else '')
+            item = next(node for node in walk(bad['menus']) if node['id'] == target)
+            item.update(indicator=style, checked=False)
+            with self.assertRaises(ValueError):
                 hotbox_runtime.serialize_snapshot(bad)
 
     def test_live_orientation_inheritance_and_marquee_checkbox(self):

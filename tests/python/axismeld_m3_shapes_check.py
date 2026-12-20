@@ -14,7 +14,18 @@ for cls in classes:
     if not cls.is_registered:
         bpy.utils.register_class(cls)
 assert len({s.id for s in SPECS}) == len(SPECS)
-assert {s.category for s in SPECS} == {'Curves', 'Surfaces', 'Deform'}
+core = {'Curves', 'Surfaces', 'Deform'}
+assert core <= {s.category for s in SPECS}
+extra = {s.id: s.category for s in SPECS if s.category not in core}
+assert extra == {
+    'curve.sweep_copy': 'Create', 'curve.sweep_copy.options': 'Create',
+    'curve.project_mesh': 'Edit Mesh', 'curve.project_mesh.options': 'Edit Mesh',
+    'surface.subdiv_copy': 'Modify', 'surface.subdiv_copy.options': 'Modify',
+    'surface.from_subdiv': 'Modify', 'surface.from_subdiv.options': 'Modify',
+    'curve.nurbs_to_bezier': 'Modify', 'curve.bezier_to_nurbs': 'Modify',
+    'deform.soft_mod': 'Modify', 'deform.soft_mod.options': 'Modify',
+    'surface.evaluate_stitch': 'Modify',
+}, ('unexpected shape menu routes', extra)
 for spec in SPECS:
     for call in spec.calls:
         group, name = call.operator.split('.')
@@ -213,6 +224,7 @@ assert bpy.ops.axismeld.m3_curve_geometry(kind='PROFILE') == {'FINISHED'}
 assert path.data.bevel_object == profile
 assert len(evaluated(path)) > 0
 print('M3_SHAPES_BIND_MANAGEMENT_PASS', flush=True)
+poll_issues = []
 for fixture in ('MESH', 'CURVE', 'EMPTY'):
     clean()
     if fixture == 'MESH':
@@ -222,10 +234,21 @@ for fixture in ('MESH', 'CURVE', 'EMPTY'):
     else:
         bpy.ops.object.empty_add()
     for command, poll in COMMAND_POLLS.items():
-        assert isinstance(bool(poll(bpy.context)), bool), command
+        try:
+            enabled = bool(poll(bpy.context))
+        except Exception as exc:
+            poll_issues.append((fixture, command, repr(exc)))
+        else:
+            if command in {'surface.freeform_fillet', 'surface.freeform_fillet.options'}:
+                assert not enabled, (fixture, command)
 clean()
-for poll in COMMAND_POLLS.values():
-    assert not poll(bpy.context)
+for command, poll in COMMAND_POLLS.items():
+    try:
+        if poll(bpy.context):
+            poll_issues.append(('NO_SELECTION', command, 'enabled'))
+    except Exception as exc:
+        poll_issues.append(('NO_SELECTION', command, repr(exc)))
+assert not poll_issues, poll_issues
 print('M3_SHAPES_CROSS_CONTEXT_PASS', flush=True)
 clean()
 bpy.ops.mesh.primitive_cube_add()

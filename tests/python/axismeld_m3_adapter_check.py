@@ -13,7 +13,7 @@ from axismeld import modeling_adapter as adapter
 from axismeld.modeling_registry import SPECS
 
 REQUIREMENTS = {'', 'object', 'mesh', 'selection', 'two_objects', 'two_mesh',
-                'vertices', 'edges', 'faces', 'two_vertices', 'two_edges',
+                'vertices', 'edges', 'faces', 'two_vertices', 'two_edges', 'two_faces',
                 'merge_history', 'face_projection'}
 assert {spec.requires for spec in SPECS.values()} <= REQUIREMENTS
 assert {spec.classification for spec in SPECS.values()} <= {'adapted', 'blender'}
@@ -30,9 +30,9 @@ def clean():
     bpy.ops.object.delete()
 
 
-def mesh(points, edges=()):
+def mesh(points, edges=(), faces=()):
     data = bpy.data.meshes.new('Adapter Fixture')
-    data.from_pydata(points, edges, [])
+    data.from_pydata(points, edges, faces)
     obj = bpy.data.objects.new('Adapter Fixture', data)
     bpy.context.collection.objects.link(obj)
     obj.select_set(True)
@@ -63,6 +63,21 @@ assert not adapter._requirement(bpy.context, 'merge_history'), 'history vertex m
 bm.verts[0].select = True
 bm.verts[0].hide = True
 assert not adapter._requirement(bpy.context, 'merge_history'), 'hidden history must not enable merge'
+clean()
+square = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
+first = mesh(square, faces=[(0, 1, 2), (0, 2, 3)])
+other = mesh(square[:3], faces=[(0, 1, 2)])
+bpy.context.view_layer.objects.active = first
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bm = bmesh.from_edit_mesh(first.data)
+bm.faces.ensure_lookup_table()
+bm.faces[1].select = False
+assert not adapter._requirement(bpy.context, 'two_faces'), 'one face per mesh cannot form a pair'
+bm.faces[1].select = True
+assert adapter._requirement(bpy.context, 'two_faces'), 'two visible faces on one mesh'
+bm.faces[1].hide = True
+assert not adapter._requirement(bpy.context, 'two_faces'), 'hidden faces must not count'
 print('M3_ADAPTER_PER_MESH_SELECTION_PASS', flush=True)
 
 area = next(area for area in bpy.context.screen.areas if area.type == 'VIEW_3D')

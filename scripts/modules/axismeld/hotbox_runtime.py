@@ -992,12 +992,13 @@ def validate_snapshot(value):
                 if (identifier + '.options' not in ANGLE_OPTION_ROWS or
                         node['command'] != ANGLE_OPTIONS.removesuffix('.options') or
                         parent_id != identifier.removesuffix('.angle') or parent_command or
-                        not children or children[0].get('command') != ANGLE_OPTIONS):
+                        node.get('indicator') != 'radio' or len(children) != 1 or
+                        children[0].get('command') != ANGLE_OPTIONS):
                     raise ValueError('Invalid angle constraint row')
             elif node['command'] == ANGLE_OPTIONS or identifier in ANGLE_OPTION_ROWS:
                 if (identifier not in ANGLE_OPTION_ROWS or node['command'] != ANGLE_OPTIONS or
                         parent_id != identifier.removesuffix('.options') or
-                        parent_command != ANGLE_OPTIONS.removesuffix('.options') or children):
+                        parent_command != ANGLE_OPTIONS.removesuffix('.options') or children or 'indicator' in node):
                     raise ValueError('Invalid linked face angle option cell')
             elif node['command'] in TRANSFORM_OPTIONS or identifier in OPTION_ROWS:
                 if (OPTION_ROWS.get(identifier) != node['command'] or children or

@@ -37,7 +37,9 @@ static std::string replace(std::string input, const std::string &from, const std
 
 TEST(hotbox_model, SnapCompanionIsCompleteAndReadonlyWithExactIdentity)
 {
-  const std::string state = R"({"id":"tools.move.snap_menu.relative","kind":"disabled","label":"Relative Mode","command":"","enabled":false,"reason":"Not implemented","indicator":"checkbox","checked":false,"children":[]})";
+  const std::string relative = R"json({"id":"tools.move.snap_menu.relative","kind":"command","label":"Relative Increment (Shared)","command":"tool_snap.increment","enabled":true,"reason":"","indicator":"radio","checked":true,"children":[]})json";
+  const std::string grid = R"({"id":"tools.move.snap_menu.view_grid","kind":"command","label":"Snap to Grid","command":"tool_snap.view_grid","enabled":true,"reason":"","indicator":"checkbox","checked":false,"children":[]})";
+  const std::string state = R"({"id":"tools.move_menu.preserve_children","kind":"disabled","label":"Preserve Children","command":"","enabled":false,"reason":"Unavailable","indicator":"checkbox","checked":false,"children":[]})";
   std::string prefix = snapshot();
   for (const std::string id : {"context.modeling_object_menu", "context.create_menu",
                                "context.component_menu", "context.modeling_vertex_menu",
@@ -46,7 +48,8 @@ TEST(hotbox_model, SnapCompanionIsCompleteAndReadonlyWithExactIdentity)
                                "tools.scale_menu", "tools.select.select_menu",
                                "tools.move.select_menu", "tools.rotate.select_menu",
                                "tools.scale.select_menu"}) {
-    const std::string list = replace(menu(id), "\"children\":", "\"presentation\":\"list\",\"children\":");
+    const std::string root = menu(id, id == "tools.move_menu" ? state : "");
+    const std::string list = replace(root, "\"children\":", "\"presentation\":\"list\",\"children\":");
     prefix.insert(prefix.size() - 2, "," + list);
   }
   const auto complete = [&](const std::string &leaf) {
@@ -58,18 +61,28 @@ TEST(hotbox_model, SnapCompanionIsCompleteAndReadonlyWithExactIdentity)
   };
   MenuSnapshot out{};
   std::string error;
-  ASSERT_TRUE(parse_menu_snapshot(complete(state), out, error)) << error;
+  const std::string valid = complete(relative + "," + grid);
+  ASSERT_TRUE(parse_menu_snapshot(valid, out, error)) << error;
   EXPECT_EQ(out.menus.size(), 19);
   EXPECT_EQ(active_companion_root({"tools.move", "tools.move.snap"}), "tools.move.snap_menu");
   EXPECT_EQ(active_companion_root({"tools.move"}), "tools.move_menu");
   EXPECT_EQ(companion_owner("tools.move.snap_menu.relative"), "tools.move.snap_menu");
   for (const std::string &bad : {
-           replace(state, "tools.move.snap_menu.relative", "tools.move.snap.relative"),
-           replace(state, "tools.move.snap_menu.relative", "tools.move.snap_menu.unknown"),
+           replace(state, "tools.move_menu.preserve_children", "tools.move_menu.unknown"),
            replace(state, "checkbox", "radio"),
            replace(state, "\"checked\":false", "\"checked\":true"),
            replace(state, "\"enabled\":false", "\"enabled\":true"),
            replace(state, "\"command\":\"\"", "\"command\":\"selection.clear\"")}) {
+    out.generation = 99;
+    EXPECT_FALSE(parse_menu_snapshot(replace(valid, state, bad), out, error));
+    EXPECT_EQ(out.generation, 99);
+  }
+  for (const std::string &bad : {
+           replace(grid, "tools.move.snap_menu.view_grid", "tools.move.snap.view_grid"),
+           replace(grid, "tools.move.snap_menu.view_grid", "tools.move.snap_menu.unknown"),
+           replace(grid, "tool_snap.view_grid", "tool_snap.view_curve"),
+           replace(grid, "checkbox", "radio"),
+           replace(state, "tools.move_menu.preserve_children", "tools.move.snap_menu.relative")}) {
     out.generation = 99;
     EXPECT_FALSE(parse_menu_snapshot(complete(bad), out, error));
     EXPECT_EQ(out.generation, 99);
@@ -101,10 +114,14 @@ TEST(hotbox_model, KeyAndPanelEntriesKeepTheirSourceAndOptionRules)
   MenuSnapshot out{};
   std::string error;
   const auto command = [](const std::string &id, const std::string &key, const bool option) {
-    const std::string children = option ?
+    std::string children = option ?
         R"({"id":")" + id +
             R"(.options","kind":"disabled","label":"Options","enabled":false,"reason":"Unavailable","children":[],"command":""})" :
         "";
+    if (option && key.starts_with("edit.")) {
+      children = replace(children, R"("kind":"disabled")", R"("kind":"command")");
+      children = replace(children, R"("command":"")", R"("command":")" + key + R"(.options")");
+    }
     return R"({"id":")" + id +
            R"(","kind":"command","label":"Action","enabled":true,"reason":"","children":[)" +
            children + R"(],"command":")" + key + R"("})";
@@ -113,8 +130,14 @@ TEST(hotbox_model, KeyAndPanelEntriesKeepTheirSourceAndOptionRules)
     const std::string parent = "maya.common.edit.keys";
     const std::string id = parent + "." + name;
     const std::string key = "edit." + name;
-    ASSERT_TRUE(parse_menu_snapshot(snapshot(menu(parent, command(id, key, true))), out, error))
-        << name << error;
+    const std::string valid = snapshot(menu(parent, command(id, key, true)));
+    ASSERT_TRUE(parse_menu_snapshot(valid, out, error)) << name << error;
+    EXPECT_FALSE(out.menus[0].children[0].children[0].children[0].enabled);
+    EXPECT_FALSE(parse_menu_snapshot(replace(valid, key + ".options", "edit.snap_keys.options"),
+                                     out, error));
+    const std::string placeholder = replace(
+        valid, R"("kind":"command","label":"Options")", R"("kind":"disabled","label":"Options")");
+    EXPECT_FALSE(parse_menu_snapshot(replace(placeholder, key + ".options", ""), out, error));
     EXPECT_TRUE(hotbox_command_closes(key));
     EXPECT_FALSE(parse_menu_snapshot(snapshot(command(id, key, true)), out, error));
     EXPECT_FALSE(parse_menu_snapshot(snapshot(menu(parent, command(id, key, false))), out, error));
@@ -320,6 +343,10 @@ TEST(hotbox_model, ViewportAndWindowActionsKeepTheirExactMenuParents)
       {"common.windows", "maya.common.windows.minimize_application", "window.minimize_application"},
       {"maya.common.windows.animation_editors", "maya.common.windows.animation_editors.expression_editor",
        "window.drivers"},
+      {"maya.common.windows.animation_editors", "maya.common.windows.animation_editors.quick_rig",
+       "window.quick_rig"},
+      {"maya.common.windows.animation_editors", "maya.common.windows.animation_editors.humanik",
+       "window.ik_editor"},
       {"maya.common.windows.rendering_editors", "maya.common.windows.rendering_editors.light_editor",
        "window.light_editor"},
       {"maya.common.windows.rendering_editors", "maya.common.windows.rendering_editors.render_setup",
@@ -724,13 +751,42 @@ TEST(hotbox_model, DisabledMetadataStateHasAnExactReadonlyContract)
   const std::string state = R"({"id":"context.component_menu.metadata.visualize","kind":"disabled","label":"Visualize Metadata","command":"","enabled":false,"reason":"Unavailable","indicator":"checkbox","checked":false,"children":[]})";
   MenuSnapshot out{};
   std::string error;
-  EXPECT_TRUE(parse_menu_snapshot(snapshot(state), out, error));
+  // The component row now opens a read-only distribution viewer, not a checkbox.
+  const std::string command = R"({"id":"context.component_menu.metadata.visualize","kind":"command","label":"Attribute Sample Distribution","command":"context.attribute_distribution","enabled":true,"reason":"","children":[]})";
+  const auto list = [](const std::string &id, const std::string &children) {
+    return replace(menu(id, children), "\"children\":", "\"presentation\":\"list\",\"children\":");
+  };
+  const auto complete = [&](const std::string &leaf) {
+    std::string json = snapshot();
+    for (const auto &entry : companion_roots) {
+      const std::string id(entry.second);
+      const std::string children = id == "context.component_menu" ?
+                                       list("context.component_menu.metadata", leaf) :
+                                       "";
+      json.insert(json.size() - 2, "," + list(id, children));
+    }
+    return json;
+  };
+  ASSERT_TRUE(parse_menu_snapshot(complete(command), out, error)) << error;
+  ASSERT_GT(out.menus.size(), 6);
+  ASSERT_EQ(out.menus[6].id, "context.component_menu");
+  ASSERT_EQ(out.menus[6].children.size(), 1);
+  ASSERT_EQ(out.menus[6].children[0].children.size(), 1);
+  const MenuNode &row = out.menus[6].children[0].children[0];
+  EXPECT_EQ(row.kind, MenuKind::Command);
+  EXPECT_EQ(row.command, "context.attribute_distribution");
+  EXPECT_TRUE(row.indicator.empty());
+  EXPECT_FALSE(parse_menu_snapshot(snapshot(command), out, error));
   for (const auto &invalid : {
+      state,
       replace(state, "\"checked\":false", "\"checked\":true"),
       replace(state, "\"checkbox\"", "\"radio\""),
       replace(state, "metadata.visualize", "metadata.unknown"),
-      replace(state, "\"enabled\":false", "\"enabled\":true")}) {
-    EXPECT_FALSE(parse_menu_snapshot(snapshot(invalid), out, error));
+      replace(state, "\"enabled\":false", "\"enabled\":true"),
+      replace(command, "metadata.visualize", "metadata.edit"),
+      replace(command, "context.attribute_distribution", "context.mesh_attributes"),
+      replace(command, "\"children\":", "\"direction\":\"N\",\"children\":")}) {
+    EXPECT_FALSE(parse_menu_snapshot(complete(invalid), out, error));
   }
 }
 
@@ -861,8 +917,31 @@ TEST(hotbox_model, AllMayaReferenceIndicatorsRequireExactIdentityStyleAndFalseSt
         "\",\"kind\":\"disabled\",\"label\":\"Reference State\",\"command\":\"\","
         "\"enabled\":false,\"reason\":\"Unavailable\",\"indicator\":\"" + indicator +
         "\",\"checked\":false,\"children\":[]}";
-    ASSERT_TRUE(parse_menu_snapshot(snapshot(state), out, error)) << id << ": " << error;
-    ASSERT_EQ(out.menus.front().children.front().indicator, indicator);
+    const bool generate = id.starts_with("maya.modeling.generate.");
+    const auto document = [&](const std::string &leaf) {
+      if (!generate) {
+        return snapshot(leaf);
+      }
+      const std::string list = replace(menu("modeling.generate", leaf),
+                                       "\"children\":", "\"presentation\":\"list\",\"children\":");
+      return replace(snapshot(), menu("modeling"), menu("modeling", list));
+    };
+    const auto parsed_row = [&]() -> const MenuNode & {
+      return generate ? out.menus[3].children.front().children.front() :
+                        out.menus.front().children.front();
+    };
+    ASSERT_TRUE(parse_menu_snapshot(document(state), out, error)) << id << ": " << error;
+    ASSERT_EQ(out.menus[generate ? 3 : 0].children.size(), 1);
+    if (generate) {
+      ASSERT_EQ(out.menus[3].children.front().children.size(), 1);
+      ASSERT_FALSE(parse_menu_snapshot(snapshot(state), out, error)) << id;
+    }
+    ASSERT_EQ(parsed_row().id, id);
+    ASSERT_EQ(parsed_row().indicator, indicator);
+    EXPECT_EQ(parsed_row().kind, MenuKind::Disabled);
+    EXPECT_FALSE(parsed_row().checked);
+    EXPECT_FALSE(parsed_row().enabled);
+    EXPECT_TRUE(parsed_row().command.empty());
     for (const auto &bad : {
              replace(state, id, id + ".unknown"),
              replace(state, "\"indicator\":\"" + indicator + "\"",
@@ -870,13 +949,14 @@ TEST(hotbox_model, AllMayaReferenceIndicatorsRequireExactIdentityStyleAndFalseSt
              replace(state, "\"checked\":false", "\"checked\":true"),
              replace(state, "\"checked\":false", "\"checked\":0"),
              replace(state, "\"enabled\":false", "\"enabled\":true"),
+             replace(state, "\"children\":", "\"direction\":\"N\",\"children\":"),
              replace(state, "\"command\":\"\"", "\"command\":\"selection.clear\"")}) {
       out.generation = 99;
       out.style = "sentinel";
-      EXPECT_FALSE(parse_menu_snapshot(snapshot(bad), out, error)) << id;
+      EXPECT_FALSE(parse_menu_snapshot(document(bad), out, error)) << id;
       EXPECT_EQ(out.generation, 99);
       EXPECT_EQ(out.style, "sentinel");
-      EXPECT_EQ(out.menus.front().children.front().id, id);
+      EXPECT_EQ(parsed_row().id, id);
     }
   }
 }

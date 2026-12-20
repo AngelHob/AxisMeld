@@ -85,7 +85,7 @@ class AXISMELD_OT_vertex_bake_set(bpy.types.Operator):
     bl_label = 'Vertex Bake Set'
     bl_options = {'INTERNAL', 'UNDO'}
 
-    action: EnumProperty(items=tuple((k, v[0], '') for k, v in _TITLES), options={'HIDDEN', 'SKIP_SAVE'})
+    action: EnumProperty(items=tuple((k, v[0], '') for k, v in _TITLES.items()), options={'HIDDEN', 'SKIP_SAVE'})
     choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     preset: EnumProperty(items=popup_choices.items('preset'), options={'SKIP_SAVE'})
     task: EnumProperty(items=popup_choices.items('task'), options={'SKIP_SAVE'})

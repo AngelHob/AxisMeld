@@ -8287,12 +8287,25 @@ static void knife_preview_query(bContext *C,
     if (ot->modalkeymap &&
         (!has_props || RNA_boolean_get(&props, "axismeld_maya_modifiers")))
     {
-      knife_point_snap_init(
-          C, data, WM_keymap_active(CTX_wm_manager(C), ot->modalkeymap), event);
+      const wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), ot->modalkeymap);
+      data.axismeld_maya_modifiers = data.axismeld_snap_divisions && map &&
+                                      !(map->flag & KEYMAP_USER_MODIFIED);
+      knife_point_snap_init(C, data, map, event);
     }
     const bool snap_first = data.axismeld_snap_first;
     knife_start_cut(&data, mouse);
-    visit(data, offset, snap_first);
+    /* Keep the step marker at the actual cut, without making a previously protected
+     * endpoint into a Delete target. Check the former vertex hit on a copy only. */
+    bool endpoint = false;
+    if (snap_first && data.axismeld_maya_modifiers && data.curr.edge && !data.curr.vert) {
+      KnifePosData probe = data.curr;
+      const bool saved_midpoints = data.snap_midpoints;
+      data.snap_midpoints = true;
+      const float2 &sample = data.axismeld_snap_divisions > 2 ? mouse : probe.mval;
+      endpoint = knife_find_closest_vert_of_edge(&data, probe.edge, sample, &probe);
+      data.snap_midpoints = saved_midpoints;
+    }
+    visit(data, offset, snap_first, endpoint);
   }
 
   BLI_mempool_destroy(data.refs);
@@ -8334,9 +8347,10 @@ static void knife_preview_draw(bContext *C,
 
   knife_preview_query(C, preview, xy, ot, *event, loop, [&](KnifeTool_OpData &data,
                                                           const float2 &offset,
-                                                          const bool snap_first) {
+                                                          const bool snap_first,
+                                                          const bool endpoint) {
     KnifeHighlight highlight;
-    const bool full = !modal && !event->keymodifier &&
+    const bool full = !endpoint && !modal && !event->keymodifier &&
                       knife_preview_highlight(C, data, xy, highlight);
     knife_step_marks(data, snap_first);
     knife_preview_marker(data, offset, full ? &highlight : nullptr);
@@ -8379,9 +8393,9 @@ static BMEdge *knife_highlighted_edge(bContext *C,
   event.keymodifier = EVENT_NONE;
   BMEdge *edge = nullptr;
   knife_preview_query(C, *preview, xy, ot, event, KNIFE_LOOP_OFF,
-                      [&](KnifeTool_OpData &data, const float2 &, bool) {
+                      [&](KnifeTool_OpData &data, const float2 &, bool, const bool endpoint) {
     KnifeHighlight current;
-    if (knife_preview_highlight(C, data, xy, current) && current == *preview->highlight) {
+    if (!endpoint && knife_preview_highlight(C, data, xy, current) && current == *preview->highlight) {
       edge = data.curr.edge->e;
       r_object = data.objects[data.curr.ob_index];
       r_stale = false;

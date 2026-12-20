@@ -68,8 +68,16 @@ def run():
             bpy.utils.register_class(cls)
     check(len(SPECS) >= 100, ('coverage', len(SPECS)))
     check(len({spec.id for spec in SPECS}) == len(SPECS), 'duplicate mesh semantic IDs')
-    check({spec.category for spec in SPECS} == {'Mesh', 'Edit Mesh', 'Mesh Tools', 'Mesh Display'},
-          'four complete mesh categories')
+    core = {'Mesh', 'Edit Mesh', 'Mesh Tools', 'Mesh Display'}
+    check(core <= {spec.category for spec in SPECS}, 'four complete mesh categories')
+    # Global overlay and subdivision controls are also declared in this module.
+    display = {spec.id for spec in SPECS if spec.category == 'Display'}
+    check({'display.subdiv_cage_points', 'display.custom_polygon', 'display.custom_nurbs',
+           'display.edge_width'} <= display and all(key.startswith('display.') for key in display),
+          ('unexpected display routes', display))
+    extra = {spec.id: spec.category for spec in SPECS if spec.category not in core | {'Display'}}
+    check(extra == {'mesh.primitive_interactive': 'Create', 'mesh.primitive_exit': 'Create',
+                    'select.polygon_filter': 'Select'}, ('unexpected mesh menu routes', extra))
     specs = {spec.id: spec for spec in SPECS}
     for spec in SPECS:
         check(spec.source and spec.difference, ('provenance', spec.id))
@@ -83,12 +91,36 @@ def run():
           'Maya Ctrl E')
     check(specs['mesh.bevel_edges'].key == 'B' and specs['mesh.bevel_edges'].ctrl, 'Maya Ctrl B')
     from bl_ui.space_toolsystem_toolbar import VIEW3D_PT_tools_active
-    definitions = VIEW3D_PT_tools_active.tools_from_context(bpy.context, mode='EDIT_MESH')
-    tool_ids = {tool.idname for tool in VIEW3D_PT_tools_active._tools_flatten_with_dynamic(
-        definitions, context=bpy.context) if tool is not None}
+
+    def tool_ids(context):
+        definitions = VIEW3D_PT_tools_active.tools_from_context(context, mode='EDIT_MESH')
+        return {tool.idname for tool in VIEW3D_PT_tools_active._tools_flatten_with_dynamic(
+            definitions, context=context) if tool is not None}
+
+    # None enumerates all tools. Factory startup can hide Maya-only entries.
+    registered, visible = tool_ids(None), tool_ids(bpy.context)
+    native_ui = bpy.context.preferences.view.use_axismeld_blender_ui
+    workspace = bpy.context.workspace
+    hidden = set()
+    if native_ui:
+        hidden.update({'builtin.axismeld_connect', 'builtin.axismeld_target_weld'})
+    if native_ui or not workspace or workspace.get('axismeld_maya_layout') != 1:
+        hidden.update({'builtin.axismeld_crease', 'builtin.axismeld_quad_draw', 'builtin.axismeld_append'})
     for spec in SPECS:
-        if spec.id.startswith('tool.mesh_'):
-            check(dict(spec.calls[0].kwargs)['name'] in tool_ids, ('registered tool', spec.id))
+        if not spec.id.startswith('tool.mesh_'):
+            continue
+        check(len(spec.calls) == 1, ('single tool call', spec.id))
+        call = spec.calls[0]
+        if spec.id.endswith('.options'):
+            body = specs[spec.id.removesuffix('.options')]
+            check(call.operator == 'axismeld.mesh_tool_settings' and call.invoke and
+                  dict(call.kwargs) == {'command': spec.id} and
+                  body.calls[0].operator == 'wm.tool_set_by_id', ('tool settings', spec.id))
+        else:
+            check(call.operator == 'wm.tool_set_by_id', ('workspace tool', spec.id))
+            name = dict(call.kwargs)['name']
+            check(name in registered, ('registered tool', spec.id, name))
+            check((name in visible) == (name not in hidden), ('tool visibility', spec.id, name))
     for operation, expected in [('UNION', 12), ('DIFFERENCE', 4), ('INTERSECT', 4)]:
         reset()
         target = cube()

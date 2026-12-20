@@ -239,16 +239,22 @@ def tool_companions(node):
     def constraints(p):
         selection = p + '.selection_constraints'
         transform = p + '.transform_constraints'
+
+        def pick(name, command):
+            item = node(selection + '.' + name, 'command', selection_constraints.COMMANDS[command][0],
+                        command=command)
+            item.update(indicator='radio', checked=False)
+            if name == 'angle':
+                item['children'] = [node(selection + '.angle.options', 'command', 'Options',
+                                         command=ANGLE_OPTIONS)]
+            return item
+
         def slide(name, command):
             return node(transform + '.' + name, 'command', selection_constraints.COMMANDS[command][0],
                         command=command)
 
         return [menu(p, 'selection_constraints', 'Selection Constraints', [
-            *(node(selection + '.' + name, 'command', selection_constraints.COMMANDS[command][0],
-                   command=command,
-                   children=[node(selection + '.angle.options', 'command', 'Options',
-                                  command=ANGLE_OPTIONS)] if name == 'angle' else [])
-              for name, command in selection_constraints.PICK_ROWS.items()),
+            *(pick(name, command) for name, command in selection_constraints.PICK_ROWS.items()),
             disabled(selection, 'uv_loop', 'UV Edge Loop')]),
             menu(p, 'transform_constraints', 'Transform Constraints', [
                 slide('off', selection_constraints.SLIDE_OFF),
