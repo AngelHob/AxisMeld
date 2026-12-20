@@ -45,6 +45,23 @@ ACTIONS['editor.geometry_groups'] = dict(
 ACTIONS['editor.shader_groups'] = dict(
     label='Browse Shader Node Groups…', category='Windows', section=(), icon='NODE_MATERIAL',
     reason='Find a shader node group in this file and open it in a new pinned editor')
+_SNAPSHOT_ROOT = 'maya.menubar.animation.visualize.'
+SNAPSHOT_ROWS = {
+    (_SNAPSHOT_ROOT + 'create_animation_snapshot', 'AnimationSnapshot'): 'animation.create_snapshot',
+    (_SNAPSHOT_ROOT + 'update_snapshot', 'UpdateSnapshot'): 'animation.update_snapshot',
+}
+_SNAPSHOT_OPTIONS = {'animation.create_snapshot.options': _SNAPSHOT_ROOT + 'create_animation_snapshot.options'}
+SNAPSHOT_KEYS = frozenset((*SNAPSHOT_ROWS.values(), *_SNAPSHOT_OPTIONS))
+ACTIONS['animation.create_snapshot'] = dict(
+    label='Create Mesh Action Snapshots…', category='Visualize', section=(), icon='CON_ACTION',
+    reason='Create wire copies at sampled frames. Each copy adds a user of the original Action and follows key edits')
+ACTIONS['animation.create_snapshot.options'] = dict(
+    label='Mesh Action Snapshot Options', category='Visualize', section=(), icon='PREFERENCES',
+    reason='Choose the start, end and frame step for 2 to 32 mesh snapshots before creating them')
+ACTIONS['animation.update_snapshot'] = dict(
+    label='Refresh Paused Snapshots…', category='Visualize', section=(), icon='FILE_REFRESH',
+    reason='Refresh selected mesh snapshots from their linked Action and keep evaluation paused')
+
 ACTIONS.update(cache_menu.ACTIONS)
 ACTIONS.update(distribution_menu.ACTIONS)
 CACHE_ROWS = {row: key for row, key in cache_menu.ROWS.items() if key not in cache_menu.OPTION_ROWS}
@@ -97,7 +114,7 @@ GRAPH_WINDOWS = {
 }
 GRAPH_ROWS = frozenset(row for row, _ in GRAPH_WINDOWS.values())
 GRAPH_OPTIONS = {key + '.options': row + '.options' for key, (row, _) in GRAPH_WINDOWS.items()}
-ACTION_OPTIONS = {**GRAPH_OPTIONS, **cache_menu.OPTION_ROWS, **distribution_menu.OPTION_ROWS}
+ACTION_OPTIONS = {**GRAPH_OPTIONS, **cache_menu.OPTION_ROWS, **distribution_menu.OPTION_ROWS, **_SNAPSHOT_OPTIONS}
 
 
 def graph_option(reference, key):
@@ -398,6 +415,7 @@ _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
 _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
 OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
+    *SNAPSHOT_KEYS,
     *distribution_menu.ACTIONS, *cache_menu.ACTIONS, 'create.geometry_nodes_modifier',
     'window.field_weights', 'window.deformer_links', 'window.key_links', 'window.pass_links',
     'window.camera_markers',
@@ -411,6 +429,9 @@ OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
 
 
 def _object_editor(key):
+    if key in SNAPSHOT_KEYS:
+        from . import animation_snapshots
+        return animation_snapshots
     if key in distribution_menu.CREATE_KEYS:
         from . import instance_distribution
         return instance_distribution
@@ -432,6 +453,9 @@ def _object_editor(key):
     if key in {'mash.distribution_trails'}:
         from . import distribution_trails
         return distribution_trails
+    if key in {'mash.connect_type_svg'}:
+        from . import distribution_type
+        return distribution_type
     if key in distribution_menu.ACTIONS:
         from . import distribution_copy
         return distribution_copy

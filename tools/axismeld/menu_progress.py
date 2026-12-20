@@ -5,6 +5,7 @@
 import argparse
 from collections import Counter, defaultdict
 import csv
+import json
 from pathlib import Path
 import sys
 
@@ -69,11 +70,71 @@ def cell_text(value):
     return "'" + value if value.startswith(('=', '+', '-', '@')) else value
 
 
-def export(folder, filename, data):
+def export(folder, filename, data, headers=HEADERS):
     with (folder / filename).open('x', encoding='utf-8-sig', newline='') as file:
         writer = csv.writer(file, delimiter='\t')
-        writer.writerow(HEADERS)
+        writer.writerow(headers)
         writer.writerows([cell_text(value) for value in entry] for entry in data)
+
+
+def entry_key(row):
+    return cell_text(row[5]), row[2]
+
+
+def read_previous(folder):
+    if folder is None:
+        return None
+    source = folder / 'menu-items.tsv'
+    with source.open(encoding='utf-8-sig', newline='') as file:
+        reader = csv.reader(file, delimiter='\t')
+        if tuple(next(reader, ())) != HEADERS:
+            raise ValueError(f'Incompatible menu progress table {source}')
+        result = {}
+        for row in reader:
+            if len(row) != len(HEADERS) or row[0] not in STATES or row[2] not in CELLS.values():
+                raise ValueError(f'Invalid row at {source}:{reader.line_num}')
+            key = entry_key(row)
+            if key in result:
+                raise ValueError(f'Duplicate row at {source}:{reader.line_num}')
+            result[key] = row
+    return result
+
+
+def compare(entries, previous):
+    if previous is None:
+        return [], []
+    history, changes = [], []
+    unseen = set(previous)
+    for row in entries:
+        key = entry_key(row)
+        unseen.discard(key)
+        old = previous.get(key)
+        label = ''
+        if not old:
+            label = '新增登记'
+        elif old[0] != row[0]:
+            if row[0] == STATES[0]:
+                label = '补齐原项'
+            elif old[0] == STATES[0]:
+                label = '出现缺口'
+            else:
+                label = '缺口状态变化'
+        history.append(label)
+        if label:
+            changes.append((label, old[0] if old else '', row[0], row[1], row[2], row[4], row[5]))
+    for key in sorted(unseen):
+        old = previous[key]
+        changes.append(('本次未列', old[0], '', old[1], old[2], old[4], old[5]))
+    return history, changes
+
+
+def render(folder, entries, label, baseline, history, changes):
+    # Treat every menu name and note as text, including data coming from the older file.
+    data = dict(label=label, baseline=baseline, scopes=list(BUCKETS.values()), states=STATES,
+                rows=entries, history=history, totals=Counter(r[0] for r in changes))
+    payload = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+    template = Path(__file__).with_suffix('.html').read_text(encoding='utf-8')
+    (folder / 'progress.html').write_text(template.replace('<!--MENU_DATA-->', payload), encoding='utf-8')
 
 
 def line(label, rows):
@@ -82,9 +143,10 @@ def line(label, rows):
     return '| ' + label + ' | ' + ' | '.join(map(str, values)) + ' |'
 
 
-def report(entries):
+def report(entries, label='', baseline='', changes=()):
     result = [
-        '# 菜单入口开发进度', '',
+        '# 菜单入口开发进度' + (' · ' + label if label else ''), '',
+        '[筛选入口、查看缺口和变更](progress.html)', '',
         '按原行 ID 与正文或参数格去重，每项只计一次。全部接入指所有登记位置都有命令或明确动态入口。'
         '尚缺包含部分接入、未接和分派待梳理。此表不涉及运行验收。', '',
         '| 统计范围 | 总数 | 全部接入 | 部分接入 | 未接入 | 分派待梳理 | 尚缺 |',
@@ -99,6 +161,14 @@ def report(entries):
         '范围沿用项目按原路径分流的分类，跨菜单项按仍缺的入口优先分组。专业插件占位、'
         '条件性命令和需评估的批量操作仍应按具体场景判断。窗口拖放、手势细节和仅有快捷键的操作不计入。', '',
     ]
+    if baseline:
+        totals = Counter(row[0] for row in changes)
+        result += [
+            '## 与 ' + baseline + ' 对照', '',
+            f'上次已有的条目中，本次补齐 {totals["补齐原项"]} 项，出现缺口 {totals["出现缺口"]} 项，'
+            f'缺口状态变化 {totals["缺口状态变化"]} 项。另有 {totals["新增登记"]} 项新增登记，'
+            f'{totals["本次未列"]} 项本次未列。[按条目对照](changes.tsv)', '',
+        ]
     return '\n'.join(result)
 
 
@@ -106,7 +176,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--label', default='')
+    parser.add_argument('--compare', type=Path, help='Earlier output folder with menu-items.tsv')
+    parser.add_argument('--compare-label', default='')
     args = parser.parse_args()
+    previous = read_previous(args.compare)
+    baseline = (args.compare_label or args.compare.name or '上次清单') if args.compare else ''
     root = args.root.resolve()
     rows, specs = catalog.discover(root)
     catalog.classify(rows, specs, root)
@@ -117,7 +192,11 @@ def main():
     export(args.output, 'menu-items.tsv', entries)
     export(args.output, 'unresolved.tsv', pending)
     export(args.output, 'current-scope.tsv', current)
-    text = report(entries)
+    history, changes = compare(entries, previous)
+    if previous is not None:
+        export(args.output, 'changes.tsv', changes, ('变化', '上次状态', '当前状态', '范围', '类型', '路径', '条目 ID'))
+    render(args.output, entries, args.label, baseline, history, changes)
+    text = report(entries, args.label, baseline, changes)
     (args.output / 'progress.md').write_text(text, encoding='utf-8')
     print(text)
 

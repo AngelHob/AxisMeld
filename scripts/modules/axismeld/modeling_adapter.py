@@ -512,9 +512,15 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if call.operator == 'axismeld.ink_tubes':
         from . import ink_tubes
         return _cached(cache, ('ink_tubes', command), lambda: ink_tubes.available(context, command))
+    if call.operator == 'axismeld.paint_spheres':
+        from . import script_paint
+        return _cached(cache, ('paint_spheres', command), lambda: script_paint.available(context, command))
     if call.operator == 'axismeld.ml_deformer':
         from . import ml_samples
         return _cached(cache, 'ml_deformer', lambda: ml_samples.available(context))
+    if call.operator == 'axismeld.animation_snapshots':
+        from . import animation_snapshots
+        return _cached(cache, ('animation_snapshots', command), lambda: animation_snapshots.available(context, command))
     if call.operator == 'axismeld.sculpt_cast':
         from . import sculpt_cast
         return _cached(cache, ('sculpt_cast', command), lambda: sculpt_cast.available(context, command))
@@ -641,6 +647,7 @@ def run(context, command, *, invoke=True):
     if not invoke and command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         return {'CANCELLED'}
     if not invoke and (command.startswith('deform.paint_') or command in {
+            'modify.paint_spheres', 'modify.paint_spheres.options',
             'deform.ml_deformer', 'deform.ml_deformer.options',
             'deform.wrinkle', 'deform.wrinkle.options',
             'modify.nrigids', 'modify.nparticles', 'modify.fluids', 'modify.ncloths', 'modify.particles',
@@ -658,6 +665,7 @@ def run(context, command, *, invoke=True):
             'display.stroke_display_quality.100',
             'display.stroke_display_quality.custom',
             'display.paint_effects_mesh_display',
+            'modify.snapshots',
             'modify.constraints', 'modify.ik_solvers', 'deform.sculpt', 'deform.sculpt.options',
             'deform.prune_cluster', 'deform.prune_lattice', 'deform.prune_sculpt', 'deform.prune_wire',
             'deform.pose_correction', 'deform.pose_interpolator', 'deform.pose_interpolator.options',

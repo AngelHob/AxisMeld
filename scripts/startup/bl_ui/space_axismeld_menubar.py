@@ -29,6 +29,7 @@ from axismeld import material_detach
 from axismeld import driver_cleanup, rigid_cleanup, window_ik, window_quick_rig
 from axismeld import ink_spring
 from axismeld import ink_blend
+from axismeld import ink_fill
 from axismeld import auto_strokes, ink_controls, ink_curves, ink_latest, ink_modifier, ink_sharing
 from axismeld import surface_ink, type_unlink, window_evaluation, window_node_groups
 from axismeld import edit_by_type_ui, edit_keys_ui, key_bake, key_range_options
@@ -38,6 +39,7 @@ from axismeld import distribution_cache
 from axismeld import distribution_deform
 from axismeld import distribution_dynamics
 from axismeld import distribution_trails
+from axismeld import distribution_type
 from axismeld import cloud_instances, distribution_copy, distribution_edit, instance_distribution
 from axismeld import local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_menu_palette as palette, space_axismeld_partitions
@@ -1652,6 +1654,7 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *distribution_deform.classes,
             *distribution_dynamics.classes,
             *distribution_trails.classes,
+            *distribution_type.classes,
             *instance_distribution.classes, *cache_history.classes, *cache_paint.classes,
             *cache_edit.classes, *cache_files.classes, *cache_view.classes, *mesh_cache_create.classes, *window_ghost.classes, *window_motion_paths.classes, *window_stereo.classes,
             *window_hair.classes, *window_stroke_paint.classes,
@@ -1667,6 +1670,7 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *asset_cleanup.classes, *channel_cleanup.classes, *layer_cleanup.classes,
             *ink_spring.classes,
             *ink_blend.classes,
+            *ink_fill.classes,
             *auto_strokes.classes, *ink_controls.classes, *ink_curves.classes,
             *ink_latest.classes, *ink_modifier.classes, *ink_sharing.classes,
             *type_unlink.classes, *layer_static.classes, *brush_presets.classes, *surface_ink.classes,

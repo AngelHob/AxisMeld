@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R818–R823 · 动作快照、笔画网格和分布驱动（开发中）
+
+- [动作快照](development/2026-12-20-animshots.md)、[球体预设](development/2026-12-20-scriptpaint.md)和[网格岛分布](development/2026-12-20-distributiontype.md)按子集开发。[菜单进度](development/2026-12-20-menuledger.md)分清入口覆盖与宿主验收。
+
 ## 2026-12-20 · R809–R817 · 主窗上下文、键位明细与碰撞开关（开发中）
 
 - [可用工具查询](development/2026-12-20-toolboxfocus.md)、[快捷键占用](development/2026-12-20-keyconflicts.md)、[可见页签](development/2026-12-20-tabreveal.md)、[物理碰撞](development/2026-12-20-physicscollisions.md)和[流体发射系统](development/2026-12-20-sphcleanup.md)保留宿主验证待办。

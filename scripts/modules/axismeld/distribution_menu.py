@@ -11,6 +11,7 @@ EDIT_KEYS = frozenset({EDIT, OUTPUT, PIVOT})
 _ROOT = 'maya.menubar.mash.'
 _UTIL = _ROOT + 'utilities.'
 ROWS = {
+    (_UTIL + 'connect_mash_to_type_svg', 'ConnectMashToVector'): 'mash.connect_type_svg',
     (_UTIL + 'add_trails_to_particles', 'AddTrailsToParticles'): 'mash.distribution_trails',
     (_ROOT + 'dynamics.add_shell_dynamics', 'AddShellDynamics'): 'mash.shell_dynamics',
     (_ROOT + 'dynamics.add_solver', 'AddMashBulletSolver'): 'mash.add_solver',
@@ -28,6 +29,8 @@ ROWS = {
 }
 OPTION_ROWS = {CREATE + '.options': _ROOT + 'create_mash_network.options'}
 _DETAILS = {
+    'mash.connect_type_svg': ('Drive Text / Curve Mesh Islands from Distribution…', 'FONT_DATA',
+                      'Create a linked mesh copy. Match connected islands to distribution positions one to one, not to letters'),
     'mash.distribution_trails': ('Distribution Point Trails to Curve Copy…', 'CURVE_DATA',
                       'Sample stable distribution points back from the current frame into a static world-space curve. Skip stationary points'),
     'mash.shell_dynamics': ('Single-Shell Distribution Bodies in New Scene…', 'RIGID_BODY',

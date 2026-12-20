@@ -148,6 +148,7 @@ _VIEWPORT_SETTINGS = {
     for suffix, (source, command, label, _) in VIEWPORT_SETTINGS.items()
 }
 LIVE_INDICATORS = {
+    'modify.snapshots': '',
     'generate.preset_blending': '',
     'modify.rigid_bodies': '',
     'modify.dynamic_constraints': '',
@@ -480,6 +481,8 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'modify.snapshots',
+    'modify.paint_spheres',
     'deform.ml_deformer',
     'display.paint_effects_mesh_display',
     'display.stroke_display_quality.0',

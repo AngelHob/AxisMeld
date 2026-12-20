@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>AxisMeld · 菜单开发进度</title>
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      color-scheme: light;
+      font: 15px/1.55 system-ui,"Microsoft YaHei UI",sans-serif;
+      background: #f6f7f9;
+      color: #1e2938;
+      --accent: #065a8c;
+      --ok: #19745c;
+      --rule: #dae0e6;
+      --muted: #576578;
+    }
+    body { margin: 0 }
+    main { max-width: 1280px; margin: auto; padding: 24px clamp(12px,3vw,40px) 40px }
+    header, nav, .filters, .summary, .pager { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
+    header, nav, .pager { justify-content: space-between }
+    h1 { font-size: 22px; margin: 0; font-weight: 650 }
+    small, .note, .sub { color: var(--muted); font-size: 13px }
+    a { color: var(--accent); text-underline-offset: 3px }
+    header { padding-bottom: 15px; border-bottom: 1px solid var(--rule) }
+    .summary { margin-top: 12px; gap: 12px 32px; font-variant-numeric: tabular-nums }
+    .summary strong { font-size: 28px; display: block; letter-spacing: -.5px; line-height: 1.4 }
+    .summary div:nth-child(2) strong { color: var(--ok) }
+    .summary div:nth-child(3) strong { color: #9b4c11 }
+    .panel { border: 1px solid var(--rule); border-radius: 8px; background: white; overflow: auto }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums }
+    th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #e7eaed; vertical-align: top }
+    th { background: #eff3f6; font-weight: 600; white-space: nowrap; color: #475466 }
+    tr:last-child td { border: none }
+    tbody tr:hover { background: #f4f8fc }
+    #scope-table td, #scope-table th { text-align: right; white-space: nowrap }
+    #scope-table :is(td,th):first-child { text-align: left }
+    #scope-table tbody tr.selected { background: #eaf4fc }
+    #scope-table tbody tr:first-child { font-weight: 650 }
+    progress { height: 9px; margin-right: 8px; width: clamp(80px,14vw,210px); accent-color: var(--ok) }
+    .pct { display: inline-block; min-width: 52px }
+    button, select, input {
+      font: inherit; font-size: 14px; padding: 6px 10px; background: white; color: inherit;
+      border: 1px solid #c0cbd5; border-radius: 5px; min-height: 34px; min-width: 0;
+    }
+    button, select { cursor: pointer }
+    button:hover:enabled { color: var(--accent); background: #f2f8ff }
+    button:disabled { opacity: .55; cursor: default }
+    button.scope { color: var(--accent); background: transparent; border: 0; font: inherit; padding: 0; min-height: 22px }
+    button.scope:hover, button.scope[aria-pressed=true] { text-decoration: underline; text-underline-offset: 3px }
+    .filters { margin-top: 22px; gap: 10px }
+    label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 13px; max-width: 100% }
+    [hidden] { display: none !important }
+    input, select { color: #142033; max-width: 100% }
+    .query { flex: 1 0 min(100%,270px) }
+    .filters button { align-self: end }
+    .pager { font-size: 14px; margin: 10px 0; gap: 8px }
+    .pager b { margin-right: auto }
+    .pager button { padding: 2px 10px; min-height: 30px }
+    .state { white-space: nowrap; font-weight: 600; font-size: 13px }
+    .s0 { color: var(--ok) } .s1 { color: #0d6596 } .s2, .s3 { color: #914512 }
+    #items { table-layout: fixed; min-width: 760px }
+    #items :is(th,td):first-child { width: 105px }
+    #items :is(th,td):nth-child(2) { width: 43% }
+    #items :is(th,td):nth-child(3) { width: 19% }
+    #items td { overflow-wrap: anywhere }
+    .sub { display: block; margin-top: 3px }
+    code { font-size: 12px; color: #526078; font-family: Consolas,monospace }
+    details { font-size: 13px; margin-top: 4px }
+    summary { color: var(--accent); cursor: pointer }
+    .delta { color: #4d5992; font-size: 12px; display: block }
+    footer { margin-top: 12px }
+    @media(max-width:650px) {
+      .summary { gap: 8px 20px } .summary strong { font-size: 22px }
+      main { padding-top: 14px } #scope-table th,#scope-table td { padding: 6px 8px }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>AxisMeld <small>／</small> 菜单开发进度 <small id="version"></small></h1>
+    <nav aria-label="下载清单">
+      <a href="menu-items.tsv" download>全部条目</a><a href="unresolved.tsv" download>全部尚缺</a>
+      <a href="current-scope.tsv" download>本期尚缺</a><a id="changes" href="changes.tsv" download>前后对照</a>
+    </nav>
+  </header>
+  <div class="summary" id="summary"></div>
+  <p class="note">按条目 ID 和控件类型去重。正文和参数格分别计数。已接表示所有登记位置均有命令或动态入口，仍可能只提供 Blender 可实现的部分能力。快捷键手感、窗口停靠和运行稳定性另行验收。</p>
+  <div class="panel">
+    <table id="scope-table" aria-label="各范围接入量，选择范围可筛选下方清单">
+      <thead><tr><th>范围</th><th>总数</th><th>全部接入</th><th>部分接入</th><th>未接入</th><th>待梳理</th><th>尚缺</th><th>接入率</th></tr></thead>
+      <tbody id="scope-list"></tbody>
+    </table>
+  </div>
+  <p id="compare" class="note"></p>
+  <section id="browse" aria-label="筛选菜单">
+    <div class="filters">
+      <label class="query">搜索路径、命令或 ID<input type="search" id="query" autocomplete="off" placeholder="输入关键词，空格分隔"></label>
+      <label>范围<select id="scope"></select></label>
+      <label>状态<select id="status"></select></label>
+      <label>类型<select id="type"></select></label>
+      <label id="change-label">对照<select id="change"></select></label>
+      <button type="button" id="reset">清除筛选</button>
+    </div>
+    <div class="pager" id="top"><b id="count" role="status"></b><span data-page></span>
+      <button data-step="-1">上一页</button><button data-step="1">下一页</button></div>
+    <div class="panel">
+      <table id="items" aria-label="菜单项目明细">
+        <thead><tr><th>状态</th><th>菜单路径与条目 ID</th><th>控件与位置</th><th>命令与说明</th></tr></thead>
+        <tbody id="body"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="bottom"><b></b><span data-page></span>
+      <button data-step="-1">上一页</button><button data-step="1">下一页</button></div>
+  </section>
+  <footer class="note">尚缺包含部分接入、未接入和分派待梳理。上表按当前范围归类，跨范围条目优先归入仍有缺口的位置。点击表格中的范围可快速查看这一组的尚缺项。所有筛选仅在本地运行。</footer>
+</main>
+<script type="application/json" id="data"><!--MENU_DATA--></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const {label, baseline, scopes, states, rows, history: changes, totals} = JSON.parse($("data").textContent);
+const fmt = n => n.toLocaleString("zh-CN");
+function append(parent, tag, text, className = "") {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = className;
+  parent.appendChild(el);
+  return el;
+}
+function choices(id, options) {
+  for (const [value, name] of options) $(id).add(new Option(name, value));
+}
+function names(items) { return items.map(s => [s, s]); }
+const locations = {top: "顶栏", gesture: "标记菜单", space: "热盒", workflow: "工作流热盒"};
+const place = t => t.split(" · ").map(k => locations[k] || k).join("、");
+const search = rows.map(r => (r.join(" ") + " " + place(r[6]) + " " + place(r[7])).toLowerCase());
+const size = 40;
+let page = 0, matches = [];
+$("version").textContent = label;
+const completed = rows.filter(r => r[0] === states[0]).length;
+const scopeRemaining = rows.filter(r => r[1] === scopes[0] && r[0] !== states[0]).length;
+for (const [name, number] of [["全部登记",rows.length], ["全部接入",completed], ["合计尚缺",rows.length - completed], ["本期尚缺",scopeRemaining]]) {
+  append(append($("summary"),"div",name), "strong", fmt(number));
+}
+choices("scope", [["","全部范围"], ...names(scopes)]);
+choices("status", [["","全部状态"], ["pending","全部尚缺"], ...names(states)]);
+choices("type", [["","全部类型"], ...names(["正文","参数格"])]);
+choices("change", [["","所有变化及未变"], ...names(["补齐原项","出现缺口","缺口状态变化","新增登记"])]);
+if (baseline) {
+  const describe = name => name + " " + fmt(totals[name] || 0);
+  $("compare").textContent = "与 " + baseline + " 比较　" +
+    ["补齐原项","出现缺口","缺口状态变化","新增登记","本次未列"].map(describe).join("　·　") +
+    "。本次未列的条目可在前后对照表查看。";
+} else {
+  $("compare").hidden = $("change-label").hidden = $("changes").hidden = true;
+}
+for (const scope of ["", ...scopes]) {
+  const group = scope ? rows.filter(r => r[1] === scope) : rows;
+  const counts = states.map(state => group.filter(r => r[0] === state).length);
+  const tr = append($("scope-list"), "tr", "");
+  const tab = append(append(tr, "td", ""), "button", scope || "总计", "scope");
+  tab.dataset.scope = scope;
+  tab.addEventListener("click", () => choose(scope, "pending"));
+  for (const n of [group.length, ...counts, group.length - counts[0]]) append(tr, "td", fmt(n));
+  const last = append(tr, "td", "");
+  const bar = append(last, "progress", "");
+  bar.max = group.length || 1;
+  bar.value = counts[0];
+  bar.setAttribute("aria-label", (scope || "全项目") + "全部接入比例");
+  append(last, "span", group.length ? (100 * counts[0] / group.length).toFixed(1) + "%" : "—", "pct");
+}
+function redraw() {
+  const pages = Math.max(1, Math.ceil(matches.length / size));
+  const block = document.createDocumentFragment();
+  for (const index of matches.slice(page * size, page * size + size)) {
+    const [state, scope, cell, group, path, id, active, waiting, command, reason] = rows[index];
+    const row = append(block, "tr", "");
+    const first = append(row, "td", "");
+    append(first, "span", state, "state s" + states.indexOf(state));
+    if (changes[index]) append(first, "span", changes[index], "delta");
+    const main = append(row, "td", path);
+    append(main, "code", id, "sub");
+    const at = append(row, "td", cell);
+    if (waiting) append(at, "span", "缺 " + place(waiting), "sub");
+    if (active) append(at, "span", "已接 " + place(active), "sub");
+    const info = append(row, "td", command || group);
+    if (reason) {
+      const detail = append(info, "details", "");
+      append(detail, "summary", "原始说明");
+      append(detail, "div", reason);
+    }
+    append(info, "span", scope, "sub");
+  }
+  if (!matches.length) append(append(block,"tr",""),"td","没有符合条件的入口。").colSpan = 4;
+  $("body").replaceChildren(block);
+  $("count").textContent = fmt(matches.length) + " 项";
+  document.querySelectorAll("[data-page]").forEach(el => el.textContent = (page + 1) + " / " + pages);
+  document.querySelectorAll("[data-step]").forEach(el =>
+    el.disabled = Number(el.dataset.step) < 0 ? page === 0 : page >= pages - 1);
+  $("bottom").hidden = pages === 1;
+}
+function filter() {
+  const [scope, state, type, change] = ["scope","status","type","change"].map(k => $(k).value);
+  const words = $("query").value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  matches = [];
+  rows.forEach(([s,g,c], i) => {
+    if ((scope && scope !== g) || (state === "pending" ? s === states[0] : state && state !== s) ||
+        (type && type !== c) || (change && changes[i] !== change) ||
+        !words.every(word => search[i].includes(word))) return;
+    matches.push(i);
+  });
+  document.querySelectorAll("button.scope").forEach(tab => {
+    const active = scope === tab.dataset.scope;
+    tab.setAttribute("aria-pressed", String(active));
+    tab.closest("tr").classList.toggle("selected", active);
+  });
+  page = 0;
+  redraw();
+}
+function choose(scope, state) {
+  $("scope").value = scope;
+  $("status").value = state;
+  $("query").value = $("type").value = $("change").value = "";
+  filter();
+}
+$("query").addEventListener("input", filter);
+document.querySelectorAll("select").forEach(el => el.addEventListener("change", filter));
+$("reset").addEventListener("click", () => choose("", ""));
+document.querySelectorAll("[data-step]").forEach(el => el.addEventListener("click", () => {
+  page += Number(el.dataset.step);
+  redraw();
+  $("top").scrollIntoView({block:"nearest"});
+}));
+choose(scopes[0], "pending");
+</script>
+</body>
+</html>

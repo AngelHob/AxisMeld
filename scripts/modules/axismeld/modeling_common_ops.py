@@ -38,7 +38,9 @@ from . import stroke_path
 from . import rigid_view
 from . import stroke_preview
 from . import ink_tubes
+from . import script_paint
 from . import ml_deformer
+from . import animation_snapshots
 from . import constraint_mute, prune_groups, sculpt_cast, wrinkle
 from . import hair_mesh, liquid_mesh, point_mesh
 from . import joint_mask, mask_return, mask_select, object_walk, particle_mask, pixel_move
@@ -2269,7 +2271,9 @@ COMMAND_POLLS = {
     **rigid_view.COMMAND_POLLS,
     **stroke_preview.COMMAND_POLLS,
     **ink_tubes.COMMAND_POLLS,
+    **script_paint.COMMAND_POLLS,
     **ml_deformer.COMMAND_POLLS,
+    **animation_snapshots.COMMAND_POLLS,
     **sculpt_cast.COMMAND_POLLS,
     **wrinkle.COMMAND_POLLS,
     **hair_mesh.COMMAND_POLLS,
@@ -2400,7 +2404,9 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *rigid_view.classes,
            *stroke_preview.classes,
            *ink_tubes.classes,
+           *script_paint.classes,
            *ml_deformer.classes,
+           *animation_snapshots.classes,
            *constraint_mute.classes, *prune_groups.classes, *sculpt_cast.classes, *wrinkle.classes,
            *hair_mesh.classes, *point_mesh.classes, *liquid_mesh.classes,
            *joint_mask.classes, *mask_return.classes, *particle_mask.classes,

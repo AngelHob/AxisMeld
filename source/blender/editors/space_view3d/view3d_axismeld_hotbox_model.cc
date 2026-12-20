@@ -917,6 +917,9 @@ bool generate_menu_binding(const MenuNode &node,
   if (suffix == "make_collide") {
     return depth == 3 && parent_command.empty() && child_count == 0;
   }
+  if (suffix == "set_modifier_fill_object") {
+    return depth == 3 && parent_command.empty() && child_count == 0;
+  }
   if (suffix == "paint_effects_tool") {
     return child_count == 1;
   }

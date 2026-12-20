@@ -13,6 +13,7 @@ from . import asset_control_entries, bezier_hotbox
 from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
                                 visible_children)
 from .menubar_actions import (ACTIONS, ACTION_OPTIONS, CACHE_ROWS, CREATE_BINDINGS, PANEL_BINDINGS, PANEL_ROWS,
+                              SNAPSHOT_KEYS, SNAPSHOT_ROWS,
                               NODE_MENU_ROWS, STEREO_ACTIONS, STEREO_ROWS, WINDOW_ADAPTERS, graph_option)
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
@@ -285,6 +286,7 @@ KEY_ICONS = {
     'display.show_attached_hair': 'HIDE_OFF',
     'deform.pose_correction': 'SHAPEKEY_DATA',
     'deform.pose_interpolator': 'DRIVER',
+    'modify.paint_spheres': 'MESH_ICOSPHERE',
     'deform.ml_deformer': 'SHAPEKEY_DATA',
     'deform.wrinkle': 'MOD_WAVE',
     'modify.fluids': 'MOD_FLUIDSIM',
@@ -306,6 +308,7 @@ KEY_ICONS = {
     'display.stroke_display_quality.100': 'IPO_BEZIER',
     'display.stroke_display_quality.custom': 'FCURVE',
     'display.paint_effects_mesh_display': 'SHADING_SOLID',
+    'modify.snapshots': 'CON_ACTION',
     'deform.sculpt': 'MOD_CAST',
     'deform.prune_cluster': 'HOOK',
     'deform.prune_lattice': 'MOD_LATTICE',
@@ -546,6 +549,19 @@ def build_menubar():
                 key = _PANEL_ROWS[reference['id']]
                 result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],
                               reason=ACTIONS[key]['reason'])
+            elif (root_id == 'menubar.animation.visualize' and reference['kind'] == 'item' and
+                  not reference.get('children') and (reference['id'], identity) in SNAPSHOT_ROWS):
+                key = SNAPSHOT_ROWS[reference['id'], identity]
+                data = ACTIONS[key]
+                result.update(kind='action', command='', action_key=key, icon=data['icon'],
+                              label=data['label'], reason=data['reason'])
+                child = reference.get('options') or {}
+                option_key = key + '.options'
+                if (option_key in ACTION_OPTIONS and child.get('id') == ACTION_OPTIONS[option_key] and
+                        child.get('maya_command') == 'AnimationSnapshotOptions' and
+                        child.get('kind') == 'item' and not child.get('children')):
+                    result['options'].update(kind='action', command='', action_key=option_key,
+                                             reason=ACTIONS[option_key]['reason'])
             elif root_id == 'menubar.mash' and (reference['id'], identity) in distribution_menu.ROWS:
                 key = distribution_menu.ROWS[reference['id'], identity]
                 result.update(kind='action', command='', action_key=key, icon=ACTIONS[key]['icon'],
@@ -619,7 +635,8 @@ def build_menubar():
 
     used_actions = {item.get('action_key') for item in _walk(menus)}
     for key, metadata in ACTIONS.items():
-        if key in used_actions or key in ACTION_OPTIONS or key == 'window.home':
+        # Visualize actions are only valid at their captured Maya rows.
+        if key in used_actions or key in ACTION_OPTIONS or key in SNAPSHOT_KEYS or key == 'window.home':
             continue
         root = roots[CATEGORY_ROOTS[metadata['category']]]
         path = EDITOR_PATHS[key] if key.startswith('editor.') else metadata['section']

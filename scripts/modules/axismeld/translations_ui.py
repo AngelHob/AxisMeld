@@ -6,6 +6,14 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Drive Text / Curve Mesh Islands from Distribution…': '分布驱动文字或曲线网格岛…',
+    'Sphere Paint Preset on a Copy…': '球体绘制预设（副本）…',
+    'Sphere Radius, Subdivisions and Brush Settings…': '球体半径、细分和笔刷设置…',
+    'Create Mesh Action Snapshots…': '创建网格动作快照…',
+    'Mesh Action Snapshot Options': '网格动作快照选项',
+    'Refresh Paused Snapshots…': '更新暂停的快照…',
+    'Selected Snapshot Evaluation…': '所选快照求值…',
+    'Grease Pencil Interior Grid Attraction…': '蜡笔内部点阵吸引…',
     'Physics Collider Participation…': '启用或停用物理碰撞体…',
     'SPH Emitter Viewport Modifiers…': 'SPH 发射器视窗求值…',
     'Remove Selected SPH Emitter Systems…': '移除所选 SPH 发射系统…',

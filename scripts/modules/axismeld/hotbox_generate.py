@@ -50,6 +50,9 @@ _ACTIONS = {
         'Move selected strokes to a new Grease Pencil object. Moving all leaves the original empty'),
 }
 _INK = {
+    'set_modifier_fill_object': (
+        'ink_fill', 'PfxSetLineModifierObject', 'Grease Pencil Interior Grid Attraction…',
+        'Select a closed mesh and active single-layer drawing to attract stroke points to the interior grid. Select only the connected drawing to disconnect. Viewport only'),
     'mesh_quality_attributes': (
         'ink_tubes', 'PaintEffectsMeshQuality', 'Stroke Tube Copy Settings…',
         'Create or edit a non-rendering tube curve copy with per-point radii, profile resolution and caps'),
@@ -189,6 +192,7 @@ def _ink_backend(suffix):
     from . import ink_spring
     from . import ink_blend
     from . import ink_tubes
+    from . import ink_fill
     from . import auto_strokes, ink_controls, ink_curves, ink_latest, ink_modifier, ink_sharing
 
     return {
@@ -201,6 +205,7 @@ def _ink_backend(suffix):
         'ink_spring': ink_spring,
         'ink_blend': ink_blend,
         'ink_tubes': ink_tubes,
+        'ink_fill': ink_fill,
         'ink_sharing': ink_sharing,
     }[_INK[suffix][0]]
 
