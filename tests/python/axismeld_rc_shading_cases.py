@@ -11,7 +11,7 @@ from axismeld import adapter, viewport_actions
 from axismeld_r3_camera_cases import _fixture
 
 
-def _pair(api, *, faces):
+def _pair(api, *, faces, peer_only=False):
     ctx, win = bpy.context, api['win']
     wait, log = api['wait'], api['log']
     windows = ctx.window_manager.windows
@@ -125,9 +125,10 @@ def _pair(api, *, faces):
             availability(api['view'], False, False)
             availability(other, faces, False)
             verify('start', *secondary[:2])
-            for key in ('SIX', 'SEVEN'):
-                yield from api['tap'](key)
-                verify('isolated-' + key, *secondary[:2])
+            if not peer_only:
+                for key in ('SIX', 'SEVEN'):
+                    yield from api['tap'](key)
+                    verify('isolated-' + key, *secondary[:2])
             if not faces:
                 for key in ('SIX', 'SEVEN'):
                     yield from peer_key(key)
@@ -152,7 +153,8 @@ def _pair(api, *, faces):
                 started = perf_counter()
                 for value in ('PRESS', 'RELEASE'):
                     child.event_simulate(type='SIX', value=value, x=x, y=y)
-                idle = 0
+                idle = resets = 0
+                timeline = scene.frame_current, scene.frame_subframe
                 while idle < 5:
                     yield from wait(1)
                     elapsed = perf_counter() - started
@@ -160,9 +162,17 @@ def _pair(api, *, faces):
                     if not shader_samples or shader_samples[-1][1] != busy:
                         shader_samples.append((round(elapsed, 4), busy))
                     idle = idle + 1 if first and not busy else 0
-                    assert elapsed < 45, (first, shader_samples)
+                    assert elapsed < 45, (first, shader_samples, resets)
+                    # SHADER_COMPILATION includes pipelines compiled since the
+                    # last frame update. Start a fresh observation interval at
+                    # the exact same time, never advance the user's timeline.
+                    if first and busy:
+                        scene.frame_set(timeline[0], subframe=timeline[1])
+                        assert (scene.frame_current, scene.frame_subframe) == timeline
+                        resets += 1
                 log('RC_MATERIAL_FIRST_POST_PIXEL_SECONDS', round(first[0] - started, 4),
-                    'SHADER_JOB_SAMPLES', shader_samples, 'IDLE_OBSERVED_SECONDS', round(elapsed, 4))
+                    'SHADER_JOB_SAMPLES', shader_samples, 'FRAME_UPDATES', resets,
+                    'IDLE_OBSERVED_SECONDS', round(elapsed, 4))
             finally:
                 bpy.types.SpaceView3D.draw_handler_remove(handle, 'WINDOW')
             verify('peer-preview', 'MATERIAL', False)
@@ -199,4 +209,5 @@ def _face_preview(api):
 
 
 def cases():
-    return [('shading_workbench_pair', _workbench), ('shading_face_pair', _face_preview)]
+    return [('shading_workbench_pair', _workbench), ('shading_face_pair', _face_preview),
+            ('shading_face_peer', lambda api: _pair(api, faces=True, peer_only=True))]

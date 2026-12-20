@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-21 · R921 旧工具架兼容与升级审查
+
+用 Selection 原始配置核对工具架、个人按键、行业兼容和插件。升级旧工具架时保留已保存的曲线手柄快捷入口。后续依[整包验收记录](compatibility/2026-12-20-windows-rc.md)核对最终脚本清单、同包运行、工程保存恢复、长测与部署，不重置已通过的单项。
+
 ## 2026-12-21 · R920 搜索确认与原生编辑器窗口
 
 [主界面和建模补验](compatibility/2026-12-20-rc-supplement.md)已进入[整包阶段](compatibility/2026-12-18-deferred-package.md)。已修复定向构建漏装、工作区工具可用性及搜索确认的跨实例状态。保留原始中断记录，新候选按版本核对包内脚本、原生编辑器、工程与插件、稳定性和升级卸载。

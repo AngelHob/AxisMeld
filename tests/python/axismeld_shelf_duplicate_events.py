@@ -125,11 +125,17 @@ def scenario(root):
 
     def open_dialog(label):
         yield from click(gear)
-        for key in ('HOME', 'DOWN_ARROW', 'RIGHT_ARROW'):
+        # Shelf Tabs, Button Display, Shelf Editor. Do not follow the
+        # previous fixed row position into the display-style submenu.
+        for key in ('HOME', 'DOWN_ARROW', 'DOWN_ARROW', 'RIGHT_ARROW'):
             yield from tap(gear, key)
         yield from wait(12)
+        # Move left, move right, create after, duplicate. Use the keyboard
+        # highlight so translation and menu width do not move the target.
+        for key in ('HOME', 'DOWN_ARROW', 'DOWN_ARROW', 'DOWN_ARROW'):
+            yield from tap(gear, key)
         shot(label + '-editor')
-        yield from click(target)
+        yield from tap(target, 'RET')
         yield from wait()
         point = field(label + '-name')
         assert point, 'Naming dialog missing'

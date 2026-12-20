@@ -18,8 +18,12 @@ def main():
     parser.add_argument('--fixtures', type=Path, default=Path(__file__).parent)
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--adjacent-only', action='store_true')
+    group.add_argument('--restore-only', action='store_true')
     group.add_argument('--drag-conflict', choices=('baseline', 'candidate'))
+    parser.add_argument('--drag-after-control', action='store_true')
     args = parser.parse_args()
+    if args.drag_after_control and args.drag_conflict != 'candidate':
+        parser.error('Continuation needs a candidate drag test')
     if args.drag_conflict and (sys.platform != 'win32' or not __debug__):
         parser.error('Windows with assertions required')
     sys.path.insert(0, str(args.fixtures.resolve(strict=True)))
@@ -27,8 +31,10 @@ def main():
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
     env = isolated_environment(root)
-    env['AXISMELD_ADJACENT_ONLY'] = '1' if args.adjacent_only else '0'
+    env['AXISMELD_ADJACENT_ONLY'] = '1' if args.adjacent_only or args.restore_only else '0'
+    env['AXISMELD_RESTORE_ONLY'] = str(int(args.restore_only))
     env['AXISMELD_DRAG_CONFLICT'] = args.drag_conflict or ''
+    env['AXISMELD_DRAG_AFTER_CONTROL'] = str(int(args.drag_after_control))
     width, height = os.environ.get('AXISMELD_TEST_WINDOW_SIZE', '1920x1017').split('x')
     command = [str(args.blender.resolve()), '--offline-mode', '--disable-autoexec', '--factory-startup',
                '--window-border', '--window-geometry', '20', '20', width, height,
@@ -45,20 +51,26 @@ def main():
     sys.stdout.buffer.write(log)
     print(result)
     marker = b'AXISMELD_ADJACENT_PASS' if args.adjacent_only else b'AXISMELD_BAR_CONTROLS_PASS'
+    if args.restore_only:
+        marker = b'AXISMELD_RESTORE_PASS'
     if args.drag_conflict:
         marker = ('SHELF_DRAG_COMPLETE ' + args.drag_conflict).encode()
         trace = root / 'drag.jsonl'
         rows = [json.loads(s) for s in trace.read_bytes().splitlines()] if trace.exists() else []
         expected = ['control', 'switch', 'edit', 'cross', 'second']
+        if args.drag_after_control:
+            expected = expected[1:]
+            marker = b'SHELF_DRAG_REMAINING candidate'
         ok = (result['returncode'] == result['foreground'] == 0 and result['samples'] > 0
               and [r['case'] for r in rows] == expected and marker in log.splitlines()
               and log.rstrip().endswith(b'Blender quit') and b'Traceback' not in log and b'BLI_assert' not in log)
-        result.update(mode=args.drag_conflict, passed=ok and args.drag_conflict == 'candidate',
+        result.update(mode=args.drag_conflict, passed=ok and args.drag_conflict == 'candidate' and not args.drag_after_control,
+                      remaining=ok and args.drag_after_control,
                       reproduced=ok and args.drag_conflict == 'baseline')
         (root / 'monitor.json').write_text(json.dumps(result, indent=2), encoding='utf8')
         if not ok:
             raise SystemExit(1)
-    if args.adjacent_only:
+    if args.adjacent_only or args.restore_only:
         (root / 'monitor.json').write_text(json.dumps(result, indent=2), encoding='utf8')
         assert result.get('samples', 1) > 0 and (root / 'adjacent.json').is_file()
     if result['returncode'] or result.get('foreground') or marker not in log or b'Traceback' in log:
@@ -194,14 +206,23 @@ def adjacent(move, tap, seen, scene_state):
         print('SHELF', records[-1], flush=True)
 
     verify(items)
-    yield from click(2, 'remove-after')
+    restore_only = os.environ.get('AXISMELD_RESTORE_ONLY') == '1'
+    if restore_only:
+        assert bpy.ops.axismeld.shelf_edit(action='remove', index=1, expected='|') == {'FINISHED'}
+        yield from wait()
+    else:
+        yield from click(2, 'remove-after')
     verify(['move', '|', 'move'])
     assert shelf._removed.get(tab) == (1, '|', ['move', '|', 'move']), shelf._removed
-    yield from click(3, 'restore')
+    # The command-shortcut row is conditional. Count it only when drawn.
+    from axismeld import hotkey_keyboard
+    command = shelf._binding_id('move', tab)
+    has_binding = bool(command and hotkey_keyboard.can_open_bindings(C, command))
+    yield from click(4 + int(has_binding), 'restore')
     verify(items)
     assert tab not in shelf._removed
     (ROOT / 'adjacent.json').write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding='utf8')
-    print('AXISMELD_ADJACENT_PASS', flush=True)
+    print('AXISMELD_RESTORE_PASS' if restore_only else 'AXISMELD_ADJACENT_PASS', flush=True)
 
 
 def drag_conflict(first, move, scene_state, mode):
@@ -232,7 +253,9 @@ def drag_conflict(first, move, scene_state, mode):
         with C.temp_override(window=owner):
             assert bpy.ops.axismeld.shelf_tab(tab=tab) == ok
 
-    for case in ('control', 'switch', 'edit', 'cross', 'second'):
+    after_control = os.environ.get('AXISMELD_DRAG_AFTER_CONTROL') == '1'
+    cases = ('control', 'switch', 'edit', 'cross', 'second')
+    for case in cases[1:] if after_control else cases:
         sender = second if case == 'second' else first
         receiver = second if case == 'cross' else sender
         tab = b if sender == second else a
@@ -285,7 +308,8 @@ def drag_conflict(first, move, scene_state, mode):
             print(json.dumps(dict(case=case, sender=sender.as_pointer(), receiver=receiver.as_pointer(),
                                   source=tab, active=active, calls=calls,
                                   before=[before[a], before[b]], after=[after[a], after[b]]), ensure_ascii=False), file=f)
-        assert calls == ([] if case == 'cross' else [['move', 0, -1, ['FINISHED' if changed else 'CANCELLED']]]), calls
+        # Obsolete source tokens are rejected by shelf_drop_target in the native handler.
+        assert calls == ([['move', 0, -1, ['FINISHED']]] if changed else []), calls
         assert list(after.items()) == list(expected.items()) == list(shelf.pages().items())
         assert shelf.active(C) == active and scene_state() == original
         if changed:
@@ -302,7 +326,7 @@ def drag_conflict(first, move, scene_state, mode):
                     else:
                         assert bpy.ops.axismeld.shelf_edit(action='restore') == ok
             assert shelf.pages()[a] == source and shelf.pages()[b] == target
-    print('SHELF_DRAG_COMPLETE', mode, flush=True)
+    print('SHELF_DRAG_REMAINING' if after_control else 'SHELF_DRAG_COMPLETE', mode, flush=True)
 
 
 def suite():

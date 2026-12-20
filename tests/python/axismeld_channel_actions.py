@@ -133,8 +133,14 @@ def suite():
 
     def tap(key, row=0, **mods):
         scale = C.preferences.system.ui_scale
-        x = ui.x + (round(ui.width * .19) if row >= 0 else ui.width - round(70 * scale))
-        y = ui.y + ui.height - round((71 + row * 20 if row >= 0 else 15) * scale)
+        if TARGETS_ONLY:
+            # The fixed upper strip now has controls above Channels. Below it
+            # the name field precedes Translate X (same row as channel_numeric).
+            x = ui.x + (round(ui.width * .19) if row >= 0 else round(44 * scale))
+            y = ui.y + ui.height - round((98 + row * 20 if row >= 0 else 37) * scale)
+        else:
+            x = ui.x + (round(ui.width * .19) if row >= 0 else ui.width - round(70 * scale))
+            y = ui.y + ui.height - round((71 + row * 20 if row >= 0 else 15) * scale)
         # An operator button invokes against window.eventstate after mouse release.
         # Simulate modifier keys themselves, not just flags on each mouse event.
         if mods.get('ctrl'):
@@ -172,7 +178,8 @@ def suite():
                 objects = [C.scene.objects[name] for name in names]
                 assert C.active_object == objects[0] and C.scene.frame_current == 1
                 assert len({ob.data.session_uid for ob in objects}) == 1
-                assert token() == original and dock._channel_selection.get(original) == (1, 0)
+                selection = dock._channel_selection.get(original)
+                assert token() == original and selection == (1, 0), (stage, token(), original, selection)
                 rows = []
                 for ob in objects:
                     data = ob.animation_data
@@ -192,7 +199,7 @@ def suite():
             observed = []
             draw = dock._channel_menu
 
-            def watch(layout, context, clicked=None):
+            def watch(layout, context, clicked=None, *, section='ALL'):
                 writers = []
 
                 class Forward:
@@ -214,24 +221,36 @@ def suite():
                             writers.append(props)
                         return props
 
-                draw(Forward(layout), context, clicked)
+                draw(Forward(layout), context, clicked, section=section)
+                if section != 'CHANNELS' or clicked is not None:
+                    return
                 for props in writers:
                     if props.operation == 'KEY':
                         observed.append({field: getattr(props, field) for field in
-                                         ('operation', 'mask', 'token', 'targets') if hasattr(props, field)})
+                                         ('operation', 'mask', 'token', 'targets', 'display')})
 
             dock._channel_menu = watch
             try:
                 yield from tap('LEFTMOUSE', -1)
+                if ui.width < 270 * C.preferences.system.ui_scale:
+                    # The narrow English bar nests Channels as its first submenu.
+                    yield from tap('HOME', -1)
+                    yield from tap('RIGHT_ARROW', -1)
                 screenshot(label)
             finally:
                 dock._channel_menu = draw
             assert observed and all(item == observed[0] for item in observed), observed
             props = observed[0]
-            assert props['token'] == original and props['mask'] == 1
+            assert props['token'] == original and props['mask'] == 1 and props['targets']
+            with override():
+                assert props['display'] == repr(dock._channel_view(C, original))
+                assert props['targets'] == dock._channel_targets(C)
             return props
 
+        screenshot('targets-before')
+        print('TARGETS_PANEL', ui.x, ui.y, ui.width, ui.height, C.preferences.system.ui_scale, flush=True)
         yield from tap('LEFTMOUSE', 0)
+        screenshot('targets-selected')
         first = state('original')
         assert [row['select'] for row in first['objects']] == [True, True, False]
         assert not any(row['keys'] for row in first['objects'])
@@ -243,6 +262,9 @@ def suite():
         yield from settle()
         previous = state('switched', targets=old.get('targets'))
         assert [row['select'] for row in previous['objects']] == [True, False, True]
+        with override():
+            assert old['display'] == repr(dock._channel_view(C, original))
+            assert old['targets'] != dock._channel_targets(C)
         assert bpy.ops.ed.undo_push(message='Channel Box target fixture') == {'FINISHED'}
         with override():
             result = bpy.ops.axismeld.channel_action('EXEC_DEFAULT', True, **old)

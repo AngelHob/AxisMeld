@@ -22,8 +22,10 @@ _PANEL_KEYS = {command: key for _, key, command in _PANEL_ROWS.values()}
 del _panel_nodes
 # Keep pane matching and old body IDs independent of the adjacent settings buttons.
 _COMMANDS.update(('#' + entry['id'], entry) for entry in bar._SHELF_OPTIONS.values())
-# Stable IDs for saved slots whose old commands differ from the new length constraints.
+# Keep the old shelf IDs when a command moves or a length constraint changes.
 _LEGACY_TANGENTS = {
+    '#menubar.command.curve.handle_aligned':
+        ('#maya.modeling.curves.bezier_curves.tangent_options.smooth_anchor_tangents', 'Aligned Handles'),
     '#maya.modeling.curves.bezier_curves.tangent_options.uneven_anchor_tangents':
         ('#maya.modeling.curves.bezier_curves.tangent_options.break_anchor_tangents', 'Free Handles'),
     '#maya.modeling.curves.bezier_curves.tangent_options.even_anchor_tangents':

@@ -219,8 +219,9 @@ def membership(rows):
             assert bits == ([1]*n + [0]*(7-n))*2
 
 
-def shelfdrag(rows):
-    assert [r['case'] for r in rows] == ['control', 'switch', 'edit', 'cross', 'second']
+def shelfdrag(rows, *, after_control=False):
+    expected = ['control', 'switch', 'edit', 'cross', 'second']
+    assert [r['case'] for r in rows] == (expected[1:] if after_control else expected)
     first, second = rows[0]['sender'], rows[-1]['sender']
     assert first and second and first != second
     a, b = ['move','rotate','move','scale'], ['move','scale','move','rotate']
@@ -236,9 +237,9 @@ def shelfdrag(rows):
             after[0] = a[1:] + a[:1]
         if case == 'second':
             after[1] = b[1:] + b[:1]
-        status = 'FINISHED' if case in ('control','second') else 'CANCELLED'
         assert r['before'] == before and r['after'] == after, case
-        assert r['calls'] == ([] if case == 'cross' else [['move', 0, -1, [status]]]), case
+        changed = case in ('control', 'second')
+        assert r['calls'] == ([['move', 0, -1, ['FINISHED']]] if changed else []), case
 
 
 def escape(rows):
@@ -375,10 +376,11 @@ def shelf_names(rows):
 
 
 def shelf_page(rows):
-    menu = 'MOUSEMOVE LEFTMOUSE HOME DOWN_ARROW RIGHT_ARROW'
+    menu = ('MOUSEMOVE LEFTMOUSE HOME DOWN_ARROW DOWN_ARROW RIGHT_ARROW '
+            'HOME DOWN_ARROW DOWN_ARROW DOWN_ARROW')
     assert shelf_names(rows) == (
-        f'setup {menu} cancel-editor MOUSEMOVE LEFTMOUSE cancel-name field ESC cancelled '
-        f'{menu} copy-editor MOUSEMOVE LEFTMOUSE copy-name field R E V I E W typed RET '
+        f'setup {menu} cancel-editor RET cancel-name field ESC cancelled '
+        f'{menu} copy-editor RET copy-name field R E V I E W typed RET '
         'after-enter confirmed reloaded verified')
     original = rows[0]['tabs']
     assert 'review' not in original
