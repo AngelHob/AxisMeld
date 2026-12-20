@@ -7,6 +7,19 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Edit effector collections and field weights on existing cloth, soft body, fluid domain or particle systems': '编辑活动物体现有布料、软体、流体域或粒子系统的效应器集合与力场权重',
+    'Edit one modifier mask and its inversion without changing vertex weights': '编辑单个修改器的顶点组遮罩与反转设置，保留原有权重',
+    'Edit scene keying sets and their data paths without inserting keyframes': '编辑场景插帧集与通道路径，不插入关键帧',
+    'Edit passes on the current view layer using the active render engine': '使用当前渲染引擎编辑活动视图层的渲染通道',
+    'Use View Layer Properties for this render engine': '请在视图层属性中设置此引擎的渲染通道',
+    'Stop rendering before editing passes': '请先停止渲染，再编辑通道',
+    'Use an editable local scene': '请使用可编辑的本地场景',
+    'Stop playback and rendering first': '请先停止播放和渲染',
+    'Select an editable local active object in Object Mode': '请在物体模式选中可编辑的本地活动物体',
+    'No supported field weights on the active object for this engine': '当前引擎下，活动物体没有可用的力场权重',
+    'Select a visible editable local mesh with vertex groups in Object Mode': '请在物体模式选择带顶点组、可见且可编辑的本地网格',
+    'Use a mesh with an existing deformation modifier that supports a vertex group mask': '请选择已有形变修改器且支持顶点组遮罩的网格',
+    'Stop playback and rendering and enable global undo': '请停止播放和渲染，并开启全局撤销',
     'Object Mode. Filter legacy emitter particle markers only. Keep emitters, hair and instances.': '物体模式下只过滤旧式发射粒子标记，保留发射器、毛发和实例。',
     'Object Mode. Filter particle instances only. Keep the original objects and emitters.': '物体模式下只过滤粒子实例，保留原始物体和发射器。',
     'Playblast overlay overrides require an updated application': '拍屏叠加覆盖需要更新应用',

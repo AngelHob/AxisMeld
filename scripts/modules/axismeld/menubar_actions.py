@@ -92,6 +92,14 @@ WINDOW_ADAPTERS = {
     'window.stereo_editor': ('maya.common.windows.rendering_editors.custom_stereo_rig_editor',
                              'OpenStereoRigManager'),
     **GRAPH_WINDOWS,
+    'window.field_weights': ('maya.common.windows.relationship_editors.dynamic_relationships',
+                              'DynamicRelationshipEditor'),
+    'window.deformer_links': ('maya.common.windows.relationship_editors.deformer_sets',
+                               'DeformerSetEditor'),
+    'window.key_links': ('maya.common.windows.relationship_editors.character_sets',
+                          'CharacterSetEditor'),
+    'window.pass_links': ('maya.common.windows.relationship_editors.render_pass_sets',
+                           'RenderPassSetEditor'),
     'window.camera_markers': ('maya.common.windows.relationship_editors.camera_sets', 'CameraSetEditor'),
     'window.collection_membership': ('maya.common.windows.relationship_editors.display_layers',
                                      'LayerRelationshipEditor'),
@@ -137,6 +145,14 @@ for _key, _label, _icon, _hint in (
          'Review and edit selected objects in mutually exclusive local quick sets'),
         ('window.animation_layers', 'Animation Layers (Object NLA Tracks)', 'NLA_PUSHDOWN',
          'Show NLA tracks for the selected active object without changing the sidebar'),
+        ('window.field_weights', 'Field Weights (Active Object)', 'FORCE_FORCE',
+         'Edit effector collections and field weights on existing cloth, soft body, fluid domain or particle systems'),
+        ('window.deformer_links', 'Modifiers and Vertex Groups', 'MOD_VERTEX_WEIGHT',
+         'Edit one modifier mask and its inversion without changing vertex weights'),
+        ('window.key_links', 'Keying Sets and Channels', 'KEYINGSET',
+         'Edit scene keying sets and their data paths without inserting keyframes'),
+        ('window.pass_links', 'View Layer and Render Passes', 'RENDERLAYERS',
+         'Edit passes on the current view layer using the active render engine'),
         ('window.camera_markers', 'Camera Markers (Frame Switching)...', 'CAMERA_DATA',
          'Go to a timeline marker or bind the active camera for scene and render camera cuts'),
         ('window.pose_assets', 'Armature Pose Assets...', 'POSE_HLT',
@@ -337,6 +353,7 @@ _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
 _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
 OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
+    'window.field_weights', 'window.deformer_links', 'window.key_links', 'window.pass_links',
     'window.camera_markers',
     'window.motion_trail', 'window.pose_assets', *STEREO_EDITS,
     *GRAPH_WINDOWS, *GRAPH_OPTIONS, 'window.asset_editor', 'window.modifier_profiler',
@@ -345,6 +362,18 @@ OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
 
 
 def _object_editor(key):
+    if key == 'window.field_weights':
+        from . import window_field_weights
+        return window_field_weights
+    if key == 'window.deformer_links':
+        from . import window_deformer_links
+        return window_deformer_links
+    if key == 'window.key_links':
+        from . import window_key_links
+        return window_key_links
+    if key == 'window.pass_links':
+        from . import window_pass_links
+        return window_pass_links
     if key == 'window.camera_markers':
         from . import window_camera_markers
         return window_camera_markers

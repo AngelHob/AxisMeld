@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R388–R392 · 关系编辑器的四个原生入口（开发中）
+
+- [关系编辑器](development/2026-12-20-linkmenus.md)沿用 Maya 菜单位置，复用 Blender 现有数据和面板。
+
 ## 2026-12-20 · R384–R387 · 分离粒子标记和粒子实例显示（开发中）
 
 - [粒子分类显示](development/2026-12-20-particle-display.md)补齐两个独立过滤项。

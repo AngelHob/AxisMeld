@@ -228,6 +228,10 @@ constexpr WindowEditorRow window_editors[] = {
     {"window.pose_assets", "maya.common.windows.animation_editors.pose_editor"},
     {"editor.trax", "maya.common.windows.animation_editors.trax_editor"},
     {"editor.sequencer", "maya.common.windows.animation_editors.camera_sequencer"},
+    {"window.field_weights", "maya.common.windows.relationship_editors.dynamic_relationships"},
+    {"window.deformer_links", "maya.common.windows.relationship_editors.deformer_sets"},
+    {"window.key_links", "maya.common.windows.relationship_editors.character_sets"},
+    {"window.pass_links", "maya.common.windows.relationship_editors.render_pass_sets"},
     {"window.camera_markers", "maya.common.windows.relationship_editors.camera_sets"},
     {"window.collection_membership", "maya.common.windows.relationship_editors.display_layers"},
     {"window.partition_membership", "maya.common.windows.relationship_editors.partitions"},
@@ -330,6 +334,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.hypergraph_connections",
                                                   "panel.relationship_editor",
                                                   "panel.modifier_profiler",
+                                                  "panel.field_weights",
                                                   "panel.pose_assets",
                                                   "panel.reference_editor",
                                                   "panel.edit_layouts",
@@ -372,6 +377,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "window.pose_assets",
                                                   "editor.trax",
                                                   "editor.sequencer",
+                                                  "window.field_weights",
+                                                  "window.deformer_links",
+                                                  "window.key_links",
+                                                  "window.pass_links",
                                                   "window.camera_markers",
                                                   "window.collection_membership",
                                                   "window.partition_membership",
@@ -1597,8 +1606,10 @@ struct Parser {
              parent_id != "maya.pane.panels.hypergraph_panel") ||
             !panel_matches("panel.relationship_editor", "maya.pane.panels.panel.relationship_editor") ||
             !panel_matches("panel.modifier_profiler", "maya.pane.panels.panel.profiler") ||
+            !panel_matches("panel.field_weights",
+                           "maya.pane.panels.panel.dynamic_relationships_editor") ||
             !panel_matches("panel.pose_assets", "maya.pane.panels.panel.pose_editor") ||
-            ((out.command == "panel.relationship_editor" ||
+            ((out.command == "panel.relationship_editor" || out.command == "panel.field_weights" ||
               out.command == "panel.modifier_profiler" || out.command == "panel.pose_assets") &&
              (parent_id != "maya.pane.panels.panel" || !children->elements().is_empty())) ||
             !panel_matches("panel.reference_editor", "maya.pane.panels.panel.reference_editor") ||

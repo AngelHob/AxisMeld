@@ -92,10 +92,12 @@ PANEL_RELATIONSHIPS = MappingProxyType({
 PANEL_OBJECT_DIALOGS = MappingProxyType({
     **PANEL_RELATIONSHIPS,
     'panel.modifier_profiler': 'window.modifier_profiler',
+    'panel.field_weights': 'window.field_weights',
     'panel.pose_assets': 'window.pose_assets',
 })
 PANEL_ROWS = MappingProxyType({
     'panel.modifier_profiler': 'maya.pane.panels.panel.profiler',
+    'panel.field_weights': 'maya.pane.panels.panel.dynamic_relationships_editor',
     'panel.pose_assets': 'maya.pane.panels.panel.pose_editor',
     'panel.hypergraph_hierarchy': 'maya.pane.panels.hypergraph_panel.new_scene_hierarchy',
     'panel.hypergraph_connections': 'maya.pane.panels.hypergraph_panel.new_input_and_output_connections',
