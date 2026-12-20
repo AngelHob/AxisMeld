@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R901 · 两枚图标随 Git 源码交付
+
+- 编译交接先核对[图标和版本指向](development/2026-12-20-git-icons.md)。复用原有测试号与[开发版实测记录](compatibility/2026-12-20-interaction-preview.md)。
+
 ## 2026-12-20 · R900 · 本地交互预览与旧版工具架兼容
 
 - 按[接手指南](development/2026-12-20-workflow-guide.md)阅读 R900 的运行记录。搜索长路径会挤压操作名，后续优先核对。专业模块和工程交换保持现状，整包长测沿用原计划。

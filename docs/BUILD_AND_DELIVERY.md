@@ -225,7 +225,7 @@ git ls-remote --symref origin HEAD
 已有 checkout 先检查未提交改动，再 fetch、切换正确分支和 `git pull --ff-only`；不要 reset/clean 覆盖未提交工作。构建前阅读根目录 [AGENTS.md](../AGENTS.md)、[CHANGELOG.md](CHANGELOG.md) 和本轮设计/验收文档。
 
 - 多数图片、字体、二进制和 `.blend` 仍走 LFS。上游原有对象可从 Blender 官方 upstream 下载。
-- **`release/datafiles/startup.blend` 是指定的普通 Git 二进制例外**，其 filter/diff/merge/text 均 unset。另有一张明确列出的参考 PNG 例外；不要取消整体 LFS 规则。
+- **`release/datafiles/startup.blend` 是指定的普通 Git 二进制例外**，其 filter/diff/merge/text 均 unset。另有一张明确列出的参考 PNG 例外。`release/datafiles/icons/` 下的 AxisMeld 目标焊接、连接、折痕、追加多边形与四边形绘制五枚小图标同样逐个列为例外。保留全局 LFS 规则，参见[源码中的两枚建模图标](development/2026-12-20-git-icons.md)。
 - 当前 startup SHA-256：`07ecbc61e9b9853ab0c81f84c628dc84d6ebebfc0be55d793bfe48f9fbe35382`。它是含 Rigging 的真实压缩 blend，不是 LFS pointer 文本。未来批准修改资产后，应同步更新验收与版本记录。
 - `lib/windows_x64` 是独立 Git 子模块，里面的依赖也使用 LFS；根仓库 LFS 下载不能代替子模块下载。
 

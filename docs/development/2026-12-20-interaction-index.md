@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R900
+# 主界面交互开发索引 · R251–R901
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -170,5 +170,6 @@
 | R890–894 菜单与建模交互 | [云服务退出](2026-12-20-cloud-ui-checks.md) · [相似与焊接](2026-12-20-object-similar-edge-weld.md) · [交互创建](2026-12-20-placement-session.md) · [历史命令](2026-12-20-shelf-history-grip.md) · [反馈提示](2026-12-20-feedback-hints.md) | 已移除的五个云服务入口不再计入可用动作。旧工具架按操作标识过滤，保留同名本地项。 |
 | R895–897 视窗和界面清理 | [拍屏与视图](2026-12-20-view-and-playblast.md) · [侧栏实际命中](2026-12-20-channel-layer-locators.md) · [拖动退出](2026-12-20-queued-ui-release.md) | 视图与拍屏设置分开，退出时只释放尚未清理的界面状态。 |
 | R898–900 热盒与预览 | [热盒边界](2026-12-20-full-window-lists.md) · [交付范围](2026-12-20-interaction-delivery.md) · [接手验收](2026-12-20-interaction-handoff.md) | 按整个窗口检查边界，记录真实操作、保留灰项与未验范围。 |
+| R901 源码交付 | [小图标的 Git 存储](2026-12-20-git-icons.md) | 新增两枚工具图标使用普通二进制，保持资源字节和上游 LFS 约定。 |
 
-**交接边界**　本页索引截至 R900 的开发代码。参见[交互预览实测记录](../compatibility/2026-12-20-interaction-preview.md)区分已验入口与待验场景。跨窗口、改键、拖动取消与单步撤销均按实际覆盖的分支判断。
+**交接边界**　本页索引截至 R901 的开发代码。参见[交互预览实测记录](../compatibility/2026-12-20-interaction-preview.md)区分已验入口与待验场景。跨窗口、改键、拖动取消与单步撤销均按实际覆盖的分支判断。

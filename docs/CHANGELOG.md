@@ -1,8 +1,13 @@
 # AxisMeld 修改日志
 
+## 2026-12-20 · R901 · 两枚图标随 Git 源码交付
+
+- GitHub 公共 fork 拒绝新增的两个 LFS 对象。沿用同目录其他建模工具的精确文件例外，保留四边形绘制与追加多边形图标的原始字节。新提交和远端已有提交之间保持快进关系。
+- 核对 1,988 和 2,222 字节的图标与原 SHA-256。R900 源码标识更新为 [fd76beaccc8](https://github.com/AngelHob/AxisMeld/commit/fd76beaccc80e7f56f44e7db0dedeea33879b127)。将隔离运行产生的字节码缓存移至测试目录后，脚本和资源清单审核通过，原生程序不变。
+
 ## 2026-12-20 · R900 · 本地交互预览与旧版工具架兼容
 
-- [Windows 预览对应源代码](https://github.com/AngelHob/AxisMeld/commit/e5ac1819d20800ef8edc1e379df88b93b4f0a2c1)。新目录程序实测新配置启动、五套菜单、空格热盒、Ctrl＋F 和收起通道盒后立即退出，均正常返回。脚本及资源比对通过。保留既有安装和公开下载。
+- [Windows 预览对应源代码](https://github.com/AngelHob/AxisMeld/commit/fd76beaccc80e7f56f44e7db0dedeea33879b127)。新目录程序实测新配置启动、五套菜单、空格热盒、Ctrl＋F 和收起通道盒后立即退出，均正常返回。脚本及资源比对通过。保留既有安装和公开下载。
 - [实测范围](compatibility/2026-12-20-interaction-preview.md)列出模糊搜索的近似项、旧架备份和剩余边界。快速检查可单独运行 `axismeld_cloud_retirement_test`。人工和网页目录复用 MS-01、BI-H01、RET-03、RET-14 四个现有编号，不改原结果。
 
 ## 2026-12-20 · R895–R900 · 修复折叠后退出，复核层、拍屏和热盒边界（逐项验证）

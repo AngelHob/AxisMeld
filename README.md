@@ -16,7 +16,7 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。默认分支 `axismeld/integration` 保留较早的代码。普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](CONTRIBUTING.md)。
 
-### 交互开发预览 R900 · [源码](https://github.com/AngelHob/AxisMeld/commit/e5ac1819d20800ef8edc1e379df88b93b4f0a2c1)
+### 交互开发预览 R900 · [源码](https://github.com/AngelHob/AxisMeld/commit/fd76beaccc80e7f56f44e7db0dedeea33879b127)
 
 本分支已移除 Autodesk Flow 云作业及监视器、角色生成器和 ReCap 云项目。旧工具架会跳过这些按钮。网格编辑时 Ctrl+D 复制整个物体，组件复制保留在“编辑网格”。多切割过程中可先复制未切割物体，按 Q 只提交原件。已修复收起通道盒输入列表后立即退出时的重复释放。
 
