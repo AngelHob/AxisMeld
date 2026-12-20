@@ -420,6 +420,9 @@ def _object_editor(key):
     if key == 'mash.distribute_on_points':
         from . import cloud_instances
         return cloud_instances
+    if key in {'mash.cache_network'}:
+        from . import distribution_cache
+        return distribution_cache
     if key in distribution_menu.ACTIONS:
         from . import distribution_copy
         return distribution_copy

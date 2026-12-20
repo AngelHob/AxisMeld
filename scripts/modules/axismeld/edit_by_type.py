@@ -10,6 +10,7 @@ ASSET = 'edit.clear_collection_asset'
 ASSETS = 'edit.clear_all_collection_assets'
 CHANNELS = 'edit.unlink_object_action'
 CHANNEL_OPTIONS = CHANNELS + '.options'
+LAYER_CLIPS = 'edit.unlink_layer_clips'
 LAYER_CHANNELS = 'edit.unlink_layer_actions'
 LAYER_STATIC = 'edit.clear_layer_static_channels'
 EXPRESSIONS = 'edit.clear_object_expressions'
@@ -33,6 +34,8 @@ _UNLINK = {
 }
 _UNLINK_COMMANDS = {'edit.unlink_layer_' + name: data for name, data in _UNLINK.items()}
 BINDINGS = {
+    ('maya.common.edit.delete_all_by_type.clips', 'DeleteAllClips'): (
+        LAYER_CLIPS, 'Review visible independent objects including unselected ones. Unlink plain NLA clips, keeping tracks and Actions'),
     ('maya.common.edit.delete_by_type.non_particle_expressions', 'DeleteExpressions'): (
         EXPRESSIONS, 'Review scripted drivers on selected object transforms and custom numbers. Keep other drivers'),
     ('maya.common.edit.delete_all_by_type.non_particle_expressions', 'DeleteAllExpressions'): (
@@ -70,6 +73,7 @@ ROWS = {value[0]: row for (row, _), value in BINDINGS.items()}
 ROWS.update({option: ROWS[body] + '.options' for body, option in OPTIONS.items()})
 COMMANDS = frozenset(ROWS)
 LABELS = {**{key: data[1] for key, data in _UNLINK_COMMANDS.items()},
+          LAYER_CLIPS: 'Unlink Plain NLA Clips…',
           EXPRESSIONS: 'Remove Selected Object Expression Drivers…',
           SCENE_EXPRESSIONS: 'Remove Scene Object Expression Drivers…',
           RIGID: 'Remove Selected Rigid Bodies…',
@@ -83,6 +87,7 @@ LABELS = {**{key: data[1] for key, data in _UNLINK_COMMANDS.items()},
           STATIC: 'Static Transform Channels...',
           CONSTRAINTS: 'Object Constraints...', PATHS: 'Object Motion Path Caches...'}
 ICONS = {**{key: data[2] for key, data in _UNLINK_COMMANDS.items()},
+         LAYER_CLIPS: 'NLA',
          EXPRESSIONS: 'DRIVER',
          SCENE_EXPRESSIONS: 'DRIVER_TRANSFORM',
          RIGID: 'RIGID_BODY',
@@ -93,6 +98,9 @@ ICONS = {**{key: data[2] for key, data in _UNLINK_COMMANDS.items()},
 
 
 def _cleanup(command):
+    if command == LAYER_CLIPS:
+        from . import clip_unlink
+        return clip_unlink
     if command in {EXPRESSIONS, EXPRESSION_OPTIONS, SCENE_EXPRESSIONS}:
         from . import driver_cleanup
         return driver_cleanup

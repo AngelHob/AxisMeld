@@ -8,6 +8,7 @@ from .modeling_registry import SPECS
 from .modeling_mesh import VERTEX_BAKE, VERTEX_PRELIGHT
 from .modeling_common import CAMERA_CLEAR, CAMERA_VISIBILITY, WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
+from . import muscle_entries
 from . import asset_control_entries
 from . import sculpt_targets
 from . import color_preview, sculpt_brushes, select_bones_entries
@@ -457,6 +458,25 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if call.operator in {'axismeld.jiggle_cache', 'axismeld.jiggle_cache_range'}:
         from . import jiggle_cache
         return _cached(cache, ('jiggle_cache', command), lambda: jiggle_cache.available(context, command))
+    if command in muscle_entries.BACKENDS:
+        from . import muscle_keepout
+        from . import muscle_bind
+        from . import muscle_selection
+        from . import muscle_stretch
+        from . import muscle_history
+        from . import muscle_attach, muscle_capsule, muscle_spline, muscle_weight
+        module = {
+            'muscle_keepout': muscle_keepout,
+            'muscle_bind': muscle_bind,
+            'muscle_selection': muscle_selection,
+            'muscle_stretch': muscle_stretch,
+            'muscle_history': muscle_history,
+            'muscle_attach': muscle_attach,
+            'muscle_capsule': muscle_capsule,
+            'muscle_spline': muscle_spline,
+            'muscle_weight': muscle_weight,
+        }[muscle_entries.BACKENDS[command]]
+        return _cached(cache, ('muscle', command), lambda: module.available(context, command))
     if command in asset_control_entries.BACKENDS:
         from . import asset_controls, asset_fields, asset_locks, asset_nodes, asset_templates
         backends = {'asset_controls': asset_controls, 'asset_fields': asset_fields, 'asset_locks': asset_locks,
@@ -472,6 +492,15 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if call.operator == 'axismeld.expression_view':
         from . import expression_view
         return _cached(cache, ('expression_view', command), lambda: expression_view.available(context, command))
+    if call.operator == 'axismeld.stroke_path':
+        from . import stroke_path
+        return _cached(cache, ('stroke_path', command), lambda: stroke_path.available(context, command))
+    if call.operator == 'axismeld.rigid_view':
+        from . import rigid_view
+        return _cached(cache, ('rigid_view', command), lambda: rigid_view.available(context, command))
+    if call.operator == 'axismeld.stroke_preview':
+        from . import stroke_preview
+        return _cached(cache, ('stroke_preview', command), lambda: stroke_preview.available(context, command))
     if call.operator == 'axismeld.sculpt_cast':
         from . import sculpt_cast
         return _cached(cache, ('sculpt_cast', command), lambda: sculpt_cast.available(context, command))
@@ -580,7 +609,7 @@ def run(context, command, *, invoke=True):
         return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
     if not invoke and command in CAMERA_CLEAR:
         return {'CANCELLED'}
-    if not invoke and command in asset_control_entries.BACKENDS:
+    if not invoke and (command in asset_control_entries.BACKENDS or command in muscle_entries.BACKENDS):
         return {'CANCELLED'}
     if not invoke and command in {'asset.choose_current', 'asset.select_contents',
                                   'asset.add_members', 'asset.add_members.options',
@@ -601,6 +630,18 @@ def run(context, command, *, invoke=True):
             'deform.wrinkle', 'deform.wrinkle.options',
             'modify.fluids', 'modify.ncloths', 'modify.particles',
             'modify.expressions',
+            'display.hide_stroke_control_curves',
+            'display.hide_stroke_path_curves',
+            'display.show_stroke_control_curves',
+            'display.show_stroke_path_curves',
+            'modify.rigid_bodies',
+            'modify.dynamic_constraints',
+            'display.stroke_display_quality.0',
+            'display.stroke_display_quality.25',
+            'display.stroke_display_quality.50',
+            'display.stroke_display_quality.75',
+            'display.stroke_display_quality.100',
+            'display.stroke_display_quality.custom',
             'modify.constraints', 'modify.ik_solvers', 'deform.sculpt', 'deform.sculpt.options',
             'deform.prune_cluster', 'deform.prune_lattice', 'deform.prune_sculpt', 'deform.prune_wire',
             'deform.pose_correction', 'deform.pose_interpolator', 'deform.pose_interpolator.options',

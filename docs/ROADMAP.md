@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R766–R780 · 原生表面绑定、蜡笔预览与缓存（开发中）
+
+- [绑定范围](development/2026-12-20-muscle-menu.md)、[选择与历史](development/2026-12-20-muscle-history.md)、[蜡笔预览](development/2026-12-20-strokepreview.md)、[PC2](development/2026-12-20-mashcache.md)均保留原有入口，待统一验证。
+
 ## 2026-12-20 · R758–R765 · 蜡笔生成、简单表达式和几何缓存（开发中）
 
 - [蜡笔](development/2026-12-20-ink-controls.md)、[简单表达式](development/2026-12-20-expressionview.md)、[合并采样](development/2026-12-20-cachemerge.md)与[缓存历史](development/2026-12-20-cachehistory.md)已接入开发分支，运行验证后置。

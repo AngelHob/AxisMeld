@@ -50,6 +50,9 @@ _ACTIONS = {
         'Move selected strokes to a new Grease Pencil object. Moving all leaves the original empty'),
 }
 _INK = {
+    'curve_utilities.set_stroke_control_curves': (
+        'stroke_path', 'SetStrokeControlCurves', 'Set Stroke Control Curve (Grease Pencil)…',
+        'Link a single stroke to an open curve using a live Geometry Nodes modifier. Future strokes are affected'),
     'auto_paint.paint_grid': (
         'auto_strokes', 'PaintGrid', 'Draw Grease Pencil Grid on Mesh…',
         'Draw grid lines clipped to the UV triangles of a selected static mesh'),
@@ -151,6 +154,7 @@ def _view(context):
 
 def _ink_backend(suffix):
     # Catalog import must stay usable without Blender. Resolve only fixed implementation names.
+    from . import stroke_path
     from . import auto_strokes, ink_controls, ink_curves, ink_latest, ink_modifier, ink_sharing
 
     return {
@@ -159,6 +163,7 @@ def _ink_backend(suffix):
         'ink_curves': ink_curves,
         'ink_latest': ink_latest,
         'ink_modifier': ink_modifier,
+        'stroke_path': stroke_path,
         'ink_sharing': ink_sharing,
     }[_INK[suffix][0]]
 

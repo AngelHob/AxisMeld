@@ -7,6 +7,7 @@ No command text from Maya or from a user profile is evaluated here.
 """
 from hashlib import sha256
 
+from . import muscle_entries
 from . import asset_control_entries, bezier_hotbox, hotbox_generate, hotbox_uv
 from .context_hotbox import COMPONENT_ROOT
 from .context_modeling_hotbox import MODEL_ROOTS
@@ -147,6 +148,8 @@ _VIEWPORT_SETTINGS = {
     for suffix, (source, command, label, _) in VIEWPORT_SETTINGS.items()
 }
 LIVE_INDICATORS = {
+    'modify.rigid_bodies': '',
+    'modify.dynamic_constraints': '',
     'modify.expressions': '',
     'modify.fluids': '',
     'modify.ncloths': '',
@@ -217,8 +220,19 @@ _ASSET_MENU = 'maya.common.modify.asset.advanced_assets.set_current_asset'
 _ASSET_CHOICE = _ASSET_MENU + '.choose'
 
 
+_STROKE_PREVIEWS = {
+    'maya.common.display.rendering.stroke_display_quality.' + level: 'display.stroke_display_quality.' + level
+    for level in ('0', '25', '50', '75', '100', 'custom')
+}
+
+
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
+    if (root_id == 'common.display' and not identity and reference.get('kind') == 'item' and
+            not reference.get('children') and not reference.get('indicator') and not reference.get('options')):
+        preview = _STROKE_PREVIEWS.get(reference.get('id'))
+        if preview:
+            return preview, SPECS[preview].difference
     if (root_id == 'common.modify' and reference.get('kind') == 'item' and not reference.get('children') and
             reference.get('id') == 'maya.common.modify.convert.convert_xgen_primitives_to_polygons' and
             reference.get('maya_command') == '' and tuple(reference.get('path', ())) ==
@@ -236,6 +250,10 @@ def _binding(reference, root_id, candidates):
     if (root_id == 'modeling.mesh_display' and reference.get('id') == _BAKE_CHOICE and
             reference.get('kind') == 'item' and not identity and not reference.get('children')):
         return 'color.bake_set_assign', SPECS['color.bake_set_assign'].difference
+    if root_id == 'modeling.deform':
+        command = muscle_entries.binding(reference)
+        if command:
+            return command, SPECS[command].difference
     if (root_id == 'modeling.deform' and identity == 'PoseEditor' and
             reference.get('id') == 'maya.modeling.deform.pose_space_deformation.pose_editor' and
             reference.get('kind') == 'item' and not reference.get('children')):
@@ -388,6 +406,16 @@ def visible_children(reference):
         return (dict(id=_BAKE_CHOICE, kind='item', label=label, path=(*reference['path'], label),
                      maya_command='', indicator='', children=()),)
     if reference.get('id') == 'modeling.deform' and not any(
+            row['id'] == muscle_entries.ROOT for row in children):
+        from .menubar_reference import REFERENCE_MENUS as menubar
+        source = next((row for root in menubar if root['id'] == 'modeling.deform'
+                       for row in root['children'] if row['id'] == muscle_entries.ROOT), None)
+        branch = muscle_entries.hotbox_branch(source) if source else None
+        if branch:
+            anchor = 'maya.modeling.deform.pose_space_deformation'
+            index = next((i + 1 for i, row in enumerate(children) if row['id'] == anchor), len(children))
+            children = (*children[:index], branch, *children[index:])
+    if reference.get('id') == 'modeling.deform' and not any(
             row.get('maya_command') == 'CurveWarp' for row in children):
         # Maya adds this plug-in row dynamically. Use the captured top menu identity.
         from .menubar_reference import REFERENCE_MENUS as menubar
@@ -445,8 +473,21 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'display.stroke_display_quality.0',
+    'display.stroke_display_quality.25',
+    'display.stroke_display_quality.50',
+    'display.stroke_display_quality.75',
+    'display.stroke_display_quality.100',
+    'display.stroke_display_quality.custom',
+    'modify.rigid_bodies',
+    'modify.dynamic_constraints',
+    'display.hide_stroke_control_curves',
+    'display.hide_stroke_path_curves',
+    'display.show_stroke_control_curves',
+    'display.show_stroke_path_curves',
     'modify.expressions',
     'modify.fluids', 'modify.ncloths', 'modify.particles',
+    *muscle_entries.ICONS,
     *asset_control_entries.ICONS,
     'modify.constraints', 'modify.ik_solvers', 'deform.sculpt', 'deform.wrinkle',
     'deform.prune_cluster', 'deform.prune_lattice', 'deform.prune_sculpt', 'deform.prune_wire',

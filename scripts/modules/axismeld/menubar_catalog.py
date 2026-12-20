@@ -8,6 +8,7 @@ text is provenance, never code. This tree is separate from the hotbox protocol.
 from copy import deepcopy
 from hashlib import sha256
 
+from . import muscle_entries
 from . import asset_control_entries, bezier_hotbox
 from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
                                 visible_children)
@@ -224,6 +225,7 @@ ROOT_ICONS = {
     'menubar.cache': 'FILE_CACHE', 'menubar.help': 'HELP',
 }
 KEY_ICONS = {
+    **muscle_entries.ICONS,
     **asset_control_entries.ICONS,
     'color.attribute_active': 'VIEWZOOM',
     'color.attribute_editor': 'GROUP_VCOL',
@@ -288,6 +290,18 @@ KEY_ICONS = {
     'modify.ncloths': 'MOD_CLOTH',
     'modify.particles': 'MOD_PARTICLES',
     'modify.expressions': 'DRIVER',
+    'display.hide_stroke_control_curves': 'RESTRICT_VIEW_ON',
+    'display.hide_stroke_path_curves': 'HIDE_ON',
+    'display.show_stroke_control_curves': 'RESTRICT_VIEW_OFF',
+    'display.show_stroke_path_curves': 'HIDE_OFF',
+    'modify.rigid_bodies': 'RIGID_BODY',
+    'modify.dynamic_constraints': 'RIGID_BODY_CONSTRAINT',
+    'display.stroke_display_quality.0': 'IPO_CONSTANT',
+    'display.stroke_display_quality.25': 'IPO_LINEAR',
+    'display.stroke_display_quality.50': 'IPO_QUAD',
+    'display.stroke_display_quality.75': 'IPO_CUBIC',
+    'display.stroke_display_quality.100': 'IPO_BEZIER',
+    'display.stroke_display_quality.custom': 'FCURVE',
     'deform.sculpt': 'MOD_CAST',
     'deform.prune_cluster': 'HOOK',
     'deform.prune_lattice': 'MOD_LATTICE',

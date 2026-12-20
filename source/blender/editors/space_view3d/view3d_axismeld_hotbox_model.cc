@@ -303,6 +303,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.unlink_layer_lights",
                                                   "edit.unlink_layer_image_planes",
                                                   "edit.unlink_layer_sounds",
+                                                  "edit.unlink_layer_clips",
                                                   "edit.unlink_layer_strokes",
                                                   "edit.clear_object_expressions",
                                                   "edit.clear_object_expressions.options",
@@ -870,6 +871,9 @@ bool generate_menu_binding(const MenuNode &node,
   if (suffix == "create_modifier") {
     return depth == 3 && parent_command.empty() && child_count == 0;
   }
+  if (suffix == "curve_utilities.set_stroke_control_curves") {
+    return depth == 4 && parent_command.empty() && child_count == 0;
+  }
   if (suffix == "paint_effects_tool") {
     return child_count == 1;
   }
@@ -1257,6 +1261,7 @@ struct Parser {
         !delete_matches("edit.unlink_layer_lights", "maya.common.edit.delete_all_by_type.lights") ||
         !delete_matches("edit.unlink_layer_image_planes", "maya.common.edit.delete_all_by_type.image_planes") ||
         !delete_matches("edit.unlink_layer_sounds", "maya.common.edit.delete_all_by_type.sounds") ||
+        !delete_matches("edit.unlink_layer_clips", "maya.common.edit.delete_all_by_type.clips") ||
         !delete_matches("edit.unlink_layer_strokes", "maya.common.edit.delete_all_by_type.strokes") ||
         !delete_matches("edit.unlink_layer_actions", "maya.common.edit.delete_all_by_type.channels") ||
         !delete_matches("edit.clear_collection_asset", "maya.common.edit.delete_by_type.assets") ||

@@ -24,6 +24,15 @@ from . import bounds_options, convert_preview, convert_type_displace, display_op
 from . import asset_attach, asset_controls, asset_fields, asset_locks, asset_nodes, asset_templates
 from . import simulation_view
 from . import expression_view
+from . import muscle_keepout
+from . import muscle_bind
+from . import muscle_selection
+from . import muscle_stretch
+from . import muscle_history
+from . import muscle_attach, muscle_capsule, muscle_spline, muscle_weight
+from . import stroke_path
+from . import rigid_view
+from . import stroke_preview
 from . import constraint_mute, prune_groups, sculpt_cast, wrinkle
 from . import hair_mesh, liquid_mesh, point_mesh
 from . import joint_mask, mask_return, mask_select, object_walk, particle_mask, pixel_move
@@ -2235,6 +2244,18 @@ COMMAND_POLLS = {
     **prune_groups.COMMAND_POLLS,
     **simulation_view.COMMAND_POLLS,
     **expression_view.COMMAND_POLLS,
+    **muscle_keepout.COMMAND_POLLS,
+    **muscle_bind.COMMAND_POLLS,
+    **muscle_selection.COMMAND_POLLS,
+    **muscle_stretch.COMMAND_POLLS,
+    **muscle_history.COMMAND_POLLS,
+    **muscle_attach.COMMAND_POLLS,
+    **muscle_capsule.COMMAND_POLLS,
+    **muscle_spline.COMMAND_POLLS,
+    **muscle_weight.COMMAND_POLLS,
+    **stroke_path.COMMAND_POLLS,
+    **rigid_view.COMMAND_POLLS,
+    **stroke_preview.COMMAND_POLLS,
     **sculpt_cast.COMMAND_POLLS,
     **wrinkle.COMMAND_POLLS,
     **hair_mesh.COMMAND_POLLS,
@@ -2348,6 +2369,18 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *asset_fields.classes, *asset_locks.classes, *asset_templates.classes,
            *simulation_view.classes,
            *expression_view.classes,
+           *muscle_keepout.classes,
+           *muscle_bind.classes,
+           *muscle_selection.classes,
+           *muscle_stretch.classes,
+           *muscle_history.classes,
+           *muscle_attach.classes,
+           *muscle_capsule.classes,
+           *muscle_spline.classes,
+           *muscle_weight.classes,
+           *stroke_path.classes,
+           *rigid_view.classes,
+           *stroke_preview.classes,
            *constraint_mute.classes, *prune_groups.classes, *sculpt_cast.classes, *wrinkle.classes,
            *hair_mesh.classes, *point_mesh.classes, *liquid_mesh.classes,
            *joint_mask.classes, *mask_return.classes, *particle_mask.classes,

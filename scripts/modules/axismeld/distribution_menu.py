@@ -11,6 +11,7 @@ EDIT_KEYS = frozenset({EDIT, OUTPUT, PIVOT})
 _ROOT = 'maya.menubar.mash.'
 _UTIL = _ROOT + 'utilities.'
 ROWS = {
+    (_UTIL + 'cache_mash_network', 'CacheMashNetwork'): 'mash.cache_network',
     (_ROOT + 'create_mash_network', 'CreateMashNetwork'): CREATE,
     (_ROOT + 'mash_editor', 'OpenMashEditor'): EDIT,
     (_UTIL + 'switch_mash_geometry_type', 'SwitchMashGeometryType'): OUTPUT,
@@ -22,6 +23,8 @@ ROWS = {
 }
 OPTION_ROWS = {CREATE + '.options': _ROOT + 'create_mash_network.options'}
 _DETAILS = {
+    'mash.cache_network': ('Cache Distribution to PC2…', 'MOD_MESHDEFORM',
+                      'Write local distribution point positions or realized mesh vertices to a new PC2. No rotation or scale channels. Cannot reconstruct the network'),
     CREATE: ('Create Instance Distribution…', 'MOD_INSTANCE',
              'Start a row of five live mesh instances. Keep the prototype and its selection'),
     CREATE + '.options': ('Instance Distribution Options', 'PREFERENCES',
