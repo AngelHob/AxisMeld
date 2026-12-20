@@ -245,7 +245,6 @@ class AXISMELD_OT_crease_quick_set(bpy.types.Operator):
     def invoke(self, context, event):
         try:
             if self.action == 'RECALL':
-                self._source = _stamp(context)
                 choices = []
                 for token, name, domain in component_sets.rows(context):
                     if domain in _ATTR:
@@ -255,9 +254,7 @@ class AXISMELD_OT_crease_quick_set(bpy.types.Operator):
                     self.report({'INFO'}, _t(context, 'No vertex or edge sets on this mesh',
                                              '此网格没有点集或边集'))
                     return {'CANCELLED'}
-                popup_choices.bind(self, choice=choices)
-                context.window_manager.invoke_search_popup(self)
-                return {'RUNNING_MODAL'}
+                return popup_choices.search(self, context, _stamp(context), choice=choices)
 
             if not _selection(context):
                 self.report({'WARNING'}, _t(context, 'Select vertices or edges in one mode',
@@ -278,14 +275,14 @@ class AXISMELD_OT_crease_quick_set(bpy.types.Operator):
 
     def execute(self, context):
         try:
-            token = self.choice
-            if (self.action != 'RECALL' or not self.poll(context) or
-                    getattr(self, '_source', None) != _stamp(context) or
-                    not any(candidate == token for candidate, _, _ in self._popup_choices['choice'])):
+            request = popup_choices.take_search(self, context)
+            if not request or self.action != 'RECALL' or not self.poll(context):
+                return self._reject(context)
+            source, token = request
+            if source != _stamp(context):
                 return self._reject(context)
             return bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='SELECT',
-                                                   source=self._source[0], owners=self._source[1],
-                                                   token=token)
+                                                   source=source[0], owners=source[1], token=token)
         except _ERRORS:
             return self._reject(context)
 

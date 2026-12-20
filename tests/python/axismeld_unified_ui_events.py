@@ -25,6 +25,11 @@ bpy.context.preferences.use_preferences_save = False
 bpy.context.preferences.view.show_splash = False
 bpy.context.preferences.view.show_tooltips = False
 REPORT = {'workspaces': {}, 'editors': {}, 'nativeMenus': [], 'manualResultsChanged': False}
+PHASE = os.environ.get('AXISMELD_UI_PHASE', 'all')
+START = os.environ.get('AXISMELD_UI_START', '')
+assert PHASE in {'all', 'editors', 'headers', 'hooks'}
+assert not START or PHASE == 'editors'
+REPORT.update(phase=PHASE, start=START, headers={})
 
 
 def settle(count=8):
@@ -124,30 +129,84 @@ def compare_workspaces(win):
     print('WORKSPACE_LAYOUTS', list(REPORT['workspaces']), 'EDITOR_TYPES', REPORT['editorTypes'], flush=True)
 
 
-def editor_windows(win, area, region):
+def editor_windows(win, area, region, press):
+    from axismeld import window_node_choice, window_node_groups
     wm = bpy.context.window_manager
-    actions = {n['action_key'] for n in ui._NODES.values() if n.get('kind') == 'action'}
     targets = {k for k in menubar_actions.ACTIONS if k.startswith(('editor.', 'properties.'))}
-    assert targets <= actions and targets <= ui._ACTION_HINTS.keys()
-    for key in sorted(k for k in targets if k.startswith('editor.')):
+    hints = {}
+    for node in ui._NODES.values():
+        key = node.get('action_key')
+        if node.get('kind') != 'action' or key not in targets:
+            continue
+        hint = ui._ACTION_HINTS.get(key) or node.get('reason')
+        if key not in ui._ACTION_HINTS:
+            assert hint == menubar_actions.ACTIONS[key]['reason'], (key, hint)
+        assert hint and tip(hint, 'Operator') != hint, key
+        hints[key] = tip(hint, 'Operator')
+    assert targets == hints.keys(), targets - hints.keys()
+    REPORT['actionHints'] = hints
+    expected = {'editor.' + key: (kind, subtype) for key, (_, kind, subtype, _) in menubar_actions._EDITORS.items()}
+    expected.update({
+        'editor.assets': ('FILE_BROWSER', 'ASSETS'), 'editor.trax': ('NLA_EDITOR', None),
+        'editor.sequencer': ('SEQUENCE_EDITOR', None), 'editor.viewport': ('VIEW_3D', None),
+        'editor.shape': ('DOPESHEET_EDITOR', 'SHAPEKEY'), 'editor.nodes': expected['editor.compositor'],
+        **{key: ('NODE_EDITOR', kind) for key, (kind, _) in window_node_groups.GROUPS.items()},
+    })
+    assert set(expected) == {k for k in targets if k.startswith('editor.')}
+    keys = sorted(expected, key=lambda k: (k in window_node_groups.GROUPS, k == 'editor.nodes', k))
+    if START:
+        keys = keys[keys.index(START):]
+    for key in keys:
         before = layout(win)
         previous = {w.as_pointer() for w in wm.windows}
+        group = None
         with bpy.context.temp_override(window=win, area=area, region=region):
             token = menubar_runtime.source_token(bpy.context)
-            assert menubar_runtime.available(bpy.context, 'action', key, token)[0]
-            assert menubar_runtime.run(bpy.context, 'action', key, token) == {'FINISHED'}, key
+            if key == 'editor.shape':
+                assert not menubar_runtime.available(bpy.context, 'action', key, token)[0]
+                bpy.context.active_object.shape_key_add(name='Basis')
+            elif key in window_node_groups.GROUPS:
+                group = bpy.data.node_groups.new('TestGroup', expected[key][1])
+                if group.bl_idname == 'GeometryNodeTree':
+                    group.is_modifier = True
+            allowed, reason = menubar_runtime.available(bpy.context, 'action', key, token)
+            assert allowed, (key, reason)
+            result = menubar_runtime.run(bpy.context, 'action', key, token)
+            assert result == ({'INTERFACE'} if group else {'FINISHED'}), (key, result)
         yield from settle()
+        if key == 'editor.nodes':
+            yield from press('ESC')
+            assert {w.as_pointer() for w in wm.windows} == previous
+            with bpy.context.temp_override(window=win, area=area, region=region):
+                origin = window_node_choice._origin(bpy.context)
+                assert origin and bpy.ops.axismeld.window_node_choice(
+                    'EXEC_DEFAULT', False, origin=origin, target='editor.compositor') == {'FINISHED'}
+            yield from settle()
+        elif group:
+            # A search pop-up can open without an active row. Navigate to its
+            # only result without a pointer move clearing the keyboard highlight.
+            for button in ('DOWN_ARROW', 'RET'):
+                for value in ('PRESS', 'RELEASE'):
+                    win.event_simulate(type=button, value=value, x=region.x + region.width // 2,
+                                       y=region.y + region.height // 2)
+                    yield from settle(3)
+                screenshot(win, key + '-' + button)
+            yield from settle()
         child, = (w for w in wm.windows if w.as_pointer() not in previous)
         editor, = child.screen.areas
-        _, expected, subtype, _ = menubar_actions._EDITORS[key[7:]]
-        assert editor.type == expected and (not subtype or editor.ui_type == subtype), (key, editor.ui_type)
-        REPORT['editors'][key] = [editor.type, editor.ui_type, tip(ui._ACTION_HINTS[key], 'Operator')]
+        kind, subtype = expected[key]
+        actual = editor.spaces.active.mode if key == 'editor.shape' else editor.ui_type
+        assert editor.type == kind and (not subtype or actual == subtype), (key, editor.type, actual)
+        if group:
+            assert editor.spaces.active.pin and editor.spaces.active.node_tree == group, key
+        record = [editor.type, actual, hints[key]]
         with bpy.context.temp_override(window=child):
             assert bpy.ops.wm.window_close('EXEC_DEFAULT', False) == {'FINISHED'}
         yield from settle()
         assert {w.as_pointer() for w in wm.windows} == previous
         assert before == layout(win), key
-        print('EDITOR_WINDOW', key, REPORT['editors'][key], flush=True)
+        REPORT['editors'][key] = record
+        print('EDITOR_WINDOW', key, record, flush=True)
 
 
 def suite():
@@ -156,7 +215,14 @@ def suite():
     prefs = bpy.context.preferences.view
     prefs.language = 'en_US'
     yield from settle()
-    yield from compare_workspaces(win)
+    if PHASE == 'all':
+        yield from compare_workspaces(win)
+    else:
+        preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
+                      if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
+        assert bpy.utils.keyconfig_set(str(preset))
+        yield from settle()
+        assert wm.keyconfigs.active.name == 'AxisMeld_Maya_2026'
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     region = next(r for r in area.regions if r.type == 'WINDOW')
     header = next(r for r in area.regions if r.type == 'HEADER')
@@ -173,30 +239,45 @@ def suite():
         event(key, 'RELEASE', point)
         yield from settle()
 
-    for lang, interface, hints in (('zh_HANS', False, True), ('zh_HANS', True, False),
-                                   ('en_US', True, True), ('zh_HANS', True, True)):
-        prefs.language = lang
-        prefs.use_translate_interface = interface
-        prefs.use_translate_tooltips = hints
+    if PHASE == 'all':
+        for lang, interface, hints in (('zh_HANS', False, True), ('zh_HANS', True, False),
+                                       ('en_US', True, True), ('zh_HANS', True, True)):
+            prefs.language = lang
+            prefs.use_translate_interface = interface
+            prefs.use_translate_tooltips = hints
+            yield from settle()
+            for source, text in translations_maya.WORKSPACE_LABELS.items():
+                expected = text if interface and lang == 'zh_HANS' else source
+                assert iface(source, translations_maya.WORKSPACE_CONTEXT) == expected, (source, lang)
+            for source in (*ui._SET_HINTS.values(), *ui._ACTION_HINTS.values()):
+                assert (tip(source, 'Operator') != source) == (hints and lang == 'zh_HANS'), source
+        REPORT['workspaceTerms'] = len(translations_maya.WORKSPACE_LABELS)
+        REPORT['hints'] = len(ui._SET_HINTS) + len(ui._ACTION_HINTS)
+        assert iface('Replace Action...', 'Operator') == '替换动作…'
+    else:
+        prefs.language = 'zh_HANS'
+        prefs.use_translate_interface = prefs.use_translate_tooltips = True
         yield from settle()
-        for source, text in translations_maya.WORKSPACE_LABELS.items():
-            expected = text if interface and lang == 'zh_HANS' else source
-            assert iface(source, translations_maya.WORKSPACE_CONTEXT) == expected, (source, lang)
-        for source in (*ui._SET_HINTS.values(), *ui._ACTION_HINTS.values()):
-            assert (tip(source, 'Operator') != source) == (hints and lang == 'zh_HANS'), source
-    REPORT['workspaceTerms'] = len(translations_maya.WORKSPACE_LABELS)
-    REPORT['hints'] = len(ui._SET_HINTS) + len(ui._ACTION_HINTS)
-    assert iface('Replace Action...', 'Operator') == '替换动作…'
-    yield from editor_windows(win, area, region)
-    data = layout(win)
-    for key, role, caption in [('F2', 'MODELING', '曲面'), ('F3', 'RIGGING', '控制'),
-                               ('F6', 'RENDERING', '立体'), ('F4', 'ANIMATION', '关键帧')]:
-        yield from press(key)
-        assert wm.axismeld_viewport_menus == role and layout(win) == data
-        screen = screenshot(win, key)
-        strip = screen[header.y:header.y+header.height, header.x:header.x+header.width]
-        locate(strip, caption)
-        print('HEADER', key, caption, flush=True)
+    if PHASE in {'all', 'editors'}:
+        yield from editor_windows(win, area, region, press)
+        if PHASE == 'editors':
+            return
+    if PHASE in {'all', 'headers'}:
+        data = layout(win)
+        for key, role, caption in [('F2', 'MODELING', '曲面'), ('F3', 'RIGGING', '控制'),
+                                   ('F6', 'RENDERING', '立体'), ('F4', 'ANIMATION', '关键帧')]:
+            yield from press(key)
+            assert wm.axismeld_viewport_menus == role and layout(win) == data
+            screen = screenshot(win, key)
+            strip = screen[header.y:header.y+header.height, header.x:header.x+header.width]
+            locate(strip, caption)
+            REPORT['headers'][key] = [role, caption]
+            print('HEADER', key, caption, flush=True)
+        if PHASE == 'headers':
+            return
+    else:
+        yield from press('F4')
+        assert wm.axismeld_viewport_menus == 'ANIMATION'
 
     for mode, title, label, host in (
             ('OBJECT', '关键帧', '动画（Blender）', 'VIEW3D_MT_object_animation'),
@@ -238,7 +319,6 @@ def suite():
             event('ESC', 'PRESS', point)
             event('ESC', 'RELEASE', point)
             yield from settle(3)
-    print('AXISMELD_UNIFIED_UI_PASS', flush=True)
 
 
 steps = suite()
@@ -250,6 +330,8 @@ def tick():
         return .025
     except StopIteration:
         REPORT['passed'] = True
+        marker = '' if PHASE == 'all' else '_' + PHASE.upper()
+        print('AXISMELD_UNIFIED_UI' + marker + '_PASS', flush=True)
     except BaseException:
         REPORT['passed'] = False
         traceback.print_exc()

@@ -15,7 +15,7 @@ from axismeld.workflows import rendering as _rendering
 from axismeld.workflows.workspaces import WORKSPACE_MENU, WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
-from axismeld import menu_repeat, viewport_hud, object_partitions, vertex_bake_sets
+from axismeld import menu_repeat, popup_choices, viewport_hud, object_partitions, vertex_bake_sets
 from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor, menubar_actions, window_channel_control,
                        asset_editor, namespace_editor, modifier_profiler, object_graph, window_layers, window_light_linking, window_lights, window_node_choice,
                        window_ghost, window_motion_paths, window_hair, window_stereo, window_stroke_paint,
@@ -1684,6 +1684,8 @@ def register_props():
     palette.hotbox_tear.clear()
     if surface_ink.clear not in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.append(surface_ink.clear)
+    if popup_choices.clear_searches not in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(popup_choices.clear_searches))
     if menu_repeat.clear not in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.append(menu_repeat.clear)
     if palette.clear not in bpy.app.handlers.load_pre:
@@ -1720,6 +1722,9 @@ def unregister_props():
     if surface_ink.clear in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(surface_ink.clear)
     surface_ink.clear()
+    if popup_choices.clear_searches in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(popup_choices.clear_searches)
+    popup_choices.clear_searches()
     if menu_repeat.clear in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(menu_repeat.clear)
     menu_repeat.clear()

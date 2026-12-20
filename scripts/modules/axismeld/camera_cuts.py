@@ -165,9 +165,8 @@ class AXISMELD_OT_camera_cut_jump(bpy.types.Operator):
     def invoke(self, context, event):
         if not _ready(context, self.from_view):
             return {'CANCELLED'}
-        self._origin = _origin(context, self.from_view)
-        self._shots = _shots(context, self.from_view, self.step)
-        if not self._shots:
+        shots = _shots(context, self.from_view, self.step)
+        if not shots:
             if self.from_view:
                 self.report({'INFO'}, text(context, 'No visible camera cuts in the playback range.',
                                           '播放范围内没有可见的摄影机切镜区段。'))
@@ -178,9 +177,9 @@ class AXISMELD_OT_camera_cut_jump(bpy.types.Operator):
         current = context.scene.frame_current
         if self.step:
             if self.step > 0:
-                match = next((shot for shot in self._shots if shot[0] > current), None)
+                match = next((shot for shot in shots if shot[0] > current), None)
             else:
-                match = next((shot for shot in reversed(self._shots) if shot[1] < current), None)
+                match = next((shot for shot in reversed(shots) if shot[1] < current), None)
             if match is None:
                 self.report({'INFO'}, text(context, 'No further camera cuts in this direction.',
                                           '此方向没有更多切镜区段。'))
@@ -192,21 +191,21 @@ class AXISMELD_OT_camera_cut_jump(bpy.types.Operator):
             context.scene.frame_set(match[0])
             return {'FINISHED'}
         labels = []
-        for index, (first, last, _, _, name) in enumerate(self._shots):
+        for index, (first, last, _, _, name) in enumerate(shots):
             prefix = '● ' if first <= current <= last else ''
             labels.append((str(index), f'{prefix}{first}…{last}  ·  {name}', ''))
-        popup_choices.bind(self, shot=labels)
-        context.window_manager.invoke_search_popup(self)
-        return {'RUNNING_MODAL'}
+        return popup_choices.search(self, context, (_origin(context, self.from_view), shots), shot=labels)
 
     def execute(self, context):
-        if (not self.step and _ready(context, self.from_view) and
-                getattr(self, '_origin', None) == _origin(context, self.from_view) and
-                self._shots == _shots(context, self.from_view, self.step) and self.shot.isdecimal()):
-            index = int(self.shot)
-            if 0 <= index < len(self._shots):
-                context.scene.frame_set(self._shots[index][0])
-                return {'FINISHED'}
+        request = popup_choices.take_search(self, context)
+        if request and not self.step and _ready(context, self.from_view):
+            (origin, shots), choice = request
+            if (origin == _origin(context, self.from_view) and
+                    shots == _shots(context, self.from_view, self.step) and choice.isdecimal()):
+                index = int(choice)
+                if 0 <= index < len(shots):
+                    context.scene.frame_set(shots[index][0])
+                    return {'FINISHED'}
         self.report({'WARNING'}, text(context, 'Camera cuts changed. Reopen the list.',
                                      '切镜区段已变更，请重新打开列表。'))
         return {'CANCELLED'}

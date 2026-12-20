@@ -75,29 +75,31 @@ class AXISMELD_OT_browse_node_group(bpy.types.Operator):
     def invoke(self, context, _event):
         if self.kind not in GROUPS or not available(context, self.kind)[0]:
             return {'CANCELLED'}
-        self._source = menubar_runtime.source_token(context)
-        if not self._source:
+        token = menubar_runtime.source_token(context)
+        if not token:
             return {'CANCELLED'}
-        self._owner = (context.workspace.session_uid, self.kind)
-        self._rows = tuple(sorted((_identity(group) for group in _groups(self.kind)),
-                                  key=lambda row: (row[1].casefold(), row[0])))
-        if not self._rows:
+        rows = tuple(sorted((_identity(group) for group in _groups(self.kind)),
+                            key=lambda row: (row[1].casefold(), row[0])))
+        if not rows:
             self.report({'INFO'}, iface('No geometry modifier groups in this file' if
                                         self.kind == 'editor.geometry_groups' else
                                         'No shader node groups in this file'))
             return {'CANCELLED'}
-        popup_choices.bind(self, group=[(str(i), record[1], '') for i, record in enumerate(self._rows)])
-        context.window_manager.invoke_search_popup(self)
-        return {'RUNNING_MODAL'}
+        return popup_choices.search(self, context, (token, self.kind, rows),
+                                    group=[(str(i), record[1], '') for i, record in enumerate(rows)])
 
     def execute(self, context):
         from . import menubar_actions
 
         try:
-            if self._owner != (context.workspace.session_uid, self.kind) or not self.group.isdecimal():
+            request = popup_choices.take_search(self, context)
+            if not request:
                 return {'CANCELLED'}
-            source = menubar_runtime._from_token(context, self._source, False)
-            record = self._rows[int(self.group)]
+            (token, kind, rows), choice = request
+            if self.kind != kind or not choice.isdecimal():
+                return {'CANCELLED'}
+            source = menubar_runtime._from_token(context, token, False)
+            record = rows[int(choice)]
             if source:
                 with menubar_runtime._override(source):
                     ctx = bpy.context

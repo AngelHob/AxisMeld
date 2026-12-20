@@ -6,13 +6,13 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace as NS
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
 sys.path.insert(0, str(Path(__file__).parent))
 from axismeld import menubar_actions, translations, translations_maya
-from axismeld.workspace_menu_catalog import build_workspace_menubar
+from axismeld.workspace_menu_catalog import build_workspace_menubar, routes
 from axismeld_menubar_ui_test import Layout, load_ui
 
 
@@ -22,7 +22,8 @@ class UnifiedMenuTest(unittest.TestCase):
         cls.catalog = build_workspace_menubar()
 
     def setUp(self):
-        self.ui = load_ui()
+        self.ui, lazy = load_ui()
+        self.enterContext(patch.dict(sys.modules, lazy))
         self.ui._CATALOG = self.catalog
         self.ui._NODES.clear()
         self.ui._index(self.catalog['menus'])
@@ -66,7 +67,13 @@ class UnifiedMenuTest(unittest.TestCase):
         terms = translations_maya.WORKSPACE_LABELS
         seen = {row.get('label') for row in self.ui._NODES.values()
                 if self.ui._caption_context(row) == context}
-        self.assertEqual(seen, set(terms))
+        # The native sidebar context menu shares this translation context,
+        # but its button does not belong to the Python workspace catalog.
+        sidebar = 'Jump to Sidebar Tab…'
+        native_menu = ROOT / 'source/blender/editors/interface/interface_context_menu.cc'
+        self.assertIn(f'CTX_IFACE_("{context}", "{sidebar}")', native_menu.read_text(encoding='utf8'))
+        self.assertEqual(terms[sidebar], '跳转到侧栏页签…')
+        self.assertEqual(seen, set(terms) - {sidebar})
         for label, target in terms.items():
             self.assertEqual(translations.TRANSLATIONS['zh_HANS'][context, label], target)
             native = {'origin': 'blender_extension', 'kind': 'native', 'label': label}
@@ -82,19 +89,28 @@ class UnifiedMenuTest(unittest.TestCase):
 
     def test_destination_hints_never_hide_the_reason_an_action_is_unavailable(self):
         expected = {key for key in menubar_actions.ACTIONS if key.startswith(('properties.', 'editor.'))}
-        self.assertEqual(set(self.ui._ACTION_HINTS), expected)
+        direct = {'editor.geometry_groups', 'editor.shader_groups', 'editor.trax', 'editor.sequencer',
+                  'editor.viewport', 'editor.shape', 'editor.nodes', 'editor.assets'}
+        self.assertEqual(len(expected), 24)
+        self.assertEqual(set(self.ui._ACTION_HINTS), expected - direct)
+        hints = {**self.ui._ACTION_HINTS, **{key: menubar_actions.ACTIONS[key]['reason'] for key in direct}}
         self.assertEqual(set(self.ui._SET_HINTS), set(self.catalog['sets']))
-        for message in (*self.ui._ACTION_HINTS.values(), *self.ui._SET_HINTS.values()):
+        for message in (*hints.values(), *self.ui._SET_HINTS.values()):
             self.assertIn(message, translations.ZH_HANS)
-        for key in expected:
-            node = next(row for row in self.ui._NODES.values() if row.get('action_key') == key)
+        roots = set().union(*self.catalog['sets'].values())
+        reachable = routes(self.catalog, sorted(roots))
+        rows = [row for row in self.ui._NODES.values() if row['id'] in reachable
+                and row['kind'] == 'action' and row.get('action_key') in expected]
+        self.assertEqual({row['action_key'] for row in rows}, expected)
+        for node in rows:
+            key = node['action_key']
             for enabled, reason in ((False, 'Source missing'), (True, '')):
                 self.ui.menubar_runtime.available = Mock(return_value=(enabled, reason))
                 layout = Layout()
                 self.ui._draw_item(layout, self.ctx, node)
                 _, _, _, props, active = next(r for r in layout.log if r[0] == 'operator')
                 self.assertEqual((props.kind, props.key, active), ('action', key, enabled))
-                self.assertEqual(props.reason, self.ui._ACTION_HINTS[key] if enabled else reason)
+                self.assertEqual(props.reason, hints[key] if enabled else reason, node['id'])
 
     def test_tool_target_is_a_read_only_transient_query(self):
         prop = self.ui.AXISMELD_OT_menubar_execute.__annotations__['axismeld_tool_target']

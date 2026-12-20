@@ -134,6 +134,14 @@ from axismeld_r18_feedback_cases import cases as r18_feedback
 from axismeld_r18_model_cases import cases as r18_model
 from axismeld_r875_entry_cases import cases as r875_entry
 from axismeld_r913_shelf_cases import cases as r913_shelf
+from axismeld_rc_layers_cases import cases as rc_layers
+from axismeld_rc_multiview_cases import cases as rc_multiview
+from axismeld_rc_surface_cases import cases as rc_surface
+from axismeld_rc_name_cases import cases as rc_names
+from axismeld_rc_shading_cases import cases as rc_shading
+from axismeld_rc_material_search import cases as rc_material_search
+from axismeld_rc_crease_search import cases as rc_crease_search
+from axismeld_rc_camera_search import cases as rc_camera_search
 
 ctx = bpy.context
 root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
@@ -166,7 +174,9 @@ def suite():
              *r15_layer(), *r15_channel(), *r15_keys(), *r15_model(),
              *r16_edge(), *r16_channel(), *r16_model(), *r16_keys(),
              *r17_status(), *r17_tools(), *r17_layer(), *r18_gesture(),
-             *r18_layer(), *r18_feedback(), *r18_model(), *r875_entry(), *r913_shelf()]
+             *r18_layer(), *r18_feedback(), *r18_model(), *r875_entry(), *r913_shelf(),
+             *rc_layers(), *rc_multiview(), *rc_surface(), *rc_names(), *rc_shading(),
+             *rc_material_search(), *rc_crease_search(), *rc_camera_search()]
     cases = dict(tests)
     selected = json.loads(os.environ['AXM_R3_CASES'])
     assert len(cases) == len(tests) and set(selected) <= cases.keys(), selected

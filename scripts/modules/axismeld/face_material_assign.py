@@ -378,24 +378,25 @@ class AXISMELD_OT_face_material_attributes(bpy.types.Operator):
     def invoke(self, context, event):
         if not available(context, ATTRIBUTES)[0]:
             return {'CANCELLED'}
-        self._source = inspect_faces(context, ATTRIBUTES)
-        if not self._source or not self._source[1]:
+        source = inspect_faces(context, ATTRIBUTES)
+        if not source or not source[1]:
             self.report({'INFO'}, _text(context, 'No local material on the selected faces',
                                        '所选面没有可查看的本地材质'))
             return {'CANCELLED'}
-        entries = self._source[1]
+        entries = source[1]
         if len(entries) == 1:
             return self._open(context, entries[0])
-        popup_choices.bind(self, choice=[(str(uid), name, '', 'MATERIAL', i)
-                                         for i, (uid, _, name) in enumerate(entries)])
-        context.window_manager.invoke_search_popup(self)
-        return {'RUNNING_MODAL'}
+        choices = [(str(uid), name, '', 'MATERIAL', i) for i, (uid, _, name) in enumerate(entries)]
+        return popup_choices.search(self, context, source, choice=choices)
 
     def execute(self, context):
-        if (not getattr(self, '_source', None) or not self.properties.is_property_set('choice') or
-                not available(context, ATTRIBUTES)[0] or self._source != inspect_faces(context, ATTRIBUTES)):
+        request = popup_choices.take_search(self, context)
+        if not request or not available(context, ATTRIBUTES)[0]:
             return {'CANCELLED'}
-        selected = next((item for item in self._source[1] if str(item[0]) == self.choice), None)
+        source, choice = request
+        if source != inspect_faces(context, ATTRIBUTES):
+            return {'CANCELLED'}
+        selected = next((item for item in source[1] if str(item[0]) == choice), None)
         return self._open(context, selected) if selected else {'CANCELLED'}
 
 
