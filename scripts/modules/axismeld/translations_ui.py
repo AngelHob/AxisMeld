@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Import Marking Menus': '导入标记菜单',
+    'Export Marking Menus': '导出标记菜单',
+    'Marking Menu Files': '标记菜单文件',
     'Current View · Projected Center (Move)': '当前视图 · 投影中心（移动）',
     'Projected Center (Move)': '投影中心（移动）',
     'Current View · Snap to Grid': '当前视图 · 吸附到栅格',

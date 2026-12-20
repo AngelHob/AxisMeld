@@ -4,7 +4,7 @@ import bpy
 from bpy.types import Operator, KeyConfigPreferences, WindowManager
 from bpy.props import StringProperty, BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty
 
-from axismeld import adapter, runtime, hotbox_runtime, hotkey_keyboard, marking_editor, viewport_actions
+from axismeld import adapter, runtime, hotbox_runtime, hotkey_keyboard, marking_editor, marking_files, viewport_actions
 from axismeld.context_hotbox import COMPONENT_HOTBOX
 from axismeld import bezier_hotbox, control_hotbox, control_target
 from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
@@ -696,7 +696,10 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         layout.prop(self, 'hotbox_center_middlemouse')
         layout.prop(self, 'hotbox_center_rightmouse')
         layout.prop(self, 'hotbox_center_rmb_popups')
-        layout.operator('axismeld.marking_editor', icon='PREFERENCES')
+        buttons = layout.row(align=True)
+        buttons.operator_context = 'INVOKE_DEFAULT'
+        buttons.operator('axismeld.marking_editor', icon='PREFERENCES')
+        buttons.menu('AXISMELD_MT_marking_files', text='', icon='FILE_FOLDER')
         layout.label(text='Modeling menus use Blender operations; unavailable Maya features link to plans')
         targets = {}
         for index, message in enumerate(runtime.current_diagnostics(bpy.context, targets=targets)):
@@ -714,7 +717,7 @@ classes = (*brush_hold.classes, *append_polygon.classes, *quad_draw.classes, *ta
            AXISMELD_OT_select_all_bones, AXISMELD_OT_bone_command, AXISMELD_OT_command,
            AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch, AXISMELD_OT_hotbox_history,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
-           *hotkey_keyboard.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
+           *hotkey_keyboard.classes, *marking_files.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_clips.classes, *context_history.classes, *context_history_table.classes,
            *context_instances.classes, *context_materials.classes, *face_material_assign.classes,
            *context_metadata.classes, *context_paint.classes,

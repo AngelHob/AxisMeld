@@ -32,7 +32,15 @@ _ASSIGN_TOOLS = (
 )
 _ITEM_TOOLS = tuple((f'{verb}_item_{direction}', verb, direction)
                     for direction in DIRECTIONS for verb in ('copy', 'paste'))
-_ORGANIZE = ('rotate_left', 'rotate_right', 'defaults', 'undo_ring',
+_PAGE_TOOLS = {
+    'copy_ring': ('Copy Page / 复制整页',
+                  'Copy eight actions and labels in this dialog / 复制八个方向的操作和标题，仅在此对话框有效'),
+    'paste_ring': ('Paste Page / 粘贴整页',
+                   'Replace eight directions and keep the page name / 替换八个方向并保留本页名称'),
+    'undo_ring': ('Undo Page Edit / 撤回本页修改', ''),
+    'redo_ring': ('Redo Page Edit / 重做本页修改', ''),
+}
+_ORGANIZE = ('rotate_left', 'rotate_right', 'defaults', *_PAGE_TOOLS,
              *(f'copy_from_{i}' for i in range(1, len(CUSTOM) + 1)))
 _DIRECTION_NAMES = dict(zip(('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'),
                             ('北', '东北', '东', '东南', '南', '西南', '西', '西北')))
@@ -211,6 +219,10 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         for prop, _, _ in _ASSIGN_TOOLS:
             setattr(self, prop, False)
         self._history = {i: [self._snapshot(i)] for i in range(1, len(CUSTOM) + 1)}
+        self._opened = {i: entries[0] for i, entries in self._history.items()}
+        self._redo = {i: [] for i in self._history}
+        self._copied_ring = None
+        self._page_warning = ''
         self._copied_item = None
         for prop, _, _ in _ITEM_TOOLS:
             setattr(self, prop, False)
@@ -263,6 +275,31 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         if history[-1] != current:
             history.append(current)
             del history[:-17]
+            self._redo[i].clear()
+
+    def _ring_warning(self, replace=None, values=()):
+        # Check a proposed paste against the live draft links, not the saved profile.
+        lookup = _choices('action', self._chinese)[1]
+        menus = {}
+        for i, key in enumerate(CUSTOM, 1):
+            items = values if i == replace else self._snapshot(i)[1]
+            menus[key] = {'actions': {d: lookup.get(label)
+                                      for d, (label, _) in zip(DIRECTIONS, items)}}
+        return _link_message(menus, self._chinese)
+
+    def _copy_ring(self, i, values):
+        zh = self._chinese
+        lookup = _choices('action', zh)[1]
+        if any(label and label not in lookup for label, _ in values):
+            self._page_warning = '请先从列表中选择操作。' if zh else 'Choose listed actions before copying.'
+            return
+        if not any(lookup.get(label) for label, _ in values):
+            self._page_warning = '请至少保留一个操作。' if zh else 'Assign an action before copying.'
+            return
+        # Frozen search choices keep the same identifiers throughout this dialog.
+        # Empty slots overwrite destination captions as well as actions.
+        self._copied_ring = (i, tuple((label, caption if lookup.get(label) else '')
+                                      for label, caption in values))
 
     def _organize(self, i, action):
         history = self._history[i]
@@ -270,8 +307,23 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         if action == 'undo_ring':
             if len(history) < 2:
                 return
-            history.pop()
+            self._redo[i].append(history.pop())
             name, values = history[-1]
+        elif action == 'redo_ring':
+            if not self._redo[i]:
+                return
+            history.append(self._redo[i].pop())
+            name, values = history[-1]
+        elif action == 'copy_ring':
+            self._copy_ring(i, values)
+            return
+        elif action == 'paste_ring':
+            if not self._copied_ring or self._copied_ring[0] == i:
+                return
+            values = self._copied_ring[1]
+            self._page_warning = self._ring_warning(i, values)
+            if self._page_warning:
+                return
         elif action == 'defaults':
             template = default_menus()[CUSTOM[i - 1]]
             labels = _choices('action', self._chinese)[0]
@@ -308,6 +360,7 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
     def check(self, context):
         if not hasattr(self, '_history'):
             return True
+        self._page_warning = ''
         # A request on one page must never open the shortcut of a different ring.
         if self._shortcut_page != self.page:
             self._shortcut_page = self.page
@@ -339,18 +392,23 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         tabs.prop_enum(self, 'page', 'ASSIGN', text='区域分配' if zh else 'Assignments', translate=False)
         for i in range(1, len(CUSTOM) + 1):
             tabs.prop_enum(self, 'page', str(i), text=('个人 ' if zh else 'Personal ') + str(i), translate=False)
+        files = tabs.row(align=True)
+        files.ui_units_x = 1.45
+        dirty = (self._initial != self._assignment_snapshot() or
+                 any(self._snapshot(i) != opened for i, opened in self._opened.items()))
+        files.enabled = not dirty
+        files.menu('AXISMELD_MT_marking_files', text='', icon='FILE_FOLDER')
         if self.page == 'ASSIGN':
             self._assignments(layout, zh)
         else:
             self._ring(layout, context, int(self.page), zh)
         layout.separator()
         # Give users a chance to correct links before Apply closes the dialog.
-        lookup = _choices('action', zh)[1]
-        menus = {key: {**self._draft['marking_menus'][key],
-                       'actions': {d: lookup.get(getattr(self, f'item_{i}_{d}')) for d in DIRECTIONS}}
-                 for i, key in enumerate(CUSTOM, 1)}
-        warning = _link_message(menus, zh)
-        layout.label(text=warning or _storage(context, zh), icon='ERROR' if warning else 'INFO', translate=False)
+        warning = self._page_warning or self._ring_warning()
+        hint = (('请先应用修改，再从文件菜单导入或导出。' if zh else
+                 'Apply changes before importing or exporting from the file menu.')
+                if dirty else _storage(context, zh))
+        layout.label(text=warning or hint, icon='ERROR' if warning else 'INFO', translate=False)
 
     def _assignments(self, layout, zh):
         grid = layout.split(factor=0.14)
@@ -415,7 +473,7 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                          '* Saved but inactive due to Center Only or Center RMB popups.', translate=False)
         tools = layout.row(align=True)
         copy = tools.row(align=True)
-        copy.label(text='复制自' if zh else 'Copy from', translate=False)
+        copy.label(text='含名复制自' if zh else 'Copy name + items from', translate=False)
         for source in range(1, len(CUSTOM) + 1):
             cell = copy.row(align=True)
             cell.enabled = source != i
@@ -423,11 +481,19 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         tools.separator()
         for prop, en, cn in (('rotate_left', 'Left 45°', '左转 45°'),
                              ('rotate_right', 'Right 45°', '右转 45°'),
-                             ('defaults', 'Defaults', '本页默认'),
-                             ('undo_ring', 'Undo Page Edit', '撤回本页修改')):
+                             ('defaults', 'Defaults', '本页默认')):
+            tools.prop(self, prop, text=cn if zh else en, toggle=True, translate=False)
+        tools.separator()
+        source, values = self._copied_ring or (None, ())
+        for prop, text, icon, enabled in (
+                ('undo_ring', '撤回' if zh else 'Undo', 'NONE', len(self._history[i]) > 1),
+                ('redo_ring', '重做' if zh else 'Redo', 'NONE', bool(self._redo[i])),
+                ('copy_ring', '', 'COPYDOWN', True),
+                ('paste_ring', str(source or ''), 'PASTEDOWN',
+                 source not in {None, i} and values != self._history[i][-1][1])):
             cell = tools.row(align=True)
-            cell.enabled = prop != 'undo_ring' or len(self._history[i]) > 1
-            cell.prop(self, prop, text=cn if zh else en, toggle=True, translate=False)
+            cell.enabled = enabled
+            cell.prop(self, prop, text=text, icon=icon, toggle=True, translate=False)
         names, lookup, _ = _choices('action', zh)
         copied = self._copied_item
         grid = layout.grid_flow(row_major=True, columns=3, even_columns=True, even_rows=True)
@@ -547,7 +613,11 @@ for _action, _verb, _slot in _ITEM_TOOLS:
 for _action, _, _ in _ASSIGN_TOOLS:
     _props[_action] = BoolProperty(options={'SKIP_SAVE'})
 for _action in _ORGANIZE:
-    _props[_action] = BoolProperty(options={'SKIP_SAVE'})
+    if _action in _PAGE_TOOLS:
+        _name, _description = _PAGE_TOOLS[_action]
+        _props[_action] = BoolProperty(name=_name, description=_description, options={'SKIP_SAVE'})
+    else:
+        _props[_action] = BoolProperty(options={'SKIP_SAVE'})
 for _zone in _ZONES:
     for _button in _BUTTONS:
         _props[_zone + '_' + _button] = StringProperty(

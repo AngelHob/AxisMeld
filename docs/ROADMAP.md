@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R585–R588 · 标记菜单独立文件与整页编辑（开发中）
+
+- [标记菜单交换](development/2026-12-20-marking-menu-files.md) 记录文件内容、分项导入、个人页复制与当前视区动作。
+
 ## 2026-12-20 · R581–R584 · 投影中心与轴心吸附（开发中）
 
 - [投影中心和轴心](development/2026-12-20-move-center.md) 记录原生体积投影的范围和多层差异。
