@@ -121,7 +121,11 @@ def _disabled(node, identifier, label, direction=None):
 
 def _snap(node, prefix, name, command, direction=None):
     label, hint = tool_snap.COMMANDS[command]
-    return node(prefix + '.' + name, 'command', label, command=command, direction=direction, reason=hint)
+    identifier = prefix + '.' + name
+    item = node(identifier, 'command', label, command=command, direction=direction, reason=hint)
+    if identifier in tool_snap.VIEW_ROWS:
+        item.update(indicator='checkbox', checked=False)
+    return item
 
 
 def tool_menus(node):
@@ -280,7 +284,8 @@ def tool_companions(node):
                                      command=surface_axis.UPDATE))
             elif tool == 'rotate':
                 children.append(_snap(node, p, 'relative', tool_snap.ROTATE_RELATIVE))
-            children += [sep(p, 'options'),
+            step = _snap(node, p, 'step', tool_snap.STEPS[tool])
+            children += [sep(p, 'options'), step,
                          node(p + '.options', 'command', tool.title() + ' Options', command=TOOL_SETTINGS)]
         roots.append(node(p, 'menu', tool.title() + ' Tool Menu', children=children, presentation='list'))
     for tool in _TOOLS:

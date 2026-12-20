@@ -7,6 +7,20 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Keep the previous step mode while disabled': '关闭并记住上次步进模式',
+    'Snap increments from the initial value': '从起始值开始，按步长变化',
+    'Snap to multiples of the step size': '吸附到步长的整数倍',
+    'Toggle the last step mode in this view. Starts in Relative mode. Set mode and size in Tool Settings. Status line snap targets take priority.': '在当前视区开关上次的步进模式，首次为相对。可在工具设置中调整模式和步长。状态行吸附目标优先。',
+    'Step Snap is unavailable in this view.': '当前视区不支持步进吸附。',
+    'Distance increment for this viewport': '当前视区的移动步长',
+    'Rotation increment for this viewport': '当前视区的旋转步长',
+    'Scale factor increment for this viewport': '当前视区的缩放倍率步长',
+    'Step snapping mode for Move in this viewport': '当前视区的移动步进吸附模式',
+    'Enable or disable the last Move step mode': '开关上次使用的移动步进模式',
+    'Step snapping mode for Rotate in this viewport': '当前视区的旋转步进吸附模式',
+    'Enable or disable the last Rotate step mode': '开关上次使用的旋转步进模式',
+    'Step snapping mode for Scale in this viewport': '当前视区的缩放步进吸附模式',
+    'Enable or disable the last Scale step mode': '开关上次使用的缩放步进模式',
     'Move in Object or Mesh Edit Mode to the midpoint between the front and back surfaces of the nearest mesh under the pointer. Single sheets are not targets. Overrides X/C/V/J and Live. Click again to clear.': '仅在物体模式或网格编辑下普通移动时，吸附到鼠标射线上最近网格的前后表面中点。单层无厚度不命中。优先于 X/C/V/J 和激活参考曲面，再次单击解除。',
     'For this view. Click again to clear. Held snap keys take priority during a drag': '仅影响当前视图。再次单击解除，拖动时优先使用按住的吸附键',
     'Requires a Maya 3D View in Object or Mesh Edit Mode.': '需要 Maya 三维视图中的物体模式或网格编辑模式。',

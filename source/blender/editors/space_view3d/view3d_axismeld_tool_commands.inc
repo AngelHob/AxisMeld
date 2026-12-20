@@ -34,6 +34,9 @@
 "symmetry.x",
 "symmetry.y",
 "symmetry.z",
+#define AXM_SNAP_ROW(row, command) command,
+#include "view3d_axismeld_snap_rows.inc"
+#undef AXM_SNAP_ROW
 "tool_snap.rotate_relative",
 "tool_snap.scale_relative",
 "tool_snap.grid",

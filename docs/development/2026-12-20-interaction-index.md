@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R569
+# 主界面交互开发索引 · R251–R613
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -96,5 +96,12 @@
 | R546–555 形状入口与显示层 | [形状](2026-12-20-channel-shape-link.md) · [播放](2026-12-20-layer-playback.md) · [T/R](2026-12-20-layer-type-display.md) | 播放标记只在会话中生效。禁止选择和模板状态跟随集合，作用于共享场景 |
 | R556–564 显示层批量命令与线框色 | [播放多选](2026-12-20-playback-multiselect.md) · [清空](2026-12-20-emptylayers.md) · [删除](2026-12-20-deleteplan.md) · [线色](2026-12-20-layer-drawing-colors.md) | 清空只处理直接关系，删除仅限合规叶层。多归属颜色冲突时保留原色，不改材质 |
 | R565–569 层名中键拖动 | [布局](2026-12-20-layer-row-layout.md) · [落点](2026-12-20-layer-track-order.md) · [移动](../../scripts/startup/bl_ui/space_axismeld_row_order.py) | 显示层只排序同级行，动画页真实移动一条 NLA 轨道。反向显示时按屏幕上下换算 |
+| R570–572 工具架双击 | [第二动作](2026-12-20-shelf-double-action.md) | 仅使用登记的内置命令，保留首击与自定义工具架 |
+| R573–580 视区吸附 | [状态行](2026-12-20-status-snap.md) · [曲线](2026-12-20-curvesnap.md) · [W 菜单](2026-12-20-snaphotbox.md) | 当前视区单目标，按住 X/C/V 临时切换，释放后恢复 |
+| R581–584 中心与轴心 | [投影中心](2026-12-20-move-center.md) · [D / Insert](2026-12-20-pivottarget.md) | 仅普通移动使用前后表面的中点。编辑轴心保留原目标 |
+| R585–588 菜单交换 | [独立文件](2026-12-20-marking-menu-files.md) · [复制](2026-12-20-ringcopy.md) | .axmmenu 只存受支持的配置，不执行外部脚本 |
+| R589–596 多切割 | [首点和连续点](2026-12-20-multicut-held-targets.md) · [空闲删边](2026-12-20-multicut-edge-entry.md) | 已在画线时优先退点，空闲时只溶解可确定的内部边 |
+| R597–604 自定义菜单 | [下方命令列表](2026-12-20-marking-list.md) · [视区命令](2026-12-20-marking-viewport.md) | 盲划持续按方向识别。仅可见列表接收直接指向 |
+| R605–613 变换 | [Shift 拖动](2026-12-20-shiftmagnet.md) · [独立步进](2026-12-20-transform-step-snap.md) · [浮窗来源](2026-12-20-tool-window-source.md) · [菜单同步](2026-12-20-snap-menu-contract.md) | 视区按工具保留步进设置。显式吸附目标优先，数值录入交给原生变换 |
 
-**交接边界**　本页索引截至 R569 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。
+**交接边界**　本页索引截至 R613 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。

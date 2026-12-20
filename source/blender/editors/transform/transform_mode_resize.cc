@@ -189,7 +189,7 @@ static void applyResize(TransInfo *t)
     copy_v3_fl(t->values_final, ratio);
     add_v3_v3(t->values_final, t->values_modal_offset);
 
-    if (!axismeld_absolute_increment(t, nullptr, t->values_final)) {
+    if (!axismeld_channel_increment(t, nullptr, t->values_final)) {
       transform_snap_increment(t, t->values_final);
     }
 

@@ -20,12 +20,27 @@ CENTER_HINT = ('Move in Object or Mesh Edit Mode to the midpoint between the fro
                'Overrides X/C/V/J and Live. Click again to clear.')
 _VIEW_HINT = 'For this view. Click again to clear. Held snap keys take priority during a drag'
 
+STEPS = {tool: f'tool_snap.{tool}_step' for tool in ('move', 'rotate', 'scale')}
+_STEP_FLAGS = {key: f'axismeld_{tool}_step_enabled' for tool, key in STEPS.items()}
+_STEP_HINT = ('Toggle the last step mode in this view. Starts in Relative mode. '
+              'Set mode and size in Tool Settings. Status line snap targets take priority.')
+
+# Only terminal toggles may re-arm an already posted tool menu.
+VIEW_ROWS = {
+    **{f'tools.move.snap_menu.{command.partition(".")[2]}': command for command in _VIEW_TARGETS},
+    **{f'tools.{tool}_menu.step': command for tool, command in STEPS.items()},
+}
+
+
 ROTATE_RELATIVE = 'tool_snap.rotate_relative'
 SCALE_RELATIVE = 'tool_snap.scale_relative'
 
 _RELATIVE = {ROTATE_RELATIVE: 'axismeld_rotate_relative', SCALE_RELATIVE: 'axismeld_scale_relative'}
 
 COMMANDS = {
+    STEPS['move']: ('Move Step Snap (This View)', _STEP_HINT),
+    STEPS['rotate']: ('Rotate Step Snap (This View)', _STEP_HINT),
+    STEPS['scale']: ('Scale Step Snap (This View)', _STEP_HINT),
     ROTATE_RELATIVE: ('Relative Angle (This View)',
                       'Off snaps the final XYZ angle on one local axis of a single static object with the other angles zero. Requires Rotate and Increment snapping. Otherwise native.'),
     SCALE_RELATIVE: ('Relative Scale Factor (This View)',
@@ -53,12 +68,16 @@ def center_supported(view):
 
 
 def available(context, command):
-    if command in _VIEW_TARGETS:
+    if command in _VIEW_TARGETS or command in _STEP_FLAGS:
         view = context.space_data
         if (context.mode not in {'OBJECT', 'EDIT_MESH'} or getattr(view, 'type', '') != 'VIEW_3D' or
                 getattr(context.region, 'type', '') != 'WINDOW'):
             return False, 'Requires a Maya 3D View in Object or Mesh Edit Mode.'
-        if getattr(view, 'axismeld_snap_target', None) is None:
+        if command in _STEP_FLAGS:
+            if (not hasattr(view, _STEP_FLAGS[command]) or context.area is None or
+                    context.area.type != 'VIEW_3D' or context.area.spaces.active != view):
+                return False, 'Step Snap is unavailable in this view.'
+        elif getattr(view, 'axismeld_snap_target', None) is None:
             return False, 'This version does not support per-view snap targets.'
         if command == VIEW_CENTER and not center_supported(view):
             return False, 'This version does not support Projected Center snapping.'
@@ -85,6 +104,8 @@ def available(context, command):
 
 
 def state(context, command):
+    if command in _STEP_FLAGS:
+        return 'checkbox', bool(getattr(context.space_data, _STEP_FLAGS[command], False))
     if command in _VIEW_TARGETS:
         return 'checkbox', getattr(context.space_data, 'axismeld_snap_target', None) == _VIEW_TARGETS[command]
     if command in _RELATIVE:
@@ -101,11 +122,16 @@ def state(context, command):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
-    if command in _VIEW_TARGETS:
+    if command in _VIEW_TARGETS or command in _STEP_FLAGS:
         from bl_ui.space_axismeld_shelf import _redraw
         view = context.space_data
-        target = _VIEW_TARGETS[command]
-        view.axismeld_snap_target = 'OFF' if view.axismeld_snap_target == target else target
+        if command in _STEP_FLAGS:
+            # The RNA switch restores the last enabled mode without changing its step size.
+            prop = _STEP_FLAGS[command]
+            setattr(view, prop, not getattr(view, prop))
+        else:
+            target = _VIEW_TARGETS[command]
+            view.axismeld_snap_target = 'OFF' if view.axismeld_snap_target == target else target
         _redraw(context)
         return {'FINISHED'}
     if command in _RELATIVE:

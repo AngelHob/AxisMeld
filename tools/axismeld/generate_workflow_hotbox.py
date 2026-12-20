@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
-from axismeld import hotbox_workflow, hotbox_zones
+from axismeld import hotbox_workflow, hotbox_zones, tool_snap
 
 DEST = ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_workflow_rows.inc'
 
@@ -27,6 +27,11 @@ def generate():
         '};',
     ]
     DEST.write_text('\n'.join(lines) + '\n', encoding='utf8', newline='\n')
+    # The reader and the held-key continuation table must accept precisely the same switches.
+    snap = [*lines[:3], *(f'AXM_SNAP_ROW("{row}", "{command}")'
+                           for row, command in sorted(tool_snap.VIEW_ROWS.items()))]
+    DEST.with_name('view3d_axismeld_snap_rows.inc').write_text(
+        '\n'.join(snap) + '\n', encoding='utf8', newline='\n')
 
 
 if __name__ == '__main__':

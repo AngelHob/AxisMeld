@@ -37,10 +37,21 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   bool fallback_muted;
   /** A move-only target. Never add a fifth entry to the physical key stack. */
   bool projected_center;
+  /** Signed per-tool mode. A negative value remembers a disabled step preference. */
+  int step_mode;
+  float step_size;
+  bool step_scope;
+  bool step_flip;
+  bool step_channel;
+  bool step_chord;
   AxisMeldSnapSettings base;
+  bool step_pinned() const
+  {
+    return step_mode > 0 && !live_target && !projected_center && fallback == AxisMeldSnapKey::None;
+  }
   bool pinned() const
   {
-    return projected_center || fallback != AxisMeldSnapKey::None;
+    return projected_center || fallback != AxisMeldSnapKey::None || step_pinned();
   }
   bool engaged() const
   {
@@ -63,6 +74,9 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
     fallback = AxisMeldSnapKey::None;
     fallback_muted = false;
     projected_center = false;
+    step_mode = 0;
+    step_size = 0.0f;
+    step_scope = step_flip = step_channel = step_chord = false;
     mode_reset_pending = false;
   }
   AxisMeldSnapSettings effective(const int grid, const int vertex, const int increment) const
@@ -90,7 +104,9 @@ AxisMeldSlideSurface *axismeld_surface_begin(bContext *C,
                                               bool temporary_edge,
                                               int mode);
 bool axismeld_surface_project(TransInfo *t);
-bool axismeld_absolute_increment(const TransInfo *t, const float *rotation_axis, float *values);
+int axismeld_transform_step_mode(const TransInfo *t);
+float axismeld_transform_step_size(const TransInfo *t);
+bool axismeld_channel_increment(const TransInfo *t, const float *rotation_axis, float *values);
 void axismeld_transform_snap_init(TransInfo *t, wmOperator *op, const wmEvent *event);
 bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event);
 void axismeld_transform_snap_after_event(TransInfo *t);

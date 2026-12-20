@@ -339,6 +339,80 @@ class _defs_transform:
         row.operator("view3d.axismeld_reset_component_pivot",
                      text=_t(context, "Reset All", "全部重置"), translate=False)
 
+    @staticmethod
+    def draw_step_snap(context, layout, kind):
+        if (not context.region or context.region.type != 'UI' or not context.area or
+                context.area.type != 'VIEW_3D' or not context.window):
+            return
+        from axismeld.commands import PRESET_NAME
+        from .space_axismeld_layout import _t, is_maya_panel
+        if (getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME or
+                not is_maya_panel(context)):
+            return
+
+        def visible_window(area):
+            return next((r for r in area.regions if r.type == 'WINDOW' and r.width > 1 and r.height > 1), None)
+
+        def active(ctx):
+            if ctx.mode not in {'OBJECT', 'EDIT_MESH'}:
+                return False
+            tool = ctx.workspace.tools.from_space_view3d_mode(ctx.mode, create=False)
+            return tool and tool.idname == 'builtin.' + kind
+
+        area = context.area
+        if visible_window(area):
+            if context.space_data != area.spaces.active or not active(context):
+                return
+        else:
+            # Detached Tool pages have no usable WINDOW. Only the recorded origin may supply one.
+            owner = context.window.parent
+            resolve = getattr(area, 'axismeld_tool_source', None)
+            if (not owner or not resolve or owner.workspace != context.workspace or
+                    owner.scene != context.scene or owner.view_layer != context.view_layer):
+                return
+            area = resolve()
+            if not area or area.type != 'VIEW_3D' or not any(a == area for a in owner.screen.areas):
+                return
+            region = visible_window(area)
+            if not region:
+                return
+            with bpy.context.temp_override(window=owner, area=area, region=region):
+                if not is_maya_panel(bpy.context) or not active(bpy.context):
+                    return
+
+        view = area.spaces.active
+        mode = f'axismeld_{kind}_step_mode'
+        size = f'axismeld_{kind}_step_size'
+        if not hasattr(view, mode) or not hasattr(view, size):
+            return
+        selected = getattr(view, mode)
+        column = layout.column(align=True)
+        column.use_property_split = False
+        column.use_property_decorate = False
+        narrow = context.region.width < 260 * context.preferences.system.ui_scale
+        strip = column if narrow else column.row(align=True)
+        help_text = _t(context, "Status line snap targets take priority", "状态行吸附目标优先")
+        if kind == 'move':
+            detail = _t(context, "Absolute: world center or constrained axes", "绝对移动按世界坐标或约束轴中的中心位置步进")
+        else:
+            detail = _t(context, "Absolute: one static object, one local axis. Otherwise relative",
+                        "绝对步进仅限单个静态物体的单一本地轴，其余按相对步进")
+        strip.context_string_set('axismeld_help', help_text + ' · ' + detail)
+        strip.prop(view, mode, text=_t(context, "Step Snap", "步进吸附"), translate=False)
+        value = strip.row(align=True)
+        value.enabled = selected != 'OFF'
+        if kind == 'scale':
+            value.context_string_set('axismeld_help', _t(
+                context, "0.1 changes the scale factor by 0.1", "步长 0.1 表示缩放倍率增减 0.1"))
+        value.prop(view, size, text=_t(context, "Step", "步长") if narrow else "", translate=False)
+        target = getattr(view, 'axismeld_snap_target', 'OFF')
+        if selected != 'OFF' and target != 'OFF' and (kind == 'move' or target != 'CENTER'):
+            column.label(text=_t(context, "Snap target first", "吸附目标优先"), icon='INFO', translate=False)
+        elif selected == 'ABSOLUTE':
+            text = (_t(context, "World or constrained axes", "世界坐标或约束轴") if kind == 'move' else
+                    _t(context, "Local axis or relative", "单体本地单轴，否则相对"))
+            column.label(text=text, icon='INFO', translate=False)
+
     def draw_transform_sculpt_tool_settings(context, layout):
         if context.mode != 'SCULPT':
             return
@@ -349,6 +423,7 @@ class _defs_transform:
         def draw_settings(context, layout, _tool):
             _defs_transform.draw_transform_sculpt_tool_settings(context, layout)
             _template_widget.VIEW3D_GGT_xform_gizmo.draw_settings_with_index(context, layout, 1)
+            _defs_transform.draw_step_snap(context, layout, 'move')
             _defs_transform.draw_component_pivot(context, layout)
         return dict(
             idname="builtin.move",
@@ -366,6 +441,7 @@ class _defs_transform:
         def draw_settings(context, layout, _tool):
             _defs_transform.draw_transform_sculpt_tool_settings(context, layout)
             _template_widget.VIEW3D_GGT_xform_gizmo.draw_settings_with_index(context, layout, 2)
+            _defs_transform.draw_step_snap(context, layout, 'rotate')
             _defs_transform.draw_component_pivot(context, layout)
         return dict(
             idname="builtin.rotate",
@@ -383,6 +459,7 @@ class _defs_transform:
         def draw_settings(context, layout, _tool):
             _defs_transform.draw_transform_sculpt_tool_settings(context, layout)
             _template_widget.VIEW3D_GGT_xform_gizmo.draw_settings_with_index(context, layout, 3)
+            _defs_transform.draw_step_snap(context, layout, 'scale')
             _defs_transform.draw_component_pivot(context, layout)
         return dict(
             idname="builtin.scale",

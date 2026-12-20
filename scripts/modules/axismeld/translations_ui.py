@@ -6,6 +6,20 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Step Snap': '步进吸附',
+    'Absolute': '绝对',
+    'Move Step Snap (This View)': '移动步进吸附（当前视区）',
+    'Move Step Snap': '移动步进吸附',
+    'Move Step Mode': '移动步进模式',
+    'Move Step Size': '移动步长',
+    'Rotate Step Snap (This View)': '旋转步进吸附（当前视区）',
+    'Rotate Step Snap': '旋转步进吸附',
+    'Rotate Step Mode': '旋转步进模式',
+    'Rotate Step Size': '旋转步长',
+    'Scale Step Snap (This View)': '缩放步进吸附（当前视区）',
+    'Scale Step Snap': '缩放步进吸附',
+    'Scale Step Mode': '缩放步进模式',
+    'Scale Step Size': '缩放步长',
     'Dissolve Highlighted Edge': '溶解高亮边',
     'Join the faces on the highlighted Multi-Cut edge without removing its vertices': '合并多切割高亮边两侧的面，保留端点',
     'Import Marking Menus': '导入标记菜单',

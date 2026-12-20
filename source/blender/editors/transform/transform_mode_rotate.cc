@@ -351,7 +351,7 @@ static void applyRotation(TransInfo *t)
     }
     transform_snap_mixed_apply(t, &final);
     if (!(transform_snap_is_active(t) && validSnap(t))) {
-      t->axismeld_snap.absolute_angle_applied = axismeld_absolute_increment(t, axis_final, &final);
+      t->axismeld_snap.absolute_angle_applied = axismeld_channel_increment(t, axis_final, &final);
       if (!t->axismeld_snap.absolute_angle_applied) {
         transform_snap_increment(t, &final);
       }

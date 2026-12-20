@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <cfloat>
+
 #include "BLI_enum_flags.hh"
 #include "BLI_math_matrix_types.hh"
 #include "BLI_math_quaternion_types.hh"
@@ -873,9 +875,23 @@ struct View3D_Runtime {
   float axismeld_fog_color[4] = {0.5f, 0.5f, 0.5f, 1.0f};
   /** Temporary status-line snapping target for this viewport only. */
   uint8_t axismeld_snap_target = V3D_AXIS_SNAP_OFF;
-  char _pad[7] = {};
+  /** Move, rotate, scale. Negative modes remember the last choice while disabled. */
+  int8_t axismeld_step_mode[3] = {};
+  float axismeld_step_size[3] = {};
 
 #ifdef __cplusplus
+  static constexpr float axismeld_step_default(const int index)
+  {
+    /* Rotation is stored in radians (15 degrees). */
+    return index == 0 ? 1.0f : (index == 1 ? 0.2617993877991494f : 0.1f);
+  }
+
+  float axismeld_step_size_get(const int index) const
+  {
+    const float value = axismeld_step_size[index];
+    return value > 0.0f && value <= FLT_MAX ? value : axismeld_step_default(index);
+  }
+
   uint8_t axismeld_world_mirror_axis() const
   {
     return (axismeld_display_options & V3D_AXIS_WORLD_MIRROR_MASK) >>

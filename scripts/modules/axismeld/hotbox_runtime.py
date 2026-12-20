@@ -831,6 +831,12 @@ def validate_snapshot(value):
                 raise ValueError('Invalid camera cuts menu')
         if 'tear_off' in node and not hotbox_tear.valid_flag(node, menu_path):
             raise ValueError('Invalid tear-off menu')
+        snap_rows = tool_actions.tool_snap.VIEW_ROWS
+        if identifier in snap_rows or node['command'] in snap_rows.values():
+            if (kind != 'command' or snap_rows.get(identifier) != node['command'] or
+                    identifier.rpartition('.')[0] != parent_id or parent_presentation != 'list' or
+                    children or node.get('indicator') != 'checkbox' or 'direction' in node or 'value' in node):
+                raise ValueError('Invalid viewport snap toggle')
         gestures = tool_actions.transform_gestures
         if identifier in gestures.UV_ROWS or node['command'] == gestures.PRESERVE_UV:
             if (kind != 'command' or node['command'] != gestures.PRESERVE_UV or

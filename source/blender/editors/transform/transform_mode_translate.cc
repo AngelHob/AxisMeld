@@ -393,8 +393,81 @@ static void translate_snap_increment_init(const TransInfo *t)
   }
 }
 
+/* applyTranslation has already projected the mouse delta onto the axis or plane.
+ * Repeating applyVec here would project the quantized result through the view again. */
+static bool axismeld_translate_step(const TransInfo *t, const int mode, float r_val[3])
+{
+  const float step = axismeld_transform_step_size(t);
+  if (!(step > 0.0f) || !std::isfinite(step) || !is_finite_v3(r_val)) {
+    return false;
+  }
+
+  const bool constrained = (t->con.mode & CON_APPLY) != 0;
+  float delta[3];
+  copy_v3_v3(delta, r_val);
+  if (constrained) {
+    if (!(std::abs(determinant_m3_array(t->spacemtx)) > FLT_EPSILON)) {
+      return false;
+    }
+    mul_m3_v3(t->spacemtx_inv, delta);
+    if (!is_finite_v3(delta)) {
+      return false;
+    }
+  }
+
+  /* Individual origins only supply a median for drawing. An object-specific
+   * constraint can also remap the delta to a different basis per element. */
+  const bool individual = t->around == V3D_AROUND_LOCAL_ORIGINS && t->data_len_all > 1 &&
+                          !(t->flag & T_OVERRIDE_CENTER);
+  float center[3] = {};
+  if (mode == 2 && !individual && !(constrained && t->con.drawExtra) &&
+      is_finite_v3(t->center_global))
+  {
+    copy_v3_v3(center, t->center_global);
+    if (constrained) {
+      mul_m3_v3(t->spacemtx_inv, center);
+      if (!is_finite_v3(center)) {
+        zero_v3(center);
+      }
+    }
+  }
+
+  /* A stationary component must not snap a fractional center onto a grid line.
+   * Allow for round-off from the screen projection and orientation conversion. */
+  const float magnitude = std::fmax(std::abs(delta[0]),
+                                    std::fmax(std::abs(delta[1]), std::abs(delta[2])));
+  const float epsilon = 8.0f * FLT_EPSILON * std::fmin(magnitude, step);
+  for (int axis = 0; axis < 3; axis++) {
+    if ((constrained && !(t->con.mode & (CON_AXIS0 << axis))) ||
+        std::abs(delta[axis]) <= epsilon)
+    {
+      delta[axis] = 0.0f;
+      continue;
+    }
+    const double target = double(center[axis]) + double(delta[axis]);
+    const double offset = std::round(target / step) * step - center[axis];
+    if (!std::isfinite(offset) || std::abs(offset) > FLT_MAX) {
+      return false;
+    }
+    delta[axis] = float(offset);
+  }
+  if (constrained) {
+    mul_m3_v3(t->spacemtx, delta);
+    if (!is_finite_v3(delta)) {
+      return false;
+    }
+  }
+  copy_v3_v3(r_val, delta);
+  return true;
+}
+
 static bool translate_snap_increment(const TransInfo *t, float *r_val)
 {
+  const int mode = axismeld_transform_step_mode(t);
+  if (ELEM(mode, 1, 2)) {
+    return axismeld_translate_step(t, mode, r_val);
+  }
+
   if (!transform_snap_increment_ex(t, (t->con.mode & CON_APPLY) != 0, r_val)) {
     return false;
   }

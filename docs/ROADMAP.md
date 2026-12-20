@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R607–R613 · W/E/R 独立步进吸附和浮窗来源（开发中）
+
+- [独立步进](development/2026-12-20-transform-step-snap.md) · [浮窗来源](development/2026-12-20-tool-window-source.md) · [菜单同步](development/2026-12-20-snap-menu-contract.md)。已写入开发分支，编译与验收后置。
+
 ## 2026-12-20 · R605–R606 · Shift 拖动继承当前视图的吸附目标（开发中）
 
 - [Shift 拖动](development/2026-12-20-shiftmagnet.md) 衔接[当前目标提示](development/2026-12-20-snapdiscover.md)。

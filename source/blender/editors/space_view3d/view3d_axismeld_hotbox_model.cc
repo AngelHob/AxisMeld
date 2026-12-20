@@ -1075,6 +1075,25 @@ struct Parser {
     {
       return false;
     }
+    static constexpr struct {
+      std::string_view id, command;
+    } view_toggles[] = {
+#define AXM_SNAP_ROW(row, command) {row, command},
+#include "view3d_axismeld_snap_rows.inc"
+#undef AXM_SNAP_ROW
+    };
+    if (out.id.starts_with("tools.") || out.command.starts_with("tool_snap.")) {
+      for (const auto &toggle : view_toggles) {
+        if ((out.id == toggle.id || out.command == toggle.command) &&
+            (out.id != toggle.id || out.command != toggle.command || kind != "command" ||
+             toggle.id.substr(0, toggle.id.rfind('.')) != parent_id ||
+             parent_presentation != "list" || out.indicator != "checkbox" ||
+             !children->elements().is_empty() || dict->lookup("value") || dict->lookup("direction")))
+        {
+          return false;
+        }
+      }
+    }
     const std::string_view uv_parent = preserve_uv_parent(out.id);
     if ((!uv_parent.empty() || out.command == "transform.preserve_uv") &&
         (uv_parent.empty() || parent_id != uv_parent || parent_presentation != "list" ||

@@ -6,6 +6,7 @@
  * \ingroup RNA
  */
 
+#include <cfloat>
 #include <cstdlib>
 #include <cstring>
 
@@ -2004,6 +2005,52 @@ static void rna_SpaceView3D_axismeld_preselection_backfaces_set(PointerRNA *ptr,
   auto *view = static_cast<View3D *>(ptr->data);
   SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY);
 }
+
+static void rna_axismeld_step_mode_set(int8_t &mode, const int value)
+{
+  if (ELEM(value, 1, 2)) {
+    mode = int8_t(value);
+  }
+  else if (value == 0 && mode > 0) {
+    mode = -mode;
+  }
+}
+
+#define AXISMELD_STEP_ACCESSORS(tool, index)                                                      \
+  static int rna_axismeld_##tool##_step_mode_get(PointerRNA *ptr)                                 \
+  {                                                                                               \
+    const int mode = static_cast<View3D *>(ptr->data)->runtime.axismeld_step_mode[index];         \
+    return mode > 0 ? mode : 0;                                                                   \
+  }                                                                                               \
+  static void rna_axismeld_##tool##_step_mode_set(PointerRNA *ptr, int value)                     \
+  {                                                                                               \
+    auto &mode = static_cast<View3D *>(ptr->data)->runtime.axismeld_step_mode[index];             \
+    rna_axismeld_step_mode_set(mode, value);                                                      \
+  }                                                                                               \
+  static bool rna_axismeld_##tool##_step_enabled_get(PointerRNA *ptr)                             \
+  {                                                                                               \
+    return rna_axismeld_##tool##_step_mode_get(ptr) != 0;                                         \
+  }                                                                                               \
+  static void rna_axismeld_##tool##_step_enabled_set(PointerRNA *ptr, bool value)                 \
+  {                                                                                               \
+    auto &mode = static_cast<View3D *>(ptr->data)->runtime.axismeld_step_mode[index];             \
+    rna_axismeld_step_mode_set(mode, value ? (ELEM(mode, 2, -2) ? 2 : 1) : 0);                    \
+  }                                                                                               \
+  static float rna_axismeld_##tool##_step_size_get(PointerRNA *ptr)                               \
+  {                                                                                               \
+    return static_cast<View3D *>(ptr->data)->runtime.axismeld_step_size_get(index);               \
+  }                                                                                               \
+  static void rna_axismeld_##tool##_step_size_set(PointerRNA *ptr, float value)                   \
+  {                                                                                               \
+    if (value > 0.0f && value <= FLT_MAX) {                                                       \
+      static_cast<View3D *>(ptr->data)->runtime.axismeld_step_size[index] = value;                \
+    }                                                                                             \
+  }
+
+AXISMELD_STEP_ACCESSORS(move, 0)
+AXISMELD_STEP_ACCESSORS(rotate, 1)
+AXISMELD_STEP_ACCESSORS(scale, 2)
+#undef AXISMELD_STEP_ACCESSORS
 
 static bool rna_SpaceView3D_axismeld_rotate_relative_get(PointerRNA *ptr)
 {
@@ -6916,6 +6963,103 @@ static void rna_def_space_view3d_overlay(BlenderRNA *brna)
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 }
 
+static void rna_def_axismeld_step_snap(StructRNA *srna)
+{
+  static const EnumPropertyItem modes[] = {
+      {0, "OFF", 0, "Off", "Keep the previous step mode while disabled"},
+      {1, "RELATIVE", 0, "Relative", "Snap increments from the initial value"},
+      {2, "ABSOLUTE", 0, "Absolute", "Snap to multiples of the step size"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  const auto step = [](PropertyRNA *prop, const char *name, const char *hint) {
+    RNA_def_property_translation_context(prop, "AxisMeld");
+    RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NO_DEG_UPDATE);
+    RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+    RNA_def_property_ui_text(prop, name, hint);
+    RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_redraw");
+  };
+
+  PropertyRNA *prop;
+
+  prop = RNA_def_property(srna, "axismeld_move_step_mode", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_items(prop, modes);
+  RNA_def_property_enum_funcs(prop,
+                              "rna_axismeld_move_step_mode_get",
+                              "rna_axismeld_move_step_mode_set",
+                              nullptr);
+  RNA_def_property_enum_default(prop, 0);
+  step(prop, "Move Step Mode", "Step snapping mode for Move in this viewport");
+
+  prop = RNA_def_property(srna, "axismeld_move_step_enabled", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_axismeld_move_step_enabled_get",
+                                 "rna_axismeld_move_step_enabled_set");
+  RNA_def_property_boolean_default(prop, false);
+  step(prop, "Move Step Snap", "Enable or disable the last Move step mode");
+
+  prop = RNA_def_property(srna, "axismeld_move_step_size", PROP_FLOAT, PROP_DISTANCE);
+  RNA_def_property_float_funcs(prop,
+                               "rna_axismeld_move_step_size_get",
+                               "rna_axismeld_move_step_size_set",
+                               nullptr);
+  RNA_def_property_range(prop, FLT_MIN, FLT_MAX);
+  RNA_def_property_ui_range(prop, FLT_MIN, 100.0f, 1, 4);
+  RNA_def_property_float_default(prop, View3D_Runtime::axismeld_step_default(0));
+  step(prop, "Move Step Size", "Distance increment for this viewport");
+
+  prop = RNA_def_property(srna, "axismeld_rotate_step_mode", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_items(prop, modes);
+  RNA_def_property_enum_funcs(prop,
+                              "rna_axismeld_rotate_step_mode_get",
+                              "rna_axismeld_rotate_step_mode_set",
+                              nullptr);
+  RNA_def_property_enum_default(prop, 0);
+  step(prop, "Rotate Step Mode", "Step snapping mode for Rotate in this viewport");
+
+  prop = RNA_def_property(srna, "axismeld_rotate_step_enabled", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_axismeld_rotate_step_enabled_get",
+                                 "rna_axismeld_rotate_step_enabled_set");
+  RNA_def_property_boolean_default(prop, false);
+  step(prop, "Rotate Step Snap", "Enable or disable the last Rotate step mode");
+
+  prop = RNA_def_property(srna, "axismeld_rotate_step_size", PROP_FLOAT, PROP_ANGLE);
+  RNA_def_property_float_funcs(prop,
+                               "rna_axismeld_rotate_step_size_get",
+                               "rna_axismeld_rotate_step_size_set",
+                               nullptr);
+  RNA_def_property_range(prop, FLT_MIN, FLT_MAX);
+  RNA_def_property_ui_range(prop, FLT_MIN, 2.0f * M_PI, 100, 4);
+  RNA_def_property_float_default(prop, View3D_Runtime::axismeld_step_default(1));
+  step(prop, "Rotate Step Size", "Rotation increment for this viewport");
+
+  prop = RNA_def_property(srna, "axismeld_scale_step_mode", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_items(prop, modes);
+  RNA_def_property_enum_funcs(prop,
+                              "rna_axismeld_scale_step_mode_get",
+                              "rna_axismeld_scale_step_mode_set",
+                              nullptr);
+  RNA_def_property_enum_default(prop, 0);
+  step(prop, "Scale Step Mode", "Step snapping mode for Scale in this viewport");
+
+  prop = RNA_def_property(srna, "axismeld_scale_step_enabled", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_axismeld_scale_step_enabled_get",
+                                 "rna_axismeld_scale_step_enabled_set");
+  RNA_def_property_boolean_default(prop, false);
+  step(prop, "Scale Step Snap", "Enable or disable the last Scale step mode");
+
+  prop = RNA_def_property(srna, "axismeld_scale_step_size", PROP_FLOAT, PROP_NONE);
+  RNA_def_property_float_funcs(prop,
+                               "rna_axismeld_scale_step_size_get",
+                               "rna_axismeld_scale_step_size_set",
+                               nullptr);
+  RNA_def_property_range(prop, FLT_MIN, FLT_MAX);
+  RNA_def_property_ui_range(prop, FLT_MIN, 10.0f, 1, 4);
+  RNA_def_property_float_default(prop, View3D_Runtime::axismeld_step_default(2));
+  step(prop, "Scale Step Size", "Scale factor increment for this viewport");
+}
+
 static void rna_def_axismeld_solid_preview(StructRNA *srna)
 {
   static const EnumPropertyItem fog_modes[] = {
@@ -7611,6 +7755,8 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                            "Color Feedback During Transform",
                            "Show proportional weights while moving, rotating or scaling a mesh");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  rna_def_axismeld_step_snap(srna);
 
   static const EnumPropertyItem axismeld_snap_targets[] = {
       {V3D_AXIS_SNAP_OFF, "OFF", 0, "Off", ""},

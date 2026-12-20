@@ -16,6 +16,7 @@
 #include "BKE_context.hh"
 #include "BKE_global.hh"
 #include "BKE_idprop.hh"
+#include "BKE_layer.hh"
 #include "BKE_screen.hh"
 #include "BKE_wm_runtime.hh"
 #include "BLF_api.hh"
@@ -1772,6 +1773,73 @@ static wmOperatorStatus dock_invoke(bContext *C, wmOperator *op, const wmEvent *
 }
 
 }  // namespace
+
+ScrArea *ED_axismeld_tool_source(const bContext *C, bScreen *&r_screen)
+{
+  r_screen = nullptr;
+  const wmWindowManager *wm = CTX_wm_manager(C);
+  wmWindow *child = CTX_wm_window(C);
+  ScrArea *src = CTX_wm_area(C);
+  if (!wm || !child || !src || BLI_findindex(&wm->windows, child) == -1) {
+    return nullptr;
+  }
+  wmWindow *owner = child->parent;
+  if (!owner || BLI_findindex(&wm->windows, owner) == -1 || owner->parent || !child->scene ||
+      !panel_editor_window(child, child) || !panel_editor_window(child, owner) ||
+      CTX_wm_workspace(C) != WM_window_get_active_workspace(child) ||
+      CTX_data_scene(C) != child->scene)
+  {
+    return nullptr;
+  }
+  const ViewLayer *layer = BKE_view_layer_find(child->scene, child->view_layer_name);
+  if (!layer || CTX_data_view_layer(C) != layer) {
+    return nullptr;
+  }
+
+  bScreen *screen = WM_window_get_active_screen(child);
+  if (screen != CTX_wm_screen(C) || !screen->areabase.is_single() ||
+      screen->areabase.first() != src || !dock_valid_area(child, src) ||
+      src->spacetype != SPACE_VIEW3D || src->butspacetype || screen_dock_collapsed(src))
+  {
+    return nullptr;
+  }
+  const ARegion *floating = dock_return_region(src, nullptr);
+  const char *page = screen_dock_page(floating);
+  if (!page || !STREQ(page, "Tool") || !floating->runtime) {
+    return nullptr;
+  }
+  const auto &record = floating->runtime->sidebar_origin;
+  const auto identity = record ? record->source.lock() : nullptr;
+  if (!identity) {
+    return nullptr;
+  }
+
+  /* Unlike a manual dock operation, editing viewport properties cannot fall back
+   * to the last remaining 3D view. Only an exact live sidebar match is safe. */
+  bScreen *main = WM_window_get_active_screen(owner);
+  ScrArea *original = nullptr;
+  for (ScrArea &area : main->areabase) {
+    if (area.spacetype != SPACE_VIEW3D) {
+      continue;
+    }
+    const ARegion *sidebar = BKE_area_find_region_type(&area, RGN_TYPE_UI);
+    if (!sidebar || !sidebar->runtime || sidebar->runtime->sidebar_origin != identity) {
+      continue;
+    }
+    if (original || screen_dock_page(sidebar) || !dock_valid_area(owner, &area) ||
+        area.butspacetype || screen_dock_collapsed(&area) ||
+        area.spacedata.first()->spacetype != SPACE_VIEW3D)
+    {
+      return nullptr;
+    }
+    original = &area;
+  }
+  if (!original || record->signature != dock_sidebar_signature(owner, original, child, src, page)) {
+    return nullptr;
+  }
+  r_screen = main;
+  return original;
+}
 
 void screen_dock_resize_strips(const wmWindow *win)
 {

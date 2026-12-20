@@ -14,6 +14,9 @@ struct wmOperatorType;
 struct wmWindow;
 struct View3D;
 
+/** Exact live origin of the current detached Tool page and its owning screen. */
+ScrArea *ED_axismeld_tool_source(const bContext *C, bScreen *&r_screen);
+
 bool ED_axismeld_toolbox_visible(const wmWindow *win);
 bool ED_axismeld_time_slider_visible(const wmWindow *win);
 /* Per-viewport readouts. Keep bits in sync with axismeld.viewport_hud._READOUTS. */

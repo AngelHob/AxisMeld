@@ -62,6 +62,7 @@ const EnumPropertyItem rna_enum_region_panel_category_items[] = {
 
 #  include "RNA_access.hh"
 
+#  include "BKE_context.hh"
 #  include "BKE_global.hh"
 #  include "BKE_main.hh"
 #  include "BKE_screen.hh"
@@ -69,6 +70,7 @@ const EnumPropertyItem rna_enum_region_panel_category_items[] = {
 
 #  include "DEG_depsgraph.hh"
 
+#  include "ED_axismeld_layout.hh"
 #  include "ED_info.hh"
 #  include "ED_node.hh"
 #  include "ED_screen.hh"
@@ -187,6 +189,20 @@ static bool rna_area_axismeld_page_detached(PointerRNA *ptr, const char *categor
     }
   }
   return false;
+}
+
+static PointerRNA rna_Area_axismeld_tool_source(PointerRNA self, bContext *C)
+{
+  const bScreen *screen = CTX_wm_screen(C);
+  if (!screen || self.owner_id != &screen->id || self.data != CTX_wm_area(C)) {
+    return {};
+  }
+  bScreen *owner = nullptr;
+  ScrArea *area = ED_axismeld_tool_source(C, owner);
+  if (!area) {
+    return {};
+  }
+  return RNA_pointer_create_discrete(&owner->id, RNA_Area, area);
 }
 
 static bool rna_Area_axismeld_toolkit_detached_get(PointerRNA *ptr)
@@ -600,6 +616,14 @@ static void rna_def_area_api(StructRNA *srna)
 {
   FunctionRNA *func;
   PropertyRNA *parm;
+
+  func = RNA_def_function(srna, "axismeld_tool_source", "rna_Area_axismeld_tool_source");
+  RNA_def_function_flag(func, FUNC_SELF_AS_RNA | FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(
+      func, "Return the original 3D view of the current detached Tool page, or None");
+  parm = RNA_def_pointer(func, "source", "Area", "Source", "Original 3D view");
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_RNAPTR);
+  RNA_def_function_return(func, parm);
 
   RNA_def_function(srna, "tag_redraw", "ED_area_tag_redraw");
 

@@ -1,12 +1,14 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+#include <cfloat>
 #include <cmath>
 
 #include "BKE_context.hh"
 #include "BLI_math_vector_c.hh"
 #include "DNA_scene_types.h"
 #include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
 #include "ED_numinput.hh"
 #include "UI_axismeld_dock.hh"
 #include "transform_convert.hh"
@@ -16,6 +18,7 @@
 #include "ED_view3d.hh"
 #include "RNA_access.hh"
 #include "WM_api.hh"
+#include "WM_keymap.hh"
 
 #include "transform.hh"
 #include "transform_snap.hh"
@@ -74,6 +77,13 @@ static void apply_temporary(TransInfo *t)
   if (state.projected_center) {
     settings.mode = SCE_SNAP_TO_VOLUME;
   }
+  else if (!state.size && state.step_pinned()) {
+    settings.mode = SCE_SNAP_TO_INCREMENT;
+  }
+  else if (state.active() == AxisMeldSnapKey::Increment && state.step_mode) {
+    /* For a configured tool, J toggles its own step, not the scene magnet. */
+    settings.enabled = state.step_mode < 0 || (state.step_pinned() && state.fallback_muted);
+  }
   if (!state.size && state.pinned()) {
     /* Inversion is live even when the view target was enabled before invocation.
      * Only a physical override key forces its own on/off behavior. */
@@ -83,17 +93,88 @@ static void apply_temporary(TransInfo *t)
   apply_settings(t, settings);
 }
 
+/* A step is another modal fallback, lower in priority than an explicit point
+ * target. Keep the native increment and ToolSettings intact for cancellation,
+ * redo, mode transitions and numeric input. */
+static void step_for_mode(TransInfo *t)
+{
+  auto &state = t->axismeld_snap;
+  state.step_mode = 0;
+  state.step_size = 0.0f;
+  state.step_channel = false;
+  if (!state.step_scope || !supported_mode(t)) {
+    return;
+  }
+  const View3D *view = static_cast<const View3D *>(t->view);
+  const int index = t->mode == TFM_TRANSLATION ? 0 : t->mode == TFM_ROTATION ? 1 : 2;
+  const int preference = view->runtime.axismeld_step_mode[index];
+  if (ELEM(preference, 1, 2, -1, -2)) {
+    state.step_mode = preference;
+    state.step_size = view->runtime.axismeld_step_size_get(index);
+  }
+}
+
+static void step_snap_init(TransInfo *t, wmOperator *op)
+{
+  if (!t->view || !ED_view3d_axismeld_maya_panel(t->context) ||
+      (t->options & CTX_OBMODE_XFORM_OBDATA))
+  {
+    return;
+  }
+  const View3D *view = static_cast<const View3D *>(t->view);
+  auto &state = t->axismeld_snap;
+  const auto &modes = view->runtime.axismeld_step_mode;
+  state.step_scope = modes[0] || modes[1] || modes[2];
+  if (!state.step_scope) {
+    return;
+  }
+  const wmKeyMap *map = op->type->modalkeymap ?
+                            WM_keymap_active(CTX_wm_manager(t->context), op->type->modalkeymap) :
+                            nullptr;
+  state.step_chord = map && !(map->flag & KEYMAP_USER_MODIFIED);
+  step_for_mode(t);
+}
+
+int axismeld_transform_step_mode(const TransInfo *t)
+{
+  const auto &state = t->axismeld_snap;
+  if (!state.step_mode || state.mode_reset_pending || state.surface || state.projected_center ||
+      (state.size ? state.active() != AxisMeldSnapKey::Increment : !state.step_pinned()) ||
+      !transform_snap_is_active(t) || t->tsnap.mode != SCE_SNAP_TO_INCREMENT ||
+      (t->modifiers & (MOD_EDIT_SNAP_SOURCE | MOD_SNAP_FORCED)) ||
+      (t->flag & (T_INPUT_IS_VALUES_FINAL | T_ORIGIN)) || validSnap(t) ||
+      hasNumInput(&t->num) || ED_numinput_is_editing_expression(t->num))
+  {
+    return 0;
+  }
+  const int mode = std::abs(state.step_mode);
+  return state.size && state.step_flip ? 3 - mode : mode;
+}
+
+float axismeld_transform_step_size(const TransInfo *t)
+{
+  const auto &state = t->axismeld_snap;
+  const bool precision = (t->modifiers & MOD_PRECISION) &&
+                         !(state.step_flip && state.active() == AxisMeldSnapKey::Increment);
+  const float size = state.step_size * (precision ? t->increment_precision : 1.0f);
+  return size > 0.0f && std::isfinite(size) ? size : state.step_size;
+}
+
 /* Capture the viewport choice only at the start of an eligible modal operation. */
 static void absolute_snap_init(TransInfo *t, const Object *object)
 {
+  auto &state = t->axismeld_snap;
+  state.absolute_rotate = state.absolute_scale = state.step_channel = false;
   const auto *view = static_cast<const View3D *>(t->view);
-  if (!view || !(view->runtime.flag &
-                 (V3D_RUNTIME_AXIS_ABSOLUTE_ROTATE | V3D_RUNTIME_AXIS_ABSOLUTE_SCALE)) ||
+  const bool shared = view && t->settings && t->settings->snap_mode == SCE_SNAP_TO_INCREMENT &&
+                      (t->settings->snap_flag & SCE_SNAP) &&
+                      (view->runtime.flag &
+                       (V3D_RUNTIME_AXIS_ABSOLUTE_ROTATE | V3D_RUNTIME_AXIS_ABSOLUTE_SCALE));
+  if (!view || !t->settings || (!state.step_mode && !shared) ||
       !ELEM(t->mode, TFM_ROTATION, TFM_RESIZE) || !(t->flag & T_MODAL) ||
       (t->flag & (T_INPUT_IS_VALUES_FINAL | T_PROP_EDIT | T_ORIGIN)) ||
       (t->options & CTX_AUTOCONFIRM) || t->data_type != &TransConvertType_Object ||
-      t->data_len_all != 1 || t->data_container_len != 1 || !t->settings ||
-      t->settings->snap_mode != SCE_SNAP_TO_INCREMENT || !(t->settings->snap_flag & SCE_SNAP) ||
+      t->data_len_all != 1 || t->data_container_len != 1 ||
       (t->settings->transform_flag &
        (SCE_XFORM_DATA_ORIGIN | SCE_XFORM_AXIS_ALIGN | SCE_XFORM_SKIP_CHILDREN)) ||
       !object || object->mode != OB_MODE_OBJECT || object->id.lib || object->id.override_library ||
@@ -113,6 +194,10 @@ static void absolute_snap_init(TransInfo *t, const Object *object)
   {
     return;
   }
+  state.step_channel = state.step_mode != 0;
+  if (!shared) {
+    return;
+  }
   const int affect = t->settings->snap_transform_mode_flag;
   t->axismeld_snap.absolute_rotate = t->mode == TFM_ROTATION &&
                                      (affect & SCE_SNAP_TRANSFORM_MODE_ROTATE) &&
@@ -122,11 +207,17 @@ static void absolute_snap_init(TransInfo *t, const Object *object)
                                     (view->runtime.flag & V3D_RUNTIME_AXIS_ABSOLUTE_SCALE);
 }
 
-bool axismeld_absolute_increment(const TransInfo *t, const float *rotation_axis, float *values)
+static bool absolute_increment(const TransInfo *t,
+                               const float *rotation_axis,
+                               float *values,
+                               const bool custom)
 {
   const bool rotate = rotation_axis != nullptr;
-  if (!(rotate ? t->axismeld_snap.absolute_rotate : t->axismeld_snap.absolute_scale) ||
-      t->axismeld_snap.size || t->axismeld_snap.mode_reset_pending ||
+  const auto &state = t->axismeld_snap;
+  const bool channel = custom ? state.step_channel :
+                       rotate ? state.absolute_rotate :
+                                state.absolute_scale;
+  if (!channel || (!custom && state.size) || state.mode_reset_pending ||
       t->tsnap.mode != SCE_SNAP_TO_INCREMENT || (t->modifiers & (MOD_SNAP_FORCED | MOD_SNAP_INVERT)) ||
       !transform_snap_is_active(t) || validSnap(t) || hasNumInput(&t->num) ||
       (t->flag & (T_INPUT_IS_VALUES_FINAL | T_PROP_EDIT | T_ORIGIN)) ||
@@ -158,7 +249,7 @@ bool axismeld_absolute_increment(const TransInfo *t, const float *rotation_axis,
   if (rotate ? values[0] == 0.0f : values[axis] == 1.0f) {
     return false;
   }
-  const float step = transform_snap_increment_get(t);
+  const float step = custom ? axismeld_transform_step_size(t) : transform_snap_increment_get(t);
   if (!(step > 0.0f) || !std::isfinite(step)) {
     return false;
   }
@@ -186,6 +277,37 @@ bool axismeld_absolute_increment(const TransInfo *t, const float *rotation_axis,
       return false;
     }
     copy_v3_fl(values, factor);
+  }
+  return true;
+}
+
+/* Relative scale steps are measured from identity. Rounding the ratio
+ * itself would resize an untouched object whenever the step does not divide one. */
+bool axismeld_channel_increment(const TransInfo *t, const float *rotation_axis, float *values)
+{
+  const int mode = axismeld_transform_step_mode(t);
+  if (!mode) {
+    return absolute_increment(t, rotation_axis, values, false);
+  }
+  if (mode == 2 && absolute_increment(t, rotation_axis, values, true)) {
+    return true;
+  }
+  const float step = axismeld_transform_step_size(t);
+  if (!(step > 0.0f) || !std::isfinite(step)) {
+    return false;
+  }
+  const double neutral = rotation_axis ? 0.0 : 1.0;
+  const int count = rotation_axis ? 1 : 3;
+  float result[3];
+  for (int i = 0; i < count; i++) {
+    const double value = neutral + std::round((double(values[i]) - neutral) / step) * step;
+    if (!std::isfinite(value) || std::abs(value) > FLT_MAX) {
+      return false;
+    }
+    result[i] = float(value);
+  }
+  for (int i = 0; i < count; i++) {
+    values[i] = result[i];
   }
   return true;
 }
@@ -224,7 +346,11 @@ static AxisMeldSnapKey view_snap_target(TransInfo *t, wmOperator *op)
     {
       return AxisMeldSnapKey::None;
     }
+    step_snap_init(t, op);
     return axismeld_view_snap_target(t->context);
+  }
+  if (!origin) {
+    step_snap_init(t, op);
   }
   const View3D *view = CTX_wm_view3d(t->context);
   if (!origin && t->mode == TFM_TRANSLATION && view &&
@@ -235,6 +361,18 @@ static AxisMeldSnapKey view_snap_target(TransInfo *t, wmOperator *op)
     return AxisMeldSnapKey::None;
   }
   return axismeld_view_snap_target(t->context);
+}
+
+/* Live follows Move only. Switching to Rotate/Scale must not silence their own steps. */
+static void refresh_live_target(TransInfo *t)
+{
+  t->axismeld_snap.live_target = 0;
+  if (t->mode == TFM_TRANSLATION && (t->flag & T_MODAL) &&
+      !(t->modifiers & MOD_SNAP_FORCED) &&
+      !((t->options & CTX_OBJECT) && (t->flag & T_PROP_EDIT)))
+  {
+    t->axismeld_snap.live_target = ED_view3d_axismeld_live_target(t->context);
+  }
 }
 
 void axismeld_transform_snap_init(TransInfo *t, wmOperator *op, const wmEvent *event)
@@ -250,23 +388,21 @@ void axismeld_transform_snap_init(TransInfo *t, wmOperator *op, const wmEvent *e
   if (!t->axismeld_snap.enabled || event->modifier & (KM_ALT | KM_OSKEY)) {
     return;
   }
-  absolute_snap_init(t, object);
-  if (t->mode == TFM_TRANSLATION && (t->flag & T_MODAL) &&
-      !(t->modifiers & MOD_SNAP_FORCED) &&
-      !((t->options & CTX_OBJECT) && (t->flag & T_PROP_EDIT)))
-  {
-    t->axismeld_snap.live_target = ED_view3d_axismeld_live_target(t->context);
-  }
+  refresh_live_target(t);
   AxisMeldSnapState &state = t->axismeld_snap;
   state.fallback = view_snap_target(t, op);
+  absolute_snap_init(t, object);
   if (state.pinned()) {
     state.base = current_settings(t);
   }
   const AxisMeldSnapKey key = snap_key(event->keymodifier);
   /* Shift+J is Maya relative snapping, not Blender precision increments. */
-  const bool reserved = (key == AxisMeldSnapKey::Increment && (event->modifier & KM_SHIFT)) ||
+  const bool flip = key == AxisMeldSnapKey::Increment && (event->modifier & KM_SHIFT);
+  const bool reserved = (flip && (!state.step_mode || !state.step_chord ||
+                                  (event->modifier & KM_CTRL))) ||
                         (key == AxisMeldSnapKey::Curve && (event->modifier & (KM_CTRL | KM_SHIFT)));
   if (!reserved && state.press(key, current_settings(t))) {
+    state.step_flip = flip;
     apply_temporary(t);
   }
   else if (state.pinned()) {
@@ -293,7 +429,7 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
     t->state = TRANS_CANCEL;
     return true;
   }
-  if (event->type == EVT_MODAL_MAP && state.engaged()) {
+  if (event->type == EVT_MODAL_MAP && (state.engaged() || state.step_scope)) {
     switch (event->val) {
       case TFM_MODAL_TRANSLATE:
       case TFM_MODAL_ROTATE:
@@ -302,21 +438,30 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
       case TFM_MODAL_ROTATE_NORMALS:
       case TFM_MODAL_VERT_EDGE_SLIDE:
         /* Native mode changes initialize snapping again. Capture that new baseline afterward. */
-        apply_settings(t, state.base);
+        if (state.engaged()) {
+          apply_settings(t, state.base);
+        }
         state.mode_reset_pending = true;
         break;
       case TFM_MODAL_EDIT_SNAP_SOURCE_ON:
         /* The native source picker owns a separate saved mode and can force snap. */
-        if (state.pinned()) {
+        if (state.pinned() || state.step_scope) {
           axismeld_transform_snap_finish(t);
+          state.clear();
         }
         break;
       case TFM_MODAL_SNAP_INV_ON:
       case TFM_MODAL_SNAP_INV_OFF:
+        if (!state.engaged()) {
+          break;
+        }
         state.base.invert = event->val == TFM_MODAL_SNAP_INV_ON;
         apply_temporary(t);
         return true;
       case TFM_MODAL_SNAP_TOGGLE:
+        if (!state.engaged()) {
+          break;
+        }
         if (state.pinned()) {
           /* Local for this gesture. Never write the view override to ToolSettings. */
           state.fallback_muted = !state.fallback_muted;
@@ -338,6 +483,9 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
     return false;
   }
   if (value == KM_RELEASE && state.release(key)) {
+    if (key == AxisMeldSnapKey::Increment) {
+      state.step_flip = false;
+    }
     apply_temporary(t);
     return true;
   }
@@ -348,13 +496,20 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
   if (key == AxisMeldSnapKey::Curve && (hasNumInput(&t->num) || (event->modifier & KM_SHIFT))) {
     return false;
   }
+  const bool increment = key == AxisMeldSnapKey::Increment;
+  const bool flip = increment && (event->modifier & KM_SHIFT);
   if (value != KM_PRESS || !supported_mode(t) ||
       (event->modifier & (KM_CTRL | KM_ALT | KM_OSKEY)) ||
-      (key == AxisMeldSnapKey::Increment && (event->modifier & KM_SHIFT)))
+      (flip && (!state.step_mode || !state.step_chord || event->type == EVT_MODAL_MAP)) ||
+      (increment && (hasNumInput(&t->num) || ED_numinput_is_editing_expression(t->num) ||
+                     (t->modifiers & (MOD_SNAP_FORCED | MOD_EDIT_SNAP_SOURCE)))))
   {
     return false;
   }
   if (state.press(key, current_settings(t))) {
+    if (increment) {
+      state.step_flip = flip;
+    }
     apply_temporary(t);
   }
   /* Auto-repeat is owned, too: never let it become an X-axis constraint. */
@@ -368,7 +523,14 @@ void axismeld_transform_snap_after_event(TransInfo *t)
     state.mode_reset_pending = false;
     state.base = current_settings(t);
     if (supported_mode(t) && (!state.projected_center || t->mode == TFM_TRANSLATION)) {
-      apply_temporary(t);
+      refresh_live_target(t);
+      if (state.step_scope) {
+        step_for_mode(t);
+        absolute_snap_init(t, CTX_data_active_object(t->context));
+      }
+      if (state.engaged()) {
+        apply_temporary(t);
+      }
     }
     else {
       state.clear();
