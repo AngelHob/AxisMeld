@@ -29,10 +29,14 @@ from . import muscle_bind
 from . import muscle_selection
 from . import muscle_stretch
 from . import muscle_history
+from . import muscle_displace
+from . import muscle_direction
+from . import muscle_cache
 from . import muscle_attach, muscle_capsule, muscle_spline, muscle_weight
 from . import stroke_path
 from . import rigid_view
 from . import stroke_preview
+from . import ink_tubes
 from . import constraint_mute, prune_groups, sculpt_cast, wrinkle
 from . import hair_mesh, liquid_mesh, point_mesh
 from . import joint_mask, mask_return, mask_select, object_walk, particle_mask, pixel_move
@@ -870,6 +874,8 @@ def _workspace_bars_editable(context):
 
 
 def command_state(context, identifier):
+    if identifier == ink_tubes.DISPLAY:
+        return ink_tubes.state(context, identifier)
     if identifier == camera_cuts.KEY:
         return 'checkbox', camera_cuts.checked(context)
     if identifier in {asset_members.CLEAR, asset_members.CHOOSE}:
@@ -2249,6 +2255,9 @@ COMMAND_POLLS = {
     **muscle_selection.COMMAND_POLLS,
     **muscle_stretch.COMMAND_POLLS,
     **muscle_history.COMMAND_POLLS,
+    **muscle_displace.COMMAND_POLLS,
+    **muscle_direction.COMMAND_POLLS,
+    **muscle_cache.COMMAND_POLLS,
     **muscle_attach.COMMAND_POLLS,
     **muscle_capsule.COMMAND_POLLS,
     **muscle_spline.COMMAND_POLLS,
@@ -2256,6 +2265,7 @@ COMMAND_POLLS = {
     **stroke_path.COMMAND_POLLS,
     **rigid_view.COMMAND_POLLS,
     **stroke_preview.COMMAND_POLLS,
+    **ink_tubes.COMMAND_POLLS,
     **sculpt_cast.COMMAND_POLLS,
     **wrinkle.COMMAND_POLLS,
     **hair_mesh.COMMAND_POLLS,
@@ -2374,6 +2384,9 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *muscle_selection.classes,
            *muscle_stretch.classes,
            *muscle_history.classes,
+           *muscle_displace.classes,
+           *muscle_direction.classes,
+           *muscle_cache.classes,
            *muscle_attach.classes,
            *muscle_capsule.classes,
            *muscle_spline.classes,
@@ -2381,6 +2394,7 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *stroke_path.classes,
            *rigid_view.classes,
            *stroke_preview.classes,
+           *ink_tubes.classes,
            *constraint_mute.classes, *prune_groups.classes, *sculpt_cast.classes, *wrinkle.classes,
            *hair_mesh.classes, *point_mesh.classes, *liquid_mesh.classes,
            *joint_mask.classes, *mask_return.classes, *particle_mask.classes,

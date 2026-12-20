@@ -23,13 +23,19 @@ from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor
                        window_playblast, window_render_properties)
 from axismeld import asset_cleanup, brush_presets, channel_cleanup, layer_cleanup, layer_static
 from axismeld import clip_unlink
+from axismeld import simulation_cleanup
+from axismeld import rig_cleanup
 from axismeld import driver_cleanup, rigid_cleanup, window_ik, window_quick_rig
+from axismeld import ink_spring
+from axismeld import ink_blend
 from axismeld import auto_strokes, ink_controls, ink_curves, ink_latest, ink_modifier, ink_sharing
 from axismeld import surface_ink, type_unlink, window_evaluation, window_node_groups
 from axismeld import edit_by_type_ui, edit_keys_ui, key_bake, key_range_options
 from axismeld import file_format_options, file_reference_options, file_save_options
 from axismeld import cache_edit, cache_files, cache_history, cache_paint, cache_view, mesh_cache_create
 from axismeld import distribution_cache
+from axismeld import distribution_deform
+from axismeld import distribution_dynamics
 from axismeld import cloud_instances, distribution_copy, distribution_edit, instance_distribution
 from axismeld import local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_menu_palette as palette, space_axismeld_partitions
@@ -601,7 +607,11 @@ _HELP_SCRIPTING = _HELP_ROOT + 'scripting_reference'
 _HELP_SUPPORT = _HELP_ROOT + 'services_and_support'
 # Match Blender's API preset version. Keep the API homepage and feedback editor separate.
 _API_ROOT = 'https://docs.blender.org/api/{:d}.{:d}/'.format(*bpy.app.version[:2])
+_MEL_REFERENCE = _HELP_SCRIPTING + '.mel_command_reference'
+_MEL_DOCS_ZH = 'https://help.autodesk.com/cloudhelp/2026/CHS/Maya-Tech-Docs/Commands/index.html'
 _HELP_LINKS = {
+    _MEL_REFERENCE: (
+        'MEL Command Reference (Web)', 'https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Tech-Docs/Commands/index.html'),
     _HELP_SCRIPTING + '.python_command_reference': (
         'Blender Python Operators (bpy.ops)', _API_ROOT + 'bpy.ops.html'),
     _HELP_SCRIPTING + '.node_and_attribute_reference': (
@@ -1240,7 +1250,8 @@ def _draw_item(layout, context, node):
         if 'tutorial' in node:
             op.topic = node['tutorial']
         elif node['operator'] == 'wm.url_open':
-            op.url = _HELP_LINKS[node['id']][1]
+            op.url = (_MEL_DOCS_ZH if node['id'] == _MEL_REFERENCE and _feedback_chinese(context)
+                      else _HELP_LINKS[node['id']][1])
         return
     if kind == 'skin_weight':
         from axismeld.skin_weight_ops import context_error
@@ -1636,6 +1647,8 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
             *cloud_instances.classes, *distribution_copy.classes, *distribution_edit.classes,
             *distribution_cache.classes,
+            *distribution_deform.classes,
+            *distribution_dynamics.classes,
             *instance_distribution.classes, *cache_history.classes, *cache_paint.classes,
             *cache_edit.classes, *cache_files.classes, *cache_view.classes, *mesh_cache_create.classes, *window_ghost.classes, *window_motion_paths.classes, *window_stereo.classes,
             *window_hair.classes, *window_stroke_paint.classes,
@@ -1644,8 +1657,12 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *window_camera_markers.classes,
             *window_playblast.classes, *window_node_choice.classes,
             *clip_unlink.classes,
+            *simulation_cleanup.classes,
+            *rig_cleanup.classes,
             *driver_cleanup.classes, *rigid_cleanup.classes, *window_ik.classes, *window_quick_rig.classes,
             *asset_cleanup.classes, *channel_cleanup.classes, *layer_cleanup.classes,
+            *ink_spring.classes,
+            *ink_blend.classes,
             *auto_strokes.classes, *ink_controls.classes, *ink_curves.classes,
             *ink_latest.classes, *ink_modifier.classes, *ink_sharing.classes,
             *type_unlink.classes, *layer_static.classes, *brush_presets.classes, *surface_ink.classes,

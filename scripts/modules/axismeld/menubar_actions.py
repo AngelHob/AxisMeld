@@ -423,6 +423,12 @@ def _object_editor(key):
     if key in {'mash.cache_network'}:
         from . import distribution_cache
         return distribution_cache
+    if key in {'mash.deform_points', 'mash.blend_mesh'}:
+        from . import distribution_deform
+        return distribution_deform
+    if key in {'mash.shell_dynamics', 'mash.add_solver'}:
+        from . import distribution_dynamics
+        return distribution_dynamics
     if key in distribution_menu.ACTIONS:
         from . import distribution_copy
         return distribution_copy

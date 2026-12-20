@@ -11,6 +11,10 @@ EDIT_KEYS = frozenset({EDIT, OUTPUT, PIVOT})
 _ROOT = 'maya.menubar.mash.'
 _UTIL = _ROOT + 'utilities.'
 ROWS = {
+    (_ROOT + 'dynamics.add_shell_dynamics', 'AddShellDynamics'): 'mash.shell_dynamics',
+    (_ROOT + 'dynamics.add_solver', 'AddMashBulletSolver'): 'mash.add_solver',
+    (_UTIL + 'create_mash_deformer', 'AddMashDeformer'): 'mash.deform_points',
+    (_UTIL + 'create_mash_blend_deformer', 'AddMashBlendDeformer'): 'mash.blend_mesh',
     (_UTIL + 'cache_mash_network', 'CacheMashNetwork'): 'mash.cache_network',
     (_ROOT + 'create_mash_network', 'CreateMashNetwork'): CREATE,
     (_ROOT + 'mash_editor', 'OpenMashEditor'): EDIT,
@@ -23,6 +27,14 @@ ROWS = {
 }
 OPTION_ROWS = {CREATE + '.options': _ROOT + 'create_mash_network.options'}
 _DETAILS = {
+    'mash.shell_dynamics': ('Single-Shell Distribution Bodies in New Scene…', 'RIGID_BODY',
+                      'Copy up to 128 single-shell instances as active convex hull rigid bodies in a new scene without materials or ground'),
+    'mash.add_solver': ('Add Empty Rigid Body World…', 'WORLD',
+                      'Add an empty rigid body world in the current scene. Keep existing objects unchanged'),
+    'mash.deform_points': ('Distribution Points to Shape Key Copy…', 'SHAPEKEY_DATA',
+                      'Map current distribution point positions by index to a static mesh copy with matching vertex count'),
+    'mash.blend_mesh': ('Mesh Blend Shape Key Copy…', 'MOD_MESHDEFORM',
+                      'Blend the local vertex positions of two matching meshes on a copy of the active base'),
     'mash.cache_network': ('Cache Distribution to PC2…', 'MOD_MESHDEFORM',
                       'Write local distribution point positions or realized mesh vertices to a new PC2. No rotation or scale channels. Cannot reconstruct the network'),
     CREATE: ('Create Instance Distribution…', 'MOD_INSTANCE',
@@ -44,7 +56,13 @@ _DETAILS = {
     'mash.distribute_on_points': ('Instance Mesh on Point Cloud…', 'MOD_PARTICLE_INSTANCE',
                                   'Create live mesh instances at the positions of the selected point cloud'),
 }
-ACTIONS = {key: dict(label=title, category='MASH', section=() if key in CREATE_KEYS or key == EDIT else ('Utilities',),
+def _section(key):
+    if key in CREATE_KEYS or key == EDIT:
+        return ()
+    return ('Dynamics',) if key in {'mash.shell_dynamics', 'mash.add_solver'} else ('Utilities',)
+
+
+ACTIONS = {key: dict(label=title, category='MASH', section=_section(key),
                      icon=icon, reason=description)
            for key, (title, icon, description) in _DETAILS.items()}
 

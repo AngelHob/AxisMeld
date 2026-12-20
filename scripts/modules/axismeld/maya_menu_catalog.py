@@ -148,6 +148,7 @@ _VIEWPORT_SETTINGS = {
     for suffix, (source, command, label, _) in VIEWPORT_SETTINGS.items()
 }
 LIVE_INDICATORS = {
+    'generate.preset_blending': '',
     'modify.rigid_bodies': '',
     'modify.dynamic_constraints': '',
     'modify.expressions': '',
@@ -250,6 +251,10 @@ def _binding(reference, root_id, candidates):
     if (root_id == 'modeling.mesh_display' and reference.get('id') == _BAKE_CHOICE and
             reference.get('kind') == 'item' and not identity and not reference.get('children')):
         return 'color.bake_set_assign', SPECS['color.bake_set_assign'].difference
+    if (root_id == 'menubar.mash' and identity == 'AddMashJiggleDeformer' and
+            reference.get('id') == 'maya.menubar.mash.utilities.create_jiggle_deformer' and
+            reference.get('kind') == 'item' and not reference.get('children')):
+        return 'deform.jiggle', SPECS['deform.jiggle'].difference
     if root_id == 'modeling.deform':
         command = muscle_entries.binding(reference)
         if command:
@@ -473,6 +478,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'display.paint_effects_mesh_display',
     'display.stroke_display_quality.0',
     'display.stroke_display_quality.25',
     'display.stroke_display_quality.50',

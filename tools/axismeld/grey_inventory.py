@@ -69,6 +69,7 @@ def discover(root):
                     help_root + 'search': 'wm.search_operator', help_root + 'feedback': 'axismeld.feedback'}
     replacements.update({rid: 'axismeld.local_tutorial.' + topic for rid, topic in tutorial_rows.ROWS.items()})
     replacements.update({help_root + leaf: 'wm.url_open' for leaf in (
+        'scripting_reference.mel_command_reference',
         'scripting_reference.python_command_reference', 'scripting_reference.node_and_attribute_reference',
         'services_and_support.release_notes_updates', 'services_and_support.support_center')})
     source = {n['id']: n for n in index(workspace['menus'])}

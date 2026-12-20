@@ -304,6 +304,13 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.unlink_layer_image_planes",
                                                   "edit.unlink_layer_sounds",
                                                   "edit.unlink_layer_clips",
+                                                  "edit.clear_selected_cloth",
+                                                  "edit.clear_selected_collision",
+                                                  "edit.clear_selected_emitters",
+                                                  "edit.clear_selected_fluid_inputs",
+                                                  "edit.clear_selected_ik",
+                                                  "edit.clear_selected_controls",
+                                                  "edit.clear_selected_sculpt",
                                                   "edit.unlink_layer_strokes",
                                                   "edit.clear_object_expressions",
                                                   "edit.clear_object_expressions.options",
@@ -874,6 +881,40 @@ bool generate_menu_binding(const MenuNode &node,
   if (suffix == "curve_utilities.set_stroke_control_curves") {
     return depth == 4 && parent_command.empty() && child_count == 0;
   }
+  if (suffix == "brush_animation.make_brush_spring") {
+    return depth == 4 && parent_command.empty() && child_count == 1;
+  }
+  if (suffix == "brush_animation.make_brush_spring.options") {
+    return depth == 5 && child_count == 0 &&
+           parent_command == "generate.brush_animation.make_brush_spring";
+  }
+  if (suffix == "brush_animation.loop_brush_animation") {
+    return depth == 4 && parent_command.empty() && child_count == 1;
+  }
+  if (suffix == "brush_animation.loop_brush_animation.options") {
+    return depth == 5 && child_count == 0 &&
+           parent_command == "generate.brush_animation.loop_brush_animation";
+  }
+  if (suffix == "brush_animation.bake_spring_animation") {
+    return depth == 4 && parent_command.empty() && child_count == 1;
+  }
+  if (suffix == "brush_animation.bake_spring_animation.options") {
+    return depth == 5 && child_count == 0 &&
+           parent_command == "generate.brush_animation.bake_spring_animation";
+  }
+  if (suffix == "preset_blending") {
+    return depth == 3 && parent_command.empty() && child_count == 1;
+  }
+  if (suffix == "preset_blending.options") {
+    return depth == 4 && child_count == 0 &&
+           parent_command == "generate.preset_blending";
+  }
+  if (suffix == "mesh_quality_attributes") {
+    return depth == 3 && parent_command.empty() && child_count == 0;
+  }
+  if (suffix == "make_collide") {
+    return depth == 3 && parent_command.empty() && child_count == 0;
+  }
   if (suffix == "paint_effects_tool") {
     return child_count == 1;
   }
@@ -1262,6 +1303,20 @@ struct Parser {
         !delete_matches("edit.unlink_layer_image_planes", "maya.common.edit.delete_all_by_type.image_planes") ||
         !delete_matches("edit.unlink_layer_sounds", "maya.common.edit.delete_all_by_type.sounds") ||
         !delete_matches("edit.unlink_layer_clips", "maya.common.edit.delete_all_by_type.clips") ||
+        !delete_matches("edit.clear_selected_cloth",
+                        "maya.common.edit.delete_all_by_type.ncloths") ||
+        !delete_matches("edit.clear_selected_collision",
+                        "maya.common.edit.delete_all_by_type.nrigids") ||
+        !delete_matches("edit.clear_selected_emitters",
+                        "maya.common.edit.delete_all_by_type.particles") ||
+        !delete_matches("edit.clear_selected_fluid_inputs",
+                        "maya.common.edit.delete_all_by_type.fluids") ||
+        !delete_matches("edit.clear_selected_ik",
+                        "maya.common.edit.delete_all_by_type.ik_handles") ||
+        !delete_matches("edit.clear_selected_controls",
+                        "maya.common.edit.delete_all_by_type.controllers") ||
+        !delete_matches("edit.clear_selected_sculpt",
+                        "maya.common.edit.delete_all_by_type.sculpt_objects") ||
         !delete_matches("edit.unlink_layer_strokes", "maya.common.edit.delete_all_by_type.strokes") ||
         !delete_matches("edit.unlink_layer_actions", "maya.common.edit.delete_all_by_type.channels") ||
         !delete_matches("edit.clear_collection_asset", "maya.common.edit.delete_by_type.assets") ||

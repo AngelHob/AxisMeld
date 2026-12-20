@@ -464,6 +464,9 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         from . import muscle_selection
         from . import muscle_stretch
         from . import muscle_history
+        from . import muscle_displace
+        from . import muscle_direction
+        from . import muscle_cache
         from . import muscle_attach, muscle_capsule, muscle_spline, muscle_weight
         module = {
             'muscle_keepout': muscle_keepout,
@@ -471,6 +474,9 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
             'muscle_selection': muscle_selection,
             'muscle_stretch': muscle_stretch,
             'muscle_history': muscle_history,
+            'muscle_displace': muscle_displace,
+            'muscle_direction': muscle_direction,
+            'muscle_cache': muscle_cache,
             'muscle_attach': muscle_attach,
             'muscle_capsule': muscle_capsule,
             'muscle_spline': muscle_spline,
@@ -501,6 +507,9 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if call.operator == 'axismeld.stroke_preview':
         from . import stroke_preview
         return _cached(cache, ('stroke_preview', command), lambda: stroke_preview.available(context, command))
+    if call.operator == 'axismeld.ink_tubes':
+        from . import ink_tubes
+        return _cached(cache, ('ink_tubes', command), lambda: ink_tubes.available(context, command))
     if call.operator == 'axismeld.sculpt_cast':
         from . import sculpt_cast
         return _cached(cache, ('sculpt_cast', command), lambda: sculpt_cast.available(context, command))
@@ -642,6 +651,7 @@ def run(context, command, *, invoke=True):
             'display.stroke_display_quality.75',
             'display.stroke_display_quality.100',
             'display.stroke_display_quality.custom',
+            'display.paint_effects_mesh_display',
             'modify.constraints', 'modify.ik_solvers', 'deform.sculpt', 'deform.sculpt.options',
             'deform.prune_cluster', 'deform.prune_lattice', 'deform.prune_sculpt', 'deform.prune_wire',
             'deform.pose_correction', 'deform.pose_interpolator', 'deform.pose_interpolator.options',

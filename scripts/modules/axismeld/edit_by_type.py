@@ -11,6 +11,13 @@ ASSETS = 'edit.clear_all_collection_assets'
 CHANNELS = 'edit.unlink_object_action'
 CHANNEL_OPTIONS = CHANNELS + '.options'
 LAYER_CLIPS = 'edit.unlink_layer_clips'
+SEL_CLOTH = 'edit.clear_selected_cloth'
+SEL_COLLISION = 'edit.clear_selected_collision'
+SEL_EMITTERS = 'edit.clear_selected_emitters'
+SEL_FLUID = 'edit.clear_selected_fluid_inputs'
+SEL_IK = 'edit.clear_selected_ik'
+SEL_CONTROLS = 'edit.clear_selected_controls'
+SEL_SCULPT = 'edit.clear_selected_sculpt'
 LAYER_CHANNELS = 'edit.unlink_layer_actions'
 LAYER_STATIC = 'edit.clear_layer_static_channels'
 EXPRESSIONS = 'edit.clear_object_expressions'
@@ -36,6 +43,20 @@ _UNLINK_COMMANDS = {'edit.unlink_layer_' + name: data for name, data in _UNLINK.
 BINDINGS = {
     ('maya.common.edit.delete_all_by_type.clips', 'DeleteAllClips'): (
         LAYER_CLIPS, 'Review visible independent objects including unselected ones. Unlink plain NLA clips, keeping tracks and Actions'),
+    ('maya.common.edit.delete_all_by_type.ncloths', 'DeleteAllNCloths'): (
+        SEL_CLOTH, 'Review cloth on selected isolated meshes at the cache start or earlier. All views and rendering are affected'),
+    ('maya.common.edit.delete_all_by_type.nrigids', 'DeleteAllNRigids'): (
+        SEL_COLLISION, 'Review Collision modifiers on selected meshes with no dependent simulations'),
+    ('maya.common.edit.delete_all_by_type.particles', 'DeleteAllParticles'): (
+        SEL_EMITTERS, 'Review independent emitter particle systems on selected meshes. Hair and baked caches are protected'),
+    ('maya.common.edit.delete_all_by_type.fluids', 'DeleteAllFluids'): (
+        SEL_FLUID, 'Review selected mesh flows and effectors only in scenes without a fluid domain'),
+    ('maya.common.edit.delete_all_by_type.ik_handles', 'DeleteAllIKHandles'): (
+        SEL_IK, 'Review selected IK constraints on a static armature and keep all Empty targets, poles and bones'),
+    ('maya.common.edit.delete_all_by_type.controllers', 'DeleteAllControllers'): (
+        SEL_CONTROLS, 'Review bone Copy Location, Rotation, Scale and Transforms constraints with Empty targets. Keep the controllers'),
+    ('maya.common.edit.delete_all_by_type.sculpt_objects', 'DeleteAllSculptObjects'): (
+        SEL_SCULPT, 'Remove a managed Sphere Cast modifier on the selected mesh and keep its group and control object'),
     ('maya.common.edit.delete_by_type.non_particle_expressions', 'DeleteExpressions'): (
         EXPRESSIONS, 'Review scripted drivers on selected object transforms and custom numbers. Keep other drivers'),
     ('maya.common.edit.delete_all_by_type.non_particle_expressions', 'DeleteAllExpressions'): (
@@ -74,6 +95,13 @@ ROWS.update({option: ROWS[body] + '.options' for body, option in OPTIONS.items()
 COMMANDS = frozenset(ROWS)
 LABELS = {**{key: data[1] for key, data in _UNLINK_COMMANDS.items()},
           LAYER_CLIPS: 'Unlink Plain NLA Clips…',
+          SEL_CLOTH: 'Remove Selected Cloth Modifiers…',
+          SEL_COLLISION: 'Remove Selected Collision Modifiers…',
+          SEL_EMITTERS: 'Remove Selected Emitter Systems…',
+          SEL_FLUID: 'Remove Selected Fluid Sources and Effectors…',
+          SEL_IK: 'Remove Empty-Target IK on Selected Armature…',
+          SEL_CONTROLS: 'Remove Empty Copy Constraints on Selected Armature…',
+          SEL_SCULPT: 'Remove Managed Sphere Cast…',
           EXPRESSIONS: 'Remove Selected Object Expression Drivers…',
           SCENE_EXPRESSIONS: 'Remove Scene Object Expression Drivers…',
           RIGID: 'Remove Selected Rigid Bodies…',
@@ -88,6 +116,13 @@ LABELS = {**{key: data[1] for key, data in _UNLINK_COMMANDS.items()},
           CONSTRAINTS: 'Object Constraints...', PATHS: 'Object Motion Path Caches...'}
 ICONS = {**{key: data[2] for key, data in _UNLINK_COMMANDS.items()},
          LAYER_CLIPS: 'NLA',
+         SEL_CLOTH: 'MOD_CLOTH',
+         SEL_COLLISION: 'MOD_PHYSICS',
+         SEL_EMITTERS: 'MOD_PARTICLES',
+         SEL_FLUID: 'MOD_FLUIDSIM',
+         SEL_IK: 'CON_KINEMATIC',
+         SEL_CONTROLS: 'CON_TRANSFORM',
+         SEL_SCULPT: 'MOD_CAST',
          EXPRESSIONS: 'DRIVER',
          SCENE_EXPRESSIONS: 'DRIVER_TRANSFORM',
          RIGID: 'RIGID_BODY',
@@ -101,6 +136,12 @@ def _cleanup(command):
     if command == LAYER_CLIPS:
         from . import clip_unlink
         return clip_unlink
+    if command in {SEL_CLOTH, SEL_COLLISION, SEL_EMITTERS, SEL_FLUID}:
+        from . import simulation_cleanup
+        return simulation_cleanup
+    if command in {SEL_IK, SEL_CONTROLS, SEL_SCULPT}:
+        from . import rig_cleanup
+        return rig_cleanup
     if command in {EXPRESSIONS, EXPRESSION_OPTIONS, SCENE_EXPRESSIONS}:
         from . import driver_cleanup
         return driver_cleanup

@@ -302,6 +302,7 @@ KEY_ICONS = {
     'display.stroke_display_quality.75': 'IPO_CUBIC',
     'display.stroke_display_quality.100': 'IPO_BEZIER',
     'display.stroke_display_quality.custom': 'FCURVE',
+    'display.paint_effects_mesh_display': 'SHADING_SOLID',
     'deform.sculpt': 'MOD_CAST',
     'deform.prune_cluster': 'HOOK',
     'deform.prune_lattice': 'MOD_LATTICE',

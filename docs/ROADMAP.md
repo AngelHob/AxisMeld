@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R781–R791 · 笔画副本、蒙皮控制与分布实例（开发中）
+
+- [回弹](development/2026-12-20-inkspring.md)、[圆管](development/2026-12-20-inpainteffects.md)、[方向](development/2026-12-20-muscledirection.md)、[刚体](development/2026-12-20-mashdynamics.md)与[缓存](development/2026-12-20-musclecache.md)已列入后置验收，保留所有既有入口。
+
 ## 2026-12-20 · R780 补充 · 保留清理活动组入口（开发中）
 
 - 按菜单原行 ID 和正文、参数格去重，R780 的主界面、交互和建模在 4,309 项中接入 4,215 项，剩 94 项。全项目 5,338 项中全部接入 4,316 项，部分接入 34 项，未接入 988 项。仅用于排开发顺序，不代表生产验收或独立功能数。

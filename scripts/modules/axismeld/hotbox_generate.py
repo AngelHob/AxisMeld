@@ -50,6 +50,36 @@ _ACTIONS = {
         'Move selected strokes to a new Grease Pencil object. Moving all leaves the original empty'),
 }
 _INK = {
+    'mesh_quality_attributes': (
+        'ink_tubes', 'PaintEffectsMeshQuality', 'Stroke Tube Copy Settings…',
+        'Create or edit a non-rendering tube curve copy with per-point radii, profile resolution and caps'),
+    'make_collide': (
+        'ink_tubes', 'PfxMakeCollide', 'Push Stroke Points Outside Mesh…',
+        'Shrinkwrap the active layer outside a closed outward mesh across frames and renders. Points only, no dynamics'),
+    'preset_blending': (
+        'ink_blend', 'PfxPresetBlend', 'Blend Grease Pencil Brush Copy…',
+        'Preview a 50/50 mix with another loaded Draw asset. Create a local brush without switching. Cannot undo'),
+    'preset_blending.options': (
+        'ink_blend', 'PresetBlendingWindow', 'Options',
+        'Adjust size and smoothing separately from strength. Find the new asset in the current file'),
+    'brush_animation.make_brush_spring': (
+        'ink_spring', 'MakeBrushSpring', 'Animate an Elastic Stroke Hook…',
+        'Animate a layer Hook with elastic interpolation for 24 frames from the current frame, including renders'),
+    'brush_animation.make_brush_spring.options': (
+        'ink_spring', 'MakeBrushSpringOptions', 'Options',
+        'Choose start, duration, world axis, offset and rebound period'),
+    'brush_animation.loop_brush_animation': (
+        'ink_spring', 'LoopBrushAnimation', 'Repeat Stroke Hook Motion…',
+        'Repeat the Hook motion indefinitely after its last key'),
+    'brush_animation.loop_brush_animation.options': (
+        'ink_spring', 'LoopBrushAnimationOptions', 'Options',
+        'Set the number of extra cycles. Zero repeats indefinitely'),
+    'brush_animation.bake_spring_animation': (
+        'ink_spring', 'BakeSpringAnimation', 'Bake Stroke Hook to a New Action…',
+        'Sample every frame into a linear action and protect the original action with a fake user'),
+    'brush_animation.bake_spring_animation.options': (
+        'ink_spring', 'BakeSpringAnimationOptions', 'Options',
+        'Choose a range and sample interval. Hold endpoint values outside the range'),
     'curve_utilities.set_stroke_control_curves': (
         'stroke_path', 'SetStrokeControlCurves', 'Set Stroke Control Curve (Grease Pencil)…',
         'Link a single stroke to an open curve using a live Geometry Nodes modifier. Future strokes are affected'),
@@ -107,7 +137,8 @@ def binding(row):
     key = ROWS[row['id']]
     suffix = key.removeprefix(_PREFIX)
     maya, label, reason = _ACTIONS[suffix]
-    indicator = 'radio' if suffix in _PLACEMENTS else ''
+    indicator = ('radio' if suffix in _PLACEMENTS else
+                 'checkbox' if suffix == 'preset_blending' else '')
     if (row.get('maya_command') != maya or row.get('indicator', '') != indicator or
             row.get('kind') != 'item' or row.get('children')):
         raise ValueError('Unexpected Generate reference')
@@ -155,6 +186,9 @@ def _view(context):
 def _ink_backend(suffix):
     # Catalog import must stay usable without Blender. Resolve only fixed implementation names.
     from . import stroke_path
+    from . import ink_spring
+    from . import ink_blend
+    from . import ink_tubes
     from . import auto_strokes, ink_controls, ink_curves, ink_latest, ink_modifier, ink_sharing
 
     return {
@@ -164,6 +198,9 @@ def _ink_backend(suffix):
         'ink_latest': ink_latest,
         'ink_modifier': ink_modifier,
         'stroke_path': stroke_path,
+        'ink_spring': ink_spring,
+        'ink_blend': ink_blend,
+        'ink_tubes': ink_tubes,
         'ink_sharing': ink_sharing,
     }[_INK[suffix][0]]
 
