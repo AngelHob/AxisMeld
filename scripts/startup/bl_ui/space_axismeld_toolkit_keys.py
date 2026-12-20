@@ -94,6 +94,127 @@ def _common(context, tool, configs):
             break
 
 
+_CONVERT = {
+    'selection.convert_vert': (0, 'To vertices', '转为点'),
+    'selection.convert_edge': (1, 'To edges', '转为边'),
+    'selection.convert_face': (2, 'To faces', '转为面'),
+}
+_ARROWS = {'LEFT_ARROW': '←', 'RIGHT_ARROW': '→', 'UP_ARROW': '↑', 'DOWN_ARROW': '↓'}
+
+
+def _mesh_bindings(configs, tool_map):
+    """Use the live Mesh items. Reject colliding bindings in the current tool and view."""
+    mesh = configs.user.keymaps.get('Mesh')
+    if not mesh:
+        return {}, {}
+    choices = []
+    arrows = {}
+    for item in mesh.keymap_items:
+        if (not item.active or item.type == 'NONE' or item.any or item.key_modifier != 'NONE' or
+                -1 in (item.shift, item.ctrl, item.alt, item.hyper, item.oskey)):
+            continue
+        if item.idname == 'mesh.loop_select':
+            props = item.properties
+            if (item.type == 'LEFTMOUSE' and item.value == 'DOUBLE_CLICK' and
+                    not (item.ctrl or item.alt or item.hyper or item.oskey) and
+                    props.extend == bool(item.shift) and not (props.toggle or props.deselect) and
+                    not any(props.is_property_set(k) for k in ('object_index', 'edge_index'))):
+                choices.append(('span' if item.shift else 'loop', item))
+        elif item.idname == 'axismeld.pick_walk_loop':
+            if (item.type in _ARROWS and item.value == 'PRESS' and
+                    not (item.ctrl or item.shift or item.alt or item.hyper or item.oskey)):
+                arrows[item.type] = item
+        elif item.map_type == 'KEYBOARD' and item.value in {'PRESS', 'CLICK'}:
+            command = binding_command(mesh, item)
+            if command and command.id in _CONVERT:
+                choices.append((command.id, item))
+
+    # Only inspect peers for the few keys we may display. A disabled preset is not a fallback.
+    peers = {item.type: [] for _, item in choices}
+    for km in configs.user.keymaps:
+        if ('Mesh' not in keymap._map_modes(km) or
+                (km.name.startswith('3D View Tool:') and km.name != tool_map)):
+            continue
+        for item in km.keymap_items:
+            if item.type in peers and item.active:
+                peers[item.type].append(item)
+    bindings = {}
+    for action, item in choices:
+        if not any(other != item and item.compare(other) for other in peers[item.type]):
+            bindings.setdefault(action, item)
+    return bindings, arrows
+
+
+def _walk_rows(context, domain, objects, selected, arrows):
+    from axismeld import context_view, pick_walk
+
+    obj = context.edit_object
+    view = context.space_data
+    if (not arrows or not pick_walk.AXISMELD_OT_pick_walk_loop.poll(context) or
+            (len(objects) > 1 and not pick_walk._group_allowed(context, objects, obj))):
+        return
+    if domain != 1 and (view.axismeld_selection_constraint != 'OFF' or view.axismeld_isolate_session or
+                        not view.overlay.show_overlays or obj.hide_select or
+                        not obj.visible_get(view_layer=context.view_layer, viewport=view) or
+                        context_view.camera_hidden(context, obj)):
+        return
+    if domain == 0:
+        if not bpy.ops.mesh.axismeld_walk_vertex.poll():
+            return
+        groups = [(tuple(_ARROWS), 'Walk vertices', '走选顶点')]
+    elif domain == 1:
+        if any(not mesh.total_edge_sel or mesh.total_face_sel for mesh in selected):
+            return
+        singles = {mesh.total_edge_sel == 1 for mesh in selected}
+        if len(singles) != 1:
+            return
+        one = True in singles
+        groups = [(('LEFT_ARROW', 'RIGHT_ARROW'), 'Select loop' if one else 'Walk loops',
+                   '选循环边' if one else '走选循环边'),
+                  (('UP_ARROW', 'DOWN_ARROW'), 'Select ring' if one else 'Walk rings',
+                   '选并排边' if one else '走选并排边')]
+    else:
+        if any(mesh.total_face_sel < 2 for mesh in selected):
+            return
+        groups = [(('LEFT_ARROW', 'RIGHT_ARROW'), 'Face strip', '扩选或走选面带')]
+    for directions, en, zh in groups:
+        # The original select-more/less fallback on the vertical arrows is intentional.
+        keys = ''.join(_ARROWS[d] for d in directions if d in arrows and pick_walk._free_key(context, arrows[d]))
+        if keys:
+            yield keys, _t(context, en, zh)
+
+
+def _mesh_rows(context, configs, tool_map):
+    from axismeld import modeling_adapter, pick_walk
+
+    mode = tuple(context.tool_settings.mesh_select_mode)
+    obj = context.edit_object
+    if sum(mode) != 1 or not obj or obj != context.active_object or obj.type != 'MESH':
+        return
+    domain = mode.index(True)
+    bindings, arrows = _mesh_bindings(configs, tool_map)
+    click = _t(context, 'Double-click', '双击')
+    if 'loop' in bindings:
+        yield click, _t(context, 'Select loop', '选择循环')
+    # editmesh_select.cc suspends constraints belonging to a different component domain.
+    allowed = ({'OFF', 'ANGLE', 'BORDER', 'LOOP', 'RING'}, {'OFF', 'ANGLE'}, {'OFF', 'BORDER', 'LOOP', 'RING'})
+    if 'span' in bindings and context.space_data.axismeld_selection_constraint in allowed[domain]:
+        yield 'Shift+' + click, _t(context, 'From picked start', '从起点定向扩选')
+
+    objects = tuple(context.objects_in_mode)
+    selected = [o.data for o in objects if o.type == 'MESH' and pick_walk._has_selection(o)]
+    if not selected:
+        return
+    yield from _walk_rows(context, domain, objects, selected, arrows)
+    cache = {}
+    for action, (target, en, zh) in _CONVERT.items():
+        if (domain != target and action in bindings and
+                modeling_adapter.available(context, action, cache=cache, panel_preview=True)[0]):
+            key = _key(context, bindings[action])
+            if key:
+                yield key, _t(context, en, zh)
+
+
 def _ring(context, tool, items):
     offset = tool.idname == 'builtin.offset_edge_loop_cut'
     macro = 'mesh.offset_edge_loops_slide' if offset else 'mesh.loopcut_slide'
@@ -249,6 +370,15 @@ def draw(layout, context):
     definition = item_from_id(context, 'VIEW_3D', tool.idname)
     keymap_name = definition.keymap[0] if definition and definition.keymap else ''
     common = tuple(_common(context, tool, configs))
+    if context.mode == 'EDIT_MESH' and tool_hotbox.current_tool_root(context) in {
+            'tools.select', 'tools.move', 'tools.rotate', 'tools.scale'}:
+        from axismeld import menubar_runtime
+        from .space_axismeld_layout import is_maya_panel
+        source = menubar_runtime.resolve_source(context)
+        if source and source.area == context.area and is_maya_panel(context):
+            # Resolve polls against this sidebar's own viewport, never a larger neighboring view.
+            with menubar_runtime._override(source):
+                common += tuple(_mesh_rows(bpy.context, configs, keymap_name))
     if common:
         _rows(body, context, common)
     if isinstance(keymap_name, str) and keymap_name:

@@ -107,6 +107,9 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
     if command == mask_menu.PIVOT:
         from . import mask_pivot
         return mask_pivot.available(context)
+    if command == mask_menu.CAGE:
+        from . import cage_points
+        return cage_points.available(context)
     if command == mask_menu.PARTICLES:
         from . import particle_mask
         return particle_mask.available(context)
@@ -464,6 +467,9 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         return bpy.ops.axismeld.parameter_pick('INVOKE_DEFAULT', True, mode=mode) if mode else {'CANCELLED'}
     if command == mask_menu.LINES:
         return bpy.ops.axismeld.mask_lines('EXEC_DEFAULT', True) if invoke else {'CANCELLED'}
+    if command == mask_menu.CAGE:
+        from . import cage_points
+        return cage_points.run(context) if invoke else {'CANCELLED'}
     if command in {mask_menu.POINTS, mask_menu.LATTICE}:
         if not invoke:
             return {'CANCELLED'}

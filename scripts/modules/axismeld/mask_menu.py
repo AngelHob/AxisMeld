@@ -15,6 +15,7 @@ LINES = 'selection.mask_lines'
 PARAMETERS = 'selection.mask_parameters'
 LATTICE = 'selection.mask_lattice'
 PARTICLES = 'selection.mask_particle_keys'
+CAGE = 'selection.mask_cage_points'
 PIVOT = 'selection.mask_shared_pivot'
 JOINTS = 'selection.mask_joint_points'
 AXES = 'selection.mask_bone_axes'
@@ -24,12 +25,13 @@ PICK_FIELDS = {
     IMAGES: ('axismeld_pick_image_empties', 'Pick Image Empties', 'Ignore Image Empties'),
     HANDLES: ('axismeld_pick_selection_handles', 'Pick Selection Handles', 'Ignore Selection Handles'),
 }
-COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, PARTICLES, PIVOT, JOINTS, AXES, *PICK_FIELDS))
+COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, PARTICLES, CAGE, PIVOT, JOINTS, AXES, *PICK_FIELDS))
 
 ROWS = {
     _COMPONENT + '.points.all': POINTS,
     _COMPONENT + '.points.lattice': LATTICE,
     _COMPONENT + '.points.particles': PARTICLES,
+    _COMPONENT + '.points.subdiv': CAGE,
     _COMPONENT + '.pivots.all': PIVOT,
     _COMPONENT + '.pivots.joint': JOINTS,
     _COMPONENT + '.misc.axes': AXES,
@@ -73,7 +75,7 @@ _RINGS = {
         ('vertices', 'SE', 'Polygon Vertices'),
         ('lattice', 'S', 'Edit and Show Lattice Points'),
         ('particles', 'W', 'Edit Legacy Hair Points'),
-        ('subdiv', 'SW', 'Subdivision Mesh Points', _SUBDIV),
+        ('subdiv', 'SW', 'Subdivision Cage Points'),
     ),
     _COMPONENT + '.parameters': (
         ('all', 'NE', 'All Parameter Points (Current NURBS)…'),

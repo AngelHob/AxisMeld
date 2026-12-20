@@ -7,6 +7,12 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use an idle Maya mesh view with overlays, outside isolation and clipping': '请在空闲的 Maya 网格视图中开启叠加显示，退出独立显示和裁剪',
+    'Select one editable local single-user mesh or edit only eligible meshes together': '请单选本地单用户可编辑网格，或仅同时编辑符合条件的网格',
+    'Each mesh needs visible faces and one active Subdivision Surface with Edit Mode and On Cage enabled': '每个网格须有可见面，且仅有一个启用编辑模式与笼上显示的细分曲面修改器',
+    'Pick original cage vertices on the subdivision preview. Generated vertices are not selectable.': '拾取细分预览上的原笼顶点。细分生成的顶点不可选',
+    'Subdivision cage picking requires meshes without shape keys': '细分笼拾取不支持带形态键的网格',
+    'Scene Simplify disables viewport subdivision': '场景简化已禁用视区细分',
     'Show weights during transforms. The default ramp goes from blue through yellow to red.': '变换中显示权重。默认色带由蓝经黄过渡到红。',
     'Tap to toggle proportional editing, left-drag to adjust the radius, or middle-drag from zero': '轻按切换软选择，左键拖动调整当前半径，中键拖动从零调整',
     'Shape the influence of the selection from its center to the edge': '编辑选区中心至边缘的影响权重',

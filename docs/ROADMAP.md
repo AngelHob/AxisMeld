@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R509–R511 · 组件环拾取细分笼点，工具包跟随编辑键图（开发中）
+
+- [细分笼入口](development/2026-12-20-mask-cage.md)使用[已有预览](development/2026-12-20-cagepoints.md)和[生效键图](development/2026-12-20-meshkeytips.md)。
+
 ## 2026-12-20 · R505–R508 · 多网格方向键与独显中的定向双击（开发中）
 
 - [起点归属](development/2026-12-20-spanowner.md)接入[受限路径](development/2026-12-20-spanmask.md)。方向键用[多网格移动](development/2026-12-20-walkgroup.md)和[原生投影](development/2026-12-20-walkbatch.md)共享可见性。
