@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R556–R560 · 层菜单可批量指定播放显示，清空或移除层前列出影响范围（开发中）
+
+- [层菜单批量操作](development/2026-12-20-playback-multiselect.md)与[删除计划](development/2026-12-20-deleteplan.md)已衔接[原生层级处理](development/2026-12-20-deletelayerop.md)。未对用户工程执行任何操作，验证后置。
+
 ## 2026-12-20 · R552–R555 · 显示层支持普通、模板和参考类型（开发中）
 
 - [显示层类型](development/2026-12-20-layer-type-display.md)接入原生集合锁和视区线框，明确与播放列、原生布局及多集合路径的边界。后验清单单独保留。

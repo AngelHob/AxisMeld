@@ -6,11 +6,16 @@
  * \ingroup spoutliner
  */
 
+#include <charconv>
 #include <cstring>
+#include <string>
+#include <string_view>
 
 #include "BLI_listbase.hh"
+#include "BLI_map.hh"
 #include "BLI_set.hh"
 #include "BLI_utildefines.hh"
+#include "BLI_vector.hh"
 
 #include "BLT_translation.hh"
 
@@ -18,11 +23,16 @@
 #include "DNA_collection_types.h"
 #include "DNA_layer_types.h"
 #include "DNA_object_types.h"
+#include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_view3d_types.h"
 
+#include "BKE_anim_data.hh"
 #include "BKE_collection.hh"
 #include "BKE_context.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
+#include "BKE_lib_query.hh"
 #include "BKE_library.hh"
 #include "BKE_main.hh"
 #include "BKE_report.hh"
@@ -33,6 +43,8 @@
 #include "ED_object.hh"
 #include "ED_outliner.hh"
 #include "ED_screen.hh"
+
+#include "UI_axismeld_dock.hh"
 
 #include "WM_api.hh"
 #include "WM_message.hh"
@@ -430,6 +442,248 @@ void outliner_collection_delete(
       }
     }
   }
+}
+
+/* The Channel Box confirms the complete batch and owns the undo step. No Outliner
+ * selection is involved and no recursive deletion mode is exposed here. */
+static bool axismeld_layer_writable(Main *bmain, ID *id)
+{
+  return id->session_uid && !(id->tag & (ID_TAG_NO_MAIN | ID_TAG_COPIED_ON_EVAL)) &&
+         !ID_IS_LINKED(id) && !ID_IS_OVERRIDE_LIBRARY(id) && BKE_id_is_editable(bmain, id);
+}
+
+static bool axismeld_delete_layers_poll(bContext *C)
+{
+  wmWindow *win = CTX_wm_window(C);
+  View3D *view = CTX_wm_view3d(C);
+  Scene *scene = CTX_data_scene(C);
+  return win && screen_maya_view_interface(win) && view && !view->localvd &&
+         !(view->flag & V3D_LOCAL_COLLECTIONS) && CTX_wm_region(C) &&
+         CTX_wm_region(C)->regiontype == RGN_TYPE_UI && CTX_data_mode_enum(C) == CTX_MODE_OBJECT &&
+         !ED_screen_animation_playing(CTX_wm_manager(C)) && scene && scene->master_collection &&
+         CTX_data_view_layer(C) && axismeld_layer_writable(CTX_data_main(C), &scene->id);
+}
+
+static bool axismeld_layer_uid(const std::string_view text, unsigned int &uid)
+{
+  if (text.empty() || (text.size() > 1 && text.front() == '0')) {
+    return false;
+  }
+  const char *end = text.data() + text.size();
+  const auto read = std::from_chars(text.data(), end, uid);
+  return read.ec == std::errc() && read.ptr == end;
+}
+
+static bool axismeld_layer_requests(std::string_view text,
+                                    Map<unsigned int, unsigned int> &parents)
+{
+  while (!text.empty()) {
+    const size_t comma = text.find(',');
+    const std::string_view pair = text.substr(0, comma);
+    const size_t colon = pair.find(':');
+    unsigned int uid, parent;
+    if (colon == std::string_view::npos || !axismeld_layer_uid(pair.substr(0, colon), uid) ||
+        !uid || !axismeld_layer_uid(pair.substr(colon + 1), parent) || !parents.add(uid, parent))
+    {
+      return false;
+    }
+    if (comma == std::string_view::npos) {
+      return true;
+    }
+    text.remove_prefix(comma + 1);
+  }
+  return false;
+}
+
+/* Counted users alone miss weak references, including ones inside the expected
+ * parent or scene. Whitelist actual link slots, not their enclosing datablocks. */
+static bool axismeld_layer_links(Main *bmain,
+                                 Scene *scene,
+                                 const Map<Collection *, Collection *> &parents)
+{
+  Set<ID *> protected_ids;
+  Set<Collection *> owners;
+  for (auto item : parents.items()) {
+    protected_ids.add(&item.key->id);
+    owners.add(item.value);
+  }
+  Set<const void *> slots;
+  Set<Collection *> found;
+  for (Collection *owner : owners) {
+    for (CollectionChild &child : owner->children) {
+      if (!child.collection) {
+        return false;
+      }
+      if (Collection *const *expected = parents.lookup_ptr(child.collection)) {
+        if (*expected != owner || !found.add(child.collection)) {
+          return false;
+        }
+        slots.add(&child.collection);
+      }
+    }
+  }
+  if (found.size() != parents.size()) {
+    return false;
+  }
+
+  const auto visit = [&](auto &&self, LayerCollection &layer) -> void {
+    if (layer.collection && parents.contains(layer.collection)) {
+      slots.add(&layer.collection);
+    }
+    for (LayerCollection &child : layer.layer_collections) {
+      self(self, child);
+    }
+  };
+  for (ViewLayer &layer : scene->view_layers) {
+    if (!BKE_view_layer_synced_ensure(*bmain, scene, &layer)) {
+      return false;
+    }
+    for (LayerCollection &root : layer.layer_collections) {
+      visit(visit, root);
+    }
+  }
+  /* Runtime back-links from other children are not external users. */
+  for (Collection &collection : bmain->collections) {
+    if (collection.runtime) {
+      for (CollectionParent &back : collection.runtime->parents) {
+        if (back.collection && parents.contains(back.collection)) {
+          slots.add(&back.collection);
+        }
+      }
+    }
+  }
+
+  bool safe = true;
+  const auto inspect = [&](LibraryIDLinkCallbackData *link) -> int {
+    if (*link->id_pointer && protected_ids.contains(*link->id_pointer) &&
+        !slots.contains(link->id_pointer))
+    {
+      safe = false;
+      return IDWALK_RET_STOP_ITER;
+    }
+    return IDWALK_RET_NOP;
+  };
+  ID *id;
+  FOREACH_MAIN_ID_BEGIN (bmain, id) {
+    /* Bypass the optional Main relations cache, which passes temporary pointer
+     * copies instead of the real addresses of the ID slots. */
+    BKE_library_foreach_ID_link(nullptr, id, inspect, nullptr, IDWALK_READONLY);
+    if (!safe) {
+      return false;
+    }
+  }
+  FOREACH_MAIN_ID_END;
+  return true;
+}
+
+static bool axismeld_layer_batch(Main *bmain,
+                                 Scene *scene,
+                                 const Map<unsigned int, unsigned int> &requests,
+                                 const bool empty_only,
+                                 Vector<Collection *> &targets)
+{
+  Map<Collection *, Collection *> parents;
+  Set<unsigned int> resolved;
+  for (Collection &collection : bmain->collections) {
+    const unsigned int *expected = requests.lookup_ptr(collection.id.session_uid);
+    if (!expected) {
+      continue;
+    }
+    if (&collection == scene->master_collection || !resolved.add(collection.id.session_uid) || !collection.children.is_empty() ||
+        (empty_only && !collection.gobject.is_empty()))
+    {
+      return false;
+    }
+    for (CollectionObject &link : collection.gobject) {
+      Object *ob = link.ob;
+      /* The native add can fail for a cyclic instance before dropping the old link. */
+      if (!ob || ob->mode != OB_MODE_OBJECT || ob->instance_collection ||
+          !axismeld_layer_writable(bmain, &ob->id) || ID_REAL_USERS(ob) < 1)
+      {
+        return false;
+      }
+    }
+
+    Set<Collection *> path;
+    Collection *current = &collection;
+    while (current != scene->master_collection) {
+      if (!path.add(current)) {
+        return false;
+      }
+      if (parents.contains(current)) {
+        break; /* Already traced this ancestor to the same scene root. */
+      }
+      if (!current->runtime || (current->flag & COLLECTION_IS_MASTER) || current->owner_id ||
+          !axismeld_layer_writable(bmain, &current->id) || ID_IS_ASSET(current) ||
+          ID_FAKE_USERS(current) || current->id.us != 1 || current->importer ||
+          !current->exporters.is_empty() || BKE_animdata_from_id(&current->id))
+      {
+        return false;
+      }
+      const CollectionParent *link = current->runtime->parents.first();
+      if (!link || link->next || !link->collection) {
+        return false;
+      }
+      parents.add_new(current, link->collection);
+      current = link->collection;
+    }
+    Collection *parent = parents.lookup(&collection);
+    if (*expected != (parent == scene->master_collection ? 0u : parent->id.session_uid)) {
+      return false;
+    }
+    targets.append(&collection);
+  }
+  return !targets.is_empty() && targets.size() == requests.size() &&
+         axismeld_layer_links(bmain, scene, parents);
+}
+
+static wmOperatorStatus axismeld_delete_layers_exec(bContext *C, wmOperator *op)
+{
+  Main *bmain = CTX_data_main(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  Map<unsigned int, unsigned int> requests;
+  Vector<Collection *> targets;
+  if (!RNA_struct_property_is_set(op->ptr, "empty_only") ||
+      RNA_string_get(op->ptr, "scene_uid") != std::to_string(scene->id.session_uid) ||
+      !axismeld_layer_requests(RNA_string_get(op->ptr, "targets"), requests) ||
+      !axismeld_layer_batch(bmain, scene, requests, RNA_boolean_get(op->ptr, "empty_only"), targets))
+  {
+    BKE_report(op->reports, RPT_WARNING, "Display layers changed or have protected references");
+    return OPERATOR_CANCELLED;
+  }
+
+  const Base *active_before = BKE_view_layer_active_base_get(layer);
+  /* Non-recursive deletion has only one failure case (the master collection).
+   * Every target is a distinct leaf, so none can delete another target. */
+  for (Collection *collection : targets) {
+    BKE_collection_delete(bmain, collection, false);
+  }
+  DEG_id_tag_update(&scene->id, ID_RECALC_SYNC_TO_EVAL);
+  DEG_relations_tag_update(bmain);
+  WM_main_add_notifier(NC_SCENE | ND_LAYER, nullptr);
+  BKE_view_layer_synced_ensure(*bmain, scene, layer);
+  if (active_before != BKE_view_layer_active_base_get(layer)) {
+    WM_msg_publish_rna_prop(CTX_wm_message_bus(C), &scene->id, layer, LayerObjects, active);
+  }
+  ED_outliner_select_sync_from_object_tag(C);
+  return OPERATOR_FINISHED;
+}
+
+void OUTLINER_OT_axismeld_delete_layers(wmOperatorType *ot)
+{
+  ot->name = "Delete Display Layers and Keep Objects";
+  ot->idname = "OUTLINER_OT_axismeld_delete_layers";
+  ot->poll = axismeld_delete_layers_poll;
+  ot->exec = axismeld_delete_layers_exec;
+  ot->flag = OPTYPE_INTERNAL;
+
+  for (const char *key : {"scene_uid", "targets"}) {
+    RNA_def_property_flag(RNA_def_string(ot->srna, key, nullptr, 0, "", ""),
+                          PROP_HIDDEN | PROP_SKIP_SAVE);
+  }
+  RNA_def_property_flag(RNA_def_boolean(ot->srna, "empty_only", false, "", ""),
+                        PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static wmOperatorStatus collection_hierarchy_delete_exec(bContext *C, wmOperator *op)

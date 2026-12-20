@@ -8,7 +8,6 @@ from bpy.props import EnumProperty, StringProperty
 from bpy.types import Menu, Operator
 
 from axismeld import layer_display
-from .space_axismeld_layer_edit import _source
 from .space_axismeld_layout import _t, is_maya_panel
 
 
@@ -30,6 +29,7 @@ def _allowed(context):
 
 
 def _stamp(context, records, selection=None):
+    from .space_axismeld_layer_edit import _source
     identity = (_source(context), context.workspace.session_uid, selection, records)
     return sha256(repr(identity).encode('utf8')).hexdigest()
 

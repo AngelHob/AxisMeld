@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Delete Display Layers and Keep Objects': '删除显示层并保留物体',
+    'Review Layer Changes': '确认层变更',
     'Display Layer Type': '显示层类型',
     'Selected Layer Type': '所选层类型',
     'Layer Playback Display': '显示层播放设置',

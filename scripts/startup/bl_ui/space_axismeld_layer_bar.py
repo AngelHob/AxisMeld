@@ -8,6 +8,7 @@ from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 from bpy.types import Menu, Operator, UIList
 
 from .space_axismeld_layer_edit import _source, _writable
+from . import space_axismeld_layer_membership as membership
 from .space_axismeld_layout import _t, is_maya_panel
 
 
@@ -728,6 +729,7 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
         _draw_current(layout, context, layer)
         if _writable(layer.collection) and bpy.ops.axismeld.layer_edit.poll():
             draw_edit_actions(layout, context, layer.collection, request)
+            membership.draw(layout, context, layer=layer, request=request)
         layout.separator()
 
 
@@ -997,7 +999,7 @@ class VIEW3D_MT_axismeld_layers(Menu):
             layout.separator()
         from . import space_axismeld_layer_playback as playback
         _draw_current(layout, context, context.view_layer.layer_collection, root=True)
-        playback.draw_reset(layout, context)
+        playback.draw_menu(layout, context, state)
         from . import space_axismeld_layer_display as layer_type
         layer_type.draw_menu(layout, context, state)
         source = repr(_source(context))
@@ -1010,6 +1012,7 @@ class VIEW3D_MT_axismeld_layers(Menu):
         _button(layout, source, 'SELECT_EMPTY', _menu_row(state),
                 text=_t(context, 'Select Empty Collection Rows', '选择空集合行'), icon='OUTLINER_COLLECTION')
         _draw_branches(layout, context, state, include_all=True)
+        membership.draw(layout, context)
         layout.separator()
         if len(state.selected) > 1:
             _draw_member_batch(layout, context, state)
@@ -1129,6 +1132,7 @@ def draw_bar(layout, context, *, popup=False):
 
 
 classes = (
+    *membership.classes,
     AXISMELD_OT_layer_name,
     AXISMELD_OT_layer_row,
     AXISMELD_OT_layer_visibility,
