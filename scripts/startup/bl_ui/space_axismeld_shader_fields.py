@@ -72,11 +72,11 @@ def _surface(output, incoming):
     return None
 
 
-def draw(layout, context, material):
+def draw(layout, context, material, *, pinned=False):
     from .space_axismeld_layout import _t
 
     obj = context.active_object
-    if not obj or not material or obj.active_material != material:
+    if not material or (not pinned and (not obj or obj.active_material != material)):
         return
 
     def tr(en, zh):
@@ -114,7 +114,7 @@ def draw(layout, context, material):
     users = material.users - int(material.use_fake_user)
     if users > 1:
         note(tr('Shared material · {} users', '共享材质 · {} 个用户').format(users))
-    if (getattr(obj.data, 'users', 0) > 1 and obj.active_material_index < len(obj.material_slots)
+    if (not pinned and getattr(obj.data, 'users', 0) > 1 and obj.active_material_index < len(obj.material_slots)
             and obj.material_slots[obj.active_material_index].link == 'DATA'):
         note(tr('Shared object data slot', '此材质槽随物体数据共享'))
 

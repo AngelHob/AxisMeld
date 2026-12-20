@@ -6,6 +6,10 @@ from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
 from axismeld import channel_actions, channel_mute, menubar_runtime, panel_node_create, popup_choices
 from . import space_axismeld_attribute_tabs as attribute_tabs
+from . import space_axismeld_attribute_pin as attribute_pin
+from . import space_axismeld_constraint_fields as constraint_fields
+from . import space_axismeld_object_fields as object_fields
+from . import space_axismeld_shape_fields as shape_fields
 from . import space_axismeld_channel_attributes as channel_attributes
 from . import space_axismeld_modifier_fields as modifier_fields
 from . import space_axismeld_shader_fields as shader_fields
@@ -2262,6 +2266,7 @@ def _attribute_page(context, pages):
 
 
 def _remember_attribute_page(context, obj, page):
+    attribute_pin.follow(context)
     key = _attribute_view(context)
     if key not in _attribute_tabs:
         # Discard views closed since the previous selection, including inactive editor tabs.
@@ -2447,50 +2452,35 @@ class AXISMELD_OT_attribute_tab(Operator):
 
 
 def _draw_attribute_data(layout, context, obj):
+    shape_fields.draw(layout, context, obj)
+
+
+def _material_properties(layout, context, material, *, pinned=False):
     from .space_axismeld_layout import _t
-    data = obj.data
-    layout.prop(data, 'name', text='Data')
-    if obj.type == 'LIGHT':
-        layout.prop(data, 'type')
-        layout.prop(data, 'color')
-        layout.prop(data, 'energy')
-    elif obj.type == 'CAMERA':
-        layout.prop(data, 'type')
-        layout.prop(data, 'ortho_scale' if data.type == 'ORTHO' else 'lens')
-        layout.prop(data, 'clip_start')
-        layout.prop(data, 'clip_end')
-    elif obj.type == 'ARMATURE':
-        layout.prop(data, 'display_type')
-        layout.prop(data, 'show_names')
-        layout.prop(data, 'show_axes')
-    elif obj.type == 'MESH' and data.uv_layers:
-        layout.label(text=_t(context, 'UV Maps', 'UV 贴图'), translate=False)
-        layout.template_list('MESH_UL_uvmaps', 'axismeld', data, 'uv_layers', data.uv_layers, 'active_index', rows=2)
-    elif obj.type in {'CURVE', 'SURFACE', 'FONT'}:
-        layout.prop(data, 'resolution_u')
-        layout.prop(data, 'extrude')
-        layout.prop(data, 'bevel_depth')
+    shader_fields.draw(layout, context, material, pinned=pinned)
+    layout.separator()
+    layout.label(text=_t(context, 'Viewport Display', '视口显示'), translate=False)
+    layout.prop(material, 'diffuse_color')
+    layout.prop(material, 'metallic')
+    layout.prop(material, 'roughness')
 
 
 def _draw_attribute_material(layout, context, obj):
-    from .space_axismeld_layout import _t
     if len(obj.material_slots) > 1:
         layout.template_list('MATERIAL_UL_matslots', 'axismeld', obj, 'material_slots',
                              obj, 'active_material_index', rows=2)
     layout.template_ID(obj, 'active_material', new='material.new')
     material = obj.active_material
     if material is not None:
-        shader_fields.draw(layout, context, material)
-        layout.separator()
-        layout.label(text=_t(context, 'Viewport Display', '视口显示'), translate=False)
-        layout.prop(material, 'diffuse_color')
-        layout.prop(material, 'metallic')
-        layout.prop(material, 'roughness')
+        _material_properties(layout, context, material)
 
 
 class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
     bl_category = _ATTRIBUTE
     bl_label = 'Attribute Editor'
+
+    def draw_header(self, context):
+        attribute_pin.draw_header(self.layout, context)
 
     def draw(self, context):
         from .space_axismeld_layout import _t
@@ -2499,25 +2489,26 @@ class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
         pages = _attribute_pages(context)
         page = _attribute_page(context, pages)
         width = context.region.width / context.preferences.system.ui_scale
-        if len(pages) > 1:
-            attribute_tabs.draw(layout, context, pages, page, _attribute_token(context), width)
+        pin = attribute_pin.current(context)
+        pinned = bool(pin and pin.active)
+        if pages:
+            attribute_tabs.draw(layout, context, pages, page, _attribute_token(context), width, focused=not pinned)
 
         obj = context.active_object
         body = layout.column()
         body.use_property_split = width >= 280
-        if page == 'OBJECT':
-            body.prop(obj, 'name', text='Object')
-            body.prop(obj, 'rotation_mode')
-            body.prop(obj, 'display_type')
-            body.prop(obj, 'color')
-            body.prop(obj, 'show_name')
-            body.prop(obj, 'show_in_front')
+        if pinned:
+            attribute_pin.draw_body(body, context, pin)
+        elif page == 'OBJECT':
+            object_fields.draw(body, context, obj)
         elif page in {'SHAPE', 'DATA'}:
             _draw_attribute_data(body, context, obj)
         elif page == 'MATERIAL':
             _draw_attribute_material(body, context, obj)
         elif page and (modifier := attribute_tabs.resolve(obj, page)) is not None:
             attribute_tabs.draw_input(body, context, obj, modifier)
+        elif page and (constraint := attribute_tabs.constraint(obj, page)) is not None:
+            constraint_fields.draw(body, context, obj, constraint)
         elif page == 'BONE':
             bone = _target(context)
             body.prop(bone, 'name', text='Bone')
@@ -2529,7 +2520,11 @@ class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
         else:
             body.label(text='Select an object or bone')
         layout.separator()
-        if width < 260:
+        if pinned:
+            layout.operator('axismeld.properties_window',
+                            text=_t(context, 'Properties · Selection', '完整属性 · 当前选择'),
+                            translate=False, icon='WINDOW')
+        elif width < 260:
             layout.operator('axismeld.properties_window', text=_t(context, 'Full Properties', '完整属性'),
                             translate=False, icon='WINDOW')
         else:
@@ -3495,6 +3490,7 @@ def _reset(_unused):
     _panel_requests.clear()
     _attribute_tabs.clear()
     attribute_tabs.reset()
+    attribute_pin.reset()
     _input_rows.clear()
     _anim_views.clear()
     track_bar.reset()
@@ -3548,6 +3544,7 @@ classes = (
     AXISMELD_OT_properties_window,
     AXISMELD_OT_pin_attribute,
     *attribute_tabs.classes,
+    *attribute_pin.classes,
     AXISMELD_OT_attribute_tab,
     AXISMELD_OT_channel_input,
     AXISMELD_OT_layer_members,

@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Pin in Attribute Editor': '在属性编辑器内固定',
     'Find Attribute Tab': '查找属性页签',
     'Fast Pan': '快速平移',
     'Quickly pan the Outliner or scroll the active tool or attribute panel': '快速平移大纲或滚动当前工具、属性面板。',

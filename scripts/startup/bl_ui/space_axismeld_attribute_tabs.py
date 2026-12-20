@@ -8,6 +8,7 @@ from axismeld import popup_choices
 from .space_axismeld_layout import _t, is_maya_panel
 
 _PREFIX = 'MOD:'
+_CONSTRAINT = 'CON:'
 _INTERNAL = {'COLLISION', 'SURFACE'}
 
 
@@ -15,8 +16,19 @@ def key(modifier):
     return f'{_PREFIX}{modifier.persistent_uid}:{modifier.as_pointer()}'
 
 
+def _constraint_key(item):
+    return f'{_CONSTRAINT}{item.type}:{item.as_pointer()}'
+
+
 def inputs(obj):
-    return {key(modifier): modifier for modifier in obj.modifiers if modifier.type not in _INTERNAL}
+    nodes = {key(modifier): modifier for modifier in obj.modifiers if modifier.type not in _INTERNAL}
+    if obj.mode == 'OBJECT':
+        nodes.update((_constraint_key(con), con) for con in obj.constraints if con.type not in {'IK', 'SPLINE_IK'})
+    return nodes
+
+
+def constraint(obj, page):
+    return inputs(obj).get(page) if page.startswith(_CONSTRAINT) else None
 
 
 def resolve(obj, page):
@@ -26,9 +38,10 @@ def resolve(obj, page):
 def signature(context, obj):
     # Role buttons and input buttons share a token. Reject an old popup, including after reorder.
     inputs = tuple((mod.persistent_uid, mod.as_pointer(), mod.type, mod.name) for mod in obj.modifiers)
+    constraints = tuple((con.as_pointer(), con.type, con.name) for con in obj.constraints)
     return str(hash((context.scene.session_uid, context.workspace.session_uid, context.view_layer.name,
                      obj.data.session_uid if obj.data else None,
-                     obj.active_material.session_uid if obj.active_material else None, inputs)))
+                     obj.active_material.session_uid if obj.active_material else None, inputs, constraints)))
 
 
 def label_icon(context, page, modifiers=None):
@@ -44,17 +57,21 @@ def label_icon(context, page, modifiers=None):
     mod = (modifiers if modifiers is not None else inputs(obj)).get(page)
     if mod is None:
         return '', 'NONE'
+    if page.startswith(_CONSTRAINT):
+        items = bpy.types.Constraint.bl_rna.properties['type'].enum_items
+        icon = items[mod.type].icon if mod.type in items else 'CONSTRAINT'
+        return mod.name, icon if icon and icon != 'NONE' else 'CONSTRAINT'
     return mod.name, ModifierAddMenu.MODIFIER_TYPES_TO_ICONS.get(mod.type, 'MODIFIER')
 
 
-def _button(layout, page, token, current, revision, label='', icon='NONE', step=0):
+def _button(layout, page, token, current, revision, label='', icon='NONE', step=0, *, focused=True):
     op = layout.operator('axismeld.attribute_tab', text=label, translate=False, icon=icon,
-                         depress=not step and current == page)
+                         depress=focused and not step and current == page)
     op.page, op.token, op.step, op.current, op.revision = page, token, step, current, revision
 
 
-def draw(layout, context, pages, current, token, width):
-    if len(pages) < 2:
+def draw(layout, context, pages, current, token, width, *, focused=True):
+    if not pages or (focused and len(pages) < 2):
         return
     row = layout.row(align=True)
     row.context_string_set('axismeld_attribute_current_page', current)
@@ -79,7 +96,7 @@ def draw(layout, context, pages, current, token, width):
             text = ''
         elif available / count < 86:
             icon = 'NONE'
-        _button(slots, page, token, current, revision, text, icon)
+        _button(slots, page, token, current, revision, text, icon, focused=focused)
     if arrows:
         _button(row, current, token, current, revision, icon='TRIA_RIGHT', step=1)
 
@@ -171,14 +188,14 @@ def draw_list(layout, context, pages, current, token):
         _button(col, page, token, current, revision, label, 'CHECKMARK' if current == page else icon)
 
 
-def draw_input(layout, context, obj, modifier):
+def draw_input(layout, context, obj, modifier, *, pinned=False):
     from . import space_axismeld_modifier_fields as controls
 
     col = layout.column(align=True)
     col.use_property_split = False
     col.use_property_decorate = False
     if (context.mode != 'OBJECT' or obj.library or obj.override_library or not obj.is_editable or
-            tuple(context.selected_objects) != (obj,)):
+            (not pinned and tuple(context.selected_objects) != (obj,))):
         col.label(text=_t(context, 'Read only', '只读'), icon='LOCKED', translate=False)
         col = col.column(align=True)
         col.enabled = False
@@ -187,6 +204,6 @@ def draw_input(layout, context, obj, modifier):
     row.prop(modifier, 'show_viewport', text=_t(context, 'Viewport', '视区'), translate=False, toggle=True)
     row.prop(modifier, 'show_render', text=_t(context, 'Render', '渲染'), translate=False, toggle=True)
     col.separator()
-    if not controls.draw(col, context, obj, modifier):
+    if not controls.draw(col, context, obj, modifier, pinned=pinned):
         layout.label(text=_t(context, 'More in Full Properties', '更多设置见完整属性'),
                      translate=False, icon='INFO')

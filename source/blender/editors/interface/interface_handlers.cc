@@ -1795,10 +1795,25 @@ static void apply_but_CURVEPROFILE(bContext *C, Button *but, HandleButtonData *d
 /** \name Button Drag Multi-Number
  * \{ */
 
-/* A transform or light table row belongs to one target. Neither Alt nor a
- * drag across another row should turn one cell edit into a selection edit. */
+/* Only the direct RNA controls in the pinned body opt in, not its commands. */
+static bool axismeld_pinned_attribute(const Button *but)
+{
+  if (but->optype || but->type == ButtonType::Decorator || !but->rnaprop ||
+      !but->rnapoin.type || !but->rnapoin.data)
+  {
+    return false;
+  }
+  const auto marker = button_context_string_get(but, "axismeld_pinned_attribute");
+  return marker && *marker == "1";
+}
+
+/* Fixed attributes and transform/light table cells belong to one target. Neither Alt
+ * nor a drag across another row should turn one cell edit into a selection edit. */
 static bool axismeld_attribute_cell(const Button *but)
 {
+  if (axismeld_pinned_attribute(but)) {
+    return true;
+  }
   if (!but->rnapoin.type || !but->rnaprop || RNA_property_type(but->rnaprop) != PROP_FLOAT) {
     return false;
   }
@@ -2061,7 +2076,8 @@ static void multibut_states_apply(bContext *C, HandleButtonData *data, Block *bl
 
 static bool drag_toggle_but_is_supported(const Button *but)
 {
-  if (but->flag & BUT_DISABLED) {
+  /* Shared by the press and by every button intersected during a toggle stroke. */
+  if ((but->flag & BUT_DISABLED) || axismeld_pinned_attribute(but)) {
     return false;
   }
   if (button_is_bool(but)) {
@@ -2383,7 +2399,7 @@ static bool but_is_drag_toggle(const Button *but)
 static bool axismeld_channel_field(const Button *but)
 {
   if (but->rnapoin.type != RNA_Object || !but->rnaprop || but->rnaindex < 0 ||
-      RNA_property_type(but->rnaprop) != PROP_FLOAT)
+      RNA_property_type(but->rnaprop) != PROP_FLOAT || axismeld_pinned_attribute(but))
   {
     return false;
   }

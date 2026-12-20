@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R500–R504 · 属性编辑器内固定目标、对象约束和形状数据（开发中）
+
+- [侧栏图钉](development/2026-12-20-attribute-inline-pin.md)及[输入边界](development/2026-12-20-pinfocus.md)与[对象](development/2026-12-20-attribute-object.md)、[约束](development/2026-12-20-attrconstraints.md)和[数据](development/2026-12-20-attrshape.md)共用原生属性。
+
 ## 2026-12-20 · R495–R499 · 属性编辑器按输入切页和材质表面控件（开发中）
 
 - [属性页签](development/2026-12-20-attribute-input-tabs.md) 接入[滚轮](development/2026-12-20-tabwheel.md)、[长链查找](development/2026-12-20-attribute-find.md)、[修改器](development/2026-12-20-modfields.md)及[材质](development/2026-12-20-shaderfields.md)。

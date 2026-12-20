@@ -43,7 +43,7 @@ def fields(modifier):
     return tuple(name for name in names if hasattr(modifier, name))
 
 
-def draw(layout, context, obj, modifier):
+def draw(layout, context, obj, modifier, *, pinned=False):
     """Return whether any fields were drawn. The surrounding tab owns stack operations."""
     from .space_axismeld_layout import _t
 
@@ -56,9 +56,9 @@ def draw(layout, context, obj, modifier):
     col = layout.column(align=True)
     col.use_property_decorate = False
     col.use_property_split = True
-    col.enabled = (context.mode == 'OBJECT' and context.active_object == obj and
+    col.enabled = (context.mode == 'OBJECT' and (pinned or context.active_object == obj) and
                    obj.is_editable and not obj.library and not obj.override_library and
-                   tuple(context.selected_objects) == (obj,))
+                   (pinned or tuple(context.selected_objects) == (obj,)))
     drawn = False
 
     def get(name):
