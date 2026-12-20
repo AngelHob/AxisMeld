@@ -7886,7 +7886,7 @@ static int knife_loop_hover_mode(const bContext *C, const wmEvent &event, const 
   }
   /* Do not advertise an action removed or replaced by the user's tool keymap. */
   wmEvent click = event;
-  click.type = button;
+  click.type = wmEventType(button);
   click.val = KM_PRESS;
   for (const wmKeyMapItem &item : map->items) {
     if (!(item.flag & KMI_INACTIVE) && WM_event_match(&click, &item)) {

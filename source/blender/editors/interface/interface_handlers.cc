@@ -2132,7 +2132,7 @@ static bool drag_toggle_but_pushed_state(Button *but)
  * Only the Channel Box's own layer body has a clipped, independent eye column. */
 static bool axismeld_layer_eye(const Button &but)
 {
-  if (!but.rnaprop || but.rnapoin.type != &RNA_LayerCollection || !but.block->panel ||
+  if (!but.rnaprop || but.rnapoin.type != RNA_LayerCollection || !but.block->panel ||
       !but.block->panel->type)
   {
     return false;
@@ -2484,7 +2484,7 @@ static bool axismeld_channel_writable(PointerRNA &ptr,
     }
     /* An Action may mask the UI driver flag. Use the complete escaped bone path. */
     AnimData *adt = BKE_animdata_from_id(ptr.owner_id);
-    if (adt && adt->drivers.first) {
+    if (adt && !adt->drivers.is_empty()) {
       const auto path = RNA_path_from_ID_to_property(&ptr, prop);
       return path && !BKE_fcurve_find(&adt->drivers, path->c_str(), index);
     }

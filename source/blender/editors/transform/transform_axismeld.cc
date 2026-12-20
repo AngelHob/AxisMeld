@@ -19,6 +19,7 @@
 #include "BKE_wm_runtime.hh"
 #include "BLI_array.hh"
 #include "BLI_index_mask.hh"
+#include "BLI_listbase_iterator.hh"
 #include "BLI_map.hh"
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix.hh"

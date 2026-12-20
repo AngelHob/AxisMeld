@@ -20,6 +20,7 @@
 #include "BLI_array.hh"
 #include "BLI_kdtree.hh"
 #include "BLI_linklist_stack.hh"
+#include "BLI_listbase_iterator.hh"
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix.hh"
 #include "BLI_math_matrix_c.hh"

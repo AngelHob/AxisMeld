@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include <cmath>
+#include <cstddef>
 
 #include "BKE_context.hh"
 #include "BKE_editmesh.hh"
@@ -210,6 +211,11 @@ struct HotboxData : HotboxVisual {
   std::vector<std::string> return_path;
   bool center_return_armed = false;
 };
+
+template<typename T, std::size_t N> static constexpr Span<T> hotbox_choices(const T (&items)[N])
+{
+  return Span<T>(items, int64_t(N));
+}
 
 #include "view3d_axismeld_key_mark.inc"
 
@@ -2336,21 +2342,22 @@ static constexpr RingChoice weld_choices[] = {
 static Span<RingChoice> ring_menu_choices(const RingMenuState &state)
 {
   if (state.crease) {
-    return Span<RingChoice>(crease_choices);
+    return hotbox_choices(crease_choices);
   }
   if (state.target_weld) {
-    return Span<RingChoice>(weld_choices);
+    return hotbox_choices(weld_choices);
   }
   if (state.connect) {
-    return Span<RingChoice>(connect_choices);
+    return hotbox_choices(connect_choices);
   }
   if (state.quad_draw) {
-    return Span<RingChoice>(quad_draw_choices);
+    return hotbox_choices(quad_draw_choices);
   }
   if (state.edge_slide) {
-    return Span<RingChoice>(edge_slide_choices);
+    return hotbox_choices(edge_slide_choices);
   }
-  return state.offset ? Span<RingChoice>(offset_choices) : Span<RingChoice>(ring_choices);
+  return state.offset ? hotbox_choices(offset_choices)
+                      : hotbox_choices(ring_choices);
 }
 
 static const char *ring_macro_id(const bool offset)
@@ -3009,7 +3016,8 @@ static constexpr KnifeChoice knife_slice_choices[] = {
 
 static Span<KnifeChoice> knife_menu_choices(const KnifeMenuState &state)
 {
-  return state.slicing ? Span<KnifeChoice>(knife_slice_choices) : Span<KnifeChoice>(knife_choices);
+  return state.slicing ? hotbox_choices(knife_slice_choices)
+                       : hotbox_choices(knife_choices);
 }
 
 static bool knife_choice_enabled(const KnifeMenuState &state, const KnifeChoice &choice)

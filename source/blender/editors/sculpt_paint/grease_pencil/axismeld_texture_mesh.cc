@@ -73,9 +73,9 @@ static Foreground default_mask(const ImBuf &image)
     }
   }
   else {
-    const uchar *pixels = image.byte_data();
+    const uchar *byte_pixels = image.byte_data();
     for (const int i : IndexRange(count)) {
-      if (pixels[i * 4 + 3] != 255) {
+      if (byte_pixels[i * 4 + 3] != 255) {
         return Foreground::Alpha;
       }
     }

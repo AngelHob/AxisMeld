@@ -18,6 +18,7 @@
 #include "MEM_guardedalloc.h"
 
 #include "BLI_bitmap.hh"
+#include "BLI_listbase_iterator.hh"
 #include "BLI_map.hh"
 #include "BLI_set.hh"
 #include "BLI_string.hh"
@@ -243,7 +244,7 @@ static bool walk_bases_valid(const ViewContext &vc, const Span<Base *> bases)
    * Never de-duplicate shared data or infer the active object from draw order. */
   for (const Base *base : bases) {
     const Object *ob = base->object;
-    if (ob->type != OB_MESH || !ob->data || ob->data->us != 1 || ob->modifiers.first ||
+    if (ob->type != OB_MESH || !ob->data || ob->data->us != 1 || !ob->modifiers.is_empty() ||
         id_cast<const Mesh *>(ob->data)->key || ob->dt < OB_SOLID ||
         (ob->dtx & OB_DRAW_IN_FRONT) || (ob->transflag & OB_DUPLI) ||
         !BKE_base_is_visible(vc.v3d, base) || ED_view3d_axismeld_camera_hidden(vc.C, ob))

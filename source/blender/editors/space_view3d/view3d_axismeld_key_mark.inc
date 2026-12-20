@@ -138,8 +138,8 @@ static bool post_key_mark(bContext *C, HotboxData &data, MenuSnapshot &next)
     root.children.push_back(std::move(menu));
     return true;
   };
-  if (!submenu(".keys", "W", zh ? "关键帧" : "Keys", key_actions) ||
-      !submenu(".tangents", "E", zh ? "切线" : "Tangents", tangent_actions))
+  if (!submenu(".keys", "W", zh ? "关键帧" : "Keys", hotbox_choices(key_actions)) ||
+      !submenu(".tangents", "E", zh ? "切线" : "Tangents", hotbox_choices(tangent_actions)))
   {
     return false;
   }

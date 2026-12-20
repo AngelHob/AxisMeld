@@ -96,12 +96,13 @@ static bool ring_strip(const Set<BMEdge *> &edges,
       return false;
     }
     ends += int(boundary);
+    const int expected_valence = boundary ? 3 : 4;
     for (BMVert *v : {edge->v1, edge->v2}) {
       if (!endpoints.add(v) || !BM_vert_is_manifold(v)) {
         return false;
       }
       if (collapse && (BM_vert_is_boundary(v) != boundary ||
-                       !BM_vert_edge_count_is_equal(v, boundary ? 3 : 4)))
+                       !BM_vert_edge_count_is_equal(v, expected_valence)))
       {
         return false;
       }
@@ -145,7 +146,8 @@ static bool loop_strip(const Set<BMEdge *> &path, Set<BMEdge *> &rails, int &ver
   int ends = 0;
   for (BMVert *v : vertices) {
     const bool boundary = BM_vert_is_boundary(v);
-    if (!BM_vert_is_manifold(v) || !BM_vert_edge_count_is_equal(v, boundary ? 3 : 4)) {
+    const int expected_valence = boundary ? 3 : 4;
+    if (!BM_vert_is_manifold(v) || !BM_vert_edge_count_is_equal(v, expected_valence)) {
       return false;
     }
     ends += int(boundary);

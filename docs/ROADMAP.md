@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R870–R874 · 编辑器编译和边环保护（逐项验证）
+
+- [迭代器与编辑器](development/2026-12-20-nativeincludes.md)、[网格](development/2026-12-20-meshcompile.md)、[视区](development/2026-12-20-viewcompile.md)和[操作保护](development/2026-12-20-loopvalence.md)与原生构建同步。
+
 ## 2026-12-20 · R866–R869 · 主界面快捷键与热盒（逐项验证）
 
 - [键图](development/2026-12-20-regeneratekeys.md)、[场景装配菜单](development/2026-12-20-assemblymenu.md)、[视区雾效](development/2026-12-20-fogdefaults.md)及[中文缺项](development/2026-12-20-localizedrows.md)已进入逐项验证。

@@ -16,6 +16,7 @@
 #include "BKE_report.hh"
 #include "BKE_wm_runtime.hh"
 
+#include "BLI_listbase_iterator.hh"
 #include "BLI_string.hh"
 #include "BLI_vector.hh"
 

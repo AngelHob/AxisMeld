@@ -22,6 +22,7 @@
 #include "BKE_curve.hh"
 #include "BKE_idprop.hh"
 #include "BKE_lib_id.hh"
+#include "BKE_library.hh"
 #include "BKE_report.hh"
 
 #include "ED_curve.hh"

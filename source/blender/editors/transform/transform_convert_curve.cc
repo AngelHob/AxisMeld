@@ -26,6 +26,7 @@
 #include "BKE_context.hh"
 #include "BKE_curve.hh"
 #include "BKE_lib_id.hh"
+#include "BKE_library.hh"
 
 #include "ED_object.hh"
 #include "ED_view3d.hh"

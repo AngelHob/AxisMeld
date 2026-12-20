@@ -3105,11 +3105,13 @@ static bool axismeld_pick_span_ends(bContext *C,
   BMVert *vert = nullptr;
   BMEdge *edge = nullptr;
   BMFace *face = nullptr;
-  int index = -1;
+  uint index = uint(-1);
   if (!XRAY_FLAG_ENABLED(v3d)) {
-    if (!EDBM_unified_findnearest(&vc, bases, &index, &vert, &edge, &face)) {
+    int base_index = -1;
+    if (!EDBM_unified_findnearest(&vc, bases, &base_index, &vert, &edge, &face) || base_index < 0) {
       return false;
     }
+    index = uint(base_index);
   }
   else {
     /* Re-pick the first click without X-Ray cycling to a different element underneath. */
@@ -3129,7 +3131,7 @@ static bool axismeld_pick_span_ends(bContext *C,
   BMElem *hit = vert ? reinterpret_cast<BMElem *>(vert) :
                 edge ? reinterpret_cast<BMElem *>(edge) :
                        reinterpret_cast<BMElem *>(face);
-  if (index < 0 || index >= bases.size() || bases[index] != active || hit != last->ele) {
+  if (index >= bases.size() || bases[index] != active || hit != last->ele) {
     return false;
   }
   r_object = object;

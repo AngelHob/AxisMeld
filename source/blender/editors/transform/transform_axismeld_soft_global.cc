@@ -37,6 +37,7 @@
 #include "BKE_object.hh"
 #include "BKE_report.hh"
 
+#include "BLT_lang.hh"
 #include "BLT_translation.hh"
 #include "DEG_depsgraph.hh"
 #include "ED_transform.hh"

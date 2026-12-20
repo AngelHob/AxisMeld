@@ -13,6 +13,7 @@
 #include "DNA_scene_types.h"
 #include "DNA_space_types.h"
 
+#include "BLI_listbase_iterator.hh"
 #include "BLI_map.hh"
 #include "BLI_set.hh"
 #include "BLI_vector.hh"
