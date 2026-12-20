@@ -32,6 +32,8 @@ def command_allowed(identifier, parent, direction, command):
     if command not in PARENTS:
         return False
     if marking_profile.branch(parent):
+        if direction is None:
+            return marking_profile.list_slot(identifier, parent)
         return direction in marking_profile.DIRECTIONS and identifier == parent + '.' + direction
     return bool(parent) and command == identifier and PARENTS[command] == parent
 
@@ -82,6 +84,14 @@ def attach(context, menus, settings, *, personal_only=False):
     marking_profile.validate_menus(personal, partial=False)
     labels = action_labels()
 
+    def action_row(path, slot, direction, action, caption):
+        if not caption:
+            caption = labels[action]
+            if context is not None:
+                from .translations import iface
+                caption = iface(caption, 'AxisMeld Maya')
+        return row(path, _ENTRIES[action][1], (slot, direction, caption, action), slot=slot)
+
     def expand(key, path):
         menu = personal[key]
         children = []
@@ -95,13 +105,13 @@ def attach(context, menus, settings, *, personal_only=False):
                 children.append(_node(slot, 'menu', caption or personal[action]['label'], direction=direction,
                                       presentation='radial', children=expand(action, slot)))
                 continue
-            if not caption:
-                caption = labels[action]
-                if context is not None:
-                    from .translations import iface
-                    caption = iface(caption, 'AxisMeld Maya')
-            entry = (direction.lower(), direction, caption, action)
-            children.append(row(path, _ENTRIES[action][1], entry, slot=slot))
+            children.append(action_row(path, slot, direction, action, caption))
+        for number, entry in enumerate(menu.get('rows', ()), 1):
+            slot = f'{path}.row{number}'
+            if entry is None:
+                children.append(_node(slot, 'separator', '', enabled=False))
+            else:
+                children.append(action_row(path, slot, None, entry['action'], entry.get('label')))
         return children
 
     used = bound_menus(settings)

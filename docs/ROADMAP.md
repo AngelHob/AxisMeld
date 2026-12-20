@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R597–R600 · 个人标记菜单加入下方普通列表（开发中）
+
+- [普通列表](development/2026-12-20-marking-list.md) 串联[编辑器](development/2026-12-20-markrows.md)、[原生布局](development/2026-12-20-markdraw.md)及[命令边界](development/2026-12-20-marktail.md)。
+
 ## 2026-12-20 · R593–R596 · 多切割可直接溶解鼠标下高亮的内部边（开发中）
 
 - [多切割空闲入口](development/2026-12-20-multicut-edge-entry.md) 关联[边溶解](development/2026-12-20-knifeedge.md)、[高亮拾取](development/2026-12-20-knifehover.md)与[键图](development/2026-12-20-knifedel.md)。

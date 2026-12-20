@@ -9,7 +9,8 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 from . import hotbox_catalog, hotbox_runtime, hotbox_zones, translations
-from .marking_profile import CUSTOM, DIRECTIONS, MENU_LABELS, ZONES, default_buttons, default_menus, link_error
+from .marking_profile import (CUSTOM, DIRECTIONS, MENU_LABELS, ROW_LIMIT, ZONES,
+                              default_buttons, default_menus, link_error)
 
 
 _BUTTONS = ('LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE')
@@ -32,11 +33,18 @@ _ASSIGN_TOOLS = (
 )
 _ITEM_TOOLS = tuple((f'{verb}_item_{direction}', verb, direction)
                     for direction in DIRECTIONS for verb in ('copy', 'paste'))
+_ROW_TOOLS = {
+    'up': ('TRIA_UP', 'Move Up / 上移'),
+    'down': ('TRIA_DOWN', 'Move Down / 下移'),
+    'insert': ('ADD', 'Insert Above / 在上方插入'),
+    'divider': ('REMOVE', 'Insert Separator Above / 在上方插入分隔线'),
+    'delete': ('X', 'Remove Row / 移除此行'),
+}
 _PAGE_TOOLS = {
     'copy_ring': ('Copy Page / 复制整页',
-                  'Copy eight actions and labels in this dialog / 复制八个方向的操作和标题，仅在此对话框有效'),
+                  'Copy directions and lower list / 复制八向与下方列表，仅在此对话框有效'),
     'paste_ring': ('Paste Page / 粘贴整页',
-                   'Replace eight directions and keep the page name / 替换八个方向并保留本页名称'),
+                   'Replace directions and lower list, keeping the page name / 替换八向与下方列表并保留本页名称'),
     'undo_ring': ('Undo Page Edit / 撤回本页修改', ''),
     'redo_ring': ('Redo Page Edit / 重做本页修改', ''),
 }
@@ -62,6 +70,10 @@ def _choices(kind, chinese):
         for i, key in enumerate(CUSTOM, 1):
             entries[key] = ('子菜单 · 个人 ' if chinese else 'Submenu · Personal ') + str(i)
         source = hotbox_zones.action_labels().items()
+    elif kind == 'row':
+        entries.clear()
+        source = ((key, label) for key, label in hotbox_zones.action_labels().items()
+                  if key in hotbox_zones.PARENTS and key not in CUSTOM)
     elif kind == 'center':
         source = (*hotbox_catalog.center_menu_choices(), *hotbox_catalog.registered_menu_choices())
     else:
@@ -69,7 +81,7 @@ def _choices(kind, chinese):
     for key, label in source:
         if key and key != 'none' and key not in entries:
             entries[key] = translations.iface(label, 'AxisMeld') if chinese else label
-    if kind != 'action':
+    if kind not in {'action', 'row'}:
         for key, names in _BUILTINS.items():
             entries[key] = names[int(chinese)]
         for i, key in enumerate(CUSTOM, 1):
@@ -101,9 +113,61 @@ def _link_message(menus, zh):
         return '子菜单不能指向自身或形成循环。请更换或清空引用。' if zh else (
             'A submenu links back to itself. Change or clear a link.')
     if error:
-        return '展开的子菜单已超出容量，请减少引用。' if zh else (
-            'Expanded menus exceed capacity. Remove some submenu links.')
+        return '菜单展开后超出容量，请减少引用或列表行。' if zh else (
+            'Expanded menus exceed capacity. Remove links or list rows.')
     return ''
+
+
+def _row_values(entry, zh):
+    names = _choices('row', zh)[0]
+    return tuple(None if row is None else (names[row['action']], row.get('label', ''))
+                 for row in entry.get('rows', ()))
+
+
+def _row_data(rows, i, zh):
+    lookup = _choices('row', zh)[1]
+    result = []
+    for n, row in enumerate(rows, 1):
+        if row is None:
+            result.append(None)
+            continue
+        action = lookup.get(row[0])
+        if not action:
+            raise ValueError(f'个人菜单 {i} 第 {n} 行需选择操作。' if zh else
+                             f'Personal {i}, row {n}: choose a listed action.')
+        label = row[1].strip()
+        if label and (len(label) > 24 or not label.isprintable()):
+            raise ValueError(f'个人菜单 {i} 第 {n} 行标题限 24 个可显示字符。' if zh else
+                             f'Personal {i}, row {n}: use up to 24 printable characters.')
+        result.append({'action': action, **({'label': label} if label else {})})
+    return result
+
+
+def _changed_rows(rows, verb, n):
+    # None marks a separator. A blank action is an unfinished draft, never a separator.
+    if verb in {'insert', 'divider'}:
+        if len(rows) >= ROW_LIMIT:
+            return None
+        row = None if verb == 'divider' else ('', '')
+        result = rows[:n] + (row,) + rows[n:]
+    elif verb == 'delete':
+        result = []
+        for j, row in enumerate(rows):
+            if j != n and (row is not None or (result and result[-1] is not None)):
+                result.append(row)
+        if result and result[-1] is None:
+            result.pop()
+        return tuple(result)
+    else:
+        other = n + (-1 if verb == 'up' else 1)
+        if not 0 <= other < len(rows):
+            return None
+        result = list(rows)
+        result[n], result[other] = result[other], result[n]
+    if (result[0] is None or result[-1] is None or
+            any(a is b is None for a, b in zip(result, result[1:]))):
+        return None
+    return tuple(result)
 
 
 def _assignment_fields(settings):
@@ -184,6 +248,8 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
     rmb_popups: BoolProperty(options={'SKIP_SAVE'})
     edit_shortcut: BoolProperty(options={'SKIP_SAVE'})
     edit_labels: BoolProperty(options={'SKIP_SAVE'})
+    lower_list: BoolProperty(options={'SKIP_SAVE'})
+    append_row: BoolProperty(options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
         zh = self._chinese = _zh(context)
@@ -194,10 +260,17 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         self._shortcut_page = self.page = 'ASSIGN'
         self.edit_shortcut = False
         self.edit_labels = False
+        self.lower_list = False
+        self._separators = {}
         self.rmb_popups = self._draft.get('center_rmb_popups', False)
         for i, menu in enumerate(CUSTOM, 1):
             entry = self._draft['marking_menus'][menu]
             setattr(self, f'label_{i}', entry['label'])
+            try:
+                self._set_rows(i, _row_values(entry, zh))
+            except KeyError:
+                self.report({'WARNING'}, '无法识别列表操作。' if zh else 'Unknown list action.')
+                return {'CANCELLED'}
             for direction in DIRECTIONS:
                 setattr(self, f'caption_{i}_{direction}', entry.get('labels', {}).get(direction, ''))
         for prop, kind, values, key in _fields(self._draft):
@@ -255,10 +328,20 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         for field, value in zip(self._assignment_props, self._past[-1]):
             setattr(self, field, value)
 
+    def _set_rows(self, i, rows):
+        self._separators[i] = tuple(row is None for row in rows)
+        for n, row in enumerate(rows):
+            action, caption = row or ('', '')
+            setattr(self, f'row_action_{i}_{n}', action)
+            setattr(self, f'row_label_{i}_{n}', caption)
+
     def _snapshot(self, i):
         return (getattr(self, f'label_{i}'),
                 tuple((getattr(self, f'item_{i}_{d}'), getattr(self, f'caption_{i}_{d}'))
-                      for d in DIRECTIONS))
+                      for d in DIRECTIONS),
+                tuple(None if divider else (getattr(self, f'row_action_{i}_{n}'),
+                                            getattr(self, f'row_label_{i}_{n}'))
+                      for n, divider in enumerate(self._separators[i])))
 
     def _search_changes(self, i):
         # Only a manual search replaces an action without supplying a new caption.
@@ -267,6 +350,9 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         for direction, (action, _) in zip(DIRECTIONS, previous):
             if getattr(self, f'item_{i}_{direction}') != action:
                 setattr(self, f'caption_{i}_{direction}', '')
+        for n, row in enumerate(self._history[i][-1][2]):
+            if row is not None and getattr(self, f'row_action_{i}_{n}') != row[0]:
+                setattr(self, f'row_label_{i}_{n}', '')
         self._remember(i)
 
     def _remember(self, i):
@@ -282,9 +368,14 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         lookup = _choices('action', self._chinese)[1]
         menus = {}
         for i, key in enumerate(CUSTOM, 1):
-            items = values if i == replace else self._snapshot(i)[1]
+            items, rows = values if i == replace else self._snapshot(i)[1:]
             menus[key] = {'actions': {d: lookup.get(label)
                                       for d, (label, _) in zip(DIRECTIONS, items)}}
+            if rows:
+                try:
+                    menus[key]['rows'] = _row_data(rows, i, self._chinese)
+                except ValueError as error:
+                    return str(error)
         return _link_message(menus, self._chinese)
 
     def _copy_ring(self, i, values):
@@ -296,46 +387,54 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         if not any(lookup.get(label) for label, _ in values):
             self._page_warning = '请至少保留一个操作。' if zh else 'Assign an action before copying.'
             return
+        rows = self._snapshot(i)[2]
+        try:
+            _row_data(rows, i, zh)
+        except ValueError as error:
+            self._page_warning = str(error)
+            return
         # Frozen search choices keep the same identifiers throughout this dialog.
         # Empty slots overwrite destination captions as well as actions.
-        self._copied_ring = (i, tuple((label, caption if lookup.get(label) else '')
-                                      for label, caption in values))
+        self._copied_ring = (i, (tuple((label, caption if lookup.get(label) else '')
+                                       for label, caption in values), rows))
 
     def _organize(self, i, action):
         history = self._history[i]
-        name, values = history[-1]
+        name, values, rows = history[-1]
         if action == 'undo_ring':
             if len(history) < 2:
                 return
             self._redo[i].append(history.pop())
-            name, values = history[-1]
+            name, values, rows = history[-1]
         elif action == 'redo_ring':
             if not self._redo[i]:
                 return
             history.append(self._redo[i].pop())
-            name, values = history[-1]
+            name, values, rows = history[-1]
         elif action == 'copy_ring':
             self._copy_ring(i, values)
             return
         elif action == 'paste_ring':
             if not self._copied_ring or self._copied_ring[0] == i:
                 return
-            values = self._copied_ring[1]
-            self._page_warning = self._ring_warning(i, values)
+            values, rows = self._copied_ring[1]
+            self._page_warning = self._ring_warning(i, (values, rows))
             if self._page_warning:
                 return
         elif action == 'defaults':
             template = default_menus()[CUSTOM[i - 1]]
             labels = _choices('action', self._chinese)[0]
             name = template['label']
+            rows = _row_values(template, self._chinese)
             values = tuple((labels[template['actions'][d]], template.get('labels', {}).get(d, ''))
                            for d in DIRECTIONS)
         elif action.startswith('copy_from_'):
-            name, values = self._snapshot(int(action.removeprefix('copy_from_')))
+            name, values, rows = self._snapshot(int(action.removeprefix('copy_from_')))
         else:
             # DIRECTIONS runs clockwise from north, including empty positions.
             step = 1 if action == 'rotate_left' else -1
             values = values[step:] + values[:step]
+        self._set_rows(i, rows)
         setattr(self, f'label_{i}', name)
         for direction, (value, caption) in zip(DIRECTIONS, values):
             setattr(self, f'item_{i}_{direction}', value)
@@ -374,6 +473,19 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                     self._edit_assignments(prop)
         for i in self._history:
             self._search_changes(i)
+        if self.page != 'ASSIGN' and self.lower_list:
+            i = int(self.page)
+            rows = self._history[i][-1][2]
+            for n in range(len(rows) + 1):
+                for verb in (_ROW_TOOLS if n < len(rows) else ('insert',)):
+                    prop = f'row_{verb}_{n}' if n < len(rows) else 'append_row'
+                    if getattr(self, prop):
+                        setattr(self, prop, False)
+                        updated = _changed_rows(rows, verb, n)
+                        if updated is not None:
+                            self._set_rows(i, updated)
+                            self._remember(i)
+                        return True
         for prop, verb, direction in _ITEM_TOOLS:
             if getattr(self, prop):
                 setattr(self, prop, False)
@@ -456,10 +568,38 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
             return '热盒区域未分配 · 在区域分配页选择此菜单' if zh else 'No hotbox zones · Choose this menu in Assignments'
         return ('热盒区域  ' if zh else 'Hotbox zones  ') + '    '.join(groups)
 
+    def _list(self, layout, i, zh):
+        rows = self._snapshot(i)[2]
+        column = layout.column(align=True)
+        for n, item in enumerate(rows):
+            line = column.row(align=True)
+            if item is None:
+                line.label(text='────────  分隔线  ────────' if zh else '────────  Separator  ────────',
+                           translate=False)
+            else:
+                action, label = item
+                line.prop(self, f'row_action_{i}_{n}', text=str(n + 1),
+                          placeholder='搜索操作' if zh else 'Search actions', translate=False)
+                if self.edit_labels:
+                    line.prop(self, f'row_label_{i}_{n}', text='', placeholder=action, translate=False)
+                elif label.strip():
+                    line.label(text=label.strip(), translate=False)
+            for verb, (icon, _) in _ROW_TOOLS.items():
+                cell = line.row(align=True)
+                cell.enabled = _changed_rows(rows, verb, n) is not None
+                cell.prop(self, f'row_{verb}_{n}', text='', icon=icon, toggle=True)
+        add = column.row(align=True)
+        add.enabled = len(rows) < ROW_LIMIT
+        add.prop(self, 'append_row', text=('追加操作' if zh else 'Append Action') + f'  {len(rows)}/{ROW_LIMIT}',
+                 icon='ADD', toggle=True, translate=False)
+
     def _ring(self, layout, context, i, zh):
-        title = layout.split(factor=0.72, align=True)
+        title = layout.split(factor=0.52, align=True)
         title.prop(self, f'label_{i}', text='名称' if zh else 'Name', translate=False)
-        title.prop(self, 'edit_labels', text='自定义标题' if zh else 'Custom Labels', translate=False, toggle=True)
+        options = title.row(align=True)
+        options.prop(self, 'lower_list', text='下方列表' if zh else 'Lower List',
+                     icon='PRESET', translate=False, toggle=True)
+        options.prop(self, 'edit_labels', text='自定义标题' if zh else 'Custom Labels', translate=False, toggle=True)
         from .commands import PRESET_NAME
         keys = layout.row(align=True)
         keys.label(text=_direct_key(context, i, zh), translate=False)
@@ -482,7 +622,8 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         for prop, en, cn in (('rotate_left', 'Left 45°', '左转 45°'),
                              ('rotate_right', 'Right 45°', '右转 45°'),
                              ('defaults', 'Defaults', '本页默认')):
-            tools.prop(self, prop, text=cn if zh else en, toggle=True, translate=False)
+            if not self.lower_list or prop == 'defaults':
+                tools.prop(self, prop, text=cn if zh else en, toggle=True, translate=False)
         tools.separator()
         source, values = self._copied_ring or (None, ())
         for prop, text, icon, enabled in (
@@ -490,10 +631,13 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                 ('redo_ring', '重做' if zh else 'Redo', 'NONE', bool(self._redo[i])),
                 ('copy_ring', '', 'COPYDOWN', True),
                 ('paste_ring', str(source or ''), 'PASTEDOWN',
-                 source not in {None, i} and values != self._history[i][-1][1])):
+                 source not in {None, i} and values != self._history[i][-1][1:])):
             cell = tools.row(align=True)
             cell.enabled = enabled
             cell.prop(self, prop, text=text, icon=icon, toggle=True, translate=False)
+        if self.lower_list:
+            self._list(layout, i, zh)
+            return
         names, lookup, _ = _choices('action', zh)
         copied = self._copied_item
         grid = layout.grid_flow(row_major=True, columns=3, even_columns=True, even_rows=True)
@@ -567,10 +711,15 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                     raise ValueError(f'个人菜单 {i} 需填写 1–32 个可显示字符。' if zh else
                                      f'Personal {i} needs 1–32 printable characters.')
                 if not any(entry['actions'].values()):
-                    raise ValueError(f'个人菜单 {i} 至少需要一个操作。' if zh else
-                                     f'Personal {i} needs at least one action.')
+                    raise ValueError(f'个人菜单 {i} 至少需要一个径向操作。' if zh else
+                                     f'Personal {i} needs at least one radial action.')
                 entry['label'] = name
                 self._search_changes(i)
+                rows = _row_data(self._snapshot(i)[2], i, zh)
+                if rows:
+                    entry['rows'] = rows
+                else:
+                    entry.pop('rows', None)
                 captions = {}
                 for direction, action in entry['actions'].items():
                     caption = getattr(self, f'caption_{i}_{direction}').strip()
@@ -606,6 +755,9 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
 
 # Distinct RNA fields keep all five pages intact while the dialog is open.
 _props = AXISMELD_OT_marking_editor.__annotations__
+for _n in range(ROW_LIMIT):
+    for _verb, (_, _name) in _ROW_TOOLS.items():
+        _props[f'row_{_verb}_{_n}'] = BoolProperty(name=_name, options={'SKIP_SAVE'})
 for _action, _verb, _slot in _ITEM_TOOLS:
     _props[_action] = BoolProperty(
         name='Copy Action / 复制操作' if _verb == 'copy' else 'Paste Action / 粘贴操作',
@@ -624,6 +776,10 @@ for _zone in _ZONES:
             search=_search('center' if _zone == 'center' else 'zone'), search_options=set(), options={'SKIP_SAVE'})
 for _i in range(1, len(CUSTOM) + 1):
     _props[f'label_{_i}'] = StringProperty(options={'SKIP_SAVE'})
+    for _n in range(ROW_LIMIT):
+        _props[f'row_action_{_i}_{_n}'] = StringProperty(
+            search=_search('row'), search_options=set(), options={'SKIP_SAVE'})
+        _props[f'row_label_{_i}_{_n}'] = StringProperty(name='Custom Label / 自定义标题', options={'SKIP_SAVE'})
     for _direction in DIRECTIONS:
         _props[f'caption_{_i}_{_direction}'] = StringProperty(
             name='Custom Label / 自定义标题', options={'SKIP_SAVE'})

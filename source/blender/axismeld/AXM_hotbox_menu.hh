@@ -20,6 +20,11 @@ inline constexpr bool personal_marking_root(const std::string_view id)
   return id == "zone.custom1" || id == "zone.custom2" || id == "zone.custom3" ||
          id == "zone.custom4";
 }
+inline constexpr bool personal_marking_direction(const std::string_view direction)
+{
+  return direction == "N" || direction == "NE" || direction == "E" || direction == "SE" ||
+         direction == "S" || direction == "SW" || direction == "W" || direction == "NW";
+}
 /* Path syntax only. A child ring must never become a standalone binding target. */
 inline constexpr bool personal_marking_branch(std::string_view id)
 {
@@ -32,14 +37,28 @@ inline constexpr bool personal_marking_branch(std::string_view id)
       return false;
     }
     const auto direction = id.substr(dot + 1);
-    if (direction != "N" && direction != "NE" && direction != "E" && direction != "SE" &&
-        direction != "S" && direction != "SW" && direction != "W" && direction != "NW")
-    {
+    if (!personal_marking_direction(direction)) {
       return false;
     }
     id = id.substr(0, dot);
   }
   return personal_marking_root(id);
+}
+/* Slot syntax only. Dispatch also checks the actual node type and the open owner. */
+inline constexpr bool personal_marking_leaf(const std::string_view id,
+                                            const std::string_view parent,
+                                            const std::string_view direction)
+{
+  if (!personal_marking_branch(parent) || !id.starts_with(parent) ||
+      id.size() <= parent.size() + 1 || id[parent.size()] != '.')
+  {
+    return false;
+  }
+  const std::string_view suffix = id.substr(parent.size() + 1);
+  if (direction.empty()) {
+    return suffix.size() == 4 && suffix.starts_with("row") && suffix[3] >= '1' && suffix[3] <= '8';
+  }
+  return personal_marking_direction(direction) && suffix == direction;
 }
 inline constexpr bool hotbox_zone_root(const std::string_view id)
 {
@@ -196,6 +215,10 @@ const MenuRect *nearest_marking_rect(const MenuLayout &layout, float x, float y,
  * Callers still own original-press cancellation and center-return state transitions. */
 const MenuRect *hit_marking_menu_rect(const MenuLayout &layout, std::string_view owner,
                                     float x, float y);
+/* Before a personal page is drawn, a blind stroke ignores only its lower list.
+ * The caller retains the original press dead zone and center-return handling. */
+const MenuRect *hit_personal_direction(const MenuLayout &layout, std::string_view owner,
+                                       float x, float y);
 bool hotbox_command_closes(std::string_view command);
 /* Compact view labels used only when full labels and the Style tail cannot fit. */
 std::string_view hotbox_view_short_label(std::string_view command);

@@ -161,6 +161,7 @@ struct HotboxData : HotboxVisual {
   bool mouse_moved_since_press = false;
   /* An explicit click on a command in an already posted Space zone. */
   std::string zone_click_id;
+  std::string painted_personal_page;
   /* An explicit list action has its own release path, separate from a marking stroke. */
   std::string list_row, list_owner;
   int menu_press_xy[2] = {};
@@ -418,6 +419,14 @@ static void draw(const wmWindow *window, void *customdata)
   ui::theme::theme_store(&previous_theme);
   ui::theme::theme_set(data.graph_space ? SPACE_GRAPH : SPACE_VIEW3D, RGN_TYPE_WINDOW);
   hotbox_draw(draw_context, data, offset);
+  if (data.menu_layout.supported && !data.open_path.empty() &&
+      personal_marking_branch(data.open_path.back()))
+  {
+    data.painted_personal_page = data.open_path.back();
+  }
+  else {
+    data.painted_personal_page.clear();
+  }
   // Restore encoded pixels without another transfer-function conversion.
   GPU_framebuffer_bind(data.draw_encoded_fb);
   GPU_framebuffer_blit(data.draw_encoded_fb, 0, window_fb, 0, GPU_COLOR_BIT);
@@ -1145,6 +1154,7 @@ static const MenuNode *radial_root(const MenuSnapshot &snapshot, const std::stri
 static void install_snapshot(HotboxData &data, MenuSnapshot &&snapshot)
 {
   data.snapshot = std::move(snapshot);
+  data.painted_personal_page.clear();
   data.outer_zones = data.tool_root.empty() && data.snapshot.style != "center" &&
                      radial_root(data.snapshot, "zone.north") != nullptr;
   data.center_popup.clear();
@@ -3095,7 +3105,8 @@ static wmOperatorStatus submit(bContext *C,
         !personal_marking_branch(owner->id) || owner->kind != MenuKind::Menu ||
         !owner->enabled || owner->presentation != "radial" ||
         !leaf.enabled || leaf.kind != MenuKind::Command || !leaf.command.starts_with("zone.") ||
-        leaf.direction.empty() || leaf.id != owner->id + "." + leaf.direction ||
+        !personal_marking_leaf(leaf.id, owner->id, leaf.direction) ||
+        (leaf.direction.empty() && data.painted_personal_page != owner->id) ||
         std::none_of(owner->children.begin(), owner->children.end(), [&](const MenuNode &item) {
           return &item == &leaf;
         }))
@@ -3513,6 +3524,9 @@ static bool try_menu_path(bContext *C,
   data.marking = marking;
   hotbox_layout(data);  /* Includes the same-window overflow attempt. */
   if (data.menu_layout.supported) {
+    if (path != data.open_path) {
+      data.painted_personal_page.clear();
+    }
     return true;
   }
 
@@ -4431,6 +4445,7 @@ static bool retract_menu(HotboxData &data, const float x, const float y, const b
     return false;
   }
   data.return_path.clear();
+  data.painted_personal_page.clear();
   data.center_return_armed = false;
   data.hover_id.clear();
   data.hover_depth = -1;
@@ -4451,6 +4466,34 @@ static const MenuRect *radial_hover(const HotboxData &data, const float x, const
 {
   const MenuNode *owner = active_radial_menu(data);
   return owner ? hit_marking_menu_rect(data.menu_layout, owner->id, x, y) : nullptr;
+}
+
+/* Blind marking must not trigger a list that hasn't appeared yet. A visible
+ * list uses real hit rectangles, including disabled rows and the gaps between them. */
+static const MenuRect *pointer_menu_hit(const HotboxData &data, const float x, const float y)
+{
+  if (data.active_mouse && !data.open_path.empty() &&
+      personal_marking_branch(data.open_path.back()) &&
+      data.painted_personal_page != data.open_path.back())
+  {
+    const MenuNode *owner = active_radial_menu(data);
+    if (owner && !owner->children.empty() && owner->children.back().direction.empty()) {
+      return hit_personal_direction(data.menu_layout, owner->id, x, y);
+    }
+  }
+  if (const MenuRect *hit = hit_menu_rect(data.menu_layout, x, y)) {
+    return hit;
+  }
+  return data.active_mouse ? radial_hover(data, x, y) : nullptr;
+}
+
+static bool zone_command_button(const HotboxData &data, const MenuRect &rect)
+{
+  if (rect.direction_label) {
+    return true;
+  }
+  return rect.companion && !data.open_path.empty() && rect.owner == data.open_path.back() &&
+         data.painted_personal_page == rect.owner && personal_marking_leaf(rect.id, rect.owner, "");
 }
 
 static void track_menu_motion(bContext *C, HotboxData &data, const MenuRect &rect, const MenuNode *node)
@@ -4599,10 +4642,7 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     // Edge clamping may move a button under the real press origin. The dead zone wins
     // over all menu hit testing, including reopening a child after returning to cancel it.
     const MenuRect *hover = blocked || at_origin || returned ?
-                                nullptr : hit_menu_rect(data.menu_layout, x, y);
-    if (!blocked && !hover && !at_origin && !returned) {
-      hover = radial_hover(data, x, y);
-    }
+                                nullptr : pointer_menu_hit(data, x, y);
     const MenuRect rect = hover ? *hover : MenuRect{};
     data.hover_id = hover ? rect.id : "";
     data.hover_depth = hover ? rect.depth : -1;
@@ -4861,11 +4901,8 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
                              (x - data.press_position[0]) * (x - data.press_position[0]) +
                                      (y - data.press_position[1]) * (y - data.press_position[1]) <=
                                  12 * 12;
-  const MenuRect *hover = blocked || returned || radial_origin ? nullptr :
-                                                    hit_menu_rect(data.menu_layout, x, y);
-  if (!blocked && !hover && data.active_mouse && !returned && !radial_origin) {
-    hover = radial_hover(data, x, y);
-  }
+  const MenuRect *hover = blocked || returned || radial_origin ?
+                              nullptr : pointer_menu_hit(data, x, y);
   /* Releasing on a directory can leave the zone posted. A subsequent click starts
    * on the button, so its own press dead zone would otherwise swallow the release.
    * Never infer such a click from a direction extension or a newly opened ring. */
@@ -4876,7 +4913,7 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     const MenuRect *button = !blocked && !returned && radial_origin && data.in_outer_zone() ?
                                  hit_menu_rect(data.menu_layout, x, y) :
                                  nullptr;
-    if (button && button->interactive && button->direction_label &&
+    if (button && button->interactive && zone_command_button(data, *button) &&
         button->id == data.zone_click_id)
     {
       hover = button;
@@ -4949,7 +4986,7 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
       data.dwell.clear();
       return OPERATOR_RUNNING_MODAL;
     }
-    if (data.in_outer_zone() && active_radial_menu(data) && rect.direction_label && node &&
+    if (data.in_outer_zone() && active_radial_menu(data) && zone_command_button(data, rect) && node &&
         node->enabled && node->kind == MenuKind::Command)
     {
       data.zone_click_id = item;

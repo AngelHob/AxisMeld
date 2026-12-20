@@ -892,7 +892,8 @@ struct Parser {
     }
     if (dict->lookup("value") && !text(*dict, "value", out.value))
       return false;
-    if (dict->lookup("direction") || parent_presentation == "radial") {
+    const bool personal_parent = personal_marking_branch(parent_id);
+    if (dict->lookup("direction") || (parent_presentation == "radial" && !personal_parent)) {
       const std::unordered_set<std::string> valid = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
       if (!text(*dict, "direction", out.direction) || !valid.contains(out.direction) ||
           parent_presentation != "radial" || kind == "separator")
@@ -902,25 +903,36 @@ struct Parser {
         (!text(*dict, "presentation", out.presentation) || kind != "menu" ||
          (out.presentation != "radial" && out.presentation != "list")))
       return false;
-    /* Validate the whole personal subtree before any specialized command dispatch.
-     * A terminal command may have one more direction than the deepest menu. */
-    const bool personal_parent = personal_marking_branch(parent_id);
+    /* Only personal rings can have undirected rows. Check each slot before
+     * dispatch-specific validation, and check sibling ordering in the owner below. */
     if (personal_parent) {
-      if (parent_presentation != "radial" || out.direction.empty() ||
-          out.id != std::string(parent_id) + "." + out.direction)
+      if (parent_presentation != "radial" || dict->lookup("value") ||
+          !personal_marking_leaf(out.id, parent_id, out.direction))
       {
         return false;
       }
       if (kind == "menu") {
-        if (!personal_marking_branch(out.id) || out.presentation != "radial" || !out.enabled ||
-            children->elements().is_empty() || !out.command.empty() || dict->lookup("value"))
+        if (out.direction.empty() || !personal_marking_branch(out.id) ||
+            out.presentation != "radial" || !out.enabled || children->elements().is_empty() ||
+            !out.command.empty())
         {
           return false;
         }
       }
-      else if (kind != "command" || !children->elements().is_empty()) {
+      else if (!children->elements().is_empty()) {
         return false;
       }
+      else if (kind == "separator") {
+        if (!out.direction.empty() || out.enabled || !out.label.empty() || !out.reason.empty() ||
+            !out.command.empty())
+        {
+          return false;
+        }
+      }
+      else if (kind != "command") {
+        return false;
+      }
+      /* Both directional and list commands still pass the zone_parent allow-list. */
     }
     else if (out.id.starts_with("zone.custom") &&
              (!personal_marking_root(out.id) || kind != "menu" || depth != 2 ||
@@ -1745,12 +1757,29 @@ struct Parser {
       }
       out.tear_off = true;
     }
+    const bool personal_menu = out.kind == MenuKind::Menu && personal_marking_branch(out.id);
+    int list_rows = 0;
     std::unordered_set<std::string> directions;
     for (const auto &child : children->elements()) {
       MenuNode next{};
       if (!node(*child, next, depth + 1, out.presentation, out.command, out.id, branch) ||
           (!next.direction.empty() && !directions.insert(next.direction).second))
         return false;
+      if (personal_menu) {
+        if (next.direction.empty()) {
+          /* The child parser already required exactly one digit in [1, 8]. */
+          if (directions.empty() || next.id.back() != '1' + list_rows ||
+              (next.kind == MenuKind::Separator &&
+               (list_rows == 0 || out.children.back().kind == MenuKind::Separator)))
+          {
+            return false;
+          }
+          list_rows++;
+        }
+        else if (list_rows != 0) {
+          return false;
+        }
+      }
       if (out.kind != MenuKind::Menu &&
           (next.id != out.id + ".options" ||
            (face_mapping && (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
@@ -1778,6 +1807,9 @@ struct Parser {
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))
         return false;
       out.children.push_back(std::move(next));
+    }
+    if (personal_menu && (directions.empty() || out.children.back().kind == MenuKind::Separator)) {
+      return false;
     }
     return true;
   }

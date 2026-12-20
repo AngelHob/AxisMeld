@@ -5,6 +5,7 @@
 ZONES = ('north', 'east', 'south', 'west')
 CUSTOM = tuple('zone.custom' + str(i) for i in range(1, 5))
 DIRECTIONS = ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW')
+ROW_LIMIT = 8
 BUTTONS = ('LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE')
 MENU_LABELS = {
     'zone.north': 'Panel Layouts',
@@ -55,8 +56,9 @@ def link_error(menus):
             raise ValueError('cycle')
         if key not in counts:
             active.add(key)
-            counts[key] = 1 + sum(size(target) if target in CUSTOM else 1
-                                  for target in menus[key]['actions'].values() if target)
+            cost = 1 + len(menus[key].get('rows', ()))
+            counts[key] = cost + sum(size(target) if target in CUSTOM else 1
+                                     for target in menus[key]['actions'].values() if target)
             active.remove(key)
         return counts[key]
 
@@ -75,13 +77,62 @@ def branch(identifier):
             all(part in DIRECTIONS for part in parts[2:]))
 
 
+def _validate_rows(rows, permitted):
+    if not isinstance(rows, list) or not 1 <= len(rows) <= ROW_LIMIT:
+        raise ValueError('Use one to eight lower list positions or omit the list')
+    for index, row in enumerate(rows):
+        if row is None:
+            if not index or index == len(rows) - 1 or rows[index - 1] is None:
+                raise ValueError('Place separators between actions')
+            continue
+        if (not isinstance(row, dict) or set(row) - {'label'} != {'action'} or
+                not isinstance(row['action'], str) or row['action'] not in permitted):
+            raise ValueError('Unknown lower list action')
+        if 'label' in row:
+            label = row['label']
+            if (not isinstance(label, str) or not 1 <= len(label) <= 24 or
+                    not label.isprintable() or label != label.strip()):
+                raise ValueError('Use a printable label of 1 to 24 characters for a lower list action')
+
+
+def list_slot(identifier, parent):
+    # Do not accept arbitrary paths, leading zeros or Unicode numerals.
+    prefix = parent + '.row'
+    return (len(identifier) == len(prefix) + 1 and identifier.startswith(prefix) and
+            '1' <= identifier[-1] <= str(ROW_LIMIT))
+
+
+def validate_children(parent, children):
+    """A list follows the last direction. It cannot change the gesture map."""
+    rows = 0
+    separator = False
+    for index, item in enumerate(children):
+        if not isinstance(item, dict):
+            raise ValueError('Invalid marking menu entry')
+        if 'direction' in item:
+            if rows:
+                raise ValueError('Marking directions must precede the lower list')
+            continue
+        rows += 1
+        if not index or rows > ROW_LIMIT or item.get('id') != f'{parent}.row{rows}':
+            raise ValueError('Invalid marking menu list order')
+        if item.get('kind') == 'separator':
+            if rows == 1 or separator or index == len(children) - 1:
+                raise ValueError('Place separators between actions')
+            separator = True
+        else:
+            separator = False
+    if not children:
+        raise ValueError('Empty personal marking menu')
+
+
 def validate_menus(menus, *, partial):
     from . import hotbox_zones
     if (not isinstance(menus, dict) or not menus.keys() <= set(CUSTOM) or
             (not partial and menus.keys() != set(CUSTOM))):
         raise ValueError('Unknown or missing custom marking menu')
     for menu in menus.values():
-        if not isinstance(menu, dict) or set(menu) - {'labels'} != {'label', 'actions'}:
+        if not isinstance(menu, dict) or set(menu) - {'labels', 'rows'} != {'label', 'actions'}:
             raise ValueError('A marking menu requires a name and actions')
         label = menu['label']
         if (not isinstance(label, str) or not label.isprintable() or label != label.strip() or
@@ -94,6 +145,8 @@ def validate_menus(menus, *, partial):
             if action is not None and (not isinstance(action, str) or
                                        (action not in hotbox_zones.PARENTS and action not in CUSTOM)):
                 raise ValueError('Unknown marking menu action')
+        if 'rows' in menu:
+            _validate_rows(menu['rows'], hotbox_zones.PARENTS)
         if 'labels' in menu:
             labels = menu['labels']
             if not isinstance(labels, dict) or not labels or not labels.keys() <= actions.keys():

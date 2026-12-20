@@ -808,7 +808,8 @@ def validate_snapshot(value):
                 raise ValueError('Invalid read-only command indicator')
         if not isinstance(kind, str) or kind not in NODE_KINDS:
             raise ValueError('unknown menu node kind')
-        if 'direction' in node or parent_presentation == 'radial':
+        personal_parent = marking_profile.branch(parent_id)
+        if 'direction' in node or (parent_presentation == 'radial' and not personal_parent):
             if (not isinstance(node.get('direction'), str) or node['direction'] not in DIRECTIONS or
                     parent_presentation != 'radial' or kind == 'separator'):
                 raise ValueError('invalid direction or placement')
@@ -861,15 +862,20 @@ def validate_snapshot(value):
         if (restore != (identifier == 'center.controls.restore_sets') or
                 (restore and (parent_id != 'center.controls' or children))):
             raise ValueError('Invalid menu row restore entry')
-        personal_parent = marking_profile.branch(parent_id)
         if personal_parent:
-            if (parent_presentation != 'radial' or node.get('direction') not in DIRECTIONS or
-                    identifier != parent_id + '.' + node['direction'] or kind not in {'menu', 'command'}):
+            if parent_presentation != 'radial' or 'value' in node:
                 raise ValueError('Invalid personal marking menu branch')
-            if kind == 'menu' and (not marking_profile.branch(identifier) or not children or
-                                   node.get('presentation') != 'radial' or not node['enabled'] or
-                                   'value' in node):
-                raise ValueError('Invalid personal marking submenu')
+            if 'direction' in node:
+                if (identifier != parent_id + '.' + node['direction'] or
+                        kind not in {'menu', 'command'}):
+                    raise ValueError('Invalid personal marking slot')
+                if kind == 'menu' and (not marking_profile.branch(identifier) or not children or
+                                       node.get('presentation') != 'radial' or not node['enabled']):
+                    raise ValueError('Invalid personal marking submenu')
+            elif (not marking_profile.list_slot(identifier, parent_id) or children or
+                  kind not in {'command', 'separator'} or
+                  (kind == 'separator' and (node['label'] or node['reason']))):
+                raise ValueError('Invalid personal marking list entry')
         elif identifier.startswith('zone.custom') and (
                 identifier not in marking_profile.CUSTOM or kind != 'menu' or
                 node.get('presentation') != 'radial' or depth != 2 or
@@ -878,6 +884,8 @@ def validate_snapshot(value):
         if kind == 'menu':
             if node['command'] or item_value:
                 raise ValueError('menu nodes cannot carry command or value')
+            if marking_profile.branch(identifier):
+                marking_profile.validate_children(identifier, children)
             if not personal_parent:
                 menu_ids.add(identifier)
         elif kind == 'command':

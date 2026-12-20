@@ -430,18 +430,20 @@ class LayoutBuilder {
     }
   }
 
-  void translate_active(const float dx, const float dy)
+  void translate_active(const float dx, const float dy, const int min_depth = 1)
   {
     for (auto *rects : {&result.rects, &result.return_regions, &result.marking_gaps,
                        &result.occlusion_regions, &result.native_columns}) {
       for (MenuRect &item : *rects) {
-        if (item.depth > 0) { item.x += dx; item.y += dy; }
+        if (item.depth >= min_depth) { item.x += dx; item.y += dy; }
       }
     }
   }
 
   /* Append after all radial layout: ellipse rebuilding must never erase the companion. */
-  void companion(const MenuNode &owner, const std::vector<std::string> &companion_path)
+  void companion(const MenuNode &owner,
+                 const std::vector<std::string> &companion_path,
+                 const MenuRect *personal_center = nullptr)
   {
     if (owner.presentation != "list" || owner.children.empty()) { return; }
     const int base_depth = result.return_regions.empty() ? 1 : result.return_regions.back().depth;
@@ -453,13 +455,20 @@ class LayoutBuilder {
       }
     }
     if (left > right) { result.supported = false; return; }
+    if (personal_center) {
+      // An asymmetric page can contain just a north button. Reserve the center
+      // as well, and center the rows on the ring rather than its label extents.
+      left = right = personal_center->x + personal_center->width / 2;
+      bottom = std::min(bottom, personal_center->y);
+      top = std::max(top, personal_center->y + personal_center->height / 2 + 12.0f);
+    }
     // Reserve the unmodified marking ring first, then fit the complete list below.
     const auto columns = native_columns(owner, height - 2 * margin - (top - bottom) - margin,
                                         companion_menu_scale);
     if (columns.columns.empty()) { result.supported = false; return; }
     const float dy = std::max(0.0f, margin + columns.height + margin - bottom);
     if (top + dy > height - margin) { result.supported = false; return; }
-    translate_active(0, dy);
+    translate_active(0, dy, personal_center ? base_depth : 1);
     bottom += dy;
     top += dy;
     const float x = std::clamp((left + right - columns.width) / 2,
@@ -468,6 +477,14 @@ class LayoutBuilder {
     native_rows(owner, x, list_top, columns, base_depth, true);
     result.occlusion_regions.push_back({"", x, list_top, columns.width,
                                         margin, base_depth, false});
+    if (personal_center) {
+      MenuRect &gap = result.occlusion_regions.back();
+      gap.owner = owner.id;
+      gap.companion = true;
+      // Do not claim the shared border pixel of a visible direction.
+      gap.height = std::nextafter(bottom, list_top) - list_top;
+      return;
+    }
     const MenuNode *parent = &owner;
     for (size_t index = 1; index < companion_path.size(); index++) {
       const MenuNode *child = find_node(parent->children, companion_path[index]);
@@ -1013,7 +1030,7 @@ class LayoutBuilder {
   void popup(const MenuNode &owner,
              const MenuRect anchor,
              const int depth,
-             const std::string & /*next*/)
+             const std::string &next)
   {
     if (owner.children.empty()) {
       return;
@@ -1029,7 +1046,24 @@ class LayoutBuilder {
                                                                                 {"W", {-1, 0}},
                                                                                 {"NW", {-d, d}}};
       std::vector<EllipseItem> items;
+      const bool personal = personal_marking_branch(owner.id);
+      int rows = 0;
       for (const MenuNode &node : owner.children) {
+        if (personal && node.direction.empty()) {
+          rows++;
+          if (items.empty() || rows > 8 || node.id != owner.id + ".row" + std::to_string(rows) ||
+              !node.children.empty() ||
+              (node.kind != MenuKind::Command && node.kind != MenuKind::Separator))
+          {
+            result.supported = false;
+            return;
+          }
+          continue;
+        }
+        if (rows) {
+          result.supported = false;
+          return;
+        }
         const auto direction = directions.find(node.direction);
         if (direction == directions.end()) {
           result.supported = false;
@@ -1083,6 +1117,16 @@ class LayoutBuilder {
                                          center.x + center.width / 2 + position[0] - w / 2,
                                          center.y + center.height / 2 + position[1] - marking_height / 2,
                                          w, marking_height, depth, false, true});
+        }
+        if (rows && next.empty()) {
+          // Only the posted page owns a list. Never size an ancestor around
+          // rows that will disappear when the next ellipse replaces it.
+          MenuNode list{};
+          list.id = owner.id;
+          list.kind = MenuKind::Menu;
+          list.presentation = "list";
+          list.children.assign(owner.children.end() - rows, owner.children.end());
+          companion(list, {}, &center);
         }
       }
       return;
@@ -1554,12 +1598,16 @@ static const MenuRect *nearest_marking_rect_impl(const MenuLayout &layout,
                                                 const float y,
                                                 const std::array<float, 2> *gesture_origin,
                                                 const MenuRect *active_center,
-                                                const bool include_retained = false)
+                                                const bool include_retained = false,
+                                                const bool blind_personal = false)
 {
   if (!layout.supported || !std::isfinite(x) || !std::isfinite(y)) {
     return nullptr;
   }
   for (const auto &region : layout.occlusion_regions) {
+    if (blind_personal && region.companion && region.owner == active_center->id) {
+      continue;
+    }
     if (x >= region.x && x <= region.x + region.width &&
         y >= region.y && y <= region.y + region.height) {
       return nullptr;
@@ -1780,6 +1828,25 @@ const MenuRect *hit_marking_menu_rect(const MenuLayout &layout, const std::strin
     return hit->depth == center.depth && hit->direction_label ? hit : nullptr;
   }
   return nearest_marking_rect_impl(layout, x, y, nullptr, &center);
+}
+
+const MenuRect *hit_personal_direction(const MenuLayout &layout,
+                                       const std::string_view owner,
+                                       const float x,
+                                       const float y)
+{
+  if (!layout.supported || !personal_marking_branch(owner) || layout.return_regions.empty() ||
+      layout.return_regions.back().id != owner)
+  {
+    return nullptr;
+  }
+  const MenuRect &center = layout.return_regions.back();
+  if (const MenuRect *hit = hit_menu_rect(layout, x, y)) {
+    if (!hit->companion || hit->owner != owner) {
+      return hit->depth == center.depth && hit->direction_label ? hit : nullptr;
+    }
+  }
+  return nearest_marking_rect_impl(layout, x, y, nullptr, &center, false, true);
 }
 
 bool hotbox_command_closes(const std::string_view command)
