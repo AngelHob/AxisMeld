@@ -2,19 +2,28 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma once
 
+namespace blender {
+struct bContext;
+}
+
 namespace blender::ed::transform {
 
 enum class AxisMeldSnapKey { None, Grid, Vertex, Increment, Curve };
+
+/** Snapshot an opt-in target without modifying native snapping settings. */
+AxisMeldSnapKey axismeld_view_snap_target(bContext *C);
 
 /* The last key held wins. Auto-repeat must not reorder the keys or grow the stack.
  * Both placement and TransInfo store this in zero-initialized modal state. */
 struct AxisMeldSnapKeys {
   AxisMeldSnapKey keys[4];
   int size;
+  /** Outside the held-key stack. Zeroed instances retain the original behavior. */
+  AxisMeldSnapKey fallback;
 
   AxisMeldSnapKey active() const
   {
-    return size ? keys[size - 1] : AxisMeldSnapKey::None;
+    return size ? keys[size - 1] : fallback;
   }
   bool held(const AxisMeldSnapKey key) const
   {

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R573–R577 · 当前视区的点击吸附（开发中）
+
+- [状态行吸附](development/2026-12-20-status-snap.md) 记录按钮、视区状态、临时键和交互创建之间的优先级。
+
 ## 2026-12-20 · R570–R572 · 工具架内置工具的双击命令（开发中）
 
 - [工具架双击命令](development/2026-12-20-shelf-double-action.md) 明确首击激活、第二击分发和文件版本边界。

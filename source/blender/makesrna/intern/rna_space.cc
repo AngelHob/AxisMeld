@@ -7612,6 +7612,22 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                            "Show proportional weights while moving, rotating or scaling a mesh");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
+  static const EnumPropertyItem axismeld_snap_targets[] = {
+      {V3D_AXIS_SNAP_OFF, "OFF", 0, "Off", ""},
+      {V3D_AXIS_SNAP_GRID, "GRID", 0, "Grid", ""},
+      {V3D_AXIS_SNAP_CURVE, "CURVE", 0, "Curve", ""},
+      {V3D_AXIS_SNAP_VERTEX, "VERTEX", 0, "Vertex", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_property(srna, "axismeld_snap_target", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_sdna(prop, nullptr, "runtime.axismeld_snap_target");
+  RNA_def_property_enum_items(prop, axismeld_snap_targets);
+  RNA_def_property_enum_default(prop, V3D_AXIS_SNAP_OFF);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NO_DEG_UPDATE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Snap Target", "Status line snap target for this viewport");
+  RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_redraw");
+
   static const EnumPropertyItem axismeld_world_axes[] = {
       {0, "LOCAL", 0, "Mesh", "Use the mesh's original mirror settings"},
       {1, "X", 0, "X", "Reflect mesh transform changes across world X = 0"},

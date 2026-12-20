@@ -1093,6 +1093,13 @@ void ED_view3d_cursor_snap_state_free(V3DSnapCursorState *state)
   }
 
   SnapStateIntern *state_intern = STATE_INTERN_GET(state);
+  if ((state->flag & V3D_SNAPCURSOR_AXISMELD_PLACEMENT) &&
+      (state->flag & V3D_SNAPCURSOR_AXISMELD_TARGETS))
+  {
+    /* Repeated placement can change the geometry under an unchanged cursor.
+     * Force a fresh query even when the next primitive uses the same target. */
+    data_intern->last_eventstate.placement_target = -1;
+  }
   BLI_remlink(&data_intern->state_intern, state_intern);
   MEM_delete(state_intern);
   if (data_intern->state_intern.is_empty()) {

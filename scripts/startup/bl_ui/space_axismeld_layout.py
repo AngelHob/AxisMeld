@@ -10,6 +10,7 @@ from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELV
 from axismeld.workflows.shared import TOOLBOX
 from axismeld.workflows import validate_shortcuts
 from bl_ui import space_axismeld_command as command
+from bl_ui import space_axismeld_status_snap as status_snap
 from bl_ui import space_axismeld_menubar as bar, space_axismeld_quick as quick, space_axismeld_masks as masks
 
 
@@ -968,11 +969,14 @@ _STATUS_BUTTONS = (
 )
 _STATUS_LABELS = {key: (en, zh) for group in _STATUS_BUTTONS for key, en, zh in group}
 _STATUS_KEYS = {key: index for index, group in enumerate(_STATUS_BUTTONS) for key, _, _ in group}
+_STATUS_KEYS.update({key: 3 for key, _, _ in status_snap.BUTTONS})
+# An explicit older status line does not contain this hidden key. Keep its original snap strip.
+_STATUS_KEYS[status_snap.NATIVE] = 3
 # Selection and transform already live in the toolbox and view header. Keep their
 # shortcuts available to custom layouts, including those saved with the full row.
 _STATUS_DEFAULT_HIDDEN = {key for key, index in _STATUS_KEYS.items()
                           if index in {2, 4} and key not in {'pick_mask', 'selection_lock'}} | {
-    'use_snap', 'shader', 'FACE_PROJECT',  # FACE_PROJECT shares the FACE icon.
+    'use_snap', 'shader', 'FACE_PROJECT', status_snap.NATIVE,  # FACE_PROJECT shares the FACE icon.
 }
 
 
@@ -993,6 +997,9 @@ class AXISMELD_OT_status_button(Operator):
 
     @classmethod
     def description(cls, context, properties):
+        if properties.key == status_snap.NATIVE:
+            return _t(context, 'Switch between shared Blender targets and the viewport snap buttons',
+                      '在 Blender 共享目标与当前视图吸附按钮间切换')
         if properties.key == 'RESET':
             return _t(context, 'Restore the compact status line for this workspace', '恢复当前工作区的精简状态行')
         if properties.key == 'SHOW_ALL':
@@ -1132,7 +1139,13 @@ def _status_render_menu(layout, context):
 
 def _status_options(layout, context, index):
     hidden = _status_hidden(context.workspace)
-    for key, en, zh in _STATUS_BUTTONS[index]:
+    buttons = _STATUS_BUTTONS[index]
+    if index == 3:
+        status_snap.draw_mode(layout, context, hidden)
+        layout.separator()
+        if status_snap.NATIVE in hidden:
+            buttons = status_snap.BUTTONS
+    for key, en, zh in buttons:
         layout.operator('axismeld.status_button', text=_t(context, en, zh), translate=False,
                         icon='CHECKBOX_DEHLT' if key in hidden else 'CHECKBOX_HLT').key = key
     if index == 3:
@@ -1233,6 +1246,8 @@ def _status_context(self, context):
         op.drag_token = shelf._drag_token(tab)
         shelf.shelf_marking.draw_toolbox(self.layout, context, add_key)
     if getattr(context, 'axismeld_status_live', None) == '1':
+        status_snap.draw_choices(self.layout, context)
+        status_snap.draw_mode(self.layout, context, _status_hidden(context.workspace))
         _status_live_menu(self.layout, context)
     if getattr(context, 'axismeld_status_render', None) == '1':
         _status_render_menu(self.layout, context)
@@ -1355,7 +1370,15 @@ def _status(layout, context):
         hidden.add('selection_lock')
     if context.mode != 'EDIT_MESH':
         hidden.update(('vertex', 'edge', 'face'))
-    visible = {group for key, group in _STATUS_KEYS.items() if key not in hidden}
+    target = status_snap.current(context, source)
+    compact_snap = target is not None and status_snap.NATIVE in hidden
+    if not compact_snap:
+        hidden.update(key for key, _, _ in status_snap.BUTTONS)
+    else:
+        hidden.update(key for key, _, _ in _STATUS_BUTTONS[3])
+    visible = {group for key, group in _STATUS_KEYS.items() if key not in hidden and key != status_snap.NATIVE}
+    if target and target != 'OFF':
+        visible.add(3)
     settings = context.tool_settings
     if _status_group(row, context, 0, visible):
         if 'new' not in hidden:
@@ -1385,18 +1408,22 @@ def _status(layout, context):
                     row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS[key]))
                     row.prop(settings, 'mesh_select_mode', text='', index=index, icon=icon)
     if _status_group(row, context, 3, visible):
-        if 'use_snap' not in hidden:
-            row.context_string_set('axismeld_status_live', '1')
-            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['use_snap']))
-            row.prop(settings, 'use_snap', text='')
-            row.context_string_set('axismeld_status_live', '')
-        snaps = row.row(align=True)
-        omitted = [key for key, _, _ in _STATUS_BUTTONS[3][1:] if key in hidden]
-        if omitted:
-            snaps.context_string_set('axismeld_hidden_snap', ' '.join(omitted))
-        snaps.context_string_set('axismeld_status_live', '1')
-        snaps.context_string_set('axismeld_help', _t(context, 'Snap to', '捕捉到'))
-        snaps.prop(settings, 'snap_elements', expand=True, icon_only=True)
+        if compact_snap:
+            status_snap.draw_strip(row, context, source, target, hidden)
+        else:
+            status_snap.draw_active(row, context, source, target)
+            if 'use_snap' not in hidden:
+                row.context_string_set('axismeld_status_live', '1')
+                row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['use_snap']))
+                row.prop(settings, 'use_snap', text='')
+                row.context_string_set('axismeld_status_live', '')
+            snaps = row.row(align=True)
+            omitted = [key for key, _, _ in _STATUS_BUTTONS[3][1:] if key in hidden]
+            if omitted:
+                snaps.context_string_set('axismeld_hidden_snap', ' '.join(omitted))
+            snaps.context_string_set('axismeld_status_live', '1')
+            snaps.context_string_set('axismeld_help', _t(context, 'Snap to', '捕捉到'))
+            snaps.prop(settings, 'snap_elements', expand=True, icon_only=True)
     if _status_group(row, context, 4, visible):
         if 'pivot' not in hidden:
             row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['pivot']))
@@ -1762,7 +1789,7 @@ classes = (
     AXISMELD_MT_control_points,
     AXISMELD_OT_interface_mode, AXISMELD_OT_status_search, *command.classes, AXISMELD_OT_rename_workspace,
     AXISMELD_OT_toolbox_settings, AXISMELD_OT_status_live,
-    *masks.classes, AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
+    *masks.classes, *status_snap.classes, AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,
     AXISMELD_MT_window_files,

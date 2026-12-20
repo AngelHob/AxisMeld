@@ -75,6 +75,14 @@ enum eAxisMeldPickConstraint : int {
   V3D_AXIS_PICK_SHELL = (5 << 12),
 };
 
+/** One status-line snap target per viewport, independent of temporary snap keys. */
+enum eAxisMeldSnapTarget : uint8_t {
+  V3D_AXIS_SNAP_OFF = 0,
+  V3D_AXIS_SNAP_GRID = 1,
+  V3D_AXIS_SNAP_CURVE = 2,
+  V3D_AXIS_SNAP_VERTEX = 3,
+};
+
 /** Independent per-view settings. All bits unset use the original display and picking. */
 enum eAxisMeldViewOptions : uint8_t {
   V3D_AXIS_SHADE_SELECTED = (1 << 0),
@@ -862,6 +870,9 @@ struct View3D_Runtime {
   float axismeld_fog_end = 100.0f;
   float axismeld_fog_density = 0.1f;
   float axismeld_fog_color[4] = {0.5f, 0.5f, 0.5f, 1.0f};
+  /** Temporary status-line snapping target for this viewport only. */
+  uint8_t axismeld_snap_target = V3D_AXIS_SNAP_OFF;
+  char _pad[7] = {};
 
 #ifdef __cplusplus
   uint8_t axismeld_world_mirror_axis() const

@@ -149,6 +149,13 @@ void transform_snap_flag_from_modifiers_set(TransInfo *t)
 
 bool transform_snap_is_active(const TransInfo *t)
 {
+  /* Scale applies mixed snapping *after* numeric input. Do not move a typed value
+   * onto the view's persistent target. Preserve native and explicit key behavior. */
+  if (t->axismeld_snap.fallback != AxisMeldSnapKey::None && !t->axismeld_snap.size &&
+      hasNumInput(&t->num))
+  {
+    return false;
+  }
   return (t->tsnap.flag & SCE_SNAP) != 0;
 }
 

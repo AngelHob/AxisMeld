@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Viewport Snapping': '视图吸附',
+    'Snap Target': '吸附目标',
+    'Status line snap target for this viewport': '当前视图的状态行吸附目标',
     'Move Layer': '移动层',
     'Move NLA Track': '移动 NLA 轨道',
     'Collection Name and Colors': '集合名称与颜色',

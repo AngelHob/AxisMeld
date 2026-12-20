@@ -2297,7 +2297,7 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
   }
 
   initSnapping(t, op); /* Initialize snapping data AFTER mode flags. */
-  axismeld_transform_snap_init(t, event);
+  axismeld_transform_snap_init(t, op, event);
 
   /* EVIL! pose-mode code can switch translation to rotate when 1 bone is selected.
    * will be removed (ton). */

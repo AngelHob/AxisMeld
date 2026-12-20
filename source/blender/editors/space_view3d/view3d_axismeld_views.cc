@@ -65,6 +65,7 @@
 #include "DNA_workspace_types.h"
 #include "UI_axismeld_dock.hh"
 #include "ED_axismeld_isolate.hh"
+#include "ED_axismeld_snap_keys.hh"
 #include "ED_screen.hh"
 #include "ED_transform.hh"
 #include "ED_view3d.hh"
@@ -2238,6 +2239,28 @@ Object *ED_view3d_axismeld_live_object(bContext *C)
   }
   /* Unavailable is distinct from unregistered. Only explicit clear or scene change forgets it. */
   return nullptr;
+}
+
+ed::transform::AxisMeldSnapKey ed::transform::axismeld_view_snap_target(bContext *C)
+{
+  const View3D *view = C ? CTX_wm_view3d(C) : nullptr;
+  if (!view || !view->runtime.axismeld_snap_target || !CTX_wm_window(C) ||
+      !CTX_wm_region(C) || CTX_wm_region(C)->regiontype != RGN_TYPE_WINDOW ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      !screen_maya_view_interface(CTX_wm_window(C)))
+  {
+    return AxisMeldSnapKey::None;
+  }
+  switch (view->runtime.axismeld_snap_target) {
+    case V3D_AXIS_SNAP_GRID:
+      return AxisMeldSnapKey::Grid;
+    case V3D_AXIS_SNAP_CURVE:
+      return AxisMeldSnapKey::Curve;
+    case V3D_AXIS_SNAP_VERTEX:
+      return AxisMeldSnapKey::Vertex;
+    default:
+      return AxisMeldSnapKey::None;
+  }
 }
 
 unsigned int ED_view3d_axismeld_live_target(bContext *C)

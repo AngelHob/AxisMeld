@@ -1227,6 +1227,15 @@ static void placement_target_update(InteractivePlaceData *ipd)
   }
 }
 
+static void placement_snap_begin(bContext *C, InteractivePlaceData *ipd)
+{
+  if (ipd->maya_handoff && ipd->shape != AX_SHAPE_NONE) {
+    /* Sample once per primitive. Keep the physical key stack independent so even an
+     * X/C/V held before the first press can temporarily override the status line. */
+    ipd->snap_keys.fallback = ed::transform::axismeld_view_snap_target(C);
+  }
+}
+
 static bool placement_target_event(InteractivePlaceData *ipd, const wmEvent *event)
 {
   if (ipd->shape == AX_SHAPE_NONE) {
@@ -1256,7 +1265,8 @@ static bool placement_live_base(bContext *C,
 {
   using namespace ed::transform;
   if (!ipd->maya_handoff || !ipd->wait_for_input || ipd->shape == AX_SHAPE_NONE ||
-      ipd->snap_keys.size || placement_snap_key(event->keymodifier) != AxisMeldSnapKey::None ||
+      ipd->snap_keys.active() != AxisMeldSnapKey::None ||
+      placement_snap_key(event->keymodifier) != AxisMeldSnapKey::None ||
       CTX_wm_region(C) != ipd->region || CTX_wm_view3d(C) != ipd->v3d ||
       CTX_data_mode_enum(C) != CTX_MODE_OBJECT)
   {
@@ -1876,6 +1886,7 @@ static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
 
   if (wait_for_input) {
     ipd->wait_for_input = true;
+    placement_snap_begin(C, ipd);
 /* TODO: support snapping when not using with tool. */
 #if 0
     WM_gizmo_group_type_ensure(view3d_gzgt_placement_id);
@@ -2141,6 +2152,7 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
   placement_modifier_setup(C, op, next);
   next->collection_uid = collection_uid;
   next->wait_for_input = true;
+  placement_snap_begin(C, next);
   view3d_interactive_add_status(op, C);
   return OPERATOR_RUNNING_MODAL;
 }
@@ -2209,7 +2221,7 @@ static bool placement_drag_point(InteractivePlaceData *ipd,
   if (ipd->snap_keys.active() == AxisMeldSnapKey::Grid) {
     idp_snap_calc_incremental(ipd->scene, ipd->v3d, ipd->region, nullptr, r_point);
   }
-  else if (!ipd->snap_keys.size && ipd->use_snap &&
+  else if (ipd->snap_keys.active() == AxisMeldSnapKey::None && ipd->use_snap &&
            (ipd->snap_to_restore & (SCE_SNAP_TO_GRID | SCE_SNAP_TO_INCREMENT)))
   {
     idp_snap_calc_incremental(ipd->scene, ipd->v3d, ipd->region, ipd->co_src, r_point);
@@ -2284,7 +2296,7 @@ static void placement_cursor_update(bContext *C,
         sub_v3_v3v3(dst, point, delta);
         if (gesture && !ipd->is_snap_found && ipd->use_snap &&
             (ipd->snap_keys.active() == AxisMeldSnapKey::Grid ||
-             (!ipd->snap_keys.size &&
+             (ipd->snap_keys.active() == AxisMeldSnapKey::None &&
               (ipd->snap_to_restore & (SCE_SNAP_TO_GRID | SCE_SNAP_TO_INCREMENT)))))
         {
           const float step = ED_view3d_grid_view_scale(ipd->scene, ipd->v3d, region, nullptr);

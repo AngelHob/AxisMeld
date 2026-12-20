@@ -7756,6 +7756,10 @@ class VIEW3D_PT_snapping(Panel):
         layout = self.layout
         col = layout.column()
 
+        if getattr(context.space_data, "axismeld_snap_target", None) is not None:
+            from . import space_axismeld_status_snap
+            space_axismeld_status_snap.draw_choices(col, context, compact=True)
+
         col.label(text="Snap Base")
         row = col.row(align=True)
         row.prop(tool_settings, "snap_target", expand=True)

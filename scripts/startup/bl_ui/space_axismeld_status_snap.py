@@ -1,0 +1,153 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Viewport overrides share the temporary X/C/V targets and leave Scene.tool_settings intact."""
+
+import bpy
+from bpy.props import StringProperty
+from bpy.types import Menu, Operator
+
+from axismeld import menubar_runtime
+from axismeld.commands import PRESET_NAME
+
+
+NATIVE = 'snap_native'
+_TARGETS = {
+    'GRID': ('view_grid', 'Snap to Grid', '吸附到栅格', 'SNAP_GRID', 'X'),
+    'CURVE': ('view_curve', 'Snap to Curves', '吸附到曲线', 'CURVE_BEZCURVE', 'C'),
+    'VERTEX': ('view_vertex', 'Snap to Points', '吸附到点', 'SNAP_VERTEX', 'V'),
+}
+BUTTONS = tuple(item[:3] for item in _TARGETS.values()) + (
+    ('view_live', 'Make Live', '激活参考曲面'),
+)
+_hidden = {'HIDDEN', 'SKIP_SAVE'}
+
+
+def current(context, source):
+    from .space_axismeld_layout import is_maya_panel
+    if (not source or not is_maya_panel(context) or
+            getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
+        return None
+    view = source.area.spaces.active
+    return getattr(view, 'axismeld_snap_target', None)
+
+
+def _capture(context, source, target):
+    return repr((menubar_runtime.source_token(context), context.workspace.session_uid,
+                 source.area.spaces.active.as_pointer(), target))
+
+
+def _caption(context, key):
+    from .space_axismeld_layout import _t
+    _, en, zh, _, letter = _TARGETS[key]
+    return _t(context, en, zh) + ' · ' + letter
+
+
+class AXISMELD_OT_status_snap(Operator):
+    bl_idname = 'axismeld.status_snap'
+    bl_label = 'Viewport Snapping'
+    bl_options = {'INTERNAL'}
+    target: StringProperty(options=_hidden)
+    stamp: StringProperty(options=_hidden)
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        if properties.target not in _TARGETS:
+            return ''
+        return _caption(context, properties.target) + '\n' + _t(
+            context, 'For this view. Click again to clear. Held snap keys take priority during a drag',
+            '仅影响当前视图。再次单击解除，拖动时优先使用按住的吸附键')
+
+    def execute(self, context):
+        from .space_axismeld_shelf import _redraw
+        source = menubar_runtime.resolve_source(context)
+        active = current(context, source)
+        if (active is None or self.target not in _TARGETS or not self.stamp or
+                self.stamp != _capture(context, source, active)):
+            return {'CANCELLED'}
+        view = source.area.spaces.active
+        view.axismeld_snap_target = 'OFF' if active == self.target else self.target
+        source.area.tag_redraw()
+        _redraw(context)
+        return {'FINISHED'}
+
+
+def _button(layout, context, key, active, stamp, *, text=False):
+    _, _, _, icon, _ = _TARGETS[key]
+    label = _caption(context, key)
+    cell = layout.row(align=True)
+    cell.context_string_set('axismeld_help', label)
+    op = cell.operator('axismeld.status_snap', text=label if text else '', translate=False,
+                       icon=icon, depress=active == key)
+    op.stamp, op.target = stamp, key
+
+
+def _live_button(row, context, source):
+    from .space_axismeld_layout import _status_live_rows, _t
+    item = next((record for record in _status_live_rows(context, source) if record[1][0] <= 0), None)
+    cell = row.row(align=True)
+    cell.enabled = item is not None
+    clear = bool(item and item[1][0] == 0)
+    label = (_t(context, 'Clear Live Surface', '取消激活参考曲面') if clear else
+             _t(context, 'Make Active Mesh Live', '激活当前网格作为参考曲面'))
+    if item:
+        label += ' · ' + item[2]
+    cell.context_string_set('axismeld_help', label)
+    op = cell.operator('axismeld.status_live', text='', icon='MOD_SHRINKWRAP', depress=clear)
+    if item:
+        op.identity = item[0]
+
+
+def draw_strip(layout, context, source, active, hidden):
+    row = layout.row(align=True)
+    row.context_string_set('axismeld_status_live', '1')
+    stamp = _capture(context, source, active)
+    for key, item in _TARGETS.items():
+        # A hidden pin still needs a way out, including after workspace restoration.
+        if item[0] not in hidden or key == active:
+            _button(row, context, key, active, stamp)
+    if 'view_live' not in hidden:
+        _live_button(row, context, source)
+    row.menu('AXISMELD_MT_snap_targets', text='', icon='DOWNARROW_HLT')
+
+
+def draw_active(layout, context, source, active):
+    if active in _TARGETS:
+        _button(layout, context, active, active, _capture(context, source, active))
+
+
+def draw_choices(layout, context, *, compact=False):
+    from .space_axismeld_layout import _t
+    source = menubar_runtime.resolve_source(context)
+    active = current(context, source)
+    if active is None:
+        return
+    stamp = _capture(context, source, active)
+    layout.label(text=_t(context, 'Snap in This View', '当前视图吸附'), translate=False)
+    buttons = layout.row(align=True) if compact else layout
+    for key in _TARGETS:
+        _button(buttons, context, key, active, stamp, text=not compact)
+    layout.separator()
+
+
+def draw_mode(layout, context, hidden):
+    from .space_axismeld_layout import _t
+    layout.operator('axismeld.status_button', text=_t(context, 'Blender Snap Buttons', 'Blender 吸附按钮'),
+                    translate=False, icon='CHECKBOX_DEHLT' if NATIVE in hidden else 'CHECKBOX_HLT').key = NATIVE
+
+
+class AXISMELD_MT_snap_targets(Menu):
+    bl_label = 'Snapping'
+
+    def draw(self, context):
+        from .space_axismeld_layout import _status_hidden, _status_live_menu, _t
+        layout = self.layout
+        settings = context.tool_settings
+        layout.prop(settings, 'use_snap', text=_t(context, 'Shared Snapping', '共享吸附'), translate=False)
+        layout.prop_menu_enum(settings, 'snap_elements', text=_t(context, 'Blender Snap Targets', 'Blender 吸附目标'),
+                              translate=False)
+        draw_mode(layout, context, _status_hidden(context.workspace))
+        _status_live_menu(layout, context)
+
+
+classes = (AXISMELD_OT_status_snap, AXISMELD_MT_snap_targets)

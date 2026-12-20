@@ -34,13 +34,15 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   bool enabled;
   bool mode_reset_pending;
   bool refresh_on_motion;
+  bool fallback_muted;
   AxisMeldSnapSettings base;
   bool press(const AxisMeldSnapKey key, const AxisMeldSnapSettings current)
   {
     if (!AxisMeldSnapKeys::press(key)) {
       return false;
     }
-    if (size == 1) {
+    /* A view override already captured the native baseline before the first key. */
+    if (size == 1 && fallback == AxisMeldSnapKey::None) {
       base = current;
     }
     return true;
@@ -48,6 +50,8 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   void clear()
   {
     size = 0;
+    fallback = AxisMeldSnapKey::None;
+    fallback_muted = false;
     mode_reset_pending = false;
   }
   AxisMeldSnapSettings effective(const int grid, const int vertex, const int increment) const
@@ -76,7 +80,7 @@ AxisMeldSlideSurface *axismeld_surface_begin(bContext *C,
                                               int mode);
 bool axismeld_surface_project(TransInfo *t);
 bool axismeld_absolute_increment(const TransInfo *t, const float *rotation_axis, float *values);
-void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event);
+void axismeld_transform_snap_init(TransInfo *t, wmOperator *op, const wmEvent *event);
 bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event);
 void axismeld_transform_snap_after_event(TransInfo *t);
 void axismeld_transform_snap_finish(TransInfo *t);

@@ -14,6 +14,7 @@
 #include "DNA_object_types.h"
 #include "DNA_userdef_types.h"
 #include "ED_view3d.hh"
+#include "RNA_access.hh"
 #include "WM_api.hh"
 
 #include "transform.hh"
@@ -68,7 +69,15 @@ static void apply_temporary(TransInfo *t)
 {
   const auto point = t->axismeld_snap.active() == AxisMeldSnapKey::Curve ? SCE_SNAP_TO_POINT :
                                                                           SCE_SNAP_TO_VERTEX;
-  apply_settings(t, t->axismeld_snap.effective(SCE_SNAP_TO_GRID, point, SCE_SNAP_TO_INCREMENT));
+  const AxisMeldSnapState &state = t->axismeld_snap;
+  AxisMeldSnapSettings settings = state.effective(SCE_SNAP_TO_GRID, point, SCE_SNAP_TO_INCREMENT);
+  if (!state.size && state.fallback != AxisMeldSnapKey::None) {
+    /* Inversion is live even when the view target was enabled before invocation.
+     * Only a physical override key forces its own on/off behavior. */
+    settings.enabled = !state.fallback_muted;
+    settings.invert = state.base.invert;
+  }
+  apply_settings(t, settings);
 }
 
 /* Capture the viewport choice only at the start of an eligible modal operation. */
@@ -178,7 +187,27 @@ bool axismeld_absolute_increment(const TransInfo *t, const float *rotation_axis,
   return true;
 }
 
-void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event)
+static AxisMeldSnapKey view_snap_target(TransInfo *t, wmOperator *op)
+{
+  /* A constrained gizmo drag may set orientation, axes and release_confirm. Only
+   * value is a numeric input. Exclude specialized operators reusing transform RNA. */
+  if (!op || op->opm || !(t->flag & T_MODAL) || (t->flag & (T_INPUT_IS_VALUES_FINAL | T_ORIGIN)) ||
+      (t->options & (CTX_AUTOCONFIRM | CTX_OBMODE_XFORM_OBDATA)) ||
+      (t->modifiers & (MOD_SNAP_FORCED | MOD_EDIT_SNAP_SOURCE)) ||
+      !ELEM(t->data_type, &TransConvertType_Object, &TransConvertType_Mesh) ||
+      !STR_ELEM(op->idname,
+                "TRANSFORM_OT_translate",
+                "TRANSFORM_OT_rotate",
+                "TRANSFORM_OT_resize",
+                "TRANSFORM_OT_transform") ||
+      RNA_struct_property_is_set(op->ptr, "value"))
+  {
+    return AxisMeldSnapKey::None;
+  }
+  return axismeld_view_snap_target(t->context);
+}
+
+void axismeld_transform_snap_init(TransInfo *t, wmOperator *op, const wmEvent *event)
 {
   const Object *object = CTX_data_active_object(t->context);
   t->axismeld_snap.enabled = event && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
@@ -198,15 +227,24 @@ void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event)
   {
     t->axismeld_snap.live_target = ED_view3d_axismeld_live_target(t->context);
   }
+  AxisMeldSnapState &state = t->axismeld_snap;
+  state.fallback = view_snap_target(t, op);
+  if (state.fallback != AxisMeldSnapKey::None) {
+    state.base = current_settings(t);
+  }
   const AxisMeldSnapKey key = snap_key(event->keymodifier);
   /* Shift+J is Maya relative snapping, not Blender precision increments. */
-  if ((key == AxisMeldSnapKey::Increment && (event->modifier & KM_SHIFT)) ||
-      (key == AxisMeldSnapKey::Curve && (event->modifier & (KM_CTRL | KM_SHIFT))))
-  {
-    return;
-  }
-  if (t->axismeld_snap.press(key, current_settings(t))) {
+  const bool reserved = (key == AxisMeldSnapKey::Increment && (event->modifier & KM_SHIFT)) ||
+                        (key == AxisMeldSnapKey::Curve && (event->modifier & (KM_CTRL | KM_SHIFT)));
+  if (!reserved && state.press(key, current_settings(t))) {
     apply_temporary(t);
+  }
+  else if (state.fallback != AxisMeldSnapKey::None) {
+    /* Arm the first evaluation without causing one merely by starting a drag.
+     * Transform's first numeric key also depends on the original redraw state. */
+    const auto redraw = t->redraw;
+    apply_temporary(t);
+    t->redraw = redraw;
   }
 }
 
@@ -237,13 +275,25 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
         apply_settings(t, state.base);
         state.mode_reset_pending = true;
         break;
+      case TFM_MODAL_EDIT_SNAP_SOURCE_ON:
+        /* The native source picker owns a separate saved mode and can force snap. */
+        if (state.fallback != AxisMeldSnapKey::None) {
+          axismeld_transform_snap_finish(t);
+        }
+        break;
       case TFM_MODAL_SNAP_INV_ON:
       case TFM_MODAL_SNAP_INV_OFF:
         state.base.invert = event->val == TFM_MODAL_SNAP_INV_ON;
         apply_temporary(t);
         return true;
       case TFM_MODAL_SNAP_TOGGLE:
-        state.base.enabled = !state.base.enabled;
+        if (state.fallback != AxisMeldSnapKey::None) {
+          /* Local for this gesture. Never write the view override to ToolSettings. */
+          state.fallback_muted = !state.fallback_muted;
+        }
+        else {
+          state.base.enabled = !state.base.enabled;
+        }
         apply_temporary(t);
         return true;
       default:
@@ -260,6 +310,9 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
   if (value == KM_RELEASE && state.release(key)) {
     apply_temporary(t);
     return true;
+  }
+  if (state.fallback != AxisMeldSnapKey::None && hasNumInput(&t->num)) {
+    return false;
   }
   /* Keep units such as "cm" available. An earlier C press still owns its release. */
   if (key == AxisMeldSnapKey::Curve && (hasNumInput(&t->num) || (event->modifier & KM_SHIFT))) {
