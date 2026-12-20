@@ -6,6 +6,13 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Tap Hotbox Key to Toggle Single / Quad View': '轻按热盒键切换单视图／四视图',
+    'Turn off to dismiss a quick tap without switching views. Playback shortcuts stay unchanged': '关闭后，轻按只收起热盒，保留原视图。播放快捷键不变',
+    'Maximum tap duration for view switching or playback in Pose, Sculpt and Grease Pencil modes': '切换视图或在姿态、雕刻和蜡笔模式下控制播放的最大轻按时长',
+    'Toggle Single / Quad View on Tap': '轻按切换单视图／四视图',
+    'Use a short hotbox tap to switch views': '轻按热盒键切换视图',
+    'Hold for Maya-style menus. A tap can switch views or control playback': '按住打开 Maya 风格热盒。轻按可切换视图或控制播放',
+    'Hold for the hotbox and configurable center menus (Views by default). Tap to switch views unless disabled in Keymap preferences. In Pose, Sculpt, Grease Pencil Draw and Grease Pencil Edit modes, tap the default Space key to play or stop animation.': '按住打开热盒。中心菜单可自定义，默认为视图。轻点切换视图，可在键位映射偏好中关闭。姿态、雕刻、蜡笔绘制和蜡笔编辑模式下，轻点默认空格键播放或停止动画。',
     'Attribute Editor Focus': '属性编辑器焦点',
     'Browse Object Attributes': '查看物体属性',
     'Extra Attributes': '额外属性',

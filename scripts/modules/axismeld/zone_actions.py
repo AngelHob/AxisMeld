@@ -120,11 +120,50 @@ def available(context, key):
     return adapter.available(context, target)
 
 
-def state(context, key):
-    if _TARGETS.get(key) == 'display.isolate':
+def _action_state(context, target):
+    if target.startswith(('tool.mesh_', 'display.', 'pivot.')) or target == 'snap.enabled':
         from . import modeling_adapter
-        return modeling_adapter.command_state(context, 'display.isolate')
+        return modeling_adapter.command_state(context, target)
+    if target.startswith('tool_snap.'):
+        from . import tool_snap
+        # Custom and multi-target settings cannot be represented by the shared radio group.
+        return tool_snap.state(context, target) if tool_snap.available(context, target)[0] else None
+    if target == 'selection.soft':
+        from . import soft_selection
+        return soft_selection.state(context, target) if soft_selection.available(context, target)[0] else None
+
+    if target in {'view.wireframe', 'view.shaded'}:
+        from . import viewport_actions
+        shading = context.space_data.shading.type
+        if target == 'view.wireframe':
+            return 'radio', shading == 'WIREFRAME'
+        # Match the main Shading menu: several distinct display modes use SOLID.
+        special = (viewport_actions.BOUNDS, viewport_actions.FLAT_MESH, *viewport_actions.SELECTION_LABELS)
+        return 'radio', shading == 'SOLID' and not any(
+            viewport_actions.command_state(context, action)[1] for action in special)
+
+    from . import adapter
+    if target in adapter.TOOLS:
+        tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+        return ('radio', tool.idname == adapter.TOOLS[target]) if tool else None
+    if target == 'mode.object':
+        return 'radio', context.mode == 'OBJECT'
+    if target in adapter.COMPONENTS and context.mode in {'OBJECT', 'EDIT_MESH'}:
+        # The command replaces the domain. A mixed mask does not match any exclusive choice.
+        expected = tuple(adapter.COMPONENTS[target] == domain for domain in ('VERT', 'EDGE', 'FACE'))
+        return 'radio', context.mode == 'EDIT_MESH' and tuple(context.tool_settings.mesh_select_mode) == expected
     return None
+
+
+def state(context, key):
+    target = _TARGETS.get(key) if isinstance(key, str) else None
+    if not target or context is None:
+        return None
+    try:
+        return _action_state(context, target)
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+        # An optional indicator must not change the action's availability in hotbox_zones.
+        return None
 
 
 def run(context, key):

@@ -80,7 +80,15 @@ def attach(context, menus, settings, *, personal_only=False):
             action = menu['actions'][direction]
             if action:
                 module = _ENTRIES[action][1]
-                entry = (direction.lower(), direction, labels[action], action)
+                # The native renderer treats each resolved personal caption as user text.
+                # Translate only factory names, using the same context as other zone commands.
+                caption = menu.get('labels', {}).get(direction)
+                if not caption:
+                    caption = labels[action]
+                    if context is not None:
+                        from .translations import iface
+                        caption = iface(caption, 'AxisMeld Maya')
+                entry = (direction.lower(), direction, caption, action)
                 children.append(row(root, module, entry, slot=root + '.' + direction))
         internal['children'].append(_node(root, 'menu', menu['label'], presentation='radial',
                                           children=children))

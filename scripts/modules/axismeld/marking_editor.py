@@ -157,6 +157,7 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                        default='ASSIGN', options={'SKIP_SAVE'})
     rmb_popups: BoolProperty(options={'SKIP_SAVE'})
     edit_shortcut: BoolProperty(options={'SKIP_SAVE'})
+    edit_labels: BoolProperty(options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
         zh = self._chinese = _zh(context)
@@ -166,9 +167,13 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         self._draft.setdefault('marking_menus', default_menus())
         self._shortcut_page = self.page = 'ASSIGN'
         self.edit_shortcut = False
+        self.edit_labels = False
         self.rmb_popups = self._draft.get('center_rmb_popups', False)
         for i, menu in enumerate(CUSTOM, 1):
-            setattr(self, f'label_{i}', self._draft['marking_menus'][menu]['label'])
+            entry = self._draft['marking_menus'][menu]
+            setattr(self, f'label_{i}', entry['label'])
+            for direction in DIRECTIONS:
+                setattr(self, f'caption_{i}_{direction}', entry.get('labels', {}).get(direction, ''))
         for prop, kind, values, key in _fields(self._draft):
             names = _choices(kind, zh)[0]
             if values[key] not in names:
@@ -222,7 +227,17 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
 
     def _snapshot(self, i):
         return (getattr(self, f'label_{i}'),
-                tuple(getattr(self, f'item_{i}_{d}') for d in DIRECTIONS))
+                tuple((getattr(self, f'item_{i}_{d}'), getattr(self, f'caption_{i}_{d}'))
+                      for d in DIRECTIONS))
+
+    def _search_changes(self, i):
+        # Only a manual search replaces an action without supplying a new caption.
+        # Paste, rotation and undo have already recorded both fields together.
+        previous = self._history[i][-1][1]
+        for direction, (action, _) in zip(DIRECTIONS, previous):
+            if getattr(self, f'item_{i}_{direction}') != action:
+                setattr(self, f'caption_{i}_{direction}', '')
+        self._remember(i)
 
     def _remember(self, i):
         history = self._history[i]
@@ -243,7 +258,8 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
             template = default_menus()[CUSTOM[i - 1]]
             labels = _choices('action', self._chinese)[0]
             name = template['label']
-            values = tuple(labels[template['actions'][d]] for d in DIRECTIONS)
+            values = tuple((labels[template['actions'][d]], template.get('labels', {}).get(d, ''))
+                           for d in DIRECTIONS)
         elif action.startswith('copy_from_'):
             name, values = self._snapshot(int(action.removeprefix('copy_from_')))
         else:
@@ -251,8 +267,9 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
             step = 1 if action == 'rotate_left' else -1
             values = values[step:] + values[:step]
         setattr(self, f'label_{i}', name)
-        for direction, value in zip(DIRECTIONS, values):
+        for direction, (value, caption) in zip(DIRECTIONS, values):
             setattr(self, f'item_{i}_{direction}', value)
+            setattr(self, f'caption_{i}_{direction}', caption)
         self._remember(i)
 
     def _edit_item(self, i, verb, direction):
@@ -262,11 +279,12 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         if verb == 'copy':
             if current and current in hotbox_zones.PARENTS:
                 # Snapshot the command, not a live reference to the source slot.
-                self._copied_item = (i, direction, current)
+                self._copied_item = (i, direction, current, getattr(self, f'caption_{i}_{direction}'))
         elif verb == 'paste' and self._copied_item:
-            key = self._copied_item[2]
-            if key in names and key in hotbox_zones.PARENTS and key != current:
+            key, caption = self._copied_item[2:]
+            if key in names and key in hotbox_zones.PARENTS:
                 setattr(self, field, names[key])
+                setattr(self, f'caption_{i}_{direction}', caption)
                 self._remember(i)
 
     def check(self, context):
@@ -284,7 +302,7 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                 if self.page == 'ASSIGN':
                     self._edit_assignments(prop)
         for i in self._history:
-            self._remember(i)
+            self._search_changes(i)
         for prop, verb, direction in _ITEM_TOOLS:
             if getattr(self, prop):
                 setattr(self, prop, False)
@@ -357,7 +375,9 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         return ('热盒区域  ' if zh else 'Hotbox zones  ') + '    '.join(groups)
 
     def _ring(self, layout, context, i, zh):
-        layout.prop(self, f'label_{i}', text='名称' if zh else 'Name', translate=False)
+        title = layout.split(factor=0.72, align=True)
+        title.prop(self, f'label_{i}', text='名称' if zh else 'Name', translate=False)
+        title.prop(self, 'edit_labels', text='自定义标题' if zh else 'Custom Labels', translate=False, toggle=True)
         from .commands import PRESET_NAME
         keys = layout.row(align=True)
         keys.label(text=_direct_key(context, i, zh), translate=False)
@@ -393,24 +413,39 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                 if direction is None:
                     cell.alignment = 'CENTER'
                     if copied:
-                        source, slot, key = copied
+                        source, slot, key, copied_label = copied
                         caption = f'已复制 {source} · {_DIRECTION_NAMES[slot]}' if zh else f'Copied {source} · {slot}'
                         cell.label(text=caption, translate=False)
-                        cell.label(text=names[key], translate=False)
+                        cell.label(text=copied_label.strip() or names[key], translate=False)
                     else:
                         cell.label(text=('个人菜单 ' if zh else 'Personal ') + str(i), translate=False)
                 else:
                     field = f'item_{i}_{direction}'
                     current = lookup.get(getattr(self, field))
                     header = cell.row(align=True)
-                    header.label(text=_DIRECTION_NAMES[direction] if zh else direction, translate=False)
+                    compass = _DIRECTION_NAMES[direction] if zh else direction
+                    prop = f'caption_{i}_{direction}'
+                    caption = getattr(self, prop)
+                    if self.edit_labels:
+                        header.label(text=compass, translate=False)
+                        editor = header.row(align=True)
+                        editor.enabled = bool(current)
+                        editor.prop(self, prop, text='', placeholder=names.get(current, ''), translate=False)
+                    else:
+                        text = f'{compass} · {caption.strip()}' if caption.strip() and current else compass
+                        header.label(text=text, translate=False)
                     copy_button = header.row(align=True)
                     copy_button.enabled = bool(current and current in hotbox_zones.PARENTS)
                     copy_button.prop(self, f'copy_item_{direction}', text='', icon='COPYDOWN', toggle=True)
                     paste_button = header.row(align=True)
-                    paste_button.enabled = bool(copied and copied[2] != current)
+                    paste_button.enabled = bool(copied and copied[2:] != (current, caption))
                     paste_button.prop(self, f'paste_item_{direction}', text='', icon='PASTEDOWN', toggle=True)
                     cell.prop(self, field, text='')
+        if self.edit_labels:
+            layout.label(text=('标题最多 24 个字符，留空沿用操作名称。更换操作会清除原标题。' if zh else
+                               'Up to 24 characters. Blank uses the action name. Changing actions clears the label.'),
+                         translate=False)
+            return
         layout.label(text=('点击搜索操作，选择“留空”清除方向。每套至少保留一个操作。' if zh else
                            'Search for an action or choose Empty. Keep at least one action per menu.'),
                      translate=False)
@@ -438,6 +473,21 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                     raise ValueError(f'个人菜单 {i} 至少需要一个操作。' if zh else
                                      f'Personal {i} needs at least one action.')
                 entry['label'] = name
+                self._search_changes(i)
+                captions = {}
+                for direction, action in entry['actions'].items():
+                    caption = getattr(self, f'caption_{i}_{direction}').strip()
+                    if not action or not caption:
+                        continue
+                    if len(caption) > 24 or not caption.isprintable():
+                        raise ValueError(
+                            f'个人菜单 {i} · {_DIRECTION_NAMES[direction]} 的标题最多 24 个可显示字符。' if zh else
+                            f'Personal {i} · {direction} needs a label of at most 24 printable characters.')
+                    captions[direction] = caption
+                if captions:
+                    entry['labels'] = captions
+                else:
+                    entry.pop('labels', None)
             hotbox_runtime.apply_marking(context, self._base, candidate)
         except ValueError as error:
             self.report({'ERROR'}, str(error))
@@ -471,6 +521,8 @@ for _zone in _ZONES:
 for _i in range(1, len(CUSTOM) + 1):
     _props[f'label_{_i}'] = StringProperty(options={'SKIP_SAVE'})
     for _direction in DIRECTIONS:
+        _props[f'caption_{_i}_{_direction}'] = StringProperty(
+            name='Custom Label / 自定义标题', options={'SKIP_SAVE'})
         _props[f'item_{_i}_{_direction}'] = StringProperty(
             search=_search('action'), search_options=set(), options={'SKIP_SAVE'})
 

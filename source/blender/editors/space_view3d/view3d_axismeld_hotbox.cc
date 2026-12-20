@@ -4226,7 +4226,8 @@ static wmOperatorStatus start_hotbox(bContext *C,
   // Keyboard tool bindings may be remapped with modifiers, which must survive each rearmed stroke.
   // Primary Space keeps its independent modifier handling; component invokes are unmodified.
   data->required_modifiers = !tool_root.empty() ? event->modifier : wmEventModifierFlag(0);
-  data->tap_eligible = tool_root.empty() ||
+  data->tap_eligible = (tool_root.empty() &&
+                        (playback_space || RNA_boolean_get(op->ptr, "tap_quad"))) ||
                        (key_mark && !data->graph_space && RNA_boolean_get(op->ptr, "tap") &&
                         event->type == EVT_SKEY && event->modifier == KM_SHIFT);
   install_snapshot(*data, std::move(snapshot));
@@ -5230,8 +5231,7 @@ void VIEW3D_OT_axismeld_hotbox(wmOperatorType *ot)
 {
   ot->name = "AxisMeld Hotbox";
   ot->idname = "VIEW3D_OT_axismeld_hotbox";
-  ot->description = "Hold for Maya-style menus. Tap to toggle a view or play and stop animation "
-                    "in Pose or Sculpt Mode";
+  ot->description = "Hold for Maya-style menus. A tap can switch views or control playback";
   ot->poll = modeling_menu_poll;
   ot->invoke = invoke;
   ot->modal = modal;
@@ -5245,7 +5245,13 @@ void VIEW3D_OT_axismeld_hotbox(wmOperatorType *ot)
                 "Maximum tap duration to toggle a view or play and stop animation in Pose or Sculpt Mode",
                 .1f,
                 1);
-  PropertyRNA *prop = RNA_def_string(
+  PropertyRNA *prop = RNA_def_boolean(ot->srna,
+                                      "tap_quad",
+                                      true,
+                                      "Toggle Single / Quad View on Tap",
+                                      "Use a short hotbox tap to switch views");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_string(
       ot->srna, "menu_json", nullptr, 0, "Menu Snapshot", "Validated declarative menu snapshot");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_string(ot->srna,

@@ -522,9 +522,13 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         name='Use Studio and User Profile Files', default=True, update=_update_profile,
         description='Disable to use the public Maya baseline; Blender native keymap edits remain separate')
 
+    hotbox_tap_quad: BoolProperty(
+        name='Tap Hotbox Key to Toggle Single / Quad View', default=True,
+        description='Turn off to dismiss a quick tap without switching views. Playback shortcuts stay unchanged')
+
     hotbox_tap_seconds: FloatProperty(
         name='Hotbox Tap Threshold', default=0.4, min=0.1, max=1.0,
-        description='Maximum tap duration to toggle a view or play and stop animation in Pose Mode')
+        description='Maximum tap duration for view switching or playback in Pose, Sculpt and Grease Pencil modes')
 
     hotbox_style: EnumProperty(
         name='Hotbox Style', items=(('rows', 'Zones and Menu Rows', ''),
@@ -597,6 +601,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
     def draw(self, layout):
         layout.label(text='Maya 2026 - Modeling baseline (adapted)')
         layout.label(text='Click a transform axis, then middle-drag in empty viewport space')
+        layout.prop(self, 'hotbox_tap_quad')
         layout.prop(self, 'hotbox_tap_seconds')
         layout.prop(self, 'use_file_overrides')
         layout.operator('axismeld.reload_profile')

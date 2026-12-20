@@ -544,6 +544,7 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', tap_seconds=preferences.hotbox_tap_seconds,
+            tap_quad=getattr(preferences, 'hotbox_tap_quad', True),
             use_trigger_event=keyboard_tool_session,
             menu_json=hotbox_runtime.snapshot(context))
     if command in {'view.wireframe', 'view.shaded'}:

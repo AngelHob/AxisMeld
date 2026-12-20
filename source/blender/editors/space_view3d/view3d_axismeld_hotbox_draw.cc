@@ -24,9 +24,13 @@ namespace blender::axismeld {
 namespace {
 std::string hotbox_display_label(const MenuNode &node, const bool compact = false)
 {
-  // This row is a captured user's object name, even when it happens to match
-  // a translatable command caption. Never translate or rename scene data.
-  if (node.id == "context.component_menu.object" || personal_marking_root(node.id)) {
+  // Scene names and personal captions are literal. The zone snapshot resolves defaults
+  // in the same context used below, without translating any user-provided caption.
+  if (node.id == "context.component_menu.object" ||
+      (node.id.starts_with("zone.custom") &&
+       (personal_marking_root(node.id) ||
+        personal_marking_root(std::string_view(node.id).substr(0, node.id.rfind('.'))))))
+  {
     return node.label;
   }
   const std::string source = compact ? std::string(hotbox_view_short_label(node.command)) :

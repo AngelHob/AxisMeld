@@ -51,7 +51,7 @@ def validate_menus(menus, *, partial):
             (not partial and menus.keys() != set(CUSTOM))):
         raise ValueError('Unknown or missing custom marking menu')
     for menu in menus.values():
-        if not isinstance(menu, dict) or set(menu) != {'label', 'actions'}:
+        if not isinstance(menu, dict) or set(menu) - {'labels'} != {'label', 'actions'}:
             raise ValueError('A marking menu requires a name and actions')
         label = menu['label']
         if (not isinstance(label, str) or not label.isprintable() or label != label.strip() or
@@ -63,5 +63,13 @@ def validate_menus(menus, *, partial):
         for action in actions.values():
             if action is not None and (not isinstance(action, str) or action not in hotbox_zones.PARENTS):
                 raise ValueError('Unknown marking menu action')
+        if 'labels' in menu:
+            labels = menu['labels']
+            if not isinstance(labels, dict) or not labels or not labels.keys() <= actions.keys():
+                raise ValueError('Use labels only for assigned marking menu directions')
+            for direction, text in labels.items():
+                if (not actions[direction] or not isinstance(text, str) or
+                        not 1 <= len(text) <= 24 or text != text.strip() or not text.isprintable()):
+                    raise ValueError('Use a printable label of 1 to 24 characters for an assigned direction')
         if not any(actions.values()):
             raise ValueError('Assign at least one action to each marking menu')

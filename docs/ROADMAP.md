@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R518–R522 · 热盒轻按开关、个人方向短标题和实时指示（开发中）
+
+- [轻按行为](development/2026-12-20-hotbox-tap-action.md)独立于[个人菜单标题](development/2026-12-20-marking-labels.md)。[编辑](development/2026-12-20-slotcaption.md)与[只读状态](development/2026-12-20-slotstate.md)共享原始动作目录。
+
 ## 2026-12-20 · R512–R517 · 属性编辑器的所选、焦点、属性与显示菜单（开发中）
 
 - [属性菜单行](development/2026-12-20-attribute-menu-line.md)串联[焦点](development/2026-12-20-attribute-focus.md)、[所选](development/2026-12-20-attrobjects.md)、[显示](development/2026-12-20-attrfilter.md)和[额外属性](development/2026-12-20-attrextra.md)。[字段保护](development/2026-12-20-extraguard.md)限于新入口。

@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R475
+# 主界面交互开发索引 · R251–R517
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -77,4 +77,18 @@
 | R457–469 框选中 Alt 移框，Tab+左键临时拖选 | [临时手势](../../scripts/modules/axismeld/tab_stroke.py) → [原生选择](../../source/blender/editors/space_view3d/view3d_select.cc) · [遮挡策略](../../scripts/modules/axismeld/selection_depth.py) | 仅框选及 W/E/R 框选回退，保留短按搜索与四边形绘制 Tab。起点定增减，混合域空选优先点，外部遮挡限实体网格 |
 | R470–475 软选择 → 全局及权重预览 | [工具包](../../scripts/startup/bl_ui/space_axismeld_toolkit_falloff.py) → [候选](../../source/blender/editors/transform/transform_axismeld_soft_targets.cc) → [暂存与提交](../../source/blender/editors/transform/transform_axismeld_soft_global.cc) | 需要原生全局撤销。外部顶点只在确认后写入，每个更改的 Mesh 必须标记几何更新以参与同次撤销。独立轴心、非工具拖动和不安全的目标不向外扩展 |
 
-**交接边界**　本页索引截至 R475 的开发代码，不代表编译或实窗验收结果。后续按入口分别确认跨窗来源失效、用户改键让行、拖动取消与单步撤销；不要从按钮可见推断原生路径已生效。
+| 软选择、组件与选择掩码 | 先看哪里 | 接手时保留 |
+|---|---|---|
+| R476–479 B＋左右向拖动、衰减与色带 | [工具包](../../scripts/startup/bl_ui/space_axismeld_toolkit_falloff.py) · [衰减](2026-12-20-softprofile-controls.md) | 左键相对原半径，中键从零开始，保留已有 B 短按。设置按视区存放 |
+| R480–485 Shift 拖动 W/E/R 手柄 | [入口](../../source/blender/editors/transform/transform_ops.cc) → [复制与挤出](2026-12-20-shift-transform.md) · [变换临时数据](2026-12-20-softbatches.md) | 按手柄确定轴、平面和中心。复制与挤出独立启用，边界链和面组用自己的拓扑条件。局部退化保护无法排除远处相交 |
+| R505–508 Shift 双击、方向键 | [拾取](../../source/blender/editors/mesh/editmesh_select.cc) · [定向选择](../../source/blender/editors/mesh/mesh_axismeld_span.hh) · [方向键](../../scripts/modules/axismeld/pick_walk.py) | 双击以首击所属网格和当前视区掩码为准。多编辑物体走选合并读取可见性，活动物体可空选。保留上下扩缩回退 |
+| R509–511 Shift＋Q 点子环 · 细分控制笼点 | [点域](../../scripts/modules/axismeld/cage_points.py) · [按键提示](../../scripts/startup/bl_ui/space_axismeld_toolkit_keys.py) | 只拾取细分预览上的真实控制点。方向与快捷键提示基于用户键图，原键图停用时不宣称有绑定 |
+
+| 大纲、通道盒与属性编辑器 | 先看哪里 | 接手时保留 |
+|---|---|---|
+| R486–489 大纲中键拖动 | [树](../../source/blender/editors/space_outliner/outliner_dragdrop.cc) → [父级](2026-12-20-treeparent.md) · [同级位置](2026-12-20-treesort.md) | 中键移父级、Shift 跨集合复制，已有集合关系保留，树排序限自定义排序 |
+| R490–494 通道盒选择点、右栏平移 | [点行](../../scripts/startup/bl_ui/space_axismeld_channel_points.py) · [分区](2026-12-20-stackpan.md) | 局部 XYZ 一次只改一个显式目标，大选区需刷新。上下不可折叠，独立滚动 |
+| R495–504 属性页签和图钉 | [页签](../../scripts/startup/bl_ui/space_axismeld_attribute_tabs.py) · [固定](../../scripts/startup/bl_ui/space_axismeld_attribute_pin.py) | 滚轮和右键列表共用身份与顺序。固定页只向绑定对象写入，依赖当前选择的控件保留在普通页 |
+| R512–517 属性编辑器菜单 | [菜单](../../scripts/startup/bl_ui/space_axismeld_attribute_menus.py) → [焦点](2026-12-20-attribute-focus.md) · [排除](2026-12-20-attrfilter.md) · [额外属性](2026-12-20-attrextra.md) | 查看、固定和场景选择相互独立。通道盒跳转只恢复目标类型，额外属性不编辑插件注册字段 |
+
+**交接边界**　本页索引截至 R517 的开发代码，不代表编译或实窗验收结果。后续按入口分别确认跨窗来源失效、用户改键让行、拖动取消与单步撤销；不要从按钮可见推断原生路径已生效。
