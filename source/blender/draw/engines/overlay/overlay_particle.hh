@@ -208,6 +208,15 @@ class Particles : Overlay {
         continue;
       }
 
+      /* After the instance exclusions above, only paths and marker batches remain.
+       * Do not suppress background particles in Particle Edit or the emitter itself. */
+      if (part->type == PART_EMITTER && draw_as != PART_DRAW_PATH &&
+          ob->mode == OB_MODE_OBJECT && !(state.object_mode & OB_MODE_PARTICLE_EDIT) &&
+          DRW_context_get()->axismeld_hide_particle_marks)
+      {
+        continue;
+      }
+
       if (!handle.is_valid()) {
         handle = manager.resource_handle_for_psys(ob_ref, ob_ref.particles_matrix());
       }

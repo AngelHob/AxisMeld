@@ -13,6 +13,8 @@ VIEWPORT_ROLES = {
     'NCLOTHS': (1 << 5, True, 'nCloths', 'Cloth Modifier Meshes', '布料网格'),
     'NRIGIDS': (1 << 6, True, 'nRigids', 'Collision Meshes', '碰撞网格'),
     'HOLD_OUTS': (1 << 7, False, 'Hold-Outs', 'Objects with Holdout Enabled', '启用遮罩的物体'),
+    'NPARTICLES': (1 << 8, False, 'nParticles', 'Emitter Particle Markers', '发射粒子标记'),
+    'PARTICLE_INSTANCERS': (1 << 9, False, 'Particle Instancers', 'Particle Instances', '粒子实例'),
 }
 
 # Show and Playblast have different reference IDs for subdivision surfaces.
@@ -20,3 +22,16 @@ PLAYBLAST_ROLES = {
     ('subdiv_surfaces' if name == 'SUBDIVISON_SURFACES' else name.lower()): row
     for name, row in VIEWPORT_ROLES.items()
 }
+
+LEGACY_MASK = (1 << 8) - 1
+_ALL = sum(row[0] for row in VIEWPORT_ROLES.values())
+
+
+def supported_mask(view):
+    """Only expose complete generations of the native hidden-role bit field."""
+    prop = view.bl_rna.properties.get('axismeld_hidden_roles')
+    if not prop or prop.is_runtime or prop.type != 'INT' or prop.hard_min > 0:
+        return 0
+    if prop.hard_max >= _ALL:
+        return _ALL
+    return LEGACY_MASK if prop.hard_max >= LEGACY_MASK else 0

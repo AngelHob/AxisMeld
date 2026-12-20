@@ -2013,7 +2013,7 @@ static int rna_SpaceView3D_axismeld_hidden_roles_get(PointerRNA *ptr)
 
 static void rna_SpaceView3D_axismeld_hidden_roles_set(PointerRNA *ptr, const int value)
 {
-  static_cast<View3D *>(ptr->data)->runtime.axismeld_hidden_roles = value & 255;
+  static_cast<View3D *>(ptr->data)->runtime.axismeld_hidden_roles = value & V3D_AXIS_ROLE_MASK;
 }
 
 static bool rna_SpaceView3D_axismeld_show_image_empties_get(PointerRNA *ptr)
@@ -7592,7 +7592,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                              "rna_SpaceView3D_axismeld_hidden_roles_get",
                              "rna_SpaceView3D_axismeld_hidden_roles_set",
                              nullptr);
-  RNA_def_property_range(prop, 0, 255);
+  RNA_def_property_range(prop, 0, V3D_AXIS_ROLE_MASK);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(

@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Emitter Particle Markers': '发射粒子标记',
+    'Particle Instances': '粒子实例',
     'Override Viewport Display': '覆盖视口显示',
     '3D Annotations': '三维标注',
     'Selection Outline': '选中轮廓',

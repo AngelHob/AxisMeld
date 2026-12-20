@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R384–R387 · 分离粒子标记和粒子实例显示（开发中）
+
+- [粒子分类显示](development/2026-12-20-particle-display.md)补齐两个独立过滤项。
+
 ## 2026-12-20 · R380–R383 · 独立的拍屏叠加显示与帧号（开发中）
 
 - [拍屏显示与确认](development/2026-12-20-blast-review.md)接通源视口覆盖、叠加层和逐帧 HUD，保留原生图像戳。

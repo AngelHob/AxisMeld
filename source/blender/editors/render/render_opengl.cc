@@ -1621,11 +1621,11 @@ void RENDER_OT_opengl(wmOperatorType *ot)
                      "axismeld_playblast_hidden_roles",
                      -1,
                      -1,
-                     255,
+                     V3D_AXIS_ROLE_MASK,
                      "Playblast Hidden Roles",
                      "Hidden object roles with a viewport type override, or -1 to inherit the view",
                      -1,
-                     255);
+                     V3D_AXIS_ROLE_MASK);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_int(ot->srna,
                      "axismeld_playblast_image_empties",

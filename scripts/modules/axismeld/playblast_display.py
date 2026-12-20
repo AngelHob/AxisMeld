@@ -4,7 +4,7 @@
 
 from itertools import count
 
-from .viewport_roles import PLAYBLAST_ROLES
+from .viewport_roles import LEGACY_MASK, PLAYBLAST_ROLES, supported_mask
 
 TYPES = ('mesh', 'curve', 'surf', 'meta', 'font', 'curves', 'pointcloud', 'volume',
          'armature', 'lattice', 'empty', 'grease_pencil', 'camera', 'light', 'speaker', 'light_probe')
@@ -155,18 +155,22 @@ def capture(context):
 
 
 def capture_roles(context, override):
-    """Return the effective override (-1 inherits), source hidden bits and native support."""
+    """Return the override, source bits and the mask supported by both RNA properties."""
     import bpy
-    source = getattr(context.space_data, 'axismeld_hidden_roles', -1)
+    view = context.space_data
+    source = getattr(view, 'axismeld_hidden_roles', -1)
     if not isinstance(source, int) or not 0 <= source <= _ROLE_ALL:
-        return -1, -1, False
+        return -1, -1, 0
+    supported = 0
     try:
         prop = bpy.ops.render.opengl.get_rna_type().properties.get('axismeld_playblast_hidden_roles')
-        supported = bool(prop and prop.type == 'INT' and prop.hard_min <= -1 and prop.hard_max >= _ROLE_ALL)
+        if prop and prop.type == 'INT' and prop.hard_min <= -1 and prop.hard_max >= LEGACY_MASK:
+            supported = supported_mask(view) & (_ROLE_ALL if prop.hard_max >= _ROLE_ALL else LEGACY_MASK)
     except _ERRORS:
-        supported = False
+        pass
     previous = _settings.get(_source(context)) if supported and override >= 0 else None
-    return (previous[3] if previous and previous[0] else -1), source, supported
+    hidden = previous[3] if previous and previous[0] else -1
+    return (hidden & supported if hidden >= 0 else -1), source, supported
 
 
 def capture_images(context, override):
@@ -246,7 +250,7 @@ def available(context, command):
             return False, 'Source window is unavailable'
         if not _supported():
             return False, 'Playblast display overrides require an updated application'
-        if command in _ROLE_BITS and not capture_roles(context, -1)[2]:
+        if command in _ROLE_BITS and not (_ROLE_BITS[command] & capture_roles(context, -1)[2]):
             return False, _ROLE_UNAVAILABLE
         if context.window_manager.is_interface_locked:
             return False, 'Stop playback or rendering before starting a Playblast'
@@ -328,8 +332,9 @@ def menu_state(context):
             status[key] = editable, why, mark
             continue
         if key in _ROLE_BITS:
-            if not supported:
-                editable, why = False, reason or _ROLE_UNAVAILABLE
+            if not (supported & _ROLE_BITS[key]):
+                status[key] = False, reason or _ROLE_UNAVAILABLE, None
+                continue
             elif editable:
                 why = _ROLE_HINT
         if key == _IMAGES:
@@ -352,6 +357,8 @@ def checked(context, command):
     try:
         active, source, _revision, _quad = capture(context)
         custom, viewport, supported = capture_roles(context, active)
+        if command in _ROLE_BITS and not (supported & _ROLE_BITS[command]):
+            return False
         if command == _HUD:
             return capture_hud(context, active)[0]
         if command == 'playblast.none' and capture_hud(context, active)[0]:
@@ -377,7 +384,7 @@ def checked(context, command):
     hidden = custom if custom >= 0 else viewport
     if command in _PLAIN:
         show = command == 'playblast.all'
-        return bits == (_ALL if show else 0) and (not supported or hidden == (0 if show else _ROLE_ALL))
+        return bits == (_ALL if show else 0) and (hidden & supported) == (0 if show else supported)
     return bool(_state(command, bits, active >= 0, hidden))
 
 
@@ -443,7 +450,7 @@ def run(context, command):
         else:
             enabled, bits, _, hidden, _images, _overlays, hud = previous
         if supported and hidden < 0:
-            hidden = source_roles
+            hidden = source_roles & supported
         if command == _OVERRIDE:
             enabled = not enabled
             hud = False
@@ -464,7 +471,7 @@ def run(context, command):
             if can_override:
                 images = 0
             if supported:
-                hidden = _ROLE_ALL
+                hidden = supported
         elif command in _OVERLAYS:
             if not can_overlay or not master:
                 return {'CANCELLED'}
@@ -474,7 +481,7 @@ def run(context, command):
                 return {'CANCELLED'}
             images ^= 1
         elif command in _ROLE_BITS:
-            if not supported:
+            if not (supported & _ROLE_BITS[command]):
                 return {'CANCELLED'}
             hidden ^= _ROLE_BITS[command]
         else:

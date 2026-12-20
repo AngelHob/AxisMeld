@@ -103,6 +103,10 @@ enum eAxisMeldHiddenRole : int {
   V3D_AXIS_HIDE_CLOTH = 1 << 5,
   V3D_AXIS_HIDE_COLLISION = 1 << 6,
   V3D_AXIS_HIDE_HOLDOUTS = 1 << 7,
+  V3D_AXIS_OBJECT_ROLE_MASK = (1 << 8) - 1,
+  V3D_AXIS_HIDE_PARTICLE_MARKS = 1 << 8,
+  V3D_AXIS_HIDE_PARTICLE_INSTANCES = 1 << 9,
+  V3D_AXIS_ROLE_MASK = (1 << 10) - 1,
 };
 
 /** #View3D_Runtime.axismeld_display_options. Keep the HUD and color overrides independent. */

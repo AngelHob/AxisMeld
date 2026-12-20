@@ -7,6 +7,8 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Object Mode. Filter legacy emitter particle markers only. Keep emitters, hair and instances.': '物体模式下只过滤旧式发射粒子标记，保留发射器、毛发和实例。',
+    'Object Mode. Filter particle instances only. Keep the original objects and emitters.': '物体模式下只过滤粒子实例，保留原始物体和发射器。',
     'Playblast overlay overrides require an updated application': '拍屏叠加覆盖需要更新应用',
     'Enable overlays in the source viewport first': '请先开启源视口的叠加显示',
     'Allow this overlay in Playblast without changing the source viewport.': '允许在拍屏中显示此叠加项，源视口保持不变。',

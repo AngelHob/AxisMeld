@@ -17,16 +17,19 @@
 
 #include "DNA_screen_types.h"
 #include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
 
 #include "BKE_attribute_storage.hh"
 #include "BKE_bvhutils.hh"
 #include "BKE_duplilist.hh"
 #include "BKE_geometry_set_instances.hh"
 #include "BKE_layer.hh"
+#include "BKE_main.hh"
 #include "BKE_mesh.hh"
 #include "BKE_mesh_types.hh"
 #include "BKE_mesh_wrapper.hh"
 #include "BKE_object.hh"
+#include "BKE_screen.hh"
 
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
@@ -35,6 +38,9 @@
 #include "ED_axismeld_masked_copy.hh"
 #include "ED_transform_snap_object_context.hh"
 #include "ED_view3d.hh"
+
+#include "UI_axismeld_dock.hh"
+#include "WM_api.hh"
 
 #include "transform_snap_object.hh"
 
@@ -625,6 +631,29 @@ static bool snap_object_is_snappable(const View3D *view,
   return true;
 }
 
+/* Ray queries need not have a bContext. Match the actual owner, not the focused window. */
+static bool snap_hide_particle_instances(const View3D *view, const Depsgraph *graph)
+{
+  if (!view || !BKE_viewport_hide_particle_instances(*view)) {
+    return false;
+  }
+  const wmWindowManager *wm = DEG_get_bmain(graph)->wm.first();
+  if (wm) {
+    for (const wmWindow &win : wm->windows) {
+      if (!win.workspace_hook) {
+        continue;
+      }
+      const bScreen *screen = WM_window_get_active_screen(&win);
+      if (screen && BKE_screen_find_area_from_space(screen,
+                                                   reinterpret_cast<const SpaceLink *>(view)))
+      {
+        return screen_maya_layout(&win);
+      }
+    }
+  }
+  return false;
+}
+
 /**
  * Walks through all objects in the scene to create the list of objects to snap.
  */
@@ -642,6 +671,8 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx,
   Base *base_act = BKE_view_layer_active_base_get(view_layer);
 
   const View3D *view = sctx->runtime.v3d;
+  const bool hide_particle_instances = (!base_act || base_act->object->mode == OB_MODE_OBJECT) &&
+                                       snap_hide_particle_instances(view, sctx->runtime.depsgraph);
   const bool bounds_active = ED_view3d_axismeld_bounds_active(view, sctx->runtime.depsgraph);
   const int session = (view && view->localvd && isolate::copy_revision(view)) ?
                           isolate::active_session(view) :
@@ -773,6 +804,9 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx,
       object_duplilist(sctx->runtime.depsgraph, obj_eval, nullptr, duplilist);
       for (DupliObject &dupli_ob : duplilist) {
         BLI_assert(DEG_is_evaluated(dupli_ob.ob));
+        if (hide_particle_instances && dupli_ob.type == OB_DUPLIPARTS && dupli_ob.particle_system) {
+          continue;
+        }
         if (view && view->runtime.axismeld_hidden_roles &&
             BKE_viewport_role_excluded(*view, *dupli_ob.ob))
         {

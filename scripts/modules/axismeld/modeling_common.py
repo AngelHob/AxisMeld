@@ -1130,13 +1130,17 @@ VIEWPORT_SETTINGS = {
     'handles': ('Handles', 'display.handle_visibility', 'Show Selection Handles', '显示选择手柄'),
 }
 _GROUP_HINT = 'Hide these three object types if all are enabled. Otherwise show all three in this viewport.'
+_PARTICLE_HINTS = {
+    'NPARTICLES': 'Object Mode. Filter legacy emitter particle markers only. Keep emitters, hair and instances.',
+    'PARTICLE_INSTANCERS': 'Object Mode. Filter particle instances only. Keep the original objects and emitters.',
+}
 ADAPTED_VIEWPORT_FILTERS = {
     'DIMENSIONS': ('dimensions', 'Dimensions', '网格测量值（编辑模式）',
                    'Hide or restore mesh measurements. Start with edge length and face area. '
                    'Requires overlays and text in Edit Mode outside face isolation.'),
-    **{key: (key.lower(), original, zh,
+    **{key: (key.lower(), original, zh, _PARTICLE_HINTS.get(key,
              ('Object Mode with Polygons visible. ' if mesh_only else 'Object Mode. ') +
-             'Filter this viewport only. Other filters still apply. Simulation and rendering stay unchanged.')
+             'Filter this viewport only. Other filters still apply. Simulation and rendering stay unchanged.'))
        for key, (_, mesh_only, original, _, zh) in VIEWPORT_ROLES.items()},
     'GEOMETRY': ('curves_surfaces', 'Curves && Surfaces', '曲线、曲面和网格', _GROUP_HINT),
     'FX': ('fx', 'FX', '毛发曲线、点云和体积', _GROUP_HINT),

@@ -122,11 +122,12 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
         title = iface('Follow Viewport Types' if override < 0 else 'Playblast Type Override')
         layout.label(text=f"{title}   {bits.bit_count()} / {len(playblast_display.TYPES)}",
                      icon='HIDE_ON' if not bits else 'HIDE_OFF', translate=False)
-        custom, inherited, _supported = source['roles']
+        custom, inherited, supported = source['roles']
         hidden = custom if custom >= 0 else inherited
-        if hidden >= 0:
+        if hidden >= 0 and supported:
+            hidden &= supported
             title = iface('Excluded Roles (Viewport)' if custom < 0 else 'Excluded Roles (Playblast)')
-            layout.label(text=f"{title}   {hidden.bit_count()} / {len(playblast_display.ROLES)}",
+            layout.label(text=f"{title}   {hidden.bit_count()} / {supported.bit_count()}",
                          icon='FILTER', translate=False)
             if hidden and self.show_options:
                 entries = layout.column(align=True)

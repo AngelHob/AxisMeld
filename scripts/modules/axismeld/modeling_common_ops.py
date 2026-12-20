@@ -41,6 +41,7 @@ from .point_to_point import (
     AXISMELD_OT_m3_point_to_point, AXISMELD_OT_m3_two_points, AXISMELD_OT_m3_three_points,
 )
 from . import window_elements
+from .viewport_roles import supported_mask as supported_role_mask
 from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, ALL, SETTINGS, SPECS, VIEWPORT_FILTERS,
                               VIEWPORT_ROLES, WORKSPACE_BARS, WINDOW_UI_COMMANDS)
 
@@ -704,7 +705,8 @@ def image_filter_available(context):
 
 
 def _role_parent_visible(view, action):
-    return not VIEWPORT_ROLES[action][1] or view.show_object_viewport_mesh
+    bit, mesh_only = VIEWPORT_ROLES[action][:2]
+    return bool(supported_role_mask(view) & bit) and (not mesh_only or view.show_object_viewport_mesh)
 
 
 def role_filter_available(context, action):
@@ -764,7 +766,7 @@ def viewport_filter_checked(view, action):
     if action == 'IMAGE_PLANES':
         return view.show_object_viewport_empty and getattr(view, 'axismeld_show_image_empties', False)
     if action == 'ALL' and (not getattr(view, 'axismeld_show_image_empties', True) or
-                            getattr(view, 'axismeld_hidden_roles', 0)):
+                            (getattr(view, 'axismeld_hidden_roles', 0) & supported_role_mask(view))):
         return False
     target, attribute = _filter_target(view, action)
     if attribute:
@@ -809,8 +811,8 @@ class AXISMELD_OT_viewport_filter(Operator):
             if self.action == 'ALL' and image_filter_supported(context) and not view.axismeld_show_image_empties:
                 view.axismeld_show_image_empties = True
             if (self.action == 'ALL' and _subtype_supported(context, 'axismeld_hidden_roles') and
-                    view.axismeld_hidden_roles):
-                view.axismeld_hidden_roles = 0
+                    view.axismeld_hidden_roles & supported_role_mask(view)):
+                view.axismeld_hidden_roles &= ~supported_role_mask(view)
         context.area.tag_redraw()
         return {'FINISHED'}
 

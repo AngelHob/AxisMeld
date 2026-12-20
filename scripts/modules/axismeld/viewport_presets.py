@@ -6,7 +6,7 @@ import json
 import unicodedata
 
 from _bpy_internal.filesystem.locking import mutex_lock_and_open
-from .viewport_roles import VIEWPORT_ROLES
+from .viewport_roles import LEGACY_MASK, VIEWPORT_ROLES, supported_mask
 from .workspace_config import _atomic_write
 
 
@@ -17,6 +17,7 @@ _active = {}
 _IMAGE = '@images'
 _ROLES = {'@role' + str(row[0].bit_length() - 1): row[0] for row in VIEWPORT_ROLES.values()}
 _EXTRA = frozenset((_IMAGE, *_ROLES))
+_LEGACY_EXTRA = frozenset({_IMAGE} | {key for key, bit in _ROLES.items() if bit & LEGACY_MASK})
 
 
 class PresetError(ValueError):
@@ -50,11 +51,11 @@ def capture(view):
     """A full Show snapshot. Keep snapshot() for callers managing native types only."""
     flags = snapshot(view)
     props = view.bl_rna.properties
-    if all(key in props and not props[key].is_runtime
-           for key in ('axismeld_hidden_roles', 'axismeld_show_image_empties')):
+    mask = supported_mask(view)
+    if mask and 'axismeld_show_image_empties' in props and not props['axismeld_show_image_empties'].is_runtime:
         hidden = view.axismeld_hidden_roles
         flags[_IMAGE] = view.axismeld_show_image_empties
-        flags.update((key, not (hidden & bit)) for key, bit in _ROLES.items())
+        flags.update((key, not (hidden & bit)) for key, bit in _ROLES.items() if bit & mask)
     return flags
 
 
@@ -87,7 +88,8 @@ def _validate(profiles, fields):
         if _name(name) != name or name.casefold() in names:
             raise PresetError('NAME')
         names.add(name.casefold())
-        if (not isinstance(flags, dict) or flags.keys() not in (native, native | _EXTRA) or
+        if (not isinstance(flags, dict) or
+                flags.keys() not in (native, native | _LEGACY_EXTRA, native | _EXTRA) or
                 any(type(value) is not bool for value in flags.values())):
             raise PresetError('DATA')
         shown = frozenset(flags.items())
@@ -183,7 +185,11 @@ def apply(view, flags):
                if key not in _EXTRA and value != before[key]]
     if not types_only(flags):
         changes.append(('axismeld_show_image_empties', flags[_IMAGE]))
-        hidden = sum(bit for key, bit in _ROLES.items() if not flags[key])
+        # Legacy profiles have no opinion about later bits. Preserve those, even when hidden.
+        hidden = view.axismeld_hidden_roles
+        for key, bit in _ROLES.items():
+            if key in flags:
+                hidden = hidden & ~bit if flags[key] else hidden | bit
         changes.append(('axismeld_hidden_roles', hidden))
     done = []
     try:

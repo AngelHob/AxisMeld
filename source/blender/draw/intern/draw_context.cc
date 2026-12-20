@@ -340,6 +340,11 @@ DRWContext::DRWContext(Mode mode_,
       (this->v3d->runtime.axismeld_view_options & V3D_AXIS_HIDE_IMAGE_EMPTIES) &&
       STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
       (this->axismeld_shade_selected || axismeld_maya_view(*this));
+  this->axismeld_hide_particle_marks =
+      (mode == VIEWPORT || mode == VIEWPORT_RENDER || is_depth() || is_select()) && this->v3d &&
+      (this->v3d->runtime.axismeld_hidden_roles & V3D_AXIS_HIDE_PARTICLE_MARKS) &&
+      this->object_mode == OB_MODE_OBJECT && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+      (this->axismeld_shade_selected || axismeld_maya_view(*this));
 
   if ((mode == VIEWPORT || is_depth() || is_select()) && this->v3d && this->rv3d &&
       this->v3d->runtime.axismeld_view_cache &&
@@ -1180,6 +1185,16 @@ static void foreach_obref_in_scene(
 {
   DupliList duplilist;
   Map<InstancesKey, VectorList<DupliObject *>> dupli_map;
+  const bool hide_particle_instances = draw_ctx.v3d && draw_ctx.object_mode == OB_MODE_OBJECT &&
+                                       BKE_viewport_hide_particle_instances(*draw_ctx.v3d) &&
+                                       (ELEM(draw_ctx.mode,
+                                             DRWContext::VIEWPORT,
+                                             DRWContext::VIEWPORT_RENDER) ||
+                                        draw_ctx.is_select() || draw_ctx.is_depth()) &&
+                                       axismeld_maya_view(draw_ctx);
+  const auto skip_particle = [hide_particle_instances](const DupliObject &instance) {
+    return hide_particle_instances && instance.type == OB_DUPLIPARTS && instance.particle_system;
+  };
   const bool count_camera_selection = draw_ctx.mode == DRWContext::VIEWPORT &&
                                       draw_ctx.axismeld_camera_visibility && draw_ctx.v3d &&
                                       !(draw_ctx.v3d->flag2 & V3D_HIDE_OVERLAYS) &&
@@ -1213,6 +1228,9 @@ static void foreach_obref_in_scene(
     /* Don't create duplis from temporary preview objects, object_duplilist_preview already takes
      * care of everything. (See #146194, #146211) */
     const bool is_preview_dupli = data_.dupli_parent && data_.dupli_object_current;
+    if (is_preview_dupli && skip_particle(*data_.dupli_object_current)) {
+      continue;
+    }
     const bool process_duplis = instances_visible && !is_preview_dupli;
 
     /* Fully hidden non-instancers don't need a predicate call: the iterator has nothing
@@ -1279,6 +1297,10 @@ static void foreach_obref_in_scene(
     dupli_map.clear();
     for (DupliObject &dupli : duplilist) {
 
+      /* The same source may also have visible non-particle instances in this batch. */
+      if (skip_particle(dupli)) {
+        continue;
+      }
       if (!DEG_iterator_dupli_is_visible(&dupli, eval_mode)) {
         continue;
       }

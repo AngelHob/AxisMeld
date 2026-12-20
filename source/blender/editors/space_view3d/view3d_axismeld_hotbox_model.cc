@@ -626,6 +626,8 @@ static constexpr std::pair<std::string_view, std::string_view> playblast_rows[] 
     {"playblast.fluids", "maya.pane.show.playblast_display.fluids"},
     {"playblast.ncloths", "maya.pane.show.playblast_display.ncloths"},
     {"playblast.nrigids", "maya.pane.show.playblast_display.nrigids"},
+    {"playblast.nparticles", "maya.pane.show.playblast_display.nparticles"},
+    {"playblast.particle_instancers", "maya.pane.show.playblast_display.particle_instancers"},
     {"playblast.hold_outs", "maya.pane.show.playblast_display.hold_outs"},
 };
 

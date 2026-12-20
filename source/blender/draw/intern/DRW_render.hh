@@ -348,6 +348,7 @@ struct DRWContext {
   bool axismeld_mesh_bounds(const draw::ObjectRef &ob_ref) const;
   /** Source viewport filter, also used by its Playblast view copy. */
   bool axismeld_hide_image_empties = false;
+  bool axismeld_hide_particle_marks = false;
   /** Borrowed from the window manager for this synchronous interactive draw only. */
   const bke::AxisMeldCameraVisibility *axismeld_camera_visibility = nullptr;
   unsigned int axismeld_camera_uid = 0;

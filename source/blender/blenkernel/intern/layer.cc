@@ -1678,15 +1678,25 @@ void BKE_base_set_visible(
   BKE_view_layer_need_resync_tag(view_layer);
 }
 
+static bool axismeld_role_filters_enabled()
+{
+  return (G.factory_startup || !(U.flag & USER_AXISMELD_BLENDER_UI)) &&
+         std::strcmp(U.keyconfigstr, "AxisMeld_Maya_2026") == 0;
+}
+
+bool BKE_viewport_hide_particle_instances(const View3D &view)
+{
+  return (view.runtime.axismeld_hidden_roles & V3D_AXIS_HIDE_PARTICLE_INSTANCES) &&
+         axismeld_role_filters_enabled();
+}
+
 /* Filter only a specific View3D, just like object_type_exclude_viewport. Use the same
  * object for evaluated drawing and original-base picking. No dependency graph evaluation,
  * writes to Base flags or changes to the modifier stack are needed here. */
 bool BKE_viewport_role_excluded(const View3D &view, const Object &object)
 {
-  const int mask = view.runtime.axismeld_hidden_roles;
-  if (mask == 0 || (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)) ||
-      std::strcmp(U.keyconfigstr, "AxisMeld_Maya_2026") != 0)
-  {
+  const int mask = view.runtime.axismeld_hidden_roles & V3D_AXIS_OBJECT_ROLE_MASK;
+  if (mask == 0 || !axismeld_role_filters_enabled()) {
     return false;
   }
 
