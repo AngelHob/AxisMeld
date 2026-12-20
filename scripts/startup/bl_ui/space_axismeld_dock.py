@@ -24,6 +24,7 @@ from . import space_axismeld_channel_values as channel_values
 from . import space_axismeld_channel_points as channel_points
 from . import space_axismeld_point_clipboard as point_clipboard
 from . import space_axismeld_channel_blends as channel_blends
+from . import space_axismeld_channel_shape as channel_shape
 from . import space_axismeld_channel_presets as channel_presets
 from . import space_axismeld_track_bar as track_bar
 from axismeld.translations import iface, tip
@@ -1803,7 +1804,7 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
         if token:
             channel_attributes.draw(layout, context, target, token)
         if target == context.active_object:
-            if 'SHAPE' in _attribute_pages(context):
+            if target.data is not None:
                 _channel_shape(layout, context, target)
             channel_blends.draw(layout, context, target)
             _channel_inputs(layout, context, target)
@@ -2211,6 +2212,10 @@ _ATTRIBUTE_LABELS = {
 }
 
 
+def _data_page(obj):
+    return 'SHAPE' if obj.type in {'MESH', 'CURVE', 'SURFACE', 'FONT'} else 'DATA'
+
+
 def _attribute_pages(context):
     target = _target(context)
     if target is None:
@@ -2218,7 +2223,7 @@ def _attribute_pages(context):
     obj = context.active_object
     pages = ['OBJECT']
     if obj.data is not None:
-        pages.append('SHAPE' if obj.type in {'MESH', 'CURVE', 'SURFACE', 'FONT'} else 'DATA')
+        pages.append(_data_page(obj))
     pages.extend(attribute_filter.apply(context, obj, attribute_tabs.inputs(obj)))
     if obj.data is not None and hasattr(obj.data, 'materials'):
         pages.append('MATERIAL')
@@ -2248,18 +2253,25 @@ def _channel_shape(layout, context, obj):
     from .space_axismeld_layout import _t
     data = obj.data
     icon = bpy.types.Object.bl_rna.properties['type'].enum_items[obj.type].icon
-    title = _t(context, 'Shape', '形状')
-    if data.users > 1:
-        title += _t(context, f' ({data.users} users)', f'（{data.users} 用户）')
+    page = _data_page(obj)
+    title = _t(context, 'Shape', '形状') if page == 'SHAPE' else _t(context, 'Data', '数据')
+    users = data.users - int(data.use_fake_user)
+    if users > 1:
+        title += _t(context, f' ({users} users)', f'（{users} 用户）')
     label = f'{title}  {data.name}'
     source = _shape_source(context)
-    if not source:
-        layout.label(text=label, icon=icon, translate=False)
-        return
-    row = layout.row()
-    row.operator_context = 'EXEC_DEFAULT'
-    op = row.operator('axismeld.attribute_tab', text=label, icon=icon, translate=False)
-    op.page, op.token, op.shape_source = 'SHAPE', _attribute_token(context), source
+    if channel_shape.available(context, obj):
+        row, body = layout.panel('AXISMELD_PT_channel_data_' + obj.type, default_closed=True)
+    else:
+        row, body = layout.row(), None
+    if source:
+        row.operator_context = 'EXEC_DEFAULT'
+        op = row.operator('axismeld.attribute_tab', text=label, icon=icon, translate=False)
+        op.page, op.token, op.shape_source = page, _attribute_token(context), source
+    else:
+        row.label(text=label, icon=icon, translate=False)
+    if body is not None:
+        channel_shape.draw(body, context, obj)
 
 
 def _attribute_page(context, pages):
@@ -2396,6 +2408,9 @@ class AXISMELD_OT_attribute_tab(Operator):
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
         if properties.shape_source:
+            if properties.page == 'DATA':
+                return _t(context, 'Show this data-block in the Data tab of this Attribute Editor',
+                          '在本视区的属性编辑器中查看此数据块')
             return _t(context, 'Show this data-block in the Shape tab of this Attribute Editor',
                       '在本视区的属性编辑器中查看此形状数据块')
         if properties.input_source:
@@ -2451,7 +2466,7 @@ class AXISMELD_OT_attribute_tab(Operator):
                 if (self.shape_source or self.channel_source != _channel_token(context) or
                         self.page != channel_editors._page(context, key)):
                     return {'CANCELLED'}
-            elif self.page != 'SHAPE' or self.shape_source != _shape_source(context):
+            elif self.page != _data_page(context.active_object) or self.shape_source != _shape_source(context):
                 return {'CANCELLED'}
             # Only switch an existing, visible sidebar. Do not queue a deferred change
             # that could run after a page has been detached or the object replaced.

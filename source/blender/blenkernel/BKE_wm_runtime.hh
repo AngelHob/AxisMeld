@@ -68,6 +68,10 @@ struct WindowManagerRuntime {
   Map<unsigned int, AxisMeldCameraVisibility> axismeld_camera_visibility;
   uint64_t axismeld_camera_revision = 0;
 
+  /** Session-only playback hiding, keyed by scene and collection session UIDs. */
+  Map<unsigned int, Set<unsigned int>> axismeld_playback_hidden_layers;
+  uint64_t axismeld_playback_revision = 0;
+
   /** Session-only opt-in shared by the Maya move, rotate and scale tools. */
   bool axismeld_shift_duplicate = false;
   bool axismeld_shift_extrude = false;

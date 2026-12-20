@@ -17,6 +17,7 @@
 #include "AS_asset_library.hh"
 #include "AS_asset_representation.hh"
 
+#include "DNA_collection_types.h"
 #include "DNA_listBase.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
@@ -37,6 +38,7 @@
 #include "BLI_string_utf8.hh"
 #include "BLI_timer.hh"
 
+#include "BKE_collection.hh"
 #include "BKE_context.hh"
 #include "BKE_customdata.hh"
 #include "BKE_global.hh"
@@ -470,6 +472,34 @@ void WM_main_remap_editor_id_reference(const bke::id::IDRemapper &mappings)
 
   mappings.iter([](ID *old_id, ID *new_id) { ed::asset::list::storage_id_remap(old_id, new_id); });
 
+  if (wmWindowManager *wm = bmain->wm.first();
+      wm && wm->runtime && !wm->runtime->axismeld_playback_hidden_layers.is_empty())
+  {
+    auto &scenes = wm->runtime->axismeld_playback_hidden_layers;
+    Set<unsigned int> removed;
+    mappings.iter([&](ID *old_id, ID *new_id) {
+      if (old_id && ELEM(GS(old_id->name), ID_SCE, ID_GR) &&
+          (!new_id || old_id->session_uid != new_id->session_uid))
+      {
+        removed.add(old_id->session_uid);
+      }
+    });
+    if (!removed.is_empty()) {
+      bool changed = false;
+      const int64_t dropped = scenes.remove_if([&](auto scene) {
+        if (removed.contains(scene.key)) {
+          return true;
+        }
+        changed |= scene.value.remove_if([&](unsigned int uid) { return removed.contains(uid); }) > 0;
+        return scene.value.is_empty();
+      });
+      if (changed || dropped) {
+        ++wm->runtime->axismeld_playback_revision;
+        WM_main_add_notifier(NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+      }
+    }
+  }
+
   /* Drop deleted targets and cameras together, including the last exclusive camera.
    * Renames and undo remaps that keep an ID's session identity keep its view relationships. */
   if (wmWindowManager *wm = bmain->wm.first();
@@ -637,6 +667,42 @@ static bool notifier_refreshes_node_group_operators(const wmNotifier &note)
   return false;
 }
 
+/* Undo can detach a collection without deleting its ID. Recheck only scenes that
+ * own playback rules and do not follow instances into another collection tree. */
+static void axismeld_playback_after_undo(bContext *C, wmWindowManager *wm)
+{
+  auto &scenes = wm->runtime->axismeld_playback_hidden_layers;
+  if (scenes.is_empty()) {
+    return;
+  }
+  Set<unsigned int> found;
+  bool changed = false;
+  for (Scene &scene : CTX_data_main(C)->scenes) {
+    auto *layers = scenes.lookup_ptr(scene.id.session_uid);
+    if (!layers) {
+      continue;
+    }
+    found.add(scene.id.session_uid);
+    Set<unsigned int> valid;
+    FOREACH_SCENE_COLLECTION_BEGIN (&scene, collection) {
+      if (layers->contains(collection->id.session_uid)) {
+        valid.add(collection->id.session_uid);
+      }
+    }
+    FOREACH_SCENE_COLLECTION_END;
+    if (valid.size() != layers->size()) {
+      *layers = std::move(valid);
+      changed = true;
+    }
+  }
+  const int64_t dropped = scenes.remove_if(
+      [&](auto scene) { return scene.value.is_empty() || !found.contains(scene.key); });
+  if (changed || dropped) {
+    ++wm->runtime->axismeld_playback_revision;
+    WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+  }
+}
+
 void wm_event_do_notifiers(bContext *C)
 {
   PRF_scope(ProfileCategory::Core);
@@ -655,6 +721,7 @@ void wm_event_do_notifiers(bContext *C)
   /* Disable? - Keep for now since its used for window level notifiers. */
 #if 1
   /* Cache & catch WM level notifiers, such as frame change, scene/screen set. */
+  bool playback_undo_handled = false;
   for (wmWindow &win : wm->windows) {
     Scene *scene = WM_window_get_active_scene(&win);
     bool do_anim = false;
@@ -675,6 +742,14 @@ void wm_event_do_notifiers(bContext *C)
       wm->runtime->notifier_current = note;
 
       if (note->category == NC_WM) {
+        if (note->data == ND_FILEREAD && !wm->runtime->axismeld_playback_hidden_layers.is_empty()) {
+          wm->runtime->axismeld_playback_hidden_layers.clear();
+          ++wm->runtime->axismeld_playback_revision;
+        }
+        else if (note->data == ND_UNDO && !playback_undo_handled) {
+          axismeld_playback_after_undo(C, wm);
+          playback_undo_handled = true;
+        }
         if (ELEM(note->data, ND_FILEREAD, ND_FILESAVE)) {
           wm->file_saved = 1;
           WM_window_title_refresh(wm, &win);

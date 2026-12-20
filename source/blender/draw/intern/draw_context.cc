@@ -61,6 +61,7 @@
 #include "DNA_fluid_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_modifier_types.h"
+#include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
@@ -90,6 +91,7 @@
 
 #include "DRW_render.hh"
 #include "draw_axismeld_isolate.hh"
+#include "draw_axismeld_playback.hh"
 #include "draw_cache.hh"
 #include "draw_color_management.hh"
 #include "draw_common_c.hh"
@@ -328,6 +330,32 @@ DRWContext::DRWContext(Mode mode_,
         this->axismeld_camera_visibility = rules;
         this->axismeld_camera_uid = DEG_get_original(this->v3d->camera)->id.session_uid;
         this->axismeld_camera_revision = wm->runtime->axismeld_camera_revision;
+      }
+    }
+  }
+  /* Do not use is_playback() here: it also covers timeline scrubbing and other
+   * scenes, and depth/selection draws need the same object set without a bContext. */
+  if (this->v3d && this->rv3d && this->object_mode == OB_MODE_OBJECT &&
+      ELEM(this->v3d->shading.type, OB_SOLID, OB_WIRE) &&
+      (mode == VIEWPORT || is_depth() || is_select()) && !this->is_image_render() &&
+      !this->is_viewport_image_render() && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    const wmWindowManager *wm = DEG_get_bmain(depsgraph)->wm.first();
+    if (wm && wm->runtime && !wm->runtime->axismeld_playback_hidden_layers.is_empty()) {
+      const Scene *source = DEG_get_input_scene(depsgraph);
+      const auto *collections = wm->runtime->axismeld_playback_hidden_layers.lookup_ptr(
+          source->id.session_uid);
+      const bScreen *playing = collections ? ED_screen_animation_no_scrub(wm) : nullptr;
+      if (playing && !playing->scrubbing && ED_screen_find_playing_scene(playing) == source &&
+          axismeld_maya_view(*this))
+      {
+        const ViewLayer *input = DEG_get_input_view_layer(depsgraph);
+        /* Never force a view-layer sync in a drawing thread. */
+        if (input && BKE_view_layer_is_synced(*input)) {
+          this->axismeld_playback_hidden = draw::axismeld_playback_hidden_objects(
+              *input, *this->v3d, *collections);
+          this->axismeld_playback_revision = wm->runtime->axismeld_playback_revision;
+        }
       }
     }
   }
@@ -1058,6 +1086,12 @@ DrawFilter draw_filter_from_viewport_object_impl(const DRWContext &draw_ctx,
     const DrawFilter skip = filter_can_exclude_duplis ? DrawFilter::SkipRecursive :
                                                         DrawFilter::Skip;
 
+    if (!draw_ctx.axismeld_playback_hidden.is_empty() && !(ob.base_flag & BASE_FROM_SET) &&
+        draw_ctx.axismeld_playback_hidden.contains(DEG_get_original(&ob)->id.session_uid))
+    {
+      return skip;
+    }
+
     if (draw_ctx.axismeld_camera_visibility &&
         draw_ctx.axismeld_camera_visibility->hides(DEG_get_original(&ob)->id.session_uid,
                                                    draw_ctx.axismeld_camera_uid))
@@ -1251,6 +1285,7 @@ static void foreach_obref_in_scene(
         !(draw_ctx.axismeld_hide_image_empties && ob->type == OB_EMPTY &&
           ob->empty_drawtype == OB_EMPTY_IMAGE) &&
         BKE_object_is_visible_in_viewport(v3d, ob) &&
+        !draw_ctx.axismeld_playback_hidden.contains(DEG_get_original(ob)->id.session_uid) &&
         draw_ctx.axismeld_camera_visibility->hides(DEG_get_original(ob)->id.session_uid,
                                                    draw_ctx.axismeld_camera_uid))
     {

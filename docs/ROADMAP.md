@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R546–R551 · 通道盒形状数据与显示层播放开关（开发中）
+
+- [形状与数据入口](development/2026-12-20-channel-shape-link.md)与[层播放显示](development/2026-12-20-layer-playback.md)已串接。仅完成开发，播放前后与跨视区验证留后。
+
 ## 2026-12-20 · R542–R545 · 通道盒可编辑贝塞尔锚点、复制坐标格和查看形态键（开发中）
 
 - [贝塞尔锚点](development/2026-12-20-bezierpoints.md)与[坐标页](development/2026-12-20-beziercells.md)共用一次提交。[坐标复制](development/2026-12-20-point-clipboard.md)和[形态键输入](development/2026-12-20-blendinputs.md)已接入，实窗验证留后。

@@ -353,6 +353,9 @@ struct DRWContext {
   const bke::AxisMeldCameraVisibility *axismeld_camera_visibility = nullptr;
   unsigned int axismeld_camera_uid = 0;
   uint64_t axismeld_camera_revision = 0;
+  /** Original direct object IDs excluded by this view's playback paths only. */
+  Set<unsigned int> axismeld_playback_hidden;
+  uint64_t axismeld_playback_revision = 0;
   /** Direct selections excluded only by this interactive camera, for the region HUD. */
   int axismeld_camera_hidden_selected = 0;
   bool axismeld_wire_unselected(const Object &ob) const;

@@ -72,6 +72,8 @@ const EnumPropertyItem rna_enum_window_cursor_items[] = {
 
 #  include "AS_remote_library.hh"
 
+#  include "DNA_collection_types.h"
+#  include "DNA_scene_types.h"
 #  include "DNA_userdef_types.h"
 
 #  include "ED_geometry.hh"
@@ -81,11 +83,13 @@ const EnumPropertyItem rna_enum_window_cursor_items[] = {
 #  include "BLI_string.hh"
 #  include "BLI_string_utf8.hh"
 
+#  include "BKE_collection.hh"
 #  include "BKE_context.hh"
 #  include "BKE_global.hh"
 #  include "BKE_main.hh"
 #  include "BKE_report.hh"
 #  include "BKE_undo_system.hh"
+#  include "BKE_wm_runtime.hh"
 
 #  include "UI_interface_c.hh"
 
@@ -722,6 +726,105 @@ static PointerRNA rna_PieMenuBegin(
 static void rna_PieMenuEnd(bContext *C, PointerRNA *handle)
 {
   ui::pie_menu_end(C, static_cast<ui::PieMenu *>(handle->data));
+}
+
+static bool rna_axismeld_playback_scene(wmWindowManager *wm, bContext *C, Scene *scene)
+{
+  return wm && wm->runtime && wm == CTX_wm_manager(C) && scene && scene == CTX_data_scene(C) &&
+         scene->id.session_uid != 0 && !(scene->id.tag & (ID_TAG_NO_MAIN | ID_TAG_COPIED_ON_EVAL));
+}
+
+static bool rna_axismeld_playback_layer(const Collection *collection)
+{
+  return collection && collection->id.session_uid != 0 &&
+         !(collection->flag & COLLECTION_IS_MASTER) &&
+         !(collection->id.tag & (ID_TAG_NO_MAIN | ID_TAG_COPIED_ON_EVAL));
+}
+
+/* A collection can have several parents, including ones in other scenes. Only follow
+ * collection links, never object instances or the first scene that happens to use it. */
+static bool rna_axismeld_playback_member(const Scene *scene, const Collection *collection)
+{
+  Set<const Collection *> visited;
+  Vector<const Collection *> pending;
+  pending.append(collection);
+  while (!pending.is_empty()) {
+    const Collection *item = pending.pop_last();
+    if (!item || !item->runtime || !visited.add(item)) {
+      continue;
+    }
+    for (const CollectionParent &parent : item->runtime->parents) {
+      if (parent.collection && parent.collection == scene->master_collection) {
+        return true;
+      }
+      pending.append(parent.collection);
+    }
+  }
+  return false;
+}
+
+static bool rna_WindowManager_axismeld_playback_hidden(wmWindowManager *wm,
+                                                       bContext *C,
+                                                       Scene *scene,
+                                                       Collection *collection)
+{
+  /* The editor draws one row per occurrence. Membership was checked on insertion. */
+  if (!rna_axismeld_playback_scene(wm, C, scene) ||
+      wm->runtime->axismeld_playback_hidden_layers.is_empty() ||
+      !rna_axismeld_playback_layer(collection))
+  {
+    return false;
+  }
+  const auto *hidden = wm->runtime->axismeld_playback_hidden_layers.lookup_ptr(scene->id.session_uid);
+  return hidden && hidden->contains(collection->id.session_uid);
+}
+
+static void rna_axismeld_playback_changed(wmWindowManager *wm, bContext *C)
+{
+  ++wm->runtime->axismeld_playback_revision;
+  WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+}
+
+static bool rna_WindowManager_axismeld_set_playback_hidden(wmWindowManager *wm,
+                                                           bContext *C,
+                                                           Scene *scene,
+                                                           Collection *collection,
+                                                           bool hidden)
+{
+  if (!rna_axismeld_playback_scene(wm, C, scene) || !rna_axismeld_playback_layer(collection) ||
+      !rna_axismeld_playback_member(scene, collection))
+  {
+    return false;
+  }
+  auto &scenes = wm->runtime->axismeld_playback_hidden_layers;
+  const unsigned int uid = scene->id.session_uid;
+  if (hidden) {
+    if (scenes.lookup_or_add_default(uid).add(collection->id.session_uid)) {
+      rna_axismeld_playback_changed(wm, C);
+    }
+  }
+  else if (auto *layers = scenes.lookup_ptr(uid)) {
+    if (layers->remove(collection->id.session_uid)) {
+      if (layers->is_empty()) {
+        scenes.remove(uid);
+      }
+      rna_axismeld_playback_changed(wm, C);
+    }
+  }
+  return true;
+}
+
+static bool rna_WindowManager_axismeld_clear_playback_hidden(wmWindowManager *wm,
+                                                             bContext *C,
+                                                             Scene *scene)
+{
+  if (!rna_axismeld_playback_scene(wm, C, scene)) {
+    return false;
+  }
+  if (wm->runtime->axismeld_playback_hidden_layers.remove(scene->id.session_uid)) {
+    rna_axismeld_playback_changed(wm, C);
+  }
+  return true;
 }
 
 /* Session project entries are eligible only while their last file remains in Blender's history. */
@@ -1384,6 +1487,39 @@ void RNA_api_wm(StructRNA *srna)
   /* return */
   parm = RNA_def_pointer(func, "result", "OperatorProperties", "", "");
   RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_RNAPTR);
+  RNA_def_function_return(func, parm);
+
+  func = RNA_def_function(
+      srna, "axismeld_playback_hidden", "rna_WindowManager_axismeld_playback_hidden");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Read the session playback hide flag for a display layer");
+  parm = RNA_def_pointer(func, "scene", "Scene", "Scene", "Current scene");
+  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED);
+  parm = RNA_def_pointer(func, "collection", "Collection", "Collection", "Display layer");
+  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED);
+  parm = RNA_def_boolean(func, "hidden", false, "Hidden", "Hidden during playback");
+  RNA_def_function_return(func, parm);
+
+  func = RNA_def_function(
+      srna, "axismeld_set_playback_hidden", "rna_WindowManager_axismeld_set_playback_hidden");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Set playback hiding for one display layer in this scene");
+  parm = RNA_def_pointer(func, "scene", "Scene", "Scene", "Current scene");
+  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED);
+  parm = RNA_def_pointer(func, "collection", "Collection", "Collection", "Display layer");
+  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED);
+  parm = RNA_def_boolean(func, "hidden", false, "Hidden", "Hide during playback");
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_boolean(func, "success", false, "Success", "The requested state was accepted");
+  RNA_def_function_return(func, parm);
+
+  func = RNA_def_function(
+      srna, "axismeld_clear_playback_hidden", "rna_WindowManager_axismeld_clear_playback_hidden");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Clear all session playback hide flags for this scene");
+  parm = RNA_def_pointer(func, "scene", "Scene", "Scene", "Current scene");
+  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED);
+  parm = RNA_def_boolean(func, "success", false, "Success", "The requested scene was accepted");
   RNA_def_function_return(func, parm);
 
   func = RNA_def_function(

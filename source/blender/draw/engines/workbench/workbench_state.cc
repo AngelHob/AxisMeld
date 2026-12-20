@@ -119,6 +119,9 @@ void SceneState::init(const DRWContext *context,
   if (assign_if_different(axismeld_camera_revision, context->axismeld_camera_revision)) {
     reset_taa = true;
   }
+  if (assign_if_different(axismeld_playback_revision, context->axismeld_playback_revision)) {
+    reset_taa = true;
+  }
   if (assign_if_different(isolated_face_session, draw::axismeld_isolate_session(*context))) {
     reset_taa = true;
   }

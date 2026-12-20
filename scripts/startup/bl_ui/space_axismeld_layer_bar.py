@@ -995,7 +995,9 @@ class VIEW3D_MT_axismeld_layers(Menu):
         if getattr(context, 'axismeld_display_compact', '') == '1':
             _tools(layout, context, state, labels=True)
             layout.separator()
+        from . import space_axismeld_layer_playback as playback
         _draw_current(layout, context, context.view_layer.layer_collection, root=True)
+        playback.draw_reset(layout, context)
         source = repr(_source(context))
         _, enabled, revision = _row_selection(context, state)
         for action, (en, zh, icon) in _ROW_SELECTION.items():

@@ -163,6 +163,7 @@ set(SRC
   intern/attribute_convert.hh
   intern/draw_attributes.hh
   intern/draw_axismeld_isolate.hh
+  intern/draw_axismeld_playback.hh
   intern/draw_cache.hh
   intern/draw_cache_extract.hh
   intern/draw_cache_impl.hh
