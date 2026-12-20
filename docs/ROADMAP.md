@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R621–R624 · 创建工具逐点重做（开发中）
+
+- [逐点历史与共用按键](development/2026-12-20-point-history.md) → [创建多边形](development/2026-12-20-polygonredo.md)、[追加多边形](development/2026-12-20-appendredo.md)、[圆弧与曲线](development/2026-12-20-curveredo.md)。
+
 ## 2026-12-20 · R618–R620 · 四视图的当前画面与网格按钮（开发中）
 
 - [四格来源](development/2026-12-20-quad-pane-source.md) · [活动画面](development/2026-12-20-activepane.md) · [网格](development/2026-12-20-panegrid.md)。

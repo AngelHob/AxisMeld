@@ -10,6 +10,7 @@
 #include <cmath>
 #include <climits>
 #include <cstdarg>
+#include <optional>
 #include <memory>
 
 #include "MEM_guardedalloc.h"
@@ -46,6 +47,7 @@
 
 #include "DEG_depsgraph.hh"
 
+#include "ED_axismeld_point_history.hh"
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_screen.hh"
@@ -640,8 +642,42 @@ static wmOperatorStatus axismeld_polygon_invoke(bContext *C, wmOperator *op, con
   return OPERATOR_RUNNING_MODAL;
 }
 
+/* All history belongs to the live WM gesture. Identity pointers are compared only. */
+struct PolygonHistorySource {
+  const ARegion *region;
+  const View3D *view;
+  const ViewLayer *layer;
+  unsigned int scene_uid, collection_uid;
+  float4x4 projection;
+  float3 cursor;
+  int placement, divisions, close_after;
+  const Depsgraph *graph;
+  uint64_t revision;
+
+  bool operator==(const PolygonHistorySource &) const = default;
+};
+
+struct PolygonPointChange {
+  int count;
+  int index; /* -1 restores a removed endpoint. */
+  int2 value;
+};
+
+struct PolygonPointHistory {
+  std::optional<PolygonHistorySource> source;
+  Vector<PolygonPointChange> moves, redo;
+
+  void clear()
+  {
+    moves.clear();
+    redo.clear();
+    source.reset();
+  }
+};
+
 /* The polyline may reallocate its points during navigation. Only keep the index. */
 struct PolygonCornerDrag {
+  PolygonPointHistory history;
   ARegion *region = nullptr;
   ARegionType *region_type = nullptr;
   void *handle = nullptr;
@@ -699,6 +735,80 @@ static PolygonCornerDrag *polygon_drag_ensure(wmGesture &gesture)
     };
   }
   return static_cast<PolygonCornerDrag *>(gesture.user_data.data);
+}
+
+static PolygonPointHistory *polygon_history(bContext *C, wmOperator *op, wmGesture &gesture)
+{
+  if (!ED_view3d_axismeld_maya_panel(C) || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+    if (auto *drag = static_cast<PolygonCornerDrag *>(gesture.user_data.data)) {
+      drag->history.clear();
+    }
+    return nullptr;
+  }
+
+  PolygonPointHistory &history = polygon_drag_ensure(gesture)->history;
+  const Scene *scene = CTX_data_scene(C);
+  const int placement = RNA_enum_get(op->ptr, "placement");
+  const Depsgraph *graph = placement == int(PolygonPlacement::Surface) ?
+                               CTX_data_depsgraph_pointer(C) :
+                               nullptr;
+  const PolygonHistorySource source{CTX_wm_region(C),
+                                    CTX_wm_view3d(C),
+                                    CTX_data_view_layer(C),
+                                    scene->id.session_uid,
+                                    CTX_data_collection(C)->id.session_uid,
+                                    float4x4(CTX_wm_region_view3d(C)->persmat),
+                                    float3(scene->cursor.location),
+                                    placement,
+                                    RNA_int_get(op->ptr, "divisions"),
+                                    RNA_int_get(op->ptr, "close_after"),
+                                    graph,
+                                    graph ? DEG_get_update_count(graph) : 0};
+  if (!history.source || *history.source != source) {
+    history.clear();
+    history.source = source;
+  }
+  return &history;
+}
+
+/* This only replays points already accepted by the gesture. Never submit an artificial
+ * click: the proximity of a restored corner to the first one must not close the outline. */
+static void polygon_history_apply(bContext *C,
+                                  wmGesture &gesture,
+                                  PolygonPointHistory &history,
+                                  const bool redo)
+{
+  Vector<PolygonPointChange> &stack = redo ? history.redo : history.moves;
+  if (stack.is_empty()) {
+    return;
+  }
+  const PolygonPointChange change = stack.last();
+  const int index = change.index < 0 ? gesture.points : change.index;
+  if (change.count != gesture.points || index >= gesture.points_alloc ||
+      (change.index >= 0 && index >= gesture.points))
+  {
+    history.clear();
+    return;
+  }
+  auto *xy = static_cast<short (*)[2]>(gesture.customdata);
+  stack.remove_last();
+  if (change.index < 0) {
+    gesture.points++;
+  }
+  else {
+    (redo ? history.moves : history.redo)
+        .append(PolygonPointChange{gesture.points, index, int2(xy[index][0], xy[index][1])});
+  }
+  xy[index][0] = short(change.value.x);
+  xy[index][1] = short(change.value.y);
+  auto *drag = static_cast<PolygonCornerDrag *>(gesture.user_data.data);
+  if (drag->active >= 0) {
+    drag->active = index;
+  }
+  const int end = drag->active >= 0 ? index : gesture.points - 1;
+  gesture.mval = int2(xy[end][0], xy[end][1]);
+  CTX_wm_screen(C)->do_draw_gesture = true;
+  ED_region_tag_redraw(CTX_wm_region(C));
 }
 
 static void polygon_handle_toggle(bContext *C, wmGesture &gesture, const wmEvent &event)
@@ -858,6 +968,12 @@ static bool axismeld_polygon_adjust(bContext *C,
                  "Draw a simple outline without overlapping or flat corners");
     }
   }
+  if (release && int2(corner[0], corner[1]) != drag->original) {
+    if (PolygonPointHistory *history = polygon_history(C, op, gesture)) {
+      history->redo.clear();
+      history->moves.append(PolygonPointChange{gesture.points, drag->index, drag->original});
+    }
+  }
   /* Keep the trailing preview on the last committed corner until ordinary motion resumes. */
   gesture.mval = int2(xy[gesture.points - 1][0], xy[gesture.points - 1][1]);
   if (!editing && !interrupt && gesture.points == 1) {
@@ -897,12 +1013,56 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
   const bool undo_point = event->val == KM_PRESS && event->keymodifier == EVENT_NONE &&
                           ((!event->modifier && ELEM(event->type, EVT_BACKSPACEKEY, EVT_DELKEY)) ||
                            (event->modifier == KM_CTRL && event->type == EVT_ZKEY));
+  if (gesture && event->type != EVT_MODAL_MAP && event->val == KM_PRESS &&
+      event->keymodifier == EVENT_NONE && !(event->flag & WM_EVENT_IS_REPEAT) &&
+      ED_view3d_axismeld_maya_panel(C) && ed::axismeld_point_redo_event(C, event))
+  {
+    auto *drag = static_cast<PolygonCornerDrag *>(gesture->user_data.data);
+    if (drag && drag->index < 0 && !gesture->move && !drag->history.redo.is_empty()) {
+      if (PolygonPointHistory *history = polygon_history(C, op, *gesture)) {
+        polygon_history_apply(C, *gesture, *history, true);
+      }
+    }
+    return OPERATOR_RUNNING_MODAL;
+  }
+  if (gesture && gesture->points == 0) {
+    /* A dormant gesture owns the redo stack but never enters WM's points[-1] paths. */
+    if (action != GESTURE_MODAL_SELECT || !BLI_rcti_isect_pt_v(&region->winrct, event->xy)) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    WM_gesture_polyline_cancel(C, op);
+    gesture = nullptr;
+  }
   if (gesture && axismeld_polygon_adjust(C, op, *gesture, *event, undo_point)) {
     return OPERATOR_RUNNING_MODAL;
   }
   if (undo_point) {
     if (!gesture || gesture->move || (event->flag & WM_EVENT_IS_REPEAT)) {
       return OPERATOR_RUNNING_MODAL;
+    }
+    if (PolygonPointHistory *history = polygon_history(C, op, *gesture)) {
+      if (!history->moves.is_empty() && history->moves.last().count == gesture->points) {
+        if (event->type == EVT_ZKEY) {
+          polygon_history_apply(C, *gesture, *history, false);
+          return OPERATOR_RUNNING_MODAL;
+        }
+        /* Delete explicitly skips the last adjustment. Older moves may now refer
+         * to a different prefix of the contour. */
+        history->moves.clear();
+      }
+      const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
+      const int last = gesture->points - 1;
+      history->redo.append(PolygonPointChange{last, -1, int2(xy[last][0], xy[last][1])});
+      if (last == 0) {
+        const auto *drag = static_cast<const PolygonCornerDrag *>(gesture->user_data.data);
+        if (drag->active >= 0) {
+          polygon_handle_toggle(C, *gesture, *event);
+        }
+        gesture->points = 0;
+        CTX_wm_screen(C)->do_draw_gesture = true;
+        ED_region_tag_redraw(CTX_wm_region(C));
+        return OPERATOR_RUNNING_MODAL;
+      }
     }
     if (gesture->points <= 1) {
       /* Free the contour, not the operator. A new first click starts a fresh gesture. */
@@ -949,6 +1109,9 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
         xy[2][1] = short(gesture->mval.y);
         gesture->points++;
         third_click = true;
+        if (auto *drag = static_cast<PolygonCornerDrag *>(gesture->user_data.data)) {
+          drag->history.redo.clear();
+        }
         CTX_wm_screen(C)->do_draw_gesture = true;
       }
       if (!third_click || limit != 3) {
@@ -967,9 +1130,28 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
     const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
     gesture->mval = int2(xy[gesture->points - 1][0], xy[gesture->points - 1][1]);
   }
+  const int previous_count = gesture->points;
+  const bool moving = gesture->move && ISMOUSE_MOTION(event->type);
+  int2 first{};
+  if (moving) {
+    const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
+    first = int2(xy[0][0], xy[0][1]);
+  }
   wmOperatorStatus result = third_click ? OPERATOR_RUNNING_MODAL :
                                          WM_gesture_polyline_modal(C, op, event);
   /* Closing on a click near the start may already have freed the gesture. */
+  if ((result & OPERATOR_RUNNING_MODAL) && gesture->user_data.data) {
+    auto &history = static_cast<PolygonCornerDrag *>(gesture->user_data.data)->history;
+    if (previous_count != gesture->points) {
+      history.redo.clear();
+    }
+    if (moving) {
+      const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
+      if (first != int2(xy[0][0], xy[0][1])) {
+        history.clear();
+      }
+    }
+  }
   if ((result & OPERATOR_RUNNING_MODAL) && action == GESTURE_MODAL_SELECT && limit >= 3 &&
       gesture->points == limit)
   {

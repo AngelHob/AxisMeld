@@ -2942,8 +2942,18 @@ static bool wm_tool_target(wmOperatorType *ot, PointerRNA *properties, const boo
          (ot->flag & OPTYPE_UNDO);
 }
 
+static wmKeyMapItem *wm_match_handler_key(
+    bContext *C,
+    wmWindowManager *wm,
+    wmWindow *win,
+    ListBaseT<wmEventHandler> *handlers,
+    const wmEvent *event,
+    const char *local_operator);
+
 /* Use the winning live binding, including user overrides and higher priority layers. */
-static wmKeyMapItem *wm_tool_binding(bContext *C, const wmEvent *event)
+static wmKeyMapItem *wm_tool_binding(bContext *C,
+                                     const wmEvent *event,
+                                     const char *local_operator = nullptr)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
   wmWindow *win = CTX_wm_window(C);
@@ -2952,11 +2962,21 @@ static wmKeyMapItem *wm_tool_binding(bContext *C, const wmEvent *event)
   ListBaseT<wmEventHandler> *layers[] = {
       &region->runtime->handlers, &area->handlers, &win->runtime->handlers};
   for (ListBaseT<wmEventHandler> *handlers : layers) {
-    if (wmKeyMapItem *item = WM_event_match_keymap_item_from_handlers(C, wm, win, handlers, event)) {
+    if (wmKeyMapItem *item = wm_match_handler_key(C, wm, win, handlers, event, local_operator)) {
       return item;
     }
   }
   return nullptr;
+}
+
+const wmKeyMapItem *WM_modal_tool_keymap_item(bContext *C,
+                                              const wmEvent *event,
+                                              const char *local_operator)
+{
+  if (!CTX_wm_manager(C) || !CTX_wm_window(C) || !CTX_wm_area(C) || !CTX_wm_region(C)) {
+    return nullptr;
+  }
+  return wm_tool_binding(C, event, local_operator);
 }
 
 bool WM_modal_tool_command_matches(bContext *C,
@@ -7939,10 +7959,18 @@ void WM_event_get_keymaps_from_handler(wmWindowManager *wm,
   }
 }
 
-wmKeyMapItem *WM_event_match_keymap_item(bContext *C, wmKeyMap *keymap, const wmEvent *event)
+static wmKeyMapItem *wm_match_keymap_item(bContext *C,
+                                          wmKeyMap *keymap,
+                                          const wmEvent *event,
+                                          const char *local_operator)
 {
   for (wmKeyMapItem &kmi : keymap->items) {
     if (wm_eventmatch(event, &kmi)) {
+      /* Local undo/redo need no global stack. Poll other operators normally,
+       * e.g. asset catalog history shares the Screen shortcut outside the Asset Browser. */
+      if (local_operator && STREQ(kmi.idname, local_operator)) {
+        return &kmi;
+      }
       wmOperatorType *ot = WM_operatortype_find(kmi.idname, false);
       if (ot && WM_operator_poll_context(C, ot, wm::OpCallContext::InvokeDefault)) {
         return &kmi;
@@ -7952,11 +7980,18 @@ wmKeyMapItem *WM_event_match_keymap_item(bContext *C, wmKeyMap *keymap, const wm
   return nullptr;
 }
 
-wmKeyMapItem *WM_event_match_keymap_item_from_handlers(bContext *C,
-                                                       wmWindowManager *wm,
-                                                       wmWindow *win,
-                                                       ListBaseT<wmEventHandler> *handlers,
-                                                       const wmEvent *event)
+wmKeyMapItem *WM_event_match_keymap_item(bContext *C, wmKeyMap *keymap, const wmEvent *event)
+{
+  return wm_match_keymap_item(C, keymap, event, nullptr);
+}
+
+static wmKeyMapItem *wm_match_handler_key(
+    bContext *C,
+    wmWindowManager *wm,
+    wmWindow *win,
+    ListBaseT<wmEventHandler> *handlers,
+    const wmEvent *event,
+    const char *local_operator)
 {
   for (wmEventHandler &handler_base : *handlers) {
     /* During this loop, UI handlers for nested menus can tag multiple handlers free. */
@@ -7973,7 +8008,7 @@ wmKeyMapItem *WM_event_match_keymap_item_from_handlers(bContext *C,
         for (int km_index = 0; km_index < km_result.keymaps_len; km_index++) {
           wmKeyMap *keymap = km_result.keymaps[km_index];
           if (WM_keymap_poll(C, keymap)) {
-            wmKeyMapItem *kmi = WM_event_match_keymap_item(C, keymap, event);
+            wmKeyMapItem *kmi = wm_match_keymap_item(C, keymap, event, local_operator);
             if (kmi != nullptr) {
               return kmi;
             }
@@ -7983,6 +8018,15 @@ wmKeyMapItem *WM_event_match_keymap_item_from_handlers(bContext *C,
     }
   }
   return nullptr;
+}
+
+wmKeyMapItem *WM_event_match_keymap_item_from_handlers(bContext *C,
+                                                       wmWindowManager *wm,
+                                                       wmWindow *win,
+                                                       ListBaseT<wmEventHandler> *handlers,
+                                                       const wmEvent *event)
+{
+  return wm_match_handler_key(C, wm, win, handlers, event, nullptr);
 }
 
 bool WM_event_match(const wmEvent *winevent, const wmKeyMapItem *kmi)

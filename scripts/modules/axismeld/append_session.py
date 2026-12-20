@@ -141,6 +141,7 @@ class Session:
         self.corners = list(seed)
         # One click can attach two existing corners. Undo it as a single step.
         self.steps = [2]
+        self._redo = []
         self.active = None
         self.drag = None
         self.editing = False
@@ -240,9 +241,32 @@ class Session:
         self.active = temp[-1] if self.editing else None
         self._draw(context, frame)
 
+    def _outline(self):
+        return tuple(self.corners), tuple(self.steps)
+
+    def redo(self, context):
+        if not self._redo or self.changed or self.drag is not None:
+            return
+        expected, previous, active, editing = self._redo[-1]
+        if self._outline() != expected:
+            self._redo.clear()
+            return
+        # Revalidate existing vertex indices before reusing any of them.
+        frame = self.frame(context, final=True)
+        self._redo.pop()
+        self.corners[:], self.steps[:] = previous
+        self.editing = editing
+        self.active = active if editing else None
+        # Restoring a dragged position never captures the mouse or commits a face.
+        self._draw(context, frame)
+
     def back(self, context):
         frame = self.frame(context)
+        previous = self._outline()
+        active, editing = self.active, self.editing
         if self.drag is not None:
+            if self.corners[self.active] != self.drag[1]:
+                self._redo.clear()
             self.corners[self.active] = self.drag[1]
             self.drag = None
             if not self.editing:
@@ -262,6 +286,9 @@ class Session:
             self.editing = bool(temp)
         elif self.steps:
             del self.corners[-self.steps.pop():]
+        expected = self._outline()
+        if expected != previous:
+            self._redo.append((expected, previous, active, editing))
         self._draw(context, frame)
 
     def press(self, context, pos, button):
@@ -290,6 +317,7 @@ class Session:
         if not added:
             self._draw(context, frame, message=_START)
             return False
+        self._redo.clear()
         self.corners.extend(added)
         self.steps.append(len(added))
         self._draw(context, frame)
@@ -325,6 +353,8 @@ class Session:
             self.corners[self.active] = self.drag[1]
         else:
             self.move(context, pos)
+            if self.corners[self.active] != self.drag[1]:
+                self._redo.clear()
         self.drag = None
         if not self.editing:
             self.active = None

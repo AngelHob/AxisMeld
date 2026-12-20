@@ -61,6 +61,12 @@ void WM_modal_tool_retained_undo_set(const bContext *C,
                                      const char *static_idname);
 const char *WM_modal_tool_retained_undo_get(const bContext *C, const wmOperator *op);
 
+/** Resolve the effective live binding, substituting the tool's own availability for the
+ * named local operator only. For private modal history. Never execute or retain this item. */
+const wmKeyMapItem *WM_modal_tool_keymap_item(bContext *C,
+                                              const wmEvent *event,
+                                              const char *local_operator);
+
 /* Read the winning binding only. The caller remains responsible for its own modal action. */
 bool WM_modal_tool_command_matches(bContext *C,
                                    const wmEvent *event,

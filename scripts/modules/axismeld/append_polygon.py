@@ -11,6 +11,51 @@ from . import append_preview, append_session
 from .translations import iface
 
 
+def _redo_key(context, event):
+    """Claim only effective, unchanged redo keys, never an arbitrary rebound command."""
+    from .keymap import PRESET_NAME, _map_modes, command_targets
+
+    configs = context.window_manager.keyconfigs
+    if getattr(configs.active, 'name', '') != PRESET_NAME or not configs.user:
+        return False
+    native = event.type == 'Z' and event.ctrl and event.shift
+    # Ctrl-Y is a secondary binding and depends on the original Shift-Z still being active.
+    required = {('Z', True, True)} if native else {('Z', False, True)}
+    if event.type == 'Y':
+        required.add(('Y', True, False))
+    found = set()
+    for km in configs.user.keymaps:
+        if 'Mesh' not in _map_modes(km):
+            continue
+        if km.name.startswith('3D View Tool:') and km.name != '3D View Tool: Edit Mesh, Append to Polygon':
+            continue
+        for item in km.keymap_items:
+            if not item.active or item.type not in {'Y', 'Z'} or item.key_modifier != 'NONE':
+                continue
+            if item.alt == 1 or item.oskey == 1 or item.hyper == 1:
+                continue
+            if not any(item.type == key and item.ctrl in {-1, ctrl} and item.shift in {-1, shift}
+                       for key, ctrl, shift in required):
+                continue
+            if (item.id <= 0 or item.is_user_defined or item.is_user_modified or item.any or
+                    item.value != 'PRESS' or item.alt or item.oskey or item.hyper):
+                return False
+            chord = (item.type, item.ctrl, item.shift)
+            if chord not in required:
+                return False
+            if native and km.name == 'Screen' and item.idname == 'asset.catalog_redo':
+                continue  # Stock Screen fallback, polled only in the asset browser.
+            if native:
+                owner = km.name == 'Screen' and item.idname == 'ed.redo'
+            else:
+                owner = (km.name in command_targets('edit.redo') and item.idname == 'axismeld.command' and
+                         getattr(item.properties, 'command', '') == 'edit.redo')
+            if not owner or chord in found:
+                return False
+            found.add(chord)
+    return found == required
+
+
 def draw_settings(context, layout, tool):
     props = tool.operator_properties('axismeld.append_polygon')
     compact = context.region.type in {'TOOL_HEADER', 'HEADER'}
@@ -148,6 +193,10 @@ class AXISMELD_OT_append_polygon(bpy.types.Operator):
                     stroke.back(context)
             elif event.ctrl and not event.shift and event.type == 'Z':
                 stroke.back(context)
+            elif (stroke.drag is None and
+                  ((event.type == 'Z' and event.shift) or
+                   (event.type == 'Y' and event.ctrl and not event.shift)) and _redo_key(context, event)):
+                stroke.redo(context)
             return {'RUNNING_MODAL'}
         except append_session.ERRORS as error:
             return self._end(context, error)

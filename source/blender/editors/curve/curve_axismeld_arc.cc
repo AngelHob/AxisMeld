@@ -38,6 +38,7 @@
 
 #include "DEG_depsgraph.hh"
 
+#include "ED_axismeld_point_history.hh"
 #include "ED_axismeld_snap_keys.hh"
 #include "ED_object.hh"
 #include "ED_screen.hh"
@@ -110,6 +111,118 @@ struct CurveStroke {
   bool snapped = false;
   float2 last_mouse = float2(0);
   ed::transform::AxisMeldSnapKeys keys{};
+};
+
+/* Keep history out of the temporary CurveStroke copies used to validate and draw arcs. */
+struct StrokeSession : CurveStroke {
+  struct Edit {
+    int point_count = 0;
+    int index = -1; /* -1 for arc controls, point_count for a removed endpoint. */
+    float3 point = float3(0);
+    float offset = 0;
+    bool flip = false;
+  };
+
+  Vector<Edit> adjustments;
+  Vector<Edit> redo;
+  Edit pending;
+  float4 first_plane = float4(0);
+
+  Edit snapshot(const int index) const
+  {
+    return {count(), index, index >= 0 ? points[index] : float3(0), center_offset, flipped};
+  }
+
+  void remember(const Edit &edit)
+  {
+    if (adjustments.size() == 128) {
+      adjustments.remove(0);
+    }
+    adjustments.append(edit);
+  }
+
+  void end_drag()
+  {
+    if (pending.point_count != 0) {
+      const Edit now = snapshot(pending.index);
+      if (now.point != pending.point || now.offset != pending.offset) {
+        remember(pending);
+        redo.clear();
+      }
+      pending = {};
+    }
+    drag = -1;
+  }
+
+  void after_press(const int previous_count, const bool previous_flip)
+  {
+    if (count() > previous_count) {
+      /* Dragging a newly placed point remains part of the placement. */
+      redo.clear();
+    }
+    else if (flipped != previous_flip) {
+      Edit edit = snapshot(-1);
+      edit.flip = previous_flip;
+      remember(edit);
+      redo.clear();
+    }
+    else if (drag >= 0) {
+      pending = snapshot(drag < count() ? drag : -1);
+    }
+  }
+
+  void restore(const Edit &edit)
+  {
+    if (edit.index >= 0) {
+      points[edit.index] = edit.point;
+    }
+    center_offset = edit.offset;
+    flipped = edit.flip;
+  }
+
+  void undo_step(const bool allow_adjustment)
+  {
+    if (allow_adjustment && !adjustments.is_empty() && adjustments.last().point_count == count()) {
+      const Edit edit = adjustments.pop_last();
+      redo.append(snapshot(edit.index));
+      restore(edit);
+    }
+    else {
+      /* Explicit point removal keeps edits to the remaining points, but invalidates
+       * adjustments dependent on the old endpoint count. */
+      while (!adjustments.is_empty() && adjustments.last().point_count == count()) {
+        adjustments.remove_last();
+      }
+      if (count() == 1) {
+        first_plane = plane;
+      }
+      redo.append(Edit{count() - 1, count() - 1, points.last(), center_offset, flipped});
+      points.remove_last();
+      center_offset = 0;
+      flipped = false;
+    }
+    hovering = snapped = false;
+  }
+
+  void redo_step()
+  {
+    if (redo.is_empty() || redo.last().point_count != count()) {
+      return;
+    }
+    const Edit edit = redo.pop_last();
+    if (edit.index == count()) {
+      if (points.is_empty()) {
+        plane = first_plane;
+        normal = plane.xyz();
+      }
+      points.append(edit.point);
+    }
+    else {
+      remember(snapshot(edit.index));
+    }
+    restore(edit);
+    hovering = snapped = false;
+  }
 };
 
 static bool stroke_poll(bContext *C)
@@ -409,7 +522,7 @@ static void stroke_draw(const bContext *C, ARegion *region, void *arg)
 
 static void stroke_cancel(bContext *C, wmOperator *op)
 {
-  auto *state = static_cast<CurveStroke *>(op->customdata);
+  auto *state = static_cast<StrokeSession *>(op->customdata);
   if (state) {
     ED_region_draw_cb_exit(state->type, state->draw);
     if (CTX_wm_region(C) == state->region) {
@@ -423,7 +536,7 @@ static void stroke_cancel(bContext *C, wmOperator *op)
 static wmOperatorStatus stroke_invoke(bContext *C, wmOperator *op, const int required)
 {
   CurveStroke *state = MEM_new<CurveStroke>(__func__);
-  state->required = required;
+  auto *state = MEM_new<StrokeSession>(__func__);
   state->maya = CTX_wm_window(C) && screen_maya_view_interface(CTX_wm_window(C)) &&
                 STREQ(U.keyconfigstr, "AxisMeld_Maya_2026");
   if (state->maya) {
@@ -438,11 +551,12 @@ static wmOperatorStatus stroke_invoke(bContext *C, wmOperator *op, const int req
   state->collection_uid = CTX_data_collection(C)->id.session_uid;
   state->scene_uid = CTX_data_scene(C)->id.session_uid;
   state->layer = CTX_data_view_layer(C);
-  state->draw = ED_region_draw_cb_activate(state->type, stroke_draw, state, REGION_DRAW_POST_VIEW);
+  state->draw = ED_region_draw_cb_activate(
+      state->type, stroke_draw, static_cast<CurveStroke *>(state), REGION_DRAW_POST_VIEW);
   op->customdata = state;
   WM_modal_tool_handoff_set(
       WM_event_add_modal_handler(C, op), [](wmOperator *step, int /*action*/) {
-        const auto *live = static_cast<const CurveStroke *>(step->customdata);
+        const auto *live = static_cast<const StrokeSession *>(step->customdata);
         CircularArc arc;
         const bool ready = live && (live->ep() ? !ep_controls(live->points).is_empty() :
                                                arc_geometry(*live, arc));
@@ -664,7 +778,7 @@ static void stroke_update(bContext *C, CurveStroke &state, const wmEvent *event,
 
 static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
-  CurveStroke &state = *static_cast<CurveStroke *>(op->customdata);
+  StrokeSession &state = *static_cast<StrokeSession *>(op->customdata);
   if ((event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) ||
       (event->type == EVT_ESCKEY && event->val == KM_PRESS) || !stroke_poll(C) ||
       CTX_wm_region(C) != state.region || CTX_data_view_layer(C) != state.layer ||
@@ -673,6 +787,23 @@ static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent 
   {
     stroke_cancel(C, op);
     return OPERATOR_CANCELLED;
+  }
+  const bool history = state.maya && CTX_wm_window(C) &&
+                       screen_maya_view_interface(CTX_wm_window(C)) &&
+                       STREQ(U.keyconfigstr, "AxisMeld_Maya_2026");
+  if (state.maya && !history) {
+    state.pending = {};
+    state.adjustments.clear();
+    state.redo.clear();
+  }
+  if (history && event->val == KM_PRESS && event->keymodifier == EVENT_NONE &&
+      !(event->flag & WM_EVENT_IS_REPEAT) && ed::axismeld_point_redo_event(C, event))
+  {
+    if (state.drag < 0) {
+      state.redo_step();
+      ED_region_tag_redraw(state.region);
+    }
+    return OPERATOR_RUNNING_MODAL;
   }
   const bool changed = stroke_snap_event(state, event);
   if (event->type == WINDEACTIVATE) {
@@ -683,7 +814,7 @@ static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent 
       ELEM(event->type, MOUSEPAN, MOUSEZOOM, MOUSEROTATE, MOUSESMARTZOOM) ||
       ((event->modifier & KM_ALT) && (ISMOUSE_BUTTON(event->type) || ISMOUSE_MOTION(event->type))))
   {
-    state.drag = -1;
+    state.end_drag();
     state.hovering = false;
     ED_region_tag_redraw(state.region);
     return OPERATOR_PASS_THROUGH;
@@ -695,7 +826,7 @@ static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent 
       stroke_update(C, state, event, false);
       ED_region_tag_redraw(state.region);
     }
-    state.drag = -1;
+    state.end_drag();
   }
   if (ELEM(event->type, EVT_RETKEY, EVT_PADENTER) && event->val == KM_PRESS) {
     if (state.ep()) {
@@ -722,9 +853,14 @@ static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent 
     if ((event->flag & WM_EVENT_IS_REPEAT) || state.drag >= 0 || state.points.is_empty()) {
       return OPERATOR_RUNNING_MODAL;
     }
-    state.points.remove_last();
-    state.hovering = state.flipped = false;
-    state.center_offset = 0;
+    if (history) {
+      state.undo_step(event->type == EVT_ZKEY);
+    }
+    else {
+      state.points.remove_last();
+      state.hovering = state.flipped = false;
+      state.center_offset = 0;
+    }
     ED_region_tag_redraw(state.region);
   }
   else if ((event->type == LEFTMOUSE && event->val == KM_PRESS) || event->type == MOUSEMOVE ||
@@ -735,7 +871,16 @@ static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent 
       /* The key can already be down when the tool receives its first mouse event. */
       state.keys.press(stroke_key(event->keymodifier, event->modifier));
     }
-    stroke_update(C, state, event, press);
+    if (history && press) {
+      state.end_drag();
+      const int previous_count = state.count();
+      const bool previous_flip = state.flipped;
+      stroke_update(C, state, event, true);
+      state.after_press(previous_count, previous_flip);
+    }
+    else {
+      stroke_update(C, state, event, press);
+    }
     ED_region_tag_redraw(state.region);
   }
   return OPERATOR_RUNNING_MODAL;
