@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R675–R680 · 拍屏的曲面控制元素与测量、视区其他物体、关闭镜像预览选项（开发中）
+
+- [拍屏](development/2026-12-20-edit-playblast-menus.md)、[镜像预览](development/2026-12-20-unmirror.md)和[其他物体](development/2026-12-20-viewutilities.md)进入功能分支，延后验证。
+
 ## 2026-12-20 · R674 · 菜单接线进度与当前布局入口（开发中）
 
 - [R674 入口统计口径](development/2026-12-20-menu-progress.md)区分接线、待处理和已决定的后置范围。

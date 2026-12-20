@@ -6,6 +6,18 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Turn Off Mirror Preview with Options': '关闭镜像预览并设置选项',
+    'Turn Off Proxy Mirror Preview Options': '关闭代理镜像预览选项',
+    'After Turning Off Mirror': '关闭镜像后',
+    'Keep Current Display': '保持当前显示',
+    'Show Original Only': '仅显示原件',
+    'Show Both': '同时显示两者',
+    'Original': '原件',
+    'Current View Layer': '当前视图层',
+    'Hide the wire preview and select the original': '隐藏线框预览并选择原件',
+    'Show the original and wire preview without changing selection': '同时显示原件和线框预览，保持当前选择',
+    'Mesh Measurements': '网格测量值',
+    'Other Objects (Grease Pencil and Speakers)': '其他物体（蜡笔、扬声器）',
     'All Selected': '全部选中键',
     'Start / End': '起止帧',
     'Include Upper Bound': '包含结束帧',

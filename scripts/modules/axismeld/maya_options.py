@@ -157,6 +157,7 @@ _MESH_BOXES = {
     'mesh.subdivision_modifier': ('smooth', 'SmoothPolygon'),
     'mesh.reduce_modifier': ('reduce', 'ReducePolygon'),
     'mesh.mirror_geometry': ('mirror_29515ee364_1', 'MirrorPolygonGeometry'),
+    'mesh.unmirror_smooth_proxy': ('smooth_proxy.remove_subdiv_proxy_mirror', 'UnmirrorSmoothProxy'),
     'mesh.smooth_proxy': ('smooth_proxy.subdiv_proxy', 'SmoothProxy'),
     'mesh.combine_objects': ('combine_51244e77af_1', 'CombinePolygons'),
     'mesh.transfer_attributes': ('transfer_attributes', 'TransferAttributes', ''),

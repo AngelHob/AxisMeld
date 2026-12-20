@@ -419,6 +419,8 @@ enum eView3DOverlay_Flag : int {
   V3D_OVERLAY_PERFORMANCE = (1 << 19),
   /** Keep the existing edit cage visible in older views. Control points remain separate. */
   V3D_OVERLAY_HIDE_SURFACE_HULLS = (1 << 20),
+  /** Used only on the copied View3D during a filtered viewport animation render. */
+  V3D_OVERLAY_PLAYBLAST_HIDE_SURFACE_CVS = (1 << 21),
 };
 ENUM_OPERATORS(eView3DOverlay_Flag)
 

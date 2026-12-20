@@ -235,6 +235,7 @@ _SELECTION_HINTS = {
     'mesh.smooth_proxy': 'Select a single static local mesh with no modifiers or children.',
     'mesh.mirror_smooth_proxy': 'Select an unchanged pair with a visible wire preview within the mirror size limit.',
     'mesh.unmirror_smooth_proxy': 'Select an unchanged pair with its visible session mirror enabled.',
+    'mesh.unmirror_smooth_proxy.options': 'Select an unchanged pair with its visible session mirror enabled.',
     'mesh.toggle_smooth_proxy': 'Select the original or its unchanged wire preview in the source view layer.',
     'mesh.show_smooth_proxy': 'Select the original or its unchanged wire preview in the source view layer.',
     'display.fast_interaction': 'Use Solid shading with overlays enabled and Retopology off',
@@ -539,7 +540,8 @@ def run(context, command, *, invoke=True):
         return {'CANCELLED'}
     if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight', 'mesh.paint_reduce_weights',
                                   'mesh.paint_transfer_attributes',
-                                  'mesh.mirror_smooth_proxy', 'mesh.unmirror_smooth_proxy'}:
+                                  'mesh.mirror_smooth_proxy', 'mesh.unmirror_smooth_proxy',
+                                  'mesh.unmirror_smooth_proxy.options'}:
         return {'CANCELLED'}
     if not invoke and (command in DIALOGS or command in {'display.custom_polygon', 'curve.project_mesh',
                                                          'mesh.wedge_face', 'mesh.subdiv_hole_copy',

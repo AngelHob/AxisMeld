@@ -7,6 +7,11 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'After turning off the preview mirror, keep the current display, show only the original, or show both the original and wire preview. Keep the mesh and modifier.': '关闭预览镜像后可保持当前显示、仅显示原件或同时显示原件与线框预览。保留网格和修改器。',
+    'Hide Grease Pencil objects and speakers if both types are enabled. Otherwise show both in this viewport. Annotations stay unchanged.': '蜡笔物体和扬声器均开启时一并隐藏，否则在当前视区中显示两者。保留批注设置。',
+    'Allow an existing edit overlay in Playblast. Never turn on hidden labels or controls.': '拍屏时保留当前编辑叠加，不会开启已隐藏的标注或控制点。',
+    'Enable surfaces in Playblast and show these controls in Surface Edit Mode first': '请先允许拍屏显示曲面，并在曲面编辑模式下显示对应控制元素',
+    'Enable meshes in Playblast and show measurements and text in Mesh Edit Mode first': '请先允许拍屏显示网格，并在网格编辑模式下开启文字和测量值',
     'Limit the selected keys to a time range': '限定所选关键帧的时间范围',
     'Choose a start frame and paste without replacing existing keys': '指定起始帧，不覆盖已有关键帧',
     'Choosing a paste frame requires an updated application': '需使用支持指定粘贴帧的版本',

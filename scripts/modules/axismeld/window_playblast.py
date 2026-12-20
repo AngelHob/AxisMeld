@@ -65,11 +65,14 @@ def _capture(context):
     display = playblast_display.capture(context)
     images = playblast_display.capture_images(context, display[0])
     overlays = playblast_display.capture_overlays(context, display[0])
+    edit_overlays = playblast_display.capture_edit_overlays(context, display[0])
+    changes = (playblast_display.overlay_changes(context, overlays) +
+               playblast_display.edit_overlay_changes(display[0], edit_overlays))
     frame_hud = playblast_display.capture_hud(context, display[0])
     return dict(token=token, workspace=context.workspace.session_uid, scene=scene.session_uid,
                 name=scene.name, mode=context.mode, source=view.as_pointer(), pane=rv.as_pointer(),
                 display=display, roles=playblast_display.capture_roles(context, display[0]), images=images,
-                overlays=overlays, overlay_changes=playblast_display.overlay_changes(context, overlays),
+                overlays=overlays, edit_overlays=edit_overlays, overlay_changes=changes,
                 frame_hud=frame_hud, camera=camera.session_uid if camera else 0, perspective=rv.view_perspective,
                 shading=view.shading.type, file=bpy.data.filepath, prefix=prefix, raw=render.filepath,
                 start=start, end=end, preview=scene.use_preview_range, step=scene.frame_step,
@@ -203,6 +206,8 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                     extra['axismeld_playblast_image_empties'] = source['images'][0]
                 if mask >= 0 and source['overlays'][0] >= 0:
                     extra['axismeld_playblast_overlays'] = source['overlays'][0]
+                if mask >= 0 and source['edit_overlays'][0] >= 0:
+                    extra['axismeld_playblast_edit_overlays'] = source['edit_overlays'][0]
                 frame_hud, stamp, _supports_hud = source['frame_hud']
                 if mask >= 0 and frame_hud and not stamp:
                     extra['axismeld_playblast_frame_hud'] = True

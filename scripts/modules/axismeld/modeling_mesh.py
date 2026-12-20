@@ -207,6 +207,14 @@ _add('mesh.smooth_proxy.options', 'Smooth Proxy Options', 'Mesh', 'axismeld.smoo
      difference='Choose a subdivision level and optional local mirror for the non-rendering wire preview.')
 
 
+_add('mesh.unmirror_smooth_proxy.options', 'Turn Off Proxy Mirror Preview Options', 'Mesh',
+     'axismeld.smooth_proxy', section=('Smooth Proxy',), kwargs={'mode': 'UNMIRROR_OPTIONS'},
+     maya=('UnmirrorSmoothProxyOptions',), invoke=True, replayable=False,
+     source='scripts/modules/axismeld/smooth_proxy.py',
+     difference='After turning off the preview mirror, keep the current display, show only the original, '
+                'or show both the original and wire preview. Keep the mesh and modifier.')
+
+
 FACE_MATERIAL_COMMANDS = {
     'mesh.copy_face_material': ('PolygonCopy', 'Copy Face Material',
                                 'Copy the material of one visible selected face outside Local View.'),

@@ -930,7 +930,7 @@ class VIEW3D_MT_axismeld_viewport(Menu):
              'NRIGIDS', 'PARTICLE_INSTANCERS'),
             ('RIGGING', 'LATTICES', 'JOINTS', 'EMPTY', 'IMAGE_PLANES', 'MOTION_TRAILS', 'pivots', 'handles'),
             ('LIGHTING', 'CAMERA', 'LIGHT', 'HOLD_OUTS'),
-            ('STROKES', 'GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION', 'DIMENSIONS'),
+            ('UTILITIES', 'STROKES', 'GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION', 'DIMENSIONS'),
         )
         for index, group in enumerate(groups):
             if index:

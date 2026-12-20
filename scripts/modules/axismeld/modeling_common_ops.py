@@ -680,6 +680,7 @@ _FILTER_GROUPS = {
     # JOINTS is an overlay, not the object type filter.
     'RIGGING': ('show_object_viewport_armature', 'show_object_viewport_lattice', 'show_object_viewport_empty'),
     'LIGHTING': ('show_object_viewport_camera', 'show_object_viewport_light', 'show_object_viewport_light_probe'),
+    'UTILITIES': (VIEWPORT_FILTERS['STROKES'][1], 'show_object_viewport_speaker'),
 }
 
 
@@ -727,8 +728,8 @@ def role_filter_available(context, action):
 
 
 # Keep the four native Measurement switches authoritative, including manual edits.
-_MEASUREMENTS = ('show_extra_edge_length', 'show_extra_edge_angle',
-                 'show_extra_face_area', 'show_extra_face_angle')
+MEASUREMENT_FIELDS = ('show_extra_edge_length', 'show_extra_edge_angle',
+                      'show_extra_face_area', 'show_extra_face_angle')
 _measurement_masks = {}
 
 
@@ -743,15 +744,15 @@ def measurement_filter_available(context):
 def _toggle_measurements(view):
     overlay = view.overlay
     key = (view.id_data.session_uid, view.as_pointer())
-    before = tuple(getattr(overlay, prop) for prop in _MEASUREMENTS)
+    before = tuple(getattr(overlay, prop) for prop in MEASUREMENT_FIELDS)
     hide = any(before)
     after = (False,) * 4 if hide else _measurement_masks.get(key, (True, False, True, False))
     try:
-        for prop, old, new in zip(_MEASUREMENTS, before, after):
+        for prop, old, new in zip(MEASUREMENT_FIELDS, before, after):
             if old != new:
                 setattr(overlay, prop, new)
     except (AttributeError, RuntimeError, TypeError):
-        for prop, old in zip(_MEASUREMENTS, before):
+        for prop, old in zip(MEASUREMENT_FIELDS, before):
             if getattr(overlay, prop) != old:
                 setattr(overlay, prop, old)
         return {'CANCELLED'}
@@ -771,7 +772,7 @@ def _toggle_measurements(view):
 
 def viewport_filter_checked(view, action, context=None):
     if action == 'DIMENSIONS':
-        return any(getattr(view.overlay, prop) for prop in _MEASUREMENTS)
+        return any(getattr(view.overlay, prop) for prop in MEASUREMENT_FIELDS)
     if action in VIEWPORT_ROLES:
         return (_role_parent_visible(view, action) and
                 not (getattr(view, 'axismeld_hidden_roles', -1) & VIEWPORT_ROLES[action][0]))

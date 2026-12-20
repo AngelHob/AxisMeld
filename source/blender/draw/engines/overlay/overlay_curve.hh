@@ -63,7 +63,9 @@ class Curves : Overlay {
     }
 
     offset_data_ = state.offset_data_get();
-    show_surface_cvs_ = !state.hide_edit_controls;
+    const bool hide_playblast_cvs = state.is_viewport_image_render &&
+                                    (state.overlay.flag & V3D_OVERLAY_PLAYBLAST_HIDE_SURFACE_CVS);
+    show_surface_cvs_ = !state.hide_edit_controls && !hide_playblast_cvs;
     show_surface_hulls_ = (state.overlay.flag & V3D_OVERLAY_HIDE_SURFACE_HULLS) == 0;
 
     {

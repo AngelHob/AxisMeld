@@ -14,7 +14,8 @@ from .translations import iface
 
 _pairs = {}
 _mirrors = {}
-_MIRROR_MODES = {'MIRROR', 'UNMIRROR'}
+_UNMIRROR_MODES = {'UNMIRROR', 'UNMIRROR_OPTIONS'}
+_MIRROR_MODES = {'MIRROR'} | _UNMIRROR_MODES
 
 
 @persistent
@@ -129,7 +130,7 @@ def _allowed(context, mode):
         return (_source(obj) and _pair(context, obj) is None and
                 _fits_preview(context, obj.data, levels, False))
     pair = _pair(context, obj)
-    if pair and mode != 'UNMIRROR':
+    if pair and mode not in _UNMIRROR_MODES:
         source, preview = pair
         mirrored = mode == 'MIRROR' or (len(preview.modifiers) == 3 and preview.modifiers[2].show_viewport)
         if not _fits_preview(context, source.data, preview.modifiers[1].levels, mirrored):
@@ -139,7 +140,7 @@ def _allowed(context, mode):
         if not preview.visible_get(view_layer=context.view_layer, viewport=context.space_data):
             return False
         mirror = preview.modifiers[2] if len(preview.modifiers) == 3 else None
-        if mode == 'UNMIRROR':
+        if mode in _UNMIRROR_MODES:
             return bool(mirror and mirror.show_viewport)
         return not (mirror and mirror.show_viewport)
     return bool(pair and (mode == 'TOGGLE' or any(o.hide_get(view_layer=context.view_layer) for o in pair)))
@@ -209,7 +210,14 @@ def _display(context, source, preview, mode):
             layer.update()
         if not other.visible_get(view_layer=layer, viewport=context.space_data):
             raise ValueError('The other object is unavailable in this view')
-        if mode == 'TOGGLE':
+        if mode == 'ORIGINAL' and current == source:
+            # Only the preview needs hiding. Keep the already active original selected.
+            preview.hide_set(True, view_layer=layer)
+            layer.update()
+            if not preview.hide_get(view_layer=layer) or not source.visible_get(
+                    view_layer=layer, viewport=context.space_data):
+                raise ValueError('Cannot switch the preview in this view layer')
+        elif mode in {'TOGGLE', 'ORIGINAL'}:
             other.select_set(True, view_layer=layer)
             layer.objects.active = other
             if not other.select_get(view_layer=layer) or layer.objects.active != other:
@@ -249,6 +257,35 @@ def _mirror_target(context, mode, pair):
             (_mirror_key(mirror), mirror.show_viewport) if mirror else None)
 
 
+def _unmirror_target(context, pair):
+    return (_mirror_target(context, 'UNMIRROR_OPTIONS', pair), context.workspace.session_uid,
+            tuple(obj.select_get(view_layer=context.view_layer) for obj in pair))
+
+
+def _unmirror_options(context, source, preview, display):
+    layer = context.view_layer
+    current = layer.objects.active
+    other = preview if current == source else source
+    if display != 'KEEP' and other.select_get(view_layer=layer):
+        raise ValueError('Preview or mirror changed. Reopen the menu.')
+    mirror = preview.modifiers[2]
+    original = _signature(context, source, preview)
+    try:
+        mirror.show_viewport = False
+        if mirror.show_viewport:
+            raise ValueError('Cannot confirm the preview mirror')
+        if display != 'KEEP':
+            # _display rolls back layer changes on failure and remembers the pair last.
+            _display(context, source, preview, display)
+    except Exception:
+        mirror.show_viewport = True
+        if (not mirror.show_viewport or _signature(context, source, preview) != original
+                or layer.objects.active != current or not current.select_get(view_layer=layer)
+                or (display != 'KEEP' and other.select_get(view_layer=layer))):
+            raise ValueError('Preview cleanup incomplete. Undo this operation.')
+        raise
+
+
 def _mirror(preview, name, axis, enabled):
     stack = preview.modifiers
     if len(stack) == 3:
@@ -286,8 +323,15 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
 
     mode: EnumProperty(items=(('CREATE', 'Create', ''), ('TOGGLE', 'Switch', ''), ('BOTH', 'Show Both', ''),
                               ('MIRROR', 'Mirror Preview', ''), ('UNMIRROR', 'Turn Off Mirror Preview', ''),
-                              ('CREATE_OPTIONS', 'Create with Options', '')),
+                              ('CREATE_OPTIONS', 'Create with Options', ''),
+                              ('UNMIRROR_OPTIONS', 'Turn Off Mirror Preview with Options', '')),
                        options={'SKIP_SAVE'})
+    after_unmirror: EnumProperty(
+        name='After Turning Off Mirror',
+        items=(('KEEP', 'Keep Current Display', ''),
+               ('ORIGINAL', 'Show Original Only', 'Hide the wire preview and select the original'),
+               ('BOTH', 'Show Both', 'Show the original and wire preview without changing selection')),
+        default='KEEP', options={'SKIP_SAVE'})
     axis: EnumProperty(items=(('X', 'X', ''), ('Y', 'Y', ''), ('Z', 'Z', '')),
                        default='X', options={'SKIP_SAVE'})
     levels: IntProperty(name='Viewport Subdivisions', min=1, max=3, default=2, options={'SKIP_SAVE'})
@@ -321,7 +365,11 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
         if not _allowed(context, self.mode):
             return {'CANCELLED'}
         pair = _pair(context, context.active_object)
-        self._target = _mirror_target(context, self.mode, pair)
+        if self.mode == 'UNMIRROR_OPTIONS':
+            self._target = _unmirror_target(context, pair)
+            self._original = pair[0].name
+        else:
+            self._target = _mirror_target(context, self.mode, pair)
         self._preview = pair[1].name
         self._new = len(pair[1].modifiers) == 2
         if self._new:
@@ -330,7 +378,9 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
             mirror = pair[1].modifiers[2]
             self._name = mirror.name
             self.axis = 'XYZ'[tuple(mirror.use_axis).index(True)]
-        title = 'Turn Off Proxy Mirror Preview' if self.mode == 'UNMIRROR' else 'Mirror Smooth Wire Preview'
+        title = 'Turn Off Proxy Mirror Preview' if self.mode in _UNMIRROR_MODES else 'Mirror Smooth Wire Preview'
+        if self.mode == 'UNMIRROR_OPTIONS':
+            title = 'Turn Off Proxy Mirror Preview Options'
         return context.window_manager.invoke_props_dialog(self, width=410, title=iface(title), translate=False)
 
     def draw(self, context):
@@ -357,8 +407,14 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
         layout.label(text=iface('Local origin plane · All viewports · Render unchanged'), translate=False)
         if self._new:
             layout.label(text=iface('Add one Mirror modifier without merging or clipping'), translate=False)
-        elif self.mode == 'UNMIRROR':
+        elif self.mode in _UNMIRROR_MODES:
             layout.label(text=iface('Disable viewport display and keep the modifier'), translate=False)
+            if self.mode == 'UNMIRROR_OPTIONS':
+                layout.separator()
+                layout.label(text=iface('Original') + ': ' + self._original, icon='OBJECT_DATA', translate=False)
+                layout.prop(self, 'after_unmirror', text=iface('Current View Layer'), translate=False)
+                if self.after_unmirror == 'ORIGINAL':
+                    layout.label(text=iface('Hide the wire preview and select the original'), translate=False)
         else:
             layout.label(text=iface('Enable viewport display of this modifier'), translate=False)
 
@@ -381,7 +437,9 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
             levels = self.levels
             mirror_axis = self.axis if self.mirror_preview else None
         elif self.mode in _MIRROR_MODES:
-            if getattr(self, '_target', None) != _mirror_target(context, self.mode, pair):
+            expected = (_unmirror_target(context, pair) if self.mode == 'UNMIRROR_OPTIONS'
+                        else _mirror_target(context, self.mode, pair))
+            if getattr(self, '_target', None) != expected:
                 self.report({'WARNING'}, iface('Preview or mirror changed. Reopen the menu.'))
                 return {'CANCELLED'}
         elif getattr(self, '_target', None):
@@ -396,6 +454,8 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
             if creating:
                 preview = _create(context, obj, collections[0], levels=levels, mirror_axis=mirror_axis)
                 self.report({'INFO'}, iface('Non-rendering wire preview') + ': ' + preview.name)
+            elif self.mode == 'UNMIRROR_OPTIONS':
+                _unmirror_options(context, *pair, self.after_unmirror)
             elif self.mode in _MIRROR_MODES:
                 _mirror(pair[1], self._name, self.axis, self.mode == 'MIRROR')
             else:
@@ -415,3 +475,4 @@ COMMAND_POLLS = {
     for key, spec in PROXY_DISPLAY.items()
 }
 COMMAND_POLLS['mesh.smooth_proxy.options'] = lambda context: _allowed(context, 'CREATE_OPTIONS')
+COMMAND_POLLS['mesh.unmirror_smooth_proxy.options'] = lambda context: _allowed(context, 'UNMIRROR_OPTIONS')

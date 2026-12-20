@@ -1120,6 +1120,7 @@ VIEWPORT_FILTERS = {
     'IMAGE_PLANES': ('Image Empties', 'axismeld_show_image_empties'),
     **{key: (role[3], None) for key, role in VIEWPORT_ROLES.items()},
     'DIMENSIONS': ('Mesh Measurements (Edit Mode)', None),
+    'UTILITIES': ('Other Objects (Grease Pencil and Speakers)', None),
 }
 # Show > Viewport identities, distinct from the same names under Playblast Display.
 # Reuse the original Display settings and their mode checks, including in the compact menu.
@@ -1147,6 +1148,9 @@ ADAPTED_VIEWPORT_FILTERS = {
     'RIGGING': ('rigging_animation', 'Rigging && Animation', '骨架、晶格和空物体', _GROUP_HINT),
     'LIGHTING': ('lighting_shading_rendering', 'Lighting, Shading && Rendering',
                  '摄影机、灯光和光照探头', _GROUP_HINT),
+    'UTILITIES': ('viewport_utilities', 'Viewport Utilities', '其他物体（蜡笔、扬声器）',
+                  'Hide Grease Pencil objects and speakers if both types are enabled. '
+                  'Otherwise show both in this viewport. Annotations stay unchanged.'),
     'STROKES': ('strokes', 'Strokes', '蜡笔物体',
                 'Show Grease Pencil objects in this viewport. Annotations stay unchanged.'),
     'LATTICES': ('deformers', 'Deformers', '晶格变形器',

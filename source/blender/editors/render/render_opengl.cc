@@ -111,6 +111,7 @@ struct OGLRender : public RenderJobBase {
   int axismeld_playblast_image_empties = -1;
   bool axismeld_playblast_frame_hud = false;
   int axismeld_playblast_overlays = -1;
+  int axismeld_playblast_edit_overlays = -1;
   RegionView3D *rv3d = nullptr;
   ARegion *region = nullptr;
 
@@ -184,6 +185,22 @@ static View3D *opengl_playblast_view(const OGLRender &render, std::optional<View
     SET_FLAG_FROM_TEST(view.overlay.flag, !(overlays & (1 << 3)), V3D_OVERLAY_HIDE_MOTION_PATHS);
     SET_FLAG_FROM_TEST(view.flag, overlays & (1 << 4), V3D_SELECT_OUTLINE);
     SET_FLAG_FROM_TEST(view.flag2, overlays & (1 << 5), V3D_SHOW_ANNOTATION);
+  }
+  const int edit_overlays = render.axismeld_playblast_edit_overlays;
+  if (edit_overlays >= 0) {
+    /* The offscreen overlay has no window context. Carry the exclusion on the copy,
+     * independently of the interactive picking flag. Bit 2 remains reserved for handles. */
+    SET_FLAG_FROM_TEST(view.overlay.flag,
+                       !(edit_overlays & (1 << 0)) ||
+                           (view.runtime.flag & V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS),
+                       V3D_OVERLAY_PLAYBLAST_HIDE_SURFACE_CVS);
+    if (!(edit_overlays & (1 << 1))) {
+      view.overlay.flag |= V3D_OVERLAY_HIDE_SURFACE_HULLS;
+    }
+    if (!(edit_overlays & (1 << 3))) {
+      view.overlay.edit_flag &= ~(V3D_OVERLAY_EDIT_EDGE_LEN | V3D_OVERLAY_EDIT_EDGE_ANG |
+                                  V3D_OVERLAY_EDIT_FACE_ANG | V3D_OVERLAY_EDIT_FACE_AREA);
+    }
   }
   if (render.axismeld_playblast_hidden_roles >= 0) {
     view.runtime.axismeld_hidden_roles = render.axismeld_playblast_hidden_roles;
@@ -900,6 +917,8 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
       oglrender->axismeld_playblast_image_empties = RNA_int_get(
           op->ptr, "axismeld_playblast_image_empties");
       oglrender->axismeld_playblast_overlays = RNA_int_get(op->ptr, "axismeld_playblast_overlays");
+      oglrender->axismeld_playblast_edit_overlays = RNA_int_get(
+          op->ptr, "axismeld_playblast_edit_overlays");
       oglrender->axismeld_playblast_hidden_roles = RNA_int_get(op->ptr,
                                                               "axismeld_playblast_hidden_roles");
     }
@@ -1646,6 +1665,17 @@ void RENDER_OT_opengl(wmOperatorType *ot)
                      "Visible overlay bits with a viewport type override, or -1 to inherit the view",
                      -1,
                      63);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_int(ot->srna,
+                     "axismeld_playblast_edit_overlays",
+                     -1,
+                     -1,
+                     15,
+                     "Playblast Edit Overlays",
+                     "Allow existing surface control points (bit 0), surface hulls (bit 1) and "
+                     "mesh measurements (bit 3) with a type override, or -1 to inherit the view",
+                     -1,
+                     15);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna,
                          "axismeld_playblast_frame_hud",
