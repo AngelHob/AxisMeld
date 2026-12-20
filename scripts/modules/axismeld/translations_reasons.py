@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Could not restore this cut point': '当前切割点无法还原，已保留原笔画',
     'Keep the previous step mode while disabled': '关闭并记住上次步进模式',
     'Snap increments from the initial value': '从起始值开始，按步长变化',
     'Snap to multiples of the step size': '吸附到步长的整数倍',

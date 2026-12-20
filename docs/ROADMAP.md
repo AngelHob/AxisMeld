@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R616–R617 · 多切割画线中重做与调点撤销（开发中）
+
+- [多切割历史](development/2026-12-20-kniferedo.md) · [笔画内快捷键](development/2026-12-20-cut-history-keys.md)。
+
 ## 2026-12-20 · R614–R615 · 建模工具包和步进模式中键（开发中）
 
 - [中键切换](development/2026-12-20-stepclick.md) · [工具包](development/2026-12-20-stepkit.md)。
