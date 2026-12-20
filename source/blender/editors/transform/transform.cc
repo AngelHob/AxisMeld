@@ -1106,7 +1106,7 @@ static bool transform_event_modal_constraint(TransInfo *t, short modal_type)
 
 static void tool_settings_update_snap_toggle(TransInfo *t)
 {
-  if (t->axismeld_snap.active() != AxisMeldSnapKey::None) {
+  if (t->axismeld_snap.engaged()) {
     return;
   }
   bool is_snap_enabled = (t->modifiers & MOD_SNAP) != 0;

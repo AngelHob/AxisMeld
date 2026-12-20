@@ -6,7 +6,7 @@ import bpy
 from bpy.props import StringProperty
 from bpy.types import Menu, Operator
 
-from axismeld import menubar_runtime
+from axismeld import menubar_runtime, tool_snap
 from axismeld.commands import PRESET_NAME
 
 
@@ -15,6 +15,7 @@ _TARGETS = {
     'GRID': ('view_grid', 'Snap to Grid', '吸附到栅格', 'SNAP_GRID', 'X'),
     'CURVE': ('view_curve', 'Snap to Curves', '吸附到曲线', 'CURVE_BEZCURVE', 'C'),
     'VERTEX': ('view_vertex', 'Snap to Points', '吸附到点', 'SNAP_VERTEX', 'V'),
+    'CENTER': ('view_center', 'Projected Center (Move)', '投影中心（移动）', 'SNAP_VOLUME', ''),
 }
 BUTTONS = tuple(item[:3] for item in _TARGETS.values()) + (
     ('view_live', 'Make Live', '激活参考曲面'),
@@ -39,7 +40,13 @@ def _capture(context, source, target):
 def _caption(context, key):
     from .space_axismeld_layout import _t
     _, en, zh, _, letter = _TARGETS[key]
-    return _t(context, en, zh) + ' · ' + letter
+    return _t(context, en, zh) + (' · ' + letter if letter else '')
+
+
+def _can_center(context, active):
+    # Keep the active pin clearable after switching modes.
+    return active == 'CENTER' or (context.mode in {'OBJECT', 'EDIT_MESH'} and
+                                  tool_snap.center_supported(bpy.types.SpaceView3D))
 
 
 class AXISMELD_OT_status_snap(Operator):
@@ -54,6 +61,11 @@ class AXISMELD_OT_status_snap(Operator):
         from .space_axismeld_layout import _t
         if properties.target not in _TARGETS:
             return ''
+        if properties.target == 'CENTER':
+            return _caption(context, 'CENTER') + '\n' + _t(
+                context, tool_snap.CENTER_HINT,
+                '仅在物体模式或网格编辑下普通移动时，吸附到鼠标射线上最近网格的前后表面中点。'
+                '单层无厚度不命中。优先于 X/C/V/J 和激活参考曲面，再次单击解除。')
         return _caption(context, properties.target) + '\n' + _t(
             context, 'For this view. Click again to clear. Held snap keys take priority during a drag',
             '仅影响当前视图。再次单击解除，拖动时优先使用按住的吸附键')
@@ -63,6 +75,7 @@ class AXISMELD_OT_status_snap(Operator):
         source = menubar_runtime.resolve_source(context)
         active = current(context, source)
         if (active is None or self.target not in _TARGETS or not self.stamp or
+                (self.target == 'CENTER' and not _can_center(context, active)) or
                 self.stamp != _capture(context, source, active)):
             return {'CANCELLED'}
         view = source.area.spaces.active
@@ -76,6 +89,8 @@ def _button(layout, context, key, active, stamp, *, text=False):
     _, _, _, icon, _ = _TARGETS[key]
     label = _caption(context, key)
     cell = layout.row(align=True)
+    if key == 'CENTER':
+        cell.enabled = _can_center(context, active)
     cell.context_string_set('axismeld_help', label)
     op = cell.operator('axismeld.status_snap', text=label if text else '', translate=False,
                        icon=icon, depress=active == key)

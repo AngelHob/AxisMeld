@@ -81,6 +81,7 @@ enum eAxisMeldSnapTarget : uint8_t {
   V3D_AXIS_SNAP_GRID = 1,
   V3D_AXIS_SNAP_CURVE = 2,
   V3D_AXIS_SNAP_VERTEX = 3,
+  V3D_AXIS_SNAP_CENTER = 4,
 };
 
 /** Independent per-view settings. All bits unset use the original display and picking. */

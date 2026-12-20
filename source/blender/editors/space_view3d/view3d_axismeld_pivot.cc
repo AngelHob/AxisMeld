@@ -250,10 +250,6 @@ static wmOperatorStatus pivot_modal(bContext *C, wmOperator *op, const wmEvent *
     {
       return stop(OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH);
     }
-    if (release && event->type == data.snap) {
-      data.snap = EVENT_NONE;
-      return OPERATOR_RUNNING_MODAL;
-    }
     if (data.trigger != EVENT_NONE && event->type == data.trigger) {
       if (release) {
         data.trigger_down = false;
@@ -289,12 +285,6 @@ static wmOperatorStatus pivot_modal(bContext *C, wmOperator *op, const wmEvent *
       if (ED_view3d_axismeld_pivot_target(C) != data.object_uid) {
         return stop(OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH);
       }
-      /* A snap key may have stayed down across the preceding native transform. */
-      if (ELEM(event->keymodifier, EVT_XKEY, EVT_CKEY, EVT_VKEY, EVT_JKEY) &&
-          event->keymodifier != data.trigger && !(event->modifier & (KM_ALT | KM_OSKEY | KM_CTRL)))
-      {
-        data.snap = event->keymodifier;
-      }
     }
   }
   if ((event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) ||
@@ -306,14 +296,16 @@ static wmOperatorStatus pivot_modal(bContext *C, wmOperator *op, const wmEvent *
   if (data.trigger != EVENT_NONE && event->type == data.trigger) {
     return OPERATOR_RUNNING_MODAL;
   }
+  /* Ctrl or Shift may change between key-down and release before the drag begins. */
+  if (release && data.snap != EVENT_NONE && event->type == data.snap) {
+    data.snap = EVENT_NONE;
+    return OPERATOR_RUNNING_MODAL;
+  }
   if (ELEM(event->type, EVT_XKEY, EVT_CKEY, EVT_VKEY, EVT_JKEY) &&
       !(event->modifier & (KM_ALT | KM_OSKEY | KM_CTRL)))
   {
-    if (press) {
+    if (press && !(event->flag & WM_EVENT_IS_REPEAT)) {
       data.snap = event->type;
-    }
-    else if (release && data.snap == event->type) {
-      data.snap = EVENT_NONE;
     }
     return OPERATOR_RUNNING_MODAL;
   }
@@ -322,6 +314,15 @@ static wmOperatorStatus pivot_modal(bContext *C, wmOperator *op, const wmEvent *
         BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) != data.region)
     {
       return stop(OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH);
+    }
+    /* A physical key may predate D or span successive Insert drags. Do not
+     * replace a later explicit key with an older event modifier. The native
+     * translation reads the view fallback separately after checking the owner. */
+    if (data.snap == EVENT_NONE && event->keymodifier != data.trigger &&
+        ELEM(event->keymodifier, EVT_XKEY, EVT_CKEY, EVT_VKEY, EVT_JKEY) &&
+        !(event->modifier & KM_CTRL))
+    {
+      data.snap = event->keymodifier;
     }
     data.button = event->type;
     data.start[0] = event->xy[0];

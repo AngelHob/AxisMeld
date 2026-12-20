@@ -637,7 +637,7 @@ static void applyTranslation(TransInfo *t)
   auto &state = t->axismeld_snap;
   const auto saved_mode = t->tsnap.mode;
   const auto saved_flag = t->tsnap.flag;
-  state.live_applying = state.live_target && state.active() == AxisMeldSnapKey::None &&
+  state.live_applying = state.live_target && !state.engaged() &&
                         !(t->modifiers & (MOD_EDIT_SNAP_SOURCE | MOD_SNAP_FORCED)) &&
                         !(t->flag & T_INPUT_IS_VALUES_FINAL);
   if (state.live_applying) {

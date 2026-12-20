@@ -19,6 +19,7 @@
 #include "DNA_screen_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_workspace_types.h"
+#include "ED_axismeld_snap_keys.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
@@ -67,7 +68,7 @@ struct ComponentPivotDrag {
   bool has_axes = false;
   float axes[3][3], preview_axes[3][3];
   wmEventType button = EVENT_NONE;
-  wmEventType snap = EVENT_NONE;
+  ed::transform::AxisMeldSnapKeys keys{};
   int start[2];
   float center[3], preview[3];
   const char *status;
@@ -189,6 +190,7 @@ static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEv
   d->object = ob->id.session_uid;
   d->mesh = static_cast<const ID *>(ob->data)->session_uid;
   d->stamp = stamp;
+  d->keys.fallback = ed::transform::axismeld_view_snap_target(C);
   d->rect = d->region->winrct;
   std::memcpy(d->projection, d->rv->persmat, sizeof(d->projection));
   copy_v3_v3(d->center, center);
@@ -220,11 +222,30 @@ static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEv
   return OPERATOR_RUNNING_MODAL;
 }
 
+static ed::transform::AxisMeldSnapKey component_snap_key(const wmEventType type)
+{
+  using ed::transform::AxisMeldSnapKey;
+  switch (type) {
+    case EVT_XKEY:
+      return AxisMeldSnapKey::Grid;
+    case EVT_CKEY:
+      return AxisMeldSnapKey::Curve;
+    case EVT_VKEY:
+      return AxisMeldSnapKey::Vertex;
+    default:
+      return AxisMeldSnapKey::None;
+  }
+}
+
 static bool component_preview(bContext *C, ComponentPivotDrag &d, const wmEvent *event)
 {
   using namespace ed::transform;
   const float mouse[2] = {float(event->xy[0] - d.rect.xmin), float(event->xy[1] - d.rect.ymin)};
   d.orient = false;
+  /* Ctrl orientation and aim clicks must not become moves because of the status line.
+   * Physical keys retain the component tool's explicit position-only gesture. */
+  const AxisMeldSnapKey snap = d.ctrl && !d.keys.size ? AxisMeldSnapKey::None : d.keys.active();
+  const bool locked = !d.keys.size && snap != AxisMeldSnapKey::None;
   float plane[3];
   copy_v3_v3(plane, d.center);
   if (d.dragged) {
@@ -240,7 +261,7 @@ static bool component_preview(bContext *C, ComponentPivotDrag &d, const wmEvent 
     if (!is_finite_v3(plane)) {
       return false;
     }
-    if (d.snap == EVENT_NONE) {
+    if (snap == AxisMeldSnapKey::None) {
       copy_v3_v3(d.preview, plane);
       return true;
     }
@@ -257,16 +278,20 @@ static bool component_preview(bContext *C, ComponentPivotDrag &d, const wmEvent 
     d.targets = snap_object_context_create();
     snap_object_context_set_editmesh_target(d.targets, SnapEditMeshTarget::Visible);
   }
-  const bool grid = d.snap == EVT_XKEY;
-  const bool click = !d.dragged && d.button == LEFTMOUSE && d.snap == EVENT_NONE;
+  const bool grid = snap == AxisMeldSnapKey::Grid;
+  /* The existing held C is an edge picker. A persistent Curve target must instead
+   * query the same curve paths as native AxisMeld transforms. */
+  const bool curve = locked && snap == AxisMeldSnapKey::Curve;
+  const bool click = !d.dragged && d.button == LEFTMOUSE && snap == AxisMeldSnapKey::None;
   const bool aim = click && d.ctrl && d.shift;
   const eSnapMode mode = grid ? SCE_SNAP_TO_GRID :
-                         d.snap == EVT_CKEY ? SCE_SNAP_TO_EDGE :
-                         d.snap == EVT_VKEY ? SCE_SNAP_TO_VERTEX :
-                                               (SCE_SNAP_TO_VERTEX | SCE_SNAP_TO_EDGE |
-                                                SCE_SNAP_TO_FACE_MIDPOINT |
-                                                (aim ? SCE_SNAP_TO_FACE : SCE_SNAP_TO_NONE));
+                         curve ? SCE_SNAP_TO_POINT :
+                         snap == AxisMeldSnapKey::Curve ? SCE_SNAP_TO_EDGE :
+                         snap == AxisMeldSnapKey::Vertex ? SCE_SNAP_TO_VERTEX :
+                             (SCE_SNAP_TO_VERTEX | SCE_SNAP_TO_EDGE | SCE_SNAP_TO_FACE_MIDPOINT |
+                              (aim ? SCE_SNAP_TO_FACE : SCE_SNAP_TO_NONE));
   SnapObjectParams params{};
+  params.axismeld_curve_only = curve;
   params.snap_target_select = SCE_SNAP_TARGET_ALL;
   params.edit_mode_type = SNAP_GEOM_EDIT;
   params.occlusion_test = grid ? SNAP_OCCLUSION_NEVER : SNAP_OCCLUSION_ALWAYS;
@@ -290,7 +315,13 @@ static bool component_preview(bContext *C, ComponentPivotDrag &d, const wmEvent 
                                                      &target,
                                                      obmat,
                                                      nullptr);
-  if (click && d.shift && !d.ctrl && hit == SCE_SNAP_TO_NONE) {
+  if (locked && d.dragged && hit == SCE_SNAP_TO_NONE) {
+    copy_v3_v3(d.preview, plane);
+    return true;
+  }
+  if ((click || (locked && !d.dragged && d.button == LEFTMOUSE)) && d.shift && !d.ctrl &&
+      hit == SCE_SNAP_TO_NONE)
+  {
     bool flip = false;
     ED_view3d_calc_zfac_ex(d.rv, d.center, &flip);
     if (flip) {
@@ -299,7 +330,8 @@ static bool component_preview(bContext *C, ComponentPivotDrag &d, const wmEvent 
     ED_view3d_win_to_3d(d.view, d.region, d.center, mouse, d.preview);
     return is_finite_v3(d.preview);
   }
-  if (!(hit & mode) || (!grid && (!target || target->type != OB_MESH)) ||
+  const int target_type = curve ? OB_CURVES_LEGACY : OB_MESH;
+  if (!(hit & mode) || (!grid && (!target || target->type != target_type)) ||
       !is_finite_v3(d.preview))
   {
     return false;
@@ -391,15 +423,15 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
     }
     return stop(OPERATOR_FINISHED);
   }
-  const bool snap_key = ELEM(event->type, EVT_XKEY, EVT_CKEY, EVT_VKEY) &&
-                        ((release && d.snap == event->type) ||
-                         !(event->modifier & (KM_ALT | KM_OSKEY | KM_CTRL)));
-  if (snap_key) {
-    if (press) {
-      d.snap = event->type;
+  const auto key = component_snap_key(event->type);
+  if (key != ed::transform::AxisMeldSnapKey::None &&
+      ((release && d.keys.held(key)) || !(event->modifier & (KM_ALT | KM_OSKEY | KM_CTRL))))
+  {
+    if (press && !(event->flag & WM_EVENT_IS_REPEAT)) {
+      d.keys.press(key);
     }
-    else if (release && event->type == d.snap) {
-      d.snap = EVENT_NONE;
+    else if (release) {
+      d.keys.release(key);
     }
     if (d.button == EVENT_NONE) {
       return OPERATOR_RUNNING_MODAL;
@@ -415,8 +447,8 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
     d.shift = (event->modifier & KM_SHIFT) != 0;
     d.start[0] = event->xy[0];
     d.start[1] = event->xy[1];
-    if (ELEM(event->keymodifier, EVT_XKEY, EVT_CKEY, EVT_VKEY) && event->keymodifier != d.trigger) {
-      d.snap = event->keymodifier;
+    if (!d.keys.size && event->keymodifier != d.trigger) {
+      d.keys.press(component_snap_key(event->keymodifier));
     }
   }
   else if (key_up && d.button == EVENT_NONE) {

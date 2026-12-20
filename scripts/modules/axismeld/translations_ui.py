@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Current View · Projected Center (Move)': '当前视图 · 投影中心（移动）',
+    'Projected Center (Move)': '投影中心（移动）',
     'Current View · Snap to Grid': '当前视图 · 吸附到栅格',
     'Current View · Snap to Curves': '当前视图 · 吸附到曲线',
     'Current View · Snap to Points': '当前视图 · 吸附到点',

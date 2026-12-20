@@ -6,6 +6,10 @@
  * \ingroup edtransform
  */
 
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
+
 #include "BLI_bounds.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
@@ -151,7 +155,7 @@ bool transform_snap_is_active(const TransInfo *t)
 {
   /* Scale applies mixed snapping *after* numeric input. Do not move a typed value
    * onto the view's persistent target. Preserve native and explicit key behavior. */
-  if (t->axismeld_snap.fallback != AxisMeldSnapKey::None && !t->axismeld_snap.size &&
+  if (t->axismeld_snap.pinned() && !t->axismeld_snap.size &&
       hasNumInput(&t->num))
   {
     return false;
@@ -1660,6 +1664,73 @@ static eSnapMode snapObjectsTransform(
 /** \name Peeling
  * \{ */
 
+/* The native all-hit query assigns an ID per ray-cast instance, not per mesh data-block.
+ * Use the front object's outer envelope only. A sheet in front must not expose another
+ * object's volume, and two triangles on the same surface do not imply thickness. */
+static bool projected_center_volume(const ARegion *region,
+                                    const ListBaseT<SnapObjectHitDepth> &hits,
+                                    float r_loc[3],
+                                    float *r_thickness)
+{
+  const SnapObjectHitDepth *front = hits.first();
+  for (const SnapObjectHitDepth &hit : hits) {
+    if (!std::isfinite(hit.depth) || hit.depth < 0.0f || !is_finite_v3(hit.co)) {
+      return false;
+    }
+    if (hit.depth < front->depth) {
+      front = &hit;
+    }
+  }
+
+  const SnapObjectHitDepth *back = front;
+  const float depth_epsilon = 2.0f * FLT_EPSILON * std::max(1.0f, front->depth);
+  for (const SnapObjectHitDepth &hit : hits) {
+    if (hit.ob_uuid != front->ob_uuid) {
+      if (hit.depth - front->depth <= depth_epsilon) {
+        return false;
+      }
+      continue;
+    }
+    if (hit.depth > back->depth) {
+      back = &hit;
+    }
+  }
+
+  const float thickness = back->depth - front->depth;
+  if (thickness <= depth_epsilon) {
+    return false;
+  }
+  float scale = 1.0f;
+  for (const SnapObjectHitDepth *hit : {front, back}) {
+    float screen[2];
+    if (ED_view3d_project_float_global(region,
+                                       hit->co,
+                                       screen,
+                                       V3D_PROJ_TEST_CLIP_DEFAULT | V3D_PROJ_TEST_CLIP_FAR |
+                                           V3D_PROJ_TEST_CLIP_ZERO) != V3D_PROJ_RET_OK)
+    {
+      return false;
+    }
+    for (const float value : hit->co) {
+      scale = std::max(scale, std::abs(value));
+    }
+  }
+  if (len_v3v3(front->co, back->co) <= 4.0f * FLT_EPSILON * scale) {
+    return false;
+  }
+
+  float center[3];
+  mid_v3_v3v3(center, front->co, back->co);
+  if (!is_finite_v3(center)) {
+    return false;
+  }
+  copy_v3_v3(r_loc, center);
+  if (r_thickness) {
+    *r_thickness = thickness;
+  }
+  return true;
+}
+
 bool peelObjectsTransform(TransInfo *t,
                           const float mval[2],
                           const bool use_peel_object,
@@ -1672,6 +1743,13 @@ bool peelObjectsTransform(TransInfo *t,
   snap_object_params.snap_target_select = t->tsnap.target_operation;
   snap_object_params.edit_mode_type = (t->flag & T_EDIT) != 0 ? SNAP_GEOM_EDIT : SNAP_GEOM_FINAL;
 
+  const bool projected_center = t->axismeld_snap.projected_center &&
+                                t->spacetype == SPACE_VIEW3D && t->mode == TFM_TRANSLATION &&
+                                t->tsnap.mode == SCE_SNAP_TO_VOLUME;
+  if (projected_center) {
+    snap_object_params.occlusion_test = SNAP_OCCLUSION_AS_SEEM;
+  }
+
   ListBaseT<SnapObjectHitDepth> depths_peel = {nullptr};
   ed::transform::object_project_all_view3d_ex(t->tsnap.object_context,
                                               t->depsgraph,
@@ -1682,6 +1760,18 @@ bool peelObjectsTransform(TransInfo *t,
                                               -1.0f,
                                               false,
                                               &depths_peel);
+
+  if (projected_center && !depths_peel.is_empty()) {
+    const bool found = projected_center_volume(t->region, depths_peel, r_loc, r_thickness);
+    for (SnapObjectHitDepth &link : depths_peel.items_mutable()) {
+      MEM_delete(&link);
+    }
+    if (found) {
+      /* Match the native volume normal convention. */
+      copy_v3_fl3(r_no, 0.0f, 0.0f, 1.0f);
+    }
+    return found;
+  }
 
   if (!depths_peel.is_empty()) {
     /* At the moment we only use the hits of the first object. */

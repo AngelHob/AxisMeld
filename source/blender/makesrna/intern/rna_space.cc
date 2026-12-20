@@ -7617,6 +7617,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
       {V3D_AXIS_SNAP_GRID, "GRID", 0, "Grid", ""},
       {V3D_AXIS_SNAP_CURVE, "CURVE", 0, "Curve", ""},
       {V3D_AXIS_SNAP_VERTEX, "VERTEX", 0, "Vertex", ""},
+      {V3D_AXIS_SNAP_CENTER, "CENTER", 0, "Projected Center (Move)", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
   prop = RNA_def_property(srna, "axismeld_snap_target", PROP_ENUM, PROP_NONE);

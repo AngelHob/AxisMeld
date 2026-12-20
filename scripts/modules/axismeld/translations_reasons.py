@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Move in Object or Mesh Edit Mode to the midpoint between the front and back surfaces of the nearest mesh under the pointer. Single sheets are not targets. Overrides X/C/V/J and Live. Click again to clear.': '仅在物体模式或网格编辑下普通移动时，吸附到鼠标射线上最近网格的前后表面中点。单层无厚度不命中。优先于 X/C/V/J 和激活参考曲面，再次单击解除。',
     'For this view. Click again to clear. Held snap keys take priority during a drag': '仅影响当前视图。再次单击解除，拖动时优先使用按住的吸附键',
     'Requires a Maya 3D View in Object or Mesh Edit Mode.': '需要 Maya 三维视图中的物体模式或网格编辑模式。',
     'This version does not support per-view snap targets.': '当前版本不支持独立视图吸附目标。',

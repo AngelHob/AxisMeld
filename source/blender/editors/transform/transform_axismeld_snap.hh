@@ -35,14 +35,24 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   bool mode_reset_pending;
   bool refresh_on_motion;
   bool fallback_muted;
+  /** A move-only target. Never add a fifth entry to the physical key stack. */
+  bool projected_center;
   AxisMeldSnapSettings base;
+  bool pinned() const
+  {
+    return projected_center || fallback != AxisMeldSnapKey::None;
+  }
+  bool engaged() const
+  {
+    return size || pinned();
+  }
   bool press(const AxisMeldSnapKey key, const AxisMeldSnapSettings current)
   {
-    if (!AxisMeldSnapKeys::press(key)) {
+    if (projected_center || !AxisMeldSnapKeys::press(key)) {
       return false;
     }
     /* A view override already captured the native baseline before the first key. */
-    if (size == 1 && fallback == AxisMeldSnapKey::None) {
+    if (size == 1 && !pinned()) {
       base = current;
     }
     return true;
@@ -52,6 +62,7 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
     size = 0;
     fallback = AxisMeldSnapKey::None;
     fallback_muted = false;
+    projected_center = false;
     mode_reset_pending = false;
   }
   AxisMeldSnapSettings effective(const int grid, const int vertex, const int increment) const
