@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R542–R545 · 通道盒可编辑贝塞尔锚点、复制坐标格和查看形态键（开发中）
+
+- [贝塞尔锚点](development/2026-12-20-bezierpoints.md)与[坐标页](development/2026-12-20-beziercells.md)共用一次提交。[坐标复制](development/2026-12-20-point-clipboard.md)和[形态键输入](development/2026-12-20-blendinputs.md)已接入，实窗验证留后。
+
 ## 2026-12-20 · R538–R541 · 通道盒选点坐标支持多格录入（开发中）
 
 - [通道盒坐标格](development/2026-12-20-channel-cells.md)接入[原生拖选](development/2026-12-20-pointgesture.md)及网格与控制点的批量更新。后续以局部坐标、不误改隐藏点和一次撤销为验收边界。

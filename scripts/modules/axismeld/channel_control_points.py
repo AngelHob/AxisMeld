@@ -30,6 +30,15 @@ def _source(context):
     return obj
 
 
+def _bezier_supported():
+    import bpy
+    try:
+        bpy.ops.curve.axismeld_bezier_positions.get_rna_type()
+    except (AttributeError, KeyError, RuntimeError):
+        return False
+    return True
+
+
 def _groups(context, obj, only=None):
     """Yield (spline ordinal, signature, points, grid size, label prefix)."""
     data = obj.data
@@ -53,19 +62,31 @@ def _groups(context, obj, only=None):
         splines = ((only, data.splines[only]),)
     else:
         splines = enumerate(data.splines)
+    bezier_supported = None
     for number, spline in splines:
-        if spline.hide or spline.type not in {'NURBS', 'POLY'}:
+        if spline.hide:
+            continue
+        if spline.type == 'BEZIER' and obj.type == 'CURVE':
+            if bezier_supported is None:
+                bezier_supported = _bezier_supported()
+            if not bezier_supported:
+                continue
+            points = spline.bezier_points
+        elif spline.type in {'NURBS', 'POLY'}:
+            points = spline.points
+        else:
             continue
         u, v = spline.point_count_u, max(1, spline.point_count_v)
         if u < 1 or (obj.type == 'CURVE' and v != 1):
             continue
         signature = (identity, count, data.dimensions, spline.as_pointer(), spline.type, u, v,
                      spline.order_u, spline.order_v, spline.use_cyclic_u, spline.use_cyclic_v)
-        yield number, signature, spline.points, (u, v, 1), f'[{number}]' if count > 1 else ''
+        yield number, signature, points, (u, v, 1), f'[{number}]' if count > 1 else ''
 
 
 def _location(obj, point, size, index):
-    if not point.select or point.hide:
+    selected = getattr(point, 'select_control_point', None)
+    if point.hide or not (point.select if selected is None else selected):
         return None
     u, v, w = size
     coords = (index % u, index // u % v, index // (u * v))
@@ -80,13 +101,21 @@ def _record(context, obj, point, signature, number, index):
     lattice = obj.type == 'LATTICE'
     prop = 'co_deform' if lattice else 'co'
     original = tuple(getattr(point, prop))
-    weight = None if lattice else point.weight
-    if (len(original) not in ((3,) if lattice else (3, 4)) or
-            not all(map(isfinite, original)) or (not lattice and not isfinite(weight)) or
+    bezier = hasattr(point, 'select_control_point')
+    weight = None if lattice or bezier else point.weight
+    if (len(original) not in ((3,) if lattice or bezier else (3, 4)) or
+            not all(map(isfinite, original)) or (weight is not None and not isfinite(weight)) or
             point.is_property_readonly(prop)):
         raise ValueError(_t(context, 'Point coordinates or weight cannot be edited safely',
                             '控制点坐标或权重无法安全编辑'))
     state = (signature, number, index, point.as_pointer(), original, weight)
+    if bezier:
+        left, right = tuple(point.handle_left), tuple(point.handle_right)
+        if not all(map(isfinite, left + right)):
+            raise ValueError(_t(context, 'Invalid Bézier handle coordinates', '贝塞尔控制柄坐标无效'))
+        state += (context.window.as_pointer(), context.area.as_pointer(), context.scene.session_uid,
+                  context.view_layer.as_pointer(), left, point.handle_left_type, point.select_left_handle,
+                  right, point.handle_right_type, point.select_right_handle)
     digest = blake2s(repr(state).encode('ascii'), digest_size=16).hexdigest()
     return f'{number:x}.{index:x}.{digest}', prop, original, weight
 
@@ -133,7 +162,8 @@ def _resolve(context, key):
             break
         current, prop, original, weight = _record(context, obj, point, signature, number, index)
         if current == key:
-            return obj, point, prop, original, weight
+            address = (number, index) if hasattr(point, 'select_control_point') else None
+            return obj, point, prop, original, weight, address
     raise ValueError(stale)
 
 
@@ -146,7 +176,7 @@ _WRITE_ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueE
 
 
 def _plan(context, key, xyz):
-    obj, point, prop, original, weight = _resolve(context, key)
+    obj, point, prop, original, weight, address = _resolve(context, key)
     try:
         x, y, z = xyz
         values = tuple(_single(context, value) for value in (x, y, z))
@@ -156,7 +186,7 @@ def _plan(context, key, xyz):
     if obj.type != 'LATTICE' and obj.data.dimensions == '2D' and (values[2] or original[2]):
         raise ValueError(_t(context, 'Keep local Z at zero for 2D control points',
                             '二维控制点的局部 Z 必须保持为零'))
-    return point, prop, original, weight, values + original[3:]
+    return obj, address, (point, prop, original, weight, values + original[3:])
 
 
 def _matches(point, prop, coordinates, weight):
@@ -181,8 +211,23 @@ def _restore(attempted):
     return all(_matches(point, prop, original, weight) for point, prop, original, weight, _ in attempted)
 
 
+def _commit_bezier(owner, entries):
+    import bpy
+    padding = (0,) * (6 - len(entries))
+    coordinates = (0.0,) * (3 * len(padding))
+    return bpy.ops.curve.axismeld_bezier_positions(
+        'EXEC_DEFAULT', False, object_uid=owner[0], data_uid=owner[1], count=len(entries),
+        splines=tuple(address[0] for address, _, _ in entries) + padding,
+        indices=tuple(address[1] for address, _, _ in entries) + padding,
+        before=tuple(v for _, original, _ in entries for v in original) + coordinates,
+        after=tuple(v for _, _, updated in entries for v in updated) + coordinates,
+    ) == {'FINISHED'}
+
+
 def apply_many(context, changes):
     """Apply one page atomically. Only the caller creates an undo step."""
+    owner = None
+    bezier = []
     plans = []
     seen = set()
     try:
@@ -196,13 +241,20 @@ def apply_many(context, changes):
             key, xyz = entry
         except (TypeError, ValueError):
             raise ValueError(_t(context, 'Invalid control point entry', '控制点条目无效')) from None
-        plan = _plan(context, key, xyz)
+        obj, address, plan = _plan(context, key, xyz)
+        identity = (str(obj.session_uid), str(obj.data.session_uid))
+        if owner is not None and owner != identity:
+            raise ValueError(_t(context, 'The active object changed', '活动物体已变化'))
+        owner = identity
         if key in seen:
             raise ValueError(_t(context, 'Duplicate control point', '控制点重复'))
         seen.add(key)
         if plan[2] != plan[4]:
-            plans.append(plan)
-    if not plans:
+            if address is None:
+                plans.append(plan)
+            else:
+                bezier.append((address, plan[2], plan[4]))
+    if not plans and not bezier:
         return False
 
     attempted = []
@@ -214,7 +266,10 @@ def apply_many(context, changes):
             setattr(point, prop, updated)
             if not _matches(point, prop, updated, weight):
                 raise RuntimeError
-        if all(_matches(point, prop, updated, weight) for point, prop, _, weight, updated in plans):
+        if not all(_matches(point, prop, updated, weight) for point, prop, _, weight, updated in plans):
+            raise RuntimeError
+        # The native operator owns all Bézier handle changes. Nothing can fail after it succeeds.
+        if not bezier or _commit_bezier(owner, bezier):
             return True
     except _WRITE_ERRORS:
         pass

@@ -7,11 +7,15 @@
  */
 
 #include <algorithm>
+#include <cfloat>
 #include <climits>
 #include <cmath>
+#include <string>
 
 #include "DNA_anim_types.h"
 #include "DNA_key_types.h"
+#include "DNA_layer_types.h"
+#include "DNA_modifier_types.h"
 #include "DNA_node_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
@@ -74,6 +78,7 @@ extern "C" {
 #include "curve_fit_nd.h"
 }
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
@@ -2615,6 +2620,212 @@ static void adduplicateflagNurb(Object *obedit,
         }
       }
     }
+  }
+}
+
+/** \} */
+
+/* -------------------------------------------------------------------- */
+/** \name AxisMeld Channel Box Bézier Coordinates
+ * \{ */
+
+static bool axismeld_bezier_positions_poll(bContext *C)
+{
+  wmWindow *win = CTX_wm_window(C);
+  const View3D *view = CTX_wm_view3d(C);
+  if (!win || !screen_maya_view_interface(win) || !view || !ED_operator_editcurve(C) ||
+      ED_screen_animation_playing(CTX_wm_manager(C)))
+  {
+    return false;
+  }
+  Object *ob = CTX_data_edit_object(C);
+  Curve *cu = id_cast<Curve *>(ob->data);
+  const Base *base = CTX_data_active_base(C);
+  Main *bmain = CTX_data_main(C);
+  Scene *scene = CTX_data_scene(C);
+  if (!base || base->object != ob || CTX_data_active_object(C) != ob ||
+      !BKE_base_is_visible(view, base) || !scene || !BKE_id_is_editable(bmain, &scene->id) ||
+      ID_IS_LINKED(ob) || ID_IS_LINKED(cu) || ID_IS_OVERRIDE_LIBRARY(ob) ||
+      ID_IS_OVERRIDE_LIBRARY(cu) || !BKE_id_is_editable(bmain, &ob->id) ||
+      !BKE_id_is_editable(bmain, &cu->id) || !cu->editnurb || cu->id.us != 1 || cu->key || cu->adt)
+  {
+    return false;
+  }
+  const int cage = eModifierMode_Realtime | eModifierMode_Editmode | eModifierMode_OnCage;
+  for (const ModifierData &md : ob->modifiers) {
+    if ((md.mode & cage) == cage) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static wmOperatorStatus axismeld_bezier_positions_exec(bContext *C, wmOperator *op)
+{
+  Object *ob = CTX_data_edit_object(C);
+  Curve *cu = id_cast<Curve *>(ob->data);
+  for (const char *key : {"object_uid", "data_uid", "count", "splines", "indices", "before", "after"}) {
+    if (!RNA_struct_property_is_set(op->ptr, key)) {
+      return OPERATOR_CANCELLED;
+    }
+  }
+  const int count = RNA_int_get(op->ptr, "count");
+  if (count < 1 || count > 6 || RNA_string_get(op->ptr, "object_uid") !=
+                                  std::to_string(ob->id.session_uid) ||
+      RNA_string_get(op->ptr, "data_uid") != std::to_string(cu->id.session_uid))
+  {
+    return OPERATOR_CANCELLED;
+  }
+
+  int splines[6], indices[6];
+  float before[18], after[18];
+  RNA_int_get_array(op->ptr, "splines", splines);
+  RNA_int_get_array(op->ptr, "indices", indices);
+  RNA_float_get_array(op->ptr, "before", before);
+  RNA_float_get_array(op->ptr, "after", after);
+
+  /* The handle solver only needs adjacent centers. Stage at most three triples per row
+   * without copying the entire edit spline or moving any original point before commit. */
+  struct Anchor {
+    Nurb *spline;
+    BezTriple *original;
+    BezTriple value;
+    bool affected;
+  };
+  Anchor anchors[18];
+  int size = 0;
+  auto find = [&](BezTriple *point) -> Anchor * {
+    for (int i = 0; i < size; i++) {
+      if (anchors[i].original == point) {
+        return &anchors[i];
+      }
+    }
+    return nullptr;
+  };
+  const bool flat = !(cu->flag & CU_3D);
+  bool changed = false;
+  for (int i = 0; i < count; i++) {
+    if (splines[i] < 0) {
+      return OPERATOR_CANCELLED;
+    }
+    Nurb *nu = static_cast<Nurb *>(BLI_findlink(&cu->editnurb->nurbs, splines[i]));
+    if (!nu || nu->type != CU_BEZIER || !nu->bezt || nu->hide || nu->pntsv > 1 ||
+        indices[i] < 0 || indices[i] >= nu->pntsu)
+    {
+      return OPERATOR_CANCELLED;
+    }
+    BezTriple *point = &nu->bezt[indices[i]];
+    const float *from = &before[i * 3];
+    const float *to = &after[i * 3];
+    if (point->hide || !(point->f2 & SELECT) || find(point) || !is_finite_v3(from) ||
+        !is_finite_v3(to) || !equals_v3v3(point->vec[1], from) ||
+        (flat && (from[2] != 0.0f || to[2] != 0.0f)))
+    {
+      return OPERATOR_CANCELLED;
+    }
+    anchors[size++] = {nu, point, *point, false};
+    if (equals_v3v3(from, to)) {
+      continue;
+    }
+    anchors[i].affected = true;
+    changed = true;
+    /* Match the Curve Pen displacement for both handles. Store the requested
+     * center directly to avoid rounding through a second addition. */
+    BezTriple &value = anchors[i].value;
+    float delta[3];
+    sub_v3_v3v3(delta, to, from);
+    add_v3_v3(value.vec[0], delta);
+    copy_v3_v3(value.vec[1], to);
+    add_v3_v3(value.vec[2], delta);
+  }
+  if (!changed) {
+    return OPERATOR_CANCELLED;
+  }
+
+  const auto automatic = [](const BezTriple &point) {
+    return ELEM(point.h1, HD_AUTO, HD_AUTO_ANIM, HD_VECT) ||
+           ELEM(point.h2, HD_AUTO, HD_AUTO_ANIM, HD_VECT);
+  };
+  for (int i = 0; i < count; i++) {
+    Anchor &a = anchors[i];
+    if (a.spline->pntsu < 2 || equals_v3v3(a.original->vec[1], a.value.vec[1])) {
+      continue;
+    }
+    for (BezTriple *neighbor : {BKE_nurb_bezt_get_prev(a.spline, a.original),
+                                BKE_nurb_bezt_get_next(a.spline, a.original)})
+    {
+      if (neighbor && automatic(*neighbor)) {
+        if (Anchor *existing = find(neighbor)) {
+          existing->affected = true;
+        }
+        else {
+          anchors[size++] = {a.spline, neighbor, *neighbor, true};
+        }
+      }
+    }
+  }
+  const auto center = [&](BezTriple *point) {
+    Anchor *a = find(point);
+    return a ? &a->value : point;
+  };
+  for (int i = 0; i < size; i++) {
+    Anchor &a = anchors[i];
+    BezTriple &value = a.value;
+    if (!is_finite_v3(value.vec[0]) || !is_finite_v3(value.vec[1]) ||
+        !is_finite_v3(value.vec[2]))
+    {
+      return OPERATOR_CANCELLED;
+    }
+    if (a.affected && a.spline->pntsu > 1 && automatic(value)) {
+      BezTriple *prev = center(BKE_nurb_bezt_get_prev(a.spline, a.original));
+      BezTriple *next = center(BKE_nurb_bezt_get_next(a.spline, a.original));
+      if ((prev && !is_finite_v3(prev->vec[1])) || (next && !is_finite_v3(next->vec[1]))) {
+        return OPERATOR_CANCELLED;
+      }
+      BKE_nurb_handle_calc(&value, prev, next, false, 0);
+      if (!is_finite_v3(value.vec[0]) || !is_finite_v3(value.vec[2])) {
+        return OPERATOR_CANCELLED;
+      }
+    }
+  }
+  for (int i = 0; i < size; i++) {
+    Anchor &a = anchors[i];
+    if (!a.affected) {
+      continue;
+    }
+    copy_v3_v3(a.original->vec[0], a.value.vec[0]);
+    copy_v3_v3(a.original->vec[1], a.value.vec[1]);
+    copy_v3_v3(a.original->vec[2], a.value.vec[2]);
+  }
+  DEG_id_tag_update(&cu->id, ID_RECALC_GEOMETRY);
+  WM_event_add_notifier(C, NC_GEOM | ND_DATA, &cu->id);
+  return OPERATOR_FINISHED;
+}
+
+void CURVE_OT_axismeld_bezier_positions(wmOperatorType *ot)
+{
+  ot->name = "Set Bézier Anchor Coordinates";
+  ot->idname = "CURVE_OT_axismeld_bezier_positions";
+  ot->poll = axismeld_bezier_positions_poll;
+  ot->exec = axismeld_bezier_positions_exec;
+  /* The Channel Box operator owns the undo step. */
+  ot->flag = OPTYPE_INTERNAL;
+
+  for (const char *key : {"object_uid", "data_uid"}) {
+    RNA_def_property_flag(RNA_def_string(ot->srna, key, nullptr, 0, "", ""),
+                          PROP_HIDDEN | PROP_SKIP_SAVE);
+  }
+  RNA_def_property_flag(RNA_def_int(ot->srna, "count", 1, 1, 6, "", "", 1, 6),
+                        PROP_HIDDEN | PROP_SKIP_SAVE);
+  for (const char *key : {"splines", "indices"}) {
+    RNA_def_property_flag(
+        RNA_def_int_array(ot->srna, key, 6, nullptr, INT_MIN, INT_MAX, "", "", 0, INT_MAX),
+        PROP_HIDDEN | PROP_SKIP_SAVE);
+  }
+  for (const char *key : {"before", "after"}) {
+    RNA_def_property_flag(
+        RNA_def_float_array(ot->srna, key, 18, nullptr, -FLT_MAX, FLT_MAX, "", "", -FLT_MAX, FLT_MAX),
+        PROP_HIDDEN | PROP_SKIP_SAVE);
   }
 }
 

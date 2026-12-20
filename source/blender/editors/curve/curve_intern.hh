@@ -153,6 +153,7 @@ void CURVE_OT_axismeld_create_arc(wmOperatorType *ot);
 void CURVE_OT_axismeld_create_ep(wmOperatorType *ot);
 void CURVE_OT_axismeld_surface_seam(wmOperatorType *ot);
 void CURVE_OT_axismeld_even_tangents(wmOperatorType *ot);
+void CURVE_OT_axismeld_bezier_positions(wmOperatorType *ot);
 void CURVE_OT_subdivide(wmOperatorType *ot);
 void CURVE_OT_make_segment(wmOperatorType *ot);
 void CURVE_OT_spin(wmOperatorType *ot);

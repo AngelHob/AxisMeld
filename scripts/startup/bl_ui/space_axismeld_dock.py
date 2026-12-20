@@ -22,6 +22,8 @@ from . import space_axismeld_channel_keys as channel_keys
 from . import space_axismeld_channel_sync as channel_sync
 from . import space_axismeld_channel_values as channel_values
 from . import space_axismeld_channel_points as channel_points
+from . import space_axismeld_point_clipboard as point_clipboard
+from . import space_axismeld_channel_blends as channel_blends
 from . import space_axismeld_channel_presets as channel_presets
 from . import space_axismeld_track_bar as track_bar
 from axismeld.translations import iface, tip
@@ -1532,6 +1534,12 @@ class VIEW3D_MT_axismeld_channel_actions(Menu):
 
 
 def _channel_context(self, context):
+    point_page = getattr(context, 'axismeld_point_page', '')
+    if point_page:
+        button = getattr(context, 'button_operator', None)
+        if button and getattr(button, 'source', '') == point_page:
+            point_clipboard.draw(self.layout, context, button)
+        return
     channel_input = getattr(context, 'axismeld_input_menu', '')
     if channel_input:
         button = getattr(context, 'button_operator', None)
@@ -1591,6 +1599,7 @@ class VIEW3D_MT_axismeld_channel_edit(Menu):
     def draw(self, context):
         if not _empty_display_menu(self.layout, context, 'EDIT'):
             _channel_menu(self.layout, context, section='EDIT')
+            point_clipboard.draw(self.layout, context)
 
 
 class VIEW3D_MT_axismeld_channel_object(Menu):
@@ -1796,6 +1805,7 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
         if target == context.active_object:
             if 'SHAPE' in _attribute_pages(context):
                 _channel_shape(layout, context, target)
+            channel_blends.draw(layout, context, target)
             _channel_inputs(layout, context, target)
             channel_links.draw(layout, context, token)
 
@@ -3506,6 +3516,7 @@ def _reset(_unused):
     _channel_selection.clear()
     channel_values.reset()
     channel_points.reset()
+    point_clipboard.reset()
     channel_sync.reset()
     channel_attributes.reset()
     channel_links.reset()
@@ -3566,6 +3577,7 @@ classes = (
     AXISMELD_OT_channel_filter,
     *channel_values.classes,
     *channel_points.classes,
+    *point_clipboard.classes,
     *channel_presets.classes,
     AXISMELD_OT_channel_lead,
     VIEW3D_MT_axismeld_channel_types,

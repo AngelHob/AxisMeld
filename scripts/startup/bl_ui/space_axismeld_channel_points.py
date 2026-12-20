@@ -318,22 +318,30 @@ class AXISMELD_OT_point_coordinates(Operator):
                 if tuple(self.position) == current:
                     return {'CANCELLED'}
                 edits = ((key, tuple(self.position)),)
-            if not _backend(context).apply_many(context, edits):
-                return {'CANCELLED'}
+            return commit(context, page, edits, self)
         except ValueError as error:
-            if getattr(error, 'rollback_incomplete', False):
-                self.report({'ERROR'}, str(error))
-                _pages.pop(page.owner[:3], None)
-                context.area.tag_redraw()
-                return {'FINISHED'}
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
         except (AttributeError, IndexError, ReferenceError, RuntimeError):
             self.report({'WARNING'}, str(_changed(context)))
             return {'CANCELLED'}
-        _load(context, page.owner, page.start)
+
+
+def commit(context, page, edits, operator):
+    """Share the transaction and preserve an undo step if a native restore ever failed."""
+    try:
+        if not _backend(context).apply_many(context, edits):
+            return {'CANCELLED'}
+    except ValueError as error:
+        if not getattr(error, 'rollback_incomplete', False):
+            raise
+        operator.report({'ERROR'}, str(error))
+        _pages.pop(page.owner[:3], None)
         context.area.tag_redraw()
         return {'FINISHED'}
+    _load(context, page.owner, page.start)
+    context.area.tag_redraw()
+    return {'FINISHED'}
 
 
 def _value(context, value, precision):
@@ -368,6 +376,7 @@ def _draw_values(column, context, page, width):
             field.operator_context = 'INVOKE_DEFAULT'
             field.enabled = axis != 2 or not flat
             text = 'XYZ'[axis] + ' ' + _value(context, value, 5 if narrow or width >= 365 else 3)
+            field.context_string_set('axismeld_point_page', page.token)
             selected = bool(page.mask & (1 << (index * 3 + axis)))
             op = field.operator('axismeld.point_coordinates', text=text, translate=False, depress=selected)
             op.source, op.index, op.axis = page.token, index, axis
@@ -413,6 +422,8 @@ def draw(layout, context):
             'EDIT_MESH': ('Select visible vertices', '请选择可见顶点'),
             'EDIT_LATTICE': ('Select lattice points', '请选择晶格点'),
         }
+        if context.mode == 'EDIT_CURVE' and _backend(context)._bezier_supported():
+            empty['EDIT_CURVE'] = ('Select CVs or Bézier anchors', '请选择控制点或贝塞尔锚点')
         box.label(text=_t(context, *empty[context.mode]), translate=False)
         return
     row = box.row(align=True)
