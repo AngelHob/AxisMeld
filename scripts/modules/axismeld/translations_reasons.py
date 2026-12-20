@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use a single local SPH fluid emitter without targets or instances': '每个本地物体只能有一个无目标、无实例的 SPH 流体发射器',
     'Link two Empties or a connected pair of bones to measure endpoint distance': '用两个空物体或一对首尾连接的骨骼测量端点距离',
     'Offset points near the midpoint as the two ends approach. This does not perform collision detection': '端点靠近时沿法线偏移中点附近的顶点，不进行碰撞检测',
     'Disconnect one guide from the selected correction copy and preserve the other slots': '从所选修形副本断开一条引导线，保留其他槽',

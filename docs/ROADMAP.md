@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R809–R817 · 主窗上下文、键位明细与碰撞开关（开发中）
+
+- [可用工具查询](development/2026-12-20-toolboxfocus.md)、[快捷键占用](development/2026-12-20-keyconflicts.md)、[可见页签](development/2026-12-20-tabreveal.md)、[物理碰撞](development/2026-12-20-physicscollisions.md)和[流体发射系统](development/2026-12-20-sphcleanup.md)保留宿主验证待办。
+
 ## 2026-12-20 · R800–R808 · 主窗选择、热盒浏览和页签插入（开发中）
 
 - [页签插入](development/2026-12-20-layouttabs.md)、[组件输入](development/2026-12-20-statusselection.md)、[姿态骨调整](development/2026-12-20-channelsteps.md)和[热盒目录穿行](development/2026-12-20-hotboxaim.md)已落源码，随首版统一验收。

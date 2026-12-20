@@ -76,6 +76,7 @@
 
 #include "RNA_access.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_view2d.hh"
@@ -5368,8 +5369,11 @@ static eHandlerActionFlag wm_event_do_handlers_area_regions(bContext *C,
      * intercept buttons, gizmos or native keymaps inside an editor. */
     const bool tab_double = event->type == LEFTMOUSE && event->val == KM_DBL_CLICK &&
                             !event->modifier && !event->keymodifier && CTX_wm_window(C)->parent;
-    if (((ELEM(event->type, LEFTMOUSE, RIGHTMOUSE) && event->val == KM_PRESS) || tab_double) &&
-        STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+    const bool tab_wheel = ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE) &&
+                           event->val == KM_PRESS && !event->modifier && !event->keymodifier;
+    if (STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+        ((ELEM(event->type, LEFTMOUSE, RIGHTMOUSE) && event->val == KM_PRESS) || tab_double ||
+         (tab_wheel && screen_dock_overflow_hit(CTX_wm_window(C), area, event->xy))))
     {
       wmOperatorType *ot = WM_operatortype_find("SCREEN_OT_axismeld_dock", true);
       if (ot && !(wm_operator_invoke(C, ot, event, nullptr, nullptr, false, false) &

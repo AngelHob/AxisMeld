@@ -306,6 +306,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.unlink_layer_clips",
                                                   "edit.clear_selected_cloth",
                                                   "edit.clear_selected_collision",
+                                                  "edit.clear_selected_sph",
                                                   "edit.clear_selected_emitters",
                                                   "edit.clear_selected_fluid_inputs",
                                                   "edit.clear_selected_ik",
@@ -1308,6 +1309,8 @@ struct Parser {
                         "maya.common.edit.delete_all_by_type.ncloths") ||
         !delete_matches("edit.clear_selected_collision",
                         "maya.common.edit.delete_all_by_type.nrigids") ||
+        !delete_matches("edit.clear_selected_sph",
+                        "maya.common.edit.delete_all_by_type.nparticles") ||
         !delete_matches("edit.clear_selected_emitters",
                         "maya.common.edit.delete_all_by_type.particles") ||
         !delete_matches("edit.clear_selected_fluid_inputs",

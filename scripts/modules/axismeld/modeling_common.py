@@ -149,8 +149,9 @@ for kind, label, maya in (
 for direction, extend, suffix, label in (
         ('PARENT', False, 'parent', 'Parent'), ('CHILD', False, 'child', 'Child'),
         ('PARENT', True, 'extend_parent', 'Extend to Parent'), ('CHILD', True, 'extend_child', 'Extend to Child')):
-    _specs.append(_entry('selection.' + suffix, label, 'Select', 'object.select_hierarchy',
-                        kwargs={'direction': direction, 'extend': extend}, requires='object', section=('Hierarchy',)))
+    _specs.append(op('selection.' + suffix, label, 'Select', 'axismeld.select_relatives',
+                     kwargs={'direction': direction, 'extend': extend}, requires='object', section=('Hierarchy',),
+                     source='scripts/modules/axismeld/object_walk.py; scripts/startup/bl_operators/object.py'))
 for suffix, operator, label in (
         ('object_more', 'object.select_more', 'More'), ('object_less', 'object.select_less', 'Less')):
     _specs.append(_entry('selection.' + suffix, label, 'Select', operator,
@@ -1242,6 +1243,16 @@ _specs.extend((
        kwargs={'command': 'modify.ncloths'}, section=('Evaluate Nodes',), maya=('EnableNCloths',),
        source='scripts/modules/axismeld/simulation_view.py',
        difference='Review viewport settings of cloth modifiers on selected meshes. Memory caches may recalculate'),
+    op('modify.nrigids', 'Physics Collider Participation…', 'Modify',
+       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       kwargs={'command': 'modify.nrigids'}, section=('Evaluate Nodes',), maya=('EnableNRigids',),
+       source='scripts/modules/axismeld/simulation_view.py',
+       difference='Review Blender physics collisions on selected meshes. This affects simulation and rendering'),
+    op('modify.nparticles', 'SPH Emitter Viewport Modifiers…', 'Modify',
+       'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
+       kwargs={'command': 'modify.nparticles'}, section=('Evaluate Nodes',), maya=('EnableNParticles',),
+       source='scripts/modules/axismeld/simulation_view.py',
+       difference='Review SPH fluid emitter modifiers only. Keep hair, ordinary emitters and render switches'),
     op('modify.particles', 'Legacy Particle Viewport Modifiers…', 'Modify',
        'axismeld.simulation_view', modes=O, invoke=True, replayable=False,
        kwargs={'command': 'modify.particles'}, section=('Evaluate Nodes',), maya=('EnableParticles',),

@@ -1815,9 +1815,11 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                     op.token, op.row, op.display = token, number, repr(view)
                     op.expected_mask = mask
                     value = split.row(align=True)
+                    value.context_string_set('axismeld_channel', prop)
                     if context.mode == 'OBJECT':
-                        value.context_string_set('axismeld_channel', prop)
                         channel_values.mark(value, number, value_mask, value_stamp)
+                    elif context.mode == 'POSE':
+                        value.context_string_set('axismeld_pose_input', token)
                     preview = _scrub_preview.get(token, {}).get((prop, index))
                     if preview is None:
                         value.prop(target, prop, index=index, text='')

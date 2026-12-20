@@ -6,6 +6,23 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Physics Collider Participation…': '启用或停用物理碰撞体…',
+    'SPH Emitter Viewport Modifiers…': 'SPH 发射器视窗求值…',
+    'Remove Selected SPH Emitter Systems…': '移除所选 SPH 发射系统…',
+    'Review Blender physics collisions on selected meshes. This affects simulation and rendering': '逐项设置所选网格的物理碰撞。影响场景模拟与渲染',
+    'Review SPH fluid emitter modifiers only. Keep hair, ordinary emitters and render switches': '仅设置 SPH 流体发射器的视窗求值，保留毛发、普通发射器和渲染开关',
+    'Review independent SPH fluid emitters on selected meshes. Keep other particle types and baked caches': '逐项确认所选网格的独立 SPH 流体发射器。保留其他粒子和烘焙缓存',
+    'Select Parents or Children': '选择父级或子级',
+    'Select direct parents or all direct children within the current picking mask': '按当前拾取遮罩选择直接父级或所有直接子级',
+    'Search Tools in Current Mode': '查找当前模式工具',
+    'Binding Events': '绑定事件',
+    'Prefix Key': '前缀键',
+    'Any Modifier': '任意修饰键',
+    'Optional Modifiers': '可选修饰键',
+    'Recheck this shortcut without changing any bindings': '重新读取此快捷键的占用，不更改绑定',
+    'Show individual events including releases, prefixes and wildcard modifiers': '逐项查看占用事件，包括松开、前缀和修饰键通配',
+    'Previous Page': '上一页',
+    'Next Page': '下一页',
     'Right-click Commands': '右键命令',
     'Move Up': '上移',
     'Move Down': '下移',

@@ -94,6 +94,7 @@
 #include "interface_intern.hh"
 
 #include "RNA_access.hh"
+#include "RNA_path.hh"
 #include "RNA_prototypes.hh"
 
 #include "CLG_log.h"
@@ -315,6 +316,8 @@ struct uiSelectContextStore {
 
   /* Only an Object transform number field explicitly marked by the AxisMeld Channel Box. */
   bool channel_text = false;
+  /* Pose rows opt into keyboard navigation only, never Object value broadcasting. */
+  bool channel_pose = false;
   bool channel_single = false;
   /* An explicit re-entry of the displayed value counts, undo to initial text does not. */
   int channel_edits = 0;
@@ -2414,9 +2417,10 @@ static bool but_is_drag_toggle(const Button *but)
 
 #ifdef USE_ALLSELECT
 
-static bool axismeld_channel_field(const Button *but)
+static bool axismeld_channel_field(const Button *but, const bool pose = false)
 {
-  if (but->rnapoin.type != RNA_Object || !but->rnaprop || but->rnaindex < 0 ||
+  if (but->rnapoin.type != (pose ? RNA_PoseBone : RNA_Object) || !but->rnaprop ||
+      but->rnaindex < 0 ||
       RNA_property_type(but->rnaprop) != PROP_FLOAT || axismeld_pinned_attribute(but))
   {
     return false;
@@ -2431,9 +2435,14 @@ static bool axismeld_channel_field(const Button *but)
               "scale");
 }
 
-static bool axismeld_channel_writable(PointerRNA &ptr, PropertyRNA *prop, const int index)
+static bool axismeld_channel_writable(PointerRNA &ptr,
+                                      PropertyRNA *prop,
+                                      const int index,
+                                      const bool pose = false)
 {
-  if (ptr.type != RNA_Object || !RNA_property_editable_index(&ptr, prop, index)) {
+  if (ptr.type != (pose ? RNA_PoseBone : RNA_Object) ||
+      !RNA_property_editable_index(&ptr, prop, index))
+  {
     return false;
   }
   const StringRef name = RNA_property_identifier(prop);
@@ -2461,6 +2470,24 @@ static bool axismeld_channel_writable(PointerRNA &ptr, PropertyRNA *prop, const 
         return false;
       }
     }
+  }
+  if (pose) {
+    if (!ptr.owner_id) {
+      return false;
+    }
+    if (name == "location") {
+      PointerRNA bone = RNA_pointer_get(&ptr, "bone");
+      if (!bone.data || RNA_boolean_get(&bone, "use_connect")) {
+        return false;
+      }
+    }
+    /* An Action may mask the UI driver flag. Use the complete escaped bone path. */
+    AnimData *adt = BKE_animdata_from_id(ptr.owner_id);
+    if (adt && adt->drivers.first) {
+      const auto path = RNA_path_from_ID_to_property(&ptr, prop);
+      return path && !BKE_fcurve_find(&adt->drivers, path->c_str(), index);
+    }
+    return true;
   }
   /* An Action can mask an existing driver in the usual RNA curve lookup.
    * Here all five channels are direct Object properties, so their IDs are their paths. */
@@ -4749,6 +4776,14 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
       axismeld_value_begin(C, but, data);
       data->select_others.channel_single |= IS_ALLSELECT_EVENT(win->runtime->eventstate);
     }
+    else if (const auto token = button_context_string_get(but, "axismeld_pose_input");
+             token && !token->is_empty() && !IS_ALLSELECT_EVENT(win->runtime->eventstate) &&
+             CTX_data_mode_enum(C) == CTX_MODE_POSE && axismeld_channel_field(but, true) &&
+             !(but->flag & BUT_DRIVEN))
+    {
+      data->select_others.channel_pose = true;
+      data->axismeld_channel_stamp = token->c_str();
+    }
     else if (IS_ALLSELECT_EVENT(win->runtime->eventstate)) {
       data->select_others.is_enabled = true;
       data->select_others.is_copy = true;
@@ -4948,6 +4983,15 @@ static bool textedit_cycle_target(const Button *source, Button &candidate,
     return false;
   }
 #ifdef USE_ALLSELECT
+  if (data->select_others.channel_pose) {
+    const auto token = button_context_string_get(&candidate, "axismeld_pose_input");
+    return token && data->axismeld_channel_stamp == token->c_str() &&
+           candidate.rnapoin.owner_id == source->rnapoin.owner_id &&
+           candidate.rnapoin.data == source->rnapoin.data &&
+           ELEM(candidate.type, ButtonType::Num, ButtonType::NumSlider) &&
+           !(candidate.flag & BUT_DRIVEN) && axismeld_channel_field(&candidate, true) &&
+           axismeld_channel_writable(candidate.rnapoin, candidate.rnaprop, candidate.rnaindex, true);
+  }
   if (data->select_others.channel_text) {
     return candidate.rnapoin.data == source->rnapoin.data &&
            ELEM(candidate.type, ButtonType::Num, ButtonType::NumSlider) &&
@@ -5278,7 +5322,9 @@ static int do_but_textedit(
     /* Use Tab's native commit and post-activation, without synthesizing an event. */
     int edit_key = event->type;
 #ifdef USE_ALLSELECT
-    if (data->select_others.channel_text && !event->modifier && !data->searchbox &&
+    if ((data->select_others.channel_text ||
+         (data->select_others.channel_pose && !event->keymodifier)) &&
+        !event->modifier && !data->searchbox &&
         !but->autocomplete_func && ELEM(event->type, EVT_UPARROWKEY, EVT_DOWNARROWKEY))
     {
       edit_key = EVT_TABKEY;
@@ -5463,6 +5509,27 @@ static int do_but_textedit(
         }
         else if ((event->modifier & ~KM_SHIFT) == 0) {
 #ifdef USE_ALLSELECT
+          if (data->select_others.channel_pose) {
+            const PointerRNA bone = CTX_data_active_pose_bone_ptr(C);
+            const auto token = button_context_string_get(but, "axismeld_pose_input");
+            if (CTX_data_mode_enum(C) != CTX_MODE_POSE || !bone.data ||
+                bone.owner_id != but->rnapoin.owner_id || bone.data != but->rnapoin.data ||
+                !token || data->axismeld_channel_stamp != token->c_str() ||
+                !axismeld_channel_field(but, true) || (but->flag & BUT_DRIVEN) ||
+                !axismeld_channel_writable(but->rnapoin, but->rnaprop, but->rnaindex, true))
+            {
+              data->cancel = true;
+              button_activate_state(C, but, BUTTON_STATE_EXIT);
+              retval = WM_UI_HANDLER_BREAK;
+              break;
+            }
+            /* Browsing must not re-apply a rounded pose value or insert a key. */
+            if (!data->applied && text_edit.original_string && text_edit.edit_string &&
+                STREQ(text_edit.original_string, text_edit.edit_string))
+            {
+              data->cancel = true;
+            }
+          }
           if (data->select_others.channel_text &&
               (CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
                CTX_data_active_object(C) != but->rnapoin.data || !axismeld_channel_field(but)))
@@ -13184,6 +13251,7 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
     }
 
 #ifdef USE_ALLSELECT
+    const bool pose_cycle = post_but && data->select_others.channel_pose;
     const bool channel_cycle = post_but && data->select_others.channel_text;
     const bool channel_single = channel_cycle && data->select_others.channel_single;
 #endif
@@ -13198,6 +13266,11 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 
       button_activate_init(C, region, post_but, post_type);
 #ifdef USE_ALLSELECT
+      if (pose_cycle && post_but->active && post_but->active->select_others.channel_pose &&
+          channel_stack_active(region))
+      {
+        channel_stack_reveal_input(region);
+      }
       /* Carry Alt-click's active-only scope through this keyboard sequence, never to a new click. */
       if (channel_cycle && post_but->active && post_but->active->select_others.channel_text) {
         post_but->active->select_others.channel_single |= channel_single;

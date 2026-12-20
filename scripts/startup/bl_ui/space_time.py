@@ -629,7 +629,8 @@ class ACTION_OT_axismeld_source_range(Operator):
 
     owner: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     source: EnumProperty(items=(('KEYS', "Visible Keys", ""), ('SOUND', "Sound Strip", ""),
-                                ('NLA', "Enabled Top-Level Object NLA Action Clips", "")),
+                                ('NLA', "Enabled Top-Level Object NLA Action Clips", ""),
+                                ('SELECTED_KEYS', "Selected Keys", "")),
                          options={'HIDDEN', 'SKIP_SAVE'})
     sound_token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     nla_token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -637,6 +638,13 @@ class ACTION_OT_axismeld_source_range(Operator):
     @classmethod
     def poll(cls, context):
         return _bookmark_context(context)
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.source == 'SELECTED_KEYS':
+            return bpy.app.translations.pgettext_tip(bpy.ops.action.previewrange_set.get_rna_type().description)
+        return bpy.app.translations.pgettext_tip(cls.__doc__)
+
 
     def execute(self, context):
         scene = context.scene
@@ -654,6 +662,14 @@ class ACTION_OT_axismeld_source_range(Operator):
             if previous == target:
                 return {'CANCELLED'}
             ACTION_OT_axismeld_preview_range._write(scene, target)
+        elif self.source == 'SELECTED_KEYS':
+            # Keep Blender's selected-key extents, including its single-key padding.
+            native = bpy.ops.action.previewrange_set
+            if not native.poll() or 'FINISHED' not in native('EXEC_DEFAULT', False):
+                return {'CANCELLED'}
+            # Native also finishes for an identical range. Keep the previous recall point.
+            if ACTION_OT_axismeld_preview_range._state(scene) == previous:
+                return {'CANCELLED'}
         else:
             if 'axismeld_preview_visible' not in dir(bpy.ops.action):
                 return {'CANCELLED'}
@@ -681,9 +697,10 @@ class TIME_MT_axismeld_range(Menu):
         if selection:
             label += "  {} – {}".format(*selection)
         layout.operator("action.axismeld_use_time_selection", text=label, translate=False)
-        layout.operator("action.previewrange_set", translate=False,
-                        text=_t(context, "Selected Keys", "选中的关键帧"))
         scene = context.scene
+        op = layout.operator("action.axismeld_source_range", translate=False,
+                             text=_t(context, "Selected Keys", "选中的关键帧"))
+        op.source, op.owner = 'SELECTED_KEYS', str(scene.session_uid)
         row = layout.row()
         row.enabled = 'axismeld_preview_visible' in dir(bpy.ops.action)
         op = row.operator("action.axismeld_source_range", translate=False,

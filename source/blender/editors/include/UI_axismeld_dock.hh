@@ -18,6 +18,8 @@ bool screen_maya_layout(const wmWindow *win);
 /** A Maya view, including detached views and Space-maximized editors. */
 bool screen_maya_view_interface(const wmWindow *win);
 bool screen_maya_layout_locked(const wmWindow *win);
+/** Only the compressed labels, never the grip or editor content. */
+bool screen_dock_overflow_hit(const wmWindow *win, const ScrArea *area, const int xy[2]);
 bool screen_maya_panel_ready(bContext *C, wmWindow *child);
 bool screen_maya_panel_pair(wmWindow *owner, ScrArea *area, wmWindow *child, ScrArea *floating);
 wmWindow *screen_maya_float_panel(bContext *C);

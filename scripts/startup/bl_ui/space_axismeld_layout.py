@@ -4,7 +4,7 @@
 import bpy
 from bpy.types import Menu, Operator, Panel
 from bpy.props import StringProperty, BoolProperty
-from axismeld import menubar_runtime, paint_return, toolbox_recent
+from axismeld import menubar_runtime, paint_return, popup_choices, toolbox_recent
 from axismeld.modeling_common import BAR_BITS as _BAR_BITS
 from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELVES as _SHELVES, SETS_ZH as _SETS_ZH
 from axismeld.workflows.shared import TOOLBOX
@@ -140,6 +140,7 @@ def _load_interface(_filepath):
     _interface_pending.clear()
     _interface_workspaces.clear()
     _recent_tools.clear()
+    _tool_requests.clear()
     toolbox_recent.subscribe()
     from .space_axismeld_workspaces import rebind
     rebind(_filepath)
@@ -668,6 +669,9 @@ class AXISMELD_OT_shelf_action(Operator):
         values = _TOOLS.get(key) or _PRIMITIVES.get(key)
         if key == 'recent_empty':
             return _t(context, 'No recent tool', '暂无最近工具')
+        if key == 'toggle' and properties.axismeld_shelf_index < 0:
+            return _t(context, 'Toggle Blender Toolbar\nRight-click to search tools in this mode',
+                      '开关 Blender 工具栏\n右键查找当前模式工具')
         if properties.recent:
             item = _recent_item(_source(context))
             if item and item.idname == properties.recent:
@@ -851,6 +855,11 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         if appearance['icon']:
             icon = {'icon': appearance['icon']}
         title = appearance['tip'] or appearance['label'] or title
+    if key == 'toggle' and context.region.type == 'TOOLS' and index < 0:
+        title += _t(context, ' · Right-click to search tools', ' · 右键查找工具')
+        if source:
+            with _view(source):
+                depressed = bpy.context.space_data.show_region_toolbar
     double_command = ''
     if index >= 0 and key in _TOOLS and appearance:
         from axismeld import shelf_config
@@ -1175,6 +1184,97 @@ class AXISMELD_MT_status_buttons(Menu):
                              icon='FILE_REFRESH', translate=False).key = 'RESET'
 
 
+# The search popup copies the operator's RNA properties. Keep the item strings
+# alive with the request, never a Space, WorkSpaceTool or add-on callback.
+_tool_requests = {}
+
+
+def _toolbox_origin(context):
+    source = _source(context) if is_maya(context) else None
+    if not source or context.window_manager.is_interface_locked:
+        return None, ''
+    with _view(source):
+        ctx = bpy.context
+        token = menubar_runtime.source_token(ctx)
+        if not token:
+            return None, ''
+        active = ctx.workspace.tools.from_space_view3d_mode(ctx.mode, create=False)
+        return source, str((token, ctx.workspace.session_uid, ctx.space_data.as_pointer(), ctx.mode,
+                            ctx.active_object.session_uid if ctx.active_object else 0,
+                            active.idname if active else ''))
+
+
+def _toolbox_catalog(ctx):
+    from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
+    cls = ToolSelectPanelHelper._tool_class_from_space_type('VIEW_3D')
+    if not cls:
+        return ()
+    # Match the native _tool_get_by_id traversal, including collapsed subgroups.
+    tools = {}
+    for item in cls._tools_flatten(cls.tools_from_context(ctx)):
+        if item and item.idname:
+            tools.setdefault(item.idname, item.label or item.idname)
+    return tuple(tools.items())
+
+
+class AXISMELD_OT_toolbox_search(Operator):
+    bl_idname = 'axismeld.toolbox_search'
+    bl_label = 'Search Tools in Current Mode'
+    bl_options = {'INTERNAL'}
+    bl_property = 'choice'
+
+    origin: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    choice: bpy.props.EnumProperty(items=popup_choices.items('choice'), options={'SKIP_SAVE'},
+                                   translation_context='AXISMELD_TOOL_NAME')
+
+    def invoke(self, context, event):
+        source, stamp = _toolbox_origin(context)
+        if not source or stamp != self.origin:
+            return {'CANCELLED'}
+        with _view(source):
+            ctx = bpy.context
+            tools = _toolbox_catalog(ctx)
+            active = ctx.workspace.tools.from_space_view3d_mode(ctx.mode, create=False)
+            current = active.idname if active else ''
+        if not tools:
+            self.report({'INFO'}, _t(context, 'No tools in this mode', '当前模式无可用工具'))
+            return {'CANCELLED'}
+        choices = []
+        for i, (name, label) in enumerate(tools):
+            aliases = dict.fromkeys((bpy.app.translations.pgettext_iface(label), label, name))
+            choices.append((str(i), ' · '.join(aliases), '', 'CHECKMARK' if name == current else 'NONE', i))
+        popup_choices.bind(self, choice=choices)
+        window = context.window.as_pointer()
+        _tool_requests.pop(window, None)
+        if len(_tool_requests) >= 8:
+            del _tool_requests[next(iter(_tool_requests))]
+        _tool_requests[window] = self.choice_request, stamp, tools, self._popup_choices
+        context.window_manager.invoke_search_popup(self)
+        return {'INTERFACE'}
+
+    def execute(self, context):
+        window = context.window.as_pointer()
+        request = _tool_requests.get(window)
+        if not request or request[0] != self.choice_request:
+            return {'CANCELLED'}
+        del _tool_requests[window]
+        source, stamp = _toolbox_origin(context)
+        if (not source or request[1] != stamp or stamp != self.origin or
+                not self.properties.is_property_set('choice')):
+            return {'CANCELLED'}
+        with _view(source):
+            tools = _toolbox_catalog(bpy.context)
+            if tools != request[2]:
+                return {'CANCELLED'}
+            choice = self.choice
+            name = next((name for i, (name, _) in enumerate(tools) if str(i) == choice), None)
+            if not name or not bpy.ops.wm.tool_set_by_id.poll():
+                return {'CANCELLED'}
+            return bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', False, name=name,
+                                             space_type='VIEW_3D', cycle=False)
+
+
 def _toolbox_settings(context, key, *, request=None):
     """Read or reveal the current tool. Never dispatch the tool activation operator."""
     from axismeld import property_navigation
@@ -1247,6 +1347,13 @@ def _status_context(self, context):
         from . import space_axismeld_shelf as shelf
         tab = shelf.active(context)
         self.layout.separator()
+        if add_key == 'toggle':
+            _, stamp = _toolbox_origin(context)
+            search = self.layout.row()
+            search.enabled = bool(stamp)
+            search.operator_context = 'INVOKE_DEFAULT'
+            search.operator('axismeld.toolbox_search', icon='VIEWZOOM', translate=False,
+                            text=_t(context, 'Search Tools in Current Mode…', '查找当前模式工具…')).origin = stamp
         row = self.layout.row()
         row.enabled = not shelf._problem and len(shelf.pages()[tab]) < shelf.shelf_config.MAX_ITEMS
         label = _t(context, 'Add to Shelf', '添加到工具架') + ' · ' + shelf._title(context, tab)
@@ -1784,6 +1891,7 @@ def unregister_props():
         bpy.app.timers.unregister(_next_interface_window)
     _interface_workspaces.clear()
     _recent_tools.clear()
+    _tool_requests.clear()
     if _load_interface in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(_load_interface)
     if bpy.app.timers.is_registered(_retry_interface):
@@ -1797,7 +1905,7 @@ def unregister_props():
 classes = (
     AXISMELD_MT_control_points,
     AXISMELD_OT_interface_mode, AXISMELD_OT_status_search, *command.classes, AXISMELD_OT_rename_workspace,
-    AXISMELD_OT_toolbox_settings, AXISMELD_OT_status_live,
+    AXISMELD_OT_toolbox_settings, AXISMELD_OT_toolbox_search, AXISMELD_OT_status_live,
     *masks.classes, *status_snap.classes, AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,

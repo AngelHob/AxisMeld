@@ -52,11 +52,21 @@ def _running_maps(wm, modes):
                 yield modal.active(), name
 
 
-def conflicts(context, km, item, command, key, modifiers):
+def _describe(details, km, item, label):
+    # WM's shortcut text omits wildcard modifiers and does not distinguish release.
+    wildcards = tuple(name for name in ('Ctrl', 'Shift', 'Alt', 'OSKey', 'Hyper')
+                      if getattr(item, name.lower()) == -1)
+    identity = keymap.conflict_row(km, item)
+    details[identity] = (km.name, label, item.to_string() or item.type, item.value,
+                         item.key_modifier, wildcards, item.propvalue if km.is_modal else '')
+
+
+def conflicts(context, km, item, command, key, modifiers, *, details=None):
     """Return distinct (map name, English command label or operator ID) in map order.
 
     Call after a chord change and again before writing. Unsupported sources must
     stay in the native editor. This function neither polls nor executes operators.
+    Pass an empty dict for per-event descriptions alongside the compact result.
     """
     wm = context.window_manager
     configs = wm.keyconfigs
@@ -89,8 +99,16 @@ def conflicts(context, km, item, command, key, modifiers):
                 narrower = _scope(other, peer, bound.id, configs)
                 if narrower and scope.isdisjoint(narrower):
                     continue
-            rows[other.name, bound.label if bound else peer.idname] = None
+            label = bound.label if bound else peer.idname
+            rows[other.name, label] = None
+            if details is not None:
+                _describe(details, other, peer, label)
     for modal, operator in _running_maps(wm, scope):
-        if any(_overlaps(peer, key, modifiers) for peer in modal.keymap_items):
+        for peer in modal.keymap_items:
+            if not _overlaps(peer, key, modifiers):
+                continue
             rows[modal.name, operator] = None
+            if details is None:
+                break
+            _describe(details, modal, peer, operator)
     return tuple(rows)

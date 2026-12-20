@@ -27,6 +27,9 @@ class Proposal:
     error: str = ''
     extra: bool = False
     creating: bool = False
+    details: tuple = ()
+    expanded: bool = False
+    page: int = 0
 
     @property
     def backend(self):
@@ -36,6 +39,8 @@ class Proposal:
         self.error = ''
         self.key, self.modifiers = key, tuple(bool(v) for v in modifiers)
         self.occupied = ()
+        self.details = ()
+        self.page = 0
         if not key:
             return
         if key not in KEY_TYPES or key not in keys._EVENTS or key.endswith('MOUSE'):
@@ -48,11 +53,15 @@ class Proposal:
             if not pair:
                 self.error = _STALE
                 return
-            self.occupied = hotkey_occupancy.conflicts(context, *pair, self.command, key, self.modifiers)
+            details = {}
+            self.occupied = hotkey_occupancy.conflicts(
+                context, *pair, self.command, key, self.modifiers, details=details)
+            self.details = tuple(details.values())
         except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
             self.error = 'Cannot check this shortcut. Use the native keymap row.'
 
 
+_PAGE_SIZE = 4
 _proposals = {}
 _STALE = 'This binding changed. Select the row again.'
 
@@ -142,6 +151,12 @@ class AXISMELD_OT_hotkey_candidate(bpy.types.Operator):
             return tip('Assign and enable this row only. Other shortcuts stay unchanged.')
         if properties.event == 'cancel':
             return tip('Discard this proposed shortcut')
+        if properties.event == 'refresh':
+            return tip('Recheck this shortcut without changing any bindings')
+        if properties.event == 'details':
+            return tip('Show individual events including releases, prefixes and wildcard modifiers')
+        if properties.event in {'previous', 'next'}:
+            return tip('Previous Page' if properties.event == 'previous' else 'Next Page')
         return tip('Preview a shortcut without changing the current binding')
 
     def execute(self, context):
@@ -163,6 +178,15 @@ class AXISMELD_OT_hotkey_candidate(bpy.types.Operator):
                 draft.choose(context, draft.key, draft.modifiers)
                 if not draft.occupied:
                     draft.error = _STALE
+        elif event == 'refresh' and draft.key:
+            draft.choose(context, draft.key, draft.modifiers)
+        elif event == 'details' and draft.details:
+            draft.expanded = not draft.expanded
+        elif event in {'previous', 'next'} and draft.expanded:
+            page = draft.page + (1 if event == 'next' else -1)
+            if not 0 <= page * _PAGE_SIZE < len(draft.details):
+                return {'CANCELLED'}
+            draft.page = page
         elif event == 'extra':
             draft.extra = not draft.extra
         elif event in keys._MODS:
@@ -204,6 +228,47 @@ def draw_missing(context, layout, command):
 
 def _unchanged(draft):
     return not draft.creating and draft.token[-1] == (draft.key, *draft.modifiers, True)
+
+
+def _draw_conflicts(box, draft):
+    note = box.column(align=True)
+    head = note.row(align=True)
+    toggle = head.row(align=True)
+    toggle.alert = True
+    label = iface('Shortcut in use') + '  ·  ' + str(len(draft.occupied))
+    toggle.operator('axismeld.hotkey_candidate', text=label, translate=False, emboss=False,
+                    icon='TRIA_DOWN' if draft.expanded else 'TRIA_RIGHT').event = 'details'
+    head.operator('axismeld.hotkey_candidate', text='', icon='FILE_REFRESH').event = 'refresh'
+    if not draft.expanded:
+        note.alert = True
+        for name, command in draft.occupied[:3]:
+            note.label(text=iface(name, 'WindowManager') + '  /  ' + iface(command), translate=False)
+        if len(draft.occupied) > 3:
+            note.label(text='+' + str(len(draft.occupied) - 3), translate=False)
+        return
+
+    total = len(draft.details)
+    start = draft.page * _PAGE_SIZE
+    end = min(start + _PAGE_SIZE, total)
+    bar = note.row(align=True)
+    bar.label(text=f"{iface('Binding Events')}   {start + 1}–{end} / {total}", translate=False)
+    if total > _PAGE_SIZE:
+        for event, enabled, icon in (('previous', start > 0, 'TRIA_LEFT'), ('next', end < total, 'TRIA_RIGHT')):
+            step = bar.row(align=True)
+            step.enabled = enabled
+            step.operator('axismeld.hotkey_candidate', text='', icon=icon).event = event
+    phases = bpy.types.KeyMapItem.bl_rna.properties['value'].enum_items
+    for name, command, chord, phase, prefix, wildcards, modal in draft.details[start:end]:
+        owner = iface(name, 'WindowManager') + '  /  ' + iface(command)
+        note.label(text=owner + ('  /  ' + modal if modal else ''), translate=False)
+        value = phases.get(phase)
+        parts = [iface(value.name, 'WindowManager') if value else phase, chord]
+        if prefix != 'NONE':
+            parts.append(iface('Prefix Key') + ' ' + prefix)
+        if wildcards:
+            parts.append(iface('Any Modifier') if len(wildcards) == 5 else
+                         iface('Optional Modifiers') + ' ' + ', '.join(wildcards))
+        note.label(text='  ·  '.join(parts), translate=False, icon='BLANK1')
 
 
 def draw(context, layout, display_keymaps):
@@ -251,14 +316,7 @@ def draw(context, layout, display_keymaps):
     elif draft.error:
         box.label(text=iface(draft.error), icon='ERROR', translate=False)
     elif draft.occupied:
-        note = box.column(align=True)
-        note.alert = True
-        note.label(text=iface('Shortcut in use') + '  ·  ' + str(len(draft.occupied)),
-                   translate=False, icon='ERROR')
-        for name, command in draft.occupied[:3]:
-            note.label(text=iface(name, 'WindowManager') + '  /  ' + iface(command), translate=False)
-        if len(draft.occupied) > 3:
-            note.label(text='+' + str(len(draft.occupied) - 3), translate=False)
+        _draw_conflicts(box, draft)
     elif draft.key:
         label = ('Apply adds one shortcut in this mode' if draft.creating else
                  'Already assigned to this row' if _unchanged(draft) else

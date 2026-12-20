@@ -900,6 +900,8 @@
 "modify.fluids",
 "modify.ik_solvers",
 "modify.ncloths",
+"modify.nparticles",
+"modify.nrigids",
 "modify.paint_color_attribute",
 "modify.paint_color_attribute.options",
 "modify.particles",

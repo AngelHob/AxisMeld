@@ -1745,6 +1745,23 @@ static wmOperatorStatus dock_invoke(bContext *C, wmOperator *op, const wmEvent *
     return OPERATOR_PASS_THROUGH;
   }
   const bool panel = RNA_string_length(op->ptr, "page") != 0;
+  if (ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE)) {
+    if (panel || event->val != KM_PRESS || event->modifier || event->keymodifier ||
+        !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+        !screen_dock_overflow_hit(win, area, event->xy))
+    {
+      return OPERATOR_PASS_THROUGH;
+    }
+    const Vector<SpaceLink *> order = screen_dock_tabs(area);
+    const int count = int(order.size());
+    const int active = int(order.first_index_of_try(area->spacedata.first()));
+    if (active < 0 || count < 2) {
+      return OPERATOR_PASS_THROUGH;
+    }
+    const int delta = event->type == WHEELUPMOUSE ? -1 : 1;
+    const int next = (active + count + delta) % count;
+    return dock_run(C, op, Select, next + 1, event->xy, false);
+  }
   const int hit = panel ? -1 : screen_dock_strip_hit(win, area, event->xy);
   const Vector<SpaceLink *> tabs = screen_dock_tabs(area);
   if (hit < -1 || tabs.is_empty() || hit >= tabs.size()) {

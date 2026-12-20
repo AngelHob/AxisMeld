@@ -13,6 +13,7 @@ CHANNEL_OPTIONS = CHANNELS + '.options'
 LAYER_CLIPS = 'edit.unlink_layer_clips'
 SEL_CLOTH = 'edit.clear_selected_cloth'
 SEL_COLLISION = 'edit.clear_selected_collision'
+SEL_SPH = 'edit.clear_selected_sph'
 SEL_EMITTERS = 'edit.clear_selected_emitters'
 SEL_FLUID = 'edit.clear_selected_fluid_inputs'
 SEL_IK = 'edit.clear_selected_ik'
@@ -48,6 +49,8 @@ BINDINGS = {
         SEL_CLOTH, 'Review cloth on selected isolated meshes at the cache start or earlier. All views and rendering are affected'),
     ('maya.common.edit.delete_all_by_type.nrigids', 'DeleteAllNRigids'): (
         SEL_COLLISION, 'Review Collision modifiers on selected meshes with no dependent simulations'),
+    ('maya.common.edit.delete_all_by_type.nparticles', 'DeleteAllNParticles'): (
+        SEL_SPH, 'Review independent SPH fluid emitters on selected meshes. Keep other particle types and baked caches'),
     ('maya.common.edit.delete_all_by_type.particles', 'DeleteAllParticles'): (
         SEL_EMITTERS, 'Review independent emitter particle systems on selected meshes. Hair and baked caches are protected'),
     ('maya.common.edit.delete_all_by_type.fluids', 'DeleteAllFluids'): (
@@ -100,6 +103,7 @@ LABELS = {**{key: data[1] for key, data in _UNLINK_COMMANDS.items()},
           LAYER_CLIPS: 'Unlink Plain NLA Clips…',
           SEL_CLOTH: 'Remove Selected Cloth Modifiers…',
           SEL_COLLISION: 'Remove Selected Collision Modifiers…',
+          SEL_SPH: 'Remove Selected SPH Emitter Systems…',
           SEL_EMITTERS: 'Remove Selected Emitter Systems…',
           SEL_FLUID: 'Remove Selected Fluid Sources and Effectors…',
           SEL_IK: 'Remove Empty-Target IK on Selected Armature…',
@@ -122,6 +126,7 @@ ICONS = {**{key: data[2] for key, data in _UNLINK_COMMANDS.items()},
          LAYER_CLIPS: 'NLA',
          SEL_CLOTH: 'MOD_CLOTH',
          SEL_COLLISION: 'MOD_PHYSICS',
+         SEL_SPH: 'PARTICLE_POINT',
          SEL_EMITTERS: 'MOD_PARTICLES',
          SEL_FLUID: 'MOD_FLUIDSIM',
          SEL_IK: 'CON_KINEMATIC',
@@ -141,7 +146,7 @@ def _cleanup(command):
     if command == LAYER_CLIPS:
         from . import clip_unlink
         return clip_unlink
-    if command in {SEL_CLOTH, SEL_COLLISION, SEL_EMITTERS, SEL_FLUID}:
+    if command in {SEL_CLOTH, SEL_COLLISION, SEL_EMITTERS, SEL_SPH, SEL_FLUID}:
         from . import simulation_cleanup
         return simulation_cleanup
     if command in {SEL_IK, SEL_CONTROLS, SEL_SCULPT}:

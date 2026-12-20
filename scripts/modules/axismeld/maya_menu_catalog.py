@@ -153,6 +153,8 @@ LIVE_INDICATORS = {
     'modify.dynamic_constraints': '',
     'modify.expressions': '',
     'modify.fluids': '',
+    'modify.nrigids': '',
+    'modify.nparticles': '',
     'modify.ncloths': '',
     'modify.particles': '',
     # Selection-scoped review dialogs do not represent a scene-wide on/off switch.
@@ -493,7 +495,7 @@ ADAPTED_LABELS = frozenset({
     'display.show_stroke_control_curves',
     'display.show_stroke_path_curves',
     'modify.expressions',
-    'modify.fluids', 'modify.ncloths', 'modify.particles',
+    'modify.nrigids', 'modify.nparticles', 'modify.fluids', 'modify.ncloths', 'modify.particles',
     *muscle_entries.ICONS,
     *asset_control_entries.ICONS,
     'modify.constraints', 'modify.ik_solvers', 'deform.sculpt', 'deform.wrinkle',

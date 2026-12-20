@@ -288,6 +288,8 @@ KEY_ICONS = {
     'deform.ml_deformer': 'SHAPEKEY_DATA',
     'deform.wrinkle': 'MOD_WAVE',
     'modify.fluids': 'MOD_FLUIDSIM',
+    'modify.nrigids': 'MOD_PHYSICS',
+    'modify.nparticles': 'PARTICLE_POINT',
     'modify.ncloths': 'MOD_CLOTH',
     'modify.particles': 'MOD_PARTICLES',
     'modify.expressions': 'DRIVER',

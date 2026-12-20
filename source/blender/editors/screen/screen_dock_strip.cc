@@ -170,28 +170,60 @@ static int grip_size(const int span)
   return std::min(scaled(20), span / 3);
 }
 
-static Vector<DockTab> layout_tabs(const ScrArea *area, const int span)
+static Vector<DockTab> measure_tabs(const ScrArea *area, int &r_total)
 {
   Vector<DockTab> items;
-  int total = 0;
+  r_total = 0;
   const Vector<SpaceLink *> tabs = screen_dock_tabs(area);
   for (SpaceLink *sl : tabs) {
     std::string title = screen_dock_tab_title(area, sl);
     const int columns = BLI_str_utf8_column_count(title.c_str(), title.size());
     const int length = scaled(std::clamp(7 * columns + 18, 48, 180));
     items.append({std::move(title), length, sl == area->spacedata.first()});
-    total += length;
+    r_total += length;
+  }
+  return items;
+}
+
+static Vector<DockTab> layout_tabs(const ScrArea *area, const int span)
+{
+  int total;
+  Vector<DockTab> items = measure_tabs(area, total);
+  const int available = span - grip_size(span);
+  if (total <= available) {
+    return items;
+  }
+  if (items.size() == 1) {
+    items.first().extent = available;
+    return items;
   }
 
-  /* Give every tab a hit target even when the labels need clipping. */
-  const int available = span - grip_size(span);
-  if (total > available) {
-    int remaining = available;
-    for (DockTab &tab : items) {
-      const int original = tab.extent;
-      tab.extent = (original * remaining) / total;
-      total -= original;
+  /* Reserve the active label before allocating the remaining space. A compact
+   * strip should still fit one pixel per tab whenever physically possible. */
+  const int others = int(items.size()) - 1;
+  int remaining = available;
+  for (DockTab &tab : items) {
+    if (tab.active) {
+      const int proportional = int(int64_t(tab.extent) * available / total);
+      const int preferred = std::max(available / 2, proportional);
+      total -= tab.extent;
+      tab.extent = std::min({tab.extent, preferred, std::max(1, available - others)});
       remaining -= tab.extent;
+      break;
+    }
+  }
+  /* Allocate a common hit width first, then share the rest by label length.
+   * Measure, draw, hit testing and insertion all retain the original order. */
+  const int minimum = std::min(scaled(20), remaining / others);
+  remaining -= minimum * others;
+  total -= minimum * others;
+  for (DockTab &tab : items) {
+    if (!tab.active) {
+      const int weight = tab.extent - minimum;
+      const int extra = total > 0 ? int(int64_t(weight) * remaining / total) : 0;
+      tab.extent = minimum + extra;
+      total -= weight;
+      remaining -= extra;
     }
   }
   return items;
@@ -240,6 +272,25 @@ static void draw_label(const DockTab &tab, const DockSide side, const rcti &box,
 }
 
 }  // namespace
+
+bool screen_dock_overflow_hit(const wmWindow *win, const ScrArea *area, const int xy[2])
+{
+  rcti strip;
+  if (!screen_dock_strip_rect(win, area, &strip) || !BLI_rcti_isect_pt_v(&strip, xy) ||
+      screen_dock_collapsed(area) || screen_dock_inline_grip(win, area))
+  {
+    return false;
+  }
+  const bool top = screen_dock_side(area) == DockSide::Top;
+  const int span = (top ? BLI_rcti_size_x(&strip) : BLI_rcti_size_y(&strip)) + 1;
+  const int offset = top ? xy[0] - strip.xmin : strip.ymax - xy[1];
+  if (offset < grip_size(span)) {
+    return false;
+  }
+  int total;
+  const Vector<DockTab> tabs = measure_tabs(area, total);
+  return tabs.size() > 1 && total > span - grip_size(span);
+}
 
 int screen_dock_strip_hit(const wmWindow *win,
                           const ScrArea *area,

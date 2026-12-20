@@ -643,7 +643,7 @@ def run(context, command, *, invoke=True):
     if not invoke and (command.startswith('deform.paint_') or command in {
             'deform.ml_deformer', 'deform.ml_deformer.options',
             'deform.wrinkle', 'deform.wrinkle.options',
-            'modify.fluids', 'modify.ncloths', 'modify.particles',
+            'modify.nrigids', 'modify.nparticles', 'modify.fluids', 'modify.ncloths', 'modify.particles',
             'modify.expressions',
             'display.hide_stroke_control_curves',
             'display.hide_stroke_path_curves',

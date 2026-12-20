@@ -12,9 +12,13 @@ from .cleanup_selection import _text
 FLUIDS = 'modify.fluids'
 CLOTH = 'modify.ncloths'
 PARTICLES = 'modify.particles'
-_TYPES = {FLUIDS: 'FLUID', CLOTH: 'CLOTH', PARTICLES: 'PARTICLE_SYSTEM'}
+COLLISION = 'modify.nrigids'
+SPH = 'modify.nparticles'
+_TYPES = {FLUIDS: 'FLUID', CLOTH: 'CLOTH', PARTICLES: 'PARTICLE_SYSTEM',
+          COLLISION: 'COLLISION', SPH: 'PARTICLE_SYSTEM'}
 COMMANDS = frozenset(_TYPES)
-_NAMES = {FLUIDS: ('Fluid', '流体'), CLOTH: ('Cloth', '布料'), PARTICLES: ('Legacy Particles', '传统粒子')}
+_NAMES = {FLUIDS: ('Fluid', '流体'), CLOTH: ('Cloth', '布料'), PARTICLES: ('Legacy Particles', '传统粒子'),
+          COLLISION: ('Physics Colliders', '物理碰撞体'), SPH: ('SPH Emitters', 'SPH 发射器')}
 _LIMIT = 32
 _PAGE = 5
 _ERRORS = layer._ERRORS + (LookupError, ArithmeticError)
@@ -26,6 +30,27 @@ _UNSAFE = ('Other simulation or instance dependencies', '其它模拟或实例�
 _PARTICLE = ('Edited, shared or unsupported particles', '已编辑、共享或不支持的粒子系统')
 _OWNER = ('Shared, linked, protected or animated owner', '共享、链接、受保护或带动画的物体')
 _PICK = 'Select visible meshes with matching simulation modifiers'
+
+
+def sph_emitter(mod):
+    ps = mod.particle_system if mod.type == 'PARTICLE_SYSTEM' else None
+    settings = ps.settings if ps else None
+    return bool(settings and settings.type == 'EMITTER' and settings.physics_type == 'FLUID' and
+                settings.fluid)
+
+
+def _flag(mod):
+    # Collision is always evaluated in the modifier stack. Its physics setting is separate.
+    return mod.settings.use if mod.type == 'COLLISION' else mod.show_viewport
+
+
+def _set_flag(mod, enabled):
+    if mod.type == 'COLLISION':
+        if not mod.settings or mod.settings.is_property_readonly('use'):
+            raise ValueError
+        mod.settings.use = enabled
+    else:
+        mod.show_viewport = enabled
 
 
 def _scope(context, command):
@@ -42,7 +67,7 @@ def _scope(context, command):
     entries = []
     for obj in sorted(selected, key=lambda o: o.session_uid):
         for mod in obj.modifiers:
-            if mod.type == _TYPES[command]:
+            if mod.type == _TYPES[command] and (command != SPH or sph_emitter(mod)):
                 entries.append((obj, mod))
                 if len(entries) > _LIMIT:
                     raise ValueError('Select at most 32 matching simulation modifiers')
@@ -62,6 +87,9 @@ def available(context, command):
 
 
 def _system(mod, frame):
+    if mod.type == 'COLLISION':
+        settings = mod.settings
+        return ((settings.as_pointer(), settings.use), ()) if settings else ((), _MISSING)
     if mod.type == 'FLUID':
         if mod.fluid_type in {'FLOW', 'EFFECTOR'}:
             part = mod.flow_settings if mod.fluid_type == 'FLOW' else mod.effector_settings
@@ -90,7 +118,8 @@ def _system(mod, frame):
         if not ps or not ps.settings:
             return (), _MISSING
         settings = ps.settings
-        system = (ps.as_pointer(), ps.name, settings.session_uid, settings.type, ps.is_edited)
+        system = (ps.as_pointer(), ps.name, settings.session_uid, settings.type, ps.is_edited,
+                  settings.physics_type, settings.fluid.as_pointer() if sph_emitter(mod) else 0)
         if (settings.type not in {'HAIR', 'EMITTER'} or ps.is_edited or ps.use_hair_dynamics or
                 settings.users != 1 or settings.library or settings.override_library):
             return system, _PARTICLE
@@ -142,15 +171,27 @@ def _plan(context, command):
     shared = layer._shared(context, owners)
     scene = context.scene
     caches, blocker = _guard(scene)
+    if command == COLLISION and not blocker and any(s.background_set == scene for s in bpy.data.scenes):
+        blocker = (scene.name, _UNSAFE)
     rows = []
     for obj, mod in entries:
         state, reason = _system(mod, scene.frame_current_final)
+        if command == COLLISION and not mod.settings:
+            raise ValueError(_PICK)
+        read_only = (mod.settings.is_property_readonly('use') if command == COLLISION else
+                     mod.is_property_readonly('show_viewport'))
+        if command == SPH:
+            ps = mod.particle_system
+            settings = ps.settings
+            if (settings.animation_data or not settings.is_editable or ps.targets or
+                    settings.instance_object or settings.instance_collection):
+                reason = _PARTICLE
         if (obj in shared or obj.is_evaluated or obj.hide_select or obj.is_instancer or
-                obj.asset_data or obj.data.users != 1 or mod.is_property_readonly('show_viewport') or
+                obj.asset_data or obj.data.users != 1 or read_only or
                 any(not id_.is_editable or id_.library or id_.override_library or id_.animation_data
                     for id_ in (obj, obj.data))):
             reason = _OWNER
-        rows.append((obj.name, mod.name, mod.show_viewport, reason, layer._id(obj), layer._id(obj.data),
+        rows.append((obj.name, mod.name, _flag(mod), reason, layer._id(obj), layer._id(obj.data),
                      mod.as_pointer(), mod.persistent_uid, mod.show_render, state))
     stamp = (command, context.workspace.session_uid, scene.session_uid, scene.frame_current_final,
              context.view_layer.as_pointer(), context.space_data.as_pointer(), context.active_object.session_uid,
@@ -166,18 +207,18 @@ def _commit(op, context, changes):
     touched = []
     try:
         for mod, before, after in changes:
-            if mod.show_viewport != before:
+            if _flag(mod) != before:
                 raise ValueError
             touched.append((mod, before))
-            mod.show_viewport = after
-        if any(mod.show_viewport != after for mod, _, after in changes):
+            _set_flag(mod, after)
+        if any(_flag(mod) != after for mod, _, after in changes):
             raise ValueError
     except Exception:
         incomplete = False
         for mod, before in reversed(touched):
             try:
-                mod.show_viewport = before
-                incomplete |= mod.show_viewport != before
+                _set_flag(mod, before)
+                incomplete |= _flag(mod) != before
             except Exception:
                 incomplete = True
         if incomplete:
@@ -215,7 +256,9 @@ class AXISMELD_OT_simulation_view(bpy.types.Operator):
             self.page = 1
             self.confirmed = False
             readonly = self._blocker or all(row[3] for row in self._rows)
-            title = _text(context, *_NAMES[self.command]) + _text(context, ' · Viewport Modifiers', ' · 视窗修改器')
+            title = _text(context, *_NAMES[self.command])
+            if self.command != COLLISION:
+                title += _text(context, ' · Viewport Modifiers', ' · 视窗修改器')
             return context.window_manager.invoke_props_dialog(
                 self, width=525, title=title, translate=False, confirm_text=(
                     _text(context, 'Close', '关闭') if readonly else _text(context, 'Apply', '应用')))
@@ -228,8 +271,12 @@ class AXISMELD_OT_simulation_view(bpy.types.Operator):
 
     def draw(self, context):
         layout = self.layout
-        layout.label(text=_text(context, 'All viewports. Saved in the file. Render switches stay unchanged.',
-                                '影响所有视窗，随工程保存。渲染开关不变。'), translate=False)
+        if self.command == COLLISION:
+            layout.label(text=_text(context, 'Physics collisions affect simulations and rendering. Saved in the file.',
+                                    '物理碰撞影响场景模拟与渲染，随工程保存。'), icon='ERROR', translate=False)
+        else:
+            layout.label(text=_text(context, 'All viewports. Saved in the file. Render switches stay unchanged.',
+                                    '影响所有视窗，随工程保存。'), translate=False)
         if self._blocker:
             obj, reason = self._blocker
             layout.label(text=_text(context, 'Read only', '只读') + ' · ' + obj, icon='LOCKED', translate=False)

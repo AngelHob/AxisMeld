@@ -13,12 +13,16 @@ from .translations import iface
 CLOTH = 'edit.clear_selected_cloth'
 COLLISION = 'edit.clear_selected_collision'
 EMITTERS = 'edit.clear_selected_emitters'
+SPH = 'edit.clear_selected_sph'
+_PARTICLE_COMMANDS = {EMITTERS, SPH}
 FLUID = 'edit.clear_selected_fluid_inputs'
-_TYPES = {CLOTH: 'CLOTH', COLLISION: 'COLLISION', EMITTERS: 'PARTICLE_SYSTEM', FLUID: 'FLUID'}
+_TYPES = {CLOTH: 'CLOTH', COLLISION: 'COLLISION', EMITTERS: 'PARTICLE_SYSTEM',
+          SPH: 'PARTICLE_SYSTEM', FLUID: 'FLUID'}
 COMMANDS = frozenset(_TYPES)
 _TITLES = {
     CLOTH: ('Remove Selected Cloth Modifiers', '移除所选布料修改器'),
     COLLISION: ('Remove Selected Collision Modifiers', '移除所选碰撞修改器'),
+    SPH: ('Remove Selected SPH Emitter Systems', '移除所选 SPH 发射系统'),
     EMITTERS: ('Remove Selected Emitter Systems', '移除所选发射粒子系统'),
     FLUID: ('Remove Selected Fluid Flows and Effectors', '移除所选流体源与效应器'),
 }
@@ -26,6 +30,7 @@ _PICK = 'Select up to 32 visible local meshes, each with only the requested modi
 _SHARED = 'Shared, linked, animated, instanced or externally referenced data is protected'
 _DEP = 'Other simulations, fluid domains or external dependencies prevent safe removal'
 _CACHE = 'Use one unbaked memory cache at or before the simulation start frame'
+_SPH = 'Use a single local SPH fluid emitter without targets or instances'
 _EMITTER = 'Use a single unedited independent emitter without instances or targets'
 _FLOW = 'Only mesh flows and effectors without a fluid domain are supported'
 _STALE = 'Selection, modifier or simulation state changed. Reopen the command.'
@@ -52,6 +57,8 @@ def _scope(context, command):
         mod = obj.modifiers[0]
         if command == FLUID and mod.fluid_type not in {'FLOW', 'EFFECTOR'}:
             raise ValueError(_FLOW)
+        if command == SPH and not simulation.sph_emitter(mod):
+            raise ValueError(_SPH)
         if command == EMITTERS and (not mod.particle_system or not mod.particle_system.settings or
                                     mod.particle_system.settings.type != 'EMITTER'):
             raise ValueError(_EMITTER)
@@ -86,7 +93,7 @@ def _settings(block):
     return block.as_pointer(), tuple(result)
 
 
-def _component(obj, mod, frame):
+def _component(obj, mod, frame, command):
     if mod.type == 'COLLISION':
         if not obj.collision or not obj.collision.use:
             raise ValueError(_PICK)
@@ -121,12 +128,15 @@ def _component(obj, mod, frame):
         cache = system.point_cache
         if (len(obj.particle_systems) != 1 or obj.particle_systems[0] != system or
                 not _local(settings) or settings.users != 1 or system.targets or
-                settings.type != 'EMITTER' or settings.physics_type not in {'NEWTON', 'NO'} or
+                settings.type != 'EMITTER' or
+                (not simulation.sph_emitter(mod) if command == SPH else settings.physics_type not in {'NEWTON', 'NO'}) or
                 settings.instance_object or settings.instance_collection or
                 settings.render_type in {'OBJECT', 'COLLECTION'} or settings.effector_weights.collection or
                 any(field and field.type != 'NONE' for field in (settings.force_field_1, settings.force_field_2))):
-            raise ValueError(_EMITTER)
+            raise ValueError(_SPH if command == SPH else _EMITTER)
         extra = layer._id(settings), _settings(settings), _settings(system)
+        if command == SPH:
+            extra += (_settings(settings.fluid),)
         label = system.name + ' · ' + settings.name
     if len(cache.point_caches) != 1 or cache.filepath not in {'', '//'}:
         raise ValueError(_CACHE)
@@ -144,10 +154,10 @@ def _scope_stamp(context, command):
         if (not _local(obj) or not _local(obj.data) or obj.data.users != 1 or obj.data.shape_keys or
                 obj.parent or obj.constraints or obj.instance_collection or obj.is_instancer or
                 obj.rigid_body or obj.rigid_body_constraint or obj.data.is_editmode or
-                (obj.particle_systems and command != EMITTERS) or
+                (obj.particle_systems and command not in _PARTICLE_COMMANDS) or
                 (obj.field and obj.field.type != 'NONE')):
             raise ValueError(_SHARED)
-        label, settings = _component(obj, mod, context.scene.frame_current_final)
+        label, settings = _component(obj, mod, context.scene.frame_current_final, command)
         rows.append((obj.name, mod.name, label, layer._id(obj), layer._id(obj.data),
                      mod.as_pointer(), mod.persistent_uid, mod.show_viewport, mod.show_render, settings))
     return (command, token, layer._id(context.scene), context.scene.frame_current_final,
@@ -182,13 +192,13 @@ def _plan(context, command):
             raise ValueError(_DEP)
     regular = {scene.collection, *scene.collection.children_recursive}
     subset = selected | {o.data for o in objects}
-    if command == EMITTERS:
+    if command in _PARTICLE_COMMANDS:
         subset.update(o.particle_systems[0].settings for o in objects)
     users = bpy.data.user_map(subset=subset)
     for obj in objects:
         if users[obj.data] - {obj}:
             raise ValueError(_SHARED)
-        if command == EMITTERS and users[obj.particle_systems[0].settings] - {obj}:
+        if command in _PARTICLE_COMMANDS and users[obj.particle_systems[0].settings] - {obj}:
             raise ValueError(_SHARED)
         for owner in users[obj]:
             if (layer._reads_driver(owner, obj) or
@@ -260,10 +270,10 @@ class AXISMELD_OT_simulation_cleanup(bpy.types.Operator):
                 col.label(text=detail, translate=False)
         layout.label(text=_text(context, 'Keep objects and meshes. Affects all view layers and rendering.',
                                 '保留物体和网格。影响本场景所有视图层和渲染。'), translate=False)
-        if self.command in {CLOTH, EMITTERS}:
+        if self.command in {CLOTH, EMITTERS, SPH}:
             layout.label(text=_text(context, 'Temporary simulation results may need recalculation after Undo.',
                                     '撤销后，临时模拟结果可能需要重新计算。'), translate=False)
-        if self.command == EMITTERS:
+        if self.command in _PARTICLE_COMMANDS:
             layout.label(text=_text(context, 'Unused particle settings may disappear on file reload.',
                                     '失去用户的粒子设置可能在重开文件后消失。'), translate=False)
         layout.prop(self, 'confirm', text=_text(context, 'Remove the listed components on all pages',
