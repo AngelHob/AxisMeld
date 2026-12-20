@@ -28,6 +28,7 @@
 #include "DNA_layer_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_space_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_workspace_types.h"
 
@@ -493,6 +494,7 @@ struct HandleButtonData {
   bool axismeld_preview_enabled_before = false;
   bool axismeld_preview_snapshot = false;
   bool axismeld_toolbox_double_click = false;
+  bool axismeld_keep_show = false;
   int axismeld_channel_start = -1;
   int axismeld_channel_end = -1;
   int axismeld_channel_hover = -1;
@@ -7103,6 +7105,54 @@ static int do_but_SEARCH_UNLINK(
   return do_but_TEX(C, block, but, data, event);
 }
 
+/* A single Ctrl click can keep the Maya Show menu alive. Do not make the whole
+ * popup sticky: a later ordinary release, keyboard action or cancel must still close it. */
+static bool axismeld_outliner_show_click(bContext *C,
+                                         Button *but,
+                                         const HandleButtonData &data,
+                                         const wmEvent &event)
+{
+  const PopupBlockHandle *menu = but->block->handle;
+  if (event.modifier != KM_CTRL || event.keymodifier != EVENT_NONE ||
+      event.prev_press_type != LEFTMOUSE || event.prev_press_modifier != KM_CTRL ||
+      event.prev_press_keymodifier != EVENT_NONE || !menu || menu->region != data.region ||
+      !STREQ(menu->menu_idname, "OUTLINER_MT_axismeld_show") || menu->menuretval ||
+      !menu->ctx_area || (but->flag & (BUT_DISABLED | UI_HIDDEN)) ||
+      but->rnapoin.type != RNA_SpaceOutliner || !but->rnaprop ||
+      RNA_property_type(but->rnaprop) != PROP_BOOLEAN ||
+      !button_contains_point_px(but, data.region, event.prev_press_xy) ||
+      !button_contains_point_px(but, data.region, event.xy))
+  {
+    return false;
+  }
+
+  const auto marker = button_context_string_get(but, "axismeld_outliner_show");
+  if (!marker || *marker != "1" ||
+      !STR_ELEM(RNA_property_identifier(but->rnaprop),
+                "use_filter_object_mesh",
+                "use_filter_object_armature",
+                "use_filter_object_empty",
+                "use_filter_object_light",
+                "use_filter_object_camera",
+                "use_filter_object_grease_pencil",
+                "use_filter_object_others"))
+  {
+    return false;
+  }
+
+  wmWindow *win = CTX_wm_window(C);
+  bScreen *screen = CTX_wm_screen(C);
+  ScrArea *area = menu->ctx_area;
+  if (!win || win != data.window || !screen || !screen_maya_view_interface(win) ||
+      screen != WM_window_get_active_screen(win) || BLI_findindex(&screen->areabase, area) < 0 ||
+      area->spacetype != SPACE_OUTLINER)
+  {
+    return false;
+  }
+  const SpaceOutliner *space = area->spacedata.first_as<SpaceOutliner>();
+  return space && space == but->rnapoin.data && space->outlinevis == SO_VIEW_LAYER;
+}
+
 static int do_but_TOG(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
 {
 #ifdef USE_DRAG_TOGGLE
@@ -7125,6 +7175,7 @@ static int do_but_TOG(bContext *C, Button *but, HandleButtonData *data, const wm
       if (block_is_menu(but->block)) {
         /* Behave like other menu items. */
         do_activate = (event->val == KM_RELEASE);
+        data->axismeld_keep_show = do_activate && axismeld_outliner_show_click(C, but, *data, *event);
       }
       else if (!do_but_extra_operator_icon(C, but, data, event)) {
         /* Also use double-clicks to prevent fast clicks to leak to other handlers (#76481). */
@@ -11592,7 +11643,15 @@ static void button_activate_exit(
   /* if this button is in a menu, this will set the button return
    * value to the button value and the menu return value to ok, the
    * menu return value will be picked up and the menu will close */
-  if (block->handle && !(block->flag & BLOCK_KEEP_OPEN)) {
+  if (data->axismeld_keep_show && !onfree && !data->cancel && data->applied) {
+    /* Header menus need not rebuild. Refresh the static checkbox chosen by the
+     * layout from the actual RNA value, including negative SDNA filter bits. */
+    if (ELEM(but->icon, ICON_CHECKBOX_HLT, ICON_CHECKBOX_DEHLT)) {
+      but->icon = RNA_property_boolean_get(&but->rnapoin, but->rnaprop) ? ICON_CHECKBOX_HLT :
+                                                                         ICON_CHECKBOX_DEHLT;
+    }
+  }
+  else if (block->handle && !(block->flag & BLOCK_KEEP_OPEN)) {
     if (!data->cancel || data->escapecancel) {
       PopupBlockHandle *menu;
 

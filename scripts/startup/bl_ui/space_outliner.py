@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
+from . import space_axismeld_outliner_filters as _tree_filters
 from bpy.props import EnumProperty
 from bpy.types import Header, Menu, Operator, Panel
 
@@ -31,6 +32,11 @@ class OUTLINER_HT_header(Header):
         scene = context.scene
         ks = context.scene.keying_sets.active
 
+        if _maya_outliner(context) and context.region.height >= 35 * context.preferences.system.ui_scale:
+            # Both lines belong to the original native header and scroll together.
+            lines = layout.column(align=True)
+            _tree_menus(lines.row(align=True), context)
+            layout = lines.row()
         layout.template_header()
 
         layout.prop(space, "display_mode", icon_only=True)
@@ -116,7 +122,7 @@ class OUTLINER_MT_context_menu(Menu):
     bl_label = "Outliner"
 
     @staticmethod
-    def draw_common_operators(space, layout):
+    def draw_common_operators(space, layout, context=None):
         # Mark/clear asset options does not belongs in certain outliner views.
         if space.display_mode not in {'SEQUENCE', 'LIBRARY_OVERRIDES'}:
             layout.menu_contents("OUTLINER_MT_asset")
@@ -135,11 +141,12 @@ class OUTLINER_MT_context_menu(Menu):
 
         layout.separator()
 
-        layout.menu("OUTLINER_MT_context_menu_view")
-
-        layout.separator()
-
-        layout.menu("INFO_MT_area")
+        if context is not None and _maya_outliner(context):
+            _tree_menus(layout, context)
+        else:
+            layout.menu("OUTLINER_MT_context_menu_view")
+            layout.separator()
+            layout.menu("INFO_MT_area")
 
     def draw(self, context):
         space = context.space_data
@@ -150,7 +157,7 @@ class OUTLINER_MT_context_menu(Menu):
             OUTLINER_MT_collection_new.draw_without_context_menu(context, layout)
             layout.separator()
 
-        OUTLINER_MT_context_menu.draw_common_operators(space, layout)
+        OUTLINER_MT_context_menu.draw_common_operators(space, layout, context)
 
 
 def _maya_outliner(context):
@@ -207,27 +214,79 @@ class OUTLINER_OT_axismeld_display(Operator):
         return {'FINISHED'}
 
 
-def _draw_maya_display(layout, context):
+def _draw_tree_presets(layout, context, presets):
     from .space_axismeld_layout import _t
     space = context.space_data
-    layout.separator()
-    for key, (label, chinese, changes) in _DISPLAY_PRESETS.items():
-        if key == 'SELECTED':
-            layout.separator()
+    for key in presets:
+        label, chinese, changes = _DISPLAY_PRESETS[key]
         row = layout.row()
         row.enabled = any(getattr(space, prop) != value for prop, value in changes.items())
         row.operator("outliner.axismeld_display", text=_t(context, label, chinese), translate=False).preset = key
 
-    layout.separator()
-    for prop, label, chinese in (
-            ("use_filter_object_content", "Object Contents", "对象内容"),
-            ("use_filter_object_data", "Object Data", "对象数据"),
-            ("use_filter_object_materials", "Assigned Materials", "已分配材质"),
-    ):
+
+def _tree_menus(layout, context):
+    from .space_axismeld_layout import _t
+    layout.menu("OUTLINER_MT_axismeld_display", text=_t(context, "Display", "显示"), translate=False)
+    layout.menu("OUTLINER_MT_axismeld_show", text=_t(context, "Show", "显示对象"), translate=False)
+    layout.menu("OUTLINER_MT_axismeld_panels", text=_t(context, "Panels", "面板"), translate=False)
+
+
+class OUTLINER_MT_axismeld_display(Menu):
+    bl_label = "Display"
+
+    @classmethod
+    def poll(cls, context):
+        return _maya_outliner(context)
+
+    def draw(self, context):
+        from .space_axismeld_layout import _t
+        space = context.space_data
+        layout = self.layout
+        _draw_tree_presets(layout, context, ('HIERARCHY', 'COLLECTIONS'))
+        layout.separator()
+        for prop, label, chinese in (
+                ("use_filter_collection", "Collections", "集合"),
+                ("use_filter_children", "Object Children", "子对象"),
+                ("use_filter_object_content", "Object Contents", "对象内容"),
+                ("use_filter_object_data", "Object Data", "对象数据"),
+                ("use_filter_object_materials", "Assigned Materials", "已分配材质"),
+                ("use_filter_object_animation", "Animation Data", "动画数据"),
+        ):
+            row = layout.row()
+            if prop != "use_filter_collection":
+                row.enabled = space.use_filter_object and (
+                    prop in {"use_filter_object_content", "use_filter_children"} or space.use_filter_object_content)
+            row.prop(space, prop, text=_t(context, label, chinese), translate=False)
+        layout.separator()
+        layout.prop_menu_enum(space, "sort_method", text=_t(context, "Sort Order", "排序方式"), translate=False)
+        layout.menu("OUTLINER_MT_context_menu_view", text=_t(context, "View Hierarchy", "查看层级"), translate=False)
+        layout.separator()
+        layout.prop(space, "use_sync_select", text=_t(context, "Sync Selection", "同步选择"), translate=False)
         row = layout.row()
-        row.enabled = space.use_filter_object and (
-            prop == "use_filter_object_content" or space.use_filter_object_content)
-        row.prop(space, prop, text=_t(context, label, chinese), translate=False)
+        row.enabled = space.use_sync_select
+        row.prop(space, "scroll_to_active", text=_t(context, "Scroll to Active", "滚动至活动项"), translate=False)
+        row = layout.row()
+        row.enabled = space.use_sync_select and space.scroll_to_active
+        row.prop(space, "expand_on_focus")
+
+
+class OUTLINER_MT_axismeld_panels(Menu):
+    bl_label = "Panels"
+
+    @classmethod
+    def poll(cls, context):
+        return _maya_outliner(context)
+
+    def draw(self, context):
+        from .space_axismeld_layout import _t
+        layout = self.layout
+        layout.operator("screen.axismeld_panel_editor", text=_t(context, "Panel Editor...", "面板编辑器…"),
+                        icon='WINDOW', translate=False)
+        layout.separator()
+        panel = layout.column()
+        panel.operator_context = 'INVOKE_REGION_WIN'
+        panel.enabled = not context.workspace.get("axismeld_layout_locked")
+        panel.menu_contents("INFO_MT_area")
 
 
 class OUTLINER_MT_context_menu_view(Menu):
@@ -260,9 +319,6 @@ class OUTLINER_MT_context_menu_view(Menu):
         layout.operator("outliner.show_hierarchy", text="Show Object Hierarchy")
         layout.operator("outliner.show_one_level", text="Show One Level")
         layout.operator("outliner.show_one_level", text="Hide One Level").open = False
-
-        if _maya_outliner(context):
-            _draw_maya_display(layout, context)
 
 
 class OUTLINER_MT_view_pie(Menu):
@@ -402,7 +458,7 @@ class OUTLINER_MT_collection(Menu):
 
         layout.separator()
 
-        OUTLINER_MT_context_menu.draw_common_operators(space, layout)
+        OUTLINER_MT_context_menu.draw_common_operators(space, layout, context)
 
 
 class OUTLINER_MT_collection_new(Menu):
@@ -420,7 +476,7 @@ class OUTLINER_MT_collection_new(Menu):
 
         layout.separator()
 
-        OUTLINER_MT_context_menu.draw_common_operators(context.space_data, layout)
+        OUTLINER_MT_context_menu.draw_common_operators(context.space_data, layout, context)
 
 
 class OUTLINER_MT_object(Menu):
@@ -459,7 +515,7 @@ class OUTLINER_MT_object(Menu):
 
         layout.separator()
 
-        OUTLINER_MT_context_menu.draw_common_operators(space, layout)
+        OUTLINER_MT_context_menu.draw_common_operators(space, layout, context)
 
 
 class OUTLINER_MT_asset(Menu):
@@ -748,6 +804,9 @@ class OUTLINER_PT_options_object_data(Panel):
 
 classes = (
     OUTLINER_OT_axismeld_display,
+    *_tree_filters.classes,
+    OUTLINER_MT_axismeld_display,
+    OUTLINER_MT_axismeld_panels,
     OUTLINER_HT_header,
     OUTLINER_MT_editor_menus,
     OUTLINER_MT_edit_datablocks,

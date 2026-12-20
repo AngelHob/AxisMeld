@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R646–R649 · 大纲菜单、搜索和对象类型筛选（开发中）
+
+- [大纲菜单](development/2026-12-20-outliner-main-menus.md) · [上方菜单行](development/2026-12-20-treeheader.md) · [对象类型](development/2026-12-20-treeshow.md) · [Ctrl 连选](development/2026-12-20-treecontrol.md)。
+
 ## 2026-12-20 · R642–R645 · 贝塞尔等长切线与独立长度（开发中）
 
 - [等长约束与兼容](development/2026-12-20-bezier-length-mode.md) · [操作](development/2026-12-20-evenanchor.md) · [拖动](development/2026-12-20-evenmove.md) · [菜单](development/2026-12-20-beziermenu.md)。

@@ -14,6 +14,7 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "DNA_space_types.h"
 #include "DNA_userdef_types.h"
 
 #include "BLI_linklist.hh"
@@ -105,6 +106,21 @@ void ED_region_pixelspace(const ARegion *region)
   GPU_matrix_identity_set();
 }
 
+static bool maya_outliner_view_layer(const wmWindow *win, const ScrArea *area)
+{
+  if (!area || area->spacetype != SPACE_OUTLINER || !win || !screen_maya_view_interface(win)) {
+    return false;
+  }
+  const SpaceOutliner *space = area->spacedata.first_as<SpaceOutliner>();
+  return space && space->outlinevis == SO_VIEW_LAYER;
+}
+
+static bool maya_outliner_rows_fit(const rcti &bounds)
+{
+  /* Keep at least one row of tree content below the two header rows. */
+  return BLI_rcti_size_y(&bounds) + 1 >= ED_area_headersize() + 2 * UI_UNIT_Y;
+}
+
 void ED_region_do_listen(wmRegionListenerParams *params)
 {
   ARegion *region = params->region;
@@ -112,6 +128,22 @@ void ED_region_do_listen(wmRegionListenerParams *params)
 
   /* generic notes first */
   switch (notifier->category) {
+    case NC_SPACE:
+      if (notifier->data == ND_SPACE_OUTLINER && region->regiontype == RGN_TYPE_HEADER &&
+          region->runtime->visible && params->area && params->area->spacetype == SPACE_OUTLINER &&
+          params->window && screen_maya_view_interface(params->window))
+      {
+        /* Display-mode changes normally only redraw the Outliner. */
+        rcti bounds = params->area->totrct;
+        screen_dock_strip_reserve(params->window, params->area, &bounds);
+        const bool two_rows = maya_outliner_view_layer(params->window, params->area) &&
+                              maya_outliner_rows_fit(bounds);
+        if (region->winy != ED_area_headersize() + (two_rows ? UI_UNIT_Y : 0)) {
+          ED_area_tag_region_size_update(params->area, region);
+          ED_region_tag_redraw(region);
+        }
+      }
+      break;
     case NC_WM:
       if (notifier->data == ND_FILEREAD) {
         ED_region_tag_redraw(region);
@@ -1833,7 +1865,8 @@ static void region_rect_recursive(ScrArea *area,
                                   rcti *overlap_remainder,
                                   int quad,
                                   const bool maya,
-                                  const bool maya_hud)
+                                  const bool maya_hud,
+                                  const bool outliner_rows)
 {
   using namespace blender::ed;
   rcti *remainder_prev = remainder;
@@ -1906,6 +1939,9 @@ static void region_rect_recursive(ScrArea *area,
     }
     else if (maya && area->spacetype == SPACE_VIEW3D) {
       prefsizey = int(roundf(maya_view_header * UI_SCALE_FAC));
+    }
+    else if (outliner_rows) {
+      prefsizey += UI_UNIT_Y;
     }
   }
   else if (region->regiontype == RGN_TYPE_TOOL_HEADER) {
@@ -2242,13 +2278,17 @@ static void region_rect_recursive(ScrArea *area,
 
   BLI_assert(BLI_rcti_is_valid(&region->winrct));
 
-  region_rect_recursive(area, region->next, remainder, overlap_remainder, quad, maya, maya_hud);
+  region_rect_recursive(
+      area, region->next, remainder, overlap_remainder, quad, maya, maya_hud, outliner_rows);
 
   /* Tag for redraw if size changes. */
   if (region->winx != prev_winx || region->winy != prev_winy) {
     /* 3D View needs a full rebuild in case a progressive render runs. Rest can live with
      * no-rebuild (e.g. Outliner) */
-    if (area->spacetype == SPACE_VIEW3D) {
+    if (area->spacetype == SPACE_VIEW3D ||
+        (area->spacetype == SPACE_OUTLINER && region->regiontype == RGN_TYPE_HEADER &&
+         prev_winy != region->winy && (outliner_rows || prev_winy > ED_area_headersize())))
+    {
       ED_region_tag_redraw(region);
     }
     else {
@@ -2451,8 +2491,15 @@ static void area_layout_regions(const wmWindow *win, ScrArea *area, rcti bounds)
   const bool maya_hud = area->spacetype == SPACE_VIEW3D &&
                         STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
                         screen_maya_view_interface(win);
-  region_rect_recursive(
-      area, area->regionbase.first(), &remainder, &overlap, 0, screen_maya_layout(win), maya_hud);
+  const bool outliner_rows = maya_outliner_view_layer(win, area) && maya_outliner_rows_fit(bounds);
+  region_rect_recursive(area,
+                        area->regionbase.first(),
+                        &remainder,
+                        &overlap,
+                        0,
+                        screen_maya_layout(win),
+                        maya_hud,
+                        outliner_rows);
   /* Sanitizing an exhausted remainder can leave a thin interactive strip. Keep only
    * the native transport header until the next expanded layout clears TOO_SMALL. */
   if (screen_dock_timeline_folded(win, area)) {
@@ -4538,7 +4585,11 @@ void ED_region_header_layout(const bContext *C, ARegion *region)
   const float buttony_scale = buttony / float(UI_UNIT_Y);
 
   /* Vertically center buttons. */
-  int2 co = {offset, buttony + (region->winy - buttony) / 2};
+  const bool outliner_rows = region->regiontype == RGN_TYPE_HEADER &&
+                             region->winy >= ED_area_headersize() + UI_UNIT_Y &&
+                             maya_outliner_view_layer(CTX_wm_window(C), area);
+  const int content_height = outliner_rows ? 2 * buttony : buttony;
+  int2 co = {offset, content_height + (region->winy - content_height) / 2};
   if (rail) {
     co.y = region->winy / 2 + buttony + std::max(0, (region->winy - 2 * buttony) / 5);
   }
@@ -4562,7 +4613,7 @@ void ED_region_header_layout(const bContext *C, ARegion *region)
                                           ui::LayoutType::Header,
                                           co.x,
                                           co.y,
-                                          buttony,
+                                          content_height,
                                           1,
                                           0,
                                           style);
