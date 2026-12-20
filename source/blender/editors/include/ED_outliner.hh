@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <memory>
+
 #include "DNA_listBase.h"
 
 namespace blender {
@@ -18,6 +20,13 @@ struct bContext;
 struct ID;
 struct Bone;
 struct PointerRNA;
+
+namespace ed::outliner {
+/** Session-only ownership of the two editors created by an Outliner split. */
+struct LayoutPair;
+std::shared_ptr<const LayoutPair> &layout_pair(SpaceOutliner &space);
+bool layout_edit_pending(const SpaceOutliner &space);
+}  // namespace ed::outliner
 
 bool ED_outliner_collections_editor_poll(bContext *C);
 

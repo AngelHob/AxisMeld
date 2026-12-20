@@ -57,7 +57,12 @@ namespace treehash = bke::outliner::treehash;
 
 struct TreeElement;
 
+struct LayoutPair;
+
 struct SpaceOutliner_Runtime {
+  /** Never copied by the space duplication constructor. */
+  std::shared_ptr<const LayoutPair> layout_pair;
+
   /** Object to create and manage the tree for a specific display type (View Layers, Scenes,
    * Blender File, etc.). */
   std::unique_ptr<AbstractTreeDisplay> tree_display;

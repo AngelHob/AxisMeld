@@ -6,6 +6,13 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Window Layout': '窗口布局',
+    'Split Outliner Horizontally': '上下分栏显示大纲',
+    'Split Outliner Vertically': '左右分栏显示大纲',
+    'Single Outliner': '大纲单栏',
+    'Split this Outliner into independent upper and lower views': '将当前大纲分成相互独立的上下两栏',
+    'Split this Outliner into independent left and right views': '将当前大纲分成相互独立的左右两栏',
+    'Keep this view and close only its paired Outliner without tabs or history': '保留本侧，仅收回没有额外页签或编辑器历史的原配对大纲',
     'Lock Equal Lengths': '锁定等长',
     'Unlock Lengths': '解除等长锁',
     'Lock Equal-Length Tangents': '锁定等长切线',

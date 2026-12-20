@@ -8194,6 +8194,9 @@ void ED_operatortypes_screen()
   WM_operatortype_append(SCREEN_OT_area_split);
   WM_operatortype_append(SCREEN_OT_area_join);
   WM_operatortype_append(SCREEN_OT_axismeld_dock);
+  WM_operatortype_append(SCREEN_OT_axismeld_outliner_split_horizontal);
+  WM_operatortype_append(SCREEN_OT_axismeld_outliner_split_vertical);
+  WM_operatortype_append(SCREEN_OT_axismeld_outliner_single);
   WM_operatortype_append(SCREEN_OT_axismeld_panel_editor);
   WM_operatortype_append(SCREEN_OT_axismeld_time_slider);
   WM_operatortype_append(SCREEN_OT_axismeld_bar);

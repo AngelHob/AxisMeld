@@ -25,6 +25,7 @@
 #include "BKE_outliner_treehash.hh"
 #include "BKE_screen.hh"
 
+#include "ED_outliner.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 
@@ -54,6 +55,16 @@ namespace blender {
 #define USE_OUTLINER_DRAW_CLAMPS_SCROLL_HACK
 
 namespace ed::outliner {
+
+std::shared_ptr<const LayoutPair> &layout_pair(SpaceOutliner &space)
+{
+  return space.runtime->layout_pair;
+}
+
+bool layout_edit_pending(const SpaceOutliner &space)
+{
+  return outliner_find_element_with_flag(&space.runtime->tree, TSE_TEXTBUT) != nullptr;
+}
 
 SpaceOutliner_Runtime::SpaceOutliner_Runtime(const SpaceOutliner_Runtime & /*other*/)
     : tree_display(nullptr), tree_hash(nullptr)

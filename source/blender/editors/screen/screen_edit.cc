@@ -45,6 +45,7 @@
 
 #include "ED_clip.hh"
 #include "ED_node.hh"
+#include "ED_outliner.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
 #include "ED_sequencer.hh"
@@ -614,6 +615,195 @@ bool screen_maya_restore_panes(
   }
 
   return true;
+}
+
+/* Outliner split ownership lives on the two editor instances. Screen and area
+ * copies get fresh runtimes, so coordinates alone can never authorize a close. */
+struct ed::outliner::LayoutPair {
+  unsigned int screen_uid;
+  int window_id;
+  uintptr_t source, copy, original_runtime;
+  eScreenAxis axis;
+};
+
+enum class OutlinerLayout { Horizontal, Vertical, Single };
+
+static bool outliner_pane_ready(ScrArea *area, const bool execute)
+{
+  if (!maya_pane(area, SPACE_OUTLINER) || area->full) {
+    return false;
+  }
+  SpaceOutliner *space = area->spacedata.first_as<SpaceOutliner>();
+  if (!space || space->outlinevis != SO_VIEW_LAYER || !space->runtime) {
+    return false;
+  }
+  /* Ordinary history is permitted on the retained side, never a temporary
+   * editor or a hidden dock stack. */
+  for (SpaceLink &sl : area->spacedata) {
+    if ((sl.link_flag & SPACE_FLAG_TYPE_TEMPORARY) ||
+        (&sl != area->spacedata.first() && screen_dock_rank(&sl)))
+    {
+      return false;
+    }
+  }
+  for (ARegion &region : area->regionbase) {
+    if (!region.runtime) {
+      return false;
+    }
+    PointerRNA ptr;
+    PropertyRNA *prop;
+    int index;
+    ui::region_active_but_prop_get(&region, &ptr, &prop, &index);
+    if (prop && RNA_property_type(prop) == PROP_STRING) {
+      return false;
+    }
+  }
+  return !execute || !ed::outliner::layout_edit_pending(*space);
+}
+
+static bool outliner_layout_do(bContext *C, const OutlinerLayout action, const bool execute)
+{
+  wmWindowManager *wm = CTX_wm_manager(C);
+  wmWindow *win = CTX_wm_window(C);
+  bScreen *screen = CTX_wm_screen(C);
+  ScrArea *area = CTX_wm_area(C);
+  if (!wm || !wm->runtime || wm->runtime->is_interface_locked ||
+      !wm->runtime->drags.is_empty() || G.is_rendering ||
+      !win || !win->runtime || !win->runtime->ghostwin || !screen || !area ||
+      BLI_findindex(&wm->windows, win) < 0 || !screen_maya_view_interface(win) ||
+      screen != WM_window_get_active_screen(win) || screen->state != SCREENNORMAL ||
+      BLI_findindex(&screen->areabase, area) < 0 || screen_maya_layout_locked(win) ||
+      maya_panes_busy(win) || !outliner_pane_ready(area, execute))
+  {
+    return false;
+  }
+
+  using namespace ed::outliner;
+  auto &pair = layout_pair(*area->spacedata.first_as<SpaceOutliner>());
+  if (action == OutlinerLayout::Single) {
+    if (!pair || pair.use_count() != 2 || pair->screen_uid != screen->id.session_uid ||
+        pair->window_id != win->winid)
+    {
+      return false;
+    }
+    const bool source = uintptr_t(area) == pair->source;
+    if ((!source && uintptr_t(area) != pair->copy) ||
+        source != (uintptr_t(area->spacedata.first_as<SpaceOutliner>()->runtime) ==
+                   pair->original_runtime))
+    {
+      return false;
+    }
+    const uintptr_t other_id = source ? pair->copy : pair->source;
+    ScrArea *other = nullptr;
+    for (ScrArea &candidate : screen->areabase) {
+      if (uintptr_t(&candidate) == other_id) {
+        other = &candidate;
+        break;
+      }
+    }
+    if (!other || other == area || !other->spacedata.is_single() ||
+        !outliner_pane_ready(other, execute) ||
+        layout_pair(*other->spacedata.first_as<SpaceOutliner>()) != pair)
+    {
+      return false;
+    }
+
+    /* area_split(0.5) puts the copy below or to the left. Require both
+     * endpoints of that exact edge, even after a manual divider drag. */
+    ScrArea *a = source ? area : other;
+    ScrArea *b = source ? other : area;
+    const bool vertical = pair->axis == SCREEN_AXIS_V;
+    const eScreenDir dir = vertical ? (source ? SCREEN_DIR_W : SCREEN_DIR_E) :
+                                      (source ? SCREEN_DIR_S : SCREEN_DIR_N);
+    if (area_getorientation(area, other) != dir ||
+        (vertical ? (a->v1 != b->v4 || a->v2 != b->v3) :
+                    (a->v1 != b->v2 || a->v4 != b->v3)))
+    {
+      return false;
+    }
+    if (!execute) {
+      return true;
+    }
+    screen->active_region = nullptr;
+    pair.reset();
+    screen_area_join_exact(C, screen, area, other, dir);
+    maya_panes_cleanup(screen);
+  }
+  else {
+    const bool vertical = action == OutlinerLayout::Vertical;
+    const eScreenAxis axis = vertical ? SCREEN_AXIS_V : SCREEN_AXIS_H;
+    rcti window_rect;
+    WM_window_rect_calc(win, &window_rect);
+    if (pair.use_count() > 1 || area->winx < (vertical ? 16 : 8) * UI_UNIT_X ||
+        area->winy < (vertical ? 4 : 8) * UI_UNIT_Y ||
+        !screen_geom_find_area_split_point(area, &window_rect, axis, 0.5f))
+    {
+      return false;
+    }
+    if (!execute) {
+      return true;
+    }
+
+    ScrArea *copy = area_split(win, screen, area, axis, 0.5f);
+    if (!copy) {
+      return false;
+    }
+    /* Drop only the fresh duplicates of the source's inactive histories.
+     * Detach the active editor before freeing the remainder of the list. */
+    SpaceLink *active = copy->spacedata.first();
+    BLI_remlink(&copy->spacedata, active);
+    BKE_spacedata_freelist(&copy->spacedata);
+    BLI_addhead(&copy->spacedata, active);
+    screen_dock_rank_set(active, 0);
+    pair = std::make_shared<LayoutPair>(
+        LayoutPair{screen->id.session_uid,
+                   win->winid,
+                   uintptr_t(area),
+                   uintptr_t(copy),
+                   uintptr_t(area->spacedata.first_as<SpaceOutliner>()->runtime),
+                   axis});
+    layout_pair(*copy->spacedata.first_as<SpaceOutliner>()) = pair;
+    ED_area_tag_redraw(copy);
+  }
+  ED_area_tag_redraw(area);
+  BKE_icon_changed(screen->id.icon_id);
+  win->tag_cursor_refresh = true;
+  WM_window_title_refresh(wm, win);
+  WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+  return true;
+}
+
+template<OutlinerLayout action> static void outliner_layout_operator(wmOperatorType *ot)
+{
+  ot->poll = [](bContext *C) { return outliner_layout_do(C, action, false); };
+  ot->exec = [](bContext *C, wmOperator *) -> wmOperatorStatus {
+    return outliner_layout_do(C, action, true) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+  };
+  ot->flag = OPTYPE_INTERNAL;
+}
+
+void SCREEN_OT_axismeld_outliner_split_horizontal(wmOperatorType *ot)
+{
+  ot->name = "Split Outliner Horizontally";
+  ot->idname = "SCREEN_OT_axismeld_outliner_split_horizontal";
+  ot->description = "Split this Outliner into independent upper and lower views";
+  outliner_layout_operator<OutlinerLayout::Horizontal>(ot);
+}
+
+void SCREEN_OT_axismeld_outliner_split_vertical(wmOperatorType *ot)
+{
+  ot->name = "Split Outliner Vertically";
+  ot->idname = "SCREEN_OT_axismeld_outliner_split_vertical";
+  ot->description = "Split this Outliner into independent left and right views";
+  outliner_layout_operator<OutlinerLayout::Vertical>(ot);
+}
+
+void SCREEN_OT_axismeld_outliner_single(wmOperatorType *ot)
+{
+  ot->name = "Single Outliner";
+  ot->idname = "SCREEN_OT_axismeld_outliner_single";
+  ot->description = "Keep this view and close only its paired Outliner without tabs or history";
+  outliner_layout_operator<OutlinerLayout::Single>(ot);
 }
 
 /* Slice off and return new area. "Reverse" gives right/bottom, rather than left/top. */

@@ -8,7 +8,9 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatVectorProperty, StringProperty
 from bpy.types import Menu, Operator
 
-from .space_axismeld_layout import _t
+def _t(context, en, zh):
+    from .space_axismeld_layout import _t as translate
+    return translate(context, en, zh)
 
 
 _HIDE = 'axismeld_hide_in_outliner'

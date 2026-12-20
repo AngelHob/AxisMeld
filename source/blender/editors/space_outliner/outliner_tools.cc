@@ -36,6 +36,7 @@
 #include "BLI_utildefines.hh"
 #include "BLI_vector.hh"
 
+#include "BLT_lang.hh"
 #include "BLT_translation.hh"
 
 #include "BKE_anim_data.hh"
@@ -78,6 +79,7 @@
 #include "WM_message.hh"
 #include "WM_types.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
@@ -3177,6 +3179,40 @@ static bool outliner_id_operation_item_poll(bContext *C,
   return true;
 }
 
+static bool maya_single_material_target(bContext *C)
+{
+  const SpaceOutliner *space = CTX_wm_space_outliner(C);
+  if (space->outlinevis != SO_VIEW_LAYER || !CTX_wm_window(C) ||
+      !screen_maya_view_interface(CTX_wm_window(C)))
+  {
+    return false;
+  }
+  const TreeElement *target = get_target_element(space);
+  if (!target || target->idcode != ID_MA) {
+    return false;
+  }
+  const TreeStoreElem *active = TREESTORE(target);
+  if (active->type != TSE_SOME_ID || !(active->flag & TSE_SELECTED) || !active->id ||
+      active->id->id_type() != ID_MA)
+  {
+    return false;
+  }
+
+  /* Match outliner_do_libdata_operation. Repeated slots may refer to the same material. */
+  bool found = false;
+  bool mixed = false;
+  tree_iterator::all_open(*space, [&](const TreeElement *te) {
+    const TreeStoreElem *item = TREESTORE(te);
+    if ((item->flag & TSE_SELECTED) &&
+        ((item->type == TSE_SOME_ID && te->idcode != 0) || item->type == TSE_LAYER_COLLECTION))
+    {
+      found |= te == target;
+      mixed |= item->id != active->id;
+    }
+  });
+  return found && !mixed;
+}
+
 static const EnumPropertyItem *outliner_id_operation_itemf(bContext *C,
                                                            PointerRNA *ptr,
                                                            PropertyRNA *prop,
@@ -3190,6 +3226,18 @@ static const EnumPropertyItem *outliner_id_operation_itemf(bContext *C,
   }
   for (const EnumPropertyItem *it = prop_id_op_types; it->identifier != nullptr; it++) {
     if (!outliner_id_operation_item_poll(C, ptr, prop, it->value)) {
+      continue;
+    }
+    if (it->value == OUTLINER_IDOP_SELECT_LINKED && maya_single_material_target(C)) {
+      const bool chinese = STRPREFIX(BLT_lang_get(), "zh");
+      EnumPropertyItem material = *it;
+      material.name = (chinese && BLT_translate_iface()) ? "选择使用此材质的对象" :
+                                                          "Select Objects with Material";
+      material.description = (chinese && BLT_translate_tooltips()) ?
+                                 "将材质槽使用此材质的可见、可选对象追加到当前选择" :
+                                 "Add visible, selectable objects with this material in a slot "
+                                 "to the current selection";
+      RNA_enum_item_add(&items, &totitem, &material);
       continue;
     }
     if (it->value == OUTLINER_IDOP_PACK) {

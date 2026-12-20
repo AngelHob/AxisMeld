@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R655–R656、R658 · 大纲窗口布局与材质选择（开发中）
+
+- [大纲窗口布局](development/2026-12-20-outliner-window-layout.md)使用[原生分栏](development/2026-12-20-treesplit.md)，并按[材质目标](development/2026-12-20-treematerial.md)说明原生命令作用。
+
 ## 2026-12-20 · R650–R654 · 大纲名称颜色、隐藏和多选定位（开发中）
 
 - [大纲显示](development/2026-12-20-outliner-labels.md) · [对象设置](development/2026-12-20-outlineprops.md) · [显示树](development/2026-12-20-outlinetree.md) · [右键](development/2026-12-20-outlineobjects.md) · [F](development/2026-12-20-outliner-focus-key.md)。

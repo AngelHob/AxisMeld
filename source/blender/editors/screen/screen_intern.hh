@@ -158,6 +158,9 @@ void screen_change_update(bContext *C, wmWindow *win, bScreen *screen);
  */
 void screen_change_prepare(
     bScreen *screen_old, bScreen *screen_new, Main *bmain, bContext *C, wmWindow *win);
+void SCREEN_OT_axismeld_outliner_split_horizontal(wmOperatorType *ot);
+void SCREEN_OT_axismeld_outliner_split_vertical(wmOperatorType *ot);
+void SCREEN_OT_axismeld_outliner_single(wmOperatorType *ot);
 ScrArea *area_split(
     const wmWindow *win, bScreen *screen, ScrArea *area, eScreenAxis dir_axis, float fac);
 /**

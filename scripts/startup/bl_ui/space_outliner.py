@@ -232,6 +232,29 @@ def _tree_menus(layout, context):
     layout.menu("OUTLINER_MT_axismeld_panels", text=_t(context, "Panels", "面板"), translate=False)
 
 
+class OUTLINER_MT_axismeld_window_layout(Menu):
+    bl_label = "Window Layout"
+
+    @classmethod
+    def poll(cls, context):
+        return _maya_outliner(context)
+
+    def draw(self, context):
+        from .space_axismeld_layout import _t
+        layout = self.layout
+        layout.operator_context = 'EXEC_REGION_WIN'
+        layout.operator("screen.axismeld_outliner_split_horizontal",
+                        text=_t(context, "Split Horizontally", "水平分栏（上下）"),
+                        icon='SPLIT_HORIZONTAL', translate=False)
+        layout.operator("screen.axismeld_outliner_split_vertical",
+                        text=_t(context, "Split Vertically", "垂直分栏（左右）"),
+                        icon='SPLIT_VERTICAL', translate=False)
+        layout.separator()
+        layout.operator("screen.axismeld_outliner_single",
+                        text=_t(context, "Single Pane (Keep This Side)", "单栏（保留本侧）"),
+                        icon='AREA_JOIN', translate=False)
+
+
 class OUTLINER_MT_axismeld_display(Menu):
     bl_label = "Display"
 
@@ -265,6 +288,8 @@ class OUTLINER_MT_axismeld_display(Menu):
                     translate=False)
         layout.separator()
         layout.prop_menu_enum(space, "sort_method", text=_t(context, "Sort Order", "排序方式"), translate=False)
+        layout.menu("OUTLINER_MT_axismeld_window_layout", text=_t(context, "Window Layout", "窗口布局"),
+                    translate=False)
         layout.menu("OUTLINER_MT_context_menu_view", text=_t(context, "View Hierarchy", "查看层级"), translate=False)
         layout.separator()
         layout.prop(space, "use_sync_select", text=_t(context, "Sync Selection", "同步选择"), translate=False)
@@ -292,7 +317,7 @@ class OUTLINER_MT_axismeld_panels(Menu):
         panel = layout.column()
         panel.operator_context = 'INVOKE_REGION_WIN'
         panel.enabled = not context.workspace.get("axismeld_layout_locked")
-        panel.menu_contents("INFO_MT_area")
+        panel.menu("INFO_MT_area", text=_t(context, "Area Options", "区域选项"), translate=False)
 
 
 class OUTLINER_MT_context_menu_view(Menu):
@@ -817,6 +842,7 @@ classes = (
     OUTLINER_OT_axismeld_display,
     *_tree_filters.classes,
     *_tree_objects.classes,
+    OUTLINER_MT_axismeld_window_layout,
     OUTLINER_MT_axismeld_display,
     OUTLINER_MT_axismeld_panels,
     OUTLINER_HT_header,
