@@ -572,8 +572,14 @@ def generate_keymaps(base, bindings):
                                          'ctrl': True, 'shift': True}, None),
                 ('axismeld.axis_clear', {'type': 'ESC', 'value': 'PRESS'}, None),
             ]
-    # Only the dedicated Quad Draw tool owns these mouse strokes. Keep
-    # Industry's original Poly Build keymap intact for Append to Polygon.
+    # Each workspace tool owns its gestures. Leave Industry Poly Build unchanged.
+    append_map = '3D View Tool: Edit Mesh, Append to Polygon'
+    if not any(name == append_map for name, _args, _content in result):
+        result.append((append_map, {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'},
+                       {'items': [
+                           ('axismeld.append_polygon', {'type': 'LEFTMOUSE', 'value': 'PRESS'}, None),
+                           ('axismeld.append_hover', {'type': 'MOUSEMOVE', 'value': 'ANY', 'any': True}, None),
+                       ]}))
     quad_map = '3D View Tool: Edit Mesh, Quad Draw'
     if not any(name == quad_map for name, _args, _content in result):
         quad_items = [('axismeld.quad_draw', {'type': button, 'value': 'PRESS', **mods}, None)

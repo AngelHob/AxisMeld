@@ -613,9 +613,9 @@ def _target(key, recent='', index=-1, *, preflight=False):
         item = _recent_item(source)
         if not item or item.idname != recent:
             return False
-        if preflight and recent == toolbox_recent.WELD_TOOL:
+        if preflight and recent in toolbox_recent.MODELING_TOOLS:
             with _view(source):
-                return toolbox_recent.weld_available(bpy.context)[0]
+                return toolbox_recent.modeling_available(bpy.context, recent)[0]
         return True
     return key in _TOOLS and _tool_item(_source(bpy.context), key, index) is not None
 
@@ -741,8 +741,8 @@ class AXISMELD_OT_shelf_action(Operator):
                     active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
                     if active and active.idname == name:
                         return bpy.ops.view3d.axismeld_show_tool_settings('EXEC_DEFAULT', False)
-                if self.recent == toolbox_recent.WELD_TOOL:
-                    return toolbox_recent.recall_weld(bpy.context)
+                if self.recent in toolbox_recent.MODELING_TOOLS:
+                    return toolbox_recent.recall_modeling(bpy.context, self.recent)
                 return bpy.ops.wm.tool_set_by_id(name=name, cycle=False)
             if key == 'toggle':
                 space = source.area.spaces.active
@@ -870,9 +870,11 @@ def _recent_button(layout, context, source):
         can_recall = toolbox_recent.available(bpy.context, RECENT_TOOL)[0]
     if can_recall:
         bar._shortcut_context(cell, source)
+    elif item.idname in toolbox_recent.DRAW_TOOLS:
+        cell.enabled = False
     op = cell.operator('axismeld.shelf_action', text='',
                        icon_value=ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon),
-                       depress=active is not None and active.idname == item.idname)
+                       depress=cell.enabled and active is not None and active.idname == item.idname)
     op.recent = item.idname
     op.axismeld_toolbox_button = True
     if shelf_key:

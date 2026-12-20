@@ -118,3 +118,4 @@ release/datafiles/icons/ops.mesh.axismeld_target_weld.dat -filter -diff -merge -
 release/datafiles/icons/ops.mesh.axismeld_connect.dat -filter -diff -merge -text
 release/datafiles/icons/ops.mesh.axismeld_crease.dat -filter -diff -merge -text
 release/datafiles/icons/ops.mesh.axismeld_quad_draw.dat -filter -diff -merge -text
+release/datafiles/icons/ops.mesh.axismeld_append.dat -filter -diff -merge -text

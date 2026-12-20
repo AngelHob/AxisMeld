@@ -6,6 +6,8 @@
  * \ingroup edmesh
  */
 
+#include <algorithm>
+#include <cmath>
 #include <climits>
 #include <cstdarg>
 #include <memory>
@@ -17,11 +19,13 @@
 #include "BLI_math_vector.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_rect.hh"
+#include "BLI_set.hh"
 #include "BLI_vector.hh"
 #include "BLI_sys_types.hh"
 
 #include "BLT_translation.hh"
 
+#include "BKE_attribute.hh"
 #include "BKE_context.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_lib_id.hh"
@@ -423,6 +427,78 @@ static bool axismeld_polygon_positions(bContext *C,
   return true;
 }
 
+enum class PolygonUV { None, Normalize, Unitize };
+
+static constexpr int polygon_max_corners = 2048;
+
+/* Build the projection from the original corners. A straight subdivision must not influence
+ * the choice of axes or cause the original outline's flat-corner check to fail. */
+static bool axismeld_polygon_normalize(const Span<float3> corners, Vector<float2> &flat)
+{
+  const int n = int(corners.size());
+  const float3 origin = corners[0];
+  float3 normal(0.0f);
+  for (int i = 1; i + 1 < n; i++) {
+    normal += math::cross(corners[i] - origin, corners[i + 1] - origin);
+  }
+  if (!is_finite_v3(normal) || !(normalize_v3(normal) > 0.0f)) {
+    return false;
+  }
+  float3 y = math::cross(normal, corners[1] - origin);
+  if (!is_finite_v3(y) || !(normalize_v3(y) > 0.0f)) {
+    return false;
+  }
+  const float3 x = math::cross(y, normal);
+  float2 lo(0.0f), hi(0.0f);
+  for (const float3 &corner : corners) {
+    const float3 d = corner - origin;
+    const float2 uv(math::dot(d, x), math::dot(d, y));
+    if (!is_finite_v2(uv)) {
+      return false;
+    }
+    lo = math::min(lo, uv);
+    hi = math::max(hi, uv);
+    flat.append(uv);
+  }
+  const float extent = std::max(hi.x - lo.x, hi.y - lo.y);
+  if (!(extent > 0.0f) || !std::isfinite(extent)) {
+    return false;
+  }
+  for (float2 &uv : flat) {
+    uv = (uv - lo) / extent;
+  }
+  /* Projecting non-planar surface hits can fold an otherwise simple screen outline. */
+  for (int i = 0; i < n; i++) {
+    const float2 &a = flat[i], &b = flat[(i + 1) % n], &c = flat[(i + 2) % n];
+    if ((b.x - a.x) * (c.y - a.y) == (b.y - a.y) * (c.x - a.x)) {
+      return false;
+    }
+    for (int j = i + 2; j < n; j++) {
+      if ((j + 1) % n != i && isect_seg_seg_v2(a, b, flat[j], flat[(j + 1) % n]) > 0) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+static void axismeld_polygon_unitize(const int count, Vector<float2> &uv)
+{
+  if (count == 3) {
+    uv.append(float2(0, 0));
+    uv.append(float2(1, 0));
+    uv.append(float2(0.5f, std::sqrt(3.0f) * 0.5f));
+    return;
+  }
+  const float2 square[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+  for (int i = 0; i < 4; i++) {
+    const int segments = (i + 1) * count / 4 - i * count / 4;
+    for (int j = 0; j < segments; j++) {
+      uv.append(math::interpolate(square[i], square[(i + 1) % 4], float(j) / segments));
+    }
+  }
+}
+
 static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
 {
   if (!axismeld_polygon_poll(C)) {
@@ -442,6 +518,12 @@ static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
   }
   const int size = RNA_collection_length(op->ptr, "path");
   if (size < 3 || size > 512) {
+    return OPERATOR_CANCELLED;
+  }
+  const int divisions = RNA_int_get(op->ptr, "divisions");
+  const int count = size * divisions;
+  if (count > polygon_max_corners) {
+    BKE_report(op->reports, RPT_WARNING, "Reduce divisions or draw fewer corners (2048 maximum)");
     return OPERATOR_CANCELLED;
   }
   Vector<int2> path;
@@ -470,17 +552,64 @@ static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
     return OPERATOR_CANCELLED;
   }
   const bool reverse = RNA_boolean_get(op->ptr, "reverse");
-  Mesh *mesh = BKE_mesh_new_nomain(size, size, 1, size);
-  mesh->vert_positions_for_write().copy_from(positions);
+  const PolygonUV uv_mode = PolygonUV(RNA_enum_get(op->ptr, "uv_mode"));
+  Vector<float2> flat, uv;
+  if (uv_mode == PolygonUV::Normalize && !axismeld_polygon_normalize(positions, flat)) {
+    BKE_report(op->reports, RPT_WARNING, "Cannot normalize this outline. Choose Unitize or None");
+    return OPERATOR_CANCELLED;
+  }
+  if (uv_mode == PolygonUV::Unitize) {
+    axismeld_polygon_unitize(count, uv);
+  }
+
+  /* Subdivide the projected chords, including the closing edge. Never re-snap interior points. */
+  Vector<float3> vertices;
+  vertices.reserve(count);
+  Set<float3> unique;
+  for (int i = 0; i < size; i++) {
+    const int next = (i + 1) % size;
+    for (int j = 0; j < divisions; j++) {
+      const float t = float(j) / divisions;
+      const float3 co = j == 0 ? positions[i] :
+                                 math::interpolate(positions[i], positions[next], t);
+      if (divisions > 1 && (!is_finite_v3(co) || !unique.add(co))) {
+        BKE_report(op->reports, RPT_WARNING, "Overlapping division points. Reduce divisions");
+        return OPERATOR_CANCELLED;
+      }
+      vertices.append(co);
+      if (uv_mode == PolygonUV::Normalize) {
+        uv.append(math::interpolate(flat[i], flat[next], t));
+      }
+    }
+  }
+
+  Mesh *mesh = BKE_mesh_new_nomain(count, count, 1, count);
+  mesh->vert_positions_for_write().copy_from(vertices);
   MutableSpan<int2> edges = mesh->edges_for_write();
   MutableSpan<int> corner_verts = mesh->corner_verts_for_write();
   MutableSpan<int> corner_edges = mesh->corner_edges_for_write();
   mesh->face_offsets_for_write()[0] = 0;
-  mesh->face_offsets_for_write()[1] = size;
-  for (int i = 0; i < size; i++) {
-    edges[i] = {i, (i + 1) % size};
-    corner_verts[i] = reverse ? (size - i) % size : i;
-    corner_edges[i] = reverse ? size - 1 - i : i;
+  mesh->face_offsets_for_write()[1] = count;
+  for (int i = 0; i < count; i++) {
+    edges[i] = {i, (i + 1) % count};
+    corner_verts[i] = reverse ? (count - i) % count : i;
+    corner_edges[i] = reverse ? count - 1 - i : i;
+  }
+  if (!uv.is_empty()) {
+    bke::MutableAttributeAccessor attributes = mesh->attributes_for_write();
+    bke::SpanAttributeWriter<float2> map = attributes.lookup_or_add_for_write_only_span<float2>(
+        "UVMap", bke::AttrDomain::Corner);
+    if (!map) {
+      BKE_id_free(nullptr, mesh);
+      BKE_report(op->reports, RPT_ERROR, "Cannot create the polygon UV map");
+      return OPERATOR_CANCELLED;
+    }
+    for (int i = 0; i < count; i++) {
+      map.span[i] = uv[corner_verts[i]];
+    }
+    map.finish();
+    mesh->uv_maps_active_set("UVMap");
+    mesh->uv_maps_default_set("UVMap");
   }
   const float3 rotation(0.0f);
   Object *ob = ed::object::add_type(
@@ -806,7 +935,8 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
       CTX_wm_screen(C)->do_draw_gesture = true;
       return OPERATOR_RUNNING_MODAL;
     }
-    if (gesture->points >= 512 || gesture->points == gesture->points_alloc) {
+    const int capacity = std::min(512, polygon_max_corners / RNA_int_get(op->ptr, "divisions"));
+    if (gesture->points >= capacity || gesture->points == gesture->points_alloc) {
       BKE_report(op->reports, RPT_WARNING, "Press Enter to finish the polygon");
       return OPERATOR_RUNNING_MODAL;
     }
@@ -878,6 +1008,17 @@ void MESH_OT_axismeld_create_polygon(wmOperatorType *ot)
   PropertyRNA *prop = RNA_def_enum(ot->srna, "placement", placements, 0, "Placement", "");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "reverse", false, "Reverse Normal", "Reverse the face winding");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  prop = RNA_def_int(
+      ot->srna, "divisions", 1, 1, 64, "Divisions", "Equal segments per edge, up to 2048 corners", 1, 64);
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  static const EnumPropertyItem uv_modes[] = {
+      {int(PolygonUV::None), "NONE", 0, "None", "Do not create a UV map"},
+      {int(PolygonUV::Normalize), "NORMALIZE", 0, "Normalize", "Fit the projection with uniform scale"},
+      {int(PolygonUV::Unitize), "UNITIZE", 0, "Unitize", "Map to a triangle or the unit square boundary"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_enum(ot->srna, "uv_mode", uv_modes, int(PolygonUV::None), "Texture Space", "");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
   prop = RNA_def_int(ot->srna, "close_after", 0, 0, 512, "Close After", "Zero disables automatic closure", 3, 512);
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);

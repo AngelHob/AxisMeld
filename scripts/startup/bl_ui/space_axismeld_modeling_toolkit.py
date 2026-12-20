@@ -145,7 +145,7 @@ _TOOLS = (
 
 # Follow the registered edge slide tool without adding a third button to the grid.
 _FOLLOW = (('tool.mesh_edge_slide', 'Slide Edge', '滑移边', None),
-           ('tool.mesh_append', 'Append to Polygon', '附加到多边形', 'ops.mesh.polybuild_hover'))
+           ('tool.mesh_append', 'Append to Polygon', '附加到多边形', 'ops.mesh.axismeld_append'))
 _SETTINGS = {key: modeling_tool_entries.ENTRIES[key].tool
              for key, *_ in (*_TOOLS, *_FOLLOW) if key in modeling_tool_entries.ENTRIES}
 

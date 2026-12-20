@@ -939,6 +939,22 @@ class _defs_edit_mesh:
         )
 
     @ToolDef.from_fn
+    def axismeld_append():
+        def draw_settings(context, layout, tool):
+            from axismeld import append_polygon
+            append_polygon.draw_settings(context, layout, tool)
+
+        return dict(
+            idname="builtin.axismeld_append",
+            label="Append to Polygon",
+            description="Click an open edge, add corners or boundary edges, then press Enter to append a face",
+            icon="ops.mesh.axismeld_append",
+            operator="axismeld.append_polygon",
+            draw_settings=draw_settings,
+            keymap=(),
+        )
+
+    @ToolDef.from_fn
     def axismeld_quad_draw():
         def draw_settings(context, layout, tool):
             from axismeld import quad_settings
@@ -4176,7 +4192,8 @@ class VIEW3D_PT_tools_active(ToolSelectPanelHelper, Panel):
                 if ((item is _defs_edit_mesh.target_weld or item is _defs_edit_mesh.axismeld_connect) and context and
                         context.preferences.view.use_axismeld_blender_ui):
                     continue
-                if (item in (_defs_edit_mesh.crease, _defs_edit_mesh.axismeld_quad_draw) and context and
+                if (item in (_defs_edit_mesh.crease, _defs_edit_mesh.axismeld_quad_draw,
+                             _defs_edit_mesh.axismeld_append) and context and
                         (context.preferences.view.use_axismeld_blender_ui or
                          not context.workspace or context.workspace.get('axismeld_maya_layout') != 1)):
                     continue
@@ -4351,6 +4368,7 @@ class VIEW3D_PT_tools_active(ToolSelectPanelHelper, Panel):
                 _defs_edit_mesh.bisect,
             ),
             _defs_edit_mesh.axismeld_quad_draw,
+            _defs_edit_mesh.axismeld_append,
             _defs_edit_mesh.poly_build,
             _defs_edit_mesh.spin,
             (

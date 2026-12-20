@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R412–R422 · 边界附加与创建多边形（开发中）
+
+- [边界附加](development/2026-12-20-append-polygon.md)、[创建多边形](development/2026-12-20-polyfacetdiv.md) 和[最近工具](development/2026-12-20-recentdraw.md)已接入。继续推进建模工具的预览、参数拖动和工具交接。
+
 ## 2026-12-20 · R393–R411 · 四边形绘制与活动参考曲面（开发中）
 
 - [四边形绘制](development/2026-12-20-quaddraw.md) 与[手势](development/2026-12-20-quadgestures.md)已接入，继续按 Maya 区分边界附加和原生 Poly Build。

@@ -102,7 +102,7 @@ COMMANDS = MappingProxyType({command.id: command for command in (
                           'Active Mesh modifier adaptation; options open without scene changes, confirmation owns one undo step.'))
       for identifier in sorted(OBJECT_ACTION_COMMANDS)),
     *(Command(identifier, 'Quad Draw' if identifier == 'tool.object_mesh_poly_build' else
-              'Append to Polygon (Poly Build)' if identifier == 'tool.object_mesh_append' else
+              'Append to Polygon' if identifier == 'tool.object_mesh_append' else
               tool.replace('builtin.', '').replace('_', ' ').title(),
               difference='Enter native Mesh Edit Mode and activate a persistent tool; its next stroke owns geometry undo.')
       for identifier, tool in OBJECT_TOOLS.items()),

@@ -69,6 +69,8 @@ class AXISMELD_OT_mesh_tool_settings(bpy.types.Operator):
             try:
                 if body == 'tool.mesh_target_weld':
                     object_modeling_ops._activate_weld(context)
+                elif body == 'tool.mesh_append':
+                    object_modeling_ops._set_tool(context, modeling_tool_entries.append_tool(context))
                 else:
                     object_modeling_ops._set_tool(context, entry.tool)
             except (AttributeError, TypeError, RuntimeError, ValueError) as exc:

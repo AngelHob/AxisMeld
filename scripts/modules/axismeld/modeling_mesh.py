@@ -584,7 +584,7 @@ for _body, _settings in _tool_options.ENTRIES.items():
 # Registered persistent tools are distinct from immediately executing mesh operators.
 for name, label, tool, identity in (
         ('poly_build', 'Quad Draw', 'axismeld_quad_draw', 'QuadDrawTool'),
-        ('append', 'Append to Polygon (Poly Build)', 'poly_build', 'AppendToPolygonTool'),
+        ('append', 'Append to Polygon', 'axismeld_append', 'AppendToPolygonTool'),
         ('knife', 'Knife (Multi-Cut Adaptation)', 'knife', 'MultiCutTool'),
         ('loopcut', 'Loop Cut', 'loop_cut', 'SplitEdgeRingTool'),
         ('offset_loop', 'Offset Edge Loop', 'offset_edge_loop_cut', 'DuplicateEdges'),

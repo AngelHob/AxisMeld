@@ -5,8 +5,8 @@
 import bpy
 from .modeling_tool_entries import ENTRIES
 
-_WELD_COMMAND = 'tool.mesh_target_weld'
-WELD_TOOL = ENTRIES[_WELD_COMMAND].tool
+DRAW_TOOLS = {ENTRIES[key].tool: key for key in ('tool.mesh_poly_build', 'tool.mesh_append')}
+MODELING_TOOLS = {**DRAW_TOOLS, ENTRIES['tool.mesh_target_weld'].tool: 'tool.mesh_target_weld'}
 
 _OWNER = object()
 
@@ -24,20 +24,52 @@ def held(context, name):
     return False
 
 
-def weld_available(context):
+def modeling_available(context, name, *, validate=False):
     from . import modeling_adapter
-    if context.mode != 'EDIT_MESH':
+    command = MODELING_TOOLS.get(name)
+    if not command or context.mode != 'EDIT_MESH':
         return False, 'No recent tool available in this viewport and mode'
-    return modeling_adapter.available(context, _WELD_COMMAND)
+    status = modeling_adapter.available(context, command)
+    if not status[0] or name not in DRAW_TOOLS:
+        return status
+    if command == 'tool.mesh_append':
+        # Unsupported cages still have the ordinary Blender Poly Build tool.
+        call = modeling_adapter.resolve(context, command)
+        if call and dict(call.kwargs).get('name') == 'builtin.poly_build':
+            return status
+
+    # Stroke polls require the tool to be active already. Check only view prerequisites here.
+    from . import context_view
+    obj, view = context.edit_object, context.space_data
+    if (not obj or obj != context.view_layer.objects.active or not obj.data.is_editmode or
+            not context.region_data or context.window_manager.is_interface_locked or
+            context.screen.is_animation_playing or bpy.app.is_job_running('RENDER') or
+            not view.show_object_viewport_mesh or context_view.camera_hidden(context, obj) or
+            not obj.visible_get(view_layer=context.view_layer, viewport=view)):
+        return False, 'No recent tool available in this viewport and mode'
+    if not context.preferences.edit.undo_steps:
+        return False, 'Enable undo steps before drawing'
+    if not view.overlay.show_overlays:
+        return False, ('Enable overlays to see open edges' if command == 'tool.mesh_append'
+                       else 'Enable overlays to see the Quad Draw preview')
+    if command == 'tool.mesh_poly_build':
+        if view.local_view or context.region_data.use_clip_planes:
+            return False, 'Quad Draw requires a single edit mesh in an unclipped 3D view'
+        if validate:
+            from .object_modeling_hotbox import quad_edit_reason
+            reason = quad_edit_reason(context, (obj,), validate=True)
+            if reason:
+                return False, reason
+    return status
 
 
-def recall_weld(context):
+def recall_modeling(context, name):
     # A recent tool remembers only its ID. Resolve the current selection domain afresh.
     from . import modeling_adapter
-    if context.mode != 'EDIT_MESH':
-        return {'CANCELLED'}
     try:
-        return modeling_adapter.run(context, _WELD_COMMAND)
+        if not modeling_available(context, name, validate=True)[0]:
+            return {'CANCELLED'}
+        return modeling_adapter.run(context, MODELING_TOOLS[name])
     except (ValueError, RuntimeError):
         return {'CANCELLED'}
 
@@ -60,8 +92,8 @@ def _candidate(context):
 def available(context, key):
     from .interaction_keys import RECENT_TOOL
     name = _candidate(context) if key == RECENT_TOOL else None
-    if name == WELD_TOOL:
-        return weld_available(context)
+    if name in MODELING_TOOLS:
+        return modeling_available(context, name)
     if name:
         return True, ''
     return False, 'No recent tool available in this viewport and mode'
@@ -72,8 +104,8 @@ def run(context, key):
     name = _candidate(context) if key == RECENT_TOOL else None
     if not name:
         return {'CANCELLED'}
-    if name == WELD_TOOL:
-        return recall_weld(context)
+    if name in MODELING_TOOLS:
+        return recall_modeling(context, name)
     return bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', False, name=name, cycle=False, space_type='VIEW_3D')
 
 

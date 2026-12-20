@@ -18,7 +18,7 @@ ENTRIES = {
                               (('crease_tool', 'PolyCreaseTool', 'PolyCreaseToolOptions'),)),
     'tool.mesh_poly_build': Entry('Quad Draw', 'builtin.axismeld_quad_draw', 'tool.object_mesh_poly_build',
                                   (('quad_draw', 'QuadDrawTool', ''),)),
-    'tool.mesh_append': Entry('Append to Polygon', 'builtin.poly_build', 'tool.object_mesh_append',
+    'tool.mesh_append': Entry('Append to Polygon', 'builtin.axismeld_append', 'tool.object_mesh_append',
                               (('append_to_polygon', 'AppendToPolygonTool', 'AppendToPolygonToolOptions'),)),
     'tool.mesh_knife': Entry('Multi-Cut', 'builtin.knife', 'tool.object_mesh_knife',
                              (('multi_cut', 'MultiCutTool', ''),)),
@@ -33,7 +33,7 @@ ENTRIES = {
 }
 BY_OBJECT = {entry.object_command: body + '.options' for body, entry in ENTRIES.items() if entry.object_command}
 QUAD_HINT = 'Quad Draw requires one editable local mesh with single-user data and no shape keys'
-APPEND_HINT = 'Append to Polygon uses Blender Poly Build'
+APPEND_HINT = 'Click an open edge, add corners or boundary edges, then press Enter to append a face'
 
 
 def quad_target(objects):
@@ -43,6 +43,20 @@ def quad_target(objects):
     return bool(obj and obj.type == 'MESH' and obj.data and obj.data.users == 1 and
                 not obj.data.shape_keys and all(item.is_editable and not item.library and
                                                 not item.override_library for item in (obj, obj.data)))
+
+
+def append_tool(context):
+    """Keep the original tool for native layouts and meshes outside the single-cage gesture."""
+    from .commands import PRESET_NAME
+    from bl_ui.space_axismeld_layout import is_maya_panel
+    objects = tuple(context.objects_in_mode) if context.mode == 'EDIT_MESH' else ()
+    if (quad_target(objects) and is_maya_panel(context)
+            and context.window_manager.keyconfigs.active.name == PRESET_NAME
+            and not getattr(context.region_data, 'use_clip_planes', False)
+            and not any(mod.show_viewport and mod.show_in_editmode and mod.show_on_cage
+                        for mod in objects[0].modifiers)):
+        return ENTRIES['tool.mesh_append'].tool
+    return 'builtin.poly_build'
 
 
 def resolve(reference, command):

@@ -57,6 +57,9 @@ def resolve(context, command):
         from . import polygon_display
         if polygon_display.applies(context, command) and polygon_display.in_maya(context):
             return NativeCall('axismeld.polygon_guides', (context.mode,), (('command', command),), undo=False)
+    if context.mode == 'EDIT_MESH' and command == 'tool.mesh_append':
+        from .modeling_tool_entries import append_tool
+        return NativeCall('wm.tool_set_by_id', ('EDIT_MESH',), (('name', append_tool(context)),), undo=False)
     # Keep the declared shortcut scopes unchanged. Only adapt explicit dispatch.
     if context.mode == 'OBJECT' and command in {'tool.mesh_poly_build', 'tool.mesh_append'}:
         from .modeling_tool_entries import ENTRIES

@@ -24,6 +24,15 @@ class AXISMELD_OT_create_polygon_options(bpy.types.Operator):
     reverse: BoolProperty(default=False, options={'SKIP_SAVE'})
     auto_close: BoolProperty(default=False, options={'SKIP_SAVE'})
     corners: IntProperty(default=4, min=3, max=512, options={'SKIP_SAVE'})
+    divisions: IntProperty(default=1, min=1, max=64, options={'SKIP_SAVE'})
+    uv_mode: EnumProperty(items=(
+        ('NONE', 'None', 'Do not create UVs'),
+        ('NORMALIZE', 'Normalize', 'Fit the face to the UV square while keeping its proportions'),
+        ('UNITIZE', 'Unitize', 'Map corners to the unit boundary or an equilateral triangle'),
+    ), default='NONE', options={'SKIP_SAVE'})
+
+    def _corner_limit(self):
+        return min(512, 2048 // self.divisions)
 
     @classmethod
     def poll(cls, context):
@@ -56,11 +65,27 @@ class AXISMELD_OT_create_polygon_options(bpy.types.Operator):
         count = row.row(align=True)
         count.enabled = self.auto_close
         count.prop(self, 'corners', text=_text(context, 'Corners', '角点数'), translate=False)
+        layout.prop(self, 'divisions', text=_text(context, 'Divisions per Edge', '每边划分数'), translate=False)
+        if self.divisions > 1:
+            limit = self._corner_limit()
+            hint = layout.row()
+            hint.alert = self.auto_close and self.corners > limit
+            hint.label(text=_text(context, f'One face, up to {limit} drawn corners before division.',
+                                  f'只等分边，不拆面。最多放置 {limit} 个原始角点。'), translate=False)
+        row = layout.row(align=True)
+        row.label(text=_text(context, 'Initial UVs', '初始 UV'), translate=False)
+        for mode, en, zh in (('NONE', 'None', '无'), ('NORMALIZE', 'Normalize', '归一化'),
+                             ('UNITIZE', 'Unitize', '单位化')):
+            row.prop_enum(self, 'uv_mode', mode, text=_text(context, en, zh), translate=False)
 
     def execute(self, context):
         from . import menubar_runtime as runtime
         source = runtime._from_token(context, getattr(self, '_source', ''), True)
         if not source:
+            return {'CANCELLED'}
+        if self.auto_close and self.corners > self._corner_limit():
+            self.report({'WARNING'}, _text(context, 'Reduce corners or divisions to stay within 2048 vertices.',
+                                           '请减少角点数或每边划分数，生成的顶点不能超过 2048 个。'))
             return {'CANCELLED'}
         with runtime._override(source):
             ctx = bpy.context
@@ -69,6 +94,7 @@ class AXISMELD_OT_create_polygon_options(bpy.types.Operator):
             # The native operator owns the handler, handoff, cursor and undo step.
             status = bpy.ops.mesh.axismeld_create_polygon(
                 'INVOKE_DEFAULT', True, placement=self.placement, reverse=self.reverse,
+                divisions=self.divisions, uv_mode=self.uv_mode,
                 close_after=self.corners if self.auto_close else 0)
             return {'FINISHED'} if 'RUNNING_MODAL' in status else status
 

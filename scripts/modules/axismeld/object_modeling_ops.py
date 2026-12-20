@@ -262,6 +262,9 @@ class AXISMELD_OT_object_modeling_tool(Operator):
                 _set_tool(context, _ENTRY[self.command])
             elif self.command == _WELD:
                 _activate_weld(context)
+            elif self.command == 'tool.object_mesh_append':
+                from .modeling_tool_entries import append_tool
+                _set_tool(context, append_tool(context))
             else:
                 _set_tool(context, _ENTRY[self.command] if special else OBJECT_TOOLS[self.command])
         except Exception as error:

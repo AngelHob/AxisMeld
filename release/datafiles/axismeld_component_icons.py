@@ -84,7 +84,26 @@ def quad_draw():
     icon.write('quad_draw')
 
 
+def append_polygon():
+    icon = Icon()
+    a, b = (93, 43), (108, 189)
+    left, top = (17, 66), (32, 212)
+    new = ((180, 29), (232, 123), (191, 221))
+    icon.polygon('455365', left, a, b, top)
+    icon.polygon('28758c', a, *new, b)
+    icon.stroke(WIRE, 12, b, top, left, a)
+    icon.stroke('98e9f7', 13, a, *new, b)
+    icon.stroke(DARK, 30, a, b)
+    icon.stroke(CUT, 19, a, b)
+    for point in (a, b):
+        icon.node(CUT, point, 16)
+    for point in new:
+        icon.node('98e9f7', point, 13)
+    icon.write('append')
+
+
 if __name__ == '__main__':
     connect()
     crease()
     quad_draw()
+    append_polygon()
