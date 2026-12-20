@@ -202,7 +202,8 @@ static AxisMeldSnapKey view_snap_target(TransInfo *t, wmOperator *op)
                 "TRANSFORM_OT_translate",
                 "TRANSFORM_OT_rotate",
                 "TRANSFORM_OT_resize",
-                "TRANSFORM_OT_transform") ||
+                "TRANSFORM_OT_transform",
+                "AXISMELD_OT_shift_drag") ||
       RNA_struct_property_is_set(op->ptr, "value"))
   {
     return AxisMeldSnapKey::None;
@@ -213,6 +214,17 @@ static AxisMeldSnapKey view_snap_target(TransInfo *t, wmOperator *op)
                   RNA_int_get(op->ptr, "axismeld_pivot_owner") > 0))
   {
     return AxisMeldSnapKey::None;
+  }
+  if (STREQ(op->idname, "AXISMELD_OT_shift_drag")) {
+    /* The dedicated invoke already consumed Shift to create the geometry. Leave
+     * subsequent precision events to the modal keymap. Only inherit X/C/V targets,
+     * not the move-only volume override below. */
+    if (t->launch_event != LEFTMOUSE || !t->is_launch_event_drag || !(t->flag & T_RELEASE_CONFIRM) ||
+        (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)))
+    {
+      return AxisMeldSnapKey::None;
+    }
+    return axismeld_view_snap_target(t->context);
   }
   const View3D *view = CTX_wm_view3d(t->context);
   if (!origin && t->mode == TFM_TRANSLATION && view &&

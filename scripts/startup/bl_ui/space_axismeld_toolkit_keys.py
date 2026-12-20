@@ -51,6 +51,32 @@ def _items(config, name):
                 yield km, item
 
 
+def _view_snap(context, command):
+    from axismeld import menubar_runtime
+    from .space_axismeld_status_snap import current
+
+    source = menubar_runtime.resolve_source(context)
+    if not source or source.area != context.area:
+        return '', ''
+    target = current(context, source)
+    if context.mode == 'OBJECT' and context.tool_settings.use_transform_data_origin:
+        return '', ''
+    if target == 'CENTER' and command == 'transform.move':
+        label = _t(context, 'Projected center', '投影中心')
+    elif target in {'GRID', 'CURVE', 'VERTEX'}:
+        label = _t(context, *{'GRID': ('Grid snap', '栅格吸附'),
+                              'CURVE': ('Curve snap', '曲线吸附'),
+                              'VERTEX': ('Point snap', '点吸附')}[target])
+    else:
+        return '', ''
+    # The slide operator is separate. A Shift handle drag has its own transform entry.
+    view = source.area.spaces.active
+    slide = context.mode == 'EDIT_MESH' and (getattr(view, 'axismeld_move_surface_slide', False) or
+                                              getattr(view, 'axismeld_move_edge_slide', False))
+    return ('' if slide else label), ('' if target == 'CENTER' else label)
+
+
+
 def _common(context, tool, configs):
     mode = 'Mesh' if context.mode == 'EDIT_MESH' else 'Object Mode'
     labels = _SWITCH.copy()
@@ -69,14 +95,22 @@ def _common(context, tool, configs):
             bindings.setdefault(command.id, _key(context, item))
     if 'commit' in bindings:
         labels['commit'] = ('Connect', '确认连接')
+    active = {'builtin.move': 'transform.move', 'builtin.rotate': 'transform.rotate',
+              'builtin.scale': 'transform.scale'}.get(tool.idname)
+    snap, shift_snap = _view_snap(context, active) if active else ('', '')
     for key, label in labels.items():
         if bindings.get(key):
-            yield bindings[key], _t(context, *label)
+            title = _t(context, *label)
+            yield bindings[key], title + ' · ' + snap if key == active and snap else title
             if key == 'selection.soft':
                 yield bindings[key] + '+' + _t(context, 'LMB drag', '左拖'), _t(context, 'Adjust radius', '调整半径')
                 yield bindings[key] + '+' + _t(context, 'MMB drag', '中拖'), _t(context, 'Set from zero', '从零调半径')
 
-    if tool.idname not in {'builtin.move', 'builtin.rotate', 'builtin.scale'}:
+        elif key == active and snap:
+            # A tool can be active from the toolbox even with its binding removed.
+            yield _t(context, *label), snap
+
+    if not active or context.window.parent or context.screen.is_fullscreen:
         return
     wm = context.window_manager
     if context.mode == 'OBJECT' and getattr(wm, 'axismeld_shift_duplicate', False):
@@ -90,7 +124,7 @@ def _common(context, tool, configs):
         if (item.idname == 'axismeld.shift_drag' and item.type == 'LEFTMOUSE' and
                 item.value == 'CLICK_DRAG' and item.shift == 1 and item.key_modifier == 'NONE' and
                 not (item.any or item.ctrl or item.alt or item.oskey or item.hyper)):
-            yield _key(context, item), hint
+            yield _key(context, item), hint + ' · ' + shift_snap if shift_snap else hint
             break
 
 

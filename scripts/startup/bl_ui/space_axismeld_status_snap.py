@@ -65,10 +65,20 @@ class AXISMELD_OT_status_snap(Operator):
             return _caption(context, 'CENTER') + '\n' + _t(
                 context, tool_snap.CENTER_HINT,
                 '仅在物体模式或网格编辑下普通移动时，吸附到鼠标射线上最近网格的前后表面中点。'
-                '单层无厚度不命中。优先于 X/C/V/J 和激活参考曲面，再次单击解除。')
-        return _caption(context, properties.target) + '\n' + _t(
-            context, 'For this view. Click again to clear. Held snap keys take priority during a drag',
-            '仅影响当前视图。再次单击解除，拖动时优先使用按住的吸附键')
+                '单层无厚度不命中。优先于 X/C/V/J 和激活参考曲面，再次单击解除。') + '\n' + _t(
+                    context, 'Ordinary move only. Excludes Shift duplicate/extrude, pivots and placement.',
+                    '仅普通移动。Shift 复制或挤出、轴心和创建放点不使用投影中心。')
+        hint = _t(context,
+                  'This view only. Click again to clear. Held snap keys take priority.\n'
+                  'Object and mesh edits: move, rotate, scale and supported Shift handle drags to duplicate or extrude.\n'
+                  'Also used for pivot placement and EP points. Arcs project onto their drawing plane.',
+                  '仅当前视图，再次单击解除。按住临时吸附键优先。\n'
+                  '适用于物体和网格编辑的普通移动、旋转、缩放，以及可用的 Shift 拖动手柄复制或挤出。\n'
+                  '也用于轴心定位和 EP 曲线放点。圆弧将命中点投回绘制平面。')
+        if properties.target in {'GRID', 'VERTEX'}:
+            hint += '\n' + _t(context, 'Default Multi-Cut: free point placement, not loop insertion.',
+                               '默认多切割可用于自由放点，不用于插入循环边。')
+        return _caption(context, properties.target) + '\n' + hint
 
     def execute(self, context):
         from .space_axismeld_shelf import _redraw

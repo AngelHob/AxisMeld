@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R605–R606 · Shift 拖动继承当前视图的吸附目标（开发中）
+
+- [Shift 拖动](development/2026-12-20-shiftmagnet.md) 衔接[当前目标提示](development/2026-12-20-snapdiscover.md)。
+
 ## 2026-12-20 · R601–R604 · 从视窗和工具架分配个人标记动作（开发中）
 
 - [个人菜单的视窗动作](development/2026-12-20-marking-viewport.md) 关联[列表分配](development/2026-12-20-marktoline.md)、[单项复制](development/2026-12-20-markitem.md)和[面板来源](development/2026-12-20-panelmark.md)。
