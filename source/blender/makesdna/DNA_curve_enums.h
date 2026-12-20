@@ -173,6 +173,9 @@ enum eBezTriple_Flag : uint8_t {
   BEZT_FLAG_TEMP_TAG = (1 << 1), /* always clear. */
   /* Can be used to ignore keyframe points for certain operations. */
   BEZT_FLAG_IGNORE_TAG = (1 << 2),
+  /* Legacy curve edit interaction only, stored on the knot (f2). Never a selection bit,
+   * animation key property or request to change evaluated geometry. */
+  BEZT_FLAG_AXISMELD_EVEN = (1 << 6),
 };
 ENUM_OPERATORS(eBezTriple_Flag)
 

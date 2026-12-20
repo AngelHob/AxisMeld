@@ -2955,6 +2955,169 @@ void CURVE_OT_axismeld_even_tangents(wmOperatorType *ot)
   ot->flag = OPTYPE_UNDO;
 }
 
+struct AxisMeldTangentEdit {
+  BezTriple *point;
+  float handles[2][3];
+};
+
+static bool axismeld_lock_lengths(const BezTriple &point, float (&handles)[2][3])
+{
+  if (point.h1 != point.h2 || !ELEM(point.h1, HD_FREE, HD_ALIGN)) {
+    return false;
+  }
+  const float *center = point.vec[1];
+  float directions[2][3], lengths[2];
+  for (int side = 0; side < 2; side++) {
+    sub_v3_v3v3(directions[side], point.vec[side * 2], center);
+    lengths[side] = normalize_v3(directions[side]);
+    if (!(lengths[side] > 0.0f) || !std::isfinite(lengths[side])) {
+      return false;
+    }
+  }
+
+  /* A lone selected handle follows the unselected one. Selecting the control
+   * point itself always averages both sides, even with partial handle selection. */
+  const bool left = (point.f1 & SELECT) != 0;
+  const bool right = (point.f3 & SELECT) != 0;
+  const float desired = (point.f2 & SELECT) || (left && right) ?
+                            0.5f * lengths[0] + 0.5f * lengths[1] :
+                            lengths[left ? 1 : 0];
+  constexpr float tolerance = 1e-5f;
+  float stored[2][3];
+  for (int side = 0; side < 2; side++) {
+    copy_v3_v3(handles[side], point.vec[side * 2]);
+    if (lengths[side] != desired) {
+      dist_ensure_v3_v3fl(handles[side], center, desired);
+    }
+    sub_v3_v3v3(stored[side], handles[side], center);
+    const float length = normalize_v3(stored[side]);
+    if (!(length > 0.0f) || !std::isfinite(length) ||
+        fabsf(length - desired) > tolerance * desired ||
+        len_v3v3(stored[side], directions[side]) > tolerance)
+    {
+      return false;
+    }
+  }
+  if (point.h1 == HD_ALIGN) {
+    negate_v3(directions[1]);
+    negate_v3(stored[1]);
+    if (len_v3v3(directions[0], directions[1]) > tolerance ||
+        len_v3v3(stored[0], stored[1]) > tolerance)
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool axismeld_tangent_plan(bContext *C,
+                                   const bool lock,
+                                   Vector<AxisMeldTangentEdit> *edits)
+{
+  if (!axismeld_bezier_positions_poll(C)) {
+    return false;
+  }
+  const View3D *view = CTX_wm_view3d(C);
+  Object *ob = CTX_data_edit_object(C);
+  if ((view->flag2 & V3D_HIDE_OVERLAYS) || view->overlay.handle_display == CURVE_HANDLE_NONE ||
+      ob->adt || !ob->modifiers.is_empty())
+  {
+    return false;
+  }
+  const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode(
+      *CTX_data_main(C), CTX_data_scene(C), CTX_data_view_layer(C), nullptr);
+  if (objects.size() != 1 || objects.first() != ob) {
+    return false;
+  }
+
+  Curve *cu = id_cast<Curve *>(ob->data);
+  bool changed = false;
+  for (Nurb &nu : cu->editnurb->nurbs) {
+    for (int i = 0; i < nu.pntsu * nu.pntsv; i++) {
+      if (!nu.bezt) {
+        if (!nu.bp || (nu.bp[i].f1 & SELECT)) {
+          return false;
+        }
+        continue;
+      }
+      BezTriple &point = nu.bezt[i];
+      if (!BEZT_ISSEL_ANY(&point)) {
+        continue;
+      }
+      if (nu.hide || point.hide || nu.type != CU_BEZIER || nu.pntsv != 1 || nu.pntsu < 2 ||
+          (!(nu.flagu & CU_NURB_CYCLIC) && ELEM(i, 0, nu.pntsu - 1)))
+      {
+        return false;
+      }
+      AxisMeldTangentEdit edit{&point, {}};
+      const bool locked = (point.f2 & BEZT_FLAG_AXISMELD_EVEN) != 0;
+      if (lock) {
+        if (!axismeld_lock_lengths(point, edit.handles)) {
+          return false;
+        }
+        if (locked && equals_v3v3(point.vec[0], edit.handles[0]) &&
+            equals_v3v3(point.vec[2], edit.handles[1]))
+        {
+          continue;
+        }
+      }
+      else if (!locked) {
+        continue;
+      }
+      changed = true;
+      if (edits) {
+        edits->append(edit);
+      }
+    }
+  }
+  return changed;
+}
+
+static wmOperatorStatus axismeld_tangents_apply(bContext *C, const bool lock)
+{
+  Vector<AxisMeldTangentEdit> edits;
+  if (!axismeld_tangent_plan(C, lock, &edits)) {
+    return OPERATOR_CANCELLED;
+  }
+  /* Avoid a spline-wide recalculation. Unlock must also work after a type change
+   * or a collapsed handle, without repairing or moving either handle. */
+  for (const AxisMeldTangentEdit &edit : edits) {
+    BezTriple &point = *edit.point;
+    if (lock) {
+      copy_v3_v3(point.vec[0], edit.handles[0]);
+      copy_v3_v3(point.vec[2], edit.handles[1]);
+      point.f2 |= BEZT_FLAG_AXISMELD_EVEN;
+    }
+    else {
+      point.f2 &= ~BEZT_FLAG_AXISMELD_EVEN;
+    }
+  }
+  ID *data = CTX_data_edit_object(C)->data;
+  DEG_id_tag_update(data, ID_RECALC_GEOMETRY);
+  WM_event_add_notifier(C, NC_GEOM | ND_DATA, data);
+  return OPERATOR_FINISHED;
+}
+
+void CURVE_OT_axismeld_lock_tangents(wmOperatorType *ot)
+{
+  ot->name = "Lock Equal-Length Tangents";
+  ot->description = "Match the selected handle to its opposite or average both at selected anchors";
+  ot->idname = "CURVE_OT_axismeld_lock_tangents";
+  ot->poll = [](bContext *C) { return axismeld_tangent_plan(C, true, nullptr); };
+  ot->exec = [](bContext *C, wmOperator *) { return axismeld_tangents_apply(C, true); };
+  ot->flag = OPTYPE_UNDO;
+}
+
+void CURVE_OT_axismeld_unlock_tangents(wmOperatorType *ot)
+{
+  ot->name = "Unlock Tangent Lengths";
+  ot->description = "Allow unequal handle lengths without moving the selected anchors or handles";
+  ot->idname = "CURVE_OT_axismeld_unlock_tangents";
+  ot->poll = [](bContext *C) { return axismeld_tangent_plan(C, false, nullptr); };
+  ot->exec = [](bContext *C, wmOperator *) { return axismeld_tangents_apply(C, false); };
+  ot->flag = OPTYPE_UNDO;
+}
+
 /** \} */
 
 /* -------------------------------------------------------------------- */

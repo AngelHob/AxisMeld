@@ -419,6 +419,10 @@ def build_menubar():
             if identity in bezier_hotbox.MENU_LABELS:
                 result['label'] = bezier_hotbox.MENU_LABELS[identity]
             result.update(kind='command' if command else 'disabled', command=command, reason=reason)
+            if command in {'curve.lock_anchor_tangents', 'curve.unlock_anchor_tangents'}:
+                # Original shelf slots keep matching once or freeing handles, respectively.
+                result['id'] = 'menubar.command.' + command
+                result['icon'] = 'LOCKED' if command == 'curve.lock_anchor_tangents' else 'UNLOCKED'
             if command in edit_by_type.COMMANDS:
                 result.update(icon=edit_by_type.ICONS[command], label=edit_by_type.LABELS[command])
             if root_id == 'common.file' and command in file_workflows.ICONS:

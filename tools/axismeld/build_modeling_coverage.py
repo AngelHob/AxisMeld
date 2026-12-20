@@ -332,7 +332,8 @@ REVIEWED = {
     'MoveCurveSeam': 'curve.move_seam',
     'CurveFillet': 'curve.fillet_segments',
     'FitBSpline': 'curve.fit_bspline',
-    'BezierSetAnchorEven': 'curve.even_anchor_tangents',
+    'BezierSetAnchorEven': 'curve.lock_anchor_tangents',
+    'BezierSetAnchorUneven': 'curve.unlock_anchor_tangents',
     'Loft': 'surface.loft_linear',
     'Planar': 'surface.planar_polygon',
     'MoveSurfaceSeam': 'surface.move_seam',
@@ -377,6 +378,11 @@ def write_reviewed(document, gaps):
         elif row.get('reason') and row.get('primary_command') is None:
             row['previous_reason'] = row['reason']
         row.update(classification='adapted', primary_command=command, reason=hint)
+        if identity in {'BezierSetAnchorEven', 'BezierSetAnchorUneven'}:
+            # These replace the one-shot match and the historical Free Handles alias.
+            row['commands'] = [command]
+            row['actual_menu_paths'] = [' > '.join(bound[command])]
+            continue
         commands = row.setdefault('commands', [])
         if command not in commands:
             commands.append(command)

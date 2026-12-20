@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R642–R645 · 贝塞尔等长切线与独立长度（开发中）
+
+- [等长约束与兼容](development/2026-12-20-bezier-length-mode.md) · [操作](development/2026-12-20-evenanchor.md) · [拖动](development/2026-12-20-evenmove.md) · [菜单](development/2026-12-20-beziermenu.md)。
+
 ## 2026-12-20 · R637–R641 · 创建与追加多边形的吸附和多切割重做（开发中）
 
 - [建面](development/2026-12-20-polysnap.md) · [追加](development/2026-12-20-appendsnap.md) · [共享吸附](development/2026-12-20-draw-point-query.md) · [刀具重做键](development/2026-12-20-stroke-redo-map.md)。

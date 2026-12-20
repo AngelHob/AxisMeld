@@ -19,11 +19,16 @@ _PANEL_ROWS, _panel_nodes = pane_shelf.build(_COMMANDS, extra=pane_shelf.DIRECT)
 _COMMANDS.update(_panel_nodes)
 _PANEL_KEYS = {command: key for _, key, command in _PANEL_ROWS.values()}
 del _panel_nodes
-# Preserve saved shelf slots that used the former free-handle alias without offering new ones.
-_LEGACY_UNEVEN = '#maya.modeling.curves.bezier_curves.tangent_options.uneven_anchor_tangents'
-_BROKEN = '#maya.modeling.curves.bezier_curves.tangent_options.break_anchor_tangents'
-if _BROKEN in _COMMANDS and _LEGACY_UNEVEN not in _COMMANDS:
-    _COMMANDS[_LEGACY_UNEVEN] = dict(_COMMANDS[_BROKEN], label='Free Handles')
+# Stable IDs for saved slots whose old commands differ from the new length constraints.
+_LEGACY_TANGENTS = {
+    '#maya.modeling.curves.bezier_curves.tangent_options.uneven_anchor_tangents':
+        ('#maya.modeling.curves.bezier_curves.tangent_options.break_anchor_tangents', 'Free Handles'),
+    '#maya.modeling.curves.bezier_curves.tangent_options.even_anchor_tangents':
+        ('#menubar.command.curve.even_anchor_tangents', 'Match Length Once'),
+}
+for _old, (_destination, _caption) in _LEGACY_TANGENTS.items():
+    if _destination in _COMMANDS and _old not in _COMMANDS:
+        _COMMANDS[_old] = dict(_COMMANDS[_destination], label=_caption)
 _POPUP = {
     'selection.select_all': ('Select All', '全选'),
     'selection.clear': ('Deselect All', '取消全选'),
@@ -307,7 +312,7 @@ def _undo_transfer(op, context, value, tab):
 def _search_command(key, command):
     """Accept only a fixed menu body, never the search text or the captured source."""
     node = _COMMANDS.get(key)
-    if key == _LEGACY_UNEVEN or not node or node.get('kind') != 'command' or node.get('command') != command:
+    if key in _LEGACY_TANGENTS or not node or node.get('kind') != 'command' or node.get('command') != command:
         return False
     if command in menubar_runtime.CORE_COMMANDS:
         return True

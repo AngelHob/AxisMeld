@@ -83,14 +83,14 @@ inline const ControlRmbRow *bezier_row(const std::string_view id)
       {"context.bezier_anchor.vector", "E", "bezier.vector"},
       {"context.bezier_handle.aligned", "N", "bezier.aligned"},
       {"context.bezier_handle.free", "S", "bezier.free"},
-      {"context.bezier_handle.even", "W", "bezier.even"},
-      {"context.bezier_handle.uneven", "E", ""},
+      {"context.bezier_handle.lock", "W", "bezier.lock"},
+      {"context.bezier_handle.unlock", "E", "bezier.unlock"},
       {"context.bezier_menu.title", "", ""},
       {"context.bezier_menu.sep", "", ""},
       {"context.bezier_menu.aligned", "", "bezier.aligned"},
       {"context.bezier_menu.free", "", "bezier.free"},
-      {"context.bezier_menu.even", "", "bezier.even"},
-      {"context.bezier_menu.uneven", "", ""},
+      {"context.bezier_menu.lock", "", "bezier.lock"},
+      {"context.bezier_menu.unlock", "", "bezier.unlock"},
   };
   for (const ControlRmbRow &row : rows) {
     if (row.id == id) {

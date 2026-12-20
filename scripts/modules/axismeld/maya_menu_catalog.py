@@ -62,7 +62,7 @@ PREFERRED_BINDINGS = {
     'TransferAttributes': 'mesh.transfer_attributes',
     'CleanupPolygon': 'mesh.cleanup_selection',
 }
-UNAVAILABLE_BINDINGS = {'BezierSetAnchorUneven': bezier_hotbox.UNEVEN_REASON}
+UNAVAILABLE_BINDINGS = {}
 CORE_BINDINGS = {
     'ViewImage': ('file.view_image', 'Preview one image in the built-in player'),
     'ViewSequence': ('file.view_sequence', 'Play numbered images from the chosen file to the first gap'),

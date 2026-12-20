@@ -464,9 +464,20 @@ def curve_option(reference, command):
     return None
 
 
-_specs.append(op('curve.even_anchor_tangents', 'Even Anchor Tangents', 'Curves',
-                 'curve.axismeld_even_tangents', modes=('EDIT_CURVE',), section=('Bezier Handles',),
+_specs.append(op('curve.lock_anchor_tangents', 'Lock Equal Lengths', 'Curves',
+                 'curve.axismeld_lock_tangents', modes=('EDIT_CURVE',), section=('Bezier Handles',),
                  maya=('BezierSetAnchorEven',), replayable=False,
+                 difference='Match the selected handle to its opposite or average both at a selected anchor. '
+                            'Keep lengths equal during subsequent transforms.',
+                 source='source/blender/editors/curve/: CURVE_OT_axismeld_lock_tangents'))
+_specs.append(op('curve.unlock_anchor_tangents', 'Unlock Lengths', 'Curves',
+                 'curve.axismeld_unlock_tangents', modes=('EDIT_CURVE',), section=('Bezier Handles',),
+                 maya=('BezierSetAnchorUneven',), replayable=False,
+                 difference='Remove the equal-length lock without moving handles or changing their type.',
+                 source='source/blender/editors/curve/: CURVE_OT_axismeld_unlock_tangents'))
+_specs.append(op('curve.even_anchor_tangents', 'Match Length Once', 'Curves',
+                 'curve.axismeld_even_tangents', modes=('EDIT_CURVE',), section=('Bezier Handles',),
+                 replayable=False,
                  difference='Select one handle of a free or aligned pair on an interior Bézier anchor. '
                             'Match the opposite handle length once in local space, keeping both directions.',
                  source='source/blender/editors/curve/editcurve.cc: CURVE_OT_axismeld_even_tangents'))

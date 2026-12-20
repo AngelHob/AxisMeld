@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Lock Equal Lengths': '锁定等长',
+    'Unlock Lengths': '解除等长锁',
+    'Lock Equal-Length Tangents': '锁定等长切线',
+    'Unlock Tangent Lengths': '解除切线等长锁',
     'Commands without bindings': '未分配快捷键的命令',
     'Narrow the search by name or command ID': '输入更具体的名称或命令 ID 可缩小范围',
     'Add Shortcut by Mode': '按模式添加快捷键',

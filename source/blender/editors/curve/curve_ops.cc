@@ -121,6 +121,8 @@ void ED_operatortypes_curve()
   WM_operatortype_append(CURVE_OT_axismeld_create_ep);
   WM_operatortype_append(CURVE_OT_axismeld_surface_seam);
   WM_operatortype_append(CURVE_OT_axismeld_even_tangents);
+  WM_operatortype_append(CURVE_OT_axismeld_lock_tangents);
+  WM_operatortype_append(CURVE_OT_axismeld_unlock_tangents);
   WM_operatortype_append(CURVE_OT_axismeld_bezier_positions);
   WM_operatortype_append(CURVE_OT_subdivide);
   WM_operatortype_append(CURVE_OT_make_segment);

@@ -10,13 +10,14 @@ _SLOTS = {
     ANCHOR: (('auto', 'N', 'Bezier (Automatic)'), ('free', 'W', 'Bezier Corner (Free)'),
              ('vector', 'E', 'Corner (Vector)')),
     HANDLE: (('aligned', 'N', 'Smooth (Aligned)'), ('free', 'S', 'Broken (Free)'),
-             ('even', 'W', 'Match Length Once'), ('uneven', 'E', 'Uneven Tangents')),
+             ('lock', 'W', 'Lock Equal Lengths'), ('unlock', 'E', 'Unlock Lengths')),
 }
 _SLOTS[MENU] = (('title', None, 'Tangent Options'), ('sep', None, '')) + tuple(
     (key, None, label) for key, _, label in _SLOTS[HANDLE])
 _ACTIONS = {
     'auto': 'curve.handle_auto', 'free': 'curve.handle_free', 'vector': 'curve.handle_vector',
-    'aligned': 'curve.handle_aligned', 'even': 'curve.even_anchor_tangents',
+    'aligned': 'curve.handle_aligned', 'lock': 'curve.lock_anchor_tangents',
+    'unlock': 'curve.unlock_anchor_tangents',
 }
 # Keep tangent states separate from the anchor presets, even when both use FREE_ALIGN.
 _ANCHOR_LABELS = {key: label for key, _, label in _SLOTS[ANCHOR]}
@@ -27,10 +28,9 @@ MENU_LABELS = {
     'BezierPresetCorner': _ANCHOR_LABELS['vector'],
     'BezierSetAnchorSmooth': _TANGENT_LABELS['aligned'],
     'BezierSetAnchorBroken': _TANGENT_LABELS['free'],
-    'BezierSetAnchorEven': _TANGENT_LABELS['even'],
-    'BezierSetAnchorUneven': _TANGENT_LABELS['uneven'],
+    'BezierSetAnchorEven': _TANGENT_LABELS['lock'],
+    'BezierSetAnchorUneven': _TANGENT_LABELS['unlock'],
 }
-UNEVEN_REASON = 'Matching length is a one-time edit, with no persistent lock to remove'
 COMMANDS = frozenset('bezier.' + key for key in _ACTIONS)
 _ROWS = {parent + '.' + key: (parent, key, direction)
          for parent, entries in _SLOTS.items() for key, direction, _ in entries}
@@ -88,13 +88,19 @@ def _row(context, parent, key, direction, label):
         return _node(identifier, 'separator', '', enabled=False)
     if key not in _ACTIONS:
         return _node(identifier, 'disabled', label, direction=direction, enabled=False,
-                     reason=('Blender handle constraints' if key == 'title' else
-                             UNEVEN_REASON))
+                     reason='Blender handle constraints')
     enabled, reason = modeling_adapter.available(context, _ACTIONS[key])
-    if key == 'even' and not enabled:
-        reason = 'Select one free or aligned handle at an interior anchor with unequal lengths'
+    if key in {'lock', 'unlock'}:
+        if enabled:
+            from .modeling_registry import SPECS
+            reason = SPECS[_ACTIONS[key]].difference
+        elif reason == 'Native operation requires a valid target or selection':
+            reason = ('Select an interior or cyclic anchor with two free or two aligned handles on one local static curve'
+                      if key == 'lock' else 'Select an anchor or handle with an equal-length lock')
+    elif enabled:
+        reason = ''
     return _node(identifier, 'command', label, command='bezier.' + key, direction=direction,
-                 enabled=enabled, reason='' if enabled else reason)
+                 enabled=enabled, reason=reason)
 
 
 def attach(context, menus, root):

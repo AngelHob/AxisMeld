@@ -7,6 +7,12 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Match the selected handle to its opposite or average both at a selected anchor. Keep lengths equal during subsequent transforms.': '选中单侧手柄时匹配另一侧长度，选中锚点时取两侧平均值。后续拖动保持等长。',
+    'Remove the equal-length lock without moving handles or changing their type.': '解除等长锁，保留手柄位置和类型。',
+    'Select an interior or cyclic anchor with two free or two aligned handles on one local static curve': '在本地静态曲线上选择内部或循环锚点，两侧手柄须同为自由或同为对齐',
+    'Select an anchor or handle with an equal-length lock': '选择已锁定等长的锚点或手柄',
+    'Match the selected handle to its opposite or average both at selected anchors': '选中单侧手柄时匹配对侧长度，选中锚点时取平均长度',
+    'Allow unequal handle lengths without moving the selected anchors or handles': '允许切线独立调整长度，保持锚点与手柄位置不变',
     'Preview a shortcut for this row on the visual keyboard. Only Apply changes the binding.': '在可视键盘上试选当前行的快捷键。点击应用后才会改变绑定。',
     'Assign and enable this row only. Other shortcuts stay unchanged.': '只分配并启用当前行，保留其它快捷键。',
     'Discard this proposed shortcut': '放弃本次试选的快捷键',

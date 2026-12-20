@@ -6,17 +6,29 @@
  * \ingroup edtransform
  */
 
+#include <cfloat>
+#include <cmath>
+
 #include "DNA_curve_types.h"
+#include "DNA_object_types.h"
+#include "DNA_scene_types.h"
+#include "DNA_userdef_types.h"
 
 #include "MEM_guardedalloc.h"
 
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
+#include "BLI_math_vector.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_string.hh"
+#include "BLI_vector.hh"
 
+#include "BKE_context.hh"
 #include "BKE_curve.hh"
+#include "BKE_lib_id.hh"
 
 #include "ED_object.hh"
+#include "ED_view3d.hh"
 
 #include "transform.hh"
 #include "transform_axismeld_hull_lock.hh"
@@ -57,6 +69,93 @@ static int bezt_select_to_transform_triple_flag(const BezTriple *bezt,
   }
 
   return flag;
+}
+
+/* The opposite handle has no TransData when only one side is selected. Capture
+ * it before BKE_nurb_handles_test and restore it after native alignment on cancel. */
+struct EvenHandle {
+  BezTriple *anchor;
+  int side;
+  float3 original;
+  float3 opposite;
+  float3 proposed;
+
+  void restore() const
+  {
+    copy_v3_v3(anchor->vec[side], original);
+    copy_v3_v3(anchor->vec[2 - side], opposite);
+  }
+
+  bool apply() const
+  {
+    if (proposed == original) {
+      return false;
+    }
+    const double3 center = double3(float3(anchor->vec[1]));
+    const double3 delta = double3(proposed) - center;
+    const double3 ray = anchor->h1 == HD_ALIGN ? -delta : double3(opposite) - center;
+    const double length = math::length(delta);
+    const double previous = math::length(ray);
+    if (!(length > 0.0 && previous > 0.0) || !std::isfinite(length) || !std::isfinite(previous)) {
+      return false;
+    }
+    const double3 direction = ray / previous;
+    const double3 result = center + direction * length;
+    if (!(std::abs(result.x) <= FLT_MAX && std::abs(result.y) <= FLT_MAX &&
+          std::abs(result.z) <= FLT_MAX))
+    {
+      return false;
+    }
+    /* Check the stored coordinates, especially for small handles far from local zero. */
+    const float3 stored(result);
+    const double3 actual = double3(stored) - center;
+    const double actual_length = math::length(actual);
+    if (!(actual_length > 0.0 && std::abs(actual_length - length) <= 1e-5 * length &&
+          math::distance(actual / actual_length, direction) <= 1e-5))
+    {
+      return false;
+    }
+    copy_v3_v3(anchor->vec[side], proposed);
+    copy_v3_v3(anchor->vec[2 - side], stored);
+    return true;
+  }
+};
+
+using EvenHandles = Vector<EvenHandle>;
+
+static void even_handles_free(TransInfo *, TransDataContainer *, TransCustomData *custom)
+{
+  MEM_delete(static_cast<EvenHandles *>(custom->data));
+  custom->data = nullptr;
+}
+
+static bool even_handles_mode(const eTfmMode mode)
+{
+  return ELEM(mode, TFM_TRANSLATION, TFM_ROTATION, TFM_RESIZE, TFM_TRACKBALL);
+}
+
+static bool even_handles_allowed(bContext *C,
+                                 const TransInfo &t,
+                                 const TransDataContainer &tc,
+                                 const Curve &cu,
+                                 const View3D *view)
+{
+  const Object *ob = tc.obedit;
+  if (!C || !view || !even_handles_mode(t.mode) || (t.flag & T_PROP_EDIT) ||
+      t.data_container_len != 1 || tc.custom.type.data || tc.custom.type.free_cb ||
+      ob->type != OB_CURVES_LEGACY || (view->flag2 & V3D_HIDE_OVERLAYS) ||
+      view->overlay.handle_display == CURVE_HANDLE_NONE ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !ED_view3d_axismeld_maya_panel(C) ||
+      !CTX_wm_region_view3d(C) || CTX_data_edit_object(C) != ob || CTX_data_active_object(C) != ob)
+  {
+    return false;
+  }
+  const auto local = [](const ID &id) {
+    return !id.lib && !id.override_library && ID_IS_EDITABLE(&id);
+  };
+  const Scene *scene = CTX_data_scene(C);
+  return scene && local(scene->id) && local(ob->id) && local(cu.id) && cu.id.us == 1 &&
+         !cu.key && !cu.adt && !ob->adt && ob->modifiers.is_empty();
 }
 
 static void createTransCurveVerts(bContext *C, TransInfo *t)
@@ -179,6 +278,8 @@ static void createTransCurveVerts(bContext *C, TransInfo *t)
     copy_m3_m4(mtx, tc->obedit->object_to_world().ptr());
     pseudoinverse_m3_m3(smtx, mtx, PSEUDOINVERSE_EPSILON);
 
+    const bool use_even = even_handles_allowed(C, *t, *tc, *cu, v3d);
+    EvenHandles *even = nullptr;
     TransData *td = tc->data;
     ListBaseT<Nurb> *nurbs = BKE_curve_editNurbs_get(cu);
     for (Nurb &nu : *nurbs) {
@@ -202,6 +303,23 @@ static void createTransCurveVerts(bContext *C, TransInfo *t)
 
             /* Elements that will be transform (not always a match to selection). */
             const int bezt_tx = bezt_select_to_transform_triple_flag(bezt, handle_mode);
+            if (use_even && (bezt->f2 & BEZT_FLAG_AXISMELD_EVEN) &&
+                ELEM(bezt_tx, SEL_F1, SEL_F3) && bezt->h1 == bezt->h2 &&
+                ELEM(bezt->h1, HD_FREE, HD_ALIGN) && !nu.hide && nu.pntsu >= 3 &&
+                ((nu.flagu & CU_NURB_CYCLIC) || (a > 0 && a < nu.pntsu - 1)))
+            {
+              if (!even) {
+                even = MEM_new<EvenHandles>(__func__);
+                tc->custom.type.data = even;
+                tc->custom.type.free_cb = even_handles_free;
+              }
+              const int side = bezt_tx == SEL_F1 ? 0 : 2;
+              even->append(EvenHandle{bezt,
+                                      side,
+                                      float3(bezt->vec[side]),
+                                      float3(bezt->vec[2 - side]),
+                                      float3(0)});
+            }
             has_any_selected |= bezt_tx != 0;
 
             if (is_prop_edit || bezt_tx & SEL_F1) {
@@ -413,6 +531,9 @@ static void recalcData_curve(TransInfo *t)
     Curve *cu = id_cast<Curve *>(tc->obedit->data);
     ListBaseT<Nurb> *nurbs = BKE_curve_editNurbs_get(cu);
     Nurb *nu = nurbs->first();
+    EvenHandles *even = tc->custom.type.free_cb == even_handles_free ?
+                            static_cast<EvenHandles *>(tc->custom.type.data) :
+                            nullptr;
 
     DEG_id_tag_update(tc->obedit->data, ID_RECALC_GEOMETRY);
 
@@ -444,9 +565,27 @@ static void recalcData_curve(TransInfo *t)
         }
       }
 
+      if (even) {
+        for (EvenHandle &handle : *even) {
+          /* Capture the actual snapped proposal before alignment can feed the previous
+           * frame's opposite length back into the selected side. */
+          handle.proposed = float3(handle.anchor->vec[handle.side]);
+          if (CU_IS_2D(cu)) {
+            handle.proposed.z = 0.0f;
+          }
+        }
+      }
+
       /* Normal updating. */
       BKE_curve_dimension_update(cu);
       axismeld_curve_length_update(*t, *tc, nu);
+    }
+    if (even) {
+      for (const EvenHandle &handle : *even) {
+        if (t->state == TRANS_CANCEL || !even_handles_mode(t->mode) || !handle.apply()) {
+          handle.restore();
+        }
+      }
     }
   }
 }
