@@ -74,6 +74,7 @@
 #include "ED_axismeld_layout.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_info.hh"
+#include "ED_mesh_axismeld_connect.hh"
 #include "ED_scene.hh"
 #include "ED_armature.hh"
 #include "ED_screen.hh"
@@ -103,6 +104,8 @@
 #include "UI_resources.hh"
 
 #include "RE_engine.h"
+
+#include "RNA_access.hh"
 
 #include "WM_api.hh"
 #include "WM_toolsystem.hh"
@@ -2292,6 +2295,129 @@ static void draw_camera_selection_note(const int count, const rcti &rect, const 
   }
 }
 
+static void draw_axismeld_connect_preview(const bContext *C,
+                                          ARegion *region,
+                                          View3D *v3d,
+                                          RegionView3D *rv3d)
+{
+  if (G.background || (G.f & G_FLAG_RENDER_VIEWPORT) || G.moving ||
+      (v3d->flag2 & V3D_HIDE_OVERLAYS) || (rv3d->rflag & RV3D_NAVIGATING) ||
+      (v3d->flag & (V3D_XR_SESSION_SURFACE | V3D_XR_SESSION_MIRROR)) ||
+      (v3d->object_type_exclude_viewport & (1 << OB_MESH)) ||
+      region != CTX_wm_region(C) || region->regiontype != RGN_TYPE_WINDOW ||
+      CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH || !WM_draw_region_get_bound_viewport(region) ||
+      !ELEM(CTX_data_scene(C)->toolsettings->selectmode, SCE_SELECT_EDGE, SCE_SELECT_FACE) ||
+      !ED_view3d_axismeld_maya_panel(C))
+  {
+    return;
+  }
+  bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  if (!tool || !STREQ(tool->idname, "builtin.axismeld_connect")) {
+    return;
+  }
+  const Base *base = BKE_view_layer_active_base_get(CTX_data_view_layer(C));
+  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_connect_tool_commit", true);
+  if (!ot || !base || base->object != CTX_data_edit_object(C) || !BASE_VISIBLE(v3d, base) ||
+      ED_view3d_axismeld_camera_hidden(C, base->object))
+  {
+    return;
+  }
+
+  /* A drawing pass must not create or initialize workspace operator properties. */
+  int cuts = 1;
+  float slide = 0.5f, pinch = 0.0f;
+  PointerRNA props;
+  if (WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props)) {
+    if (!RNA_boolean_get(&props, "preview")) {
+      return;
+    }
+    cuts = RNA_int_get(&props, "cuts");
+    slide = RNA_float_get(&props, "slide");
+    pinch = RNA_float_get(&props, "pinch");
+  }
+  Vector<float3> lines;
+  if (!ED_mesh_axismeld_connect_preview(C, cuts, slide, pinch, lines) || lines.is_empty() ||
+      lines.size() % 2 != 0)
+  {
+    return;
+  }
+  const Object *object = DEG_get_evaluated(CTX_data_depsgraph_pointer(C), base->object);
+  if (!object) {
+    return;
+  }
+
+  /* The dashed shader measures distances in projected pixels. Trim the near plane before
+   * projection, and match Overlay's world-space user planes, including quad-view box clip. */
+  float planes[7][4];
+  planes_from_projmat(rv3d->persmat, nullptr, nullptr, nullptr, nullptr, planes[0], nullptr);
+  int count = 1;
+  if (RV3D_CLIPPING_ENABLED(v3d, rv3d)) {
+    const int user_planes = (RV3D_LOCK_FLAGS(rv3d) & RV3D_BOXCLIP) ? 4 : 6;
+    for (int i = 0; i < user_planes; i++) {
+      copy_v4_v4(planes[count++], rv3d->clip[i]);
+    }
+  }
+  uint len = 0;
+  for (int64_t i = 0; i < lines.size(); i += 2) {
+    float3 a, b;
+    mul_v3_m4v3(a, object->object_to_world().ptr(), lines[i]);
+    mul_v3_m4v3(b, object->object_to_world().ptr(), lines[i + 1]);
+    /* clip_segment_v3_plane_n skips parallel planes, even for fully outside segments. */
+    bool outside = false;
+    for (int j = 0; j < count; j++) {
+      if (plane_point_side_v3(planes[j], a) < 0 && plane_point_side_v3(planes[j], b) < 0) {
+        outside = true;
+        break;
+      }
+    }
+    if (!outside && clip_segment_v3_plane_n(a, b, planes, count, lines[len], lines[len + 1]) &&
+        is_finite_v3(lines[len]) && is_finite_v3(lines[len + 1]))
+    {
+      len += 2;
+    }
+  }
+  if (!len) {
+    return;
+  }
+
+  const GPUDepthTest depth = GPU_depth_test_get();
+  const bool write = GPU_depth_mask_get();
+  const float width = GPU_line_width_get();
+  const bool through = XRAY_ENABLED(v3d) || (object->dtx & OB_DRAW_IN_FRONT);
+  GPU_depth_mask(false);
+  GPU_depth_test(through ? GPU_DEPTH_NONE : GPU_DEPTH_LESS_EQUAL);
+  GPU_line_width(1.0f);
+  GPU_matrix_push();
+  GPU_matrix_push_projection();
+  GPU_matrix_set(rv3d->viewmat);
+  GPU_matrix_projection_set(rv3d->winmat);
+  ED_view3d_polygon_offset(rv3d, 1.0f);
+
+  float viewport[4];
+  GPU_viewport_size_get_f(viewport);
+  const uint pos = GPU_vertformat_attr_add(
+      immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_LINE_DASHED_UNIFORM_COLOR);
+  immUniform2fv("viewport_size", &viewport[2]);
+  immUniform1i("colors_len", 0);
+  immUniform1f("dash_width", max_ff(5.0f, 8.0f * UI_SCALE_FAC));
+  immUniform1f("udash_factor", 0.62f);
+  immUniformColor3f(0.12f, 1.0f, 0.28f);
+  immBegin(GPU_PRIM_LINES, len);
+  for (uint i = 0; i < len; i++) {
+    immVertex3fv(pos, lines[i]);
+  }
+  immEnd();
+  immUnbindProgram();
+
+  ED_view3d_polygon_offset(rv3d, 0.0f);
+  GPU_matrix_pop_projection();
+  GPU_matrix_pop();
+  GPU_line_width(width);
+  GPU_depth_test(depth);
+  GPU_depth_mask(write);
+}
+
 void view3d_draw_region_info(const bContext *C, ARegion *region, const int camera_hidden_selected)
 {
   RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
@@ -2300,6 +2426,8 @@ void view3d_draw_region_info(const bContext *C, ARegion *region, const int camer
   Main *bmain = CTX_data_main(C);
   ViewLayer *view_layer = CTX_data_view_layer(C);
   Depsgraph *depsgraph = CTX_data_depsgraph_pointer(C);
+
+  draw_axismeld_connect_preview(C, region, v3d, rv3d);
 
 #ifdef WITH_INPUT_NDOF
   if (U.ndof_flag & NDOF_SHOW_GUIDE_ORBIT_AXIS) {

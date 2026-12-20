@@ -110,6 +110,8 @@ struct RingMenuState {
   bool edge_slide = false, clamp = true, correct_uv = true;
   bool quad_draw = false, auto_weld = true;
   int extend_mode = 0, relax_mode = 0;
+  bool connect = false, preview = true;
+  int drag_mode = 0;
   bool operator==(const RingMenuState &) const = default;
 };
 
@@ -2101,9 +2103,14 @@ static constexpr char offset_root[] = "tools.offset_loop";
 static constexpr char edge_slide_root[] = "tools.edge_slide";
 static constexpr char quad_draw_root[] = "tools.quad_draw";
 static constexpr char quad_draw_operator[] = "AXISMELD_OT_quad_draw";
+static constexpr char connect_root[] = "tools.connect";
+static constexpr char connect_operator[] = "AXISMELD_OT_connect_tool_commit";
 
 static const char *ring_menu_root(const RingMenuState &state)
 {
+  if (state.connect) {
+    return connect_root;
+  }
   if (state.quad_draw) {
     return quad_draw_root;
   }
@@ -2114,6 +2121,7 @@ enum class RingSetting {
   Slide = 0, Relative = 1, Equal = 2, Multiple = 3, Flip, Flow, More, Less, Auto,
   Smoothing, Half, Percent, Clamp, CorrectUV,
   AutoWeld, Extend, Relax,
+  ConnectDrag, ConnectPreview,
 };
 struct RingChoice {
   const char *id, *direction, *en, *zh;
@@ -2168,8 +2176,18 @@ static constexpr RingChoice quad_draw_choices[] = {
     {"tools.quad_draw.all", "NW", "Relax All", "松弛全部点", RingSetting::Relax, 0, 3},
 };
 
+static constexpr RingChoice connect_choices[] = {
+    {"tools.connect.slide", "N", "Slide", "滑移", RingSetting::ConnectDrag, 0, 0},
+    {"tools.connect.segments", "E", "Segments", "分段", RingSetting::ConnectDrag, 0, 1},
+    {"tools.connect.pinch", "S", "Pinch", "收拢", RingSetting::ConnectDrag, 0, 2},
+    {"tools.connect.preview", "W", "Show Preview", "显示预览", RingSetting::ConnectPreview},
+};
+
 static Span<RingChoice> ring_menu_choices(const RingMenuState &state)
 {
+  if (state.connect) {
+    return Span<RingChoice>(connect_choices);
+  }
   if (state.quad_draw) {
     return Span<RingChoice>(quad_draw_choices);
   }
@@ -2204,9 +2222,11 @@ static bool ring_menu_state(bContext *C, const std::string_view root, RingMenuSt
   state.object_uid = object->id.session_uid;
   state.mesh_uid = static_cast<const ID *>(object->data)->session_uid;
   state.session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
-  if (root == quad_draw_root) {
-    wmOperatorType *ot = WM_operatortype_find(quad_draw_operator, true);
-    if (!tool || !STREQ(tool->idname, "builtin.axismeld_quad_draw") || !ot || G.moving ||
+  if (root == quad_draw_root || root == connect_root) {
+    const bool connect = root == connect_root;
+    const char *tool_id = connect ? "builtin.axismeld_connect" : "builtin.axismeld_quad_draw";
+    wmOperatorType *ot = WM_operatortype_find(connect ? connect_operator : quad_draw_operator, true);
+    if (!tool || !STREQ(tool->idname, tool_id) || !ot || G.moving ||
         WM_operator_find_modal_by_type(CTX_wm_window(C), ot) || !WM_operator_poll(C, ot))
     {
       return false;
@@ -2234,6 +2254,18 @@ static bool ring_menu_state(bContext *C, const std::string_view root, RingMenuSt
       mode = RNA_property_enum_get(&props, prop);
       return mode >= 0 && mode < index;
     };
+    if (connect) {
+      PropertyRNA *preview = RNA_struct_find_property(&props, "preview");
+      if (!preview || RNA_property_type(preview) != PROP_BOOLEAN ||
+          RNA_property_array_check(preview) ||
+          !read_mode("drag_mode", {"SLIDE", "SEGMENTS", "PINCH"}, state.drag_mode))
+      {
+        return false;
+      }
+      state.connect = true;
+      state.preview = RNA_property_boolean_get(&props, preview);
+      return true;
+    }
     PropertyRNA *weld = RNA_struct_find_property(&props, "auto_weld");
     if (!weld || RNA_property_type(weld) != PROP_BOOLEAN || RNA_property_array_check(weld) ||
         !read_mode("extend_mode", {"EDGE", "LOOP", "BORDER"}, state.extend_mode) ||
@@ -2384,7 +2416,12 @@ static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
     if (item.enabled) {
       item.command = item.id;
     }
-    if (state.quad_draw) {
+    if (state.connect) {
+      const bool preview = setting == RingSetting::ConnectPreview;
+      item.indicator = preview ? "checkbox" : "radio";
+      item.checked = preview ? state.preview : state.drag_mode == choice.mode;
+    }
+    else if (state.quad_draw) {
       const bool weld = setting == RingSetting::AutoWeld;
       item.indicator = weld ? "checkbox" : "radio";
       item.checked = weld ? state.auto_weld :
@@ -2453,7 +2490,7 @@ static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
       root.children.push_back(std::move(item));
     }
   }
-  if (!state.edge_slide && !state.quad_draw) {
+  if (!state.edge_slide && !state.quad_draw && !state.connect) {
     root.children.push_back(std::move(count));
   }
   snapshot.menus.push_back(std::move(root));
@@ -2467,6 +2504,25 @@ static bool ring_menu_apply(bContext *C, const RingMenuState &expected, const Ri
       !ring_choice_enabled(state, setting))
   {
     return false;
+  }
+  if (state.connect) {
+    if (!ELEM(setting, RingSetting::ConnectDrag, RingSetting::ConnectPreview)) {
+      return false;
+    }
+    if (setting == RingSetting::ConnectDrag && choice.mode == state.drag_mode) {
+      return true;
+    }
+    wmOperatorType *ot = WM_operatortype_find(connect_operator, false);
+    PointerRNA props;
+    WM_toolsystem_ref_properties_ensure_from_operator(WM_toolsystem_ref_from_context(C), ot, &props);
+    if (setting == RingSetting::ConnectPreview) {
+      RNA_boolean_set(&props, "preview", !state.preview);
+    }
+    else {
+      RNA_enum_set(&props, "drag_mode", choice.mode);
+    }
+    ED_area_tag_redraw(CTX_wm_area(C));
+    return true;
   }
   if (state.quad_draw) {
     if (!ELEM(setting, RingSetting::AutoWeld, RingSetting::Extend, RingSetting::Relax)) {
@@ -2670,7 +2726,8 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
     }
   }
   if (data.tool_root == loopcut_root || data.tool_root == offset_root ||
-      data.tool_root == edge_slide_root || data.tool_root == quad_draw_root)
+      data.tool_root == edge_slide_root || data.tool_root == quad_draw_root ||
+      data.tool_root == connect_root)
   {
     if (data.tool_root == ring_menu_root(data.ring_state) &&
         data.direct_context_session && leaf.enabled && leaf.kind == MenuKind::Command &&
@@ -3279,7 +3336,8 @@ static wmOperatorStatus start_hotbox(bContext *C,
   const bool mask = mask_tool_root(tool_root);
   const bool knife = tool_root == knife_root;
   const bool loopcut = tool_root == loopcut_root || tool_root == offset_root ||
-                       tool_root == edge_slide_root || tool_root == quad_draw_root;
+                       tool_root == edge_slide_root || tool_root == quad_draw_root ||
+                       tool_root == connect_root;
   const bool personal = personal_marking_root(tool_root);
   const bool tool = key_mark || personal || mask || knife || loopcut ||
                     tool_root == "tools.select" || tool_root == "tools.move" ||
@@ -3395,7 +3453,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
       continue;
     }
     if (!paint_space && tool_root != edge_slide_root && tool_root != quad_draw_root &&
-        handler.type == WM_HANDLER_TYPE_OP &&
+        tool_root != connect_root && handler.type == WM_HANDLER_TYPE_OP &&
         (tool_root.empty() || (modeling && !object_modeling) || (direct_context && !conversion)) &&
         WM_modal_tool_browse(C, reinterpret_cast<const wmEventHandler_Op *>(&handler), event))
     {

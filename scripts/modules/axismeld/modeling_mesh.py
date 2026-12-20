@@ -544,17 +544,17 @@ _edit('mesh.extrude_region.options', 'Extrude Options', 'axismeld.extrude_option
 _edit('mesh.connect_path.options', 'Connect Components Options', 'axismeld.connect_options',
       requires='two_vertices', section=('Components',), maya=('ConnectComponentsOptions',),
       invoke=True, replayable=False, source='scripts/modules/axismeld/connect_options.py',
-      difference='Choose a vertex path, same-face connections, or equal cuts on a quad strip.')
+      difference='Choose a vertex path or adjust slide, segments and pinch on a quad strip.')
 _edit('mesh.connect_components', 'Connect Edge or Face Strip', 'mesh.axismeld_connect_components',
       kwargs={'cuts': 1},
-      requires='edges', section=('Components',), maya=('ConnectComponents',), replayable=False,
+      requires='two_edges', section=('Components',), maya=('ConnectComponents',), replayable=False,
       source='source/blender/editors/mesh/editmesh_axismeld_connect.cc',
       difference='One midpoint cut across selected opposite edges or adjacent quads. End faces use opposite edges.')
 
 _add('tool.mesh_connect', 'Connect Tool', 'Mesh Tools', 'wm.tool_set_by_id', modes=_M,
      section=('Tools',), requires='mesh', kwargs={'name': 'builtin.axismeld_connect'}, undo=False,
      replayable=False, maya=('EnterConnectTool',), source='scripts/modules/axismeld/connect_tool.py',
-     difference='Select two vertices or a quad strip, then use Connect in Tool Settings')
+     difference='Select vertices, an edge or a quad strip. Middle-drag to adjust, Enter to connect.')
 _add('mesh.connect_edges', 'Connect Selected Edges', 'Mesh Tools', 'axismeld.connect_edges',
      modes=_M, section=('Tools',), requires='edges', invoke=True, replayable=False,
      maya=('EnterConnectTool',), source='scripts/modules/axismeld/connect_edges.py',

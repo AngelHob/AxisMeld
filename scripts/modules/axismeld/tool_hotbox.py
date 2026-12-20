@@ -42,6 +42,7 @@ DIRECT_TOOL_MENUS = {
     'builtin.offset_edge_loop_cut': 'tools.offset_loop',
     'builtin.edge_slide': 'tools.edge_slide',
     'builtin.axismeld_quad_draw': 'tools.quad_draw',
+    'builtin.axismeld_connect': 'tools.connect',
 }
 
 

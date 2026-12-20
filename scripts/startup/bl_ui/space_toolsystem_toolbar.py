@@ -914,7 +914,7 @@ class _defs_edit_mesh:
         return dict(
             idname="builtin.axismeld_connect",
             label="Connect Tool",
-            description="Select two vertices or a quad strip, then use Connect in Tool Settings",
+            description="Select vertices, an edge or a quad strip. Middle-drag to adjust, Enter to connect.",
             icon="ops.mesh.axismeld_connect",
             operator="axismeld.connect_tool_commit",
             keymap="3D View Tool: Select Box",

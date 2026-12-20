@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R423–R427 · 交互连接工具（开发中）
+
+- [连接工具](development/2026-12-20-connect-gesture.md)的[面带](development/2026-12-20-connectstrip.md)、[虚线预览](development/2026-12-20-connectdashes.md)与[中键调参](development/2026-12-20-connectdrag.md)共用原注册入口。
+
 ## 2026-12-20 · R412–R422 · 边界附加与创建多边形（开发中）
 
 - [边界附加](development/2026-12-20-append-polygon.md)、[创建多边形](development/2026-12-20-polyfacetdiv.md) 和[最近工具](development/2026-12-20-recentdraw.md)已接入。继续推进建模工具的预览、参数拖动和工具交接。

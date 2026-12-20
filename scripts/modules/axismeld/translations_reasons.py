@@ -7,6 +7,8 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Choose a vertex path or adjust slide, segments and pinch on a quad strip.': '选择顶点路径，或调整四边面带上的滑移、分段与收拢。',
+    'Select vertices, an edge or a quad strip. Middle-drag to adjust, Enter to connect.': '选择顶点、一条边或四边面带。中键拖动调整，按 Enter 连接。',
     'Click an open edge, add corners or boundary edges, then press Enter to append a face': '单击开放边，再添加角点或边界边，按 Enter 附加新面',
     'Append source changed. Start again on an open edge.': '来源已改变。请重新单击开放边。',
     'Choose a visible drawing plane or turn off Keep New Faces Planar': '请选择可见的绘制平面，或关闭“保持新面共面”',

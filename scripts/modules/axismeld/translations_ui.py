@@ -6,6 +6,23 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Extend Single Edge': '沿单边扩展',
+    'Follow opposite edges across quads': '沿四边面的对边扩展',
+    'Number of connections': '连接数',
+    'Center along the strip': '沿面带移动连接中心',
+    'Bring connections together': '让连接边彼此靠近',
+    'Connections overlap. Adjust the spacing or selection': '连接重叠，请调整间距或选择范围',
+    'Adjust Connect': '调整连接参数',
+    'Middle Drag': '中键拖动',
+    'Pinch': '收拢',
+    'Slide': '滑移',
+    'Show Preview': '显示预览',
+    'Release to keep · Esc to restore': '松开保留 · Esc 恢复',
+    'Pinch requires at least two segments': '至少需要两段才能调整收拢',
+    'Move the inserted edges along the strip': '沿四边面带滑移新插入的边',
+    'Change the number of connecting edges': '更改连接边的数量',
+    'Adjust the distance between connecting edges': '调整连接边之间的距离',
+    'Middle-drag adjusts the active value.': '中键拖动可调整当前参数。',
     'Divisions per Edge': '每边划分数',
     'Keep New Faces Planar': '保持新面共面',
     'Rotation Angle': '旋转角度',

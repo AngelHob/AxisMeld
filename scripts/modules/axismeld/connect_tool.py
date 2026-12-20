@@ -4,9 +4,9 @@
 
 import bmesh
 import bpy
-from bpy.props import EnumProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
-from . import menubar_runtime
+from . import connect_drag, menubar_runtime
 from .cleanup_selection import _text
 
 
@@ -49,6 +49,33 @@ def draw_settings(context, layout, tool):
     draw_options(context, layout, tool)
 
 
+def draw_parameters(context, layout, props, *, interactive=False):
+    compact = context.region.type in {'TOOL_HEADER', 'HEADER'}
+    controls = layout if compact else layout.column(align=True)
+    for mode, field, en, zh in (('SLIDE', 'slide', 'Slide', '滑移'),
+                                ('SEGMENTS', 'cuts', 'Segments', '分段'),
+                                ('PINCH', 'pinch', 'Pinch', '收拢')):
+        row = controls.row(align=True)
+        row.use_property_split = False
+        title = _text(context, en, zh)
+        if interactive:
+            if not compact:
+                axis = row.row(align=True)
+                axis.ui_units_x = 4.8
+                axis.prop_enum(props, 'drag_mode', mode, text=title, translate=False)
+                title = ''
+        value = row.row(align=True)
+        value.active = field != 'pinch' or props.cuts > 1
+        value.prop(props, field, text=title, slider=(field != 'cuts'), translate=False)
+    if interactive:
+        if compact:
+            layout.prop(props, 'drag_mode', text='')
+        layout.prop(props, 'preview', text=_text(context, 'Show Preview', '显示预览'), toggle=True, translate=False)
+        if not compact:
+            layout.label(text=_text(context, 'Middle-drag adjusts the active value.',
+                                    '中键拖动可调整当前参数。'), translate=False)
+
+
 def draw_options(context, layout, tool):
     domain = _domain(context)
     box = tool.operator_properties('view3d.select_box')
@@ -64,7 +91,7 @@ def draw_options(context, layout, tool):
         row.prop_enum(props, 'method', 'PATH', text=_text(context, 'Vertex Path', '顶点路径'), translate=False)
         row.prop_enum(props, 'method', 'PAIRS', text=_text(context, 'Within Faces', '面内连接'), translate=False)
     elif domain in {'EDGE', 'FACE'}:
-        layout.prop(props, 'cuts', text=_text(context, 'Equal Cuts', '等分切线数'), translate=False)
+        draw_parameters(context, layout, props, interactive=True)
         cuts = props.cuts
     target = _target(context)
     source = menubar_runtime.source_token(context)
@@ -76,6 +103,8 @@ def draw_options(context, layout, tool):
     button.source = source
     button.target = target
     button.cuts = cuts
+    button.slide = props.slide
+    button.pinch = props.pinch
     button.method = props.method if domain == 'VERT' else 'PATH'
 
 
@@ -129,7 +158,7 @@ def _quad_pairs(bm):
     return bool(pairs) and all(not v.select or v in covered for v in bm.verts)
 
 
-def _commit(context, domain, cuts, method='PATH'):
+def _commit(context, domain, cuts, method='PATH', *, slide=0.5, pinch=0.0):
     from .modeling_mesh_ops import _connect_path
 
     obj = context.edit_object
@@ -151,13 +180,21 @@ def _commit(context, domain, cuts, method='PATH'):
         if obj.data.total_vert_sel != 2 or not _connect_path(context):
             return {'CANCELLED'}
         op = bpy.ops.mesh.vert_connect_path
-    elif domain == 'EDGE' and cuts > 1:
-        if not _multi_safe(bm, cuts) or not bpy.ops.axismeld.connect_edges.poll():
+    elif (domain == 'EDGE' and cuts > 1 and
+          'tool_strip' not in bpy.ops.mesh.axismeld_connect_components.get_rna_type().properties):
+        if (cuts > 32 or slide != 0.5 or pinch != 0.0 or not _multi_safe(bm, cuts)
+                or not bpy.ops.axismeld.connect_edges.poll()):
             return {'CANCELLED'}
         return bpy.ops.axismeld.connect_edges('EXEC_DEFAULT', False, cuts=cuts)
     else:
         op = bpy.ops.mesh.axismeld_connect_components
-        return op('EXEC_DEFAULT', False, cuts=cuts) if op.poll() else {'CANCELLED'}
+        if not op.poll():
+            return {'CANCELLED'}
+        if 'tool_strip' not in op.get_rna_type().properties:
+            if cuts > 32 or slide != 0.5 or (cuts > 1 and pinch != 0.0):
+                return {'CANCELLED'}
+            return op('EXEC_DEFAULT', False, cuts=cuts)
+        return op('EXEC_DEFAULT', False, cuts=cuts, tool_strip=True, slide=slide, pinch=pinch if cuts > 1 else 0.0)
     return op('EXEC_DEFAULT', False) if op.poll() else {'CANCELLED'}
 
 
@@ -173,7 +210,16 @@ class AXISMELD_OT_connect_tool_commit(bpy.types.Operator):
         ('PATH', 'Vertex Path', 'Connect two unconnected vertices along a path'),
         ('PAIRS', 'Within Faces', 'Connect selected opposite corners within convex quads')),
         default='PATH', options={'SKIP_SAVE'})
-    cuts: IntProperty(name='Equal Cuts', min=1, max=32, default=1, options={'SKIP_SAVE'})
+    cuts: IntProperty(name='Segments', min=1, max=50, soft_max=12, default=1, options={'SKIP_SAVE'})
+    slide: FloatProperty(name='Slide', min=0.01, max=0.99, default=0.5, precision=3, options={'SKIP_SAVE'})
+    pinch: FloatProperty(name='Pinch', min=-0.99, max=10, soft_max=1, default=0.0, precision=3,
+                         options={'SKIP_SAVE'})
+    drag_mode: EnumProperty(name='Middle Drag', items=(
+        ('SLIDE', 'Slide', 'Move the inserted edges along the strip', 0),
+        ('SEGMENTS', 'Segments', 'Change the number of connecting edges', 1),
+        ('PINCH', 'Pinch', 'Adjust the distance between connecting edges', 2)),
+        default='SLIDE', options={'SKIP_SAVE'})
+    preview: BoolProperty(name='Show Preview', default=True, options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
         from .keymap import connect_key_free
@@ -194,6 +240,7 @@ class AXISMELD_OT_connect_tool_commit(bpy.types.Operator):
         props = tool.operator_properties(self.bl_idname)
         domain = _domain(context)
         self.cuts = props.cuts if domain in {'EDGE', 'FACE'} else 1
+        self.slide, self.pinch = props.slide, props.pinch
         self.method = props.method if domain == 'VERT' else 'PATH'
         return self.execute(context)
 
@@ -208,16 +255,16 @@ class AXISMELD_OT_connect_tool_commit(bpy.types.Operator):
             if (not tool or tool.idname != TOOL or not domain or _target(ctx) != self.target or
                     ctx.window_manager.is_interface_locked):
                 return {'CANCELLED'}
-            result = _commit(ctx, domain, self.cuts, self.method)
+            result = _commit(ctx, domain, self.cuts, self.method, slide=self.slide, pinch=self.pinch)
             if 'FINISHED' not in result and domain == 'VERT' and self.method == 'PAIRS':
                 self.report({'INFO'}, _text(ctx,
                     'Show the complete mesh. Select one unconnected diagonal per convex quad, with no extra vertices.',
                     '请显示完整网格，每个待切凸四边面只选一对未连接的对角点，不要多选其他点。'))
             elif 'FINISHED' not in result:
                 self.report({'INFO'}, _text(ctx,
-                    'Show the complete mesh. Select two unconnected vertices or one continuous quad strip.',
-                    '请显示完整网格，选择两个未直接相连的点，或一条连续四边面带上的对边或面。'))
+                    'Show the complete mesh. Select two vertices, an edge ring or a continuous quad strip.',
+                    '请显示完整网格，选择两个未相连的顶点、一条边、连续对边或四边面带。'))
             return result
 
 
-classes = (AXISMELD_OT_connect_tool_commit,)
+classes = (AXISMELD_OT_connect_tool_commit, *connect_drag.classes)

@@ -341,6 +341,12 @@ def generate_keymaps(base, bindings):
                     shift = dict(press, shift=True)
                     if not any(overlaps(other, shift) for _, other, _ in items):
                         items.insert(index + 1, ('mesh.loopcut', shift, {'properties': props.copy()}))
+        if (name == '3D View Tool: Select Box' and not args.get('modal') and
+                args.get('space_type') == 'VIEW_3D' and args.get('region_type', 'WINDOW') == 'WINDOW'):
+            # Connect uses Select Box itself. Other tools keep their original mouse bindings.
+            drag = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}
+            if not any(evt and overlaps(evt, drag) for _, evt in binding_events(bindings)):
+                content['items'].insert(0, ('axismeld.connect_drag', drag, None))
         if (name == '3D View Tool: Edit Mesh, Knife' and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
             # The running Knife keeps its own modal map. These gestures are for an idle tool.

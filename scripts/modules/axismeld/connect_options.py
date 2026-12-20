@@ -4,7 +4,7 @@
 
 import bmesh
 import bpy
-from bpy.props import EnumProperty, IntProperty
+from bpy.props import EnumProperty, FloatProperty, IntProperty
 
 from . import menubar_runtime
 from .normal_options import selection_signature
@@ -16,7 +16,8 @@ def _available(context):
         return False
     if context.tool_settings.mesh_select_mode[0]:
         return any(obj.data.total_vert_sel >= 2 for obj in context.objects_in_mode_unique_data)
-    return bpy.ops.mesh.axismeld_connect_components.poll()
+    return (context.edit_object is not None and context.edit_object.data.total_edge_sel >= 2
+            and bpy.ops.mesh.axismeld_connect_components.poll())
 
 
 def _snapshot(context):
@@ -42,7 +43,10 @@ class AXISMELD_OT_connect_options(bpy.types.Operator):
         ('PATH', 'Vertex Path', 'Connect vertices in selection history order'),
         ('PAIRS', 'Within Faces', 'Connect selected vertices sharing a face')),
         options={'SKIP_SAVE'})
-    cuts: IntProperty(name='Equal Cuts', min=1, max=32, default=1, options={'SKIP_SAVE'})
+    cuts: IntProperty(name='Segments', min=1, max=50, soft_max=12, default=1, options={'SKIP_SAVE'})
+    slide: FloatProperty(name='Slide', min=0.01, max=0.99, default=0.5, precision=3, options={'SKIP_SAVE'})
+    pinch: FloatProperty(name='Pinch', min=-0.99, max=10, soft_max=1, default=0, precision=3,
+                         options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -61,7 +65,8 @@ class AXISMELD_OT_connect_options(bpy.types.Operator):
         if self._vertex:
             self.layout.prop(self, 'method', expand=True)
         else:
-            self.layout.prop(self, 'cuts')
+            from .connect_tool import draw_parameters
+            draw_parameters(context, self.layout, self)
             self.layout.label(text='Use opposite edges or a strip of adjacent quads.', icon='INFO')
 
     def execute(self, context):
@@ -83,7 +88,8 @@ class AXISMELD_OT_connect_options(bpy.types.Operator):
                     return {'CANCELLED'}
                 op = modeling_adapter.operation(modeling_adapter.resolve(ctx, key))
                 return op('EXEC_DEFAULT', False)
-            return bpy.ops.mesh.axismeld_connect_components('EXEC_DEFAULT', False, cuts=self.cuts)
+            return bpy.ops.mesh.axismeld_connect_components('EXEC_DEFAULT', False, cuts=self.cuts,
+                                                            slide=self.slide, pinch=self.pinch if self.cuts > 1 else 0.0)
 
 
 COMMAND_POLLS = {'mesh.connect_path.options': _available}
