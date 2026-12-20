@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Assign Material to Selected Faces': '为选中面指定材质',
+    'Material Attributes for Selected Faces': '选中面的材质属性',
     'Window Layout': '窗口布局',
     'Split Outliner Horizontally': '上下分栏显示大纲',
     'Split Outliner Vertically': '左右分栏显示大纲',

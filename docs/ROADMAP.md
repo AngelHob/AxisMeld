@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R657、R659–R660 · 选中面的右键材质操作（开发中）
+
+- [编辑面的右键菜单](development/2026-12-20-edit-face-material-menu.md)连接[材质复用](development/2026-12-20-faceshader.md)和[面材质属性](development/2026-12-20-edit-face-material-attributes.md)。
+
 ## 2026-12-20 · R655–R656、R658 · 大纲窗口布局与材质选择（开发中）
 
 - [大纲窗口布局](development/2026-12-20-outliner-window-layout.md)使用[原生分栏](development/2026-12-20-treesplit.md)，并按[材质目标](development/2026-12-20-treematerial.md)说明原生命令作用。

@@ -7,6 +7,8 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'No matching material slot is available': '没有可明确匹配的材质槽',
+    'No material is assigned to this mesh': '此网格尚未指定材质',
     'Match the selected handle to its opposite or average both at a selected anchor. Keep lengths equal during subsequent transforms.': '选中单侧手柄时匹配另一侧长度，选中锚点时取两侧平均值。后续拖动保持等长。',
     'Remove the equal-length lock without moving handles or changing their type.': '解除等长锁，保留手柄位置和类型。',
     'Select an interior or cyclic anchor with two free or two aligned handles on one local static curve': '在本地静态曲线上选择内部或循环锚点，两侧手柄须同为自由或同为对齐',

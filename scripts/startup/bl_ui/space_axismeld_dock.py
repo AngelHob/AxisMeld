@@ -2203,7 +2203,7 @@ class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
         VIEW3D_PT_collections.draw(self, context)
 
 
-# Only the selected role is view-local. Never retain references to scene data across draws.
+# View-local tab and optional face material identity. Never retain RNA references across draws.
 _attribute_tabs = {}
 _ATTRIBUTE_LABELS = {
     'OBJECT': ('Object', '对象', 'OBJECT_DATA'),
@@ -2277,10 +2277,14 @@ def _channel_shape(layout, context, obj):
 
 
 def _attribute_page(context, pages):
+    key = _attribute_view(context)
+    saved = _attribute_tabs.get(key)
+    obj = context.active_object
+    if saved and len(saved) > 3 and (not obj or not pages or saved[:2] != (obj.session_uid, context.mode)):
+        # Do not carry a face preview across a change of object or mode.
+        _attribute_tabs[key] = saved = saved[:3]
     if not pages:
         return None
-    obj = context.active_object
-    saved = _attribute_tabs.get(_attribute_view(context))
     if saved and saved[:2] == (obj.session_uid, context.mode) and saved[2] in pages:
         return saved[2]
     if 'BONE' in pages:
@@ -2290,7 +2294,7 @@ def _attribute_page(context, pages):
     return 'OBJECT'
 
 
-def _remember_attribute_page(context, obj, page):
+def _remember_attribute_page(context, obj, page, *, face_material=None):
     attribute_focus.follow(context)
     attribute_pin.follow(context)
     key = _attribute_view(context)
@@ -2301,6 +2305,8 @@ def _remember_attribute_page(context, obj, page):
         for stale in _attribute_tabs.keys() - live:
             del _attribute_tabs[stale]
     _attribute_tabs[key] = (obj.session_uid, context.mode, page)
+    if face_material is not None:
+        _attribute_tabs[key] += (face_material,)
 
 
 def _attribute_pin(context, page):
@@ -2498,6 +2504,32 @@ def _material_properties(layout, context, material, *, pinned=False):
 
 
 def _draw_attribute_material(layout, context, obj):
+    saved = _attribute_tabs.get(_attribute_view(context))
+    if (context.mode == 'EDIT_MESH' and saved and len(saved) > 3 and
+            saved[:3] == (obj.session_uid, context.mode, 'MATERIAL')):
+        from .space_axismeld_layout import _t
+        mesh_uid, index, material_uid = saved[3]
+        row = layout.row()
+        row.operator_context = 'EXEC_DEFAULT'
+        back = row.operator('axismeld.attribute_tab', icon='BACK',
+                            text=_t(context, 'Back to Active Material Slot', '返回活动材质槽'), translate=False)
+        back.page, back.token = 'MATERIAL', _attribute_token(context)
+        slot = obj.material_slots[index] if (obj.data.session_uid == mesh_uid and
+                                              0 <= index < len(obj.material_slots)) else None
+        mat = slot.material if slot and slot.link == 'DATA' else None
+        if (not mat or mat.session_uid != material_uid or mat.library or mat.override_library or mat.is_evaluated):
+            layout.label(text=_t(context, 'Face material unavailable', '该面材质已不可用'),
+                         icon='ERROR', translate=False)
+            return
+        # Changing active_material_index would also set BMEditMesh.mat_nr for new faces.
+        body = layout.column()
+        body.context_string_set('axismeld_pinned_attribute', '1')
+        body.use_property_decorate = False
+        body.enabled = (mat.is_editable and not context.screen.is_animation_playing and
+                        not context.window_manager.is_interface_locked)
+        body.prop(mat, 'name', text=_t(context, 'Face Material', '面材质'), translate=False, icon='MATERIAL')
+        _material_properties(body, context, mat, pinned=True)
+        return
     if len(obj.material_slots) > 1:
         layout.template_list('MATERIAL_UL_matslots', 'axismeld', obj, 'material_slots',
                              obj, 'active_material_index', rows=2)

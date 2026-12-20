@@ -217,6 +217,10 @@ def _search_unstarred(_self, _context, _text):
 
 
 def _owner(context):
+    if context.mode == 'EDIT_MESH':
+        from . import face_material_assign
+        snapshot = face_material_assign.inspect_faces(context, MANAGE)
+        return ('EDIT_MESH', snapshot) if snapshot else None
     if not _active(context):
         return None
     token = menubar_runtime.source_token(context)
@@ -244,10 +248,15 @@ class AXISMELD_OT_material_favorites(bpy.types.Operator):
         if not self._source or not self._choices:
             return {'CANCELLED'}
         self._initial = _favorites.intersection(self._choices.values())
-        mat = context.active_object.active_material
-        local = mat is not None and self._choices.get(mat.name) == mat.session_uid
-        self.existing = mat.name if local and mat.session_uid not in self._initial else ''
-        self.favorite = mat.name if local and mat.session_uid in self._initial else ''
+        if context.mode == 'EDIT_MESH':
+            used = self._source[1][1]
+            uid, _, name = used[0] if len(used) == 1 else (None, None, '')
+        else:
+            mat = context.active_object.active_material
+            uid, name = (mat.session_uid, mat.name) if mat else (None, '')
+        local = uid is not None and self._choices.get(name) == uid
+        self.existing = name if local and uid not in self._initial else ''
+        self.favorite = name if local and uid in self._initial else ''
         self.remove = False
         return context.window_manager.invoke_props_dialog(
             self, width=380, title=_text(context, 'Manage Session Favorites', '管理本次会话收藏'),

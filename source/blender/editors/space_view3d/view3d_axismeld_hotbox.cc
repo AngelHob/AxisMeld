@@ -1496,7 +1496,9 @@ static Base *component_captured_base(bContext *C,
 
 static bool component_face_material_command(const std::string_view command)
 {
-  return command == "context.assign_new_material" || command == "context.assign_surface_material";
+  return command == "context.assign_new_material" || command == "context.assign_surface_material" ||
+         command == "context.assign_existing_material" || command == "context.assign_favorite_material" ||
+         command == "context.material_favorites" || command == "context.material_attributes";
 }
 
 static bool component_selected_context(bContext *C, const HotboxData &data)
