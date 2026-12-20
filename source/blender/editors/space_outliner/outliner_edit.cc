@@ -61,6 +61,7 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_interface_c.hh"
 #include "UI_interface_layout.hh"
@@ -1803,6 +1804,19 @@ static wmOperatorStatus outliner_show_active_exec(bContext *C, wmOperator *op)
     return outliner_axismeld_reveal_selected(C, op);
   }
   SpaceOutliner *space_outliner = CTX_wm_space_outliner(C);
+  if (RNA_boolean_get(op->ptr, "axismeld_reveal") &&
+      space_outliner->outlinevis == SO_VIEW_LAYER && (space_outliner->flag & SO_SYNC_SELECT) &&
+      CTX_data_mode_enum(C) == CTX_MODE_OBJECT && screen_maya_view_interface(CTX_wm_window(C)))
+  {
+    ViewLayer *layer = CTX_data_view_layer(C);
+    BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+    for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+      if (base.flag & BASE_SELECTED) {
+        return outliner_axismeld_reveal_selected(C, op);
+      }
+    }
+    /* No object selection. Still let the native operator find a collection. */
+  }
   const Scene *scene = CTX_data_scene(C);
   ViewLayer *view_layer = CTX_data_view_layer(C);
   ARegion *region = CTX_wm_region(C);
@@ -1851,6 +1865,9 @@ void OUTLINER_OT_show_active(wmOperatorType *ot)
   ot->exec = outliner_show_active_exec;
   ot->poll = ED_operator_region_outliner_active;
   ot->get_description = [](bContext *, wmOperatorType *, PointerRNA *ptr) -> std::string {
+    if (ptr && RNA_boolean_get(ptr, "axismeld_reveal")) {
+      return TIP_("Reveal selected object paths in a synchronized Maya Outliner or show the active item");
+    }
     if (ptr && RNA_boolean_get(ptr, "axismeld_selected_paths")) {
       return TIP_("Expand paths to selected objects in this Outliner without changing filters");
     }
@@ -1859,6 +1876,8 @@ void OUTLINER_OT_show_active(wmOperatorType *ot)
 
   PropertyRNA *prop = RNA_def_boolean(
       ot->srna, "axismeld_selected_paths", false, "Reveal Selected Object Paths", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "axismeld_reveal", false, "Reveal Selection", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

@@ -3,7 +3,7 @@
 """Object node fields in the Attribute Editor. No operator depends on the current selection."""
 
 from axismeld.channel_actions import rotation_path
-from .space_axismeld_layout import _t
+from .space_axismeld_layout import _t, is_maya_panel
 
 
 def _vector(layout, obj, prop, locks, label):
@@ -49,6 +49,23 @@ def draw(layout, context, obj, *, pinned=False):
     layout.prop(obj, 'color')
     layout.prop(obj, 'show_name')
     layout.prop(obj, 'show_in_front')
+    if context.mode == 'OBJECT' and is_maya_panel(context):
+        # Use the resolved page object even while a different object is active.
+        row = layout.row(align=True)
+        row.enabled = can_edit
+        hide = row.row(align=True)
+        hide.enabled = not obj.is_property_readonly('axismeld_hide_in_outliner')
+        hide.prop(obj, 'axismeld_hide_in_outliner', text=_t(context, 'Hide in Outliner', '大纲隐藏'),
+                  translate=False)
+        toggle = row.row(align=True)
+        toggle.enabled = not obj.is_property_readonly('axismeld_use_outliner_color')
+        toggle.prop(obj, 'axismeld_use_outliner_color', text=_t(context, 'Name Color', '名称颜色'),
+                    translate=False)
+        swatch = row.row(align=True)
+        swatch.enabled = (obj.axismeld_use_outliner_color and
+                          not obj.is_property_readonly('axismeld_outliner_color'))
+        swatch.ui_units_x = 1.8
+        swatch.prop(obj, 'axismeld_outliner_color', text='')
     header, body = layout.panel('AXISMELD_PT_attribute_visibility', default_closed=True)
     header.label(text=_t(context, 'Visibility', '可见性'), translate=False)
     if body:

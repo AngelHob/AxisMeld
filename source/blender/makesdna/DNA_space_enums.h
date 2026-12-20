@@ -157,6 +157,9 @@ enum eSpaceOutliner_Flag : short {
   SO_SCROLL_TO_ACTIVE = (1 << 7),
   SO_EXPAND_ON_FOCUS = (1 << 8),
   SO_USERS_COLUMN = (1 << 9),
+  /** Maya layout overrides. They never clear the object's own display metadata. */
+  SO_AXISMELD_IGNORE_HIDDEN = (1 << 10),
+  SO_AXISMELD_IGNORE_COLORS = (1 << 11),
 };
 ENUM_OPERATORS(eSpaceOutliner_Flag)
 

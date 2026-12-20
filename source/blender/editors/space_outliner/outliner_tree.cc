@@ -31,9 +31,11 @@
 #include "BKE_outliner_treehash.hh"
 #include "BKE_screen.hh"
 
+#include "ED_axismeld_outliner.hh"
 #include "ED_outliner.hh"
 #include "ED_screen.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 
 #include "outliner_intern.hh"
@@ -1101,7 +1103,10 @@ static int outliner_filter_subtree(SpaceOutliner *space_outliner,
 
   for (te = lb->first(); te; te = te_next) {
     te_next = te->next;
-    if (outliner_element_visible_get(bmain, scene, view_layer, te, exclude_filter) == false) {
+    const bool hidden = space_outliner->runtime->axismeld_filter_hidden &&
+                        te->idcode == ID_OB && TREESTORE(te)->type == TSE_SOME_ID &&
+                        TREESTORE(te)->id && axismeld_object_hidden(*id_cast<Object *>(TREESTORE(te)->id));
+    if (hidden || !outliner_element_visible_get(bmain, scene, view_layer, te, exclude_filter)) {
       /* Don't free the tree, but extract the children from the parent and add to this tree. */
       /* This also needs filtering the subtree prior (see #69246). */
       outliner_filter_subtree(
@@ -1165,7 +1170,7 @@ static void outliner_filter_tree(const Main &bmain,
 
   const eSpaceOutliner_Filter exclude_filter = outliner_exclude_filter_get(space_outliner);
 
-  if (exclude_filter == 0) {
+  if (exclude_filter == 0 && !space_outliner->runtime->axismeld_filter_hidden) {
     return;
   }
 
@@ -1202,7 +1207,8 @@ static void outliner_clear_newid_from_main(Main *bmain)
 /** \name Main Tree Building API
  * \{ */
 
-void outliner_build_tree(Main *mainvar,
+void outliner_build_tree(const wmWindow *window,
+                         Main *mainvar,
                          WorkSpace *workspace,
                          Scene *scene,
                          ViewLayer *view_layer,
@@ -1228,7 +1234,12 @@ void outliner_build_tree(Main *mainvar,
   }
   space_outliner->storeflag &= ~SO_TREESTORE_REBUILD;
 
-  if (region->runtime->do_draw & RGN_DRAW_NO_REBUILD) {
+  const bool filter_hidden = space_outliner->outlinevis == SO_VIEW_LAYER &&
+                             !(space_outliner->flag & SO_AXISMELD_IGNORE_HIDDEN) && window &&
+                             screen_maya_view_interface(window);
+  if ((region->runtime->do_draw & RGN_DRAW_NO_REBUILD) &&
+      filter_hidden == space_outliner->runtime->axismeld_filter_hidden)
+  {
     BLI_assert_msg(space_outliner->runtime->tree_display != nullptr,
                    "Skipping rebuild before tree was built properly, a full redraw should be "
                    "triggered instead");
@@ -1272,6 +1283,7 @@ void outliner_build_tree(Main *mainvar,
       break;
   }
 
+  space_outliner->runtime->axismeld_filter_hidden = filter_hidden;
   outliner_filter_tree(*mainvar, space_outliner, scene, view_layer);
   outliner_restore_scrolling_position(space_outliner, region, &focus);
 

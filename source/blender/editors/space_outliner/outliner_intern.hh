@@ -39,6 +39,7 @@ struct bPoseChannel;
 struct View2D;
 struct wmKeyConfig;
 struct wmOperatorType;
+struct wmWindow;
 struct WorkSpace;
 
 namespace bke::outliner::treehash {
@@ -65,6 +66,9 @@ struct SpaceOutliner_Runtime {
   std::unique_ptr<treehash::TreeHash> tree_hash;
 
   ListBaseT<ed::outliner::TreeElement> tree = {nullptr, nullptr};
+
+  /** Whether the displayed tree was built with the Maya object filter. */
+  bool axismeld_filter_hidden = false;
 
   SpaceOutliner_Runtime() = default;
   /** Used for copying runtime data to a duplicated space. */
@@ -257,6 +261,8 @@ struct TreeViewContext {
    * The pose object may not be the active object (when in weight paint mode).
    * Checking this in draw loops isn't efficient, so set only once. */
   Object *ob_pose;
+
+  bool axismeld_colors = false;
 };
 
 enum TreeItemSelectAction {
@@ -283,7 +289,8 @@ void outliner_free_tree_element(TreeElement *element, ListBaseT<TreeElement> *pa
 /**
  * Main entry point for building the tree data-structure that the outliner represents.
  */
-void outliner_build_tree(Main *mainvar,
+void outliner_build_tree(const wmWindow *window,
+                         Main *mainvar,
                          WorkSpace *workspace,
                          Scene *scene,
                          ViewLayer *view_layer,

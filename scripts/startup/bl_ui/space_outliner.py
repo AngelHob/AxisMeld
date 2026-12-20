@@ -4,6 +4,7 @@
 
 import bpy
 from . import space_axismeld_outliner_filters as _tree_filters
+from . import space_axismeld_outliner_objects as _tree_objects
 from bpy.props import EnumProperty
 from bpy.types import Header, Menu, Operator, Panel
 
@@ -258,6 +259,11 @@ class OUTLINER_MT_axismeld_display(Menu):
                     prop in {"use_filter_object_content", "use_filter_children"} or space.use_filter_object_content)
             row.prop(space, prop, text=_t(context, label, chinese), translate=False)
         layout.separator()
+        layout.prop(space, "axismeld_ignore_hidden", text=_t(context, "Ignore Hidden in Outliner", "忽略大纲隐藏"),
+                    translate=False)
+        layout.prop(space, "axismeld_ignore_colors", text=_t(context, "Ignore Outliner Colors", "忽略名称颜色"),
+                    translate=False)
+        layout.separator()
         layout.prop_menu_enum(space, "sort_method", text=_t(context, "Sort Order", "排序方式"), translate=False)
         layout.menu("OUTLINER_MT_context_menu_view", text=_t(context, "View Hierarchy", "查看层级"), translate=False)
         layout.separator()
@@ -295,6 +301,8 @@ class OUTLINER_MT_context_menu_view(Menu):
     def draw(self, context):
         layout = self.layout
 
+        if _maya_outliner(context):
+            layout.operator_context = 'INVOKE_REGION_WIN'
         layout.operator("outliner.show_active")
         if _maya_outliner(context) and context.mode == 'OBJECT' and context.space_data.use_sync_select:
             from .space_axismeld_layout import _t
@@ -515,6 +523,9 @@ class OUTLINER_MT_object(Menu):
 
         layout.separator()
 
+        if _maya_outliner(context):
+            _tree_objects.draw_context(layout, context)
+            layout.separator()
         OUTLINER_MT_context_menu.draw_common_operators(space, layout, context)
 
 
@@ -805,6 +816,7 @@ class OUTLINER_PT_options_object_data(Panel):
 classes = (
     OUTLINER_OT_axismeld_display,
     *_tree_filters.classes,
+    *_tree_objects.classes,
     OUTLINER_MT_axismeld_display,
     OUTLINER_MT_axismeld_panels,
     OUTLINER_HT_header,

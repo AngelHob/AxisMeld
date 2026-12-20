@@ -63,6 +63,7 @@
 #include "ED_armature.hh"
 #include "ED_fileselect.hh"
 #include "ED_id_management.hh"
+#include "ED_axismeld_outliner.hh"
 #include "ED_outliner.hh"
 #include "ED_screen.hh"
 #include "ED_undo.hh"
@@ -74,6 +75,7 @@
 #include "GPU_immediate.hh"
 #include "GPU_state.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_interface_icons.hh"
 #include "UI_resources.hh"
@@ -3220,6 +3222,21 @@ static void outliner_draw_tree_element(ui::Block *block,
             text_color[3] = 255;
           }
         }
+        else if (tvc.axismeld_colors && ob != tvc.obact && ob->mode == OB_MODE_OBJECT &&
+                 !draw_grayed_out && alpha_fac == 1.0f && !(te->flag & TE_DRAGGING) &&
+                 !(tselem->flag & (TSE_ACTIVE | TSE_SELECTED | TSE_TEXTBUT | TSE_DRAG_ANY |
+                                   TSE_HIGHLIGHTED | TSE_HIGHLIGHTED_ICON)) &&
+                 !(SEARCHING_OUTLINER(space_outliner) && (tselem->flag & TSE_SEARCHMATCH)))
+        {
+          uchar rgb[3];
+          if (axismeld_object_color(*ob, rgb) &&
+              outliner_draw_get_warning_tree_element(*space_outliner, te).is_empty())
+          {
+            text_color[0] = rgb[0];
+            text_color[1] = rgb[1];
+            text_color[2] = rgb[2];
+          }
+        }
       }
       else if (is_object_data_in_editmode(tselem->id, tvc.obact)) {
         /* Objects being edited. */
@@ -3872,8 +3889,13 @@ void draw_outliner(const bContext *C, bool do_rebuild)
    * See `USE_OUTLINER_DRAW_CLAMPS_SCROLL_HACK` & #128346 for a full description. */
 
   if (do_rebuild) {
-    outliner_build_tree(
-        mainvar, workspace, tvc.scene, tvc.view_layer, space_outliner, region); /* Always. */
+    outliner_build_tree(CTX_wm_window(C),
+                        mainvar,
+                        workspace,
+                        tvc.scene,
+                        tvc.view_layer,
+                        space_outliner,
+                        region);
 
     /* If global sync select is dirty, flag other outliners. */
     if (ED_outliner_select_sync_is_dirty(C)) {
@@ -3906,6 +3928,9 @@ void draw_outliner(const bContext *C, bool do_rebuild)
   /* Only show mode column in View Layers and Scenes view. */
   const bool use_mode_column = outliner_shows_mode_column(*space_outliner);
   const bool use_warning_column = outliner_has_element_warnings(*space_outliner);
+  tvc.axismeld_colors = space_outliner->outlinevis == SO_VIEW_LAYER &&
+                        !(space_outliner->flag & SO_AXISMELD_IGNORE_COLORS) &&
+                        screen_maya_view_interface(CTX_wm_window(C));
 
   /* Draw outliner stuff (background, hierarchy lines and names). */
   const float right_column_width = outliner_right_columns_width(space_outliner);

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R650–R654 · 大纲名称颜色、隐藏和多选定位（开发中）
+
+- [大纲显示](development/2026-12-20-outliner-labels.md) · [对象设置](development/2026-12-20-outlineprops.md) · [显示树](development/2026-12-20-outlinetree.md) · [右键](development/2026-12-20-outlineobjects.md) · [F](development/2026-12-20-outliner-focus-key.md)。
+
 ## 2026-12-20 · R646–R649 · 大纲菜单、搜索和对象类型筛选（开发中）
 
 - [大纲菜单](development/2026-12-20-outliner-main-menus.md) · [上方菜单行](development/2026-12-20-treeheader.md) · [对象类型](development/2026-12-20-treeshow.md) · [Ctrl 连选](development/2026-12-20-treecontrol.md)。

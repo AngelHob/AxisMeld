@@ -322,6 +322,12 @@ def generate_keymaps(base, bindings):
                 content['items'].append(('view2d.axismeld_fast_pan', pan, None))
         if (name == 'Outliner' and args.get('space_type') == 'OUTLINER' and
                 args.get('region_type') == 'WINDOW' and not args.get('modal')):
+            # Keep Period and explicit show_active calls native. Replace only Industry's exact F row.
+            for i, (operator, event, data) in enumerate(content['items']):
+                if (operator == 'outliner.show_active' and event == {'type': 'F', 'value': 'PRESS'}
+                        and data is None):
+                    content['items'][i] = (operator, event, {'properties': [('axismeld_reveal', True)]})
+                    break
             # Only a real, selected object row claims this gesture. Preserve Alt+MMB pan.
             drag = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}
             if not any(event.get('value') in {'PRESS', 'CLICK_DRAG', 'ANY'} and overlaps(event, drag)

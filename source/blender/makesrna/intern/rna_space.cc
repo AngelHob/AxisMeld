@@ -5760,6 +5760,20 @@ static void rna_def_space_outliner(BlenderRNA *brna)
                            "Display a column showing the number of users for each data-block");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_OUTLINER, nullptr);
 
+  prop = RNA_def_property(srna, "axismeld_ignore_hidden", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", SO_AXISMELD_IGNORE_HIDDEN);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_NO_DEG_UPDATE);
+  RNA_def_property_ui_text(
+      prop, "Ignore Hidden in Outliner", "Reveal rows hidden only in the Outliner, keeping all filters");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_OUTLINER, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_ignore_colors", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", SO_AXISMELD_IGNORE_COLORS);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_NO_DEG_UPDATE);
+  RNA_def_property_ui_text(
+      prop, "Ignore Outliner Colors", "Use theme colors for object names in this Outliner");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_OUTLINER, nullptr);
+
   /* Granular restriction column option. */
   prop = RNA_def_property(srna, "show_restrict_column_enable", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "show_restrict_flags", SO_RESTRICT_ENABLE);

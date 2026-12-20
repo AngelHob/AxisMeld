@@ -34,6 +34,7 @@
 
 #include "DNA_scene_types.h"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
 
@@ -140,6 +141,13 @@ static void outliner_main_region_listener(const wmRegionListenerParams *params)
       break;
     case NC_WM:
       switch (wmn->data) {
+        case ND_UNDO:
+          if (space_outliner->outlinevis == SO_VIEW_LAYER && params->window &&
+              screen_maya_view_interface(params->window))
+          {
+            ED_region_tag_redraw(region);
+          }
+          break;
         case ND_LIB_OVERRIDE_CHANGED:
           ED_region_tag_redraw(region);
           break;

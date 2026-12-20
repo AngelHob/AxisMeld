@@ -291,6 +291,7 @@ const EnumPropertyItem rna_enum_object_axis_flip_items[] = {
 #ifdef RNA_RUNTIME
 
 #  include <algorithm>
+#  include <cmath>
 
 #  include <fmt/format.h>
 
@@ -341,6 +342,7 @@ const EnumPropertyItem rna_enum_object_axis_flip_items[] = {
 
 #  include "ED_anim_api.hh"
 #  include "ED_anim_transformable.hh"
+#  include "ED_axismeld_outliner.hh"
 #  include "ED_curve.hh"
 #  include "ED_lattice.hh"
 #  include "ED_mesh.hh"
@@ -350,6 +352,109 @@ const EnumPropertyItem rna_enum_object_axis_flip_items[] = {
 #  include "DEG_depsgraph_query.hh"
 
 namespace blender {
+
+static bool axismeld_outliner_writable(const PointerRNA *ptr)
+{
+  const ID *id = ptr->owner_id;
+  if (!id || ptr->data != id || ID_IS_LINKED(id) || ID_IS_OVERRIDE_LIBRARY(id) ||
+      (id->tag & (ID_TAG_NO_MAIN | ID_TAG_COPIED_ON_EVAL)) || !ID_IS_EDITABLE(id))
+  {
+    return false;
+  }
+  using namespace ed::outliner::object_style;
+  const IDProperty *group = IDP_GetPropertyFromGroup_null(id->system_properties, group_name);
+  return !group || state_property(group) != nullptr;
+}
+
+static bool rna_Object_axismeld_outliner_editable_get(PointerRNA *ptr)
+{
+  return axismeld_outliner_writable(ptr);
+}
+
+static int rna_Object_axismeld_outliner_editable(const PointerRNA *ptr, const char ** /*r_info*/)
+{
+  return axismeld_outliner_writable(ptr) ? PROP_EDITABLE : 0;
+}
+
+static void rna_Object_axismeld_outliner_store(PointerRNA *ptr, const int mask, const int value)
+{
+  using namespace ed::outliner::object_style;
+  if (!axismeld_outliner_writable(ptr)) {
+    return;
+  }
+  ID *id = ptr->owner_id;
+  IDProperty *group = IDP_GetPropertyFromGroup_null(id->system_properties, group_name);
+  if (group) {
+    IDProperty *state = IDP_GetPropertyTypeFromGroup(group, "state", IDP_INT);
+    const int updated = (IDP_int_get(state) & ~mask) | value;
+    IDP_int_set(state, updated);
+    return;
+  }
+  const int updated = (initial & ~mask) | value;
+  if (updated == initial) {
+    return;
+  }
+
+  /* Publish only a complete group. Never replace an existing entry. */
+  auto record = bke::idprop::create_group(group_name);
+  auto version = bke::idprop::create("schema", schema);
+  auto state = bke::idprop::create("state", updated);
+  if (!IDP_AddToGroup(record.get(), version.get())) {
+    return;
+  }
+  version.release();
+  if (!IDP_AddToGroup(record.get(), state.get())) {
+    return;
+  }
+  state.release();
+  if (IDP_AddToGroup(IDP_ID_system_properties_ensure(id), record.get())) {
+    record.release();
+  }
+}
+
+static bool rna_Object_axismeld_hide_in_outliner_get(PointerRNA *ptr)
+{
+  return ed::outliner::axismeld_object_hidden(*static_cast<Object *>(ptr->data));
+}
+
+static void rna_Object_axismeld_hide_in_outliner_set(PointerRNA *ptr, const bool value)
+{
+  using namespace ed::outliner::object_style;
+  rna_Object_axismeld_outliner_store(ptr, hidden, value ? hidden : 0);
+}
+
+static bool rna_Object_axismeld_use_outliner_color_get(PointerRNA *ptr)
+{
+  using namespace ed::outliner::object_style;
+  return (read(*static_cast<Object *>(ptr->data)) & use_color) != 0;
+}
+
+static void rna_Object_axismeld_use_outliner_color_set(PointerRNA *ptr, const bool value)
+{
+  using namespace ed::outliner::object_style;
+  rna_Object_axismeld_outliner_store(ptr, use_color, value ? use_color : 0);
+}
+
+static void rna_Object_axismeld_outliner_color_get(PointerRNA *ptr, float *values)
+{
+  /* The picker must retain the stored swatch even while row coloring is off. */
+  const int state = ed::outliner::object_style::read(*static_cast<Object *>(ptr->data));
+  for (int i = 0; i < 3; i++) {
+    values[i] = float((state >> (16 - i * 8)) & 255) / 255.0f;
+  }
+}
+
+static void rna_Object_axismeld_outliner_color_set(PointerRNA *ptr, const float *values)
+{
+  int rgb = 0;
+  for (int i = 0; i < 3; i++) {
+    if (!std::isfinite(values[i])) {
+      return;
+    }
+    rgb = (rgb << 8) | int(std::clamp(values[i], 0.0f, 1.0f) * 255.0f + 0.5f);
+  }
+  rna_Object_axismeld_outliner_store(ptr, ed::outliner::object_style::rgb_mask, rgb);
+}
 
 static void rna_Object_internal_update(Main * /*bmain*/, Scene * /*scene*/, PointerRNA *ptr)
 {
@@ -2859,6 +2964,46 @@ static void rna_def_object_lineart(BlenderRNA *brna)
   RNA_def_property_update(prop, NC_GPENCIL | ND_SHADING, "rna_object_lineart_update");
 }
 
+static void rna_def_object_axismeld_outliner(StructRNA *srna)
+{
+  PropertyRNA *prop = RNA_def_property(srna, "axismeld_outliner_editable", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_Object_axismeld_outliner_editable_get", nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE | PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Outliner Display Editable", "Object row settings can be changed");
+
+  const auto row_setting = [](PropertyRNA *setting) {
+    RNA_def_property_flag(setting, PROP_EDITABLE | PROP_NO_DEG_UPDATE);
+    RNA_def_property_clear_flag(setting, PROP_ANIMATABLE);
+    RNA_def_property_editable_func(setting, "rna_Object_axismeld_outliner_editable");
+    RNA_def_property_update(setting, NC_SPACE | ND_SPACE_OUTLINER, nullptr);
+  };
+
+  prop = RNA_def_property(srna, "axismeld_hide_in_outliner", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(
+      prop, "rna_Object_axismeld_hide_in_outliner_get", "rna_Object_axismeld_hide_in_outliner_set");
+  RNA_def_property_ui_text(prop, "Hide in Outliner", "Hide this object in the Maya Outliner only");
+  row_setting(prop);
+
+  prop = RNA_def_property(srna, "axismeld_use_outliner_color", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_Object_axismeld_use_outliner_color_get",
+                                 "rna_Object_axismeld_use_outliner_color_set");
+  RNA_def_property_ui_text(prop, "Use Outliner Color", "Use a custom color in the Maya Outliner");
+  row_setting(prop);
+
+  static const float default_color[3] = {1.0f, 179.0f / 255.0f, 64.0f / 255.0f};
+  prop = RNA_def_property(srna, "axismeld_outliner_color", PROP_FLOAT, PROP_COLOR_GAMMA);
+  RNA_def_property_array(prop, 3);
+  RNA_def_property_range(prop, 0.0f, 1.0f);
+  RNA_def_property_float_array_default(prop, default_color);
+  RNA_def_property_float_funcs(prop,
+                               "rna_Object_axismeld_outliner_color_get",
+                               "rna_Object_axismeld_outliner_color_set",
+                               nullptr);
+  RNA_def_property_ui_text(prop, "Outliner Color", "Custom object row color in the Maya Outliner");
+  row_setting(prop);
+}
+
 static void rna_def_object_visibility(StructRNA *srna)
 {
   PropertyRNA *prop;
@@ -3849,6 +3994,8 @@ static void rna_def_object(BlenderRNA *brna)
   RNA_def_property_update(prop, NC_OBJECT | ND_DRAW, nullptr);
 
   RNA_define_lib_overridable(false);
+
+  rna_def_object_axismeld_outliner(srna);
 
   /* anim */
   rna_def_animdata_common(srna);

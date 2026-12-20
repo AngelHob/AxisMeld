@@ -280,7 +280,8 @@ static wmOperatorStatus collection_new_exec(bContext *C, wmOperator *op)
     ED_outliner_select_sync_flag_outliners(C);
   }
 
-  outliner_build_tree(bmain, workspace, scene, view_layer, space_outliner, region);
+  outliner_build_tree(
+      CTX_wm_window(C), bmain, workspace, scene, view_layer, space_outliner, region);
   bool is_textbut_set = false;
   tree_iterator::all(space_outliner->runtime->tree, [&](TreeElement *te) {
     TreeStoreElem *tselem = TREESTORE(te);
