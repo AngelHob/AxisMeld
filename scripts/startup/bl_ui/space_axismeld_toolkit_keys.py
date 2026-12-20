@@ -54,6 +54,7 @@ def _items(config, name):
 def _common(context, tool, configs):
     mode = 'Mesh' if context.mode == 'EDIT_MESH' else 'Object Mode'
     labels = _SWITCH.copy()
+    labels['selection.soft'] = ('Soft Select', '软选择')
     if tool_hotbox.current_tool_root(context):
         labels[tool_hotbox.CURRENT_TOOL_HOTBOX] = ('Tool menu', '工具菜单')
     bindings = {}
@@ -71,6 +72,9 @@ def _common(context, tool, configs):
     for key, label in labels.items():
         if bindings.get(key):
             yield bindings[key], _t(context, *label)
+            if key == 'selection.soft':
+                yield bindings[key] + '+' + _t(context, 'LMB drag', '左拖'), _t(context, 'Adjust radius', '调整半径')
+                yield bindings[key] + '+' + _t(context, 'MMB drag', '中拖'), _t(context, 'Set from zero', '从零调半径')
 
 
 def _ring(context, tool, items):

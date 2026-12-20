@@ -1897,6 +1897,43 @@ static void rna_SpaceView3D_axismeld_update_triad_set(PointerRNA *ptr, bool valu
   SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_FREEZE_TRIAD);
 }
 
+static void rna_SpaceView3D_axismeld_reset_soft_profile(View3D *view, bool color)
+{
+  ED_view3d_axismeld_soft_profile_reset(view, color);
+}
+
+static bool rna_SpaceView3D_axismeld_soft_curve_enabled_get(PointerRNA *ptr)
+{
+  return ED_view3d_axismeld_soft_profile_enabled(static_cast<View3D *>(ptr->data), false);
+}
+
+static void rna_SpaceView3D_axismeld_soft_curve_enabled_set(PointerRNA *ptr, bool value)
+{
+  ED_view3d_axismeld_soft_profile_enable(static_cast<View3D *>(ptr->data), false, value);
+}
+
+static PointerRNA rna_SpaceView3D_axismeld_soft_curve_get(PointerRNA *ptr)
+{
+  return RNA_pointer_create_with_parent(
+      *ptr, RNA_CurveMapping, ED_view3d_axismeld_soft_curve(static_cast<View3D *>(ptr->data)));
+}
+
+static bool rna_SpaceView3D_axismeld_soft_ramp_enabled_get(PointerRNA *ptr)
+{
+  return ED_view3d_axismeld_soft_profile_enabled(static_cast<View3D *>(ptr->data), true);
+}
+
+static void rna_SpaceView3D_axismeld_soft_ramp_enabled_set(PointerRNA *ptr, bool value)
+{
+  ED_view3d_axismeld_soft_profile_enable(static_cast<View3D *>(ptr->data), true, value);
+}
+
+static PointerRNA rna_SpaceView3D_axismeld_soft_ramp_get(PointerRNA *ptr)
+{
+  return RNA_pointer_create_with_parent(
+      *ptr, RNA_ColorRamp, ED_view3d_axismeld_soft_ramp(static_cast<View3D *>(ptr->data)));
+}
+
 static bool rna_SpaceView3D_axismeld_global_soft_supported(View3D *view, bContext *C)
 {
   return ed::transform::axismeld_global_soft_supported(C, view);
@@ -7493,6 +7530,48 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Update Surface Triad", "Follow the updated surface directions");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  func = RNA_def_function(srna,
+                          "axismeld_reset_soft_profile",
+                          "rna_SpaceView3D_axismeld_reset_soft_profile");
+  RNA_def_function_ui_description(func, "Reset the soft selection curve or color ramp in this view");
+  RNA_def_boolean(func, "color", false, "Color", "Reset the color ramp instead of the falloff curve");
+
+  prop = RNA_def_property(srna, "axismeld_soft_curve_enabled", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_soft_curve_enabled_get",
+                                 "rna_SpaceView3D_axismeld_soft_curve_enabled_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Custom Falloff Curve", "Shape the influence of the selection from its center to the edge");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_soft_curve", PROP_POINTER, PROP_NONE);
+  RNA_def_property_struct_type(prop, "CurveMapping");
+  RNA_def_property_pointer_funcs(
+      prop, "rna_SpaceView3D_axismeld_soft_curve_get", nullptr, nullptr, nullptr);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NEVER_NULL);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE | PROP_EDITABLE);
+  RNA_def_property_ui_text(prop, "Falloff Curve", "Shape the influence of the selection from its center to the edge");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_soft_ramp_enabled", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_soft_ramp_enabled_get",
+                                 "rna_SpaceView3D_axismeld_soft_ramp_enabled_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Custom Falloff Color", "Map soft selection weights to feedback colors");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_soft_ramp", PROP_POINTER, PROP_NONE);
+  RNA_def_property_struct_type(prop, "ColorRamp");
+  RNA_def_property_pointer_funcs(
+      prop, "rna_SpaceView3D_axismeld_soft_ramp_get", nullptr, nullptr, nullptr);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NEVER_NULL);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE | PROP_EDITABLE);
+  RNA_def_property_ui_text(prop, "Falloff Color", "Map soft selection weights to feedback colors");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   func = RNA_def_function(srna,

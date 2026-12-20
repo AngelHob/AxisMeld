@@ -1338,6 +1338,12 @@ void transdata_proportional_factors(TransInfo *t, TransDataContainer *tc)
        */
       dist = std::max(dist, 0.0f);
 
+      if (t->axismeld_soft_curve && t->view && t->data_type == &TransConvertType_Mesh) {
+        td->factor = ED_view3d_axismeld_soft_weight(static_cast<const View3D *>(t->view),
+                                                   1.0f - dist);
+        continue;
+      }
+
       switch (t->prop_mode) {
         case PROP_SHARP:
           td->factor = dist * dist;
@@ -1423,6 +1429,9 @@ void calculatePropRatio(TransInfo *t)
 
     if (t->axismeld_global_soft) {
       pet_id = N_("(Global)");
+    }
+    else if (t->axismeld_soft_curve) {
+      pet_id = N_("(Custom)");
     }
     if (pet_id) {
       STRNCPY_UTF8(t->proptext, IFACE_(pet_id));

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R476–R479 · 软选择的中键调径、曲线和色带（开发中）
+
+- [半径与衰减编辑](development/2026-12-20-softprofile-controls.md) 已接入，设置限当前视区，跨编辑器和撤销待后置验收。
+
 ## 2026-12-20 · R470–R475 · 跨网格软选择和协作索引（开发中）
 
 - [全局衰减](development/2026-12-20-soft-global.md) 已写独立预览与写回，仅在可用全局撤销、直接工具拖动和满足条件的外部网格启用。未验证前不承诺可用于生产。

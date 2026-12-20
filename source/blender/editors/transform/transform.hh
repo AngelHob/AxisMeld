@@ -882,11 +882,12 @@ struct TransInfo {
   /** A frozen world basis in orient[O_SCENE], independent of the scene's orientation slots. */
   bool axismeld_component_axes;
   bool axismeld_component_pinned;
-  /** UV-only correction is requested per genuine W/E/R drag. A mesh may have no UVs. */
   /** Explicit tool drags only. External meshes are not edit-mode containers. */
   bool axismeld_global_soft_requested;
   bool axismeld_global_soft_written;
   AxisMeldGlobalFalloff *axismeld_global_soft;
+  bool axismeld_soft_curve;
+  /** UV-only correction is requested per genuine W/E/R drag. A mesh may have no UVs. */
   bool axismeld_preserve_uv;
   bool axismeld_uv_corrected;
   float axismeld_component_pivot[3];

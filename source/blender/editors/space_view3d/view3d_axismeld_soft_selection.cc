@@ -8,6 +8,7 @@
 
 #include "BKE_context.hh"
 #include "BKE_global.hh"
+#include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_library.hh"
 #include "BKE_main.hh"
@@ -19,6 +20,8 @@
 #include "BLI_string_utf8.hh"
 #include "BLT_lang.hh"
 #include "BLT_translation.hh"
+#include "DNA_layer_types.h"
+#include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
@@ -27,6 +30,7 @@
 #include "DNA_workspace_types.h"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
+#include "ED_transform.hh"
 #include "ED_view3d.hh"
 #include "GPU_immediate.hh"
 #include "GPU_immediate_util.hh"
@@ -58,7 +62,9 @@ struct SoftRadius {
   const ViewLayer *layer;
   unsigned int scene_uid, workspace_uid;
   int trigger, mode;
-  bool enabled, pressed = false;
+  int button = EVENT_NONE;
+  bool enabled, moved = false;
+  float unit = 0.0f;
   float initial, radius, center[2];
   int start_x = 0;
   void *draw = nullptr;
@@ -96,6 +102,52 @@ static bool soft_inside(bContext *C, const wmEvent *event)
   return BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) == CTX_wm_region(C);
 }
 
+static float soft_middle_unit(bContext *C)
+{
+  const RegionView3D *rv3d = CTX_wm_region_view3d(C);
+  const auto projected_unit = [&](const float co[3]) {
+    float screen[2];
+    if (!is_finite_v3(co) ||
+        ED_view3d_project_float_global(CTX_wm_region(C),
+                                       co,
+                                       screen,
+                                       V3D_PROJ_TEST_CLIP_DEFAULT | V3D_PROJ_TEST_CLIP_FAR) !=
+            V3D_PROJ_RET_OK)
+    {
+      return 0.0f;
+    }
+    const float unit = ED_view3d_pixel_size_no_ui_scale(rv3d, co);
+    return std::isfinite(unit) && unit > 0.0f ? unit : 0.0f;
+  };
+
+  float center[3];
+  if (CTX_data_mode_enum(C) != CTX_MODE_OBJECT &&
+      ed::transform::calc_pivot_pos(C, V3D_AROUND_CENTER_MEDIAN, center))
+  {
+    if (const float unit = projected_unit(center)) {
+      return unit;
+    }
+  }
+  const Base *base = CTX_data_active_base(C);
+  if (base && BASE_VISIBLE(CTX_wm_view3d(C), base) &&
+      !ED_view3d_axismeld_camera_hidden(C, base->object))
+  {
+    if (const float unit = projected_unit(base->object->object_to_world().location())) {
+      return unit;
+    }
+  }
+  negate_v3_v3(center, rv3d->ofs);
+  return ED_view3d_pixel_size_no_ui_scale(rv3d, center);
+}
+
+static bool soft_has_preview(const SoftRadius &data)
+{
+  if (data.button == MIDDLEMOUSE) {
+    return data.radius > 0.0f && (!data.enabled || data.radius != data.initial);
+  }
+  return data.button == LEFTMOUSE && data.radius != data.initial;
+}
+
 static void soft_draw(const bContext *C, ARegion *region, void *arg)
 {
   const auto &data = *static_cast<SoftRadius *>(arg);
@@ -105,7 +157,8 @@ static void soft_draw(const bContext *C, ARegion *region, void *arg)
   const RegionView3D *rv3d = CTX_wm_region_view3d(C);
   float pivot[3];
   negate_v3_v3(pivot, rv3d->ofs);
-  const float unit = ED_view3d_pixel_size_no_ui_scale(rv3d, pivot);
+  const float unit = data.button == MIDDLEMOUSE ? data.unit :
+                                                 ED_view3d_pixel_size_no_ui_scale(rv3d, pivot);
   if (!(unit > 0.0f)) {
     return;
   }
@@ -178,8 +231,10 @@ static wmOperatorStatus soft_invoke(bContext *C, wmOperator *op, const wmEvent *
   data->enabled = RNA_boolean_get(&ptr, soft_property(data->mode));
   data->radius = data->initial = initial;
   op->customdata = data;
-  WM_modal_tool_handoff_set(WM_event_add_modal_handler(C, op),
-                            [](wmOperator *, int) { return wmToolHandoff::Discard; });
+  WM_modal_tool_handoff_set(WM_event_add_modal_handler(C, op), [](wmOperator *owner, int) {
+    const auto &preview = *static_cast<const SoftRadius *>(owner->customdata);
+    return soft_has_preview(preview) ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
+  });
   return OPERATOR_RUNNING_MODAL;
 }
 
@@ -187,30 +242,36 @@ static wmOperatorStatus soft_modal(bContext *C, wmOperator *op, const wmEvent *e
 {
   auto &data = *static_cast<SoftRadius *>(op->customdata);
   const bool key = event->type == data.trigger;
-  const bool left = event->type == LEFTMOUSE;
   const bool release = event->val == KM_RELEASE;
   const bool press = event->val == KM_PRESS;
-
-  if (event->type == WINDEACTIVATE || !soft_poll(C) || CTX_wm_window(C) != data.window ||
-      CTX_wm_workspace(C)->id.session_uid != data.workspace_uid ||
-      CTX_data_scene(C)->id.session_uid != data.scene_uid || CTX_wm_region(C) != data.region ||
-      CTX_data_view_layer(C) != data.layer || CTX_data_mode_enum(C) != data.mode)
-  {
+  const bool dragging = data.button != EVENT_NONE;
+  const bool button = dragging && event->type == data.button;
+  const bool same_window = CTX_wm_window(C) == data.window;
+  if (event->type == WINDEACTIVATE || !same_window || !data.window->active) {
     soft_cancel(C, op);
     return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
   }
 
   auto finish = [&](const wmOperatorStatus status) {
     const int trigger = data.trigger;
-    const bool mouse_down = data.pressed && !(left && release);
+    const int mouse = data.button;
+    const bool mouse_down = mouse != EVENT_NONE && !(button && release);
     const bool key_down = !(key && release);
     soft_cancel(C, op);
     if (mouse_down || key_down) {
-      axismeld_hotbox_guard_begin(C, trigger, LEFTMOUSE, key_down, mouse_down);
+      axismeld_hotbox_guard_begin(C, trigger, mouse, key_down, mouse_down);
     }
     return status;
   };
 
+  const wmOperatorStatus abandon = (key || button) ? OPERATOR_CANCELLED :
+                                                    OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+  if (!soft_poll(C) || CTX_wm_workspace(C)->id.session_uid != data.workspace_uid ||
+      CTX_data_scene(C)->id.session_uid != data.scene_uid || CTX_wm_region(C) != data.region ||
+      CTX_data_view_layer(C) != data.layer || CTX_data_mode_enum(C) != data.mode)
+  {
+    return finish(abandon);
+  }
   if ((event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) ||
       (ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE) && press))
   {
@@ -222,11 +283,25 @@ static wmOperatorStatus soft_modal(bContext *C, wmOperator *op, const wmEvent *e
   if (ISTIMER(event->type) || ISKEYMODIFIER(event->type)) {
     return OPERATOR_PASS_THROUGH;
   }
-  if (!soft_inside(C, event)) {
-    return finish(OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH);
+  /* WM sends Return for confirmation without a modal map. Never use the destination
+   * toolbar position as an extra drag sample. */
+  const bool confirm = soft_has_preview(data) &&
+                       ((event->type == EVT_RETKEY && press) ||
+                        (event->type == EVT_MODAL_MAP && event->val == WM_TOOL_CONFIRM));
+  if (!confirm && !soft_inside(C, event)) {
+    return finish(abandon);
   }
-  if (left && press && !data.pressed && WM_cursor_modal_is_set_ok(data.window)) {
-    data.pressed = true;
+  if (ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE) && press && !dragging &&
+      WM_cursor_modal_is_set_ok(data.window))
+  {
+    data.button = event->type;
+    if (data.button == MIDDLEMOUSE) {
+      data.unit = soft_middle_unit(C);
+      if (!std::isfinite(data.unit) || data.unit <= 0.0f) {
+        return finish(OPERATOR_CANCELLED);
+      }
+      data.radius = 0.0f;
+    }
     data.start_x = event->xy[0];
     data.center[0] = float(event->xy[0] - data.region->winrct.xmin);
     data.center[1] = float(event->xy[1] - data.region->winrct.ymin);
@@ -235,36 +310,46 @@ static wmOperatorStatus soft_modal(bContext *C, wmOperator *op, const wmEvent *e
     soft_status(C, data);
     return OPERATOR_RUNNING_MODAL;
   }
-  const bool done = release && (key || (data.pressed && left));
-  if (data.pressed && (ISMOUSE_MOTION(event->type) || done)) {
+  const bool done = release && (key || button);
+  if (dragging && (ISMOUSE_MOTION(event->type) || done)) {
     const int dx = event->xy[0] - data.start_x;
     const int delta[2] = {dx, 0};
-    const float radius = WM_event_drag_test_with_delta(event, delta) ?
-                             std::clamp(data.initial * std::exp2(float(dx) / (100.0f * UI_SCALE_FAC)),
-                                        0.00001f,
-                                        5000.0f) :
-                             data.initial;
+    const bool beyond_threshold = WM_event_drag_test_with_delta(event, delta);
+    float radius;
+    if (data.button == MIDDLEMOUSE) {
+      data.moved |= beyond_threshold;
+      radius = data.moved && dx != 0 ?
+                   std::clamp(std::abs(float(dx)) * data.unit, 0.00001f, 5000.0f) :
+                   0.0f;
+    }
+    else {
+      radius = beyond_threshold ?
+                   std::clamp(data.initial * std::exp2(float(dx) / (100.0f * UI_SCALE_FAC)),
+                              0.00001f,
+                              5000.0f) :
+                   data.initial;
+    }
     if (data.radius != radius) {
       data.radius = radius;
       soft_status(C, data);
     }
   }
-  if (done) {
+  if (done || confirm) {
     PointerRNA ptr = soft_settings(CTX_data_scene(C));
     PropertyRNA *enable = RNA_struct_find_property(&ptr, soft_property(data.mode));
     PropertyRNA *size = RNA_struct_find_property(&ptr, "proportional_size");
     if (!RNA_property_editable(&ptr, enable) || !RNA_property_editable(&ptr, size) ||
         RNA_property_boolean_get(&ptr, enable) != data.enabled ||
         RNA_property_float_get(&ptr, size) != data.initial ||
-        (data.pressed && data.radius == data.initial))
+        (dragging && !soft_has_preview(data)))
     {
       return finish(OPERATOR_CANCELLED);
     }
-    if (data.pressed) {
+    if (dragging) {
       RNA_property_float_set(&ptr, size, data.radius);
     }
-    RNA_property_boolean_set(&ptr, enable, data.pressed || !data.enabled);
-    if (data.pressed) {
+    RNA_property_boolean_set(&ptr, enable, dragging || !data.enabled);
+    if (dragging) {
       RNA_property_update(C, &ptr, size);
     }
     RNA_property_update(C, &ptr, enable);
@@ -353,7 +438,8 @@ void axismeld_clear_gesture_prompt(bContext *C, unsigned int owner, const char *
 void VIEW3D_OT_axismeld_soft_selection(wmOperatorType *ot)
 {
   ot->name = "Soft Selection";
-  ot->description = "Tap to toggle proportional editing or drag horizontally with the left mouse button to set its radius";
+  ot->description = "Tap to toggle proportional editing, left-drag to adjust the radius, or "
+                    "middle-drag from zero";
   ot->idname = "VIEW3D_OT_axismeld_soft_selection";
   ot->poll = soft_poll;
   ot->invoke = soft_invoke;

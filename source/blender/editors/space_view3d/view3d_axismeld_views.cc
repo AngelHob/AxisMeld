@@ -77,6 +77,7 @@
 #include "bmesh.hh"
 
 #include "view3d_axismeld.hh"
+#include "view3d_axismeld_soft_profile.hh"
 #include "view3d_intern.hh"
 #include "view3d_navigate.hh"
 
@@ -394,6 +395,7 @@ struct ViewCache {
   /* A view setting, independent of scene or quad history. */
   bool preserve_uv = false;
   AxisMeldSelectionDepth selection_depth = AxisMeldSelectionDepth::Follow;
+  std::shared_ptr<AxisMeldSoftProfile> soft_profile;
   bool global_soft = false;
   unsigned int global_soft_scene = 0;
   bool drag_selection = false;
@@ -485,6 +487,8 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
   /* Do not carry cross-mesh edits across a change of scene. */
   const bool global_soft = cache && cache->global_soft && cache->global_soft_scene == scene_uid;
   const bool drag_selection = cache && cache->drag_selection;
+  /* A history rebuild must not invalidate the curve editor's RNA pointers. */
+  const auto soft_profile = cache ? cache->soft_profile : nullptr;
   const float pick_angle = cache ? cache->pick_angle : -1.0f;
   const auto selected_lights = cache ? cache->selected_lights : std::array<bool, 2>{};
   if (cache && (cache->scene_uid != scene_uid || cache->topology != signature)) {
@@ -498,6 +502,7 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
     cache->global_soft = global_soft;
     cache->global_soft_scene = global_soft ? scene_uid : 0;
     cache->drag_selection = drag_selection;
+    cache->soft_profile = soft_profile;
     cache->pick_angle = pick_angle;
     cache->selected_lights = selected_lights;
     cache->scene_uid = scene_uid;
@@ -741,6 +746,73 @@ void ED_view3d_axismeld_selection_depth_set(View3D *view, const AxisMeldSelectio
   if (ViewCache *cache = axismeld_option_cache(view, depth != AxisMeldSelectionDepth::Follow)) {
     cache->selection_depth = depth;
   }
+}
+
+static AxisMeldSoftProfile &ensure_soft_profile(View3D *view)
+{
+  ViewCache *cache = axismeld_option_cache(view, true);
+  if (!cache->soft_profile) {
+    cache->soft_profile = std::make_shared<AxisMeldSoftProfile>();
+  }
+  return *cache->soft_profile;
+}
+
+static const AxisMeldSoftProfile *soft_profile_get(const View3D *view)
+{
+  const auto *cache = view ? static_cast<const ViewCache *>(view->runtime.axismeld_view_cache) :
+                             nullptr;
+  return cache ? cache->soft_profile.get() : nullptr;
+}
+
+CurveMapping *ED_view3d_axismeld_soft_curve(View3D *view)
+{
+  return ensure_soft_profile(view).curve();
+}
+
+ColorBand *ED_view3d_axismeld_soft_ramp(View3D *view)
+{
+  return ensure_soft_profile(view).ramp();
+}
+
+bool ED_view3d_axismeld_soft_profile_enabled(const View3D *view, const bool color)
+{
+  const auto *profile = soft_profile_get(view);
+  return profile && (color ? profile->custom_ramp : profile->custom_curve);
+}
+
+void ED_view3d_axismeld_soft_profile_enable(View3D *view, const bool color, const bool enable)
+{
+  if (enable || soft_profile_get(view)) {
+    auto &profile = ensure_soft_profile(view);
+    (color ? profile.custom_ramp : profile.custom_curve) = enable;
+  }
+}
+
+void ED_view3d_axismeld_soft_profile_reset(View3D *view, const bool color)
+{
+  auto &profile = ensure_soft_profile(view);
+  if (color) {
+    profile.reset_ramp();
+  }
+  else {
+    profile.reset_curve();
+  }
+}
+
+float ED_view3d_axismeld_soft_weight(const View3D *view, const float normalized_distance)
+{
+  const auto *profile = soft_profile_get(view);
+  return profile ? profile->weight(normalized_distance) : 0.0f;
+}
+
+bool ED_view3d_axismeld_soft_color(const View3D *view, const float weight, float rgba[4])
+{
+  const auto *profile = soft_profile_get(view);
+  if (profile && profile->custom_ramp) {
+    profile->color(weight, rgba);
+    return true;
+  }
+  return false;
 }
 
 bool ED_view3d_axismeld_global_soft(const View3D *view)

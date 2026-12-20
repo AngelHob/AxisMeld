@@ -990,13 +990,17 @@ bool axismeld_soft_colors_supported(const bContext *C, const View3D *view)
                                CTX_data_edit_object(C));
 }
 
-static float3 soft_feedback_color(const float weight)
+static float3 soft_feedback_color(const View3D *view, const float weight)
 {
+  float mapped[4];
+  if (ED_view3d_axismeld_soft_color(view, weight, mapped)) {
+    return float3(mapped[0], mapped[1], mapped[2]);
+  }
   const float red = std::min(2.0f * weight, 1.0f);
   return float3(red, 1.0f - std::abs(2.0f * weight - 1.0f), 1.0f - red);
 }
 
-static void draw_soft_colors_container(const TransDataContainer &tc)
+static void draw_soft_colors_container(const View3D *view, const TransDataContainer &tc)
 {
   GPU_matrix_push();
   GPU_matrix_mul(tc.mat);
@@ -1022,7 +1026,7 @@ static void draw_soft_colors_container(const TransDataContainer &tc)
     if (used == 0) {
       immBeginAtMost(GPU_PRIM_POINTS, uint(std::min(tc.data_len - i, batch_limit)));
     }
-    const float3 color = soft_feedback_color(w);
+    const float3 color = soft_feedback_color(view, w);
     immAttr4f(col, color.x, color.y, color.z, 1.0f);
     immAttr1f(size, 6.0f * U.pixelsize);
     immVertex3fv(pos, td.loc);
@@ -1077,7 +1081,7 @@ static void draw_soft_colors(const TransInfo *t)
   GPU_depth_test(GPU_DEPTH_LESS_EQUAL);
   GPU_blend(GPU_BLEND_NONE);
   for (int i = 0; i < t->data_container_len; i++) {
-    draw_soft_colors_container(t->data_container[i]);
+    draw_soft_colors_container(view, t->data_container[i]);
   }
   GPU_blend(blend);
   GPU_depth_test(depth);
@@ -1157,7 +1161,7 @@ static void draw_global_soft_preview(const TransInfo *t, const RegionView3D &rv)
       if (used == 0) {
         immBeginAtMost(GPU_PRIM_LINES, 4 * batch_limit);
       }
-      const float3 color = use_colors ? soft_feedback_color(td.factor) :
+      const float3 color = use_colors ? soft_feedback_color(view, td.factor) :
                                         float3(0.05f, 0.95f, 1.0f);
       for (int axis = 0; axis < 2; axis++) {
         for (const float delta : {-radius, radius}) {

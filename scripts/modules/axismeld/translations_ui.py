@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Custom Falloff Curve': '自定义衰减曲线',
+    'Custom Falloff Color': '自定义权重色带',
+    'Falloff Curve': '衰减曲线',
+    'Falloff Color': '衰减颜色',
+    '(Custom)': '（自定义）',
     'Global Falloff': '全局衰减',
     '(Global)': '（全局）',
     'Drag Select': '拖选',

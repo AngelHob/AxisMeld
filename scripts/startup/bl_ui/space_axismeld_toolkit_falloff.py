@@ -8,6 +8,8 @@ from .space_axismeld_layout import _t, is_maya_panel
 
 
 _SOFT = (soft.TOGGLE, soft.VOLUME, soft.SURFACE, soft.GLOBAL)
+_RESET_CURVE = 'toolkit.reset_soft_curve'
+_RESET_RAMP = 'toolkit.reset_soft_ramp'
 _PROJECTED = 'toolkit.projected'
 _PAIR = ('symmetry.object', 'symmetry.topology')
 
@@ -46,10 +48,19 @@ class AXISMELD_OT_toolkit_falloff(bpy.types.Operator):
         source = _source(context, self.token)
         if not source or self.stamp != _stamp(context):
             return {'CANCELLED'}
+        if self.command in {_RESET_CURVE, _RESET_RAMP} and context.mode == 'EDIT_MESH':
+            with menubar_runtime._override(source):
+                reset = getattr(bpy.context.space_data, 'axismeld_reset_soft_profile', None)
+                if not reset or not soft.available(bpy.context, soft.TOGGLE)[0]:
+                    return {'CANCELLED'}
+                if reset(color=self.command == _RESET_RAMP) is False:
+                    return {'CANCELLED'}
+                bpy.context.area.tag_redraw()
+                return {'FINISHED'}
         if self.command == _PROJECTED and context.mode == 'EDIT_MESH':
             with menubar_runtime._override(source):
                 return soft.toggle_projected(bpy.context)
-        if self.command in _SOFT:
+        if self.command in _SOFT or (self.command == soft.COLOR and context.mode == 'EDIT_MESH'):
             provider = soft
         elif context.mode == 'EDIT_MESH' and self.command in symmetry.COMMANDS:
             provider = symmetry
@@ -61,7 +72,47 @@ class AXISMELD_OT_toolkit_falloff(bpy.types.Operator):
             return provider.run(bpy.context, self.command)
 
 
-def _soft_controls(layout, context, edit, button, ready, paused):
+def _profiles(layout, context, source, button, status, ready):
+    view = context.space_data
+    if not hasattr(view, 'axismeld_soft_curve_enabled'):
+        return
+    reset = ready and hasattr(view, 'axismeld_reset_soft_profile')
+    status[_RESET_CURVE] = reset, _t(context, 'Reset falloff from 1 to 0', '恢复从 1 降到 0 的衰减曲线')
+    header, body = layout.panel('AXISMELD_PT_toolkit_curve', default_closed=True)
+    header.enabled = ready
+    header.prop(view, 'axismeld_soft_curve_enabled', text=_t(context, 'Custom Curve', '自定义衰减曲线'),
+                translate=False)
+    if body:
+        body.enabled = ready
+        row = body.row(align=True)
+        row.label(text=_t(context, 'W/E/R drags only', '仅 W/E/R 工具拖动'), translate=False)
+        button(row, _RESET_CURVE, '', False, 'LOOP_BACK')
+        body.template_curve_mapping(view, 'axismeld_soft_curve', brush=True,
+                                    use_negative_slope=True, show_presets=True)
+
+    if not hasattr(view, 'axismeld_soft_ramp_enabled'):
+        return
+    with menubar_runtime._override(source):
+        ok, hint, checked = soft.color_row(bpy.context)
+    if hint == soft.COMMANDS[soft.COLOR][1] and view.axismeld_soft_ramp_enabled:
+        hint = _t(context, 'Show transform weights with the custom ramp', '用自定义色带显示变换权重')
+    status[soft.COLOR] = ok, bpy.app.translations.pgettext_tip(hint)
+    button(layout, soft.COLOR, _t(context, 'Color Feedback', '颜色反馈'), checked, 'COLOR')
+    header, body = layout.panel('AXISMELD_PT_toolkit_ramp', default_closed=True)
+    header.enabled = ready
+    header.prop(view, 'axismeld_soft_ramp_enabled', text=_t(context, 'Weight Ramp', '自定义权重色带'),
+                translate=False)
+    if body:
+        body.enabled = ready
+        status[_RESET_RAMP] = reset, _t(context, 'Reset weight colors', '恢复默认权重色带')
+        row = body.row(align=True)
+        row.label(text=_t(context, 'Low to high weight', '权重从低到高'), translate=False)
+        button(row, _RESET_RAMP, '', False, 'LOOP_BACK')
+        body.template_color_ramp(view, 'axismeld_soft_ramp', expand=True)
+
+
+def _soft_controls(layout, context, edit, button, status, paused, source):
+    ready = status[soft.TOGGLE][0]
     settings = context.tool_settings
     enabled = settings.use_proportional_edit if edit else settings.use_proportional_edit_objects
     scope = soft.mesh_scope(context) if edit else soft.OBJECT
@@ -86,7 +137,10 @@ def _soft_controls(layout, context, edit, button, ready, paused):
     if enabled:
         curve = row.row(align=True)
         curve.enabled = ready
-        curve.prop(settings, 'proportional_edit_falloff', text='', icon_only=True)
+        if edit and getattr(context.space_data, 'axismeld_soft_curve_enabled', False):
+            curve.prop(context.space_data, 'axismeld_soft_curve_enabled', text='', icon='RNDCURVE', toggle=True)
+        else:
+            curve.prop(settings, 'proportional_edit_falloff', text='', icon_only=True)
     if not body:
         return
     column = body.column(align=True)
@@ -104,6 +158,8 @@ def _soft_controls(layout, context, edit, button, ready, paused):
                     _t(context, 'May affect other meshes', '变换可影响编辑外网格'))
             column.label(text=hint, icon='INFO', translate=False)
     column.prop(settings, 'proportional_distance', text=_t(context, 'Radius', '半径'), translate=False)
+    if edit:
+        _profiles(body, context, source, button, status, ready)
 
 
 def _mirror_controls(layout, context, button, reading):
@@ -181,7 +237,7 @@ def draw(layout, context, token, edit):
                            translate=False, depress=active)
         op.command, op.token, op.stamp, op.hint = key, token, stamp, hint
 
-    _soft_controls(layout, context, edit, button, status[soft.TOGGLE][0], paused)
+    _soft_controls(layout, context, edit, button, status, paused, source)
     if edit:
         _mirror_controls(layout, context, button, reading)
 

@@ -31,6 +31,8 @@ set(SRC
   view3d_axismeld_hotbox_model.cc
   view3d_axismeld_hotbox_release.cc
   view3d_axismeld_preselection.cc
+  view3d_axismeld_soft_profile.cc
+  view3d_axismeld_soft_profile.hh
   view3d_axismeld_soft_selection.cc
   view3d_axismeld_component_axes.cc
   view3d_axismeld_component_pivot.cc

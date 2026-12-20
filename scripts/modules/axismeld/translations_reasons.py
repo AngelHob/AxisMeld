@@ -7,6 +7,10 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Show weights during transforms. The default ramp goes from blue through yellow to red.': '变换中显示权重。默认色带由蓝经黄过渡到红。',
+    'Tap to toggle proportional editing, left-drag to adjust the radius, or middle-drag from zero': '轻按切换软选择，左键拖动调整当前半径，中键拖动从零调整',
+    'Shape the influence of the selection from its center to the edge': '编辑选区中心至边缘的影响权重',
+    'Map soft selection weights to feedback colors': '设置软选择权重的显示颜色',
     'Global falloff requires Mesh Edit Mode.': '全局衰减需要网格编辑模式。',
     'Use the Maya layout and enable Global Undo to use global falloff.': '请使用 Maya 布局并开启全局撤销，再使用全局衰减。',
     'Move, Rotate and Scale can also affect visible, selectable local meshes outside Edit Mode in this view. Requires single-user meshes without shape keys or modifiers.': '移动、旋转和缩放也能影响本视区可见、可选且不在编辑模式的本地网格。仅限无形态键和修改器的单用户网格。',
