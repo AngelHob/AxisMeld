@@ -122,55 +122,105 @@ def page(context, start, limit):
     return tuple(rows), False
 
 
-def _resolve(context, key):
+def _batch_source(context):
     obj, bm = _source(context)
     _editable(context, obj)
+    bm.verts.ensure_lookup_table()
+    return obj, bm, _stamp(context, obj, bm)
+
+
+def _resolve(context, key, bm, stamp):
     if not isinstance(key, str) or len(key) > 43 or not key.isascii():
         raise _changed(context)
     number, _, digest = key.partition('.')
     if len(digest) != 32 or not number.isdigit() or int(number) >= len(bm.verts):
         raise _changed(context)
     index = int(number)
-    bm.verts.ensure_lookup_table()
     vert = bm.verts[index]
     xyz = tuple(vert.co)
     if (not vert.select or vert.hide or not all(map(math.isfinite, xyz)) or
-            key != _key(_stamp(context, obj, bm), index, vert, xyz)):
+            key != _key(stamp, index, vert, xyz)):
         raise _changed(context)
     if any(edge.hide for edge in vert.link_edges) or any(face.hide for face in vert.link_faces):
         raise ValueError(_t(context, 'Reveal hidden edges and faces touching this vertex first',
                             '请先显示与此顶点相连的隐藏边和面'))
-    return obj, bm, vert, xyz
+    return vert, xyz
 
 
 def read(context, key):
     """Resolve one writable row immediately before opening the coordinate dialog."""
-    return _resolve(context, key)[3]
+    _, bm, stamp = _batch_source(context)
+    return _resolve(context, key, bm, stamp)[1]
 
 
-def apply(context, key, xyz):
-    """Write just the addressed vertex, at Blender storage precision."""
-    from .quick_components import _update
-
+def _coordinates(context, xyz):
     try:
         values = tuple(xyz)
         if len(values) != 3 or any(type(v) not in (float, int) for v in values):
             raise TypeError
-        values = tuple(_single(context, value) for value in values)
+        return tuple(_single(context, value) for value in values)
     except (TypeError, OverflowError):
         raise ValueError(_t(context, 'Enter three finite coordinates', '请输入三个有效坐标值')) from None
 
-    obj, bm, vert, previous = _resolve(context, key)
-    if previous == values:
-        return
+
+def apply(context, key, xyz):
+    """Write just the addressed vertex, at Blender storage precision."""
+    apply_many(context, ((key, xyz),))
+
+
+def apply_many(context, changes):
+    """Resolve a page together, then write only changed vertices. The caller owns Undo."""
+    from itertools import islice
+    from .quick_components import _update
+
     try:
-        vert.co = values
-        _update(obj, bm)
-    except (ReferenceError, RuntimeError, ValueError, TypeError, OverflowError) as error:
+        rows = tuple(islice(changes, 7))
+    except TypeError:
+        raise _changed(context) from None
+    if not rows:
+        return False
+    if len(rows) > 6:
+        raise _changed(context)
+    inputs = {}
+    for row in rows:
         try:
-            vert.co = previous
+            key, xyz = row
+        except (TypeError, ValueError):
+            raise _changed(context) from None
+        if not isinstance(key, str) or key in inputs:
+            raise _changed(context)
+        inputs[key] = _coordinates(context, xyz)
+
+    obj, bm, stamp = _batch_source(context)
+    writes = []
+    for key, values in inputs.items():
+        vert, previous = _resolve(context, key, bm, stamp)
+        if previous != values:
+            writes.append((vert, previous, values))
+    if not writes:
+        return False
+
+    attempted = []
+    try:
+        for vert, previous, values in writes:
+            attempted.append((vert, previous))
+            vert.co = values
+        _update(obj, bm)
+    except Exception as error:
+        restored = True
+        for vert, previous in reversed(attempted):
+            try:
+                vert.co = previous
+            except Exception:
+                restored = False
+        try:
             _update(obj, bm)
-        except (ReferenceError, RuntimeError, ValueError, TypeError, OverflowError):
-            raise ValueError(_t(context, 'Vertex refresh failed. Check the mesh before continuing',
-                                '顶点刷新失败，请先检查网格')) from error
+        except Exception:
+            restored = False
+        if not restored:
+            failure = ValueError(_t(context, 'Vertex refresh failed. Check the mesh before continuing',
+                                    '顶点刷新失败，请先检查网格'))
+            failure.rollback_incomplete = True
+            raise failure from error
         raise ValueError(_t(context, 'Could not update the vertex', '无法更新顶点坐标')) from error
+    return True

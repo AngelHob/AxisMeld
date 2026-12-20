@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R538–R541 · 通道盒选点坐标支持多格录入（开发中）
+
+- [通道盒坐标格](development/2026-12-20-channel-cells.md)接入[原生拖选](development/2026-12-20-pointgesture.md)及网格与控制点的批量更新。后续以局部坐标、不误改隐藏点和一次撤销为验收边界。
+
 ## 2026-12-20 · R531–R537 · 视区和专业菜单可把常用操作放到工具架（开发中）
 
 - [从视区加入工具架](development/2026-12-20-panel-to-shelf.md)串起[视区正文](development/2026-12-20-panerows.md)、[鼠标手势](development/2026-12-20-panecapture.md)与[专业菜单](development/2026-12-20-workflowshelf.md)。功能开发阶段，未编译或验收。

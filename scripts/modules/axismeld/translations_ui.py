@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Select Coordinate Cells': '选择坐标格',
+    'Coordinate Value': '坐标值',
     'Resolve Hotbox Menu History': '读取热盒菜单操作记录',
     'Add to Personal Marking Menu': '添加到个人标记菜单',
     'Choose Direction': '选择方向',

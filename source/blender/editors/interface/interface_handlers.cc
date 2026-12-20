@@ -486,6 +486,9 @@ struct HandleButtonData {
   int axismeld_channel_hover = -1;
   int axismeld_channel_ctrl_mask = -1;
   int axismeld_value_mask = -1;
+  int axismeld_point_start = -1;
+  int axismeld_point_modifiers = 0;
+  bool axismeld_point_crossed = false;
   std::string axismeld_channel_stamp;
   std::shared_ptr<MenuRepeatPress> axismeld_repeat;
   std::string axismeld_quick_token;
@@ -6317,6 +6320,78 @@ std::optional<bool> channel_drag_selection(const Button *but)
   return in_range;
 }
 
+/* Component coordinates are operator buttons, not editable RNA numbers. Keep the
+ * original click and only replace a release across cells on the same posted page. */
+static int axismeld_point_cell(const Button *but)
+{
+  if (!but || !but->optype || !STREQ(but->optype->idname, "AXISMELD_OT_point_coordinates") ||
+      !but->opptr || !but->opptr->data || but->block->handle ||
+      (but->flag & (BUT_DISABLED | BUT_INACTIVE | UI_HIDDEN | UI_SEARCH_FILTER_NO_MATCH)))
+  {
+    return -1;
+  }
+  const int index = RNA_int_get(but->opptr, "index");
+  const int axis = RNA_int_get(but->opptr, "axis");
+  return (index >= 0 && index < 6 && axis >= 0 && axis < 3) ? index * 3 + axis : -1;
+}
+
+static bool axismeld_point_context(bContext *C, const HandleButtonData &data)
+{
+  wmWindow *win = CTX_wm_window(C);
+  return win && win == data.window && data.area && data.region && CTX_wm_area(C) == data.area &&
+         CTX_wm_region(C) == data.region && data.area->spacetype == SPACE_VIEW3D &&
+         data.region->regiontype == RGN_TYPE_UI && screen_maya_layout(win->parent ? win->parent : win);
+}
+
+static int axismeld_point_hit(const Button *but,
+                              const HandleButtonData &data,
+                              const int xy[2])
+{
+  const Button *hit = button_find_mouse_over_ex(data.region, xy, false, false, nullptr, nullptr);
+  const int cell = axismeld_point_cell(hit);
+  if (cell < 0 || hit->block != but->block ||
+      RNA_string_get(hit->opptr, "source") != data.axismeld_channel_stamp)
+  {
+    return -1;
+  }
+  return cell;
+}
+
+/* Return true to suppress the normal operator invoke. */
+static bool axismeld_point_release(bContext *C,
+                                   Button *but,
+                                   HandleButtonData *data,
+                                   const wmEvent *event)
+{
+  const int origin[2] = {data->dragstartx, data->dragstarty};
+  const int first = data->axismeld_point_start;
+  if (!axismeld_point_context(C, *data) || axismeld_point_cell(but) != first ||
+      button_find_mouse_over_ex(data->region, origin, false, false, nullptr, nullptr) != but ||
+      RNA_string_get(but->opptr, "source") != data->axismeld_channel_stamp)
+  {
+    return true;
+  }
+  const int last = axismeld_point_hit(but, *data, event->xy);
+  if (last == first) {
+    return data->axismeld_point_crossed;
+  }
+  if (last < 0 || event->modifier != data->axismeld_point_modifiers || event->keymodifier ||
+      len_manhattan_v2v2_int(event->xy, origin) <= WM_event_drag_threshold(event))
+  {
+    return true;
+  }
+  if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_point_pick", true)) {
+    PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
+    RNA_string_set(props, "source", data->axismeld_channel_stamp.c_str());
+    RNA_int_set(props, "first", first);
+    RNA_int_set(props, "last", last);
+    RNA_boolean_set(props, "ctrl", (data->axismeld_point_modifiers & KM_CTRL) != 0);
+    RNA_boolean_set(props, "shift", (data->axismeld_point_modifiers & KM_SHIFT) != 0);
+    handle_afterfunc_add_operator_ex(ot, &props, wm::OpCallContext::ExecDefault, nullptr);
+  }
+  return true;
+}
+
 static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
 {
 #ifdef USE_DRAG_TOGGLE
@@ -6353,9 +6428,20 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
         button_contains_point_px(but, data->region, event->prev_press_xy);
     if ((event->type == LEFTMOUSE && event->val == KM_PRESS) || data->axismeld_toolbox_double_click)
     {
-      if (event->val == KM_PRESS && (!event->modifier || event->modifier == KM_CTRL) &&
-          !event->keymodifier && data->area && data->area->spacetype == SPACE_VIEW3D &&
-          data->region->regiontype == RGN_TYPE_UI)
+      if (event->val == KM_PRESS && ELEM(event->modifier, 0, KM_CTRL, KM_SHIFT, KM_CTRL | KM_SHIFT) &&
+          !event->keymodifier && axismeld_point_cell(but) >= 0 && axismeld_point_context(C, *data))
+      {
+        data->axismeld_channel_stamp = RNA_string_get(but->opptr, "source");
+        if (!data->axismeld_channel_stamp.empty()) {
+          data->axismeld_point_start = axismeld_point_cell(but);
+          data->axismeld_point_modifiers = event->modifier;
+          data->dragstartx = event->xy[0];
+          data->dragstarty = event->xy[1];
+        }
+      }
+      else if (event->val == KM_PRESS && (!event->modifier || event->modifier == KM_CTRL) &&
+               !event->keymodifier && data->area && data->area->spacetype == SPACE_VIEW3D &&
+               data->region->regiontype == RGN_TYPE_UI)
       {
         data->axismeld_channel_start = axismeld_channel_label(but);
         data->axismeld_channel_ctrl_mask = -1;
@@ -12686,7 +12772,27 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
     retval = WM_UI_HANDLER_BREAK;
   }
 #endif
+  else if (data->state == BUTTON_STATE_WAIT_RELEASE && data->axismeld_point_start >= 0 &&
+           (ELEM(event->type, EVT_BUT_CANCEL, WINDEACTIVATE) ||
+            (ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE, MIDDLEMOUSE) && event->val == KM_PRESS) ||
+            (event->type == LEFTMOUSE && event->val == KM_RELEASE &&
+             axismeld_point_release(C, but, data, event))))
+  {
+    /* Only the deferred selection action may run for a cross-cell release. */
+    data->cancel = true;
+    button_activate_state(C, but, BUTTON_STATE_EXIT);
+    retval = WM_UI_HANDLER_BREAK;
+  }
   else if (data->state == BUTTON_STATE_WAIT_RELEASE) {
+    if (data->axismeld_point_start >= 0 && event->type == MOUSEMOVE &&
+        !data->axismeld_point_crossed)
+    {
+      const int origin[2] = {data->dragstartx, data->dragstarty};
+      if (len_manhattan_v2v2_int(event->xy, origin) > WM_event_drag_threshold(event)) {
+        const int cell = axismeld_point_hit(but, *data, event->xy);
+        data->axismeld_point_crossed = cell >= 0 && cell != data->axismeld_point_start;
+      }
+    }
     if (data->axismeld_channel_start >= 0 &&
         (event->type == MOUSEMOVE || ISKEYBOARD(event->type)))
     {

@@ -142,8 +142,10 @@ def read(context, key):
     return _resolve(context, key)[3][:3]
 
 
-def apply(context, key, xyz):
-    """Update just one point. The caller owns the undo step."""
+_WRITE_ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError)
+
+
+def _plan(context, key, xyz):
     obj, point, prop, original, weight = _resolve(context, key)
     try:
         x, y, z = xyz
@@ -154,24 +156,77 @@ def apply(context, key, xyz):
     if obj.type != 'LATTICE' and obj.data.dimensions == '2D' and (values[2] or original[2]):
         raise ValueError(_t(context, 'Keep local Z at zero for 2D control points',
                             '二维控制点的局部 Z 必须保持为零'))
-    if values == original[:3]:
-        return
-    updated = values + original[3:]
+    return point, prop, original, weight, values + original[3:]
+
+
+def _matches(point, prop, coordinates, weight):
     try:
-        setattr(point, prop, updated)
-        if tuple(getattr(point, prop)) == updated and (weight is None or point.weight == weight):
-            return
-    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError):
+        return tuple(getattr(point, prop)) == coordinates and (weight is None or point.weight == weight)
+    except _WRITE_ERRORS:
+        return False
+
+
+def _restore(attempted):
+    for point, prop, original, weight, _ in reversed(attempted):
+        try:
+            if tuple(getattr(point, prop)) != original:
+                setattr(point, prop, original)
+        except _WRITE_ERRORS:
+            pass
+        try:
+            if weight is not None and point.weight != weight:
+                point.weight = weight
+        except _WRITE_ERRORS:
+            pass
+    return all(_matches(point, prop, original, weight) for point, prop, original, weight, _ in attempted)
+
+
+def apply_many(context, changes):
+    """Apply one page atomically. Only the caller creates an undo step."""
+    plans = []
+    seen = set()
+    try:
+        entries = iter(changes)
+    except TypeError:
+        raise ValueError(_t(context, 'Invalid control point list', '控制点列表无效')) from None
+    for entry in entries:
+        if len(seen) == 6:
+            raise ValueError(_t(context, 'Edit up to six control points at once', '一次最多编辑六个控制点'))
+        try:
+            key, xyz = entry
+        except (TypeError, ValueError):
+            raise ValueError(_t(context, 'Invalid control point entry', '控制点条目无效')) from None
+        plan = _plan(context, key, xyz)
+        if key in seen:
+            raise ValueError(_t(context, 'Duplicate control point', '控制点重复'))
+        seen.add(key)
+        if plan[2] != plan[4]:
+            plans.append(plan)
+    if not plans:
+        return False
+
+    attempted = []
+    try:
+        for plan in plans:
+            point, prop, _, weight, updated = plan
+            # A setter may fail after touching one or more components.
+            attempted.append(plan)
+            setattr(point, prop, updated)
+            if not _matches(point, prop, updated, weight):
+                raise RuntimeError
+        if all(_matches(point, prop, updated, weight) for point, prop, _, weight, updated in plans):
+            return True
+    except _WRITE_ERRORS:
         pass
 
-    try:
-        if tuple(getattr(point, prop)) != original:
-            setattr(point, prop, original)
-        if weight is not None and point.weight != weight:
-            point.weight = weight
-        if tuple(getattr(point, prop)) != original or (weight is not None and point.weight != weight):
-            raise RuntimeError
-    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError):
-        raise ValueError(_t(context, 'Could not restore the control point. Undo the edit',
-                            '未能恢复控制点，请撤销编辑')) from None
+    if not _restore(attempted):
+        error = ValueError(_t(context, 'Could not restore the control point. Undo the edit',
+                             '未能恢复控制点，请撤销编辑'))
+        error.rollback_incomplete = True
+        raise error
     raise ValueError(_t(context, 'Could not apply the point coordinates', '无法应用控制点坐标'))
+
+
+def apply(context, key, xyz):
+    """Update just one point. The caller owns the undo step."""
+    apply_many(context, ((key, xyz),))

@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """An optional, short page of local component coordinates inside the upper Channel Box."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import count
 
 import bpy
-from bpy.props import EnumProperty, FloatVectorProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, FloatVectorProperty, IntProperty, StringProperty
 from bpy.types import Operator
 
+from axismeld import channel_point_values as cells
 from .space_axismeld_layout import _t, is_maya_panel
 
 
@@ -33,6 +34,8 @@ class _Page:
     rows: tuple
     more: bool
     message: str = ''
+    mask: int = 0
+    anchor: int = -1
 
 
 def reset():
@@ -162,6 +165,51 @@ def _changed(context):
                         '选点已变化，请刷新坐标列表。'))
 
 
+def _flat(context):
+    return context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'} and context.edit_object.data.dimensions == '2D'
+
+
+def _pick(context, source, first, last, ctrl=False, shift=False):
+    owner = _owner(context)
+    page = _get(owner) if owner else None
+    if (not page or not page.rows or not page.revision or page.token != source or
+            page.revision != _revision(context) or context.window_manager.is_interface_locked):
+        return {'CANCELLED'}
+    if first == last == -1:
+        mask, anchor = 0, -1
+    else:
+        try:
+            mask, anchor = cells.select(page.mask, page.anchor, cells.visible(page.rows, _flat(context)),
+                                        first, last, ctrl=ctrl, shift=shift)
+        except ValueError:
+            return {'CANCELLED'}
+    # A callback posted for the old cell range must not edit its replacement.
+    _pages[owner[:3]] = replace(page, mask=mask, anchor=anchor, token=str(next(_serial)))
+    context.area.tag_redraw()
+    return {'FINISHED'}
+
+
+class AXISMELD_OT_point_pick(Operator):
+    bl_idname = 'axismeld.point_pick'
+    bl_label = 'Select Coordinate Cells'
+    bl_options = {'INTERNAL'}
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    first: IntProperty(default=-1, min=-1, max=_SIZE * 3 - 1, options={'HIDDEN', 'SKIP_SAVE'})
+    last: IntProperty(default=-1, min=-1, max=_SIZE * 3 - 1, options={'HIDDEN', 'SKIP_SAVE'})
+    ctrl: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    shift: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, props):
+        if props.first < 0:
+            return _t(context, 'Clear the coordinate cell selection', '清除坐标格选区')
+        return _t(context, 'Select this coordinate on the visible page', '选择当前页的这一列坐标')
+
+    def execute(self, context):
+        return _pick(context, self.source, self.first, self.last, self.ctrl, self.shift)
+
+
 def _row(context, op):
     owner = _owner(context)
     page = _get(owner) if owner else None
@@ -182,6 +230,7 @@ class AXISMELD_OT_point_coordinates(Operator):
     source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     index: IntProperty(min=0, max=_SIZE - 1, options={'HIDDEN', 'SKIP_SAVE'})
     axis: IntProperty(min=0, max=2, options={'HIDDEN', 'SKIP_SAVE'})
+    value: StringProperty(name='Coordinate Value', maxlen=65, options={'SKIP_SAVE'})
     position: FloatVectorProperty(name='Position', size=3, subtype='TRANSLATION', unit='LENGTH',
                                   precision=6, options={'SKIP_SAVE'})
 
@@ -190,11 +239,21 @@ class AXISMELD_OT_point_coordinates(Operator):
         page = _get(_owner(context))
         if page and page.token == props.source and props.index < len(page.rows):
             _, label, xyz = page.rows[props.index]
-            return _t(context, 'Edit one point in local space', '只修改此点的局部坐标') + ' ' + label + '\n' + (
-                '    '.join(f'{axis}  {_value(context, v, 8)}' for axis, v in zip('XYZ', xyz)))
+            multi = bool(page.mask & (1 << (3 * props.index + props.axis)))
+            hint = (_t(context, 'Enter a value for the highlighted cells', '为高亮的坐标格统一输入数值')
+                    if multi else _t(context, 'Edit one point in local space', '编辑此点的局部坐标'))
+            return (hint + ' · ' + label + '\n' +
+                    '    '.join(f'{axis}  {_value(context, v, 8)}' for axis, v in zip('XYZ', xyz)) +
+                    '\n' + _t(context, 'Ctrl toggles a cell. Shift or drag selects a range. Alt edits one point',
+                              'Ctrl 加减选，Shift 或拖动选范围，Alt 只编辑此点'))
         return ''
 
     def invoke(self, context, event):
+        cell = 3 * self.index + self.axis
+        if not event.alt and (event.ctrl or event.shift):
+            _pick(context, self.source, cell, cell, event.ctrl, event.shift)
+            # UI-only selection, never request a scene undo step.
+            return {'CANCELLED'}
         try:
             page, key, label, self._original = _row(context, self)
         except ValueError as error:
@@ -203,15 +262,40 @@ class AXISMELD_OT_point_coordinates(Operator):
         except (AttributeError, IndexError, ReferenceError, RuntimeError):
             self.report({'WARNING'}, str(_changed(context)))
             return {'CANCELLED'}
-        self._binding = (page.owner, page.revision, key)
+        self._flat = _flat(context)
+        if self.axis == 2 and self._flat:
+            return {'CANCELLED'}
+        self._mask = page.mask if not event.alt and page.mask & (1 << cell) else 0
+        self._binding = (page.owner, page.revision, key, cells.unit_key(context), self._flat)
+        if self._mask:
+            self.value = ''
+            self._field = label + '  ' + 'XYZ'[self.axis]
+            points = sum(bool(self._mask & (7 << (3 * i))) for i in range(len(page.rows)))
+            title = _t(context, '{0} cells · {1} points', '{0} 个坐标格 · {1} 个点').format(
+                self._mask.bit_count(), points)
+            return context.window_manager.invoke_props_dialog(self, title=title, width=290)
         self.position = self._original
-        self._flat = (context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'} and
-                      context.edit_object.data.dimensions == '2D')
         title = _t(context, 'Local Coordinates', '局部坐标') + '  ' + label
         return context.window_manager.invoke_props_dialog(self, title=title, width=278)
 
     def draw(self, context):
         self.layout.use_property_decorate = False
+        if self._mask:
+            field = self.layout.row()
+            field.activate_init = True
+            field.prop(self, 'value', text='', placeholder='1    +=1    -=1    *=2    /=2')
+            current = self._original[self.axis]
+            caption = self._field + '    ' + _value(context, current, 7)
+            if self.value.strip():
+                try:
+                    updated = cells.calculate(context, current, *cells.operand(context, self.value))
+                    caption += '  →  ' + _value(context, updated, 7)
+                except ValueError:
+                    self.layout.label(text=_t(context, 'Check the value and unit', '请检查数值和单位'),
+                                      icon='ERROR', translate=False)
+                    return
+            self.layout.label(text=caption, translate=False)
+            return
         for i, axis in enumerate('XYZ'):
             field = self.layout.row(align=True)
             field.enabled = i != 2 or not self._flat
@@ -221,12 +305,27 @@ class AXISMELD_OT_point_coordinates(Operator):
     def execute(self, context):
         try:
             page, key, _, current = _row(context, self)
-            if getattr(self, '_binding', None) != (page.owner, page.revision, key):
+            binding = (page.owner, page.revision, key, cells.unit_key(context), _flat(context))
+            if getattr(self, '_binding', None) != binding or context.window_manager.is_interface_locked:
                 raise _changed(context)
-            if tuple(self.position) == current:
+            if self._mask:
+                if self._mask != page.mask or page.mask & ~cells.visible(page.rows, self._flat):
+                    raise _changed(context)
+                if not self.value.strip():
+                    return {'CANCELLED'}
+                edits = cells.changes(context, page.rows, self._mask, self.value)
+            else:
+                if tuple(self.position) == current:
+                    return {'CANCELLED'}
+                edits = ((key, tuple(self.position)),)
+            if not _backend(context).apply_many(context, edits):
                 return {'CANCELLED'}
-            _backend(context).apply(context, key, tuple(self.position))
         except ValueError as error:
+            if getattr(error, 'rollback_incomplete', False):
+                self.report({'ERROR'}, str(error))
+                _pages.pop(page.owner[:3], None)
+                context.area.tag_redraw()
+                return {'FINISHED'}
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
         except (AttributeError, IndexError, ReferenceError, RuntimeError):
@@ -269,7 +368,8 @@ def _draw_values(column, context, page, width):
             field.operator_context = 'INVOKE_DEFAULT'
             field.enabled = axis != 2 or not flat
             text = 'XYZ'[axis] + ' ' + _value(context, value, 5 if narrow or width >= 365 else 3)
-            op = field.operator('axismeld.point_coordinates', text=text, translate=False)
+            selected = bool(page.mask & (1 << (index * 3 + axis)))
+            op = field.operator('axismeld.point_coordinates', text=text, translate=False, depress=selected)
             op.source, op.index, op.axis = page.token, index, axis
 
 
@@ -316,8 +416,21 @@ def draw(layout, context):
         box.label(text=_t(context, *empty[context.mode]), translate=False)
         return
     row = box.row(align=True)
-    row.label(text=_t(context, 'Local XYZ', '局部 XYZ'), translate=False)
+    row.operator_context = 'EXEC_DEFAULT'
+    if page.mask:
+        op = row.operator('axismeld.point_pick', text=str(page.mask.bit_count()), icon='X', translate=False)
+        op.source = page.token
+    elif width >= 236:
+        row.label(text=_t(context, 'Local', '局部'), translate=False)
+    for axis, caption in enumerate('XY' if _flat(context) else 'XYZ'):
+        last = (len(page.rows) - 1) * 3 + axis
+        column = cells.rectangle(axis, last)
+        op = row.operator('axismeld.point_pick', text=caption, translate=False,
+                          depress=page.mask & column == column)
+        op.source, op.first, op.last = page.token, axis, last
     if page.start or page.more:
+        if width < 190:
+            row = box.row(align=True)
         row.separator_spacer()
         prev = row.row(align=True)
         prev.enabled = bool(page.start)
@@ -329,4 +442,4 @@ def draw(layout, context):
     _draw_values(box, context, page, width)
 
 
-classes = (AXISMELD_OT_point_page, AXISMELD_OT_point_coordinates)
+classes = (AXISMELD_OT_point_page, AXISMELD_OT_point_pick, AXISMELD_OT_point_coordinates)
