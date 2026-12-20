@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select direct parents or children of the active and selected objects, respecting selectable objects in this 3D View.': '选取活动物体及所选物体的直接父级或子级，仅限当前三维视区中可选的物体。',
     'Blender has no separate per-point skin jiggle cache. Clearing the bake would affect other frames.': 'Blender 没有独立的逐点蒙皮抖动缓存。清除整份烘焙会影响其他帧。',
     'Blender has no separate muscle jiggle cache. The full simulation cache is preserved.': 'Blender 没有可单独删除的肌肉抖动缓存，整份模拟缓存将保留。',
     'Surface Deform cannot repair individual bind points without rebinding the entire mesh.': '表面形变无法单独修复无效绑定点，重新绑定会影响整个网格。',

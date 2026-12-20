@@ -34,8 +34,11 @@ class MenubarCatalogTest(unittest.TestCase):
     def test_five_real_sets_and_topbar_order_are_preserved(self):
         from axismeld.menubar_reference import MENU_SETS
         self.assertEqual(set(self.catalog['sets']), {'MODELING', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'})
-        for key, expected in MENU_SETS.items():
-            self.assertEqual(tuple(self.catalog['sets'][key]), tuple(expected), key)
+        self.assertNotIn('menubar.flow', self.menus)
+        for key, reference in MENU_SETS.items():
+            expected = tuple(root for root in reference if root != 'menubar.flow')
+            self.assertNotIn('menubar.flow', self.catalog['sets'][key], key)
+            self.assertEqual(tuple(self.catalog['sets'][key]), expected, key)
             self.assertTrue(all(identifier in self.menus for identifier in expected))
         self.assertFalse(any(identifier.startswith(('pane.', 'internal.')) for identifier in self.menus))
 

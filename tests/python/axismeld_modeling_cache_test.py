@@ -51,13 +51,14 @@ class ModelingCacheTest(unittest.TestCase):
             caches.append(cache)
             return True, ''
         fake = NS(modeling_adapter=NS(available=available, command_state=lambda c, k: None),
-                  available=lambda c, command: (ordinary.append(command) or False, 'Unknown'))
+                  available=lambda c, command, *, cache: (ordinary.append(command) or False, 'Unknown'))
         def nodes():
             return [{'kind': 'command', 'enabled': True, 'command': command, 'children': []}
                     for command in ('curve.subdivide', 'curve.subdivide', 'unknown.not_registered')]
+        context = NS(mode='EDIT_CURVE')
         with patch.dict(sys.modules, {'axismeld.adapter': fake}), patch.object(axismeld, 'adapter', fake, create=True):
-            hotbox_runtime._apply_runtime_capabilities(NS(), nodes())
-            hotbox_runtime._apply_runtime_capabilities(NS(), nodes())
+            hotbox_runtime._apply_runtime_capabilities(context, nodes())
+            hotbox_runtime._apply_runtime_capabilities(context, nodes())
         self.assertIs(caches[0], caches[1])
         self.assertIs(caches[2], caches[3])
         self.assertIsNot(caches[0], caches[2])

@@ -3946,7 +3946,7 @@ ZH_HANS = {
  'Bridge Edge Loops': '桥接循环边',
  'Center Origin to Geometry': '将原点移至几何体中心',
  'Choose Active Color Attribute...': '选择活动颜色属性…',
- 'Manage active and render colors on the selected unshared mesh. For shared data use Mesh Data Properties.': '管理所选单用户网格的活动颜色和渲染颜色。共享数据请使用网格数据属性。'
+ 'Manage active and render colors on the selected unshared mesh. For shared data use Mesh Data Properties.': '管理所选单用户网格的活动颜色和渲染颜色。共享数据请使用网格数据属性。',
  'Clean Active Group Weights': '清理活动组权重',
  'Clear Sharp Edges': '清除锐边',
  'Clear Shrinkwrap Target': '清除缩裹目标',

@@ -205,7 +205,8 @@ class ObjectToolTransactionTest(unittest.TestCase):
         class Operator:
             def report(self, level, message):
                 self.reports.append((level, message))
-        fake_bpy = NS(ops=NS(object=NS(mode_set=mode_set), wm=NS(tool_set_by_id=tool_set)))
+        fake_bpy = NS(types=NS(Operator=Operator),
+                      ops=NS(object=NS(mode_set=mode_set), wm=NS(tool_set_by_id=tool_set)))
         spec = importlib.util.spec_from_file_location('axismeld._object_transaction_test',
             Path(__file__).resolve().parents[2] / 'scripts/modules/axismeld/object_modeling_ops.py')
         module = importlib.util.module_from_spec(spec)

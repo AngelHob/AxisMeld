@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R863–R865 · 首版输入、译表和 RNA 修复（逐项验证）
+
+- [入口修复](development/2026-12-20-entryrepairs.md)后开始逐项验证。按菜单原始来源，删除五个云端条目后共 4,305 项，3,375 项已接入，34 项部分接入，896 项未接入。主界面与建模范围 3,275 项均有路由。明确保灰的 8 项独立计入未接入。当前按首版范围检查宿主。
+
 ## 2026-12-20 · R859–R862 · 热盒选项上架、跨屏停靠及云端入口移除（开发中）
 
 - [云服务范围](development/2026-12-20-cloudretire.md)更新后，保留的五个非等价功能不进入本期开发范围。[旧工具架](development/2026-12-20-retiredslots.md)、[参数格](development/2026-12-20-shelfhotoptions.md)及[停靠](development/2026-12-20-dockreturn.md)进入本轮逐项验证。专业、UV 与格式专题后置。

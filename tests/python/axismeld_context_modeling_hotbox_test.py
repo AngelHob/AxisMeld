@@ -232,13 +232,19 @@ class ModelingEntryTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('axismeld._modeling_test_adapter',
                                                      REPO / 'scripts/modules/axismeld/adapter.py')
         self.adapter = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, {'bpy': NS(ops=NS(view3d=NS(axismeld_hotbox=hotbox)))}):
+        with patch.dict(sys.modules, {'bpy': NS(ops=NS(view3d=NS(axismeld_hotbox=hotbox))),
+                                      'bpy.props': NS(EnumProperty=lambda **kw: None),
+                                      'bpy.types': NS(Operator=object)}):
             spec.loader.exec_module(self.adapter)
         self.context = NS(area=NS(type='VIEW_3D'), region=NS(type='WINDOW'), mode='EDIT_MESH')
         source = ast.parse((REPO / 'scripts/startup/bl_operators/axismeld.py').read_text(encoding='utf-8'))
         cls = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == 'AXISMELD_OT_command')
         invoke = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == 'invoke')
+        from axismeld.commands import VIEW_MODE_KEYS
+        from axismeld.modeling_mesh import SMOOTH_KEYS
         namespace = {'CREATE_HOTBOX': CREATE, 'MODEL_HOTBOX': MODEL, 'COMPONENT_HOTBOX': COMPONENT,
+                     'interaction_keys': self.adapter.interaction_keys,
+                     'VIEW_MODE_KEYS': VIEW_MODE_KEYS, 'SMOOTH_KEYS': SMOOTH_KEYS,
                      'CONVERSION_HOTBOX': 'context.conversion_hotbox', 'CURRENT_TOOL_HOTBOX': 'context.tool_hotbox',
                      'modeling_root': lambda context, **kwargs: self.adapter.modeling_root(context),
                      'adapter': self.adapter, 'TOOL_ROOTS': {}, 'HISTORY_TRIGGER': 'view.frame_all'}

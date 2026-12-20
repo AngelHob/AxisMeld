@@ -1286,9 +1286,9 @@ _PERSONAL_ROWS = {
 def _insert_personal_buttons(menus, settings, chinese):
     from .hotbox_catalog import _setting
 
-    center = next(node for node in menus if node['id'] == 'center')
-    controls = next(node for node in center['children'] if node['id'] == 'center.controls')
-    buttons = next(node for node in controls['children'] if node['id'] == 'center.controls.buttons')
+    internal = next(node for node in menus if node['id'] == 'internal')
+    extensions = next(node for node in internal['children'] if node['id'] == 'internal.blender')
+    buttons = next(node for node in extensions['children'] if node['id'] == 'center.controls.buttons')
     targets = {node['id']: node['children'] for node in buttons['children']}
     personal = settings.get('marking_menus', DEFAULT_SETTINGS['marking_menus'])
     for identifier, (parent, command, slot) in _PERSONAL_ROWS.items():

@@ -156,6 +156,8 @@ for direction, extend, suffix, label in (
         ('PARENT', True, 'extend_parent', 'Extend to Parent'), ('CHILD', True, 'extend_child', 'Extend to Child')):
     _specs.append(op('selection.' + suffix, label, 'Select', 'axismeld.select_relatives',
                      kwargs={'direction': direction, 'extend': extend}, requires='object', section=('Hierarchy',),
+                     difference='Select direct parents or children of the active and selected objects, '
+                                'respecting selectable objects in this 3D View.',
                      source='scripts/modules/axismeld/object_walk.py; scripts/startup/bl_operators/object.py'))
 for suffix, operator, label in (
         ('object_more', 'object.select_more', 'More'), ('object_less', 'object.select_less', 'Less')):

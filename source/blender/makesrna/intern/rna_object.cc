@@ -371,7 +371,7 @@ static bool rna_Object_axismeld_outliner_editable_get(PointerRNA *ptr)
   return axismeld_outliner_writable(ptr);
 }
 
-static int rna_Object_axismeld_outliner_editable(const PointerRNA *ptr, const char ** /*r_info*/)
+static int rna_Object_axismeld_outliner_style_editable(const PointerRNA *ptr, const char ** /*r_info*/)
 {
   return axismeld_outliner_writable(ptr) ? PROP_EDITABLE : 0;
 }
@@ -2974,7 +2974,7 @@ static void rna_def_object_axismeld_outliner(StructRNA *srna)
   const auto row_setting = [](PropertyRNA *setting) {
     RNA_def_property_flag(setting, PROP_EDITABLE | PROP_NO_DEG_UPDATE);
     RNA_def_property_clear_flag(setting, PROP_ANIMATABLE);
-    RNA_def_property_editable_func(setting, "rna_Object_axismeld_outliner_editable");
+    RNA_def_property_editable_func(setting, "rna_Object_axismeld_outliner_style_editable");
     RNA_def_property_update(setting, NC_SPACE | ND_SPACE_OUTLINER, nullptr);
   };
 

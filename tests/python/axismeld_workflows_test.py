@@ -36,7 +36,8 @@ class Workflows(unittest.TestCase):
         self.assertEqual(catalog['modeling_roots'], wf.modeling.ROOTS + wf.uv.ROOTS)
         for num, (key, entries) in enumerate(catalog['sets'].items(), 2):
             with self.subTest(role=key):
-                original = menubar_reference.MENU_SETS[key]
+                original = tuple(root for root in menubar_reference.MENU_SETS[key] if root != 'menubar.flow')
+                self.assertNotIn('menubar.flow', entries)
                 self.assertEqual(entries, tuple(item for item in original if key != 'MODELING' or
                                                  item not in workspace_menu_catalog.EXCLUDED_MODELING_ROOTS))
                 self.assertEqual(baseline_bindings()['view.menu_set_' + key.lower()]['type'], 'F' + str(num))
