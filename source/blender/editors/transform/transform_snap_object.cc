@@ -628,7 +628,9 @@ static bool snap_object_is_snappable(const View3D *view,
 /**
  * Walks through all objects in the scene to create the list of objects to snap.
  */
-static eSnapMode iter_snap_objects(SnapObjectContext *sctx, IterSnapObjsCallback sob_callback)
+static eSnapMode iter_snap_objects(SnapObjectContext *sctx,
+                                   IterSnapObjsCallback sob_callback,
+                                   const bool project_origins = false)
 {
   eSnapMode ret = SCE_SNAP_TO_NONE;
   eSnapMode tmp;
@@ -640,6 +642,7 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx, IterSnapObjsCallback
   Base *base_act = BKE_view_layer_active_base_get(view_layer);
 
   const View3D *view = sctx->runtime.v3d;
+  const bool bounds_active = ED_view3d_axismeld_bounds_active(view, sctx->runtime.depsgraph);
   const int session = (view && view->localvd && isolate::copy_revision(view)) ?
                           isolate::active_session(view) :
                           0;
@@ -737,13 +740,26 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx, IterSnapObjsCallback
       }
       copy_trees = entry.get();
     }
-    tmp = sob_callback(sctx,
-                       obj_eval,
-                       ob_data,
-                       obj_eval->object_to_world(),
-                       is_object_active,
-                       use_hide,
-                       copy_trees);
+    /* Only direct bases use the temporary bounds display. Keep the instance pass below,
+     * and never supply an invisible face to the occlusion or polygon refinement paths. */
+    if (bounds_active && !masked_copy && ED_view3d_axismeld_bounds_candidate(*obj_eval)) {
+      tmp = SCE_SNAP_TO_NONE;
+      if (project_origins && (sctx->runtime.snap_to_flag & SCE_SNAP_TO_ORIGIN) &&
+          !sctx->runtime.params.axismeld_curve_only && obj_eval->dt != OB_BOUNDBOX)
+      {
+        tmp = snap_object_center(
+            sctx, obj_eval, obj_eval->object_to_world(), sctx->runtime.snap_to_flag);
+      }
+    }
+    else {
+      tmp = sob_callback(sctx,
+                         obj_eval,
+                         ob_data,
+                         obj_eval->object_to_world(),
+                         is_object_active,
+                         use_hide,
+                         copy_trees);
+    }
     if (tmp != SCE_SNAP_TO_NONE) {
       ret = tmp;
     }
@@ -1279,7 +1295,7 @@ static eSnapMode snap_obj_fn(SnapObjectContext *sctx,
  */
 static eSnapMode snapObjectsRay(SnapObjectContext *sctx)
 {
-  return iter_snap_objects(sctx, snap_obj_fn);
+  return iter_snap_objects(sctx, snap_obj_fn, /*project_origins=*/true);
 }
 
 static bool snap_grid(SnapObjectContext *sctx)

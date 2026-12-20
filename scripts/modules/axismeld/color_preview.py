@@ -68,5 +68,8 @@ def apply(context, command):
         space.axismeld_vertex_blend = BLENDS[command][0]
     else:
         space.axismeld_vertex_lighting = LIGHTING[command][0]
+    if not state(context, command)[1]:
+        return {'CANCELLED'}
+    flat_viewport.exit_bounds(space)
     context.area.tag_redraw()
     return {'FINISHED'}

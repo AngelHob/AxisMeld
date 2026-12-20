@@ -31,7 +31,7 @@ _FREE = _FRAME | frozenset({view.PERSP_ORTHO, view.VIEW_HOME, *view.AXIS_VIEWS,
                            view.FRAME_CHILDREN})
 ACTIONS = {
     VIEW: _CAMERA | _FREE | {view.SEQUENCE_TIME},
-    SHADING: _COMMANDS | _FLAT | {'shading.type.' + key for key in _TYPES},
+    SHADING: _COMMANDS | _FLAT | {view.BOUNDS} | {'shading.type.' + key for key in _TYPES},
     LIGHTING: frozenset({'view.shadows', view.TWO_SIDED, *_PREVIEW, *('light.' + key for key in _LIGHTS),
                          *(mode + '.' + key for mode in _MODES for key in _LAMPS)}),
     SHOW: _FILTERS | _SETTINGS | _OVERLAYS,
@@ -126,6 +126,8 @@ def _reverse(context, menu, action):
             return None
         return action
     if menu == SHADING:
+        if action == view.BOUNDS:
+            return action if runtime.available(context, 'command', action, source)[0] else None
         if action.startswith('shading.type.'):
             old = 'shading.type.' + shading.type
             return old if shading.type in _TYPES and old != action else None
@@ -198,14 +200,20 @@ def run(context, menu, action):
             return bpy.ops.axismeld.m3_setting('EXEC_DEFAULT', False, action=action)
         if action in _OVERLAYS or action in _PREVIEW or action in _FLAT:
             owner = space.overlay if action in _OVERLAYS else shading if action in _PREVIEW else space
-            setattr(owner, action, not getattr(owner, action))
+            prop, value = action, not getattr(owner, action)
         elif action.startswith('shading.type.'):
-            shading.type = action.rsplit('.', 1)[1]
+            owner, prop, value = shading, 'type', action.rsplit('.', 1)[1]
         elif action.startswith('light.'):
-            shading.light = action.split('.', 1)[1]
+            owner, prop, value = shading, 'light', action.split('.', 1)[1]
         else:
             key = action.split('.', 1)[1] if action.startswith(('MATERIAL.', 'RENDERED.')) else action
             return runtime.run(context, 'command', key, token(context))
+        setattr(owner, prop, value)
+        if action in _FLAT or action.startswith(('shading.type.', 'light.', 'use_scene_lights')):
+            if getattr(owner, prop) != value:
+                return {'CANCELLED'}
+            from . import flat_viewport
+            flat_viewport.exit_bounds(space)
         context.area.tag_redraw()
         return {'FINISHED'}
     except _ERRORS:

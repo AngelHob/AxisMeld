@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R373–R379 · 当前视区的网格包围盒（开发中）
+
+- [视区包围盒](development/2026-12-20-viewport-box.md) 汇合 [显示与拾取](development/2026-12-20-viewboundsdraw.md)、[吸附](development/2026-12-20-viewboundssnap.md) 及 [菜单切换](development/2026-12-20-bounds-menu.md)。
+
 ## 2026-12-20 · R368–R372 · 实体视区补双面照明与硬件雾（开发中）
 
 - [着色与照明](development/2026-12-20-fog-lighting.md) 将 [双面照明](development/2026-12-20-backlight.md) 和 [深度雾](development/2026-12-20-workfog.md) 限于 [会话预览](development/2026-12-20-shading-session.md)，保留 [独立选项](development/2026-12-20-fogoptions.md)。

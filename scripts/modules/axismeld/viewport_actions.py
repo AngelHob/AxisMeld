@@ -215,6 +215,8 @@ TEXTURES = 'view.hardware_texturing'
 SOLID_COLORS = MappingProxyType({DEFAULT_MATERIAL: 'SINGLE', TEXTURES: 'TEXTURE'})
 XRAY_JOINTS = 'view.x_ray_joints'
 XRAY_COMPONENTS = 'view.x_ray_active_components'
+BOUNDS = 'view.mesh_bounds'
+BOUNDS_LABEL = 'Bounding Box (Meshes)'
 FLAT_MESH = 'view.flat_shade_all'
 SHADED_SELECTION = 'view.shaded_selected'
 FLAT_SELECTION = 'view.flat_shade_selected'
@@ -231,7 +233,8 @@ FOG_OPTIONS = FOG + '.options'
 FOG_ROW = 'maya.pane.shading.hardware_fog'
 DEPTH_OF_FIELD = 'view.depth_of_field'
 APPLY_SHADING = 'view.apply_shading'
-SHADING_ROWS = MappingProxyType({FLAT_MESH: 'maya.pane.shading.flat_shade_all',
+SHADING_ROWS = MappingProxyType({BOUNDS: 'maya.pane.shading.bounding_box',
+                                 FLAT_MESH: 'maya.pane.shading.flat_shade_all',
                                  SHADED_SELECTION: 'maya.pane.shading.smooth_shade_selected_items',
                                  FLAT_SELECTION: 'maya.pane.shading.flat_shade_selected_items',
                                  DEFAULT_MATERIAL: 'maya.pane.shading.use_default_material',
@@ -288,6 +291,8 @@ COMMANDS = MappingProxyType({
                        'Use original normals on selected meshes. Other ordinary meshes show as wires. Press 5 to reset.'),
     FLAT_SELECTION: (FLAT_SELECTION, ('Shading', 'Flat Shade Selected Items'),
                      'Use triangle normals on selected meshes. Other ordinary meshes show as wires. Press 5 to reset.'),
+    BOUNDS: (BOUNDS, ('Shading', 'Bounding Box'),
+             'Show and pick ordinary meshes by their box edges in this viewport. Click again to return to Solid. Instances and special displays keep their current appearance.'),
     FLAT_MESH: (FLAT_MESH, ('Shading', 'Flat Shade All'),
                 'Use triangle normals on meshes in this Solid viewport. Smooth Shade All restores native normals.'),
     SMOOTH_WIRE: (SMOOTH_WIRE, ('Shading', 'Smooth Wireframe'),
@@ -764,7 +769,11 @@ def _run_extra(context, command):
         shading = context.space_data.shading
         if shading.type != 'MATERIAL':
             shading.type = 'MATERIAL'
-        return {'FINISHED'} if shading.type == 'MATERIAL' else {'CANCELLED'}
+        if shading.type != 'MATERIAL':
+            return {'CANCELLED'}
+        from . import flat_viewport
+        flat_viewport.exit_bounds(context.space_data)
+        return {'FINISHED'}
     shading, field = _scene_world(context)
     value = not getattr(shading, field)
     setattr(shading, field, value)
@@ -831,7 +840,11 @@ def _call(context, command, *, execute):
         allowed = toggle.poll() and (command != TEXTURES or context.space_data.shading.color_type != 'SINGLE')
         if not execute:
             return allowed
-        return toggle('EXEC_DEFAULT', False, texture=command == TEXTURES) if allowed else {'CANCELLED'}
+        result = toggle('EXEC_DEFAULT', False, texture=command == TEXTURES) if allowed else {'CANCELLED'}
+        if 'FINISHED' in result:
+            from . import flat_viewport
+            flat_viewport.exit_bounds(context.space_data)
+        return result
     if command in SHADING_ROWS:
         target = _shading_property(context, command)
         allowed = target is not None and _shading_allowed(context, command)
@@ -864,12 +877,19 @@ def _call(context, command, *, execute):
                     if current != getattr(shading, key):
                         setattr(shading, key, current)
                     return {'CANCELLED'}
+                from . import flat_viewport
+                flat_viewport.exit_bounds(view)
                 return {'FINISHED'}
         if value is None:
             value = not current
         if current != value:
             setattr(shading, key, value)
-        return {'FINISHED'} if getattr(shading, key) == value else {'CANCELLED'}
+        if getattr(shading, key) != value:
+            return {'CANCELLED'}
+        if command != _SHADOWS:
+            from . import flat_viewport
+            flat_viewport.exit_bounds(context.space_data)
+        return {'FINISHED'}
     if command == GATE_MASK or command in _CAMERA_GUIDES:
         target = _camera_display(context, command)
         if not execute:
@@ -952,6 +972,8 @@ def _view_toggle(command):
 
 
 def command_state(context, command):
+    if command == BOUNDS:
+        return 'radio', bool(getattr(getattr(context, 'space_data', None), 'axismeld_mesh_bounds', False))
     if command == TWO_SIDED:
         value = getattr(getattr(context, 'space_data', None), 'axismeld_two_sided_lighting', None)
         return ('checkbox', value) if type(value) is bool else None
@@ -1083,6 +1105,9 @@ _VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, *SELECTION_LABELS, LOCK_CAMER
 
 
 def available(context, command):
+    if command == BOUNDS:
+        from . import flat_viewport
+        return flat_viewport.bounds_available(context)
     if command == TWO_SIDED:
         from . import flat_viewport
         view = flat_viewport._view(context)
@@ -1275,6 +1300,9 @@ def available(context, command):
 
 
 def run(context, command):
+    if command == BOUNDS:
+        from . import flat_viewport
+        return flat_viewport.toggle_bounds(context)
     if command == TWO_SIDED:
         if not available(context, command)[0]:
             return {'CANCELLED'}

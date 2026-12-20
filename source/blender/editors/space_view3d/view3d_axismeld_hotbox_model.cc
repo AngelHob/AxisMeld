@@ -501,6 +501,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.scene_lights",
                                                   "view.no_scene_lights",
                                                   "view.selected_lights",
+                                                  "view.mesh_bounds",
                                                   "view.hardware_fog",
                                                   "view.hardware_fog.options",
                                                   "view.two_sided_lighting",
@@ -1517,6 +1518,9 @@ struct Parser {
             !panel_matches(x_ray_joints, "maya.pane.shading.x_ray_joints") ||
             !panel_matches(x_ray_active, "maya.pane.shading.x_ray_active_components") ||
             !panel_matches(cycle_rig, "maya.pane.shading.cycle_rig_display_mode") ||
+            !panel_matches("view.mesh_bounds", "maya.pane.shading.bounding_box") ||
+            (out.command == "view.mesh_bounds" &&
+             (parent_id != "pane.shading" || out.indicator != "radio")) ||
             !panel_matches(flat_mesh, "maya.pane.shading.flat_shade_all") ||
             !panel_matches(shaded_selection, "maya.pane.shading.smooth_shade_selected_items") ||
             !panel_matches(flat_selection, "maya.pane.shading.flat_shade_selected_items") ||

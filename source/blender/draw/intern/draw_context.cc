@@ -125,6 +125,12 @@ namespace blender {
 
 thread_local DRWContext *DRWContext::g_context = nullptr;
 
+bool DRWContext::axismeld_mesh_bounds(const draw::ObjectRef &ob_ref) const
+{
+  return axismeld_box_view && !ob_ref.is_dupli() && !ob_ref.is_range() &&
+         ED_view3d_axismeld_bounds_candidate(*ob_ref.object);
+}
+
 bool DRWContext::axismeld_wire_unselected(const Object &ob) const
 {
   return axismeld_shade_selected && ob.type == OB_MESH && ob.dt >= OB_SOLID &&
@@ -302,7 +308,11 @@ DRWContext::DRWContext(Mode mode_,
   /* View layer can be lazily synced. */
   BKE_view_layer_synced_ensure(*DEG_get_bmain(depsgraph), this->scene, this->view_layer);
 
-  this->axismeld_shade_selected = axismeld_shade_selected_view(*this);
+  this->axismeld_box_view =
+      this->v3d && this->rv3d && this->region && this->object_mode == OB_MODE_OBJECT &&
+      ELEM(mode, VIEWPORT, SELECT_OBJECT, SELECT_OBJECT_MATERIAL, DEPTH, DEPTH_ACTIVE_OBJECT) &&
+      ED_view3d_axismeld_bounds_active(this->v3d, depsgraph);
+  this->axismeld_shade_selected = !this->axismeld_box_view && axismeld_shade_selected_view(*this);
   if (this->v3d && this->rv3d && this->rv3d->persp == RV3D_CAMOB &&
       this->v3d->camera && this->v3d->camera->type == OB_CAMERA &&
       this->object_mode == OB_MODE_OBJECT && ELEM(this->v3d->shading.type, OB_SOLID, OB_WIRE) &&

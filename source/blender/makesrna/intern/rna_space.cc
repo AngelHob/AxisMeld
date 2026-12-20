@@ -760,6 +760,7 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 
 #  include "DEG_depsgraph.hh"
 #  include "DEG_depsgraph_build.hh"
+#  include "DEG_depsgraph_query.hh"
 
 #  include "ED_anim_api.hh"
 #  include "ED_keyframes_edit.hh"
@@ -1286,6 +1287,35 @@ static bool rna_SpaceView3D_axismeld_has_current_asset(View3D *view, bContext *C
   return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_current_asset_label(C) != nullptr;
 }
 
+static bool rna_SpaceView3D_axismeld_viewer_active_get(PointerRNA *ptr)
+{
+  const View3D &view = *static_cast<const View3D *>(ptr->data);
+  return (view.flag2 & V3D_SHOW_VIEWER) && !view.viewer_path.path.is_empty();
+}
+
+static bool rna_SpaceView3D_axismeld_mesh_bounds_get(PointerRNA *ptr)
+{
+  return ED_view3d_axismeld_bounds_requested(static_cast<View3D *>(ptr->data));
+}
+
+static void rna_SpaceView3D_axismeld_mesh_bounds_set(PointerRNA *ptr, bool value)
+{
+  View3D *view = static_cast<View3D *>(ptr->data);
+  if (!value) {
+    ED_view3d_axismeld_bounds_reset(view);
+  }
+  else if (ptr->owner_id && GS(ptr->owner_id->name) == ID_SCR) {
+    ED_view3d_axismeld_bounds_begin(G_MAIN, id_cast<bScreen *>(ptr->owner_id), view);
+  }
+}
+
+static bool rna_SpaceView3D_axismeld_bounds_candidate(View3D *view, bContext *C, Object *object)
+{
+  return C && object && CTX_wm_view3d(C) == view && DEG_is_evaluated(object) &&
+         ED_view3d_axismeld_bounds_active(view, CTX_data_depsgraph_pointer(C)) &&
+         ED_view3d_axismeld_bounds_candidate(*object);
+}
+
 static bool rna_SpaceView3D_axismeld_camera_hidden(View3D *view, bContext *C, Object *object)
 {
   return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_camera_hidden(C, object);
@@ -1504,6 +1534,7 @@ static bool rna_SpaceView3D_axismeld_flat_triangles_get(PointerRNA *ptr)
 static void rna_SpaceView3D_axismeld_flat_triangles_set(PointerRNA *ptr, bool value)
 {
   auto *view = static_cast<View3D *>(ptr->data);
+  ED_view3d_axismeld_bounds_reset(view);
   SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_FLAT_TRIANGLES);
 }
 
@@ -1585,6 +1616,7 @@ static bool rna_SpaceView3D_axismeld_shade_selected_get(PointerRNA *ptr)
 static void rna_SpaceView3D_axismeld_shade_selected_set(PointerRNA *ptr, bool value)
 {
   auto *view = static_cast<View3D *>(ptr->data);
+  ED_view3d_axismeld_bounds_reset(view);
   SET_FLAG_FROM_TEST(view->runtime.axismeld_view_options, value, V3D_AXIS_SHADE_SELECTED);
 }
 
@@ -2440,6 +2472,7 @@ static void rna_3DViewShading_type_update(Main *bmain, Scene *scene, PointerRNA 
       if (sl.spacetype == SPACE_VIEW3D) {
         View3D *v3d = (View3D *)&sl;
         if (&v3d->shading == shading) {
+          ED_view3d_axismeld_bounds_reset(v3d);
           ED_view3d_shade_update(bmain, v3d, &area);
           return;
         }
@@ -2836,12 +2869,12 @@ static int rna_SpaceView3D_icon_from_show_object_viewport_get(PointerRNA *ptr)
                                                     &v3d->object_type_exclude_select);
 }
 
-static void rna_View3DShading_scene_lights_update(Main *, Scene *, PointerRNA *ptr)
+static View3D *rna_View3DShading_owner(PointerRNA *ptr)
 {
   if (!ptr->owner_id || GS(ptr->owner_id->name) != ID_SCR) {
-    return;
+    return nullptr;
   }
-  /* The edited shading need not belong to the active area. Clear only disabled filters. */
+  /* The edited shading need not belong to the active area. */
   auto *screen = reinterpret_cast<bScreen *>(ptr->owner_id);
   for (ScrArea &area : screen->areabase) {
     for (SpaceLink &space : area.spacedata) {
@@ -2850,15 +2883,30 @@ static void rna_View3DShading_scene_lights_update(Main *, Scene *, PointerRNA *p
       }
       auto *view = reinterpret_cast<View3D *>(&space);
       if (&view->shading == ptr->data) {
-        if (!(view->shading.flag & V3D_SHADING_SCENE_LIGHTS)) {
-          ED_view3d_axismeld_selected_lights_set(view, false, false);
-        }
-        if (!(view->shading.flag & V3D_SHADING_SCENE_LIGHTS_RENDER)) {
-          ED_view3d_axismeld_selected_lights_set(view, true, false);
-        }
-        return;
+        return view;
       }
     }
+  }
+  return nullptr;
+}
+
+static void rna_View3DShading_light_update(Main *, Scene *, PointerRNA *ptr)
+{
+  if (View3D *view = rna_View3DShading_owner(ptr)) {
+    ED_view3d_axismeld_bounds_reset(view);
+  }
+}
+
+static void rna_View3DShading_scene_lights_update(Main *, Scene *, PointerRNA *ptr)
+{
+  if (View3D *view = rna_View3DShading_owner(ptr)) {
+    if (!(view->shading.flag & V3D_SHADING_SCENE_LIGHTS)) {
+      ED_view3d_axismeld_selected_lights_set(view, false, false);
+    }
+    if (!(view->shading.flag & V3D_SHADING_SCENE_LIGHTS_RENDER)) {
+      ED_view3d_axismeld_selected_lights_set(view, true, false);
+    }
+    ED_view3d_axismeld_bounds_reset(view);
   }
 }
 
@@ -5835,7 +5883,9 @@ static void rna_def_space_view3d_shading(BlenderRNA *brna)
   RNA_def_property_enum_sdna(prop, nullptr, "light");
   RNA_def_property_enum_items(prop, rna_enum_viewport_lighting_items);
   RNA_def_property_ui_text(prop, "Lighting", "Lighting Method for Solid/Texture Viewport Shading");
-  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D | NS_VIEW3D_SHADING, nullptr);
+  RNA_def_property_update(prop,
+                          NC_SPACE | ND_SPACE_VIEW3D | NS_VIEW3D_SHADING,
+                          "rna_View3DShading_light_update");
 
   prop = RNA_def_property(srna, "show_object_outline", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "flag", V3D_SHADING_OBJECT_OUTLINE);
@@ -6889,6 +6939,14 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   prop = RNA_def_boolean(func, "success", false, "", "The current asset was set or cleared");
   RNA_def_function_return(func, prop);
 
+  func = RNA_def_function(srna, "axismeld_bounds_candidate", "rna_SpaceView3D_axismeld_bounds_candidate");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Check if this direct evaluated object draws as a mesh box");
+  prop = RNA_def_pointer(func, "object", "Object", "", "Evaluated mesh in this view layer");
+  RNA_def_parameter_flags(prop, PROP_NEVER_NULL, PARM_REQUIRED);
+  prop = RNA_def_boolean(func, "boxed", false, "", "The viewport shows a box instead of its surface");
+  RNA_def_function_return(func, prop);
+
   func = RNA_def_function(srna, "axismeld_camera_hidden", "rna_SpaceView3D_axismeld_camera_hidden");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Check this viewport's camera visibility filter only");
@@ -7046,6 +7104,21 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                            "Selected Lights (EEVEE Rendered View)",
                            "Use only selected scene lights in this viewport");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D | NS_VIEW3D_SHADING, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_viewer_active", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_SpaceView3D_axismeld_viewer_active_get", nullptr);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE | PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Active Viewer", "This viewport is displaying a viewer node");
+
+  prop = RNA_def_property(srna, "axismeld_mesh_bounds", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_mesh_bounds_get",
+                                 "rna_SpaceView3D_axismeld_mesh_bounds_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NO_DEG_UPDATE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Mesh Bounding Boxes", "Draw and pick eligible meshes by box edges in this viewport");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_flat_triangles", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop,

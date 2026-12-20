@@ -668,6 +668,20 @@ static void view3d_main_region_listener(const wmRegionListenerParams *params)
     axismeld_preselection_clear(region);
   }
   if (v3d->runtime.axismeld_view_cache) {
+    if (ED_view3d_axismeld_bounds_requested(v3d) &&
+        ((wmn->category == NC_SCENE && ELEM(wmn->data, ND_MODE, ND_SCENEBROWSE, ND_LAYER) &&
+          (!wmn->reference || wmn->reference == scene)) ||
+         (wmn->category == NC_SCREEN &&
+          ELEM(wmn->data, ND_LAYOUTBROWSE, ND_LAYOUTSET, ND_WORKSPACE_SET)) ||
+         region->alignment == RGN_ALIGN_QSPLIT || v3d->localvd ||
+         v3d->shading.type != OB_SOLID || XRAY_FLAG_ENABLED(v3d) ||
+         (v3d->flag2 & V3D_HIDE_OVERLAYS) ||
+         ((v3d->flag2 & V3D_SHOW_VIEWER) && !v3d->viewer_path.path.is_empty()) ||
+         !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")))
+    {
+      ED_view3d_axismeld_bounds_reset(v3d);
+      ED_region_tag_redraw(region);
+    }
     if ((wmn->category == NC_SCENE && ELEM(wmn->data, ND_MODE, ND_OB_ACTIVE)) ||
         wmn->category == NC_SCREEN)
     {

@@ -27,6 +27,7 @@
 #include "BKE_library.hh"
 #include "BKE_main.hh"
 #include "BKE_mesh.hh"
+#include "BKE_modifier.hh"
 #include "BKE_material.hh"
 #include "DNA_space_types.h"
 #include "RNA_enum_types.hh"
@@ -47,6 +48,7 @@
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
+#include "BLI_math_vector.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_math_vector_types.hh"
 #include "BLI_string.hh"
@@ -394,6 +396,13 @@ struct ViewCache {
   std::array<bool, 2> selected_lights{};
   ComponentPivot pivot;
   SurfaceCage cage;
+  struct BoundsOwner {
+    int window = 0;
+    unsigned int screen = 0;
+    unsigned int workspace = 0;
+    uintptr_t area = 0;
+    uintptr_t layer = 0;
+  } bounds;
   Set<unsigned int> selection_handles;
   unsigned int asset_uid = 0;
   std::string asset_label;
@@ -460,11 +469,10 @@ static void refresh_quad_clipping(bContext *C, ViewCache &cache, const bool layo
   }
 }
 
-static ViewCache &cache_ensure(const bContext *C, View3D *v3d, ScrArea *area)
+static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsigned int scene_uid)
 {
   auto *cache = static_cast<ViewCache *>(v3d->runtime.axismeld_view_cache);
   const auto signature = topology(area);
-  const unsigned int scene_uid = CTX_data_scene(C)->id.session_uid;
   const bool preserve_uv = cache && cache->preserve_uv;
   const float pick_angle = cache ? cache->pick_angle : -1.0f;
   const auto selected_lights = cache ? cache->selected_lights : std::array<bool, 2>{};
@@ -483,6 +491,11 @@ static ViewCache &cache_ensure(const bContext *C, View3D *v3d, ScrArea *area)
     v3d->runtime.axismeld_view_cache_free = axismeld_view_cache_free;
   }
   return *cache;
+}
+
+static ViewCache &cache_ensure(const bContext *C, View3D *v3d, ScrArea *area)
+{
+  return cache_ensure_for_scene(v3d, area, CTX_data_scene(C)->id.session_uid);
 }
 
 static bool supported(bContext *C, wmOperator *op)
@@ -1117,6 +1130,7 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
   auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
   if (cache && scene && scene->id.session_uid != cache->scene_uid) {
     cache->cage = {};
+    ED_view3d_axismeld_bounds_reset(view);
     cache->asset_uid = 0;
     cache->asset_label.clear();
     cache->live_object = cache->live_mesh = 0;
@@ -1125,11 +1139,150 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
   }
 }
 
+static bool mesh_bounds_supported(const View3D &view)
+{
+  return STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && view.shading.type == OB_SOLID &&
+         !view.localvd && !(view.flag2 & V3D_HIDE_OVERLAYS) &&
+         (!(view.flag2 & V3D_SHOW_VIEWER) || view.viewer_path.path.is_empty()) &&
+         !(view.flag & (V3D_XR_SESSION_MIRROR | V3D_XR_SESSION_SURFACE)) &&
+         !(view.runtime.flag & V3D_RUNTIME_XR_SESSION_ROOT) && !XRAY_FLAG_ENABLED(&view);
+}
+
+static bool bounds_object_mode(const ViewLayer *layer)
+{
+  if (!layer || !BKE_view_layer_is_synced(*layer)) {
+    return false;
+  }
+  const Object *active = BKE_view_layer_active_object_get(layer);
+  return !active || active->mode == OB_MODE_OBJECT;
+}
+
+bool ED_view3d_axismeld_bounds_requested(const View3D *view)
+{
+  const auto *cache = view ? static_cast<const ViewCache *>(view->runtime.axismeld_view_cache) :
+                             nullptr;
+  return cache && cache->bounds.area != 0;
+}
+
+void ED_view3d_axismeld_bounds_reset(View3D *view)
+{
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (cache && cache->bounds.area) {
+    cache->bounds = {};
+    view->runtime.flag &= ~V3D_RUNTIME_DEPTHBUF_OVERRIDDEN;
+  }
+}
+
+void ED_view3d_axismeld_bounds_begin(Main *bmain, bScreen *screen, View3D *view)
+{
+  wmWindowManager *wm = bmain ? bmain->wm.first() : nullptr;
+  if (!wm || !screen || screen->state != SCREENNORMAL || !mesh_bounds_supported(*view)) {
+    return;
+  }
+  ScrArea *area = BKE_screen_find_area_from_space(screen, reinterpret_cast<SpaceLink *>(view));
+  if (!area || area->spacetype != SPACE_VIEW3D || area->spacedata.first_as<View3D>() != view ||
+      window_regions(area).size() != 1)
+  {
+    return;
+  }
+  for (wmWindow &win : wm->windows) {
+    if (!win.workspace_hook || WM_window_get_active_screen(&win) != screen ||
+        !screen_maya_layout(&win))
+    {
+      continue;
+    }
+    WorkSpace *workspace = WM_window_get_active_workspace(&win);
+    Scene *scene = WM_window_get_active_scene(&win);
+    ViewLayer *layer = WM_window_get_active_view_layer(&win);
+    if (!workspace || !scene || !layer) {
+      return;
+    }
+    BKE_view_layer_synced_ensure(*bmain, scene, layer);
+    if (!bounds_object_mode(layer)) {
+      return;
+    }
+    ViewCache &cache = cache_ensure_for_scene(view, area, scene->id.session_uid);
+    cache.bounds = {win.winid, screen->id.session_uid, workspace->id.session_uid,
+                    uintptr_t(area), uintptr_t(layer)};
+    view->runtime.flag &= ~V3D_RUNTIME_DEPTHBUF_OVERRIDDEN;
+    ED_area_tag_redraw(area);
+    return;
+  }
+}
+
+bool ED_view3d_axismeld_bounds_active(const View3D *view, const Depsgraph *graph)
+{
+  if (!ED_view3d_axismeld_bounds_requested(view) || !graph || !mesh_bounds_supported(*view)) {
+    return false;
+  }
+  const auto &cache = *static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
+  const auto &owner = cache.bounds;
+  const Scene *scene = DEG_get_input_scene(graph);
+  const ViewLayer *layer = DEG_get_input_view_layer(graph);
+  const wmWindowManager *wm = DEG_get_bmain(graph)->wm.first();
+  if (!wm || !scene || scene->id.session_uid != cache.scene_uid || uintptr_t(layer) != owner.layer ||
+      !bounds_object_mode(layer))
+  {
+    return false;
+  }
+  for (const wmWindow &win : wm->windows) {
+    if (win.winid != owner.window || !win.workspace_hook || !screen_maya_layout(&win) ||
+        WM_window_get_active_scene(&win) != scene ||
+        BKE_view_layer_find(scene, win.view_layer_name) != layer)
+    {
+      continue;
+    }
+    const bScreen *screen = WM_window_get_active_screen(&win);
+    const WorkSpace *workspace = WM_window_get_active_workspace(&win);
+    if (!screen || screen->state != SCREENNORMAL || screen->id.session_uid != owner.screen ||
+        !workspace || workspace->id.session_uid != owner.workspace)
+    {
+      return false;
+    }
+    for (const ScrArea &area : screen->areabase) {
+      if (uintptr_t(&area) == owner.area && area.spacetype == SPACE_VIEW3D &&
+          area.spacedata.first_as<View3D>() == view)
+      {
+        return topology(&area) == cache.topology;
+      }
+    }
+  }
+  return false;
+}
+
+bool ED_view3d_axismeld_bounds_candidate(const Object &ob)
+{
+  if (ob.type != OB_MESH || !ob.data || ob.mode != OB_MODE_OBJECT || ob.dt < OB_SOLID ||
+      (ob.dtx & OB_DRAW_IN_FRONT) || (ob.base_flag & (BASE_FROM_DUPLI | BASE_FROM_SET)) ||
+      (ob.transflag & OB_DUPLI) || !ob.particlesystem.is_empty() ||
+      BKE_modifiers_findby_type(&ob, eModifierType_Nodes) ||
+      BKE_modifiers_findby_type(&ob, eModifierType_Fluid) ||
+      BKE_object_visibility(&ob, DAG_EVAL_VIEWPORT) != OB_VISIBLE_SELF)
+  {
+    return false;
+  }
+  const Object *original = DEG_get_original(&ob);
+  if (!original || original->type != OB_MESH || !original->data ||
+      original->mode != OB_MODE_OBJECT)
+  {
+    return false;
+  }
+  const auto bounds = BKE_object_evaluated_geometry_bounds(&ob);
+  if (!bounds) {
+    return false;
+  }
+  const float3 center = math::midpoint(bounds->min, bounds->max);
+  const float3 radius = (bounds->max - bounds->min) * 0.5f;
+  return is_finite_v3(center) && is_finite_v3(radius) &&
+         (radius.x > 0.0f || radius.y > 0.0f || radius.z > 0.0f);
+}
+
 static bool surface_cage_supported(const View3D &view, const Object *ob)
 {
   if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || view.localvd ||
       !ELEM(view.shading.type, OB_WIRE, OB_SOLID) ||
-      (view.flag2 & (V3D_HIDE_OVERLAYS | V3D_SHOW_VIEWER)) ||
+      (view.flag2 & V3D_HIDE_OVERLAYS) ||
+      ((view.flag2 & V3D_SHOW_VIEWER) && !view.viewer_path.path.is_empty()) ||
       (view.flag & (V3D_XR_SESSION_MIRROR | V3D_XR_SESSION_SURFACE)) ||
       (view.runtime.flag & (V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS | V3D_RUNTIME_XR_SESSION_ROOT)) ||
       (view.overlay.flag & V3D_OVERLAY_HIDE_SURFACE_HULLS) ||

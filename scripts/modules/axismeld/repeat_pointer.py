@@ -112,6 +112,10 @@ def _location(context, event):
             return None
         depsgraph = context.evaluated_depsgraph_get()
         evaluated = live.evaluated_get(depsgraph)
+        if getattr(view, 'axismeld_mesh_bounds', False):
+            # A live target drawn as a box has no visible surface to place on.
+            if not evaluated.is_evaluated or view.axismeld_bounds_candidate(evaluated):
+                return None
         matrix = evaluated.matrix_world.copy()
         local = matrix.inverted()
         success, hit, _, _ = evaluated.ray_cast(local @ origin, local.to_3x3() @ ray)

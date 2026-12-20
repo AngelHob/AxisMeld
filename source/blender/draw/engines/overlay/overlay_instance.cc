@@ -535,6 +535,19 @@ void Instance::begin_sync()
 
 void Instance::object_sync(ObjectRef &ob_ref, Manager &manager)
 {
+  OverlayLayer &layer = object_is_in_front(ob_ref.object, state) ? infront : regular;
+  if (DRW_context_get()->axismeld_mesh_bounds(ob_ref)) {
+    if (resources.is_selection() && !(ob_ref.object->base_flag & BASE_SELECTABLE)) {
+      return;
+    }
+    /* The box replaces the mesh even when navigation temporarily suppresses extras. */
+    layer.bounds.sync_mesh_box(ob_ref, resources, state);
+    if (!state.hide_overlays) {
+      origins.object_sync(manager, ob_ref, resources, state);
+    }
+    return;
+  }
+
   const bool in_object_mode = ob_ref.object->mode == OB_MODE_OBJECT;
   const bool in_edit_mode = ob_ref.object->mode == OB_MODE_EDIT;
   const bool in_paint_mode = object_is_paint_mode(ob_ref.object);
@@ -544,8 +557,6 @@ void Instance::object_sync(ObjectRef &ob_ref, Manager &manager)
       ob_ref, in_edit_mode, in_paint_mode, in_sculpt_mode);
   const bool selection_wire = DRW_context_get()->axismeld_wire_unselected(*ob_ref.object);
   const bool needs_prepass = !selection_wire && object_needs_prepass(ob_ref, in_paint_mode);
-
-  OverlayLayer &layer = object_is_in_front(ob_ref.object, state) ? infront : regular;
 
   if (ob_ref.object->type == OB_SURF && ob_ref.object == DRW_context_get()->axismeld_surface_cage) {
     if (in_edit_mode && !state.hide_overlays) {

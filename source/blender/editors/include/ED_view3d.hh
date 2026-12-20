@@ -92,6 +92,12 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene);
 
 /** Shared Maya layout gate, including detached viewports. */
 bool ED_view3d_axismeld_maya_panel(const bContext *C);
+/** Per-panel box drawing, selection and snapping use the same evaluated mesh eligibility. */
+bool ED_view3d_axismeld_bounds_requested(const View3D *view);
+void ED_view3d_axismeld_bounds_begin(Main *bmain, bScreen *screen, View3D *view);
+void ED_view3d_axismeld_bounds_reset(View3D *view);
+bool ED_view3d_axismeld_bounds_active(const View3D *view, const Depsgraph *graph);
+bool ED_view3d_axismeld_bounds_candidate(const Object &ob);
 /** Independent of the scene's Correct Face Attributes setting. */
 bool ED_view3d_axismeld_preserve_uv(const View3D *view);
 void ED_view3d_axismeld_preserve_uv_set(View3D *view, bool enable);

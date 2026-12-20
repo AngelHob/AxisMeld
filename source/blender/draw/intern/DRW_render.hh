@@ -343,6 +343,9 @@ struct DRWContext {
   Object *axismeld_surface_cage = nullptr;
   /** Shared by interactive Solid drawing, mesh wires and their selection/depth passes. */
   bool axismeld_shade_selected = false;
+  /** Shared by Workbench, overlay picking and depth. */
+  bool axismeld_box_view = false;
+  bool axismeld_mesh_bounds(const draw::ObjectRef &ob_ref) const;
   /** Source viewport filter, also used by its Playblast view copy. */
   bool axismeld_hide_image_empties = false;
   /** Borrowed from the window manager for this synchronous interactive draw only. */

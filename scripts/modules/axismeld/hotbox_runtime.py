@@ -1036,7 +1036,8 @@ def validate_snapshot(value):
                         or parent_id != 'pane.lighting' or children or node.get('indicator') != 'checkbox'):
                     raise ValueError('Invalid Two Sided Lighting entry')
             elif node['command'] in shading or identifier in shading.values():
-                if parent_id != 'pane.shading' or shading.get(node['command']) != identifier or children:
+                if (parent_id != 'pane.shading' or shading.get(node['command']) != identifier or children or
+                        (node['command'] == viewport_actions.BOUNDS and node.get('indicator') != 'radio')):
                     raise ValueError('Invalid Shading row')
             elif node['command'] == viewport_actions.ALIGN_TO_FACE or identifier == 'maya.pane.view.align_camera_to_polygon':
                 if (node['command'] != viewport_actions.ALIGN_TO_FACE or parent_id != 'pane.view' or
@@ -1608,7 +1609,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                         expected = 'WIREFRAME' if node['command'] == 'view.wireframe' else 'SOLID'
                         special = (expected == 'SOLID' and shading.type == 'SOLID' and
                                    any(viewport_actions.command_state(context, key)[1]
-                                       for key in (viewport_actions.FLAT_MESH, *viewport_actions.SELECTION_LABELS)))
+                                       for key in (viewport_actions.BOUNDS, viewport_actions.FLAT_MESH,
+                                                   *viewport_actions.SELECTION_LABELS)))
                         state = (indicator, shading.type == expected and not special)
                 node['indicator'] = indicator
                 node['checked'] = bool(state[1]) if state is not None and not blocked else False

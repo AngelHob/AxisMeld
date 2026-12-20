@@ -7,6 +7,11 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Show and pick ordinary meshes by their box edges in this viewport. Click again to return to Solid. Instances and special displays keep their current appearance.': '在当前视区用包围盒显示普通网格，点盒边可选中。再点返回实体着色。实例和特殊显示对象保持原样。',
+    'Use Object Mode in a single Maya viewport outside Local View': '请在物体模式中使用单个 Maya 视区并退出局部视图',
+    'Use Solid shading with overlays on and X-Ray and Viewer off': '请使用实体着色并显示叠加层，关闭透显并退出查看器预览',
+    'Use an active 3D viewport': '请在当前 3D 视区中操作',
+    'Draw and pick eligible meshes by box edges in this viewport': '在当前视区通过包围盒边线显示并拾取适用网格',
     'Preview depth fog on solid surfaces in this viewport. The world, overlays and final render stay unchanged.': '在此视区的实体表面预览深度雾，世界环境、叠加层与最终渲染保持原状。',
     'Adjust fog falloff, color and maximum opacity in this viewport.': '调整此视区的雾衰减、颜色和最大不透明度。',
     'Flip back face normals on opaque meshes for Studio lighting in this viewport. Keep back faces visible.': '为此视区的不透明网格背面翻转照明法线。使用摄影棚灯光，保留背面可见性。',

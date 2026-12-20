@@ -366,6 +366,9 @@ class AXISMELD_OT_parameter_pick(bpy.types.Operator):
                 s.handles.append(bpy.types.SpaceView3D.draw_handler_add(callback, (s,), 'WINDOW', stage))
             s.timer = s.manager.event_timer_add(0.35, window=context.window)
             s.refresh(context)
+            # Scene ray occlusion below must agree with the visible surfaces.
+            from . import flat_viewport
+            flat_viewport.exit_bounds(context.space_data)
             s.manager.modal_handler_add(self)
         except _ERRORS as exc:
             _close()

@@ -8,7 +8,7 @@ GROUPS = (
                      'camera_properties', 'views', 'pan_zoom', 'image')),
     ('Guides', '构图辅助', ('grid', 'overlays', 'gizmos', 'film', 'resolution', 'mask',
                          'chart', 'origin', 'roll_pivot', 'thirds', 'center', 'safe')),
-    ('Shading', '着色', ('shading', 'default_material', 'wire', 'textures', 'lights', 'two_sided', 'shadows')),
+    ('Shading', '着色', ('shading', 'bounds', 'default_material', 'wire', 'textures', 'lights', 'two_sided', 'shadows')),
     ('Effects', '显示效果', ('cavity', 'fog', 'dof')),
     ('Isolate Select', '独立显示', ('isolate',)),
     ('X-Ray', '透显', ('xray', 'components')),
@@ -53,6 +53,7 @@ BUTTONS = {
     'sequence': (34, 'Follow Scene Camera (Sequence Time)', '跟随场景摄影机（序列时间）'),
     'two_sided': (35, 'Two Sided Lighting', '双面照明'),
     'fog': (36, 'Hardware Fog', '硬件雾'),
+    'bounds': (37, 'Bounding Box (Meshes)', '包围盒（网格）'),
 }
 
 COLLAPSED = 'axismeld_panel_collapsed'

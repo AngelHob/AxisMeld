@@ -1228,6 +1228,31 @@ class VIEW3D_MT_axismeld_show(Menu):
             row.prop(view.overlay, prop)
 
 
+def _shading_modes(layout, context, *, icons=False):
+    view = context.space_data
+    shading = view.shading
+    if not getattr(view, 'axismeld_mesh_bounds', False):
+        if icons:
+            layout.prop(shading, 'type', text='', expand=True)
+        else:
+            layout.prop(shading, 'type', expand=True)
+        return
+    # Solid still backs the box overlay. Keep the native engine's available
+    # choices, with an explicit, unpressed way back to Solid in that same slot.
+    for mode in ('WIREFRAME', 'SOLID', 'MATERIAL', 'RENDERED'):
+        label = bpy.types.UILayout.enum_item_name(shading, 'type', mode)
+        if not label:
+            continue
+        if mode == 'SOLID':
+            back = layout.row(align=True)
+            back.operator_context = 'EXEC_REGION_WIN'
+            op = back.operator('wm.context_set_boolean', text='' if icons else label, translate=False,
+                               icon='SHADING_SOLID', depress=False)
+            op.data_path, op.value = 'space_data.axismeld_mesh_bounds', False
+        else:
+            layout.prop_enum(shading, 'type', mode, text='' if icons else label, translate=False)
+
+
 class VIEW3D_MT_axismeld_shading(Menu):
     bl_label = 'Shading'
 
@@ -1236,10 +1261,32 @@ class VIEW3D_MT_axismeld_shading(Menu):
         from axismeld.translations import iface
         source = repeat.token(context)
         modes = self.layout.column(align=True)
-        repeat.mark(modes, context, repeat.SHADING, 'shading.type.' + context.space_data.shading.type, source)
-        modes.prop(context.space_data.shading, 'type', expand=True)
+        boxed = bool(getattr(context.space_data, 'axismeld_mesh_bounds', False))
+        repeat.mark(modes, context, repeat.SHADING,
+                    viewport_actions.BOUNDS if boxed else 'shading.type.' + context.space_data.shading.type, source)
+        _shading_modes(modes, context)
+        if hasattr(context.space_data, 'axismeld_mesh_bounds'):
+            key = viewport_actions.BOUNDS
+            entry = self.layout.row()
+            ready, reason = menubar_runtime.available(context, 'command', key, source)
+            entry.enabled = bool(source and ready)
+            repeat.mark(entry, context, repeat.SHADING, key, source)
+            toggle = entry.operator('axismeld.menubar_execute', text=iface(viewport_actions.BOUNDS_LABEL, MENU_CONTEXT),
+                                    icon='RADIOBUT_ON' if boxed else 'RADIOBUT_OFF', translate=False)
+            toggle.kind, toggle.key, toggle.token = 'command', key, source
+            toggle.reason = reason or viewport_actions.COMMANDS[key][2]
         from axismeld import flat_viewport
-        if flat_viewport.available(context)[0]:
+        if boxed and flat_viewport.available(context)[0]:
+            for key in (viewport_actions.FLAT_MESH, *viewport_actions.SELECTION_LABELS):
+                label = viewport_actions.SELECTION_LABELS.get(key, viewport_actions.FLAT_MESH_LABEL)
+                entry = self.layout.row()
+                ready, reason = menubar_runtime.available(context, 'command', key, source)
+                entry.enabled = bool(source and ready)
+                op = entry.operator('axismeld.menubar_execute', text=iface(label, MENU_CONTEXT),
+                                    translate=False, icon='RADIOBUT_OFF')
+                op.kind, op.key, op.token = 'command', key, source
+                op.reason = reason or viewport_actions.COMMANDS[key][2]
+        elif flat_viewport.available(context)[0]:
             view = context.space_data
             scoped = getattr(view, 'axismeld_shade_selected', False)
             allowed = flat_viewport.available(context, viewport_actions.SHADED_SELECTION)[0]
@@ -1491,7 +1538,8 @@ def draw_buttons(layout, context):
 
     slots = bar.group(row, 2)
     if 'shading' in slots:
-        bar.button(row, 'shading').prop(shading, 'type', text='', expand=True)
+        _shading_modes(bar.button(row, 'shading'), context, icons=True)
+    bar.command(row, slots, 'bounds', viewport_actions.BOUNDS, 'SHADING_BBOX')
     bar.command(row, slots, 'default_material', viewport_actions.DEFAULT_MATERIAL, 'MATERIAL')
     if 'wire' in slots:
         wire = bar.button(row, 'wire')

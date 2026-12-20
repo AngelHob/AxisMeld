@@ -48,8 +48,37 @@ class Bounds : Overlay {
     BoundsInstanceBuf capsule_cap = {selection_type_, "bound_capsule_cap"};
   } call_buffers_;
 
+  void append_box(const float4x4 &object_mat,
+                  const float3 &center,
+                  const float3 &size,
+                  const float4 &color,
+                  const select::ID select_id)
+  {
+    float4x4 scale = math::from_scale<float4x4>(size);
+    scale.location() = center;
+    ExtraInstanceData data(object_mat * scale, color, 1.0f);
+    call_buffers_.box.append(data, select_id);
+  }
+
  public:
   Bounds(const SelectionType selection_type) : call_buffers_{selection_type} {}
+
+  /* Display substitution, not an extra: ignore custom bounds, physics and texture space. */
+  void sync_mesh_box(const ObjectRef &ob_ref, Resources &res, const State &state)
+  {
+    const Object *ob = ob_ref.object;
+    if (const auto bounds = BKE_object_evaluated_geometry_bounds(ob)) {
+      const float3 center = math::midpoint(bounds->min, bounds->max);
+      const float3 size = (bounds->max - bounds->min) * 0.5f;
+      if (is_finite_v3(center) && is_finite_v3(size)) {
+        append_box(ob->object_to_world(),
+                   center,
+                   size,
+                   res.object_wire_color(ob_ref, state),
+                   res.select_id(ob_ref));
+      }
+    }
+  }
 
   void begin_sync(Resources & /*res*/, const State & /*state*/) final
   {
@@ -86,10 +115,7 @@ class Bounds : Overlay {
       const select::ID select_id = res.select_id(ob_ref);
       switch (bound_type) {
         case OB_BOUND_BOX: {
-          float4x4 scale = math::from_scale<float4x4>(size);
-          scale.location() = center;
-          ExtraInstanceData data(object_mat * scale, color, 1.0f);
-          call_buffers_.box.append(data, select_id);
+          append_box(object_mat, center, size, color, select_id);
           break;
         }
         case OB_BOUND_SPHERE: {

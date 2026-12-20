@@ -110,6 +110,9 @@ void SceneState::init(const DRWContext *context,
   updated = scene_updated;
   bool reset_taa = reset_taa_next_sample || scene_updated;
   reset_taa_next_sample = false;
+  if (assign_if_different(axismeld_box_view, context->axismeld_box_view)) {
+    reset_taa = true;
+  }
   if (assign_if_different(axismeld_camera_uid, context->axismeld_camera_uid)) {
     reset_taa = true;
   }

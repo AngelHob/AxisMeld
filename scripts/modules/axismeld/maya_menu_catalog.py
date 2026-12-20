@@ -19,7 +19,7 @@ from . import edit_by_type, edit_keys, file_workflows, hotbox_files, hotbox_sets
 from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY, VERTEX_BAKE
 from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
-from .viewport_actions import (CAMERA_ROWS, THIRDS, FRAME_CENTER, COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
+from .viewport_actions import (BOUNDS, BOUNDS_LABEL, CAMERA_ROWS, THIRDS, FRAME_CENTER, COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
                                PANE_ACTIONS, PANEL_LAYOUTS, PANEL_OBJECT_DIALOGS, PANEL_ROWS,
                                PANEL_STEREO, CYCLE_RIG, FLAT_MESH, FLAT_MESH_LABEL,
@@ -675,6 +675,8 @@ def rebuild_maya_menus(roots, node):
                 label = PANEL_ACTIONS[command][1][-1]
             if command in SELECTION_LABELS:
                 label = SELECTION_LABELS[command]
+            if command == BOUNDS:
+                label = BOUNDS_LABEL
             if command == FLAT_MESH:
                 label = FLAT_MESH_LABEL
             if command == VIEWPORT_HUD:

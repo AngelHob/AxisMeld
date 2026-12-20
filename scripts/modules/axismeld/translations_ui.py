@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Bounding Box (Meshes)': '包围盒（网格）',
+    'Mesh Bounding Boxes': '网格包围盒',
+    'Active Viewer': '查看器正在显示结果',
     'Hardware Fog Options': '硬件雾选项',
     'Fog Mode': '雾模式',
     'Fog Density': '雾密度',

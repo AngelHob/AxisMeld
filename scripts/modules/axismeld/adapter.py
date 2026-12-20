@@ -373,6 +373,10 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
             shading.type = 'MATERIAL'
         if shading.use_scene_lights:
             shading.use_scene_lights = False
+        if shading.type != 'MATERIAL' or shading.use_scene_lights:
+            return {'CANCELLED'}
+        from . import flat_viewport
+        flat_viewport.exit_bounds(context.space_data)
         return {'FINISHED'}
     if command in FILE_SELECTORS:
         if not invoke:
@@ -532,9 +536,13 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
             use_trigger_event=keyboard_tool_session,
             menu_json=hotbox_runtime.snapshot(context))
     if command in {'view.wireframe', 'view.shaded'}:
+        from . import flat_viewport
         if command == 'view.shaded':
-            from . import flat_viewport
             flat_viewport.reset(context)
-        context.space_data.shading.type = 'WIREFRAME' if command == 'view.wireframe' else 'SOLID'
+        mode = 'WIREFRAME' if command == 'view.wireframe' else 'SOLID'
+        context.space_data.shading.type = mode
+        if context.space_data.shading.type != mode:
+            return {'CANCELLED'}
+        flat_viewport.exit_bounds(context.space_data)
         return {'FINISHED'}
     raise ValueError('No Blender adapter for this command')
