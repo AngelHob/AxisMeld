@@ -6,16 +6,19 @@ TOGGLE = 'selection.soft'
 OBJECT = 'selection.soft_object'
 VOLUME = 'selection.soft_volume'
 SURFACE = 'selection.soft_surface'
+GLOBAL = 'selection.soft_global'
 COLOR = 'selection.soft_color'
 COMMANDS = {
     COLOR: ('Color Feedback During Transform',
-            'Color affected vertices during a proportional move, rotation or scale.'),
+            'Show proportional weights during transforms. Blue is low, yellow is half and red is full weight.'),
     TOGGLE: ('Soft Select', 'Toggle proportional editing in the current mode. Hold the shortcut and drag to adjust radius.'),
     OBJECT: ('Object Falloff', 'Enable proportional editing of whole objects in Object Mode.'),
     VOLUME: ('Volume Falloff', 'Use 3D distance across all edited meshes, even those with no selected vertices. Turn off projected editing.'),
     SURFACE: ('Surface Falloff', 'Limit proportional editing to connected geometry along the mesh surface.'),
+    GLOBAL: ('Global Falloff', 'Move, Rotate and Scale can also affect visible, selectable local meshes outside '
+             'Edit Mode in this view. Requires single-user meshes without shape keys or modifiers.'),
 }
-ROWS = {'toggle': TOGGLE, 'object': OBJECT, 'volume': VOLUME, 'surface': SURFACE, 'color': COLOR}
+ROWS = {'toggle': TOGGLE, 'object': OBJECT, 'volume': VOLUME, 'surface': SURFACE, 'color': COLOR, 'global': GLOBAL}
 
 
 def _color_reason(context, view):
@@ -23,7 +26,7 @@ def _color_reason(context, view):
     obj = getattr(context, 'edit_object', None)
     if (getattr(context, 'mode', None) != 'EDIT_MESH' or obj is None or
             getattr(view, 'type', None) != 'VIEW_3D'):
-        return 'Edit one mesh in the 3D Viewport for soft selection feedback.'
+        return 'Edit meshes in the 3D Viewport for soft selection feedback.'
     if view.local_view:
         return 'Exit Local View or isolation for soft selection feedback.'
     if view.shading.type != 'SOLID':
@@ -41,7 +44,7 @@ def _color_reason(context, view):
         return 'Soft selection feedback is unavailable with mesh symmetry.'
     if view.shading.color_type not in {'MATERIAL', 'SINGLE', 'OBJECT', 'RANDOM'}:
         return 'For feedback, use Material, Single, Object or Random Solid color.'
-    return 'Use an opaque Solid view of one plain edit mesh with up to 200,000 vertices.'
+    return 'Use opaque Solid shading and independent edit meshes without modifiers or symmetry, up to 200,000 vertices in total.'
 
 
 def color_row(context):
@@ -66,9 +69,31 @@ def available(context, command):
         return False, 'Requires an editable 3D view in Object, Mesh, Curve, Surface or Lattice Edit Mode.'
     if command == OBJECT and context.mode != 'OBJECT':
         return False, 'Object falloff requires Object Mode.'
+    if command == GLOBAL:
+        if context.mode != 'EDIT_MESH':
+            return False, 'Global falloff requires Mesh Edit Mode.'
+        if not global_enabled(context) and not global_supported(context):
+            return False, 'Use the Maya layout and enable Global Undo to use global falloff.'
     if command in {VOLUME, SURFACE} and context.mode != 'EDIT_MESH':
         return False, 'Volume and Surface falloff require Mesh Edit Mode.'
     return True, ''
+
+
+def global_enabled(context):
+    return context.mode == 'EDIT_MESH' and getattr(context.space_data, 'axismeld_global_soft', False)
+
+
+def global_supported(context):
+    return getattr(context.space_data, 'axismeld_global_soft_supported', lambda: False)()
+
+
+def mesh_scope(context):
+    settings = context.tool_settings
+    if settings.use_proportional_connected:
+        return SURFACE
+    if settings.use_proportional_projected:
+        return None
+    return GLOBAL if global_enabled(context) else VOLUME
 
 
 def state(context, command):
@@ -81,9 +106,22 @@ def state(context, command):
         return 'checkbox', settings.use_proportional_edit_objects
     if command == TOGGLE:
         return 'checkbox', settings.use_proportional_edit
-    if command == SURFACE:
-        return 'checkbox', settings.use_proportional_connected
-    return 'checkbox', not (settings.use_proportional_connected or settings.use_proportional_projected)
+    return 'checkbox', mesh_scope(context) == command
+
+
+def _clear_global(context):
+    if global_enabled(context):
+        context.space_data.axismeld_global_soft = False
+    return not global_enabled(context)
+
+
+def toggle_projected(context):
+    settings = context.tool_settings
+    if not available(context, VOLUME)[0] or settings.use_proportional_connected or not _clear_global(context):
+        return {'CANCELLED'}
+    settings.use_proportional_projected = not settings.use_proportional_projected
+    context.area.tag_redraw()
+    return {'FINISHED'}
 
 
 def run(context, command):
@@ -99,7 +137,24 @@ def run(context, command):
         settings.use_proportional_edit_objects = command == OBJECT or not settings.use_proportional_edit_objects
     elif command == TOGGLE:
         settings.use_proportional_edit = not settings.use_proportional_edit
+    elif command == GLOBAL:
+        if mesh_scope(context) == GLOBAL or not global_supported(context):
+            if not _clear_global(context):
+                return {'CANCELLED'}
+        else:
+            previous = (settings.use_proportional_projected, settings.use_proportional_connected,
+                        settings.use_proportional_edit)
+            settings.use_proportional_projected = False
+            settings.use_proportional_connected = False
+            settings.use_proportional_edit = True
+            context.space_data.axismeld_global_soft = True
+            if not global_enabled(context):
+                (settings.use_proportional_projected, settings.use_proportional_connected,
+                 settings.use_proportional_edit) = previous
+                return {'CANCELLED'}
     else:
+        if not _clear_global(context):
+            return {'CANCELLED'}
         settings.use_proportional_projected = False
         settings.use_proportional_connected = command == SURFACE
         settings.use_proportional_edit = True

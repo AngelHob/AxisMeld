@@ -118,6 +118,10 @@ enum class AxisMeldSelectionDepth : uint8_t {
 };
 AxisMeldSelectionDepth ED_view3d_axismeld_selection_depth(const View3D *view);
 void ED_view3d_axismeld_selection_depth_set(View3D *view, AxisMeldSelectionDepth depth);
+void ED_view3d_axismeld_global_soft_bind(View3D *view, const Scene *scene);
+bool ED_view3d_axismeld_global_soft_active(const View3D *view, const Scene *scene);
+bool ED_view3d_axismeld_global_soft(const View3D *view);
+void ED_view3d_axismeld_global_soft_set(View3D *view, bool enable);
 bool ED_view3d_axismeld_drag_selection(const View3D *view);
 void ED_view3d_axismeld_drag_selection_set(View3D *view, bool enable);
 float ED_view3d_axismeld_pick_angle(const View3D *view);

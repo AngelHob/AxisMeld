@@ -38,14 +38,18 @@
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
+#include "BLI_math_vector_c.hh"
 #include "BLI_rect.hh"
+#include "BLI_set.hh"
 #include "BLI_string.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_utildefines.hh"
 
 #include "BLT_translation.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_transform.hh"
+#include "ED_view3d.hh"
 #include "UI_axismeld_dock.hh"
 #include "UI_resources.hh"
 #include "WM_api.hh"
@@ -53,6 +57,7 @@
 #include "bmesh.hh"
 
 #include "transform.hh"
+#include "transform_axismeld_soft_global.hh"
 #include "transform_convert.hh"
 #include "transform_gizmo.hh"
 #include "transform_orientations.hh"
@@ -906,15 +911,15 @@ static bool soft_colors_supported(const Main &bmain,
                                   const wmWindow *win,
                                   const View3D *view,
                                   const ARegion *region,
-                                  Object *object)
+                                  Object *required_object,
+                                  const TransInfo *transform = nullptr)
 {
   if (!win || !view || !scene || !layer || !depsgraph || !region ||
       region->regiontype != RGN_TYPE_WINDOW || !region->regiondata ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_layout(win) ||
       view->localvd || view->local_view_uid || view->shading.type != OB_SOLID ||
       (view->flag2 & V3D_HIDE_OVERLAYS) || XRAY_FLAG_ENABLED(view) ||
-      !object || object->type != OB_MESH || !(object->mode & OB_MODE_EDIT) ||
-      object->dt < OB_SOLID || (object->dtx & OB_DRAW_IN_FRONT) || !object->modifiers.is_empty())
+      !required_object || ed::mesh::isolate::active_session(view))
   {
     return false;
   }
@@ -922,21 +927,53 @@ static bool soft_colors_supported(const Main &bmain,
   if (rv->localvd || RV3D_CLIPPING_ENABLED(view, rv)) {
     return false;
   }
-  const auto *mesh = id_cast<const Mesh *>(object->data);
-  const BMesh *bm = BKE_editmesh_bmesh_get(object);
-  if (!bm || bm->totvert <= 0 || bm->totvert > soft_colors_vertex_limit ||
-      (mesh->symmetry & (ME_SYMMETRY_X | ME_SYMMETRY_Y | ME_SYMMETRY_Z)))
-  {
+
+  /* Transform conversion deduplicates mesh data. Never show just one instance of
+   * a shared edit mesh, or a partial overlay when the combined budget is exceeded. */
+  Set<const Mesh *> meshes;
+  Set<Object *> objects;
+  int remaining = soft_colors_vertex_limit;
+  for (const Base *base : BKE_view_layer_array_from_bases_in_edit_mode(bmain, scene, layer, view)) {
+    Object *object = base->object;
+    if (!object || object->type != OB_MESH || !object->data || !(object->mode & OB_MODE_EDIT) ||
+        object->dt < OB_SOLID || (object->dtx & OB_DRAW_IN_FRONT) || !object->modifiers.is_empty())
+    {
+      return false;
+    }
+    const auto *mesh = id_cast<const Mesh *>(object->data);
+    const BMesh *bm = BKE_editmesh_bmesh_get(object);
+    if (!bm || bm->totvert <= 0 || bm->totvert > remaining || !meshes.add(mesh) ||
+        (mesh->symmetry & (ME_SYMMETRY_X | ME_SYMMETRY_Y | ME_SYMMETRY_Z)))
+    {
+      return false;
+    }
+    Object *eval = DEG_get_evaluated(depsgraph, object);
+    if (!eval || !DEG_is_evaluated(eval) || !eval->data || eval->type != OB_MESH ||
+        eval->dt < OB_SOLID || (eval->dtx & OB_DRAW_IN_FRONT) || !soft_colors_opaque(eval, *view))
+    {
+      return false;
+    }
+    remaining -= bm->totvert;
+    objects.add(object);
+  }
+  if (!objects.contains(required_object)) {
     return false;
   }
-  const Vector<Base *> bases = BKE_view_layer_array_from_bases_in_edit_mode(
-      bmain, scene, layer, view);
-  if (bases.size() != 1 || bases.first()->object != object) {
-    return false;
+
+  /* Connected falloff may drop empty containers. Volume falloff can include an
+   * entire mesh with no selected vertices. Match by identity, not selection or order. */
+  if (transform) {
+    for (int i = 0; i < transform->data_container_len; i++) {
+      const TransDataContainer &tc = transform->data_container[i];
+      if (!tc.use_local_mat || !tc.data || tc.data_len <= 0 || tc.data_mirror_len ||
+          tc.use_mirror_axis_any || !tc.obedit || !objects.remove(tc.obedit) ||
+          tc.data_len > BKE_editmesh_bmesh_get(tc.obedit)->totvert)
+      {
+        return false;
+      }
+    }
   }
-  Object *eval = DEG_get_evaluated(depsgraph, object);
-  return eval && DEG_is_evaluated(eval) && eval->data && eval->type == OB_MESH &&
-         eval->dt >= OB_SOLID && !(eval->dtx & OB_DRAW_IN_FRONT) && soft_colors_opaque(eval, *view);
+  return true;
 }
 
 bool axismeld_soft_colors_supported(const bContext *C, const View3D *view)
@@ -953,42 +990,14 @@ bool axismeld_soft_colors_supported(const bContext *C, const View3D *view)
                                CTX_data_edit_object(C));
 }
 
-/* drawTransformView has already limited this POST_VIEW callback to its source region.
- * Mesh conversion points loc directly at the edit vertex. Never estimate falloff here. */
-static void draw_soft_colors(const TransInfo *t)
+static float3 soft_feedback_color(const float weight)
 {
-  const auto *view = static_cast<const View3D *>(t->view);
-  if (!view || !(view->runtime.flag & V3D_RUNTIME_AXIS_SOFT_COLORS) ||
-      !(t->flag & T_MODAL) || !(t->flag & T_EDIT) ||
-      !ELEM(t->state, TRANS_STARTING, TRANS_RUNNING) ||
-      !ELEM(t->mode, TFM_TRANSLATION, TFM_ROTATION, TFM_RESIZE) ||
-      t->data_type != &TransConvertType_Mesh || t->data_container_len != 1 ||
-      !t->data_container || !t->bmain || !t->area)
-  {
-    return;
-  }
-  const TransDataContainer &tc = t->data_container[0];
-  if (!tc.use_local_mat || !tc.data || tc.data_len <= 0 || tc.data_len > soft_colors_vertex_limit ||
-      tc.data_mirror_len || tc.use_mirror_axis_any)
-  {
-    return;
-  }
-  wmWindowManager *wm = t->bmain->wm.first();
-  const wmWindow *win = wm ? WM_window_find_by_area(wm, t->area) : nullptr;
-  if (!win || !win->active ||
-      !soft_colors_supported(
-          *t->bmain, t->scene, t->view_layer, t->depsgraph, win, view, t->region, tc.obedit))
-  {
-    return;
-  }
+  const float red = std::min(2.0f * weight, 1.0f);
+  return float3(red, 1.0f - std::abs(2.0f * weight - 1.0f), 1.0f - red);
+}
 
-  /* Workbench overlay_fb shares scene depth. Never write depth or bias points forward. */
-  const GPUDepthTest depth = GPU_depth_test_get();
-  const bool write_depth = GPU_depth_mask_get();
-  const GPUBlend blend = GPU_blend_get();
-  GPU_depth_mask(false);
-  GPU_depth_test(GPU_DEPTH_LESS_EQUAL);
-  GPU_blend(GPU_BLEND_NONE);
+static void draw_soft_colors_container(const TransDataContainer &tc)
+{
   GPU_matrix_push();
   GPU_matrix_mul(tc.mat);
 
@@ -1013,9 +1022,8 @@ static void draw_soft_colors(const TransInfo *t)
     if (used == 0) {
       immBeginAtMost(GPU_PRIM_POINTS, uint(std::min(tc.data_len - i, batch_limit)));
     }
-    const float red = std::min(2.0f * w, 1.0f);
-    const float green = 1.0f - std::abs(2.0f * w - 1.0f);
-    immAttr4f(col, red, green, 1.0f - red, 1.0f);
+    const float3 color = soft_feedback_color(w);
+    immAttr4f(col, color.x, color.y, color.z, 1.0f);
     immAttr1f(size, 6.0f * U.pixelsize);
     immVertex3fv(pos, td.loc);
     if (++used == batch_limit) {
@@ -1029,6 +1037,147 @@ static void draw_soft_colors(const TransInfo *t)
   GPU_program_point_size(false);
   immUnbindProgram();
   GPU_matrix_pop();
+}
+
+/* drawTransformView has already limited this POST_VIEW callback to its source region.
+ * Mesh conversion points loc directly at the edit vertex. Never estimate falloff here. */
+static void draw_soft_colors(const TransInfo *t)
+{
+  const auto *view = static_cast<const View3D *>(t->view);
+  if (!view || !(view->runtime.flag & V3D_RUNTIME_AXIS_SOFT_COLORS) ||
+      !(t->flag & T_MODAL) || !(t->flag & T_EDIT) ||
+      !ELEM(t->state, TRANS_STARTING, TRANS_RUNNING) ||
+      !ELEM(t->mode, TFM_TRANSLATION, TFM_ROTATION, TFM_RESIZE) ||
+      t->data_type != &TransConvertType_Mesh || t->data_container_len <= 0 ||
+      !t->data_container || !t->bmain || !t->area)
+  {
+    return;
+  }
+  wmWindowManager *wm = t->bmain->wm.first();
+  const wmWindow *win = wm ? WM_window_find_by_area(wm, t->area) : nullptr;
+  if (!win || !win->active ||
+      !soft_colors_supported(*t->bmain,
+                             t->scene,
+                             t->view_layer,
+                             t->depsgraph,
+                             win,
+                             view,
+                             t->region,
+                             t->data_container[0].obedit,
+                             t))
+  {
+    return;
+  }
+
+  /* Workbench overlay_fb shares scene depth. Never write depth or bias points forward. */
+  const GPUDepthTest depth = GPU_depth_test_get();
+  const bool write_depth = GPU_depth_mask_get();
+  const GPUBlend blend = GPU_blend_get();
+  GPU_depth_mask(false);
+  GPU_depth_test(GPU_DEPTH_LESS_EQUAL);
+  GPU_blend(GPU_BLEND_NONE);
+  for (int i = 0; i < t->data_container_len; i++) {
+    draw_soft_colors_container(t->data_container[i]);
+  }
+  GPU_blend(blend);
+  GPU_depth_test(depth);
+  GPU_depth_mask(write_depth);
+}
+
+/* External meshes still draw at their original positions. Mark the staged destinations
+ * independently of the edit-mesh feedback. No BMVert or object pointers are needed. */
+static void draw_global_soft_preview(const TransInfo *t, const RegionView3D &rv)
+{
+  const auto *view = static_cast<const View3D *>(t->view);
+  if (!t->axismeld_global_soft || !view || !t->bmain || !t->area ||
+      !(t->flag & T_MODAL) || !(t->flag & T_EDIT) || t->data_type != &TransConvertType_Mesh ||
+      !ELEM(t->state, TRANS_STARTING, TRANS_RUNNING) ||
+      !ELEM(t->mode, TFM_TRANSLATION, TFM_ROTATION, TFM_RESIZE) ||
+      (view->flag2 & V3D_HIDE_OVERLAYS) || RV3D_CLIPPING_ENABLED(view, &rv) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    return;
+  }
+  wmWindowManager *wm = t->bmain->wm.first();
+  const wmWindow *win = wm ? WM_window_find_by_area(wm, t->area) : nullptr;
+  if (!win || !win->active || !screen_maya_layout(win)) {
+    return;
+  }
+
+  /* Count containers without visiting individual vertices, then stride across the
+   * combined range so a large first mesh cannot consume the entire drawing budget. */
+  int64_t total = 0;
+  axismeld_global_foreach_preview(t, [&](const TransDataContainer &tc) {
+    if (tc.data && tc.data_len > 0) {
+      total += tc.data_len;
+    }
+  });
+  if (total == 0) {
+    return;
+  }
+  constexpr int64_t max_marks = 65536;
+  const int64_t stride = 1 + (total - 1) / max_marks;
+  const bool use_colors = view->runtime.flag & V3D_RUNTIME_AXIS_SOFT_COLORS;
+  const GPUDepthTest depth = GPU_depth_test_get();
+  const bool write_depth = GPU_depth_mask_get();
+  const GPUBlend blend = GPU_blend_get();
+  GPU_depth_mask(false);
+  GPU_depth_test(GPU_DEPTH_LESS_EQUAL);
+  GPU_blend(GPU_BLEND_ALPHA);
+
+  GPUVertFormat *format = immVertexFormat();
+  const uint pos = GPU_vertformat_attr_add(format, "pos", gpu::VertAttrType::SFLOAT_32_32_32);
+  const uint col = GPU_vertformat_attr_add(format, "color", gpu::VertAttrType::SFLOAT_32_32_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_POLYLINE_FLAT_COLOR);
+  float viewport[4];
+  GPU_viewport_size_get_f(viewport);
+  immUniform2fv("viewportSize", &viewport[2]);
+  immUniform1f("lineWidth", 1.5f * U.pixelsize);
+
+  constexpr int batch_limit = 2048;
+  int used = 0;
+  int64_t next = 0;
+  axismeld_global_foreach_preview(t, [&](const TransDataContainer &tc) {
+    if (!tc.data || tc.data_len <= 0) {
+      return;
+    }
+    for (; next < tc.data_len; next += stride) {
+      const TransData &td = tc.data[next];
+      if (!td.loc || !(td.factor > 0.0f && td.factor <= 1.0f) ||
+          (td.flag & (TD_SKIP | TD_NO_LOC)))
+      {
+        continue;
+      }
+      float world[3];
+      mul_v3_m4v3(world, tc.mat, td.loc);
+      const float radius = 3.0f * ED_view3d_pixel_size(&rv, world);
+      if (!is_finite_v3(world) || !std::isfinite(radius) || radius <= 0.0f) {
+        continue;
+      }
+      if (used == 0) {
+        immBeginAtMost(GPU_PRIM_LINES, 4 * batch_limit);
+      }
+      const float3 color = use_colors ? soft_feedback_color(td.factor) :
+                                        float3(0.05f, 0.95f, 1.0f);
+      for (int axis = 0; axis < 2; axis++) {
+        for (const float delta : {-radius, radius}) {
+          float point[3];
+          madd_v3_v3v3fl(point, world, rv.viewinv[axis], delta);
+          immAttr4f(col, color.x, color.y, color.z, 1.0f);
+          immVertex3fv(pos, point);
+        }
+      }
+      if (++used == batch_limit) {
+        immEnd();
+        used = 0;
+      }
+    }
+    next -= tc.data_len;
+  });
+  if (used != 0) {
+    immEnd();
+  }
+  immUnbindProgram();
   GPU_blend(blend);
   GPU_depth_test(depth);
   GPU_depth_mask(write_depth);
@@ -1048,6 +1197,7 @@ void drawPropCircle(TransInfo *t)
 
     if (rv3d != nullptr) {
       draw_soft_colors(t);
+      draw_global_soft_preview(t, *rv3d);
       copy_m4_m4(tmat, rv3d->viewmat);
       invert_m4_m4(imat, tmat);
     }

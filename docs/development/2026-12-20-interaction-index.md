@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R352
+# 主界面交互开发索引 · R251–R475
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -42,4 +42,39 @@
 | R341–347 关闭自动完成后点起止边、双击整环、Ctrl 单击移除 | [选段路径](../../source/blender/editors/mesh/editmesh_axismeld_loop_path.cc) | Enter、切工具或右键上划确认，Esc 取消；可选平滑角仅给新边 |
 | R348–352 偏移循环边点中心边、拖动调宽度 | [双侧拓扑](../../source/blender/editors/mesh/editmesh_axismeld_loop_offset.cc) | 快速单击默认偏移一半，缺双侧可见四边带不退化为单侧；原生滑移仍可绕端点延伸 |
 
-**交接边界**　本页索引截至 R352 的开发代码，不代表编译或实窗验收结果。后续按入口分别确认跨窗来源失效、用户改键让行、拖动取消与单步撤销；不要从按钮可见推断原生路径已生效。
+| 视区、切镜与拍屏 | 先看哪里 | 接手时保留 |
+|---|---|---|
+| R358–363 视图 → 摄影机设置 → 胶片轴心，跟随场景摄影机 | [辅助线](../../scripts/modules/axismeld/viewport_actions.py) · [局部视角备份](../../scripts/modules/axismeld/sequence_view.py) | 滚转中心固定在视区中心，区别于光轴和画框中心。退出跟随优先还原，失效时固定当前镜头 |
+| R364–367 跟随视区 → 切镜，按标记、摄影机或帧查找 | [区段与快捷键](../../scripts/modules/axismeld/camera_cuts.py) | 跳帧涉及全场景，可能切换渲染摄影机。3D 视图前后切镜键默认停用，独立于时间轴 |
+| R368–372 实体着色 → 双面照明、硬件雾选项 | [视区开关](../../scripts/modules/axismeld/viewport_actions.py) · [雾参数](../../scripts/modules/axismeld/viewport_fog.py) | Studio 单面照明仍绘制背面。雾按片元深度计算，应用到全部只复制开关 |
+| R373–379 着色 → 包围盒 | [着色切换](../../scripts/modules/axismeld/flat_viewport.py) · [指针落点](../../scripts/modules/axismeld/repeat_pointer.py) | 普通网格只拾取框边与原点，框内可穿过。吸附与 Live 同样避开被替代的实体，切着色或编辑模式退出 |
+| R380–387 显示 → 视口、拍屏显示 | [粒子分类](../../scripts/modules/axismeld/viewport_roles.py) · [覆盖副本](../../scripts/modules/axismeld/playblast_display.py) → [拍屏确认](../../scripts/modules/axismeld/window_playblast.py) | 旧预设不改粒子标记与实例位。拍屏沿用来源叠加总开关，帧号只写输出副本，场景图像戳优先 |
+
+| 窗口与热盒 → 关系编辑器 | 先看哪里 | 接手时保留 |
+|---|---|---|
+| R388–392 自定义插帧集与通道、修改器与顶点组 | [通道关系](../../scripts/modules/axismeld/window_key_links.py) · [遮罩关系](../../scripts/modules/axismeld/window_deformer_links.py) | 插帧集原生控件即时生效。遮罩须确认，只改已有修改器的组引用和反转，不改权重 |
+| R388–392 力场权重、渲染通道 | [活动物体](../../scripts/modules/axismeld/window_field_weights.py) · [当前视图层](../../scripts/modules/axismeld/window_pass_links.py) | 面板的动力学关系共用力场入口。刚体世界和动态绘画仍走原生属性 |
+
+| 四边形绘制与边界附加 | 先看哪里 | 接手时保留 |
+|---|---|---|
+| R393–411 Ctrl+Shift+Q，Y 或左侧最近工具槽恢复绘制（R422） | [新建低模](../../scripts/modules/axismeld/empty_poly_build.py) → [编辑条件](../../scripts/modules/axismeld/quad_guard.py) · [最近工具](../../scripts/modules/axismeld/toolbox_recent.py) | 仅选 Live 参考时另建低模，恢复时重判目标。原生 Poly Build 保留 |
+| R393–411 左键放点，Shift 成面或松弛，中键微调，Ctrl 插环 | [手势分流](../../scripts/modules/axismeld/quad_stroke.py) → [局部几何](../../scripts/modules/axismeld/quad_geometry.py) · [算法来源与许可](2026-12-20-quaddraw.md) | Ctrl+中键取中点，保留自动焊接与编辑网格撤销 |
+| R393–411、428–432、444 Tab 拖边、边角或四边带 | [延伸](../../scripts/modules/axismeld/quad_extend.py) · [参考投射](../../scripts/modules/axismeld/quad_surface.py) | 边模式补角不成立时回到单边延伸。真实偏移按世界距离，独立于低模显示偏移，禁背面时不穿透 |
+| R412–422 附加到多边形，从开放边开始连续放点或接边 | [临时角点](../../scripts/modules/axismeld/append_polygon.py) → [构面](../../scripts/modules/axismeld/append_geometry.py) · [创建选项](../../scripts/modules/axismeld/create_polygon_options.py) | 切工具可确认，不适用时保留原生构建。逐边等分不拆面，附加只写已有活动 UV 层，创建默认不建层 |
+
+| 工具手势与数值调整 | 先看哪里 | 接手时保留 |
+|---|---|---|
+| R353–357 滑动边中键拖动，Ctrl 临时解限 | [工具环](../../scripts/modules/axismeld/tool_hotbox.py) · [原生滑移](../../source/blender/editors/transform/transform_mode_edge_slide.cc) | 保留按下启动、释放确认。等距受限时整组按最短局部跨度停止，普通滑移和宏不改 |
+| R423–432 连接工具 Ctrl+Shift+右键选参数，中键横拖，Enter 确认 | [拖动](../../scripts/modules/axismeld/connect_drag.py) → [预览与提交](../../source/blender/editors/mesh/editmesh_axismeld_connect.cc) | 分段 1–50，收拢按局部比例。空白右键完成仅成功后回选择，保留点路径与独立等分连接 |
+| R433–443 基本体后 T，数值框中键拖改、Ctrl+Tab 换项 | [操纵器优先级](../../scripts/modules/axismeld/default_manipulator.py) · [视图内编辑器](../../source/blender/editors/interface/interface_axismeld_inview.cc) · [封装参数](../../scripts/modules/axismeld/modeling_common_ops.py) | 主动预设优先。标题菜单可恢复完整参数，F9 仍走原生 |
+| R433–443 挤出选项 → 区域或逐面，厚度、偏移与分段 | [数值入口](../../scripts/modules/axismeld/extrude_options.py) → [侧壁与顶盖](../../source/blender/editors/mesh/editmesh_axismeld_extrude.cc) | 1–64 段，保留边、法线及世界轴方法。逐面零偏移可能重合，不处理全局自交 |
+
+| 焊接、折痕与组件选择 | 先看哪里 | 接手时保留 |
+|---|---|---|
+| R444–456 目标焊接 → 多点、边界路径 | [路径配对](../../source/blender/editors/mesh/editmesh_axismeld_weld_path.cc) → [提交](../../source/blender/editors/mesh/editmesh_axismeld_weld.cc) | 仅同网格唯一配对，歧义或退化取消。保留 UV 时按原面角分组校正 |
+| R444–456 折痕中键横拖，Ctrl+Shift+右键 → 集合 | [绝对与相对](../../scripts/modules/axismeld/crease_tool.py) · [组件集入口](../../scripts/modules/axismeld/crease_sets.py) | 权重 0–1，临时扩展只沿可见相连折痕边。集合记成员，局部视图与独显保留原生命令 |
+| R457–469 建模工具包 → 组件、软选择、对称、快捷操作 | [工具包](../../scripts/startup/bl_ui/space_axismeld_modeling_toolkit.py) · [衰减与对称](../../scripts/startup/bl_ui/space_axismeld_toolkit_falloff.py) · [当前工具提示](../../scripts/startup/bl_ui/space_axismeld_toolkit_keys.py) | 与热盒、B 共用设置，区分世界变换轴和物体局部轴，提示跟随实际工具和改键 |
+| R457–469 框选中 Alt 移框，Tab+左键临时拖选 | [临时手势](../../scripts/modules/axismeld/tab_stroke.py) → [原生选择](../../source/blender/editors/space_view3d/view3d_select.cc) · [遮挡策略](../../scripts/modules/axismeld/selection_depth.py) | 仅框选及 W/E/R 框选回退，保留短按搜索与四边形绘制 Tab。起点定增减，混合域空选优先点，外部遮挡限实体网格 |
+| R470–475 软选择 → 全局及权重预览 | [工具包](../../scripts/startup/bl_ui/space_axismeld_toolkit_falloff.py) → [候选](../../source/blender/editors/transform/transform_axismeld_soft_targets.cc) → [暂存与提交](../../source/blender/editors/transform/transform_axismeld_soft_global.cc) | 需要原生全局撤销。外部顶点只在确认后写入，每个更改的 Mesh 必须标记几何更新以参与同次撤销。独立轴心、非工具拖动和不安全的目标不向外扩展 |
+
+**交接边界**　本页索引截至 R475 的开发代码，不代表编译或实窗验收结果。后续按入口分别确认跨窗来源失效、用户改键让行、拖动取消与单步撤销；不要从按钮可见推断原生路径已生效。

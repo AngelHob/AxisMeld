@@ -48,6 +48,7 @@
 #include "SEQ_sequencer.hh"
 
 #include "transform.hh"
+#include "transform_axismeld_soft_global.hh"
 #include "transform_convert.hh"
 #include "transform_gizmo.hh"
 #include "transform_orientations.hh"
@@ -785,6 +786,7 @@ void freeTransCustomDataForMode(TransInfo *t)
 
 void postTrans(bContext *C, TransInfo *t)
 {
+  axismeld_global_free(t);
   if (t->draw_handle_view) {
     ED_region_draw_cb_exit(t->region->runtime->type, t->draw_handle_view);
   }
@@ -1307,82 +1309,87 @@ void transformViewUpdate(TransInfo *t)
   transform_input_update(t, zoom_prev / zoom_new);
 }
 
+void transdata_proportional_factors(TransInfo *t, TransDataContainer *tc)
+{
+  float dist;
+  const bool connected = (t->flag & T_PROP_CONNECTED) != 0;
+  TransData *td = tc->data;
+  for (int i = 0; i < tc->data_len; i++, td++) {
+    if (td->flag & TD_SELECTED) {
+      td->factor = 1.0f;
+    }
+    else if ((connected ? td->dist : td->rdist) > t->prop_size) {
+      td->factor = 0.0f;
+      restoreElement(td);
+    }
+    else {
+      /* Use `rdist` for falloff calculations, it is the real distance. */
+      if (connected) {
+        dist = (t->prop_size - td->dist) / t->prop_size;
+      }
+      else {
+        dist = (t->prop_size - td->rdist) / t->prop_size;
+      }
+
+      /*
+       * Clamp to positive numbers.
+       * Certain corner cases with connectivity and individual centers
+       * can give values of rdist larger than propsize.
+       */
+      dist = std::max(dist, 0.0f);
+
+      switch (t->prop_mode) {
+        case PROP_SHARP:
+          td->factor = dist * dist;
+          break;
+        case PROP_SMOOTH:
+          /* Float imprecision can cause a `dist` approaching 1.0
+           * to assign `td->factor` exceeding 1.0. See #147530. */
+          td->factor = std::min(1.0f, 3.0f * dist * dist - 2.0f * dist * dist * dist);
+          break;
+        case PROP_ROOT:
+          td->factor = sqrtf(dist);
+          break;
+        case PROP_LIN:
+          td->factor = dist;
+          break;
+        case PROP_CONST:
+          td->factor = 1.0f;
+          break;
+        case PROP_SPHERE:
+          td->factor = sqrtf(2 * dist - dist * dist);
+          break;
+        case PROP_RANDOM:
+          if (t->rng == nullptr) {
+            /* Lazy initialization. */
+            uint rng_seed = uint(BLI_time_now_seconds_i() & UINT_MAX);
+            t->rng = BLI_rng_new(rng_seed);
+          }
+          td->factor = BLI_rng_get_float(t->rng) * dist;
+          break;
+        case PROP_INVSQUARE:
+          td->factor = dist * (2.0f - dist);
+          break;
+        default:
+          td->factor = 1;
+          break;
+      }
+      /* An assert here likely means clamping is needed. */
+      BLI_assert(td->factor <= 1.0f);
+    }
+  }
+}
+
 void calculatePropRatio(TransInfo *t)
 {
   int i;
-  float dist;
-  const bool connected = (t->flag & T_PROP_CONNECTED) != 0;
 
   t->proptext[0] = '\0';
 
   if (t->flag & T_PROP_EDIT) {
     const char *pet_id = nullptr;
     FOREACH_TRANS_DATA_CONTAINER (t, tc) {
-      TransData *td = tc->data;
-      for (i = 0; i < tc->data_len; i++, td++) {
-        if (td->flag & TD_SELECTED) {
-          td->factor = 1.0f;
-        }
-        else if ((connected ? td->dist : td->rdist) > t->prop_size) {
-          td->factor = 0.0f;
-          restoreElement(td);
-        }
-        else {
-          /* Use `rdist` for falloff calculations, it is the real distance. */
-          if (connected) {
-            dist = (t->prop_size - td->dist) / t->prop_size;
-          }
-          else {
-            dist = (t->prop_size - td->rdist) / t->prop_size;
-          }
-
-          /*
-           * Clamp to positive numbers.
-           * Certain corner cases with connectivity and individual centers
-           * can give values of rdist larger than propsize.
-           */
-          dist = std::max(dist, 0.0f);
-
-          switch (t->prop_mode) {
-            case PROP_SHARP:
-              td->factor = dist * dist;
-              break;
-            case PROP_SMOOTH:
-              /* Float imprecision can cause a `dist` approaching 1.0
-               * to assign `td->factor` exceeding 1.0. See #147530. */
-              td->factor = std::min(1.0f, 3.0f * dist * dist - 2.0f * dist * dist * dist);
-              break;
-            case PROP_ROOT:
-              td->factor = sqrtf(dist);
-              break;
-            case PROP_LIN:
-              td->factor = dist;
-              break;
-            case PROP_CONST:
-              td->factor = 1.0f;
-              break;
-            case PROP_SPHERE:
-              td->factor = sqrtf(2 * dist - dist * dist);
-              break;
-            case PROP_RANDOM:
-              if (t->rng == nullptr) {
-                /* Lazy initialization. */
-                uint rng_seed = uint(BLI_time_now_seconds_i() & UINT_MAX);
-                t->rng = BLI_rng_new(rng_seed);
-              }
-              td->factor = BLI_rng_get_float(t->rng) * dist;
-              break;
-            case PROP_INVSQUARE:
-              td->factor = dist * (2.0f - dist);
-              break;
-            default:
-              td->factor = 1;
-              break;
-          }
-          /* An assert here likely means clamping is needed. */
-          BLI_assert(td->factor <= 1.0f);
-        }
-      }
+      transdata_proportional_factors(t, tc);
     }
 
     switch (t->prop_mode) {
@@ -1414,6 +1421,9 @@ void calculatePropRatio(TransInfo *t)
         break;
     }
 
+    if (t->axismeld_global_soft) {
+      pet_id = N_("(Global)");
+    }
     if (pet_id) {
       STRNCPY_UTF8(t->proptext, IFACE_(pet_id));
     }

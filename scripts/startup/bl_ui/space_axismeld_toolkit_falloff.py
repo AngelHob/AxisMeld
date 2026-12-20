@@ -7,7 +7,8 @@ from axismeld import menubar_runtime, soft_selection as soft, symmetry
 from .space_axismeld_layout import _t, is_maya_panel
 
 
-_SOFT = (soft.TOGGLE, soft.VOLUME, soft.SURFACE)
+_SOFT = (soft.TOGGLE, soft.VOLUME, soft.SURFACE, soft.GLOBAL)
+_PROJECTED = 'toolkit.projected'
 _PAIR = ('symmetry.object', 'symmetry.topology')
 
 
@@ -24,7 +25,7 @@ def _stamp(context):
     if context.mode == 'EDIT_MESH':
         owners = tuple(sorted((obj.session_uid, obj.data.session_uid) for obj in context.objects_in_mode))
     return repr((context.workspace.session_uid, context.space_data.as_pointer(),
-                 context.mode, owners, symmetry._world(context)))
+                 context.mode, owners, symmetry._world(context), soft.global_enabled(context)))
 
 
 class AXISMELD_OT_toolkit_falloff(bpy.types.Operator):
@@ -45,6 +46,9 @@ class AXISMELD_OT_toolkit_falloff(bpy.types.Operator):
         source = _source(context, self.token)
         if not source or self.stamp != _stamp(context):
             return {'CANCELLED'}
+        if self.command == _PROJECTED and context.mode == 'EDIT_MESH':
+            with menubar_runtime._override(source):
+                return soft.toggle_projected(bpy.context)
         if self.command in _SOFT:
             provider = soft
         elif context.mode == 'EDIT_MESH' and self.command in symmetry.COMMANDS:
@@ -57,15 +61,17 @@ class AXISMELD_OT_toolkit_falloff(bpy.types.Operator):
             return provider.run(bpy.context, self.command)
 
 
-def _soft_controls(layout, context, edit, button, ready):
+def _soft_controls(layout, context, edit, button, ready, paused):
     settings = context.tool_settings
     enabled = settings.use_proportional_edit if edit else settings.use_proportional_edit_objects
-    connected = edit and settings.use_proportional_connected
+    scope = soft.mesh_scope(context) if edit else soft.OBJECT
     if not edit:
         kind = _t(context, 'Object', '物体')
-    elif connected:
+    elif scope == soft.GLOBAL:
+        kind = _t(context, 'Global paused', '全局暂停') if paused else _t(context, 'Global', '全局')
+    elif scope == soft.SURFACE:
         kind = _t(context, 'Surface', '曲面')
-    elif settings.use_proportional_projected:
+    elif scope is None:
         kind = _t(context, 'Projected', '投影')
     else:
         kind = _t(context, 'Volume', '体积')
@@ -74,6 +80,8 @@ def _soft_controls(layout, context, edit, button, ready):
     title = _t(context, 'Soft Selection', '软选择')
     if enabled:
         title = _t(context, 'Soft', '软选择') + ' · ' + kind
+    elif scope == soft.GLOBAL:
+        title = _t(context, 'Soft off · Global', '软选择关 · 全局已保留')
     button(row, soft.TOGGLE, title, enabled, 'PROP_ON' if enabled else 'PROP_OFF')
     if enabled:
         curve = row.row(align=True)
@@ -86,13 +94,15 @@ def _soft_controls(layout, context, edit, button, ready):
     column.use_property_decorate = False
     if edit:
         row = column.row(align=True)
-        button(row, soft.VOLUME, _t(context, 'Volume', '体积'),
-               not connected and not settings.use_proportional_projected)
-        button(row, soft.SURFACE, _t(context, 'Surface', '曲面'), connected)
-        projected = column.row()
-        projected.enabled = not connected
-        projected.prop(settings, 'use_proportional_projected',
-                       text=_t(context, 'Projected', '投影'), translate=False)
+        button(row, soft.VOLUME, _t(context, 'Volume', '体积'), scope == soft.VOLUME)
+        button(row, soft.SURFACE, _t(context, 'Surface', '曲面'), scope == soft.SURFACE)
+        row = column.row(align=True)
+        button(row, soft.GLOBAL, _t(context, 'Global', '全局'), scope == soft.GLOBAL)
+        button(row, _PROJECTED, _t(context, 'Projected', '投影'), scope is None)
+        if scope == soft.GLOBAL:
+            hint = (_t(context, 'Global unavailable', '全局暂不可用') if paused else
+                    _t(context, 'May affect other meshes', '变换可影响编辑外网格'))
+            column.label(text=hint, icon='INFO', translate=False)
     column.prop(settings, 'proportional_distance', text=_t(context, 'Radius', '半径'), translate=False)
 
 
@@ -145,9 +155,14 @@ def draw(layout, context, token, edit):
         stamp = _stamp(ctx)
         for key in (_SOFT if edit else (soft.TOGGLE,)):
             ok, reason = soft.available(ctx, key)
-            status[key] = ok, reason or bpy.app.translations.pgettext_tip(soft.COMMANDS[key][1])
+            status[key] = ok, bpy.app.translations.pgettext_tip(reason or soft.COMMANDS[key][1])
+        paused = False
         reading = {}
         if edit:
+            paused = soft.global_enabled(ctx) and not soft.global_supported(ctx)
+            projected = not ctx.tool_settings.use_proportional_connected
+            status[_PROJECTED] = projected, _t(ctx, 'Use screen distance and exit global falloff',
+                                                '按屏幕距离衰减并退出全局范围')
             cache = {}
             for identifier, key in symmetry.ROWS.items():
                 if not identifier.startswith('tools.select.symmetry.'):
@@ -166,7 +181,7 @@ def draw(layout, context, token, edit):
                            translate=False, depress=active)
         op.command, op.token, op.stamp, op.hint = key, token, stamp, hint
 
-    _soft_controls(layout, context, edit, button, status[soft.TOGGLE][0])
+    _soft_controls(layout, context, edit, button, status[soft.TOGGLE][0], paused)
     if edit:
         _mirror_controls(layout, context, button, reading)
 

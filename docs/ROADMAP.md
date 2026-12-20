@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R470–R475 · 跨网格软选择和协作索引（开发中）
+
+- [全局衰减](development/2026-12-20-soft-global.md) 已写独立预览与写回，仅在可用全局撤销、直接工具拖动和满足条件的外部网格启用。未验证前不承诺可用于生产。
+
 ## 2026-12-20 · R457–R469 · 建模工具包的选择与视窗拖选（开发中）
 
 - [选择控制](development/2026-12-20-toolkitselect.md) 与 [拖选](development/2026-12-20-dragselect.md) 已接入，验证排入功能完成后的清单。

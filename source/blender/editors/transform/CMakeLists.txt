@@ -88,6 +88,8 @@ set(SRC
   transform_axismeld_hull_lock.cc
   transform_axismeld_pivot.cc
   transform_axismeld_snap.cc
+  transform_axismeld_soft_global.cc
+  transform_axismeld_soft_targets.cc
   transform_orientations.cc
   transform_snap.cc
   transform_snap_animation.cc
@@ -104,6 +106,8 @@ set(SRC
   transform_axismeld_hull_lock.hh
   transform_axismeld_pivot.hh
   transform_axismeld_snap.hh
+  transform_axismeld_soft_global.hh
+  transform_axismeld_soft_targets.hh
   transform_constraints.hh
   transform_convert.hh
   transform_draw_cursors.hh

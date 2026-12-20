@@ -48,6 +48,7 @@
 #include "DEG_depsgraph_build.hh"
 
 #include "transform.hh"
+#include "transform_axismeld_soft_global.hh"
 
 /* Own include. */
 #include "transform_convert.hh"
@@ -261,6 +262,15 @@ static void set_prop_dist(TransInfo *t, const bool with_dist)
   BLI_assert(td_table_index == td_table_len);
 
   kdtree_balance<float3>(td_tree);
+
+  if (t->axismeld_global_soft_requested && td_table_len && !proj_vec &&
+      t->data_type == &TransConvertType_Mesh && !use_island)
+  {
+    axismeld_global_begin(t, [&](const float3 &point) {
+      KDTreeNearest<float3> nearest;
+      return kdtree_find_nearest<float3>(td_tree, point, &nearest) == -1 ? FLT_MAX : nearest.dist;
+    });
+  }
 
   /* For each non-selected vertex, find distance to the nearest selected vertex. */
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {

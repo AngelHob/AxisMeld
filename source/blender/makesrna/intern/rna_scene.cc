@@ -2215,6 +2215,20 @@ static void rna_Scene_editmesh_select_mode_set(PointerRNA *ptr, const bool *valu
   }
 }
 
+static void rna_Scene_proportional_scope_update(bContext *C, PointerRNA *ptr)
+{
+  const auto *settings = static_cast<const ToolSettings *>(ptr->data);
+  if (C && (settings->proportional_edit & (PROP_EDIT_PROJECTED | PROP_EDIT_CONNECTED))) {
+    View3D *view = CTX_wm_view3d(C);
+    const Scene *scene = CTX_data_scene(C);
+    if (scene && settings == scene->toolsettings &&
+        ED_view3d_axismeld_global_soft_active(view, scene))
+    {
+      ED_view3d_axismeld_global_soft_set(view, false);
+    }
+  }
+}
+
 static void rna_Scene_editmesh_select_mode_update(bContext *C, PointerRNA * /*ptr*/)
 {
   const Main *bmain = CTX_data_main(C);
@@ -3735,17 +3749,17 @@ static void rna_def_tool_settings(BlenderRNA *brna)
 
   prop = RNA_def_property(srna, "use_proportional_projected", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "proportional_edit", PROP_EDIT_PROJECTED);
-  RNA_def_property_flag(prop, PROP_DEG_SYNC_ONLY);
+  RNA_def_property_flag(prop, PROP_CONTEXT_UPDATE | PROP_DEG_SYNC_ONLY);
   RNA_def_property_ui_text(
       prop, "Projected from View", "Proportional Editing using screen space locations");
-  RNA_def_property_update(prop, NC_SCENE | ND_TOOLSETTINGS, nullptr); /* header redraw */
+  RNA_def_property_update(prop, NC_SCENE | ND_TOOLSETTINGS, "rna_Scene_proportional_scope_update");
 
   prop = RNA_def_property(srna, "use_proportional_connected", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "proportional_edit", PROP_EDIT_CONNECTED);
-  RNA_def_property_flag(prop, PROP_DEG_SYNC_ONLY);
+  RNA_def_property_flag(prop, PROP_CONTEXT_UPDATE | PROP_DEG_SYNC_ONLY);
   RNA_def_property_ui_text(
       prop, "Connected Only", "Proportional Editing using connected geometry only");
-  RNA_def_property_update(prop, NC_SCENE | ND_TOOLSETTINGS, nullptr); /* header redraw */
+  RNA_def_property_update(prop, NC_SCENE | ND_TOOLSETTINGS, "rna_Scene_proportional_scope_update");
 
   prop = RNA_def_property(srna, "use_proportional_edit_mask", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "proportional_mask", 0);

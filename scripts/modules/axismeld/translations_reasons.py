@@ -7,6 +7,14 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Global falloff requires Mesh Edit Mode.': '全局衰减需要网格编辑模式。',
+    'Use the Maya layout and enable Global Undo to use global falloff.': '请使用 Maya 布局并开启全局撤销，再使用全局衰减。',
+    'Move, Rotate and Scale can also affect visible, selectable local meshes outside Edit Mode in this view. Requires single-user meshes without shape keys or modifiers.': '移动、旋转和缩放也能影响本视区可见、可选且不在编辑模式的本地网格。仅限无形态键和修改器的单用户网格。',
+    'Edit meshes in the 3D Viewport for soft selection feedback.': '请在 3D 视图编辑网格以显示软选择权重。',
+    'Use opaque Solid shading and independent edit meshes without modifiers or symmetry, up to 200,000 vertices in total.': '请使用不透明实体视图。各编辑网格须独立，且无修改器或对称，合计不超过 20 万顶点。',
+    'Show proportional weights during transforms. Blue is low, yellow is half and red is full weight.': '变换中显示软选择权重。蓝色为低，黄色为一半，红色为最高。',
+    'Global falloff requires Global Undo': '全局衰减需要开启全局撤销',
+    'Extend tool drags to nearby vertices of visible, selectable static meshes': '拖动变换工具时也影响可见、可选静态网格中的邻近顶点',
     'Select unoccluded mesh components without changing X-Ray': '仅选择无遮挡的网格组件，保持透显设置不变',
     'Pick visible mesh components only. The viewport shading stays unchanged.': '仅选择可见的网格组件，保持视图着色不变。',
     'Select through in Wireframe and X-Ray, visible only otherwise. Turn off to follow the viewport.': '线框和透显时穿透选择，其余情况仅选择可见组件。关闭后跟随视图。',

@@ -36,6 +36,7 @@
 #include "UI_interface.hh"
 
 #include "transform.hh"
+#include "transform_axismeld_soft_global.hh"
 #include "transform_constraints.hh"
 #include "transform_convert.hh"
 #include "transform_mode.hh"
@@ -222,7 +223,7 @@ static void applyResize(TransInfo *t)
 
   copy_m3_m3(t->mat, mat); /* Used in gizmo. */
 
-  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+  const auto apply_container = [&](TransDataContainer *tc) {
     threading::parallel_for(IndexRange(tc->data_len), 1024, [&](const IndexRange range) {
       for (const int i : range) {
         TransData *td = &tc->data[i];
@@ -232,7 +233,11 @@ static void applyResize(TransInfo *t)
         ElementResize(t, tc, i, mat);
       }
     });
+  };
+  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+    apply_container(tc);
   }
+  axismeld_global_apply(t, apply_container);
 
   /* Evil hack - redo resize if clipping needed. */
   if (t->flag & T_CLIP_UV && clip_uv_transform_resize(t, t->values_final)) {

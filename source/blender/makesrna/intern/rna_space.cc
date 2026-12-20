@@ -1897,6 +1897,28 @@ static void rna_SpaceView3D_axismeld_update_triad_set(PointerRNA *ptr, bool valu
   SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_FREEZE_TRIAD);
 }
 
+static bool rna_SpaceView3D_axismeld_global_soft_supported(View3D *view, bContext *C)
+{
+  return ed::transform::axismeld_global_soft_supported(C, view);
+}
+
+static bool rna_SpaceView3D_axismeld_global_soft_get(PointerRNA *ptr)
+{
+  return ED_view3d_axismeld_global_soft(static_cast<View3D *>(ptr->data));
+}
+
+static void rna_SpaceView3D_axismeld_global_soft_set(PointerRNA *ptr, bool enable)
+{
+  ED_view3d_axismeld_global_soft_set(static_cast<View3D *>(ptr->data), enable);
+}
+
+static void rna_SpaceView3D_axismeld_global_soft_update(bContext *C, PointerRNA *ptr)
+{
+  View3D *view = static_cast<View3D *>(ptr->data);
+  ED_view3d_axismeld_global_soft_bind(
+      view, C && CTX_wm_view3d(C) == view ? CTX_data_scene(C) : nullptr);
+}
+
 static bool rna_SpaceView3D_axismeld_soft_colors_supported(View3D *view, bContext *C)
 {
   return ed::transform::axismeld_soft_colors_supported(C, view);
@@ -7472,6 +7494,25 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Update Surface Triad", "Follow the updated surface directions");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  func = RNA_def_function(srna,
+                          "axismeld_global_soft_supported",
+                          "rna_SpaceView3D_axismeld_global_soft_supported");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Check whether this view supports global mesh falloff");
+  prop = RNA_def_boolean(func, "supported", false, "", "Global falloff is available");
+  RNA_def_function_return(func, prop);
+
+  prop = RNA_def_property(srna, "axismeld_global_soft", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_global_soft_get",
+                                 "rna_SpaceView3D_axismeld_global_soft_set");
+  RNA_def_property_flag(prop, PROP_CONTEXT_UPDATE | PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Global Falloff",
+                           "Extend tool drags to nearby vertices of visible, selectable static meshes");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, "rna_SpaceView3D_axismeld_global_soft_update");
 
   func = RNA_def_function(srna,
                           "axismeld_soft_colors_supported",

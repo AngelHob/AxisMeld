@@ -84,7 +84,6 @@ ANGLE_OPTION_ROWS = frozenset(f'tools.{tool}_menu.selection_constraints.angle.op
 UNAVAILABLE_INDICATORS = {}
 for _tool in _TOOLS:
     _p = 'tools.' + _tool
-    UNAVAILABLE_INDICATORS[_p + '.select.soft.global'] = 'checkbox'
     _menu = _p + '_menu'
     UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.uv_loop'] = 'radio'
     if _tool != 'select':
@@ -96,7 +95,6 @@ _DISABLED_REASONS = {
     'symmetry': 'M1-P01: Maya symmetry settings are unavailable here',
     'axis': 'M1-P06: Maya axis alignment is unavailable here',
     'select': 'M1-P07: Preselection highlighting is unavailable here',
-    'select.soft.global': 'For cross-mesh falloff, edit the meshes together and use Volume. Meshes outside Edit Mode stay unchanged.',
     'transform_constraints': 'M1-P08: Maya transform constraints are unavailable here',
     'preserve_children': 'M1-P08: Preserving child positions is unavailable in this menu',
     'selection_constraints.uv_loop': 'M1-P09: UV edge loop selection is unavailable in this menu',
@@ -129,9 +127,6 @@ def _snap(node, prefix, name, command, direction=None):
 def tool_menus(node):
     def action(p, name, label, command, direction):
         return node(p + '.' + name, 'command', label, command=command, direction=direction)
-
-    def pending(p, entries):
-        return [_disabled(node, p + '.' + name, label, direction) for name, label, direction in entries]
 
     def radial(p, name, label, direction, children):
         return node(p + '.' + name, 'menu', label, children=children,
@@ -176,11 +171,10 @@ def tool_menus(node):
                        selection_depth.TOGGLE, 'W'),
                 action(p + '.select', 'clear', 'Clear Selection', 'selection.clear', 'SW'),
                 radial(p + '.select', 'soft', 'Soft Select', 'S', [
-                    *(action(p + '.select.soft', name, label, soft_selection.ROWS[name], direction)
-                      for name, label, direction in (('object', 'Object', 'N'), ('toggle', 'Soft Select', 'S'),
-                                                     ('volume', 'Volume', 'SW'), ('surface', 'Surface', 'W'),
-                                                     ('color', 'Color Feedback', 'E'))),
-                    *pending(p + '.select.soft', (('global', 'Global', 'NW'),))])]),
+                    action(p + '.select.soft', name, label, soft_selection.ROWS[name], direction)
+                    for name, label, direction in (('object', 'Object', 'N'), ('toggle', 'Soft Select', 'S'),
+                                                   ('volume', 'Volume', 'SW'), ('surface', 'Surface', 'W'),
+                                                   ('color', 'Color Feedback', 'E'), ('global', 'Global', 'NW'))])]),
         ]
         if tool == 'select':
             # Maya 2026.2 selectToolOptionsPopup: Marquee and Clear live under Select.

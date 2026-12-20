@@ -46,6 +46,7 @@
 #include "UI_view2d.hh"
 
 #include "transform.hh"
+#include "transform_axismeld_soft_global.hh"
 #include "transform_constraints.hh"
 #include "transform_convert.hh"
 #include "transform_mode.hh"
@@ -553,9 +554,11 @@ static void applyTranslationValue(TransInfo *t, const float vec[3])
     }
   }
 
-  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+  const auto apply_container = [&](TransDataContainer *tc) {
     float3 snap_source_local(0);
-    if (rotate_mode != TRANSLATE_ROTATE_OFF) {
+    const bool external = tc->axismeld_staged;
+    const auto rotation = external ? TRANSLATE_ROTATE_OFF : rotate_mode;
+    if (rotation != TRANSLATE_ROTATE_OFF) {
       snap_source_local = t->tsnap.snap_source;
       if (tc->use_local_mat) {
         /* The pivot has to be in local-space (see #49494). */
@@ -570,13 +573,17 @@ static void applyTranslationValue(TransInfo *t, const float vec[3])
         if (td->flag & TD_SKIP) {
           continue;
         }
-        transdata_elem_translate(t, tc, td, td_ext, snap_source_local, vec, rotate_mode);
-        if (individual) {
+        transdata_elem_translate(t, tc, td, td_ext, snap_source_local, vec, rotation);
+        if (individual && !external) {
           individual_grid_apply(tc, td, t->axismeld_snap.individual_grid);
         }
       }
     });
+  };
+  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+    apply_container(tc);
   }
+  axismeld_global_apply(t, apply_container);
 
   custom_data->prev.rotate_mode = rotate_mode;
 }

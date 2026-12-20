@@ -35,6 +35,7 @@ void keymap_transform(wmKeyConfig *keyconf);
 void transform_operatortypes();
 
 /** Query this viewport without enabling proportional editing or starting a transform. */
+bool axismeld_global_soft_supported(const bContext *C, const View3D *view);
 bool axismeld_soft_colors_supported(const bContext *C, const View3D *view);
 bool axismeld_surface_normal_supported(const bContext *C, const View3D *view);
 bool axismeld_surface_scale_supported(const bContext *C, const View3D *view);

@@ -48,6 +48,7 @@
 #include "BLT_translation.hh"
 
 #include "transform.hh"
+#include "transform_axismeld_soft_global.hh"
 #include "transform_constraints.hh"
 #include "transform_convert.hh"
 #include "transform_draw_cursors.hh"
@@ -2437,6 +2438,9 @@ wmOperatorStatus transformEnd(bContext *C, TransInfo *t)
     if ((t->flag & T_MODAL) && t->axismeld_crease_mode != AxisMeldCreaseMode::Native &&
         !t->axismeld_crease_started)
     {
+      t->state = TRANS_CANCEL;
+    }
+    if (t->state == TRANS_CONFIRM && t->axismeld_global_soft && !axismeld_global_commit(C, t)) {
       t->state = TRANS_CANCEL;
     }
     /* Handle restoring objects. */

@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Global Falloff': '全局衰减',
+    '(Global)': '（全局）',
     'Drag Select': '拖选',
     'Temporary Drag Select': '临时拖选',
     'Temporary Drag Selection': '临时拖选',

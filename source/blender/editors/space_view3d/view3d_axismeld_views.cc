@@ -394,6 +394,8 @@ struct ViewCache {
   /* A view setting, independent of scene or quad history. */
   bool preserve_uv = false;
   AxisMeldSelectionDepth selection_depth = AxisMeldSelectionDepth::Follow;
+  bool global_soft = false;
+  unsigned int global_soft_scene = 0;
   bool drag_selection = false;
   float pick_angle = -1.0f;
   std::array<bool, 2> selected_lights{};
@@ -480,6 +482,8 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
   const auto signature = topology(area);
   const bool preserve_uv = cache && cache->preserve_uv;
   const auto depth = cache ? cache->selection_depth : AxisMeldSelectionDepth::Follow;
+  /* Do not carry cross-mesh edits across a change of scene. */
+  const bool global_soft = cache && cache->global_soft && cache->global_soft_scene == scene_uid;
   const bool drag_selection = cache && cache->drag_selection;
   const float pick_angle = cache ? cache->pick_angle : -1.0f;
   const auto selected_lights = cache ? cache->selected_lights : std::array<bool, 2>{};
@@ -491,6 +495,8 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
     cache = new ViewCache();
     cache->preserve_uv = preserve_uv;
     cache->selection_depth = depth;
+    cache->global_soft = global_soft;
+    cache->global_soft_scene = global_soft ? scene_uid : 0;
     cache->drag_selection = drag_selection;
     cache->pick_angle = pick_angle;
     cache->selected_lights = selected_lights;
@@ -735,6 +741,36 @@ void ED_view3d_axismeld_selection_depth_set(View3D *view, const AxisMeldSelectio
   if (ViewCache *cache = axismeld_option_cache(view, depth != AxisMeldSelectionDepth::Follow)) {
     cache->selection_depth = depth;
   }
+}
+
+bool ED_view3d_axismeld_global_soft(const View3D *view)
+{
+  const auto *cache = view ? static_cast<const ViewCache *>(view->runtime.axismeld_view_cache) :
+                             nullptr;
+  return cache && cache->global_soft;
+}
+
+void ED_view3d_axismeld_global_soft_set(View3D *view, const bool enable)
+{
+  if (ViewCache *cache = axismeld_option_cache(view, enable)) {
+    cache->global_soft = enable;
+    cache->global_soft_scene = 0;
+  }
+}
+
+void ED_view3d_axismeld_global_soft_bind(View3D *view, const Scene *scene)
+{
+  if (ViewCache *cache = axismeld_option_cache(view, false)) {
+    cache->global_soft &= bool(scene);
+    cache->global_soft_scene = cache->global_soft ? scene->id.session_uid : 0;
+  }
+}
+
+bool ED_view3d_axismeld_global_soft_active(const View3D *view, const Scene *scene)
+{
+  const auto *cache = view ? static_cast<const ViewCache *>(view->runtime.axismeld_view_cache) :
+                             nullptr;
+  return cache && cache->global_soft && scene && cache->global_soft_scene == scene->id.session_uid;
 }
 
 bool ED_view3d_axismeld_drag_selection(const View3D *view)
@@ -1165,6 +1201,9 @@ bool ED_view3d_axismeld_component_pivot_clear(bContext *C)
 void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
 {
   auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (cache && cache->global_soft && !ED_view3d_axismeld_global_soft_active(view, scene)) {
+    ED_view3d_axismeld_global_soft_set(view, false);
+  }
   if (cache && scene && scene->id.session_uid != cache->scene_uid) {
     cache->cage = {};
     ED_view3d_axismeld_bounds_reset(view);

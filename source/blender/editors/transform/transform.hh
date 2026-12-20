@@ -92,6 +92,7 @@ struct wmTimer;
 
 namespace ed::transform {
 
+struct AxisMeldGlobalFalloff;
 struct TransSnap;
 struct TransConvertTypeInfo;
 struct TransDataContainer;
@@ -708,6 +709,8 @@ struct TransDataContainer {
   int data_gpf_len;
   /** Remove only the layer created by the current crease tool on cancel. */
   bool axismeld_crease_created;
+  /** Non-edit vertices kept out of the normal edit-mode data array until confirmation. */
+  bool axismeld_staged;
 
   Object *obedit;
 
@@ -880,6 +883,10 @@ struct TransInfo {
   bool axismeld_component_axes;
   bool axismeld_component_pinned;
   /** UV-only correction is requested per genuine W/E/R drag. A mesh may have no UVs. */
+  /** Explicit tool drags only. External meshes are not edit-mode containers. */
+  bool axismeld_global_soft_requested;
+  bool axismeld_global_soft_written;
+  AxisMeldGlobalFalloff *axismeld_global_soft;
   bool axismeld_preserve_uv;
   bool axismeld_uv_corrected;
   float axismeld_component_pivot[3];

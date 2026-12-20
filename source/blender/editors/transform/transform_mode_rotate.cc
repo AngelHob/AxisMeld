@@ -25,6 +25,7 @@
 #include "UI_interface.hh"
 
 #include "transform.hh"
+#include "transform_axismeld_soft_global.hh"
 #include "transform_convert.hh"
 #include "transform_snap.hh"
 
@@ -240,7 +241,7 @@ static void applyRotationValue(TransInfo *t,
     angle = large_rotation_limit(angle);
   }
 
-  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+  const auto apply_container = [&](TransDataContainer *tc) {
     threading::parallel_for(IndexRange(tc->data_len), 1024, [&](const IndexRange range) {
       RotateMatrixCache rmc = {0};
       rmat_cache_init(&rmc, angle, axis, quadrant);
@@ -254,7 +255,11 @@ static void applyRotationValue(TransInfo *t,
             t, tc, td, td_ext, axis, angle, angle_step, is_large_rotation, quadrant, &rmc);
       }
     });
+  };
+  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+    apply_container(tc);
   }
+  axismeld_global_apply(t, apply_container);
 }
 
 static bool uv_rotation_in_clip_bounds_test(const TransInfo *t, const float angle)
