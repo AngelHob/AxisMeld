@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Commands without bindings': '未分配快捷键的命令',
+    'Narrow the search by name or command ID': '输入更具体的名称或命令 ID 可缩小范围',
+    'Add Shortcut by Mode': '按模式添加快捷键',
+    'Apply adds one shortcut in this mode': '应用后仅在此模式添加一条快捷键',
     'Preview Shortcut': '预览快捷键',
     'Choose Shortcut': '选择快捷键',
     'Record Key': '录入按键',

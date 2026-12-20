@@ -136,8 +136,11 @@ def binding_title(command):
 
 def matches_command(km, item, query):
     command = binding_command(km, item)
-    if command is None:
-        return False
+    return command is not None and command_matches(command, query)
+
+
+def command_matches(command, query):
+    """Search the same captions and identifiers before and after assigning a key."""
     from .translations import ZH_HANS
 
     query = query.casefold()
@@ -506,9 +509,15 @@ def has_binding(context, command):
     return any(related_match(path, km, item) for km in maps if not km.is_modal for item in km.keymap_items)
 
 
+def can_open_bindings(context, command):
+    from . import hotkey_new
+    return bool(command and _active(context) and
+                (has_binding(context, command) or hotkey_new.maps(context, command)))
+
+
 def open_bindings(context, command):
     """Navigate without changing the user's filter or writing any binding."""
-    if not has_binding(context, command) or not bpy.ops.screen.userpref_show.poll():
+    if not can_open_bindings(context, command) or not bpy.ops.screen.userpref_show.poll():
         return {'CANCELLED'}
     origin = context.window
     wm = context.window_manager

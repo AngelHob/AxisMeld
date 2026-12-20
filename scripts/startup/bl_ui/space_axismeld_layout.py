@@ -1229,6 +1229,9 @@ def _status_context(self, context):
                  _t(context, 'Tool Settings (Active Tool Only)', '工具设置（仅限当前工具）'))
         op = row.operator('axismeld.toolbox_settings', text=label, translate=False, icon='TOOL_SETTINGS')
         op.key, op.source = key, token
+    if is_maya(context):
+        from . import space_axismeld_shelf as shelf
+        shelf.draw_source_bindings(self.layout, context)
     menu_key = getattr(context, 'axismeld_menu_marking', '')
     if menu_key and is_maya(context):
         from . import space_axismeld_shelf_marking as shelf_marking

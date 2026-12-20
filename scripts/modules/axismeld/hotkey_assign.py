@@ -6,10 +6,10 @@ from collections import Counter
 from dataclasses import dataclass
 
 import bpy
-from bpy.props import IntProperty, StringProperty
+from bpy.props import BoolProperty, IntProperty, StringProperty
 
 from . import hotkey_keyboard as keys
-from . import hotkey_occupancy, hotkey_row
+from . import hotkey_new, hotkey_occupancy, hotkey_row
 from .profiles import KEY_TYPES
 from .translations import iface, tip
 
@@ -26,6 +26,11 @@ class Proposal:
     occupied: tuple = ()
     error: str = ''
     extra: bool = False
+    creating: bool = False
+
+    @property
+    def backend(self):
+        return hotkey_new if self.creating else hotkey_row
 
     def choose(self, context, key, modifiers):
         self.error = ''
@@ -39,7 +44,7 @@ class Proposal:
             return
         self.extra |= any(key in row for row in keys._EXTRA)
         try:
-            pair = hotkey_row.resolve(context, self.token)
+            pair = self.backend.resolve(context, self.token)
             if not pair:
                 self.error = _STALE
                 return
@@ -90,6 +95,7 @@ class AXISMELD_OT_hotkey_pick(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     owner: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
+    creating: BoolProperty(options={'SKIP_SAVE', 'HIDDEN'})
     item_id: IntProperty(options={'SKIP_SAVE', 'HIDDEN'})
     snapshot: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
@@ -101,15 +107,20 @@ class AXISMELD_OT_hotkey_pick(bpy.types.Operator):
         path = keys._route(context)
         if len(path) != 1 or not self.snapshot:
             return {'CANCELLED'}
-        target = _target(context, self.owner, self.item_id, self.snapshot, path[0])
+        if self.creating:
+            token = hotkey_new.stamp(context, path[0], self.owner)
+            target = (token, None) if token and repr(token) == self.snapshot else None
+        else:
+            target = _target(context, self.owner, self.item_id, self.snapshot, path[0])
         if not target:
             self.report({'WARNING'}, iface(_STALE))
             return {'CANCELLED'}
         token, item = target
         source = keys._source(context.window, context.area, keys._active(context))
         draft = Proposal(source, token, path[0],
-                         item.to_string() if item.active else iface('Unassigned'),
-                         tuple(bool(getattr(item, mod)) for mod in keys._MODS))
+                         item.to_string() if item and item.active else iface('Unassigned'),
+                         tuple(bool(getattr(item, mod, False)) for mod in keys._MODS),
+                         creating=self.creating)
         editor = context.space_data.as_pointer()
         if len(_proposals) >= 8 and editor not in _proposals:
             _proposals.pop(next(iter(_proposals)))
@@ -145,7 +156,7 @@ class AXISMELD_OT_hotkey_candidate(bpy.types.Operator):
                 return {'CANCELLED'}
             if draft.occupied or _unchanged(draft):
                 return {'CANCELLED'}
-            if hotkey_row.apply(context, draft.token, draft.key, draft.modifiers):
+            if draft.backend.apply(context, draft.token, draft.key, draft.modifiers):
                 discard(context.space_data)
                 self.report({'INFO'}, iface('Shortcut assigned') + '  ' + keys._query(draft.key, draft.modifiers)[1:])
             else:
@@ -171,8 +182,28 @@ def button(row, path, km, item):
         op.owner, op.item_id, op.snapshot = km.name, item.id, repr(token)
 
 
+def draw_missing(context, layout, command):
+    """Mode buttons are proposals. Opening the list must not create even a disabled row."""
+    if current(context):
+        return True
+    names = [(name, token) for name in hotkey_new.targets(command)
+             if (token := hotkey_new.stamp(context, command, name))]
+    grid = None
+    for name, token in names:
+        if grid is None:
+            group = layout.column(align=True)
+            group.label(text='Add Shortcut by Mode')
+            width = context.region.width / max(0.5, context.preferences.system.ui_scale)
+            grid = group.grid_flow(columns=min(len(names), max(1, min(3, int(width // 200)))),
+                                   even_columns=True, align=True, row_major=True)
+        op = grid.operator('axismeld.hotkey_pick', text=iface(name, 'WindowManager'),
+                           icon='ADD', translate=False)
+        op.owner, op.snapshot, op.creating = name, repr(token), True
+    return grid is not None
+
+
 def _unchanged(draft):
-    return draft.token[-1] == (draft.key, *draft.modifiers, True)
+    return not draft.creating and draft.token[-1] == (draft.key, *draft.modifiers, True)
 
 
 def draw(context, layout, display_keymaps):
@@ -186,7 +217,7 @@ def draw(context, layout, display_keymaps):
     head.label(text=iface('Choose Shortcut') + '  ·  ' + iface(draft.token[1], 'WindowManager'),
                icon='KEYINGSET', translate=False)
     actions = box.row(align=True) if narrow else head
-    pair = hotkey_row.resolve(context, draft.token)
+    pair = draft.backend.resolve(context, draft.token)
     if not pair:
         actions.operator('axismeld.hotkey_candidate', text='Cancel').event = 'cancel'
         box.label(text=iface(_STALE), icon='INFO', translate=False)
@@ -229,8 +260,10 @@ def draw(context, layout, display_keymaps):
         if len(draft.occupied) > 3:
             note.label(text='+' + str(len(draft.occupied) - 3), translate=False)
     elif draft.key:
-        box.label(text='Already assigned to this row' if _unchanged(draft) else
-                  'Apply changes this row only', icon='INFO')
+        label = ('Apply adds one shortcut in this mode' if draft.creating else
+                 'Already assigned to this row' if _unchanged(draft) else
+                 'Apply changes this row only')
+        box.label(text=label, icon='INFO')
     else:
         box.label(text='Choose a key or record a shortcut. Highlighted keys have bindings.', icon='INFO')
 

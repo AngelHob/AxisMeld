@@ -11,7 +11,7 @@ def _scope(km, item, command, configs):
     if not modes:
         return modes
     if km.name in keymap.command_targets(command):
-        pose_space = (command == 'hotbox.open' and item.id == keymap._pose_space_owner(configs))
+        pose_space = (item is not None and command == 'hotbox.open' and item.id == keymap._pose_space_owner(configs))
         return modes.intersection(keymap._command_modes(command, pose_space=pose_space))
     # These supplemental maps are added after the primary profile bindings.
     if ((command == keymap.MASK_TOGGLE and km.name in keymap.MASK_MAPS.values()) or
@@ -60,15 +60,19 @@ def conflicts(context, km, item, command, key, modifiers):
     """
     wm = context.window_manager
     configs = wm.keyconfigs
-    source = binding_command(km, item)
-    if (not configs.user or getattr(configs.active, 'name', '') != keymap.PRESET_NAME or
-            source is None or source.id != command):
+    if item is None:
+        from . import hotkey_new
+        valid = km.name in hotkey_new.targets(command)
+    else:
+        source = binding_command(km, item)
+        valid = source is not None and source.id == command
+    if not configs.user or getattr(configs.active, 'name', '') != keymap.PRESET_NAME or not valid:
         raise ValueError('Unsupported keymap source')
     scope = _scope(km, item, command, configs)
     if not scope:
         raise ValueError('Unsupported keymap scope')
 
-    identity = keymap.conflict_row(km, item)
+    identity = keymap.conflict_row(km, item) if item is not None else None
     rows = {}
     for base in configs.user.keymaps:
         other = base.active()

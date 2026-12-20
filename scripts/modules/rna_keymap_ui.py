@@ -460,7 +460,7 @@ def _axismeld_chord(text):
 
 
 def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld=False, visual=None,
-                  related=None, edited=False):
+                  related=None, edited=False, new_rows=False, bound=None):
     if edited:
         from axismeld.hotkey_keyboard import edited_item
 
@@ -618,9 +618,12 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld
                 # Add margin to space the button from the scroll-bar.
                 subrow.separator()
 
+            if bound is not None and not km.is_modal:
+                from axismeld.hotkey_keyboard import binding_command
+                bound.update(cmd.id for kmi in filtered_items if (cmd := binding_command(km, kmi)))
             for kmi in filtered_items:
                 draw_kmi(display_keymaps, kc, km, kmi, col, 1, related=related)
-    if related and not found:
+    if related and not found and not new_rows:
         layout.label(text="No matching bindings remain", icon='INFO')
     elif edited and not found:
         layout.label(text="No edited bindings match this filter", icon='INFO')
@@ -690,8 +693,17 @@ def draw_keymaps(context, layout):
     edited = bool(maya_prefs and maya_prefs.hotkey_modified and not related)
     if filter_text or related or edited:
         filter_text = filter_text.lower()
+        new_rows = False
+        if axismeld and related and len(related) == 1:
+            from axismeld import hotkey_assign
+            new_rows = hotkey_assign.draw_missing(context, layout, related[0])
+        extra = axismeld and not (related or visual or edited) and filter_type == 'NAME' and filter_text
+        bound = set() if extra else None
         ok = draw_filtered(display_keymaps, filter_type, filter_text, layout, axismeld=axismeld,
-                           visual=visual, related=related, edited=edited)
+                           visual=visual, related=related, edited=edited, new_rows=new_rows, bound=bound)
+        if extra:
+            from axismeld import hotkey_search
+            ok = hotkey_search.draw(context, layout, filter_text, bound) or ok
     else:
         draw_hierarchy(display_keymaps, layout)
         ok = True

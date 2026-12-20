@@ -1233,7 +1233,7 @@ def _popup_commands(layout, context, tab, index, item):
         op.command, op.token = cmd, token
 
 
-def _binding_id(key):
+def _binding_id(key, tab=None):
     node = _COMMANDS.get(key)
     if node and node.get('kind') == 'command':
         return node.get('command')
@@ -1245,7 +1245,86 @@ def _binding_id(key):
             (name for name, tool in TOOLS.items() if tool == 'builtin.' + key), '')
         if TOOLS.get(command) == 'builtin.' + key:
             return command
+    if node and node.get('kind') == 'pane_shelf' and _PANEL_KEYS.get(node.get('command')) == key:
+        return node['command']
+    # The marking menu also uses the original toolbox lookup without a shelf tab.
+    if tab is None:
+        return ''
+    if key in _TOOLS:
+        if key == 'transform':
+            return 'transform.universal_tool'
+        from axismeld.modeling_mesh import MESH_TOOL_IDS
+        matches = [name for name, tool in MESH_TOOL_IDS.items() if tool == 'builtin.' + key]
+        return matches[0] if len(matches) == 1 else ''
+    if key == 'fit' and _PRIMITIVES[key][3] == 'view3d.view_selected':
+        return 'view.focus_selected'
+    # Custom tabs can contain native add operators that bypass interactive placement.
+    from .space_axismeld_layout import _SHELF_PLACEMENT
+    page, command = _SHELF_PLACEMENT.get(key, (None, ''))
+    if tab == page and command:
+        body = bar._NODES.get(_OPTION_ROWS.get(key), {})
+        if body.get('kind') == 'command' and body.get('command') == command:
+            return command
     return ''
+
+
+def _binding_source(context, key, command):
+    """Resolve a marked non-shelf button again after its context menu closes."""
+    if not context.area or not context.window or not is_maya(context):
+        return ''
+    if context.area.type == 'TOPBAR':
+        source = shelf_marking._menu_source(context, key)
+        return repr(source) if source and source[-1] == command else ''
+    if context.area.type == 'VIEW_3D' and _PANEL_KEYS.get(command) == key:
+        from axismeld import panel_repeat
+        token = panel_repeat.token(context)
+    elif context.area.type == 'OUTLINER':
+        from .space_axismeld_layout import TOOLBOX
+        if key not in TOOLBOX.split():
+            return ''
+        token = menubar_runtime.source_token(context)
+    else:
+        return ''
+    return repr((token, context.area.as_pointer(), context.workspace.session_uid, context.mode)) if token else ''
+
+
+def _binding_button(layout, context):
+    return layout.operator('axismeld.shelf_bindings', icon='PREFERENCES', translate=False,
+                           text=_t(context, 'Edit Command Shortcuts…', '编辑命令快捷键…'))
+
+
+def draw_source_bindings(layout, context):
+    """Only direct AxisMeld buttons, never native shortcut entries or a secondary action."""
+    if not context.area or getattr(context, 'is_menu_search', False):
+        return
+    marker = {'TOPBAR': 'axismeld_menu_marking', 'VIEW_3D': 'axismeld_panel_shelf_key',
+              'OUTLINER': 'axismeld_toolbox_add'}.get(context.area.type)
+    key = getattr(context, marker, '') if marker else ''
+    button = getattr(context, 'button_operator', None)
+    if not key or not button:
+        return
+    command = _binding_id(key, '')
+    if not command or command.endswith('.options'):
+        return
+    identifier = button.bl_rna.identifier
+    if context.area.type == 'OUTLINER':
+        if (identifier != 'AXISMELD_OT_shelf_action' or button.recent or button.key != key or
+                button.axismeld_shelf_index != -1 or button.axismeld_shelf_key != key):
+            return
+    elif context.area.type == 'VIEW_3D' and identifier == 'AXISMELD_OT_m3_setting':
+        if button.action != command:
+            return
+    elif (identifier != 'AXISMELD_OT_menubar_execute' or button.kind != 'command' or
+          button.key != command or button.token != menubar_runtime.source_token(context) or
+          button.axismeld_shelf_index != -1 or button.editor_subject or
+          button.axismeld_toolkit_settings or button.axismeld_show_settings or
+          button.axismeld_shelf_key != (key if context.area.type == 'TOPBAR' else '')):
+        return
+    from axismeld import hotkey_keyboard
+    source = _binding_source(context, key, command)
+    if source and hotkey_keyboard.can_open_bindings(context, command):
+        op = _binding_button(layout, context)
+        op.expected, op.command, op.source = key, command, source
 
 
 class AXISMELD_OT_shelf_bindings(_Shelf, Operator):
@@ -1256,6 +1335,7 @@ class AXISMELD_OT_shelf_bindings(_Shelf, Operator):
     revision: StringProperty(options=_hidden)
     expected: StringProperty(options=_hidden)
     command: StringProperty(options=_hidden)
+    source: StringProperty(options=_hidden)
 
     @classmethod
     def description(cls, context, properties):
@@ -1264,10 +1344,17 @@ class AXISMELD_OT_shelf_bindings(_Shelf, Operator):
 
     def execute(self, context):
         from axismeld import hotkey_keyboard
-        if (_problem or self.tab != active(context) or self.revision != _revision_token() or
-                not 0 <= self.index < len(pages()[self.tab]) or
-                shelf_config.action(pages()[self.tab][self.index]) != self.expected or
-                not self.command or self.command != _binding_id(self.expected)):
+        if not self.command or self.command != _binding_id(self.expected, self.tab):
+            return {'CANCELLED'}
+        if self.source:
+            if (self.tab or self.index != -1 or
+                    self.source != _binding_source(context, self.expected, self.command)):
+                return {'CANCELLED'}
+        elif (_problem or self.tab != active(context) or self.revision != _revision_token() or
+              not 0 <= self.index < len(pages()[self.tab]) or
+              shelf_config.action(pages()[self.tab][self.index]) != self.expected):
+            return {'CANCELLED'}
+        if not hotkey_keyboard.can_open_bindings(context, self.command):
             return {'CANCELLED'}
         return hotkey_keyboard.open_bindings(context, self.command)
 
@@ -1309,10 +1396,9 @@ class AXISMELD_MT_shelf_button(Menu):
             option('separator_after', 'Insert Separator After', '在后方插入分隔线', 'GRIP_V')
         _appearance_button(self.layout, tab, i, key, _t(context, 'Edit Button…', '编辑按钮…'))
         from axismeld import hotkey_keyboard
-        command = _binding_id(key)
-        if command and hotkey_keyboard.has_binding(context, command):
-            op = self.layout.operator('axismeld.shelf_bindings', icon='PREFERENCES', translate=False,
-                                      text=_t(context, 'Edit Command Shortcuts…', '编辑命令快捷键…'))
+        command = _binding_id(key, tab)
+        if command and hotkey_keyboard.can_open_bindings(context, command):
+            op = _binding_button(self.layout, context)
             op.tab, op.index, op.expected = tab, i, key
             op.revision, op.command = _revision_token(), command
         _restore_option(self.layout, context, tab)
