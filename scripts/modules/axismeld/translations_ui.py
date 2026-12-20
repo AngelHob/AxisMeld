@@ -6,6 +6,17 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Override Viewport Display': '覆盖视口显示',
+    '3D Annotations': '三维标注',
+    'Selection Outline': '选中轮廓',
+    'Viewport Grid': '视区网格',
+    'Playblast uses custom overlays.': '拍屏使用自定义叠加层。',
+    'Frame Number and Timecode': '帧号和时间码',
+    'Overlays are off in the source viewport.': '源视口已关闭叠加层。',
+    'Scene Stamp Output takes priority.': '优先使用场景图像戳。',
+    'Frame number and timecode will be burned in.': '将把帧号和时间码写入输出画面。',
+    'Stamp Output was enabled. Playblast stopped': '检测到原生图像戳已开启，已停止拍屏',
+    'Stamp Output is enabled. Turn off the Playblast Frame HUD': '原生图像戳已开启，请关闭拍屏帧号和时间码',
     'Bounding Box (Meshes)': '包围盒（网格）',
     'Mesh Bounding Boxes': '网格包围盒',
     'Active Viewer': '查看器正在显示结果',

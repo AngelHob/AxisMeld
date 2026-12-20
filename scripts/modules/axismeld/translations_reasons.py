@@ -7,6 +7,13 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Playblast overlay overrides require an updated application': '拍屏叠加覆盖需要更新应用',
+    'Enable overlays in the source viewport first': '请先开启源视口的叠加显示',
+    'Allow this overlay in Playblast without changing the source viewport.': '允许在拍屏中显示此叠加项，源视口保持不变。',
+    'Playblast display only. Object, collection and overlay visibility still applies.': '仅影响拍屏显示，物体、集合及叠加显示限制仍然生效。',
+    'Playblast Frame HUD requires an updated application': '拍屏帧号和时间码需要更新应用',
+    'Turn off Stamp Output before adding frame numbers to Playblast': '请先关闭原生图像戳，再向拍屏添加帧号',
+    'Burn the frame number and timecode into the Playblast output copy.': '将帧号和时间码写入拍屏输出副本。',
     'Show and pick ordinary meshes by their box edges in this viewport. Click again to return to Solid. Instances and special displays keep their current appearance.': '在当前视区用包围盒显示普通网格，点盒边可选中。再点返回实体着色。实例和特殊显示对象保持原样。',
     'Use Object Mode in a single Maya viewport outside Local View': '请在物体模式中使用单个 Maya 视区并退出局部视图',
     'Use Solid shading with overlays on and X-Ray and Viewer off': '请使用实体着色并显示叠加层，关闭透显并退出查看器预览',

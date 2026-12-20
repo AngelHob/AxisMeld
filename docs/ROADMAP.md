@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R380–R383 · 独立的拍屏叠加显示与帧号（开发中）
+
+- [拍屏显示与确认](development/2026-12-20-blast-review.md)接通源视口覆盖、叠加层和逐帧 HUD，保留原生图像戳。
+
 ## 2026-12-20 · R373–R379 · 当前视区的网格包围盒（开发中）
 
 - [视区包围盒](development/2026-12-20-viewport-box.md) 汇合 [显示与拾取](development/2026-12-20-viewboundsdraw.md)、[吸附](development/2026-12-20-viewboundssnap.md) 及 [菜单切换](development/2026-12-20-bounds-menu.md)。

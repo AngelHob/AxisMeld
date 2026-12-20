@@ -64,10 +64,13 @@ def _capture(context):
     camera = view.camera if rv.view_perspective == 'CAMERA' else None
     display = playblast_display.capture(context)
     images = playblast_display.capture_images(context, display[0])
+    overlays = playblast_display.capture_overlays(context, display[0])
+    frame_hud = playblast_display.capture_hud(context, display[0])
     return dict(token=token, workspace=context.workspace.session_uid, scene=scene.session_uid,
                 name=scene.name, mode=context.mode, source=view.as_pointer(), pane=rv.as_pointer(),
                 display=display, roles=playblast_display.capture_roles(context, display[0]), images=images,
-                camera=camera.session_uid if camera else 0, perspective=rv.view_perspective,
+                overlays=overlays, overlay_changes=playblast_display.overlay_changes(context, overlays),
+                frame_hud=frame_hud, camera=camera.session_uid if camera else 0, perspective=rv.view_perspective,
                 shading=view.shading.type, file=bpy.data.filepath, prefix=prefix, raw=render.filepath,
                 start=start, end=end, preview=scene.use_preview_range, step=scene.frame_step,
                 width=x, height=y, fps=render.fps / render.fps_base,
@@ -138,7 +141,21 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                 layout.label(text='Image empties stay hidden by the source viewport.', icon='INFO')
             elif images == 1 and not inherited_images:
                 layout.label(text='Playblast allows image empties hidden by the viewport filter.', icon='INFO')
+        frame_hud, stamp, _supports_hud = source['frame_hud']
+        if stamp:
+            layout.label(text='Scene Stamp Output takes priority.', icon='INFO')
+        elif frame_hud:
+            layout.label(text='Frame number and timecode will be burned in.', icon='TIME')
         if override >= 0:
+            if not source['overlays'][3]:
+                layout.label(text='Overlays are off in the source viewport.', icon='INFO')
+            elif source['overlay_changes']:
+                if self.show_options:
+                    entries = layout.column(align=True)
+                    for label, visible in source['overlay_changes']:
+                        entries.label(text=iface(label), icon='HIDE_OFF' if visible else 'HIDE_ON', translate=False)
+                else:
+                    layout.label(text='Playblast uses custom overlays.', icon='OVERLAY')
             layout.label(text='Only the Playblast changes. The source viewport is unchanged.', icon='INFO')
             if quad:
                 layout.label(text='All four panes share this type filter.')
@@ -183,6 +200,11 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                     extra['axismeld_playblast_hidden_roles'] = hidden
                 if mask >= 0 and source['images'][0] >= 0:
                     extra['axismeld_playblast_image_empties'] = source['images'][0]
+                if mask >= 0 and source['overlays'][0] >= 0:
+                    extra['axismeld_playblast_overlays'] = source['overlays'][0]
+                frame_hud, stamp, _supports_hud = source['frame_hud']
+                if mask >= 0 and frame_hud and not stamp:
+                    extra['axismeld_playblast_frame_hud'] = True
                 result = bpy.ops.render.opengl(
                     'INVOKE_DEFAULT', False, animation=True, render_keyed_only=self.keyed_only,
                     view_context=True, sequencer=False, write_still=False, **extra)

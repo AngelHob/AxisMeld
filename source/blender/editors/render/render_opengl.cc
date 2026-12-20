@@ -109,6 +109,8 @@ struct OGLRender : public RenderJobBase {
   int axismeld_playblast_types = -1;
   int axismeld_playblast_hidden_roles = -1;
   int axismeld_playblast_image_empties = -1;
+  bool axismeld_playblast_frame_hud = false;
+  int axismeld_playblast_overlays = -1;
   RegionView3D *rv3d = nullptr;
   ARegion *region = nullptr;
 
@@ -172,6 +174,17 @@ static View3D *opengl_playblast_view(const OGLRender &render, std::optional<View
     return render.v3d;
   }
   View3D &view = storage.emplace(dna::shallow_copy(*render.v3d));
+  const int overlays = render.axismeld_playblast_overlays;
+  if (overlays >= 0) {
+    /* Match the six RNA visibility switches without overriding the overlay master,
+     * the axis flags or the choice between all and selected origins. */
+    SET_FLAG_FROM_TEST(view.gridflag, overlays & (1 << 0), V3D_SHOW_FLOOR);
+    SET_FLAG_FROM_TEST(view.gridflag, overlays & (1 << 1), V3D_SHOW_ORTHO_GRID);
+    SET_FLAG_FROM_TEST(view.overlay.flag, !(overlays & (1 << 2)), V3D_OVERLAY_HIDE_OBJECT_ORIGINS);
+    SET_FLAG_FROM_TEST(view.overlay.flag, !(overlays & (1 << 3)), V3D_OVERLAY_HIDE_MOTION_PATHS);
+    SET_FLAG_FROM_TEST(view.flag, overlays & (1 << 4), V3D_SELECT_OUTLINE);
+    SET_FLAG_FROM_TEST(view.flag2, overlays & (1 << 5), V3D_SHOW_ANNOTATION);
+  }
   if (render.axismeld_playblast_hidden_roles >= 0) {
     view.runtime.axismeld_hidden_roles = render.axismeld_playblast_hidden_roles;
   }
@@ -784,7 +797,13 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
   const int playblast_types = (is_animation && is_view_context && !is_sequencer) ?
                                   RNA_int_get(op->ptr, "axismeld_playblast_types") :
                                   -1;
-  if (playblast_types >= 0) {
+  const bool frame_hud = is_animation && is_view_context && !is_sequencer &&
+                         RNA_boolean_get(op->ptr, "axismeld_playblast_frame_hud");
+  if (frame_hud && (scene->r.stamp & R_STAMP_DRAW)) {
+    BKE_report(op->reports, RPT_ERROR, "Stamp Output is enabled. Turn off the Playblast Frame HUD");
+    return false;
+  }
+  if (playblast_types >= 0 || frame_hud) {
     /* An explicit playblast belongs to the given pane. Do not silently pick the largest
      * 3D area or a different quadrant when the source is unavailable. */
     bScreen *screen = CTX_wm_screen(C);
@@ -876,14 +895,16 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
 
   if (is_view_context) {
     oglrender->axismeld_playblast_types = playblast_types;
+    oglrender->axismeld_playblast_frame_hud = frame_hud;
     if (playblast_types >= 0) {
       oglrender->axismeld_playblast_image_empties = RNA_int_get(
           op->ptr, "axismeld_playblast_image_empties");
+      oglrender->axismeld_playblast_overlays = RNA_int_get(op->ptr, "axismeld_playblast_overlays");
       oglrender->axismeld_playblast_hidden_roles = RNA_int_get(op->ptr,
                                                               "axismeld_playblast_hidden_roles");
     }
     /* Prefer the camera in quad view only for regular viewport renders. */
-    if (playblast_types >= 0) {
+    if (playblast_types >= 0 || frame_hud) {
       oglrender->v3d = CTX_wm_view3d(C);
       oglrender->region = prev_region;
     }
@@ -1232,6 +1253,20 @@ static bool schedule_write_result(OGLRender *oglrender, RenderResult *rr)
   return true;
 }
 
+/* Only touch the output copy. Keyed-only renders reuse the clean result across frames.
+ * The stamp API may normalize the font size, so keep its settings off the real scene
+ * and separate from the scene passed to the metadata and file writers. */
+static void opengl_playblast_stamp_frame(const Scene &scene, RenderResult &result)
+{
+  Scene stamp_scene = dna::shallow_copy(scene);
+  stamp_scene.r.stamp = R_STAMP_DRAW | R_STAMP_TIME | R_STAMP_FRAME;
+  for (RenderView &view : result.views) {
+    if (view.ibuf) {
+      BKE_image_stamp_buf(&stamp_scene, nullptr, nullptr, view.ibuf);
+    }
+  }
+}
+
 static bool screen_opengl_render_anim_step(const bke::BlenderProject *project,
                                            OGLRender *oglrender)
 {
@@ -1294,6 +1329,13 @@ static bool screen_opengl_render_anim_step(const bke::BlenderProject *project,
 
   BKE_scene_graph_update_for_newframe(depsgraph);
 
+  /* Animation or frame-change handlers can enable the original stamp after invoke. */
+  if (oglrender->axismeld_playblast_frame_hud && (scene->r.stamp & R_STAMP_DRAW)) {
+    std::unique_lock lock(oglrender->reports_mutex);
+    BKE_report(oglrender->reports, RPT_ERROR, "Stamp Output was enabled. Playblast stopped");
+    return false;
+  }
+
   if (view_context) {
     if (oglrender->rv3d->persp == RV3D_CAMOB && oglrender->v3d->camera &&
         oglrender->v3d->scenelock)
@@ -1322,6 +1364,9 @@ static bool screen_opengl_render_anim_step(const bke::BlenderProject *project,
     RenderResult *new_rr = RE_DuplicateRenderResult(rr);
     RE_ReleaseResult(oglrender->re);
 
+    if (oglrender->axismeld_playblast_frame_hud) {
+      opengl_playblast_stamp_frame(*scene, *new_rr);
+    }
     ok = schedule_write_result(oglrender, new_rr);
   }
 
@@ -1591,6 +1636,22 @@ void RENDER_OT_opengl(wmOperatorType *ot)
                      "Hide (0), allow (1) or inherit image empties (-1) with a viewport override",
                      -1,
                      1);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_int(ot->srna,
+                     "axismeld_playblast_overlays",
+                     -1,
+                     -1,
+                     63,
+                     "Playblast Overlays",
+                     "Visible overlay bits with a viewport type override, or -1 to inherit the view",
+                     -1,
+                     63);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_playblast_frame_hud",
+                         false,
+                         "Playblast Frame HUD",
+                         "Draw frame number and timecode on the viewport animation output copy");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
