@@ -6,6 +6,18 @@ from .modeling_schema import op
 
 ROOT = 'maya.modeling.deform.muscle'
 _DETAILS = (
+    ('smart_collision.create_muscle_smart_collide', 'deform.create_muscle_collision',
+     'muscle_collision', 'DRIVER_DISTANCE', 'Create Proximity Correction Guide…',
+     'Link two Empties or a connected pair of bones to measure endpoint distance'),
+    ('smart_collision.connect_selected_muscle_smart_collide_nodes', 'deform.connect_muscle_collision',
+     'muscle_collision', 'CON_DISTLIMIT', 'Connect Guide to Proximity Correction Copy…',
+     'Offset points near the midpoint as the two ends approach. This does not perform collision detection'),
+    ('smart_collision.disconnect_selected_muscle_smart_collide_nodes', 'deform.disconnect_muscle_collision',
+     'muscle_collision', 'CON_LOCLIMIT', 'Disconnect Selected Proximity Guide…',
+     'Disconnect one guide from the selected correction copy and preserve the other slots'),
+    ('skin_setup.disconnect_all_muscle_smart_collides', 'deform.disconnect_all_muscle_collisions',
+     'muscle_collision', 'NODE_INSERT_OFF', 'Disconnect All Proximity Guides…',
+     'Clear the proximity slots on this correction copy and keep the guides'),
     ('caching.set_location_of_file_cache', 'deform.muscle_cache_file',
      'muscle_cache', 'FILE_FOLDER', 'Create or Redirect a PC2 Playback Copy…',
      'Create a separate PC2 playback copy or change its file after confirming vertex order'),

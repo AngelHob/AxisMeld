@@ -285,6 +285,7 @@ KEY_ICONS = {
     'display.show_attached_hair': 'HIDE_OFF',
     'deform.pose_correction': 'SHAPEKEY_DATA',
     'deform.pose_interpolator': 'DRIVER',
+    'deform.ml_deformer': 'SHAPEKEY_DATA',
     'deform.wrinkle': 'MOD_WAVE',
     'modify.fluids': 'MOD_FLUIDSIM',
     'modify.ncloths': 'MOD_CLOTH',

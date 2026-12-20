@@ -337,6 +337,7 @@ _RESOLVERS = {
     'modeling.mesh_display': _mesh_display_option,
 }
 DIALOGS = frozenset({
+    'deform.ml_deformer.options',
     'deform.sculpt.options', 'deform.wrinkle.options',
     'deform.jiggle_cache.options',
     'deform.pose_interpolator.options', 'deform.jiggle.options', 'deform.paint_jiggle.options',
@@ -392,6 +393,9 @@ def extension_options(used):
 
 
 def resolve(root, reference, command):
+    if (root == 'modeling.deform' and command == 'deform.ml_deformer' and
+            _fixed_pair(reference, 'maya.modeling.deform.ml_deformer', 'MLDeformer')):
+        return command + '.options', SPECS[command + '.options'].difference
     if (root == 'modeling.deform' and command == 'deform.wrinkle' and
             _fixed_pair(reference, 'maya.modeling.deform.wrinkle', 'WrinkleTool')):
         return command + '.options', SPECS[command + '.options'].difference

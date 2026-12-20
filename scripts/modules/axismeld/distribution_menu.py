@@ -11,6 +11,7 @@ EDIT_KEYS = frozenset({EDIT, OUTPUT, PIVOT})
 _ROOT = 'maya.menubar.mash.'
 _UTIL = _ROOT + 'utilities.'
 ROWS = {
+    (_UTIL + 'add_trails_to_particles', 'AddTrailsToParticles'): 'mash.distribution_trails',
     (_ROOT + 'dynamics.add_shell_dynamics', 'AddShellDynamics'): 'mash.shell_dynamics',
     (_ROOT + 'dynamics.add_solver', 'AddMashBulletSolver'): 'mash.add_solver',
     (_UTIL + 'create_mash_deformer', 'AddMashDeformer'): 'mash.deform_points',
@@ -27,6 +28,8 @@ ROWS = {
 }
 OPTION_ROWS = {CREATE + '.options': _ROOT + 'create_mash_network.options'}
 _DETAILS = {
+    'mash.distribution_trails': ('Distribution Point Trails to Curve Copy…', 'CURVE_DATA',
+                      'Sample stable distribution points back from the current frame into a static world-space curve. Skip stationary points'),
     'mash.shell_dynamics': ('Single-Shell Distribution Bodies in New Scene…', 'RIGID_BODY',
                       'Copy up to 128 single-shell instances as active convex hull rigid bodies in a new scene without materials or ground'),
     'mash.add_solver': ('Add Empty Rigid Body World…', 'WORLD',

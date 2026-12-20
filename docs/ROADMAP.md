@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R792–R799 · 骨架顶点拟合与独立形变副本（开发中）
+
+- [顶点拟合与第三方来源](development/2026-12-20-vertex-learning.md)、[采样和确认](development/2026-12-20-vertex-operator.md)、[材质解绑](development/2026-12-20-materialdetach.md)、[接近修形](development/2026-12-20-smartcollision.md)均待宿主验收。[插件分类过滤](development/2026-12-20-displayplugins.md)继续保灰。
+
 ## 2026-12-20 · R781–R791 · 笔画副本、蒙皮控制与分布实例（开发中）
 
 - [回弹](development/2026-12-20-inkspring.md)、[圆管](development/2026-12-20-inpainteffects.md)、[方向](development/2026-12-20-muscledirection.md)、[刚体](development/2026-12-20-mashdynamics.md)与[缓存](development/2026-12-20-musclecache.md)已列入后置验收，保留所有既有入口。

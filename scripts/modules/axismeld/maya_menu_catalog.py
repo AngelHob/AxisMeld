@@ -478,6 +478,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'deform.ml_deformer',
     'display.paint_effects_mesh_display',
     'display.stroke_display_quality.0',
     'display.stroke_display_quality.25',

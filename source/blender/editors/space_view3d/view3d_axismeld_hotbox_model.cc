@@ -311,6 +311,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.clear_selected_ik",
                                                   "edit.clear_selected_controls",
                                                   "edit.clear_selected_sculpt",
+                                                  "edit.detach_selected_materials",
                                                   "edit.unlink_layer_strokes",
                                                   "edit.clear_object_expressions",
                                                   "edit.clear_object_expressions.options",
@@ -1317,6 +1318,8 @@ struct Parser {
                         "maya.common.edit.delete_all_by_type.controllers") ||
         !delete_matches("edit.clear_selected_sculpt",
                         "maya.common.edit.delete_all_by_type.sculpt_objects") ||
+        !delete_matches("edit.detach_selected_materials",
+                        "maya.common.edit.delete_all_by_type.shading_groups_and_materials") ||
         !delete_matches("edit.unlink_layer_strokes", "maya.common.edit.delete_all_by_type.strokes") ||
         !delete_matches("edit.unlink_layer_actions", "maya.common.edit.delete_all_by_type.channels") ||
         !delete_matches("edit.clear_collection_asset", "maya.common.edit.delete_by_type.assets") ||

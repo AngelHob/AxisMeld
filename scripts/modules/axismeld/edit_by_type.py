@@ -18,6 +18,7 @@ SEL_FLUID = 'edit.clear_selected_fluid_inputs'
 SEL_IK = 'edit.clear_selected_ik'
 SEL_CONTROLS = 'edit.clear_selected_controls'
 SEL_SCULPT = 'edit.clear_selected_sculpt'
+SEL_MATERIALS = 'edit.detach_selected_materials'
 LAYER_CHANNELS = 'edit.unlink_layer_actions'
 LAYER_STATIC = 'edit.clear_layer_static_channels'
 EXPRESSIONS = 'edit.clear_object_expressions'
@@ -57,6 +58,8 @@ BINDINGS = {
         SEL_CONTROLS, 'Review bone Copy Location, Rotation, Scale and Transforms constraints with Empty targets. Keep the controllers'),
     ('maya.common.edit.delete_all_by_type.sculpt_objects', 'DeleteAllSculptObjects'): (
         SEL_SCULPT, 'Remove a managed Sphere Cast modifier on the selected mesh and keep its group and control object'),
+    ('maya.common.edit.delete_all_by_type.shading_groups_and_materials', 'DeleteAllShadingGroupsAndMaterials'): (
+        SEL_MATERIALS, 'Review slot links before clearing. Keep materials, slots and indices. Protect the last reference explicitly'),
     ('maya.common.edit.delete_by_type.non_particle_expressions', 'DeleteExpressions'): (
         EXPRESSIONS, 'Review scripted drivers on selected object transforms and custom numbers. Keep other drivers'),
     ('maya.common.edit.delete_all_by_type.non_particle_expressions', 'DeleteAllExpressions'): (
@@ -102,6 +105,7 @@ LABELS = {**{key: data[1] for key, data in _UNLINK_COMMANDS.items()},
           SEL_IK: 'Remove Empty-Target IK on Selected Armature…',
           SEL_CONTROLS: 'Remove Empty Copy Constraints on Selected Armature…',
           SEL_SCULPT: 'Remove Managed Sphere Cast…',
+          SEL_MATERIALS: 'Detach Selected Mesh Materials…',
           EXPRESSIONS: 'Remove Selected Object Expression Drivers…',
           SCENE_EXPRESSIONS: 'Remove Scene Object Expression Drivers…',
           RIGID: 'Remove Selected Rigid Bodies…',
@@ -123,6 +127,7 @@ ICONS = {**{key: data[2] for key, data in _UNLINK_COMMANDS.items()},
          SEL_IK: 'CON_KINEMATIC',
          SEL_CONTROLS: 'CON_TRANSFORM',
          SEL_SCULPT: 'MOD_CAST',
+         SEL_MATERIALS: 'MATERIAL',
          EXPRESSIONS: 'DRIVER',
          SCENE_EXPRESSIONS: 'DRIVER_TRANSFORM',
          RIGID: 'RIGID_BODY',
@@ -142,6 +147,9 @@ def _cleanup(command):
     if command in {SEL_IK, SEL_CONTROLS, SEL_SCULPT}:
         from . import rig_cleanup
         return rig_cleanup
+    if command in {SEL_MATERIALS}:
+        from . import material_detach
+        return material_detach
     if command in {EXPRESSIONS, EXPRESSION_OPTIONS, SCENE_EXPRESSIONS}:
         from . import driver_cleanup
         return driver_cleanup

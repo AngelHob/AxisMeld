@@ -467,6 +467,7 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         from . import muscle_displace
         from . import muscle_direction
         from . import muscle_cache
+        from . import muscle_collision
         from . import muscle_attach, muscle_capsule, muscle_spline, muscle_weight
         module = {
             'muscle_keepout': muscle_keepout,
@@ -477,6 +478,7 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
             'muscle_displace': muscle_displace,
             'muscle_direction': muscle_direction,
             'muscle_cache': muscle_cache,
+            'muscle_collision': muscle_collision,
             'muscle_attach': muscle_attach,
             'muscle_capsule': muscle_capsule,
             'muscle_spline': muscle_spline,
@@ -510,6 +512,9 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if call.operator == 'axismeld.ink_tubes':
         from . import ink_tubes
         return _cached(cache, ('ink_tubes', command), lambda: ink_tubes.available(context, command))
+    if call.operator == 'axismeld.ml_deformer':
+        from . import ml_samples
+        return _cached(cache, 'ml_deformer', lambda: ml_samples.available(context))
     if call.operator == 'axismeld.sculpt_cast':
         from . import sculpt_cast
         return _cached(cache, ('sculpt_cast', command), lambda: sculpt_cast.available(context, command))
@@ -636,6 +641,7 @@ def run(context, command, *, invoke=True):
     if not invoke and command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         return {'CANCELLED'}
     if not invoke and (command.startswith('deform.paint_') or command in {
+            'deform.ml_deformer', 'deform.ml_deformer.options',
             'deform.wrinkle', 'deform.wrinkle.options',
             'modify.fluids', 'modify.ncloths', 'modify.particles',
             'modify.expressions',

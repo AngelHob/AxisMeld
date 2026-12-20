@@ -429,6 +429,9 @@ def _object_editor(key):
     if key in {'mash.shell_dynamics', 'mash.add_solver'}:
         from . import distribution_dynamics
         return distribution_dynamics
+    if key in {'mash.distribution_trails'}:
+        from . import distribution_trails
+        return distribution_trails
     if key in distribution_menu.ACTIONS:
         from . import distribution_copy
         return distribution_copy

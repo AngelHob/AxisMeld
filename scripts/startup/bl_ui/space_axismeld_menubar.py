@@ -25,6 +25,7 @@ from axismeld import asset_cleanup, brush_presets, channel_cleanup, layer_cleanu
 from axismeld import clip_unlink
 from axismeld import simulation_cleanup
 from axismeld import rig_cleanup
+from axismeld import material_detach
 from axismeld import driver_cleanup, rigid_cleanup, window_ik, window_quick_rig
 from axismeld import ink_spring
 from axismeld import ink_blend
@@ -36,6 +37,7 @@ from axismeld import cache_edit, cache_files, cache_history, cache_paint, cache_
 from axismeld import distribution_cache
 from axismeld import distribution_deform
 from axismeld import distribution_dynamics
+from axismeld import distribution_trails
 from axismeld import cloud_instances, distribution_copy, distribution_edit, instance_distribution
 from axismeld import local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_menu_palette as palette, space_axismeld_partitions
@@ -1649,6 +1651,7 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *distribution_cache.classes,
             *distribution_deform.classes,
             *distribution_dynamics.classes,
+            *distribution_trails.classes,
             *instance_distribution.classes, *cache_history.classes, *cache_paint.classes,
             *cache_edit.classes, *cache_files.classes, *cache_view.classes, *mesh_cache_create.classes, *window_ghost.classes, *window_motion_paths.classes, *window_stereo.classes,
             *window_hair.classes, *window_stroke_paint.classes,
@@ -1659,6 +1662,7 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *clip_unlink.classes,
             *simulation_cleanup.classes,
             *rig_cleanup.classes,
+            *material_detach.classes,
             *driver_cleanup.classes, *rigid_cleanup.classes, *window_ik.classes, *window_quick_rig.classes,
             *asset_cleanup.classes, *channel_cleanup.classes, *layer_cleanup.classes,
             *ink_spring.classes,

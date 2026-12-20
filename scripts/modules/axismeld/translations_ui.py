@@ -6,6 +6,17 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Create Proximity Correction Guide…': '创建接近修形引导线…',
+    'Connect Guide to Proximity Correction Copy…': '连接副本接近修形…',
+    'Disconnect Selected Proximity Guide…': '断开选定接近修形引导线…',
+    'Disconnect All Proximity Guides…': '断开此副本的全部接近修形…',
+    'Distribution Point Trails to Curve Copy…': '分布点轨迹曲线副本…',
+    'Detach Selected Mesh Materials…': '解除所选网格材质绑定…',
+    'Fit Shape Key Copy from Armature Animation…': '从骨架动画拟合形态键副本…',
+    'Fit Shape Key Copy from Armature Animation': '从骨架动画拟合形态键副本',
+    'Vertex Learning Options…': '顶点拟合选项…',
+    'Fit Vertex Deltas': '拟合顶点偏移',
+    'Review Shape Key Fit': '检查形态键拟合结果',
     'Solid Stroke Tube Copy': '圆管副本实体显示',
     'Stroke Tube Copy Settings…': '笔画圆管副本设置…',
     'Push Stroke Points Outside Mesh…': '将笔画点推出网格…',
