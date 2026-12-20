@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Start native Poly Build on an independent empty mesh in the creation viewport."""
+"""Start Quad Draw on an independent empty mesh in the creation viewport."""
 
 from math import isfinite
 
@@ -16,7 +16,7 @@ from .translations import iface
 _ENTRY = modeling_tool_entries.ENTRIES['tool.mesh_poly_build']
 
 
-def allowed(context, *, show_options=False):
+def allowed(context, *, show_options=False, reference=None):
     view, collection = context.space_data, context.collection
     if not (context.mode == 'OBJECT' and context.window and context.workspace and
             context.area and context.area.type == 'VIEW_3D' and context.region and
@@ -28,11 +28,19 @@ def allowed(context, *, show_options=False):
             context.scene and collection and not collection.hide_viewport and not collection.hide_select and
             all(item.is_editable and not item.library and not item.override_library
                 for item in (context.scene, collection)) and
-            all(map(isfinite, context.scene.cursor.location)) and not context.selected_objects):
+            all(map(isfinite, context.scene.cursor.location))):
         return False
     if show_options and not property_navigation.menu_panel(context, 'TOOL', hotbox=True)[0]:
         return False
-    return not any(ob.select_get(view_layer=context.view_layer) for ob in context.view_layer.objects)
+    expected = () if reference is None else (reference,)
+    if tuple(context.selected_objects) != expected:
+        return False
+    if reference is not None and (
+            reference.mode != 'OBJECT' or reference not in context.selectable_objects or
+            not reference.visible_get(view_layer=context.view_layer, viewport=view)):
+        return False
+    return tuple(ob for ob in context.view_layer.objects
+                 if ob.select_get(view_layer=context.view_layer)) == expected
 
 
 def _restore(context, layer, workspace, active, tools, obj, mesh, collection):
@@ -69,8 +77,8 @@ def _restore(context, layer, workspace, active, tools, obj, mesh, collection):
 
 class AXISMELD_OT_empty_poly_build(bpy.types.Operator):
     bl_idname = 'axismeld.empty_poly_build'
-    bl_label = 'Poly Build on New Mesh'
-    bl_description = 'Create an empty mesh at the 3D cursor and enter Edit Mode with Poly Build'
+    bl_label = 'Quad Draw on New Mesh'
+    bl_description = 'Create an empty mesh at the 3D cursor and enter Edit Mode with Quad Draw'
     bl_options = {'INTERNAL', 'UNDO'}
 
     show_options: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
@@ -80,27 +88,47 @@ class AXISMELD_OT_empty_poly_build(bpy.types.Operator):
         return allowed(context)
 
     def execute(self, context):
+        return self.start(context, self, show_options=self.show_options)
+
+    @staticmethod
+    def start(context, operator, *, show_options=False, reference=None):
+        """Share the caller's undo boundary without widening the empty-selection operator."""
+        from .object_modeling_hotbox import quad_reference
         from .object_modeling_ops import _tool
 
-        if not allowed(context, show_options=self.show_options):
+        if not allowed(context, show_options=show_options, reference=reference):
+            return {'CANCELLED'}
+        if reference is not None and quad_reference(context, validate=True) != reference:
             return {'CANCELLED'}
         layer, workspace, collection = context.view_layer, context.workspace, context.collection
         active = layer.objects.active
+        deselected = False
         tools = {mode: _tool(context, mode) for mode in ('OBJECT', 'EDIT_MESH')}
         mesh = obj = None
         try:
-            mesh = bpy.data.meshes.new('Poly Build')
-            obj = bpy.data.objects.new('Poly Build', mesh)
+            mesh = bpy.data.meshes.new('Quad Draw')
+            obj = bpy.data.objects.new('Quad Draw', mesh)
             obj.location = context.scene.cursor.location
             collection.objects.link(obj)
+            # Refresh collection membership before checking selection and the live registration.
+            context.evaluated_depsgraph_get()
             if (tuple(obj.users_scene) != (context.scene,) or obj not in context.selectable_objects or
                     not obj.visible_get(view_layer=layer, viewport=context.space_data)):
                 raise RuntimeError('Use a visible, selectable collection exclusive to this scene')
+            if reference is not None:
+                if (context.view_layer != layer or context.workspace != workspace or
+                        layer.objects.active != active or quad_reference(context, validate=True) != reference or
+                        not allowed(context, reference=reference)):
+                    raise RuntimeError('The Quad Draw reference or selection changed')
+                deselected = True
+                reference.select_set(False, view_layer=layer)
             obj.select_set(True, view_layer=layer)
             layer.objects.active = obj
             if (layer.objects.active != obj or tuple(context.selected_objects) != (obj,) or
                     any(other != obj and other.select_get(view_layer=layer) for other in layer.objects)):
                 raise RuntimeError('Cannot isolate the new mesh selection')
+            if reference is not None and quad_reference(context, validate=True) != reference:
+                raise RuntimeError('The Quad Draw reference or selection changed')
 
             # The existing object tool transaction owns mode entry and both persistent tool slots.
             result = bpy.ops.axismeld.object_modeling_tool(
@@ -108,21 +136,28 @@ class AXISMELD_OT_empty_poly_build(bpy.types.Operator):
             if (result != {'FINISHED'} or context.mode != 'EDIT_MESH' or
                     context.edit_object != obj or tuple(context.objects_in_mode) != (obj,) or
                     obj.data != mesh or _tool(context, 'EDIT_MESH') != _ENTRY.tool):
-                raise RuntimeError('Poly Build did not activate on the new mesh')
+                raise RuntimeError('Quad Draw did not activate on the new mesh')
         except Exception as exc:
             try:
-                _restore(context, layer, workspace, active, tools, obj, mesh, collection)
+                try:
+                    _restore(context, layer, workspace, active, tools, obj, mesh, collection)
+                finally:
+                    if deselected and context.mode == 'OBJECT' and context.view_layer == layer:
+                        reference.select_set(True, view_layer=layer)
+                        layer.objects.active = active
+                        if not reference.select_get(view_layer=layer) or layer.objects.active != active:
+                            raise RuntimeError('Cannot restore the Quad Draw reference selection')
             except Exception as rollback:
                 # Preserve an undo step if a callback has adopted the ID or changed the context.
-                self.report({'WARNING'}, f'Poly Build interrupted: {exc}. Undo to recover: {rollback}')
+                operator.report({'WARNING'}, f'Quad Draw interrupted: {exc}. Undo to recover: {rollback}')
                 return {'FINISHED'}
-            self.report({'WARNING'}, str(exc))
+            operator.report({'WARNING'}, str(exc))
             return {'CANCELLED'}
 
-        if self.show_options:
+        if show_options:
             ok, reason = property_navigation.menu_panel(context, 'TOOL', hotbox=True, show=True)
             if not ok:
-                self.report({'WARNING'}, iface(reason or 'Tool active. Open Tool Settings in the sidebar.'))
+                operator.report({'WARNING'}, iface(reason or 'Tool active. Open Tool Settings in the sidebar.'))
         return {'FINISHED'}
 
 

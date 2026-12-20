@@ -101,7 +101,9 @@ COMMANDS = MappingProxyType({command.id: command for command in (
                           if identifier in OBJECT_SURFACE_ACTIONS else
                           'Active Mesh modifier adaptation; options open without scene changes, confirmation owns one undo step.'))
       for identifier in sorted(OBJECT_ACTION_COMMANDS)),
-    *(Command(identifier, tool.replace('builtin.', '').replace('_', ' ').title(),
+    *(Command(identifier, 'Quad Draw' if identifier == 'tool.object_mesh_poly_build' else
+              'Append to Polygon (Poly Build)' if identifier == 'tool.object_mesh_append' else
+              tool.replace('builtin.', '').replace('_', ' ').title(),
               difference='Enter native Mesh Edit Mode and activate a persistent tool; its next stroke owns geometry undo.')
       for identifier, tool in OBJECT_TOOLS.items()),
     *(Command(spec.id, spec.label, spec.key, alt=spec.alt, ctrl=spec.ctrl, shift=spec.shift,
@@ -113,10 +115,10 @@ COMMANDS = MappingProxyType({command.id: command for command in (
                           'Z-up and topology; Maya interactive placement is not reproduced.' +
                           (' Disc is a filled NGON circle.' if name == 'disc' else '')))
       for name, label, _direction, _operator, _properties in PRIMITIVES),
-    Command('tool.empty_poly_build', 'Poly Build on New Mesh',
-            difference='Start Blender Poly Build on a new empty mesh'),
-    Command('tool.empty_poly_build.options', 'Poly Build on New Mesh Options',
-            difference='Start Poly Build on a new empty mesh and show Tool Settings'),
+    Command('tool.empty_poly_build', 'Quad Draw on New Mesh',
+            difference='Start Quad Draw on a new empty mesh'),
+    Command('tool.empty_poly_build.options', 'Quad Draw on New Mesh Options',
+            difference='Start Quad Draw on a new empty mesh and show Tool Settings'),
     Command(CREATE_HOTBOX, 'Empty Context Create Hotbox', 'RIGHTMOUSE', shift=True,
             difference='Object-only empty-selection creation menu; direct mouse entry requires empty pointer space.'),
     Command(MODEL_HOTBOX, 'Context Modeling Hotbox', 'RIGHTMOUSE', shift=True,

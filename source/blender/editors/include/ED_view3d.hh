@@ -79,6 +79,11 @@ bool ED_view3d_axismeld_lattice_shape_hidden(const bContext *C, const View3D *vi
 
 /** Read the registered target (including a selected target), or a candidate if unoccupied. */
 Object *ED_view3d_axismeld_live_reference(bContext *C, bool candidate);
+/** The shared live slot can designate a read-only Quad Draw reference. */
+bool ED_view3d_axismeld_quad_reference_active(bContext *C);
+bool ED_view3d_axismeld_quad_reference_only(bContext *C);
+/** Only transient hover previews may omit dependency validation. */
+Object *ED_view3d_axismeld_quad_reference(bContext *C, bool validate);
 /** Read current registration and eligible history for the move snap popup. */
 std::string ED_view3d_axismeld_live_history(bContext *C);
 bool ED_view3d_axismeld_live_restore(bContext *C, int slot, int object_uid, int mesh_uid);

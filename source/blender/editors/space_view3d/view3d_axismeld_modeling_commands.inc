@@ -1203,6 +1203,8 @@
 "surface.untrim",
 "surface.untrim.options",
 "tool.measure",
+"tool.mesh_append",
+"tool.mesh_append.options",
 "tool.mesh_bevel",
 "tool.mesh_bisect",
 "tool.mesh_connect",

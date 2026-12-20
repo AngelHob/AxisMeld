@@ -572,6 +572,21 @@ def generate_keymaps(base, bindings):
                                          'ctrl': True, 'shift': True}, None),
                 ('axismeld.axis_clear', {'type': 'ESC', 'value': 'PRESS'}, None),
             ]
+    # Only the dedicated Quad Draw tool owns these mouse strokes. Keep
+    # Industry's original Poly Build keymap intact for Append to Polygon.
+    quad_map = '3D View Tool: Edit Mesh, Quad Draw'
+    if not any(name == quad_map for name, _args, _content in result):
+        quad_items = [('axismeld.quad_draw', {'type': button, 'value': 'PRESS', **mods}, None)
+                      for button in ('LEFTMOUSE', 'MIDDLEMOUSE')
+                      for mods in ({}, {'shift': True}, {'ctrl': True}, {'ctrl': True, 'shift': True})]
+        tab = {'type': 'TAB', 'value': 'PRESS'}
+        if not any(evt and overlaps(evt, tab) for evt in bindings.values()):
+            quad_items.append(('axismeld.quad_draw', tab, None))
+        quad_items.extend(('axismeld.quad_hover', {'type': key, 'value': 'ANY', 'any': True}, None)
+                          for key in ('MOUSEMOVE', 'LEFT_SHIFT', 'RIGHT_SHIFT', 'LEFT_CTRL',
+                                      'RIGHT_CTRL', 'LEFT_ALT', 'RIGHT_ALT'))
+        result.append((quad_map, {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'},
+                       {'items': quad_items}))
     hotbox_items = []
     hotbox_event = bindings.get('hotbox.open')
     if hotbox_event is not None:

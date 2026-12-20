@@ -23,7 +23,7 @@ from axismeld.media_preview import AXISMELD_OT_view_media
 from axismeld.hotbox_profiles import DEFAULT_APPEARANCE
 from axismeld.tool_hotbox import TOOL_ROOTS
 from axismeld import empty_tool_select, look_through, modeling_common_ops, modeling_mesh_ops, modeling_shapes_ops
-from axismeld import brush_hold, sculpt_switch
+from axismeld import brush_hold, quad_draw, sculpt_switch
 from axismeld import editor_scrub, graph_insert, key_mark, node_editor_ops, pick_walk_control, render_view_keys
 from axismeld import lock_camera, panel_camera_create, skin_weight_ops, stereo_camera
 from axismeld import edit_preselection, virtual_time
@@ -642,7 +642,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
             row.label(text=message, icon='ERROR')
 
 
-classes = (*brush_hold.classes, *sculpt_switch.classes, *editor_scrub.classes, *graph_insert.classes, *key_mark.classes, *node_editor_ops.classes,
+classes = (*brush_hold.classes, *quad_draw.classes, *sculpt_switch.classes, *editor_scrub.classes, *graph_insert.classes, *key_mark.classes, *node_editor_ops.classes,
            *pick_walk_control.classes, *render_view_keys.classes,
            *interaction_keys.displacement_preview.classes,
            *interaction_keys.step_selected_key.classes, *control_target.classes, *pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
@@ -668,6 +668,7 @@ def register():
         register_class(cls)
     translations.register()
     crash_ui.register()
+    quad_draw.register()
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(key_mark.key_mark_edit.reset))
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(property_navigation.clear_navigation))
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(context_materials.clear_favorites))
@@ -683,6 +684,7 @@ def register():
 def unregister():
     from bpy.utils import unregister_class
     from axismeld import translations
+    quad_draw.unregister()
     crash_ui.unregister()
     unregister_class(AXISMELD_Preferences)
     del WindowManager.axismeld_hotbox_snapshot

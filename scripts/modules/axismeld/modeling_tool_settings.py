@@ -23,6 +23,10 @@ def available(context, command, *, target_uid='', cache=None):
         if not entry.object_command:
             return False, 'Enter Mesh Edit Mode'
         targets = object_modeling_targets(context, target_uid) if target_uid else snapshot_targets(context, cache)
+        if body == 'tool.mesh_poly_build':
+            from .object_modeling_hotbox import quad_entry
+            _, reason = quad_entry(context, targets, target_uid)
+            return not reason, reason
         if not targets:
             return False, 'Select an eligible Mesh or a valid pointer target'
         if body in {'tool.mesh_crease', 'tool.mesh_connect', 'tool.mesh_target_weld'} and not entry_available(

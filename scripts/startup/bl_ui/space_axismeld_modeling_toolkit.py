@@ -138,13 +138,14 @@ _TOOLS = (
     ('tool.mesh_connect', 'Connect Tool', '连接工具', 'ops.mesh.axismeld_connect'),
     ('tool.mesh_crease', 'Crease Tool', '折痕工具', 'ops.mesh.axismeld_crease'),
     ('mesh.connect_path', 'Connect Vtx', '连接顶点', 'SNAP_EDGE'),
-    ('tool.mesh_poly_build', 'Poly Build', '多边形构建', 'ops.mesh.polybuild_hover'),
+    ('tool.mesh_poly_build', 'Quad Draw', '四边形绘制', 'ops.mesh.axismeld_quad_draw'),
     ('tool.mesh_loopcut', 'Insert Edge Loop', '插入循环边', None),
     ('tool.mesh_offset_loop', 'Offset Edge Loop', '偏移循环边', None),
 )
 
 # Follow the registered edge slide tool without adding a third button to the grid.
-_FOLLOW = (('tool.mesh_edge_slide', 'Slide Edge', '滑移边', None),)
+_FOLLOW = (('tool.mesh_edge_slide', 'Slide Edge', '滑移边', None),
+           ('tool.mesh_append', 'Append to Polygon', '附加到多边形', 'ops.mesh.polybuild_hover'))
 _SETTINGS = {key: modeling_tool_entries.ENTRIES[key].tool
              for key, *_ in (*_TOOLS, *_FOLLOW) if key in modeling_tool_entries.ENTRIES}
 

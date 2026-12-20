@@ -16,9 +16,10 @@ ENTRIES = {
                                (('connect', 'EnterConnectTool', ''),)),
     'tool.mesh_crease': Entry('Crease', 'builtin.axismeld_crease', 'tool.mesh_crease',
                               (('crease_tool', 'PolyCreaseTool', 'PolyCreaseToolOptions'),)),
-    'tool.mesh_poly_build': Entry('Poly Build', 'builtin.poly_build', 'tool.object_mesh_poly_build',
-                                  (('append_to_polygon', 'AppendToPolygonTool', 'AppendToPolygonToolOptions'),
-                                   ('quad_draw', 'QuadDrawTool', ''))),
+    'tool.mesh_poly_build': Entry('Quad Draw', 'builtin.axismeld_quad_draw', 'tool.object_mesh_poly_build',
+                                  (('quad_draw', 'QuadDrawTool', ''),)),
+    'tool.mesh_append': Entry('Append to Polygon', 'builtin.poly_build', 'tool.object_mesh_append',
+                              (('append_to_polygon', 'AppendToPolygonTool', 'AppendToPolygonToolOptions'),)),
     'tool.mesh_knife': Entry('Multi-Cut', 'builtin.knife', 'tool.object_mesh_knife',
                              (('multi_cut', 'MultiCutTool', ''),)),
     'tool.mesh_loopcut': Entry('Insert Edge Loop', 'builtin.loop_cut', 'tool.object_mesh_loopcut',
@@ -31,6 +32,17 @@ ENTRIES = {
                                    (('target_weld', 'MergeVertexTool', 'MergeVertexToolOptions'),)),
 }
 BY_OBJECT = {entry.object_command: body + '.options' for body, entry in ENTRIES.items() if entry.object_command}
+QUAD_HINT = 'Quad Draw requires one editable local mesh with single-user data and no shape keys'
+APPEND_HINT = 'Append to Polygon uses Blender Poly Build'
+
+
+def quad_target(objects):
+    if len(objects) != 1:
+        return False
+    obj = objects[0]
+    return bool(obj and obj.type == 'MESH' and obj.data and obj.data.users == 1 and
+                not obj.data.shape_keys and all(item.is_editable and not item.library and
+                                                not item.override_library for item in (obj, obj.data)))
 
 
 def resolve(reference, command):

@@ -557,9 +557,9 @@ _specs.extend((
        maya=('ArtPaintAttrToolOptions',), source='scripts/modules/axismeld/context_paint.py',
        difference='Choose an existing color or weight group, enter paint mode and show Tool Settings.'),
 ))
-_specs.append(_entry('snap.live_target', 'Set Snap Target (Move)', 'Modify', 'view3d.axismeld_live',
+_specs.append(_entry('snap.live_target', 'Make Live', 'Modify', 'view3d.axismeld_live',
                      modes=O + M, maya=('MakeLive',), replayable=False, undo=False,
-                     difference='Use one static mesh in this view when moving another selection. Click again to clear'))
+                     difference='Use this mesh for Quad Draw. Static meshes also support move snapping. Click again to clear.'))
 _specs.append(_entry('snap.together', 'Snap Together Tool', 'Modify', 'view3d.axismeld_snap_together',
                      modes=O, invoke=True, maya=('SetSnapTogetherTool',),
                      difference='Click two independent static meshes in Solid view. Shift-click target to move only. Enter confirms.'))

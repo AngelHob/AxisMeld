@@ -2818,10 +2818,27 @@ const char *WM_modal_tool_retained_undo_get(const bContext *C, const wmOperator 
   return handler ? handler->tool_retained_undo : nullptr;
 }
 
+/* A script can opt its own undoable gesture into the existing Return-to-confirm
+ * protocol. Ordinary modal add-ons, file selectors and nested macros stay opaque. */
+static bool wm_tool_script_gesture(const wmOperator *op)
+{
+  if (!op || !op->type->rna_ext.srna || !op->type->modal || !(op->type->flag & OPTYPE_UNDO) ||
+      op->opm || op->next || !op->ptr)
+  {
+    return false;
+  }
+  PropertyRNA *prop = RNA_struct_find_property(op->ptr, "axismeld_confirm_on_switch");
+  return prop && RNA_property_type(prop) == PROP_BOOLEAN && !RNA_property_array_check(prop) &&
+         (RNA_property_flag(prop) & PROP_HIDDEN) && RNA_property_boolean_get(op->ptr, prop);
+}
+
 static wmOperator *wm_tool_edit(const wmEventHandler_Op *handler)
 {
-  if (!handler->op || handler->is_fileselect || handler->op->type->rna_ext.srna) {
+  if (!handler->op || handler->is_fileselect) {
     return nullptr;
+  }
+  if (handler->op->type->rna_ext.srna) {
+    return wm_tool_script_gesture(handler->op) ? handler->op : nullptr;
   }
   wmOperator *op = handler->op->opm ? handler->op->opm : handler->op;
   /* Placement owns only a preview. Its native mesh child, if created, owns the undo step.
@@ -3365,7 +3382,9 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
            * keep a previous edit. Only a real tool switch replays the input. */
           if (handoff != wmToolHandoff::Handle &&
               ((retval & OPERATOR_FINISHED) ||
-               ((retval & OPERATOR_CANCELLED) && handoff == wmToolHandoff::Discard)))
+               ((retval & OPERATOR_CANCELLED) &&
+                (handoff == wmToolHandoff::Discard ||
+                 (handoff == wmToolHandoff::Confirm && wm_tool_script_gesture(op))))))
           {
             if (r_completed) {
               *r_completed = true;

@@ -5,6 +5,7 @@ import bpy
 from bpy.props import StringProperty, IntProperty, FloatProperty, BoolProperty, EnumProperty
 from bpy.types import Operator
 from . import shelf_mesh_entry
+from .modeling_tool_entries import QUAD_HINT, quad_target
 from .object_modeling_hotbox import (EDGE_DISPLAY, OBJECT_TOOLS, OBJECT_ACTIONS,
                                      OBJECT_ACTION_COMMANDS, OBJECT_SHADING, OBJECT_SURFACE_ACTIONS,
                                      object_modeling_targets)
@@ -206,6 +207,15 @@ class AXISMELD_OT_object_modeling_tool(Operator):
             self.report({'WARNING'}, 'Unknown Object modeling tool')
             return {'CANCELLED'}
         targets = object_modeling_targets(context, self.target_uid)
+        if self.command == 'tool.object_mesh_poly_build':
+            from .object_modeling_hotbox import quad_edit_reason, quad_entry
+            reference, reason = quad_entry(context, targets, self.target_uid, validate=True)
+            if reason:
+                self.report({'WARNING'}, reason)
+                return {'CANCELLED'}
+            if reference is not None:
+                from .empty_poly_build import AXISMELD_OT_empty_poly_build
+                return AXISMELD_OT_empty_poly_build.start(context, self, reference=reference)
         if not targets or (special and not self.target_uid and targets != (context.active_object,)):
             self.report({'WARNING'}, 'Object modeling targets changed or are not eligible')
             return {'CANCELLED'}
@@ -232,6 +242,12 @@ class AXISMELD_OT_object_modeling_tool(Operator):
                     not {obj.session_uid for obj in editing} <= expected or
                     {obj.data.session_uid for obj in editing} != set(meshes)):
                 raise RuntimeError('Native Edit Mode did not enter the complete target set')
+            if self.command == 'tool.object_mesh_poly_build':
+                if not quad_target(editing):
+                    raise RuntimeError(QUAD_HINT)
+                reason = quad_edit_reason(context, editing, validate=True)
+                if reason:
+                    raise RuntimeError(reason)
             if shelf_key:
                 shelf_mesh_entry.activate(context, shelf_key, active, _set_tool)
             elif self.command in _COMPONENT_TOOLS:

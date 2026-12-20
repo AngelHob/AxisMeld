@@ -4,12 +4,13 @@
 from types import MappingProxyType
 from .polygon_display_keys import POLYGON_ROWS, POLYGON_HINT, RESET_HINT, RESET
 
-from .modeling_tool_entries import BY_OBJECT
+from .modeling_tool_entries import APPEND_HINT, BY_OBJECT, ENTRIES, QUAD_HINT, quad_target
 
 OBJECT_ROOT = 'context.modeling_object'
 OBJECT_MENU = 'context.modeling_object_menu'
 OBJECT_TOOLS = MappingProxyType({
-    'tool.object_mesh_poly_build': 'builtin.poly_build',
+    'tool.object_mesh_poly_build': ENTRIES['tool.mesh_poly_build'].tool,
+    'tool.object_mesh_append': ENTRIES['tool.mesh_append'].tool,
     'tool.object_mesh_loopcut': 'builtin.loop_cut',
     'tool.object_mesh_knife': 'builtin.knife',
     'tool.object_mesh_offset_loop': 'builtin.offset_edge_loop_cut',
@@ -127,12 +128,63 @@ def object_modeling_targets(context, target_uid=''):
     return targets
 
 
+def quad_reference(context, *, validate=False):
+    view = context.space_data
+    read = getattr(view, 'axismeld_quad_reference', None)
+    if read is not None:
+        if not view.axismeld_quad_reference_active():
+            return None
+        if validate:
+            context.evaluated_depsgraph_get()
+        return read(validate=validate)
+    read = getattr(view, 'axismeld_live_reference', None)
+    return read() if read is not None else None
+
+
+def quad_edit_reason(context, editing, *, validate=False):
+    reference = quad_reference(context, validate=validate)
+    if reference is None:
+        active = getattr(context.space_data, 'axismeld_quad_reference_active', None)
+        if active is not None and active():
+            return 'Restore or clear the unavailable Quad Draw reference first'
+    elif any(ob == reference or ob.data == reference.data for ob in editing):
+        return 'The Live surface cannot be the Quad Draw target'
+    return ''
+
+
+def quad_entry(context, targets, target_uid='', *, validate=False):
+    """Return (source for a fresh mesh or None, refusal reason or empty string)."""
+    reference = quad_reference(context, validate=validate)
+    if reference is None:
+        active = getattr(context.space_data, 'axismeld_quad_reference_active', None)
+        if active is not None and active():
+            return None, 'Restore or clear the unavailable Quad Draw reference first'
+    elif reference in targets or reference in context.selected_objects:
+        from . import empty_poly_build
+        if target_uid or tuple(context.selected_objects) != (reference,):
+            return None, 'Select only the Live surface for a new mesh, or one separate target mesh'
+        if not empty_poly_build.allowed(context, reference=reference):
+            return None, 'Quad Draw on a Live surface requires a visible writable collection and no other selection'
+        return reference, ''
+    return None, '' if quad_target(targets) else QUAD_HINT
+
+
+def tool_available(command, targets, *, context=None):
+    if command == 'tool.object_mesh_poly_build':
+        if context is not None:
+            _, reason = quad_entry(context, targets)
+            return not reason, reason
+        if not quad_target(targets):
+            return False, QUAD_HINT
+    return (True, '') if targets else (False, 'Requires selected editable Mesh Objects')
+
+
 def object_modeling_menu(node):
     entries = (
         ('weld', 'N', 'Target Weld Tool', 'tool.mesh_target_weld',
          'Drag a vertex or boundary edge to another in the same mesh, keeping the target'),
         ('fill', 'NE', 'Fill Holes', 'object.modeling_fill_holes', 'Fill simple boundary holes on one editable mesh'),
-        ('append', 'E', 'Append to Polygon Tool', 'tool.object_mesh_poly_build', 'Blender Poly Build; Maya Append behavior is not reproduced exactly'),
+        ('append', 'E', 'Append to Polygon Tool', 'tool.object_mesh_append', APPEND_HINT),
         ('normals', 'SE', 'Soften/Harden Edges', '', ''),
         ('extrude', 'S', 'Extrude', 'object.modeling_extrude', 'Extrude a single open patch along its average normal or a local axis'),
         ('loopcut', 'SW', 'Insert Edge Loop Tool', 'tool.object_mesh_loopcut', 'Blender persistent Loop Cut tool'),
@@ -257,6 +309,6 @@ def object_modeling_companion(node):
             sep('booleans'), row('cleanup', 'Cleanup...', reason='Select problem components without deleting geometry'),
             row('connect', 'Connect Tool', options=True,
                 reason='Select two vertices or a quad strip, then use Connect in Tool Settings'),
-            row('quad_draw', 'Quad Draw Tool', options=True, reason='Blender Poly Build adaptation; not Maya Quad Draw algorithm'),
+            row('quad_draw', 'Quad Draw Tool', options=True, reason=QUAD_HINT),
             sep('quad_draw'), display,
         ))

@@ -583,7 +583,8 @@ for _body, _settings in _tool_options.ENTRIES.items():
 
 # Registered persistent tools are distinct from immediately executing mesh operators.
 for name, label, tool, identity in (
-        ('poly_build', 'Poly Build (Quad Draw Adaptation)', 'poly_build', 'QuadDrawTool'),
+        ('poly_build', 'Quad Draw', 'axismeld_quad_draw', 'QuadDrawTool'),
+        ('append', 'Append to Polygon (Poly Build)', 'poly_build', 'AppendToPolygonTool'),
         ('knife', 'Knife (Multi-Cut Adaptation)', 'knife', 'MultiCutTool'),
         ('loopcut', 'Loop Cut', 'loop_cut', 'SplitEdgeRingTool'),
         ('offset_loop', 'Offset Edge Loop', 'offset_edge_loop_cut', 'DuplicateEdges'),
@@ -599,10 +600,10 @@ for name, label, tool, identity in (
         ('bisect', 'Bisect Tool', 'bisect', '')):
     _add('tool.mesh_' + name, label, 'Mesh Tools', 'wm.tool_set_by_id', modes=_M,
          requires='mesh', section=('Tools',), kwargs={'name': 'builtin.' + tool}, undo=False,
-         replayable=False, maya=(identity, 'AppendToPolygonTool') if name == 'poly_build' else
-         (identity,) if identity else (),
-         difference='Activate the registered Blender tool; subsequent viewport strokes perform edits. '
-                    'Poly Build is not the complete Maya Quad Draw/Append/Target Weld workflow.',
+         replayable=False, maya=(identity,) if identity else (),
+         difference=(_tool_options.QUAD_HINT if name == 'poly_build' else
+                     _tool_options.APPEND_HINT if name == 'append' else
+                     'Activate the registered Blender tool; subsequent viewport strokes perform edits.'),
          **({'key': 'Q' if name == 'poly_build' else 'X', 'ctrl': True, 'shift': True}
             if name in ('poly_build', 'knife') else {}))
 _edit('mesh.merge_border_edges', 'Merge Border Edges', 'mesh.axismeld_merge_border_edges',

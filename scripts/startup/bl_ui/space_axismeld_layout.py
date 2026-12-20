@@ -1011,6 +1011,11 @@ def _status_live_rows(context, source):
             if obj:
                 current = ((0, obj.session_uid, obj.data.session_uid), obj.name)
 
+        only = getattr(view, 'axismeld_quad_reference_only', None)
+        if current and only and only():
+            key, name = current
+            name = name or _t(context, 'Unavailable', '不可用')
+            current = key, name + ' · ' + _t(context, 'Quad Draw only', '仅四边形绘制')
         registration = current[0] if current else ()
         if not current:
             obj = reference(candidate=True)
@@ -1023,14 +1028,14 @@ def _status_live_rows(context, source):
 
 class AXISMELD_OT_status_live(Operator):
     bl_idname = 'axismeld.status_live'
-    bl_label = 'Move Snap Target'
+    bl_label = 'Live Surface'
     bl_options = {'INTERNAL'}
     identity: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
-        return _t(context, 'Set or clear the mesh used when moving another selection in this view',
-                  '设置或清除此视图中移动其他选中物体时使用的吸附网格')
+        return _t(context, 'Set or clear a Quad Draw reference. Static meshes also support move snapping.',
+                  '设置或清除四边形绘制的参考曲面。静态网格还支持移动吸附。')
 
     def execute(self, context):
         source = _source(context)
@@ -1063,12 +1068,12 @@ def _status_live_menu(layout, context):
             continue
         clear = key[0] == 0
         layout.separator()
-        label = (_t(context, 'Move Snap Target', '移动吸附目标') if clear else
+        label = (_t(context, 'Live Surface', '活动参考曲面') if clear else
                  _t(context, 'Active Mesh', '活动网格'))
         label += ' · ' + (name or _t(context, 'Unavailable', '不可用'))
         layout.label(text=label, translate=False, icon='MESH_DATA')
-        text = (_t(context, 'Clear Move Snap Target', '清除移动吸附目标') if clear else
-                _t(context, 'Set Active Mesh as Move Snap Target', '设活动网格为移动吸附目标'))
+        text = (_t(context, 'Clear Live Surface', '取消激活参考曲面') if clear else
+                _t(context, 'Make Active Mesh Live', '激活当前网格作为参考曲面'))
         layout.operator('axismeld.status_live', text=text, translate=False).identity = identity
 
 

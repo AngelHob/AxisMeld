@@ -1566,7 +1566,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             if state is not None:
                 node['indicator'], node['checked'] = state
                 if identifier == COMPONENT_MENU + '.make_live' and state[1]:
-                    node['label'] = 'Clear Snap Target (Move)'
+                    node['label'] = 'Clear Live Surface'
                 if node['command'] == 'display.modeling_toolkit':
                     node['label'] = 'Hide Modeling Toolkit' if state[1] else 'Show Modeling Toolkit'
         elif node['command'] in ORIENTATIONS:

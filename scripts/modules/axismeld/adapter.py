@@ -221,7 +221,8 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
             from . import property_navigation
             return property_navigation.menu_panel(context, 'TOOL', windows=True, hotbox=True)
     if command in OBJECT_TOOLS:
-        return (True, '') if snapshot_targets(context, cache) else (False, 'Requires selected editable Mesh Objects')
+        from .object_modeling_hotbox import tool_available
+        return tool_available(command, snapshot_targets(context, cache), context=context)
     if command in OBJECT_ACTION_COMMANDS:
         targets = snapshot_targets(context, cache)
         if command in OBJECT_SURFACE_ACTIONS:

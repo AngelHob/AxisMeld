@@ -178,6 +178,7 @@ set_property(GLOBAL PROPERTY ICON_GEOM_NAMES
   ops.mesh.axismeld_target_weld
   ops.mesh.axismeld_connect
   ops.mesh.axismeld_crease
+  ops.mesh.axismeld_quad_draw
 )
 
 data_to_c_simple(../../../../release/datafiles/bfont.pfb SRC)

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Build the two original AxisMeld mesh tool icons in Blender VCO format."""
+"""Build the original AxisMeld mesh tool icons in Blender VCO format."""
 
 from math import cos, hypot, sin, tau
 from pathlib import Path
@@ -73,6 +73,18 @@ def crease():
     icon.write('crease')
 
 
+def quad_draw():
+    icon = Icon()
+    corners = ((31, 35), (184, 53), (159, 174), (55, 206))
+    icon.polygon('346957', *corners)
+    icon.stroke(WIRE, 13, *corners, corners[0])
+    for point in corners:
+        icon.node('83eca7', point, 17)
+    icon.node(CUT, (219, 214), 24)
+    icon.write('quad_draw')
+
+
 if __name__ == '__main__':
     connect()
     crease()
+    quad_draw()

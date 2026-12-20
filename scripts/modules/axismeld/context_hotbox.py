@@ -158,7 +158,7 @@ def component_companion(node):
             row('invert_selection', 'Invert Selection', 'Invert the current Blender selection domain'), sep('selection'),
             row('select_similar', 'Select Similar', 'Add objects of the active type or choose a mesh component criterion',
                 options=True), sep('similar'),
-            row('make_live', 'Set Snap Target (Move)'), sep('live'),
+            row('make_live', 'Make Live'), sep('live'),
             menu('dg_traversal', 'DG Traversal', (row('dg_traversal.nodes', 'Direct Modifier Links…'),)),
             history('inputs', 'Inputs'), history('outputs', 'Outputs'),
             menu('paint', 'Paint', (row('paint.select', 'Paint Select'), row('paint.3d', '3D Paint (Texture Paint)'),

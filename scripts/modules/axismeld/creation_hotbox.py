@@ -119,7 +119,7 @@ def creation_companion(node):
         children = ()
         if options and command == 'tool.empty_poly_build':
             children = (node(identifier + '.options', 'command', 'Options', command=command + '.options',
-                             reason='Start Poly Build on a new empty mesh and show Tool Settings'),)
+                             reason='Start Quad Draw on a new empty mesh and show Tool Settings'),)
         elif options and command in POLYGON_OPTIONS:
             children = (node(identifier + '.options', 'command', 'Options',
                              command=POLYGON_OPTIONS[command], reason=POLYGON_HINT),)
@@ -181,7 +181,7 @@ def creation_companion(node):
         row('type', 'Type', reason='Native Blender Text at the 3D Cursor; no Maya Type construction network'),
         row('svg', 'Import SVG…', reason='Use the registered SVG curve importer or Grease Pencil file selector'),
         row('quad_draw', 'Quad Draw Tool', options=True,
-            reason='Start Blender Poly Build on a new empty mesh'),
+            reason='Start Quad Draw on a new empty mesh'),
         sep('tools'), workflow('interactive_creation', 'Interactive Creation', False),
         workflow('exit_on_completion', 'Exit On Completion', True), sep('workflow'), display,
     ))

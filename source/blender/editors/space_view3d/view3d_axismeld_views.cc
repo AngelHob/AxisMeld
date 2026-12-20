@@ -19,6 +19,7 @@
 #include "WM_event_types.hh"
 #include "ANIM_keyframing.hh"
 #include "BKE_collection.hh"
+#include "BKE_geometry_set_instances.hh"
 #include "BKE_global.hh"
 #include "BKE_image.hh"
 #include "BKE_lib_id.hh"
@@ -408,6 +409,8 @@ struct ViewCache {
   std::string asset_label;
   unsigned int live_object = 0;
   unsigned int live_mesh = 0;
+  bool live_quad_only = false;
+  int64_t live_base_index = -1;
   std::array<LiveIdentity, live_history_limit> live_history{};
   std::shared_ptr<DetachedPanel> detached;
   eV3DShadingColorType last_color = V3D_SHADING_MATERIAL_COLOR;
@@ -1134,6 +1137,8 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
     cache->asset_uid = 0;
     cache->asset_label.clear();
     cache->live_object = cache->live_mesh = 0;
+    cache->live_quad_only = false;
+    cache->live_base_index = -1;
     cache->pivot = {};
     cache->live_history = {};
   }
@@ -2072,7 +2077,7 @@ Object *ED_view3d_axismeld_live_object(bContext *C)
     return nullptr;
   }
   ViewCache *cache = live_cache(C);
-  if (!cache) {
+  if (!cache || cache->live_quad_only) {
     return nullptr;
   }
   ViewLayer *layer = CTX_data_view_layer(C);
@@ -2086,7 +2091,7 @@ Object *ED_view3d_axismeld_live_object(bContext *C)
     }
     break;
   }
-  cache->live_object = cache->live_mesh = 0;
+  /* Unavailable is distinct from unregistered. Only explicit clear or scene change forgets it. */
   return nullptr;
 }
 
@@ -2099,6 +2104,59 @@ unsigned int ED_view3d_axismeld_live_target(bContext *C)
 static bool live_clear_poll(bContext *C)
 {
   return axismeld_view_context_poll(C) && screen_maya_layout(CTX_wm_window(C)) && live_cache(C);
+}
+
+/* Keep this independent from live_surface(): the latter also guards transform tools. */
+static bool quad_reference_candidate(bContext *C, const Base *base)
+{
+  if (!base || !BASE_VISIBLE(CTX_wm_view3d(C), base)) {
+    return false;
+  }
+  const Object *ob = base->object;
+  return ob->type == OB_MESH && ob->data && ob->mode == OB_MODE_OBJECT &&
+         !(ob->transflag & OB_DUPLI) && !(ob->visibility_flag & OB_HIDE_SURFACE_PICK) &&
+         ob->dt != OB_BOUNDBOX && !ED_view3d_axismeld_camera_hidden(C, ob);
+}
+
+static bool quad_reference_surface(bContext *C, Object *ob, const bool validate)
+{
+  Object *edit = CTX_data_edit_object(C);
+  if (edit && (edit == ob || edit->data == ob->data)) {
+    return false;
+  }
+  const Depsgraph *graph = CTX_data_depsgraph_pointer(C);
+  if (!graph || DEG_get_input_scene(graph) != CTX_data_scene(C) ||
+      DEG_get_input_view_layer(graph) != CTX_data_view_layer(C))
+  {
+    return false;
+  }
+  const Object *eval = DEG_get_evaluated(graph, ob);
+  if (!eval || !DEG_is_evaluated(eval) || DEG_get_original(eval) != ob ||
+      eval->type != OB_MESH || !eval->data || eval->dt == OB_BOUNDBOX ||
+      (eval->visibility_flag & OB_HIDE_SURFACE_PICK) ||
+      !(BKE_object_visibility(eval, DAG_EVAL_VIEWPORT) & OB_VISIBLE_SELF) ||
+      bke::object_has_geometry_set_instances(*eval) ||
+      (ED_view3d_axismeld_bounds_active(CTX_wm_view3d(C), graph) &&
+       ED_view3d_axismeld_bounds_candidate(*eval)))
+  {
+    return false;
+  }
+  const Mesh *mesh = BKE_object_get_evaluated_mesh(eval);
+  if (!mesh || !mesh->faces_num) {
+    return false;
+  }
+  if (validate && edit) {
+    bool feedback = false;
+    DEG_foreach_ancestor_ID(graph, &ob->id, [&](ID *id) {
+      if (id == &edit->id || id == edit->data) {
+        feedback = true;
+      }
+    });
+    if (feedback) {
+      return false;
+    }
+  }
+  return true;
 }
 
 static bool live_poll(bContext *C)
@@ -2116,7 +2174,9 @@ static bool live_poll(bContext *C)
   ViewLayer *layer = CTX_data_view_layer(C);
   BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
   const Base *base = BKE_view_layer_active_base_get(layer);
-  if (!live_surface(view, base) || !(base->flag & BASE_SELECTED)) {
+  if ((!live_surface(view, base) && !quad_reference_candidate(C, base)) ||
+      !(base->flag & BASE_SELECTED))
+  {
     return false;
   }
   for (const Base &other : *BKE_view_layer_object_bases_get(layer)) {
@@ -2138,13 +2198,13 @@ Object *ED_view3d_axismeld_live_reference(bContext *C, const bool candidate)
     return nullptr;
   }
 
-  /* Do not run the snap getter while drawing UI. It can invalidate the registration. */
+  /* Registration candidates may also be read-only Quad Draw references. */
   const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
   if (!cache || !cache->live_object) {
     /* Only the unoccupied branch of live_poll is read-only and checks the selection. */
     return candidate && live_poll(C) ? BKE_view_layer_active_object_get(layer) : nullptr;
   }
-  if (candidate || cache->scene_uid != scene->id.session_uid) {
+  if (candidate || cache->live_quad_only || cache->scene_uid != scene->id.session_uid) {
     return nullptr;
   }
 
@@ -2152,17 +2212,31 @@ Object *ED_view3d_axismeld_live_reference(bContext *C, const bool candidate)
   for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
     Object *ob = base.object;
     if (ob->id.session_uid == cache->live_object) {
-      return ob->type == OB_MESH && ob->data && ob->data->session_uid == cache->live_mesh ?
-                 ob :
-                 nullptr;
+      return live_surface(view, &base) && ob->data->session_uid == cache->live_mesh ? ob : nullptr;
     }
   }
   return nullptr;
 }
 
-static void live_set(bContext *C, ViewCache &cache, const Object &ob)
+static void live_set(bContext *C, ViewCache &cache, const Object &ob, const bool quad_only)
 {
   const LiveIdentity key{ob.id.session_uid, ob.data->session_uid};
+  cache.live_object = key[0];
+  cache.live_mesh = key[1];
+  cache.live_quad_only = quad_only;
+  const Span<Base *> bases = CTX_data_view_layer(C)->object_bases_array();
+  cache.live_base_index = -1;
+  for (const int64_t i : bases.index_range()) {
+    if (bases[i]->object == &ob) {
+      cache.live_base_index = i;
+      break;
+    }
+  }
+  ED_area_tag_redraw(CTX_wm_area(C));
+  if (quad_only) {
+    return;
+  }
+
   auto &history = cache.live_history;
   auto it = std::find(history.begin(), history.end(), key);
   if (it == history.end()) {
@@ -2170,9 +2244,6 @@ static void live_set(bContext *C, ViewCache &cache, const Object &ob)
   }
   std::move_backward(history.begin(), it, it + 1);
   history.front() = key;
-  cache.live_object = key[0];
-  cache.live_mesh = key[1];
-  ED_area_tag_redraw(CTX_wm_area(C));
 }
 
 static ViewCache *live_history_cache(bContext *C)
@@ -2194,6 +2265,50 @@ static bool live_matches(const LiveIdentity &key, const Object &ob)
          ob.data->session_uid == key[1];
 }
 
+bool ED_view3d_axismeld_quad_reference_active(bContext *C)
+{
+  const ViewCache *cache = live_history_cache(C);
+  return cache && cache->live_object;
+}
+
+bool ED_view3d_axismeld_quad_reference_only(bContext *C)
+{
+  const ViewCache *cache = live_history_cache(C);
+  return cache && cache->live_object && cache->live_quad_only;
+}
+
+Object *ED_view3d_axismeld_quad_reference(bContext *C, const bool validate)
+{
+  ViewCache *cache = live_history_cache(C);
+  if (!cache || !cache->live_object) {
+    return nullptr;
+  }
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  const Span<Base *> bases = layer->object_bases_array();
+  const LiveIdentity key{cache->live_object, cache->live_mesh};
+  const int64_t index = cache->live_base_index;
+  const Base *base = index >= 0 && index < bases.size() ? bases[index] : nullptr;
+  if (!base || !live_matches(key, *base->object)) {
+    /* A layer change can reorder the bases. Never search the whole scene on mouse move. */
+    if (!validate) {
+      return nullptr;
+    }
+    base = nullptr;
+    for (const int64_t i : bases.index_range()) {
+      if (live_matches(key, *bases[i]->object)) {
+        cache->live_base_index = i;
+        base = bases[i];
+        break;
+      }
+    }
+  }
+  if (!quad_reference_candidate(C, base) || !quad_reference_surface(C, base->object, validate)) {
+    return nullptr;
+  }
+  return base->object;
+}
+
 std::string ED_view3d_axismeld_live_history(bContext *C)
 {
   const ViewCache *cache = live_history_cache(C);
@@ -2211,7 +2326,7 @@ std::string ED_view3d_axismeld_live_history(bContext *C)
   for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
     const Object &ob = *base.object;
     if (live_matches(current, ob)) {
-      if (live_surface(view, &base)) {
+      if (cache->live_quad_only ? quad_reference_candidate(C, &base) : live_surface(view, &base)) {
         registered = &ob;
       }
       continue;
@@ -2270,7 +2385,7 @@ bool ED_view3d_axismeld_live_restore(bContext *C,
     if (live_matches(key, *base.object) && !(base.flag & BASE_SELECTED) &&
         live_surface(CTX_wm_view3d(C), &base))
     {
-      live_set(C, *cache, *base.object);
+      live_set(C, *cache, *base.object, false);
       return true;
     }
   }
@@ -2283,9 +2398,17 @@ static wmOperatorStatus live_clear_exec(bContext *C, wmOperator *op)
   if (!cache) {
     return OPERATOR_CANCELLED;
   }
+  const bool quad_only = cache->live_quad_only;
   cache->live_object = cache->live_mesh = 0;
+  cache->live_quad_only = false;
+  cache->live_base_index = -1;
   ED_area_tag_redraw(CTX_wm_area(C));
-  BKE_report(op->reports, RPT_INFO, "Move snap target cleared");
+  if (quad_only) {
+    BKE_report(op->reports, RPT_INFO, "Quad Draw reference cleared");
+  }
+  else {
+    BKE_report(op->reports, RPT_INFO, "Move snap target cleared");
+  }
   return OPERATOR_FINISHED;
 }
 
@@ -2297,17 +2420,27 @@ static wmOperatorStatus live_exec(bContext *C, wmOperator *op)
   if (!live_poll(C)) {
     return OPERATOR_CANCELLED;
   }
-  const Object *ob = BKE_view_layer_active_object_get(CTX_data_view_layer(C));
+  const Base *base = BKE_view_layer_active_base_get(CTX_data_view_layer(C));
+  const bool quad_only = !live_surface(CTX_wm_view3d(C), base);
+  if (quad_only && !quad_reference_surface(C, base->object, true)) {
+    BKE_report(op->reports, RPT_WARNING, "No visible evaluated mesh for Quad Draw");
+    return OPERATOR_CANCELLED;
+  }
   auto &cache = cache_ensure(C, CTX_wm_view3d(C), CTX_wm_area(C));
-  live_set(C, cache, *ob);
-  BKE_report(op->reports, RPT_INFO, "Move another selection to snap to this mesh. Click again to clear");
+  live_set(C, cache, *base->object, quad_only);
+  if (quad_only) {
+    BKE_report(op->reports, RPT_INFO, "Quad Draw reference only. Click again to clear");
+    return OPERATOR_FINISHED;
+  }
+  BKE_report(op->reports, RPT_INFO, "Live surface for Quad Draw and move snapping. Click again to clear");
   return OPERATOR_FINISHED;
 }
 
 void VIEW3D_OT_axismeld_live(wmOperatorType *ot)
 {
-  ot->name = "Set Snap Target (Move)";
-  ot->description = "Use one static mesh in this view when moving another selection. Click again to clear";
+  ot->name = "Make Live";
+  ot->description =
+      "Use a static mesh for move snapping or a complex mesh for Quad Draw only. Click again to clear";
   ot->idname = "VIEW3D_OT_axismeld_live";
   ot->poll = live_poll;
   ot->exec = live_exec;
@@ -2316,7 +2449,7 @@ void VIEW3D_OT_axismeld_live(wmOperatorType *ot)
 /* Expose the checked state via poll without a DNA property or a second menu item. */
 void VIEW3D_OT_axismeld_live_clear(wmOperatorType *ot)
 {
-  ot->name = "Clear Move Snap Target";
+  ot->name = "Clear Live Surface";
   ot->idname = "VIEW3D_OT_axismeld_live_clear";
   ot->flag = OPTYPE_INTERNAL;
   ot->poll = live_clear_poll;

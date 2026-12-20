@@ -58,6 +58,10 @@ def resolve(context, command):
         if polygon_display.applies(context, command) and polygon_display.in_maya(context):
             return NativeCall('axismeld.polygon_guides', (context.mode,), (('command', command),), undo=False)
     # Keep the declared shortcut scopes unchanged. Only adapt explicit dispatch.
+    if context.mode == 'OBJECT' and command in {'tool.mesh_poly_build', 'tool.mesh_append'}:
+        from .modeling_tool_entries import ENTRIES
+        return NativeCall('axismeld.object_modeling_tool', ('OBJECT',),
+                          (('command', ENTRIES[command].object_command), ('target_uid', '')))
     if command in {'tool.mesh_knife', 'tool.mesh_target_weld', 'tool.mesh_connect', 'tool.mesh_crease'}:
         if context.mode == 'OBJECT':
             return NativeCall('axismeld.object_modeling_tool', ('OBJECT',),
@@ -434,6 +438,19 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if call.operator == 'axismeld.mesh_tool_settings':
         from . import modeling_tool_settings
         return modeling_tool_settings.available(context, command, cache=cache)
+    if command in {'tool.mesh_poly_build', 'tool.mesh_append'}:
+        if context.mode == 'OBJECT':
+            from .object_modeling_hotbox import snapshot_targets, tool_available
+            return tool_available(dict(call.kwargs)['command'], snapshot_targets(context, cache), context=context)
+        if command == 'tool.mesh_poly_build':
+            from .modeling_tool_entries import QUAD_HINT, quad_target
+            from .object_modeling_hotbox import quad_edit_reason
+            editing = tuple(context.objects_in_mode)
+            if not quad_target(editing):
+                return False, QUAD_HINT
+            reason = quad_edit_reason(context, editing)
+            if reason:
+                return False, reason
     if call.operator in {'axismeld.object_modeling_tool', 'axismeld.edit_target_weld'}:
         from . import object_modeling_ops
         if (object_modeling_ops.entry_available(context, command, preview=panel_preview)

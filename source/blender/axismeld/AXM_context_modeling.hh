@@ -16,9 +16,9 @@ inline constexpr std::string_view modeling_roots[] = {
     "context.modeling_vertex", "context.modeling_edge", "context.modeling_face"};
 inline constexpr std::string_view object_modeling_root = "context.modeling_object";
 inline constexpr std::string_view object_modeling_commands[] = {
-    "tool.object_mesh_poly_build", "tool.object_mesh_loopcut", "tool.object_mesh_knife",
+    "tool.object_mesh_append", "tool.object_mesh_loopcut", "tool.object_mesh_knife",
     "tool.mesh_target_weld.options", "tool.mesh_knife.options", "tool.mesh_loopcut.options",
-    "tool.mesh_poly_build.options",
+    "tool.mesh_append.options",
     "tool.mesh_target_weld", "object.modeling_fill_holes", "object.modeling_edge_display",
     "object.modeling_harden_edges", "object.modeling_edge_angle",
     "object.modeling_edge_angle_options", "object.modeling_soften_edges",

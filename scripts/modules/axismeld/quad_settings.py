@@ -1,0 +1,85 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Workspace tool options shared by the header, Modeling Toolkit and marking menu."""
+
+from typing import NamedTuple
+
+from .translations import iface
+
+
+class Settings(NamedTuple):
+    pick: float
+    fill: float
+    weld: float
+    radius: float
+    strength: float
+    width: float
+    extend: str
+    relax: str
+
+
+def read(context, tool):
+    props = tool.operator_properties('axismeld.quad_draw')
+    scale = context.preferences.system.ui_scale
+    weld = props.weld_tolerance if props.auto_weld and not context.tool_settings.use_proportional_edit else 0
+    return Settings(12.0 * scale, props.fill_radius * scale, weld * scale,
+                    props.relax_radius * scale, props.relax_strength, props.strip_width * scale,
+                    props.extend_mode, props.relax_mode)
+
+
+def _reference_settings(context, layout):
+    from . import menubar_runtime
+    source = menubar_runtime.resolve_source(context)
+    if not source or (context.area.type == 'VIEW_3D' and source.area != context.area):
+        return
+    view = source.area.spaces.active
+    active = getattr(view, 'axismeld_quad_reference_active', None)
+    if active is not None:
+        with menubar_runtime._override(source):
+            registered = active()
+            obj = view.axismeld_quad_reference(validate=False) if registered else None
+        if registered:
+            text = iface('Live Surface') + ' · ' + obj.name if obj else iface('Live surface unavailable')
+            layout.label(text=text, icon='MESH_DATA' if obj else 'ERROR', translate=False)
+        else:
+            layout.label(text=iface('Draw on World Grid'), translate=False, icon='GRID')
+    overlay = view.overlay
+    row = layout.row(align=True)
+    row.active = overlay.show_overlays
+    row.prop(overlay, 'show_retopology', text=iface('Retopology'), toggle=True, translate=False)
+    if overlay.show_retopology:
+        row.prop(overlay, 'retopology_offset', text=iface('Offset'), translate=False)
+
+
+def draw_settings(context, layout, tool):
+    props = tool.operator_properties('axismeld.quad_draw')
+    compact = context.region.type in {'TOOL_HEADER', 'HEADER'}
+    if not compact:
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        _reference_settings(context, layout)
+        layout.label(text=iface('Click to drop dots. Shift-click to fill.'), translate=False, icon='MESH_GRID')
+    controls = layout.row(align=True)
+    controls.prop(props, 'auto_weld', toggle=True)
+    if not compact:
+        radius = controls.row(align=True)
+        radius.enabled = props.auto_weld and not context.tool_settings.use_proportional_edit
+        radius.prop(props, 'weld_tolerance', text='')
+        if context.tool_settings.use_proportional_edit:
+            layout.label(text='Soft selection disables auto-weld', icon='INFO')
+    layout.prop(props, 'extend_mode', text=iface('Extend'), translate=False)
+    layout.prop(props, 'relax_mode', text=iface('Relax'), translate=False)
+    if not compact:
+        layout.prop(props, 'relax_radius')
+        layout.prop(props, 'relax_strength', slider=True)
+        layout.prop(props, 'strip_width')
+        layout.label(text=iface('Off mesh, Tab + middle-drag sets strip width.'), translate=False)
+        layout.prop(props, 'fill_radius')
+        layout.label(text=iface('Shift-drag to relax. Tab-drag to extend.'), translate=False)
+        layout.label(text=iface('Ctrl-click to insert a loop. Add Shift to delete.'), translate=False)
+        row = layout.row(align=True)
+        row.operator_context = 'INVOKE_REGION_WIN'
+        row.operator('axismeld.quad_clear_dots', icon='X')
+        native = row.operator('wm.tool_set_by_id', text=iface('Poly Build'), translate=False, icon='MESH_PLANE')
+        native.name = 'builtin.poly_build'
+        native.space_type = 'VIEW_3D'

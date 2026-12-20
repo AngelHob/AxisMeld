@@ -1349,6 +1349,22 @@ static Object *rna_SpaceView3D_axismeld_live_reference(View3D *view, bContext *C
   return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_live_reference(C, candidate) : nullptr;
 }
 
+static Object *rna_SpaceView3D_axismeld_quad_reference(View3D *view, bContext *C, bool validate)
+{
+  return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_quad_reference(C, validate) :
+                                        nullptr;
+}
+
+static bool rna_SpaceView3D_axismeld_quad_reference_active(View3D *view, bContext *C)
+{
+  return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_quad_reference_active(C);
+}
+
+static bool rna_SpaceView3D_axismeld_quad_reference_only(View3D *view, bContext *C)
+{
+  return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_quad_reference_only(C);
+}
+
 static Object *rna_SpaceView3D_axismeld_live_object(View3D *view, bContext *C)
 {
   return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_live_object(C) : nullptr;
@@ -6991,6 +7007,28 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_function_ui_description(func, "Read the registered move snap target without changing it");
   RNA_def_boolean(func, "candidate", false, "", "Return a candidate only if no target is registered");
   prop = RNA_def_pointer(func, "object", "Object", "", "Mesh object, or None if unavailable");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_quad_reference", "rna_SpaceView3D_axismeld_quad_reference");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Read the visible Quad Draw reference in this viewport");
+  RNA_def_boolean(func, "validate", true, "", "Check upstream dependencies. Disable for hover only");
+  prop = RNA_def_pointer(func, "object", "Object", "", "Original mesh object or None");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_quad_reference_active", "rna_SpaceView3D_axismeld_quad_reference_active");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Check for a registration even if temporarily unavailable");
+  prop = RNA_def_boolean(func, "active", false, "", "A live target is registered");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_quad_reference_only", "rna_SpaceView3D_axismeld_quad_reference_only");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Check whether this registration is for Quad Draw only");
+  prop = RNA_def_boolean(func, "quad_only", false, "", "The reference cannot be used by move snap");
   RNA_def_function_return(func, prop);
 
   func = RNA_def_function(srna, "axismeld_live_object", "rna_SpaceView3D_axismeld_live_object");

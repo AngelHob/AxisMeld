@@ -939,6 +939,22 @@ class _defs_edit_mesh:
         )
 
     @ToolDef.from_fn
+    def axismeld_quad_draw():
+        def draw_settings(context, layout, tool):
+            from axismeld import quad_settings
+            quad_settings.draw_settings(context, layout, tool)
+
+        return dict(
+            idname="builtin.axismeld_quad_draw",
+            label="Quad Draw",
+            description="Click to drop dots. Shift-click to fill.",
+            icon="ops.mesh.axismeld_quad_draw",
+            operator="axismeld.quad_draw",
+            draw_settings=draw_settings,
+            keymap=(),
+        )
+
+    @ToolDef.from_fn
     def poly_build():
         def draw_settings(_context, layout, tool):
             props = tool.operator_properties("mesh.polybuild_face_at_cursor_move")
@@ -4160,7 +4176,7 @@ class VIEW3D_PT_tools_active(ToolSelectPanelHelper, Panel):
                 if ((item is _defs_edit_mesh.target_weld or item is _defs_edit_mesh.axismeld_connect) and context and
                         context.preferences.view.use_axismeld_blender_ui):
                     continue
-                if (item is _defs_edit_mesh.crease and context and
+                if (item in (_defs_edit_mesh.crease, _defs_edit_mesh.axismeld_quad_draw) and context and
                         (context.preferences.view.use_axismeld_blender_ui or
                          not context.workspace or context.workspace.get('axismeld_maya_layout') != 1)):
                     continue
@@ -4334,6 +4350,7 @@ class VIEW3D_PT_tools_active(ToolSelectPanelHelper, Panel):
                 _defs_edit_mesh.knife,
                 _defs_edit_mesh.bisect,
             ),
+            _defs_edit_mesh.axismeld_quad_draw,
             _defs_edit_mesh.poly_build,
             _defs_edit_mesh.spin,
             (
