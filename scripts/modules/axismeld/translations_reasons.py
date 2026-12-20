@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Connect the current selection and return to the Select Tool': '连接当前选择，再返回选择工具',
+    'Offset projected points along the live mesh normal in world space': '沿活动参考曲面的世界空间法线移动投射点',
+    'Allow projection on the back side of a live face': '允许投射到活动参考曲面的背面',
     'Choose a vertex path or adjust slide, segments and pinch on a quad strip.': '选择顶点路径，或调整四边面带上的滑移、分段与收拢。',
     'Select vertices, an edge or a quad strip. Middle-drag to adjust, Enter to connect.': '选择顶点、一条边或四边面带。中键拖动调整，按 Enter 连接。',
     'Click an open edge, add corners or boundary edges, then press Enter to append a face': '单击开放边，再添加角点或边界边，按 Enter 附加新面',

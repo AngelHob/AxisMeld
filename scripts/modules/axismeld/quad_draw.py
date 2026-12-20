@@ -4,7 +4,7 @@
 
 import bmesh
 import bpy
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty
 
 from . import quad_dots, quad_guard, quad_preview, quad_stroke
 from .translations import iface
@@ -37,6 +37,16 @@ def _show_released_dots(context, event):
         quad_preview.clear(context)
 
 
+def _redraw_overlay(_props, context):
+    if not context or not context.window_manager:
+        return
+    for win in context.window_manager.windows:
+        if win.workspace == context.workspace:
+            for area in win.screen.areas:
+                if area.type == 'VIEW_3D':
+                    area.tag_redraw()
+
+
 class AXISMELD_OT_quad_draw(bpy.types.Operator):
     bl_idname = 'axismeld.quad_draw'
     bl_label = 'Quad Draw'
@@ -45,7 +55,20 @@ class AXISMELD_OT_quad_draw(bpy.types.Operator):
 
     axismeld_confirm_on_switch: BoolProperty(default=True, options={'SKIP_SAVE', 'HIDDEN'})
     auto_weld: BoolProperty(name='Auto-weld', default=True)
-    weld_tolerance: IntProperty(name='Weld Tolerance', min=1, max=64, default=10, subtype='PIXEL')
+    weld_tolerance: IntProperty(name='Weld Tolerance', min=0, max=64, soft_max=40, default=10, subtype='PIXEL')
+    surface_offset: FloatProperty(name='Surface Offset', min=0.0, default=0.0, soft_max=0.1,
+                                  subtype='DISTANCE', unit='LENGTH', precision=4,
+                                  description='Offset projected points along the live mesh normal in world space')
+    snap_to_backfaces: BoolProperty(name='Snap to Backfaces', default=True,
+                                    description='Allow projection on the back side of a live face')
+    wire_override: BoolProperty(name='Wireframe Overlay', default=False, update=_redraw_overlay)
+    wire_color: FloatVectorProperty(name='Wireframe Color', size=3, subtype='COLOR',
+                                    min=0.0, max=1.0, default=(0.15, 0.57, 1.0), update=_redraw_overlay)
+    mesh_override: BoolProperty(name='Mesh Color', default=False, update=_redraw_overlay)
+    mesh_color: FloatVectorProperty(name='Mesh Color', size=3, subtype='COLOR',
+                                    min=0.0, max=1.0, default=(0.06, 0.28, 0.65), update=_redraw_overlay)
+    mesh_alpha: FloatProperty(name='Mesh Alpha', min=0.0, max=1.0, default=0.35, subtype='FACTOR',
+                              update=_redraw_overlay)
     extend_mode: EnumProperty(name='Extend', items=(
         ('EDGE', 'Edge', 'Extend one open edge', 0),
         ('LOOP', 'Loop', 'Extend a run of open edges up to the next corner', 1),
@@ -59,7 +82,7 @@ class AXISMELD_OT_quad_draw(bpy.types.Operator):
     ), default='AUTO')
     relax_radius: IntProperty(name='Relax Radius', min=2, max=600, default=42, subtype='PIXEL')
     relax_strength: FloatProperty(name='Relax Strength', min=0.01, max=1.0, default=0.35, subtype='FACTOR')
-    strip_width: IntProperty(name='Quad Strip Width', min=2, max=600, default=32, subtype='PIXEL')
+    strip_width: IntProperty(name='Quad Strip Width', min=2, max=600, soft_min=4, soft_max=200, default=32, subtype='PIXEL')
     fill_radius: IntProperty(name='Face Search Radius', min=8, max=1500, default=180, subtype='PIXEL')
 
     @classmethod

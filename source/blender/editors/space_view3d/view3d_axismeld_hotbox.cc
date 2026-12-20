@@ -15,6 +15,7 @@
 #include "ED_object.hh"
 #include "ED_axismeld_isolate.hh"
 #include "ED_mesh.hh"
+#include "ED_mesh_axismeld_connect.hh"
 #include "ED_outliner.hh"
 #include "ED_undo.hh"
 #include "ED_view3d.hh"
@@ -115,6 +116,13 @@ struct RingMenuState {
   bool operator==(const RingMenuState &) const = default;
 };
 
+struct ConnectCompletion {
+  uint64_t selection = 0;
+  int cuts = 1, method = 0;
+  float slide = 0.5f, pinch = 0.0f;
+  bool operator==(const ConnectCompletion &) const = default;
+};
+
 struct HotboxData : HotboxVisual {
   HotboxState state;
   RadialDwell dwell;
@@ -158,6 +166,7 @@ struct HotboxData : HotboxVisual {
   bool object_modeling_session = false;
   uint64_t edit_selection_stamp = 0;
   uint64_t face_material_stamp = 0;
+  ConnectCompletion connect_completion;
   bool projection_only = false;
   bool direct_context_session = false;
   KnifeMenuState knife_state{};
@@ -2697,6 +2706,89 @@ static void knife_menu_build(MenuSnapshot &snapshot, const KnifeMenuState &state
   snapshot.menus.push_back(std::move(root));
 }
 
+/* Private row, never accepted from a catalog or sent to the command dispatcher. */
+static constexpr char connect_complete_id[] = "context.component_menu.complete_connect";
+static constexpr char connect_complete_op[] = "AXISMELD_OT_complete_connect";
+
+static bool connect_background(bContext *C, const wmEvent &event)
+{
+  ARegion *region = CTX_wm_region(C);
+  if (ED_area_find_region_xy_visual(CTX_wm_area(C), RGN_TYPE_ANY, event.xy) != region ||
+      !WM_draw_region_get_viewport(region))
+  {
+    return false;
+  }
+  const int mval[2] = {event.xy[0] - region->winrct.xmin, event.xy[1] - region->winrct.ymin};
+  if (ED_view3d_give_nearest_selectable_base_under_cursor(C, mval)) {
+    return false;
+  }
+
+  /* Picking alone can miss unselectable geometry. Read the surface at the press, not
+   * at the eventual menu release, and never run the cycling edit selection operator. */
+  View3D *view = CTX_wm_view3d(C);
+  Depsgraph *graph = CTX_data_ensure_evaluated_depsgraph(C);
+  if (!ED_view3d_has_depth_buffer_updated(graph, view)) {
+    ED_view3d_depth_override(graph, region, view, nullptr, V3D_DEPTH_ALL, false, nullptr);
+  }
+  float hit[3];
+  return !ED_view3d_autodist_simple(region, mval, hit, 1, nullptr);
+}
+
+static bool connect_completion_state(bContext *C,
+                                     ConnectCompletion &state,
+                                     const wmEvent *press = nullptr)
+{
+  if (CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH || G.moving || !modeling_menu_poll(C) ||
+      !ED_view3d_axismeld_maya_panel(C))
+  {
+    return false;
+  }
+  bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  if (!tool || !STREQ(tool->idname, "builtin.axismeld_connect")) {
+    return false;
+  }
+  const int mode = CTX_data_scene(C)->toolsettings->selectmode;
+  const int domain = mode == SCE_SELECT_VERTEX ? 0 : mode == SCE_SELECT_EDGE ? 1 :
+                                                    mode == SCE_SELECT_FACE ? 2 : -1;
+  if (domain < 0 || !selected_modeling_context(C, modeling_roots[domain]) ||
+      (press && !connect_background(C, *press)))
+  {
+    return false;
+  }
+  wmOperatorType *complete = WM_operatortype_find(connect_complete_op, true);
+  wmOperatorType *commit = WM_operatortype_find(connect_operator, true);
+  if (!complete || !commit || !WM_operator_poll(C, complete)) {
+    return false;
+  }
+  PointerRNA props;
+  if (WM_toolsystem_ref_properties_get_from_operator(tool, commit, &props)) {
+    if (domain == 0) {
+      state.method = RNA_enum_get(&props, "method");
+    }
+    else {
+      state.cuts = RNA_int_get(&props, "cuts");
+      state.slide = RNA_float_get(&props, "slide");
+      state.pinch = RNA_float_get(&props, "pinch");
+    }
+  }
+  if (domain != 0) {
+    Vector<float3> lines;
+    if (!ED_mesh_axismeld_connect_preview(C, state.cuts, state.slide, state.pinch, lines)) {
+      return false;
+    }
+  }
+  return selected_modeling_context(C, modeling_roots[domain], &state.selection);
+}
+
+static MenuNode *connect_companion(MenuSnapshot &snapshot)
+{
+  /* The lookup API exposes a const view. Only modify this invocation's owned tree. */
+  const MenuNode *list = hotbox_find_node(snapshot.menus, "context.component_menu");
+  return list && list->enabled && list->kind == MenuKind::Menu && list->presentation == "list" ?
+             const_cast<MenuNode *>(list) :
+             nullptr;
+}
+
 static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf)
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
@@ -2998,6 +3090,20 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
       /* An empty scene can make Select All pass through. The ring still owns this release. */
       axismeld_hotbox_dispatch(C, command.c_str());
       return OPERATOR_FINISHED;
+    }
+    if (leaf.id == connect_complete_id) {
+      ConnectCompletion current;
+      const bool valid = data.connect_completion.selection && data.trigger == RIGHTMOUSE &&
+                         data.tool_root == "context.components" && source_context(C, data) &&
+                         leaf.kind == MenuKind::Command && leaf.enabled && command == leaf.id &&
+                         hotbox_find_node(data.snapshot.menus, leaf.id) == &leaf &&
+                         connect_completion_state(C, current) && current == data.connect_completion;
+      cleanup(C, op);
+      if (!valid) {
+        return OPERATOR_CANCELLED;
+      }
+      return WM_operator_name_call(
+          C, connect_complete_op, wm::OpCallContext::ExecDefault, nullptr, nullptr);
     }
     if (component_menu_allows_command(leaf.id, command)) {
       if (component_captured_selection(command)) {
@@ -3837,6 +3943,20 @@ static wmOperatorStatus start_hotbox(bContext *C,
       }
     };
     prepare(prepare, snapshot.menus);
+    if (control_press && CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH &&
+        !hotbox_find_node(snapshot.menus, connect_complete_id))
+    {
+      MenuNode *list = connect_companion(snapshot);
+      if (list && connect_completion_state(C, data->connect_completion, event)) {
+        const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+        MenuNode row{};
+        row.kind = MenuKind::Command;
+        row.enabled = true;
+        row.id = row.command = connect_complete_id;
+        row.label = zh ? "完成工具" : "Complete Tool";
+        list->children.push_back(std::move(row));
+      }
+    }
   }
   data->tool_root = tool_root;
   data->component_session = component || bezier;
@@ -3912,6 +4032,16 @@ static wmOperatorStatus start_hotbox(bContext *C,
     data->origin[1] = data->press_position[1] = data->pointer_position[1] = data->center[1];
     data->open_path = {tool_root};
     hotbox_layout(*data);
+    if (!data->menu_layout.supported && data->connect_completion.selection) {
+      /* Never sacrifice the original component ring or its list on a short viewport. */
+      MenuNode *list = connect_companion(data->snapshot);
+      if (list && !list->children.empty() && list->children.back().id == connect_complete_id) {
+        list->children.pop_back();
+        data->connect_completion = {};
+        hotbox_measure(*data);
+        hotbox_layout(*data);
+      }
+    }
     if (!data->menu_layout.supported) {
       cleanup(C, op);
       return OPERATOR_PASS_THROUGH;

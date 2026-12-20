@@ -158,9 +158,16 @@ def _quad_pairs(bm):
     return bool(pairs) and all(not v.select or v in covered for v in bm.verts)
 
 
-def _commit(context, domain, cuts, method='PATH', *, slide=0.5, pinch=0.0):
+def _vertex_operation(context, bm, method):
     from .modeling_mesh_ops import _connect_path
 
+    count = context.edit_object.data.total_vert_sel
+    if method == 'PAIRS':
+        return bpy.ops.mesh.vert_connect if count >= 2 and _quad_pairs(bm) else None
+    return bpy.ops.mesh.vert_connect_path if count == 2 and _connect_path(context) else None
+
+
+def _commit(context, domain, cuts, method='PATH', *, slide=0.5, pinch=0.0):
     obj = context.edit_object
     view = context.space_data
     if (view.local_view or getattr(view, 'axismeld_isolate_session', 0) or
@@ -172,14 +179,10 @@ def _commit(context, domain, cuts, method='PATH', *, slide=0.5, pinch=0.0):
             any(item.hide for items in (bm.verts, bm.edges, bm.faces) for item in items)):
         return {'CANCELLED'}
 
-    if domain == 'VERT' and method == 'PAIRS':
-        if obj.data.total_vert_sel < 2 or not _quad_pairs(bm):
+    if domain == 'VERT':
+        op = _vertex_operation(context, bm, method)
+        if not op:
             return {'CANCELLED'}
-        op = bpy.ops.mesh.vert_connect
-    elif domain == 'VERT':
-        if obj.data.total_vert_sel != 2 or not _connect_path(context):
-            return {'CANCELLED'}
-        op = bpy.ops.mesh.vert_connect_path
     elif (domain == 'EDGE' and cuts > 1 and
           'tool_strip' not in bpy.ops.mesh.axismeld_connect_components.get_rna_type().properties):
         if (cuts > 32 or slide != 0.5 or pinch != 0.0 or not _multi_safe(bm, cuts)
@@ -267,4 +270,55 @@ class AXISMELD_OT_connect_tool_commit(bpy.types.Operator):
             return result
 
 
-classes = (AXISMELD_OT_connect_tool_commit, *connect_drag.classes)
+class AXISMELD_OT_complete_connect(bpy.types.Operator):
+    bl_idname = 'axismeld.complete_connect'
+    bl_label = 'Complete Tool'
+    bl_description = 'Connect the current selection and return to the Select Tool'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        from .commands import PRESET_NAME
+        from . import context_view
+        if (not context.window or not context.workspace or not context.area or
+                context.area.type != 'VIEW_3D' or not context.region or context.region.type != 'WINDOW' or
+                not context.region_data or context.mode != 'EDIT_MESH' or context.window_manager.is_interface_locked or
+                context.window_manager.keyconfigs.active.name != PRESET_NAME or context.screen.is_animation_playing or
+                context.window.workspace != context.workspace or context.window.scene != context.scene or
+                context.window.view_layer != context.view_layer or not can_activate(context)):
+            return False
+        view, obj = context.space_data, context.edit_object
+        tool = context.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
+        if (not tool or tool.idname != TOOL or getattr(view, 'axismeld_isolate_session', 0) or
+                context_view.camera_hidden(context, obj) or not view.show_object_viewport_mesh or
+                not obj.visible_get(view_layer=context.view_layer, viewport=view)):
+            return False
+        if _domain(context) != 'VERT':
+            return bpy.ops.mesh.axismeld_connect_components.poll()
+        bm = bmesh.from_edit_mesh(obj.data)
+        if (bm.select_mode != {'VERT'} or obj.data.total_vert_sel < 2 or
+                any(item.hide for items in (bm.verts, bm.edges, bm.faces) for item in items)):
+            return False
+        props = tool.operator_properties('axismeld.connect_tool_commit')
+        op = _vertex_operation(context, bm, props.method)
+        return bool(op and op.poll())
+
+    def execute(self, context):
+        if not self.poll(context):
+            return {'CANCELLED'}
+        tool = context.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
+        props = tool.operator_properties('axismeld.connect_tool_commit')
+        result = _commit(context, _domain(context), props.cuts, props.method,
+                         slide=props.slide, pinch=props.pinch)
+        if 'FINISHED' not in result:
+            return {'CANCELLED'}
+        try:
+            from .object_modeling_ops import _set_tool
+            _set_tool(context, 'builtin.select_box')
+        except (AttributeError, RuntimeError, ReferenceError, TypeError, ValueError):
+            self.report({'INFO'}, _text(context, 'Connection complete. Press Q to select.',
+                                       '连接已完成，按 Q 返回选择工具。'))
+        return {'FINISHED'}
+
+
+classes = (AXISMELD_OT_connect_tool_commit, AXISMELD_OT_complete_connect, *connect_drag.classes)

@@ -654,6 +654,9 @@ struct Resources : public select::SelectMap {
 
   draw::UniformBuffer<UniformData> globals_buf;
   UniformData &theme = globals_buf;
+  /* Only the edit edge, face and cage passes may use this view-local theme copy. */
+  std::unique_ptr<draw::UniformBuffer<UniformData>> quad_draw_theme;
+  gpu::UniformBuf *edit_mesh_colors = nullptr;
   draw::UniformArrayBuffer<float4, 6> clip_planes_buf;
   /* Wrappers around #DefaultTextureList members. */
   TextureRef depth_in_front_tx;

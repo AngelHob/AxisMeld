@@ -27,12 +27,13 @@ def read(context, tool):
                     props.extend_mode, props.relax_mode)
 
 
-def _reference_settings(context, layout):
+def _reference_settings(context, layout, props):
     from . import menubar_runtime
     source = menubar_runtime.resolve_source(context)
     if not source or (context.area.type == 'VIEW_3D' and source.area != context.area):
         return
     view = source.area.spaces.active
+    registered = False
     active = getattr(view, 'axismeld_quad_reference_active', None)
     if active is not None:
         with menubar_runtime._override(source):
@@ -43,12 +44,27 @@ def _reference_settings(context, layout):
             layout.label(text=text, icon='MESH_DATA' if obj else 'ERROR', translate=False)
         else:
             layout.label(text=iface('Draw on World Grid'), translate=False, icon='GRID')
+    if registered:
+        layout.prop(props, 'surface_offset')
+        layout.prop(props, 'snap_to_backfaces')
     overlay = view.overlay
     row = layout.row(align=True)
+    row.use_property_split = False
     row.active = overlay.show_overlays
     row.prop(overlay, 'show_retopology', text=iface('Retopology'), toggle=True, translate=False)
     if overlay.show_retopology:
-        row.prop(overlay, 'retopology_offset', text=iface('Offset'), translate=False)
+        row.prop(overlay, 'retopology_offset', text=iface('Display Offset'), translate=False)
+    for field in ('wire', 'mesh'):
+        row = layout.row(align=True)
+        row.active = overlay.show_overlays
+        row.use_property_split = False
+        row.prop(props, field + '_override', toggle=True)
+        sample = row.row(align=True)
+        sample.ui_units_x = 2.75
+        sample.enabled = getattr(props, field + '_override')
+        sample.prop(props, field + '_color', text='')
+    if props.mesh_override:
+        layout.prop(props, 'mesh_alpha', slider=True)
 
 
 def draw_settings(context, layout, tool):
@@ -57,7 +73,7 @@ def draw_settings(context, layout, tool):
     if not compact:
         layout.use_property_split = True
         layout.use_property_decorate = False
-        _reference_settings(context, layout)
+        _reference_settings(context, layout, props)
         layout.label(text=iface('Click to drop dots. Shift-click to fill.'), translate=False, icon='MESH_GRID')
     controls = layout.row(align=True)
     controls.prop(props, 'auto_weld', toggle=True)

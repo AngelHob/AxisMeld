@@ -7,17 +7,83 @@
  */
 
 #include "BKE_colorband.hh"
+#include "BKE_lib_id.hh"
+#include "DNA_mesh_types.h"
 #include "DEG_depsgraph_query.hh"
 
 #include "ED_view3d.hh"
 
 #include "BKE_paint.hh"
 
+#include "RNA_access.hh"
+#include "WM_api.hh"
+#include "WM_toolsystem.hh"
+#include "WM_types.hh"
+
 #include "draw_common_c.hh"
 #include "draw_debug.hh"
 #include "overlay_instance.hh"
 
 namespace blender::draw::overlay {
+
+static void update_quad_draw_theme(Resources &res, const DRWContext *ctx, const State &state)
+{
+  res.edit_mesh_colors = res.globals_buf;
+  bToolRef *tool = ctx->active_tool;
+  if (!tool || !STREQ(tool->idname, "builtin.axismeld_quad_draw") ||
+      ctx->mode != DRWContext::VIEWPORT || !ctx->evil_C || !ctx->object_edit ||
+      !state.is_space_v3d() || !state.rv3d || state.hide_overlays ||
+      state.ctx_mode != CTX_MODE_EDIT_MESH || res.is_selection() || state.is_material_select ||
+      state.is_depth_only_drawing || state.is_image_render || state.is_viewport_image_render ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !ED_view3d_axismeld_maya_panel(ctx->evil_C))
+  {
+    return;
+  }
+
+  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_quad_draw", true);
+  PointerRNA props;
+  if (!ot || !WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props)) {
+    return;
+  }
+  const bool wire = RNA_boolean_get(&props, "wire_override");
+  const bool faces = RNA_boolean_get(&props, "mesh_override");
+  if (!wire && !faces) {
+    return;
+  }
+
+  const Object *ob = DEG_get_original(ctx->object_edit);
+  if (!ob || ob->type != OB_MESH || ob != CTX_data_edit_object(ctx->evil_C) || !ob->data) {
+    return;
+  }
+  const Mesh *mesh = id_cast<const Mesh *>(ob->data);
+  const Main *bmain = DEG_get_bmain(ctx->depsgraph);
+  if (mesh->id.us != 1 || mesh->key || ob->id.lib || mesh->id.lib ||
+      ID_IS_OVERRIDE_LIBRARY(&ob->id) || ID_IS_OVERRIDE_LIBRARY(&mesh->id) ||
+      !BKE_id_is_editable(bmain, &ob->id) || !BKE_id_is_editable(bmain, &mesh->id))
+  {
+    return;
+  }
+
+  /* Both the finished overlay theme and tool colors are scene-linear here. */
+  if (!res.quad_draw_theme) {
+    res.quad_draw_theme = std::make_unique<draw::UniformBuffer<UniformData>>("QuadDrawTheme");
+  }
+  auto &buffer = *res.quad_draw_theme;
+  buffer = res.theme;
+  if (wire) {
+    float3 color;
+    RNA_float_get_array(&props, "wire_color", color);
+    buffer.colors.wire_edit = float4(color, buffer.colors.wire_edit.w);
+  }
+  if (faces) {
+    float3 color;
+    RNA_float_get_array(&props, "mesh_color", color);
+    buffer.colors.face = float4(color, RNA_float_get(&props, "mesh_alpha"));
+    buffer.colors.face_retopology = buffer.colors.face;
+  }
+  buffer.push_update();
+  res.edit_mesh_colors = buffer;
+}
 
 void Instance::init()
 {
@@ -152,6 +218,7 @@ void Instance::init()
   }
 
   resources.update_theme_settings(ctx, state);
+  update_quad_draw_theme(resources, ctx, state);
   resources.update_clip_planes(state);
 
   ensure_weight_ramp_texture();

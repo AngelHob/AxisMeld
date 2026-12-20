@@ -6,6 +6,16 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Quad Draw is no longer active': '四边形绘制工具已不再激活',
+    'Invalid Quad Draw surface offset': '四边形绘制的参考曲面偏移无效',
+    'Surface Offset': '表面偏移',
+    'Snap to Backfaces': '捕捉到背面',
+    'Wireframe Overlay': '线框叠加',
+    'Wireframe Color': '线框颜色',
+    'Mesh Color': '网格颜色',
+    'Mesh Alpha': '网格不透明度',
+    'Display Offset': '显示偏移',
+    'Live Constraint Options': '活动约束选项',
     'Extend Single Edge': '沿单边扩展',
     'Follow opposite edges across quads': '沿四边面的对边扩展',
     'Number of connections': '连接数',

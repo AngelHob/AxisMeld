@@ -246,7 +246,9 @@ class Meshes : Overlay {
       pass.push_constant("selected_only", selected_only);
       const int4 selection_mask(VFLAG_FACE_SELECTED, VFLAG_EDGE_SELECTED | VFLAG_VERT_SELECTED, 0, 0);
       pass.push_constant("data_mask", selected_only ? selection_mask : int4(data_mask));
-      pass.bind_ubo(OVERLAY_GLOBALS_SLOT, &res.globals_buf);
+      const bool mesh_colors = ELEM(
+          &pass, &edit_mesh_edges_ps_, &edit_mesh_faces_ps_, &edit_mesh_cages_ps_);
+      pass.bind_ubo(OVERLAY_GLOBALS_SLOT, mesh_colors ? &res.edit_mesh_colors : &res.globals_buf);
       pass.bind_ubo(DRW_CLIPPING_UBO_SLOT, &res.clip_planes_buf);
     };
 
@@ -356,6 +358,11 @@ class Meshes : Overlay {
     ResourceHandleRange res_handle = manager.unique_handle(ob_ref);
 
     Object *ob = ob_ref.object;
+    /* ResourceBind dereferences this slot at submission, after both normal and in-front
+     * objects have synced. Any other edit mesh invalidates the override for the entire view. */
+    if (ob != state.object_active || ob_ref.is_dupli()) {
+      res.edit_mesh_colors = res.globals_buf;
+    }
     Mesh &mesh = DRW_object_get_data_for_drawing<Mesh>(*ob);
     /* WORKAROUND: GPU subdiv uses a different normal format. Remove this once GPU subdiv is
      * refactored. */
