@@ -13,12 +13,14 @@ CAMERAS = 'edit.unlink_layer_cameras'
 LIGHTS = 'edit.unlink_layer_lights'
 IMAGES = 'edit.unlink_layer_image_planes'
 SOUNDS = 'edit.unlink_layer_sounds'
+JOINTS = 'edit.unlink_layer_joints'
 STROKES = 'edit.unlink_layer_strokes'
 _TYPES = {
     CAMERAS: ('CAMERA', '摄影机', 'Cameras'),
     LIGHTS: ('LIGHT', '灯光', 'Lights'),
     IMAGES: ('EMPTY', '图像空物体', 'Image Empties'),
     SOUNDS: ('SPEAKER', '扬声器', 'Speakers'),
+    JOINTS: ('ARMATURE', '独立静态骨架', 'Independent Static Armatures'),
     STROKES: ('GREASEPENCIL', '静态蜡笔物体', 'Static Grease Pencil Objects'),
 }
 COMMANDS = frozenset(_TYPES)
@@ -27,10 +29,14 @@ _ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, 
 _STALE = ('来源、选择或清单已变化，请重新打开', 'Source, selection or list changed. Reopen the command.')
 
 
+def _busy(context, command):
+    return command == JOINTS and (context.screen.is_scrubbing or bpy.app.is_job_running('RENDER'))
+
+
 def target(context, command):
     # A menu is not a request for a scene audit. Bind the source and type only.
     try:
-        if command not in COMMANDS or layer._reason(context, layer.PATHS):
+        if command not in COMMANDS or layer._reason(context, layer.PATHS) or _busy(context, command):
             return None
         return (command, menubar_runtime.source_token(context), context.workspace.session_uid,
                 context.scene.session_uid, context.view_layer.name, context.space_data.as_pointer(),
@@ -42,6 +48,8 @@ def target(context, command):
 def available(context, command):
     try:
         if command in COMMANDS:
+            if _busy(context, command):
+                return False, 'Stop scrubbing or rendering before unlinking armatures'
             reason = layer._reason(context, layer.PATHS)
             return not reason, reason
     except _ERRORS:
@@ -135,6 +143,39 @@ def _usage(context, obj, collection, audit):
     return ()
 
 
+def _armature(context, obj):
+    """Review the whole armature. Even one protected child vetoes its owner."""
+    from .rig_cleanup import _visible
+    view, arm, pose = context.space_data, obj.data, obj.pose
+    if (not view.show_object_viewport_armature or not view.show_object_select_armature or
+            not view.overlay.show_overlays or not view.overlay.show_bones or obj.display_type == 'BOUNDS'):
+        return ('视区未显示骨骼或禁止选择', 'Bones hidden or not selectable in this viewport'), ()
+    if (arm.is_editmode or arm.pose_position != 'POSE' or not arm.bones or not pose or
+            len(arm.bones) != len(pose.bones) or pose.ik_solver != 'LEGACY'):
+        return ('空骨架、姿态不可用或特殊求解器', 'Empty armature, unavailable pose or custom solver'), ()
+    signature = []
+    for channel in pose.bones:
+        bone = channel.bone
+        if (not bone or bone.id_data != arm or channel.name != bone.name or
+                not _visible(channel, arm)):
+            return ('骨骼隐藏、禁选、有运动路径或数据不完整',
+                    'Hidden, unselectable or incomplete bone, or motion path'), ()
+        if channel.constraints or channel.custom_shape or channel.custom_shape_transform:
+            return ('骨骼约束或自定义控制形状', 'Bone constraint or custom control shape'), ()
+        if bone.bbone_custom_handle_start or bone.bbone_custom_handle_end:
+            return ('自定义柔性骨骼手柄', 'Custom B-Bone handles'), ()
+        if (any(channel.lock_location) or any(channel.lock_rotation) or channel.lock_rotation_w or
+                any(channel.lock_scale) or channel.lock_ik_x or channel.lock_ik_y or channel.lock_ik_z or
+                not channel.matrix_basis.is_identity):
+            return ('骨骼有锁定或已有姿态偏移', 'Locked bone or existing pose offset'), ()
+        signature.append((bone.as_pointer(), channel.as_pointer(), bone.name,
+                          bone.parent.name if bone.parent else '', bone.use_connect, bone.use_deform,
+                          tuple(bone.head_local), tuple(bone.tail_local),
+                          tuple(tuple(row) for row in bone.matrix_local),
+                          tuple(group.name for group in bone.collections)))
+    return (), tuple(signature)
+
+
 def _plan(context, command):
     source = target(context, command)
     if not source:
@@ -153,16 +194,25 @@ def _plan(context, command):
         collection = audit[0].get(obj)
         selected = obj.select_get(view_layer=context.view_layer)
         skip = layer._skip(context, obj, layer.PATHS, selectable, shared, audit[2][obj])
+        bones = ()
+        if not skip and command == JOINTS and audit[2][obj] - {context.scene, collection}:
+            # A skin, constraint or other consumer may live outside this view layer.
+            skip = ('骨架有关联物体或外部引用', 'Armature has dependent objects or external references')
         if not skip and command == IMAGES and not context.space_data.axismeld_show_image_empties:
             skip = ('视区已隐藏图像空物体', 'Image empties hidden in this viewport')
         if not skip:
             skip = _protected(obj, command, cameras) or _usage(context, obj, collection, audit)
+        if not skip and command == JOINTS:
+            try:
+                skip, bones = _armature(context, obj)
+            except _ERRORS:
+                skip = ('无法确认全部骨骼状态', 'Cannot confirm all bone states')
         if not skip:
             targets.append((obj, collection, obj.use_fake_user, selected, obj == active))
         rows.append((obj.name_full, collection.name_full if collection else '', selected,
                      obj == active, skip))
         details.append((layer._id(obj), layer._id(obj.data), layer._id(collection),
-                        obj.users, obj.use_fake_user, obj.data.users if obj.data else 0))
+                        obj.users, obj.use_fake_user, obj.data.users if obj.data else 0, bones))
     rows.sort(key=lambda row: (bool(row[4]), row[0].casefold(), row[0]))
     stamp = (source, context.scene.frame_current, context.scene.frame_subframe,
              layer._id(active), tuple(details), tuple(rows))
@@ -262,6 +312,10 @@ class AXISMELD_OT_type_unlink(bpy.types.Operator):
         layout.label(text=text(context, '包括未选物体。移出的物体退出选择，若为活动项则清空活动项。',
                                'Includes unselected objects. Removed objects lose selection and active status.'),
                      translate=False)
+        if self.command == JOINTS:
+            layout.label(text=text(context, '只移出完整骨架，保留全部骨骼。任一骨骼受保护则跳过整架。',
+                                   'Keep all bones. One protected bone skips the entire armature.'),
+                         icon='ARMATURE_DATA', translate=False)
         header = layout.row()
         skip = total - self._count
         header.label(text=text(context, f'移出 {self._count} 个，跳过 {skip} 个',

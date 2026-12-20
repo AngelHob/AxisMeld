@@ -26,6 +26,7 @@ from axismeld import clip_unlink
 from axismeld import simulation_cleanup
 from axismeld import rig_cleanup
 from axismeld import material_detach
+from axismeld import dynamic_links
 from axismeld import driver_cleanup, rigid_cleanup, window_ik, window_quick_rig
 from axismeld import ink_spring
 from axismeld import ink_blend
@@ -1666,6 +1667,7 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *simulation_cleanup.classes,
             *rig_cleanup.classes,
             *material_detach.classes,
+            *dynamic_links.classes,
             *driver_cleanup.classes, *rigid_cleanup.classes, *window_ik.classes, *window_quick_rig.classes,
             *asset_cleanup.classes, *channel_cleanup.classes, *layer_cleanup.classes,
             *ink_spring.classes,

@@ -20,6 +20,7 @@ SEL_IK = 'edit.clear_selected_ik'
 SEL_CONTROLS = 'edit.clear_selected_controls'
 SEL_SCULPT = 'edit.clear_selected_sculpt'
 SEL_MATERIALS = 'edit.detach_selected_materials'
+PAIR_SPRINGS = 'edit.clear_pair_springs'
 LAYER_CHANNELS = 'edit.unlink_layer_actions'
 LAYER_STATIC = 'edit.clear_layer_static_channels'
 EXPRESSIONS = 'edit.clear_object_expressions'
@@ -39,6 +40,7 @@ _UNLINK = {
     'lights': ('DeleteAllLights', 'Unlink Lights from Scene...', 'LIGHT_DATA'),
     'image_planes': ('DeleteAllImagePlanes', 'Unlink Image Empties from Scene...', 'IMAGE_DATA'),
     'sounds': ('DeleteAllSounds', 'Unlink Speakers from Scene...', 'SPEAKER'),
+    'joints': ('DeleteAllJoints', 'Unlink Independent Static Armatures from Scene...', 'ARMATURE_DATA'),
     'strokes': ('DeleteAllStrokes', 'Unlink Static Grease Pencil Objects from Scene...', 'GREASEPENCIL'),
 }
 _UNLINK_COMMANDS = {'edit.unlink_layer_' + name: data for name, data in _UNLINK.items()}
@@ -63,6 +65,8 @@ BINDINGS = {
         SEL_SCULPT, 'Remove a managed Sphere Cast modifier on the selected mesh and keep its group and control object'),
     ('maya.common.edit.delete_all_by_type.shading_groups_and_materials', 'DeleteAllShadingGroupsAndMaterials'): (
         SEL_MATERIALS, 'Review slot links before clearing. Keep materials, slots and indices. Protect the last reference explicitly'),
+    ('maya.common.edit.delete_all_by_type.dynamic_constraints', 'DeleteAllDynamicConstraints'): (
+        PAIR_SPRINGS, 'Review enabled visible spring constraints between two selected rigid bodies. Remove checked components including limits, keep objects, and resimulate the world'),
     ('maya.common.edit.delete_by_type.non_particle_expressions', 'DeleteExpressions'): (
         EXPRESSIONS, 'Review scripted drivers on selected object transforms and custom numbers. Keep other drivers'),
     ('maya.common.edit.delete_all_by_type.non_particle_expressions', 'DeleteAllExpressions'): (
@@ -75,8 +79,10 @@ BINDINGS = {
         LAYER_JOINTS, 'Review all visible selectable rigid body constraints. Remove components and keep controller objects'),
     ('maya.common.edit.delete_all_by_type.static_channels', 'DeleteAllStaticChannels'): (
         LAYER_STATIC, 'Review all objects in this view layer, including unselected objects. Remove only constant XYZ curves matching stored and evaluated values. Automatic action ranges may shrink'),
-    **{('maya.common.edit.delete_all_by_type.' + name, data[0]): ('edit.unlink_layer_' + name, _UNLINK_HINT)
-       for name, data in _UNLINK.items()},
+    **{('maya.common.edit.delete_all_by_type.' + name, data[0]): (
+        'edit.unlink_layer_' + name,
+        'Review visible independent static armatures including unselected ones. Unlink entire rigs from this scene and keep all bones with a fake user'
+        if name == 'joints' else _UNLINK_HINT) for name, data in _UNLINK.items()},
     ('maya.common.edit.delete_by_type.channels', 'DeleteChannels'): (
         CHANNELS, 'Review selected objects and detach whole transform actions. Keep actions and keys for reassignment'),
     ('maya.common.edit.delete_all_by_type.channels', 'DeleteAllChannels'): (
@@ -110,6 +116,7 @@ LABELS = {**{key: data[1] for key, data in _UNLINK_COMMANDS.items()},
           SEL_CONTROLS: 'Remove Empty Copy Constraints on Selected Armature…',
           SEL_SCULPT: 'Remove Managed Sphere Cast…',
           SEL_MATERIALS: 'Detach Selected Mesh Materials…',
+          PAIR_SPRINGS: 'Remove Spring Constraints Between Selected Bodies…',
           EXPRESSIONS: 'Remove Selected Object Expression Drivers…',
           SCENE_EXPRESSIONS: 'Remove Scene Object Expression Drivers…',
           RIGID: 'Remove Selected Rigid Bodies…',
@@ -133,6 +140,7 @@ ICONS = {**{key: data[2] for key, data in _UNLINK_COMMANDS.items()},
          SEL_CONTROLS: 'CON_TRANSFORM',
          SEL_SCULPT: 'MOD_CAST',
          SEL_MATERIALS: 'MATERIAL',
+         PAIR_SPRINGS: 'CONSTRAINT',
          EXPRESSIONS: 'DRIVER',
          SCENE_EXPRESSIONS: 'DRIVER_TRANSFORM',
          RIGID: 'RIGID_BODY',
@@ -155,6 +163,9 @@ def _cleanup(command):
     if command in {SEL_MATERIALS}:
         from . import material_detach
         return material_detach
+    if command in {PAIR_SPRINGS}:
+        from . import dynamic_links
+        return dynamic_links
     if command in {EXPRESSIONS, EXPRESSION_OPTIONS, SCENE_EXPRESSIONS}:
         from . import driver_cleanup
         return driver_cleanup

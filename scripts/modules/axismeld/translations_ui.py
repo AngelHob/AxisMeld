@@ -6,6 +6,15 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Keep Wire Driver Rest Copy…': '保留驱动面线框基准…',
+    'Reset Skin Rest Shape on a New Copy…': '以当前外形重设新蒙皮基准…',
+    'Rebind Undeformed Skin on a Copy…': '以未变形底网重绑副本…',
+    'Show Current Skin Coverage Sphere…': '显示当前蒙皮覆盖球…',
+    'Create Capsule Copies with Radius Control…': '创建带半径主控的胶囊副本…',
+    'Copy Attachments to a Pre-Subdivision Cage…': '以细分前基础笼建立挂点副本…',
+    'Displacement-Driven Bump Shading Copy…': '位移驱动凹凸着色副本…',
+    'Remove Spring Constraints Between Selected Bodies…': '移除所选两刚体之间的弹簧约束…',
+    'Unlink Independent Static Armatures from Scene...': '从场景解除独立静态骨架链接…',
     'Drive Text / Curve Mesh Islands from Distribution…': '分布驱动文字或曲线网格岛…',
     'Sphere Paint Preset on a Copy…': '球体绘制预设（副本）…',
     'Sphere Radius, Subdivisions and Brush Settings…': '球体半径、细分和笔刷设置…',
