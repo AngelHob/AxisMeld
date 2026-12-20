@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R636
+# 主界面交互开发索引 · R251–R664
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -109,5 +109,12 @@
 | R621–624 轮廓历史 | [追加](2026-12-20-appendredo.md) · [曲线](2026-12-20-curveredo.md) · [建面](2026-12-20-polygonredo.md) · [按键路由](2026-12-20-point-history.md) | 草稿内撤回与重做都不改全局撤销栈 |
 | R625–632 快捷键编辑 | [按键分配](2026-12-20-hotkey-assign.md) · [占用](2026-12-20-keyoccupancy.md) · [搜索](2026-12-20-keysearch.md) · [新绑定](2026-12-20-unbound-keys.md) | 真实键图分模式查找。只有应用时修改，保留原生管理入口 |
 | R633–636 热盒快捷键 | [查键](2026-12-20-keyhint.md) · [留白](2026-12-20-shortcutink.md) · [可见列表](2026-12-20-hotbox-key-hints.md) | 随菜单快照刷新，空位不足转入悬停说明，不扩展菜单 |
+| R637–641 建面和切割 | [创建](2026-12-20-polysnap.md) · [追加](2026-12-20-appendsnap.md) · [多切割](2026-12-20-knifehistory.md) · [吸附查询](2026-12-20-draw-point-query.md) · [重做](2026-12-20-stroke-redo-map.md) | 绘制过程复用原生吸附，未完成笔画保留操作历史 |
+| R642–645 贝塞尔手柄 | [锚点](2026-12-20-evenanchor.md) · [变换](2026-12-20-evenmove.md) · [曲线菜单](2026-12-20-beziermenu.md) · [长度模式](2026-12-20-bezier-length-mode.md) | 持续等长仅明确开启，保留单次匹配 |
+| R646–649 大纲主菜单 | [类型](2026-12-20-treeshow.md) · [标题栏](2026-12-20-treeheader.md) · [连选](2026-12-20-treecontrol.md) · [显示与面板](2026-12-20-outliner-main-menus.md) | 原生模式不换标题栏 |
+| R650–654 大纲标记 | [对象](2026-12-20-outlineprops.md) · [树](2026-12-20-outlinetree.md) · [菜单](2026-12-20-outlineobjects.md) · [颜色](2026-12-20-outliner-labels.md) · [定位](2026-12-20-outliner-focus-key.md) | 隐藏和颜色仅作用于大纲，F 定位所选路径 |
+| R655–656、658 大纲窗口 | [区域](2026-12-20-treesplit.md) · [材质行](2026-12-20-treematerial.md) · [窗口布局](2026-12-20-outliner-window-layout.md) | 只收回相邻且可安全关闭的配对 |
+| R657、659–660 面材质 | [槽复用](2026-12-20-faceshader.md) · [右键](2026-12-20-edit-face-material-menu.md) · [属性](2026-12-20-edit-face-material-attributes.md) | 只给选中面指定材质，查看属性保留建面用的活动槽 |
+| R661–664 大纲显示 | [切向](2026-12-20-treeaxis.md) · [内容](2026-12-20-treecontent.md) · [命名空间](2026-12-20-treens.md) · [菜单](2026-12-20-outliner-content-menu.md) | 切换方向时保留两侧编辑器，短名不修改数据 |
 
-**交接边界**　本页索引截至 R636 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。
+**交接边界**　本页索引截至 R664 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。

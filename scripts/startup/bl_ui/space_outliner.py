@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
+from . import space_axismeld_outliner_content as _tree_content
 from . import space_axismeld_outliner_filters as _tree_filters
 from . import space_axismeld_outliner_objects as _tree_objects
 from bpy.props import EnumProperty
@@ -268,20 +269,14 @@ class OUTLINER_MT_axismeld_display(Menu):
         layout = self.layout
         _draw_tree_presets(layout, context, ('HIERARCHY', 'COLLECTIONS'))
         layout.separator()
-        for prop, label, chinese in (
-                ("use_filter_collection", "Collections", "集合"),
-                ("use_filter_children", "Object Children", "子对象"),
-                ("use_filter_object_content", "Object Contents", "对象内容"),
-                ("use_filter_object_data", "Object Data", "对象数据"),
-                ("use_filter_object_materials", "Assigned Materials", "已分配材质"),
-                ("use_filter_object_animation", "Animation Data", "动画数据"),
-        ):
-            row = layout.row()
-            if prop != "use_filter_collection":
-                row.enabled = space.use_filter_object and (
-                    prop in {"use_filter_object_content", "use_filter_children"} or space.use_filter_object_content)
-            row.prop(space, prop, text=_t(context, label, chinese), translate=False)
+        layout.prop(space, "use_filter_collection", text=_t(context, "Collections", "集合"), translate=False)
+        row = layout.row()
+        row.enabled = space.use_filter_object
+        row.prop(space, "use_filter_children", text=_t(context, "Object Children", "子对象"), translate=False)
+        _tree_content.draw(layout, context)
         layout.separator()
+        layout.prop(space, "axismeld_hide_namespaces",
+                    text=_t(context, "Show Namespace", "显示命名空间"), invert_checkbox=True, translate=False)
         layout.prop(space, "axismeld_ignore_hidden", text=_t(context, "Ignore Hidden in Outliner", "忽略大纲隐藏"),
                     translate=False)
         layout.prop(space, "axismeld_ignore_colors", text=_t(context, "Ignore Outliner Colors", "忽略名称颜色"),
@@ -840,6 +835,7 @@ class OUTLINER_PT_options_object_data(Panel):
 
 classes = (
     OUTLINER_OT_axismeld_display,
+    *_tree_content.classes,
     *_tree_filters.classes,
     *_tree_objects.classes,
     OUTLINER_MT_axismeld_window_layout,

@@ -5774,6 +5774,15 @@ static void rna_def_space_outliner(BlenderRNA *brna)
       prop, "Ignore Outliner Colors", "Use theme colors for object names in this Outliner");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_OUTLINER, nullptr);
 
+  prop = RNA_def_property(srna, "axismeld_hide_namespaces", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", SO_AXISMELD_HIDE_NAMESPACES);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_NO_DEG_UPDATE);
+  RNA_def_property_ui_text(
+      prop,
+      "Hide Namespaces",
+      "Show unambiguous short names for local objects, collections and materials in this Outliner");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_OUTLINER, nullptr);
+
   /* Granular restriction column option. */
   prop = RNA_def_property(srna, "show_restrict_column_enable", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "show_restrict_flags", SO_RESTRICT_ENABLE);

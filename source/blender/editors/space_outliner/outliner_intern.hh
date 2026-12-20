@@ -74,6 +74,7 @@ struct SpaceOutliner_Runtime {
 
   /** Whether the displayed tree was built with the Maya object filter. */
   bool axismeld_filter_hidden = false;
+  bool axismeld_short_names = false;
 
   SpaceOutliner_Runtime() = default;
   /** Used for copying runtime data to a duplicated space. */
@@ -112,6 +113,8 @@ enum TreeElementFlag {
   /* Child elements of the same type in the icon-row are drawn merged as one icon.
    * This flag is set for an element that is part of these merged child icons. */
   TE_ICONROW_MERGED = (1 << 7),
+  /** Draw the unambiguous local name without changing TreeElement::name. */
+  TE_AXISMELD_SHORT_NAME = (1 << 8),
 };
 ENUM_OPERATORS(TreeElementFlag);
 

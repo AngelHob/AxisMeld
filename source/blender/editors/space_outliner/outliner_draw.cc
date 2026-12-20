@@ -23,6 +23,8 @@
 #include "BLI_listbase.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_path_utils.hh"
+#include <cstring>
+
 #include "BLI_string.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_string_utils.hh"
@@ -3355,16 +3357,42 @@ static void outliner_draw_tree_element(ui::Block *block,
     GPU_blend(GPU_BLEND_NONE);
 
     /* Name. */
+    const char *display_name = te->name;
+    if ((te->flag & TE_AXISMELD_SHORT_NAME) && !(tselem->flag & TSE_TEXTBUT)) {
+      if (const char *colon = strrchr(te->name, ':'); colon && colon[1]) {
+        display_name = colon + 1;
+      }
+    }
+    const float name_width = ui::fontstyle_string_width(fstyle, display_name);
     if ((tselem->flag & TSE_TEXTBUT) == 0) {
       if (ELEM(tselem->type, TSE_RNA_PROPERTY, TSE_RNA_ARRAY_ELEM)) {
         ui::theme::get_color_blend_3ubv(TH_BACK, TH_TEXT, 0.75f, text_color);
         text_color[3] = 255;
       }
       text_color[3] *= alpha_fac;
-      ui::fontstyle_draw_simple(fstyle, startx + offsx, *starty + 5 * ufac, te->name, text_color);
+      ui::fontstyle_draw_simple(
+          fstyle, startx + offsx, *starty + 5 * ufac, display_name, text_color);
+      if (display_name != te->name) {
+        /* A tooltip-only label leaves selection, dragging and name editing to the tree. */
+        const int x = startx + offsx;
+        const int width = std::min(int(name_width), xmax - x);
+        if (width > 0) {
+          uiDefBut(block,
+                   ui::ButtonType::Label,
+                   "",
+                   x,
+                   *starty,
+                   width,
+                   UI_UNIT_Y,
+                   nullptr,
+                   0,
+                   0,
+                   te->name);
+        }
+      }
     }
 
-    offsx += int(UI_UNIT_X + ui::fontstyle_string_width(fstyle, te->name));
+    offsx += int(UI_UNIT_X + name_width);
 
     /* Closed item, we draw the icons, not when it's a scene, or master-server list though. */
     if (!TSELEM_OPEN(tselem, space_outliner)) {

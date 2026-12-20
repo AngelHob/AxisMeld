@@ -22,7 +22,9 @@
 #include "BLI_rect.hh"
 #include "BLI_set.hh"
 #include "BLI_string.hh"
+#include "BLI_string_utf8.hh"
 #include "BLI_utildefines.hh"
+#include "BLI_vector.hh"
 
 #include "BKE_collection.hh"
 #include "BKE_layer.hh"
@@ -42,6 +44,7 @@
 #include "tree/tree_display.hh"
 #include "tree/tree_element.hh"
 #include "tree/tree_element_id.hh"
+#include "tree/tree_iterator.hh"
 
 #ifdef WIN32
 #  include "BLI_math_base_c.hh" /* M_PI */
@@ -1192,6 +1195,71 @@ static void outliner_filter_tree(const Main &bmain,
                           exclude_filter);
 }
 
+static const char *axismeld_name_leaf(const char *name)
+{
+  if (!strchr(name, ':')) {
+    return name;
+  }
+  const size_t length = strlen(name);
+  const char *leaf = name;
+  for (size_t i = 0; i < length;) {
+    const bool first = name + i == leaf;
+    const uint c = BLI_str_utf8_as_unicode_step_or_error(name, length, &i);
+    if (c == BLI_UTF8_ERR || c < 32 || (c >= 127 && c <= 159) ||
+        ELEM(c, '|', '/', '\\', 0xa0, 0x2007, 0x2028, 0x2029, 0x202f, 0xfeff) ||
+        (c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e) ||
+        (c >= 0x2060 && c <= 0x206f))
+    {
+      return name;
+    }
+    if (c == ':') {
+      if (first || i == length) {
+        return name;
+      }
+      leaf = name + i;
+    }
+    else if (BLI_str_utf32_char_is_breaking_space(c) &&
+             (c != ' ' || first || i == length || name[i] == ':'))
+    {
+      return name;
+    }
+  }
+  return leaf;
+}
+
+static void axismeld_tag_short_names(SpaceOutliner &space)
+{
+  /* Count identities, not occurrences. A material can have multiple slots in the same tree. */
+  using NameKey = std::pair<short, StringRef>;
+  Map<NameKey, const ID *> owners;
+  Vector<std::pair<TreeElement *, NameKey>> candidates;
+  tree_iterator::all(space, [&](TreeElement *te) {
+    const TreeStoreElem *item = TREESTORE(te);
+    const ID *id = item->id;
+    if (!ELEM(item->type, TSE_SOME_ID, TSE_LAYER_COLLECTION) || !id ||
+        te->name != id->name + 2 || !ELEM(id->id_type(), ID_OB, ID_GR, ID_MA))
+    {
+      return;
+    }
+    const char *leaf = (ID_IS_LINKED(id) || ID_IS_OVERRIDE_LIBRARY(id)) ?
+                           te->name :
+                           axismeld_name_leaf(te->name);
+    const NameKey key{short(id->id_type()), StringRef(leaf)};
+    const ID *&owner = owners.lookup_or_add(key, id);
+    if (owner != id) {
+      owner = nullptr;
+    }
+    if (leaf != te->name) {
+      candidates.append_as(te, key);
+    }
+  });
+  for (const auto &[te, key] : candidates) {
+    if (owners.lookup(key)) {
+      te->flag |= TE_AXISMELD_SHORT_NAME;
+    }
+  }
+}
+
 static void outliner_clear_newid_from_main(Main *bmain)
 {
   ID *id_iter;
@@ -1234,11 +1302,14 @@ void outliner_build_tree(const wmWindow *window,
   }
   space_outliner->storeflag &= ~SO_TREESTORE_REBUILD;
 
-  const bool filter_hidden = space_outliner->outlinevis == SO_VIEW_LAYER &&
-                             !(space_outliner->flag & SO_AXISMELD_IGNORE_HIDDEN) && window &&
-                             screen_maya_view_interface(window);
+  const bool maya_tree = space_outliner->outlinevis == SO_VIEW_LAYER && window &&
+                         screen_maya_view_interface(window);
+  const bool filter_hidden = maya_tree && !(space_outliner->flag & SO_AXISMELD_IGNORE_HIDDEN);
+  const bool short_names = maya_tree && (space_outliner->flag & SO_AXISMELD_HIDE_NAMESPACES) &&
+                           !space_outliner->search_string[0];
   if ((region->runtime->do_draw & RGN_DRAW_NO_REBUILD) &&
-      filter_hidden == space_outliner->runtime->axismeld_filter_hidden)
+      filter_hidden == space_outliner->runtime->axismeld_filter_hidden &&
+      short_names == space_outliner->runtime->axismeld_short_names)
   {
     BLI_assert_msg(space_outliner->runtime->tree_display != nullptr,
                    "Skipping rebuild before tree was built properly, a full redraw should be "
@@ -1285,6 +1356,10 @@ void outliner_build_tree(const wmWindow *window,
 
   space_outliner->runtime->axismeld_filter_hidden = filter_hidden;
   outliner_filter_tree(*mainvar, space_outliner, scene, view_layer);
+  space_outliner->runtime->axismeld_short_names = short_names;
+  if (short_names) {
+    axismeld_tag_short_names(*space_outliner);
+  }
   outliner_restore_scrolling_position(space_outliner, region, &focus);
 
   /* `ID.newid` pointer is abused when building tree, DO NOT call #BKE_main_id_newptr_and_tag_clear

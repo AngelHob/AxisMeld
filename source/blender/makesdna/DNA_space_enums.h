@@ -160,6 +160,7 @@ enum eSpaceOutliner_Flag : short {
   /** Maya layout overrides. They never clear the object's own display metadata. */
   SO_AXISMELD_IGNORE_HIDDEN = (1 << 10),
   SO_AXISMELD_IGNORE_COLORS = (1 << 11),
+  SO_AXISMELD_HIDE_NAMESPACES = (1 << 12),
 };
 ENUM_OPERATORS(eSpaceOutliner_Flag)
 

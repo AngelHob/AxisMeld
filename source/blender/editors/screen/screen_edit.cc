@@ -661,6 +661,94 @@ static bool outliner_pane_ready(ScrArea *area, const bool execute)
   return !execute || !ed::outliner::layout_edit_pending(*space);
 }
 
+/* Reorient an existing split without exiting, copying or replacing either editor.
+ * The original area stays on the high side (top/right), as in area_split(0.5). */
+static bool outliner_reorient(wmWindow *win,
+                               bScreen *screen,
+                               ScrArea *a,
+                               ScrArea *b,
+                               const bool vertical,
+                               const bool execute)
+{
+  using namespace ed::outliner;
+  auto &pair = layout_pair(*a->spacedata.first_as<SpaceOutliner>());
+  if (vertical == (pair->axis == SCREEN_AXIS_V)) {
+    return false;
+  }
+
+  for (ScrArea *pane : {a, b}) {
+    if (pane->v1->vec.x != pane->v2->vec.x || pane->v2->vec.y != pane->v3->vec.y ||
+        pane->v3->vec.x != pane->v4->vec.x || pane->v4->vec.y != pane->v1->vec.y ||
+        pane->v1->vec.x >= pane->v3->vec.x || pane->v1->vec.y >= pane->v3->vec.y ||
+        !BKE_screen_find_edge(screen, pane->v1, pane->v2) ||
+        !BKE_screen_find_edge(screen, pane->v2, pane->v3) ||
+        !BKE_screen_find_edge(screen, pane->v3, pane->v4) ||
+        !BKE_screen_find_edge(screen, pane->v4, pane->v1))
+    {
+      return false;
+    }
+  }
+
+  /* A temporary rectangle supplies only geometry to the native split calculator. */
+  ScrArea outer{};
+  outer.v1 = b->v1;
+  outer.v2 = vertical ? a->v2 : b->v2;
+  outer.v3 = a->v3;
+  outer.v4 = vertical ? b->v4 : a->v4;
+  for (const ScrArea &other : screen->areabase) {
+    if (!ELEM(&other, a, b) && other.v1->vec.x < outer.v3->vec.x &&
+        other.v3->vec.x > outer.v1->vec.x && other.v1->vec.y < outer.v3->vec.y &&
+        other.v3->vec.y > outer.v1->vec.y)
+    {
+      return false;
+    }
+  }
+  const eScreenAxis axis = vertical ? SCREEN_AXIS_V : SCREEN_AXIS_H;
+  rcti window_rect;
+  WM_window_rect_calc(win, &window_rect);
+  const short split = screen_geom_find_area_split_point(&outer, &window_rect, axis, 0.5f);
+  if (!split || screen_geom_area_width(&outer) < 8 * UI_UNIT_X ||
+      screen_geom_area_height(&outer) < 4 * UI_UNIT_Y ||
+      (vertical ? std::min(split - outer.v1->vec.x, outer.v3->vec.x - split) < 8 * UI_UNIT_X :
+                  std::min(split - outer.v1->vec.y, outer.v3->vec.y - split) < 4 * UI_UNIT_Y))
+  {
+    return false;
+  }
+  if (!execute) {
+    return true;
+  }
+
+  auto updated = std::make_shared<LayoutPair>(*pair);
+  updated->axis = axis;
+  /* Never move the old divider vertices: an adjacent area may still use them. */
+  if (vertical) {
+    a->v4 = outer.v4;
+    b->v2 = outer.v2;
+    a->v1 = b->v4 = screen_geom_vertex_add(screen, split, outer.v1->vec.y);
+    a->v2 = b->v3 = screen_geom_vertex_add(screen, split, outer.v3->vec.y);
+  }
+  else {
+    a->v2 = outer.v2;
+    b->v4 = outer.v4;
+    a->v1 = b->v2 = screen_geom_vertex_add(screen, outer.v1->vec.x, split);
+    a->v4 = b->v3 = screen_geom_vertex_add(screen, outer.v3->vec.x, split);
+  }
+  for (ScrArea *pane : {a, b}) {
+    ScrVert *prev = pane->v4;
+    for (ScrVert *corner : {pane->v1, pane->v2, pane->v3, pane->v4}) {
+      if (!BKE_screen_find_edge(screen, prev, corner)) {
+        screen_geom_edge_add(screen, prev, corner);
+      }
+      prev = corner;
+    }
+    layout_pair(*pane->spacedata.first_as<SpaceOutliner>()) = updated;
+    ED_area_tag_redraw(pane);
+  }
+  screen->active_region = nullptr;
+  maya_panes_cleanup(screen);
+  return true;
+}
+
 static bool outliner_layout_do(bContext *C, const OutlinerLayout action, const bool execute)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
@@ -680,7 +768,7 @@ static bool outliner_layout_do(bContext *C, const OutlinerLayout action, const b
 
   using namespace ed::outliner;
   auto &pair = layout_pair(*area->spacedata.first_as<SpaceOutliner>());
-  if (action == OutlinerLayout::Single) {
+  if (action == OutlinerLayout::Single || pair.use_count() > 1) {
     if (!pair || pair.use_count() != 2 || pair->screen_uid != screen->id.session_uid ||
         pair->window_id != win->winid)
     {
@@ -701,7 +789,8 @@ static bool outliner_layout_do(bContext *C, const OutlinerLayout action, const b
         break;
       }
     }
-    if (!other || other == area || !other->spacedata.is_single() ||
+    if (!other || other == area ||
+        (action == OutlinerLayout::Single && !other->spacedata.is_single()) ||
         !outliner_pane_ready(other, execute) ||
         layout_pair(*other->spacedata.first_as<SpaceOutliner>()) != pair)
     {
@@ -721,20 +810,29 @@ static bool outliner_layout_do(bContext *C, const OutlinerLayout action, const b
     {
       return false;
     }
-    if (!execute) {
-      return true;
+    if (action != OutlinerLayout::Single) {
+      const bool ready = outliner_reorient(
+          win, screen, a, b, action == OutlinerLayout::Vertical, execute);
+      if (!ready || !execute) {
+        return ready;
+      }
     }
-    screen->active_region = nullptr;
-    pair.reset();
-    screen_area_join_exact(C, screen, area, other, dir);
-    maya_panes_cleanup(screen);
+    else {
+      if (!execute) {
+        return true;
+      }
+      screen->active_region = nullptr;
+      pair.reset();
+      screen_area_join_exact(C, screen, area, other, dir);
+      maya_panes_cleanup(screen);
+    }
   }
   else {
     const bool vertical = action == OutlinerLayout::Vertical;
     const eScreenAxis axis = vertical ? SCREEN_AXIS_V : SCREEN_AXIS_H;
     rcti window_rect;
     WM_window_rect_calc(win, &window_rect);
-    if (pair.use_count() > 1 || area->winx < (vertical ? 16 : 8) * UI_UNIT_X ||
+    if (area->winx < (vertical ? 16 : 8) * UI_UNIT_X ||
         area->winy < (vertical ? 4 : 8) * UI_UNIT_Y ||
         !screen_geom_find_area_split_point(area, &window_rect, axis, 0.5f))
     {

@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Hide Namespaces': '隐藏命名空间',
+    'Show unambiguous short names for local objects, collections and materials in this Outliner': '在当前大纲中缩短没有重名冲突的本地对象、集合和材质名称',
+    'Show Object Contents': '显示对象内容',
     'Assign Material to Selected Faces': '为选中面指定材质',
     'Material Attributes for Selected Faces': '选中面的材质属性',
     'Window Layout': '窗口布局',
