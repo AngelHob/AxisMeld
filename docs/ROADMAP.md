@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R505–R508 · 多网格方向键与独显中的定向双击（开发中）
+
+- [起点归属](development/2026-12-20-spanowner.md)接入[受限路径](development/2026-12-20-spanmask.md)。方向键用[多网格移动](development/2026-12-20-walkgroup.md)和[原生投影](development/2026-12-20-walkbatch.md)共享可见性。
+
 ## 2026-12-20 · R500–R504 · 属性编辑器内固定目标、对象约束和形状数据（开发中）
 
 - [侧栏图钉](development/2026-12-20-attribute-inline-pin.md)及[输入边界](development/2026-12-20-pinfocus.md)与[对象](development/2026-12-20-attribute-object.md)、[约束](development/2026-12-20-attrconstraints.md)和[数据](development/2026-12-20-attrshape.md)共用原生属性。

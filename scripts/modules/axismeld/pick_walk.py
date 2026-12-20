@@ -103,7 +103,12 @@ def _adjacent(bm, edges, right):
     return target
 
 
-def _active_only(context, objects, active):
+def _has_selection(obj):
+    mesh = obj.data
+    return mesh.total_vert_sel or mesh.total_edge_sel or mesh.total_face_sel
+
+
+def _group_allowed(context, objects, active):
     view = context.space_data
     if (context.active_object != active or active not in objects or active.hide_select or
             not view.overlay.show_overlays or view.overlay.show_retopology or
@@ -117,47 +122,102 @@ def _active_only(context, objects, active):
             return False
         mesh = obj.data
         if (mesh.users != 1 or mesh.library or mesh.override_library or mesh.shape_keys or
-                (obj != active and (mesh.total_vert_sel or mesh.total_edge_sel or mesh.total_face_sel))):
+                (obj.hide_select and _has_selection(obj))):
             return False
     return True
 
 
-def _visible(elements, sources, targets=(), *, expand_loop=False):
-    # Synchronous, selection-free check. No indices survive this event.
-    elements.index_update()
-    indices = ','.join(str(item.index) for group in (sources, targets) for item in group)
+def _visible(plans, face_mode, expand_loop):
+    """One synchronous depth query for all sources and destinations, including overlaps."""
+    batch = []
+    for obj, bm, sources, targets in plans:
+        elements = bm.faces if face_mode else bm.edges
+        elements.index_update()
+        indices = ','.join(str(item.index) for group in (sources, targets) for item in group)
+        batch.append(f'{obj.session_uid}:{indices}')
     try:
         check = bpy.ops.mesh.axismeld_walk_visible
         return check.poll() and 'FINISHED' in check(
-            'EXEC_DEFAULT', False, indices=indices, expand_loop=expand_loop)
-    except (AttributeError, RuntimeError):
+            'EXEC_DEFAULT', False, batch=';'.join(batch), expand_loop=expand_loop)
+    except (AttributeError, RuntimeError, TypeError, ValueError):
         return False
 
 
-def _walk_faces(mesh, arrow, multi, repeat):
-    if arrow not in {'LEFT_ARROW', 'RIGHT_ARROW'} or mesh.total_face_sel < 2:
-        return {'PASS_THROUGH'}
+def _plan(obj, arrow, face_mode, ring, expand_loop):
+    """None means unsupported, () means a boundary. Never change selection here."""
+    mesh = obj.data
     bm = bmesh.from_edit_mesh(mesh)
-    faces = [f for f in bm.faces if f.select]
-    if (len(faces) != mesh.total_face_sel or
-            mesh.total_vert_sel != len({v for f in faces for v in f.verts}) or
-            mesh.total_edge_sel != len({e for f in faces for e in f.edges})):
-        return {'PASS_THROUGH'}
-    target = pick_walk_face.target(bm, faces, arrow == 'RIGHT_ARROW')
-    if target is None:
-        return {'PASS_THROUGH'}
-    if not target or (multi and (repeat or not _visible(bm.faces, faces, target))):
-        return {'CANCELLED'}
+    if face_mode:
+        if mesh.total_face_sel < 2:
+            return None
+        sources = [f for f in bm.faces if f.select]
+        if (len(sources) != mesh.total_face_sel or
+                mesh.total_vert_sel != len({v for f in sources for v in f.verts}) or
+                mesh.total_edge_sel != len({e for f in sources for e in f.edges})):
+            return None
+        targets = pick_walk_face.target(bm, sources, arrow == 'RIGHT_ARROW')
+    else:
+        if not mesh.total_edge_sel or mesh.total_face_sel:
+            return None
+        sources = [e for e in bm.edges if e.select]
+        if (len(sources) != mesh.total_edge_sel or
+                mesh.total_vert_sel != len({v for e in sources for v in e.verts})):
+            return None
+        if expand_loop:
+            edge = sources[0]
+            if (not edge.is_contiguous or
+                    not all(_regular(v, 1 if v.is_boundary else 2, False) for v in edge.verts) or
+                    all(v.is_boundary for v in edge.verts)):
+                return None
+            return obj, bm, sources, ()
+        if ring:
+            targets = pick_walk_ring.target(bm, sources, arrow == 'UP_ARROW')
+        else:
+            targets = _adjacent(bm, sources, arrow == 'RIGHT_ARROW')
+    if not targets:
+        return targets
+    return obj, bm, sources, targets
+
+
+def _replace(plan, face_mode, history, active, *, restore=False):
+    obj, bm, sources, targets = plan
+    if restore:
+        sources, targets = targets, sources
     bm.select_history.clear()
-    for face in faces:
-        face.select_set(False)
-    for face in target:
-        face.select_set(True)
+    for item in sources:
+        item.select_set(False)
+        if not face_mode:
+            for vert in item.verts:
+                vert.select_set(False)
+    for item in targets:
+        item.select_set(True)
     bm.select_flush_mode()
-    for face in target[:2]:
-        bm.select_history.add(face)
-    bm.faces.active = target[1]
-    bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
+    for item in history:
+        bm.select_history.add(item)
+    if face_mode:
+        bm.faces.active = active
+    bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
+
+
+def _commit(operator, plans, face_mode, ring):
+    previous = []
+    try:
+        for plan in plans:
+            _, bm, _, targets = plan
+            previous.append((plan, tuple(bm.select_history), bm.faces.active))
+            _replace(plan, face_mode, targets[-2:] if ring else targets[:2],
+                     targets[1] if face_mode else None)
+    except (ReferenceError, RuntimeError, TypeError, ValueError):
+        failed = False
+        for plan, history, active in reversed(previous):
+            try:
+                _replace(plan, face_mode, history, active, restore=True)
+            except (ReferenceError, RuntimeError, TypeError, ValueError):
+                failed = True
+        if failed:
+            operator.report({'WARNING'}, 'Could not restore every mesh selection. Undo the step')
+            return {'FINISHED'}  # Keep the outer undo step for the remaining changes.
+        return {'CANCELLED'}
     return {'FINISHED'}
 
 
@@ -182,10 +242,12 @@ class AXISMELD_OT_pick_walk_loop(bpy.types.Operator):
             return skip
         objects = tuple(context.objects_in_mode)
         multi = len(objects) > 1
-        if objects != (obj,) and (not multi or not _active_only(context, objects, obj)):
+        if objects != (obj,) and (not multi or not _group_allowed(context, objects, obj)):
             return skip
-        mesh = obj.data
-        vertex_mode, edge_mode, _face_mode = context.tool_settings.mesh_select_mode
+        selected = tuple(item for item in objects if _has_selection(item))
+        if not selected:
+            return skip
+        vertex_mode, edge_mode, face_mode = context.tool_settings.mesh_select_mode
         if not edge_mode:
             view = context.space_data
             if (view.axismeld_selection_constraint != 'OFF' or view.axismeld_isolate_session or
@@ -193,56 +255,34 @@ class AXISMELD_OT_pick_walk_loop(bpy.types.Operator):
                     not obj.visible_get(view_layer=context.view_layer, viewport=view) or
                     context_view.camera_hidden(context, obj)):
                 return skip
-            if not vertex_mode:
-                return _walk_faces(mesh, event.type, multi, event.is_repeat)
-            if not mesh.total_vert_sel or not bpy.ops.mesh.axismeld_walk_vertex.poll():
+        if vertex_mode:
+            if not all(item.data.total_vert_sel for item in selected) or not bpy.ops.mesh.axismeld_walk_vertex.poll():
                 return skip
             if event.is_repeat:
                 return {'CANCELLED'}
             return bpy.ops.mesh.axismeld_walk_vertex(
                 'EXEC_DEFAULT', False, direction=event.type.removesuffix('_ARROW'))
-        if mesh.total_edge_sel == 0 or mesh.total_face_sel:
-            return skip
-        bm = bmesh.from_edit_mesh(mesh)
-        edges = [e for e in bm.edges if e.select]
-        if not edges or mesh.total_vert_sel != len({v for e in edges for v in e.verts}):
-            return skip
+
         ring = event.type in keymap.RING_FALLBACKS
-        if ring:
-            target = pick_walk_ring.target(bm, edges, event.type == 'UP_ARROW')
-            if target == ():
-                # At a genuine end, do not let a key repeat grow or shrink the ring.
-                return {'CANCELLED'}
-        elif len(edges) == 1:
-            edge = edges[0]
-            if (not edge.is_contiguous or
-                    not all(_regular(v, 1 if v.is_boundary else 2, False) for v in edge.verts) or
-                    all(v.is_boundary for v in edge.verts)):
-                return skip
-            if multi:
-                if event.is_repeat or not _visible(bm.edges, edges, expand_loop=True):
-                    return {'CANCELLED'}
-                # Match the exact delimiters of the native visibility preflight.
-                bpy.ops.mesh.select_edge_loop_multi(
-                    'EXEC_DEFAULT', False, delimit_edge_loop={'OUTER_CORNERS', 'NGONS'})
-            else:
-                bpy.ops.mesh.select_edge_loop_multi('EXEC_DEFAULT', False)
-            return {'FINISHED'} if mesh.total_edge_sel > 1 else skip
-        else:
-            target = _adjacent(bm, edges, event.type == 'RIGHT_ARROW')
-        if not target:
+        if face_mode and event.type not in {'LEFT_ARROW', 'RIGHT_ARROW'}:
             return skip
-        if multi and (event.is_repeat or not _visible(bm.edges, edges, target)):
+        expand_loop = False
+        if edge_mode:
+            singles = sum(item.data.total_edge_sel == 1 for item in selected)
+            if 0 < singles < len(selected):
+                return {'CANCELLED'}
+            expand_loop = not ring and singles == len(selected)
+
+        plans = [_plan(item, event.type, face_mode, ring, expand_loop) for item in selected]
+        if all(plan is None for plan in plans):
+            return skip
+        if not all(plans) or (multi and (event.is_repeat or not _visible(plans, face_mode, expand_loop))):
             return {'CANCELLED'}
-        bm.select_history.clear()
-        for edge in edges:
-            edge.select_set(False)
-            for v in edge.verts:
-                v.select_set(False)
-        for edge in target:
-            edge.select_set(True)
-        bm.select_flush_mode()
-        for edge in (target[-2:] if ring else target[:2]):
-            bm.select_history.add(edge)
-        bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
-        return {'FINISHED'}
+        if expand_loop:
+            if multi:
+                # Use the same walker delimiters as the visibility pass on every seed.
+                return bpy.ops.mesh.select_edge_loop_multi(
+                    'EXEC_DEFAULT', False, delimit_edge_loop={'OUTER_CORNERS', 'NGONS'})
+            bpy.ops.mesh.select_edge_loop_multi('EXEC_DEFAULT', False)
+            return {'FINISHED'} if obj.data.total_edge_sel > 1 else skip
+        return _commit(self, plans, face_mode, ring)

@@ -3841,10 +3841,16 @@ static wmOperatorStatus view3d_select_impl(bContext *C,
       return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
     }
     if (obedit->type == OB_MESH) {
-      const bool constraints = primary_pick && !center && !enumerate && vc.v3d &&
-                               (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) &&
-                               STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_window(C) &&
-                               screen_maya_layout(CTX_wm_window(C));
+      const bool maya_pick = primary_pick && !center && !enumerate && vc.v3d &&
+                             STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_window(C) &&
+                             screen_maya_view_interface(CTX_wm_window(C));
+      if (vc.v3d) {
+        /* The native pick may activate a different base with its own older history. */
+        const bool remember = maya_pick && obedit == obact && obedit->data;
+        vc.v3d->runtime.axismeld_pick_origin_uid = remember ? obedit->id.session_uid : 0;
+        vc.v3d->runtime.axismeld_pick_data_uid = remember ? obedit->data->session_uid : 0;
+      }
+      const bool constraints = maya_pick && (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK);
       changed = EDBM_select_pick(C, mval, params, constraints);
     }
     else if (obedit->type == OB_ARMATURE) {

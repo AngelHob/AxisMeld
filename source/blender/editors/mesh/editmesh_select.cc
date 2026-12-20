@@ -3022,14 +3022,17 @@ static bool axismeld_pick_span_ends(bContext *C,
                                     const wmEvent *event,
                                     Object *&r_object,
                                     BMElem *&r_start,
-                                    BMElem *&r_hit)
+                                    BMElem *&r_hit,
+                                    const ed::mesh::isolate::Mask *&r_mask)
 {
+  r_mask = nullptr;
   r_object = nullptr;
   r_start = r_hit = nullptr;
   if (!event || event->type != LEFTMOUSE || event->val != KM_DBL_CLICK ||
       event->modifier != KM_SHIFT || event->keymodifier ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_window(C) ||
-      !screen_maya_layout(CTX_wm_window(C)) || CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH)
+      !screen_maya_view_interface(CTX_wm_window(C)) ||
+      CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH)
   {
     return false;
   }
@@ -3038,7 +3041,7 @@ static bool axismeld_pick_span_ends(bContext *C,
   const ARegion *region = CTX_wm_region(C);
   Object *object = CTX_data_edit_object(C);
   if (!v3d || !region || region->regiontype != RGN_TYPE_WINDOW || !CTX_wm_region_view3d(C) ||
-      v3d->localvd || ed::mesh::isolate::active_session(v3d) ||
+      ED_view3d_axismeld_controls_hidden(C, v3d, OB_MESH) ||
       !object || object->type != OB_MESH || object != CTX_data_active_object(C))
   {
     return false;
@@ -3076,10 +3079,24 @@ static bool axismeld_pick_span_ends(bContext *C,
 
   const Vector<Base *> bases = BKE_view_layer_array_from_bases_in_edit_mode(
       *vc.bmain, vc.scene, vc.view_layer, vc.v3d);
-  if (bases.size() != 1 || bases[0]->object != object ||
-      BKE_view_layer_active_base_get(vc.view_layer) != bases[0])
+  const Base *active = BKE_view_layer_active_base_get(vc.view_layer);
+  if (!active || active->object != object || !BKE_base_is_visible(v3d, active)) {
+    return false;
+  }
+  if (bases.size() > 1 &&
+      (v3d->runtime.axismeld_pick_origin_uid != object->id.session_uid ||
+       v3d->runtime.axismeld_pick_data_uid != object->data->session_uid))
   {
     return false;
+  }
+  if (ed::mesh::isolate::active_session(v3d)) {
+    if (bases.size() != 1 || bases[0] != active) {
+      return false;
+    }
+    r_mask = ed::mesh::isolate::current_mask(C, v3d);
+    if (!r_mask) {
+      return false;
+    }
   }
 
   view3d_operator_needs_gpu(C);
@@ -3088,9 +3105,9 @@ static bool axismeld_pick_span_ends(bContext *C,
   BMVert *vert = nullptr;
   BMEdge *edge = nullptr;
   BMFace *face = nullptr;
+  int index = -1;
   if (!XRAY_FLAG_ENABLED(v3d)) {
-    int index = -1;
-    if (!EDBM_unified_findnearest(&vc, bases, &index, &vert, &edge, &face) || index != 0) {
+    if (!EDBM_unified_findnearest(&vc, bases, &index, &vert, &edge, &face)) {
       return false;
     }
   }
@@ -3098,21 +3115,21 @@ static bool axismeld_pick_span_ends(bContext *C,
     /* Re-pick the first click without X-Ray cycling to a different element underneath. */
     float distance = ED_view3d_select_dist_px();
     if (type == BM_VERT) {
-      vert = EDBM_vert_find_nearest_ex(&vc, &distance, false, false, bases, nullptr);
+      vert = EDBM_vert_find_nearest_ex(&vc, &distance, false, false, bases, &index);
     }
     else if (type == BM_EDGE) {
-      edge = EDBM_edge_find_nearest_ex(&vc, &distance, nullptr, false, false, nullptr, bases, nullptr);
+      edge = EDBM_edge_find_nearest_ex(&vc, &distance, nullptr, false, false, nullptr, bases, &index);
     }
     else {
       face = EDBM_face_find_nearest_ex(
-          &vc, &distance, nullptr, true, false, false, nullptr, bases, nullptr);
+          &vc, &distance, nullptr, true, false, false, nullptr, bases, &index);
     }
   }
 
   BMElem *hit = vert ? reinterpret_cast<BMElem *>(vert) :
                 edge ? reinterpret_cast<BMElem *>(edge) :
                        reinterpret_cast<BMElem *>(face);
-  if (hit != last->ele) {
+  if (index < 0 || index >= bases.size() || bases[index] != active || hit != last->ele) {
     return false;
   }
   r_object = object;
@@ -3131,10 +3148,14 @@ static wmOperatorStatus edbm_select_loop_invoke(bContext *C, wmOperator *op, con
     Object *object = nullptr;
     BMElem *start = nullptr;
     BMElem *hit = nullptr;
-    if (axismeld_pick_span_ends(C, event, object, start, hit)) {
+    const ed::mesh::isolate::Mask *mask = nullptr;
+    if (axismeld_pick_span_ends(C, event, object, start, hit, mask)) {
+      BMesh *bm = BKE_editmesh_bmesh_get_for_write(object);
+      if (mask) {
+        BM_mesh_elem_index_ensure(bm, BM_VERT | BM_EDGE | BM_FACE);
+      }
       Vector<BMElem *> path;
-      if (ed::mesh::axismeld_plan_span(start, hit, path)) {
-        BMesh *bm = BKE_editmesh_bmesh_get_for_write(object);
+      if (ed::mesh::axismeld_plan_span(start, hit, path, mask)) {
         BMEditMesh *em = BKE_editmesh_from_object(object);
         bool changed = false;
         for (BMElem *elem : path) {
@@ -3149,7 +3170,8 @@ static wmOperatorStatus edbm_select_loop_invoke(bContext *C, wmOperator *op, con
           return OPERATOR_CANCELLED;
         }
         RNA_boolean_set(op->ptr, "axismeld_directed", true);
-        EDBM_selectmode_flush(bm, em->selectmode);
+        const BMWalkFilter filter = ed::mesh::isolate::walk_filter(mask);
+        edbm_selectmode_flush_filtered(bm, em->selectmode, mask ? &filter : nullptr);
         BM_select_history_validate(bm);
         EDBM_uvselect_clear(bm);
         DEG_id_tag_update(object->data, ID_RECALC_SELECT);

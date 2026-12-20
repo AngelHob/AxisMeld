@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Could not restore every mesh selection. Undo the step': '部分网格的选区未能还原，请撤销这一步',
     'Pin in Attribute Editor': '在属性编辑器内固定',
     'Find Attribute Tab': '查找属性页签',
     'Fast Pan': '快速平移',

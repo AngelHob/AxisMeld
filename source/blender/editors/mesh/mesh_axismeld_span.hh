@@ -7,6 +7,8 @@
 #include "BLI_set.hh"
 #include "BLI_vector.hh"
 
+#include "ED_axismeld_isolate.hh"
+
 #include "bmesh.hh"
 
 namespace blender::ed::mesh {
@@ -129,7 +131,31 @@ inline BMFace *opposite(BMEdge *edge, BMFace *face)
 
 struct Plan {
   BMElem *hit;
+  const isolate::Mask *mask;
   Vector<BMElem *> path;
+
+  /* The mask already contains the edge and vertex closure of its faces. Do not
+   * filter the topology used by regular() or opposite() on account of side branches. */
+  bool visible(const BMElem *item) const
+  {
+    if (!mask) {
+      return true;
+    }
+    const int index = BM_elem_index_get(item);
+    if (index < 0) {
+      return false;
+    }
+    switch (item->head.htype) {
+      case BM_VERT:
+        return index < mask->verts.size() && mask->verts[index];
+      case BM_EDGE:
+        return index < mask->edges.size() && mask->edges[index];
+      case BM_FACE:
+        return index < mask->faces.size() && mask->faces[index];
+      default:
+        return false;
+    }
+  }
 
   /* False rejects the entire gesture. An unrelated axis contributes no result. */
   template<typename T, typename Connector>
@@ -143,9 +169,11 @@ struct Plan {
     for (int side = 0; side < 2 && !closed; side++) {
       T *current = start;
       Connector *via = side == 0 ? first : second;
-      while (via) {
+      /* The connector itself can be outside even if both endpoints are inside.
+       * In particular, check the final connector before closing a loop. */
+      while (via && visible(element(via))) {
         T *next = cross_one(current, via);
-        if (!next) {
+        if (!next || !visible(element(next))) {
           break;
         }
         if (next == start) {
@@ -203,9 +231,12 @@ struct Plan {
 
 }  // namespace span_detail
 
-/* The caller owns both live endpoints in one non-isolated edit mesh. No index, tag or
- * selection state is needed. For a full run the active hit need not be the last item. */
-inline bool axismeld_plan_span(BMElem *start, BMElem *hit, Vector<BMElem *> &result)
+/* The caller owns both live endpoints in one edit mesh and ensures local vertex,
+ * edge and face indices only when supplying a mask. The hit need not end a full run. */
+inline bool axismeld_plan_span(BMElem *start,
+                               BMElem *hit,
+                               Vector<BMElem *> &result,
+                               const isolate::Mask *mask = nullptr)
 {
   result.clear();
   if (!start || !hit || hit == start || start->head.htype != hit->head.htype ||
@@ -213,7 +244,10 @@ inline bool axismeld_plan_span(BMElem *start, BMElem *hit, Vector<BMElem *> &res
   {
     return false;
   }
-  span_detail::Plan plan{hit, {}};
+  span_detail::Plan plan{hit, mask, {}};
+  if (!plan.visible(start) || !plan.visible(hit)) {
+    return false;
+  }
   switch (start->head.htype) {
     case BM_VERT: {
       BMVert *vert = reinterpret_cast<BMVert *>(start);

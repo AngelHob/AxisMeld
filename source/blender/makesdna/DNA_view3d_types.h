@@ -828,6 +828,10 @@ struct View3D_Runtime {
   float last_sync_time = 0;
   float last_submission_time = 0;
 
+  /** Owner before the first click of a possible Shift double-click. No live edit handles. */
+  unsigned int axismeld_pick_origin_uid = 0;
+  unsigned int axismeld_pick_data_uid = 0;
+
   /** A zeroed runtime uses the native scale. */
   float axismeld_manipulator_size = 0;
 
