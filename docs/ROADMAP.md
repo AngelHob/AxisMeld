@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R531–R537 · 视区和专业菜单可把常用操作放到工具架（开发中）
+
+- [从视区加入工具架](development/2026-12-20-panel-to-shelf.md)串起[视区正文](development/2026-12-20-panerows.md)、[鼠标手势](development/2026-12-20-panecapture.md)与[专业菜单](development/2026-12-20-workflowshelf.md)。功能开发阶段，未编译或验收。
+
 ## 2026-12-20 · R527–R530 · 热盒标题与对应菜单共用中键重复记录（开发中）
 
 - [Space 标题中键](development/2026-12-20-hotbox-title-mmb.md)已接主栏、视区栏与原生热盒。跨入口行为及回归随功能完成后统一验证。

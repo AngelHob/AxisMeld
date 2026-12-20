@@ -12139,6 +12139,30 @@ static int shelf_drag_event(bContext *C, const wmEvent *event, void *data)
   return WM_UI_HANDLER_BREAK;
 }
 
+/* A menu handler can run outside its originating header. Use the posted area, not
+ * the current mouse position, and never dereference a stale area pointer. */
+static std::string panel_shelf_source(bContext *C, wmWindow *win, Button *but)
+{
+  if (!win || win->parent || !but->block->handle || !block_is_menu(but->block) ||
+      block_is_pie_menu(but->block) || block_is_popover(but->block) ||
+      but->type == ButtonType::Pulldown || (!but->optype && !but->rnaprop))
+  {
+    return {};
+  }
+  const auto key = button_context_string_get(but, "axismeld_panel_shelf_key");
+  if (!key || key->size() < 2 || (*key)[0] != '#' || !screen_maya_layout(win)) {
+    return {};
+  }
+  if (bScreen *screen = CTX_wm_screen(C)) {
+    for (ScrArea &area : screen->areabase) {
+      if (&area == but->block->handle->ctx_area && area.spacetype == SPACE_VIEW3D) {
+        return key->c_str();
+      }
+    }
+  }
+  return {};
+}
+
 static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
 {
   if (event->val != KM_PRESS || !but || (but->flag & (BUT_DISABLED | UI_HIDDEN)))
@@ -12172,7 +12196,15 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
   /* On a toolkit command, an explicit shelf gesture must never fall through to
    * the modeling operation, even in a floating panel without a shelf. */
   const auto capture = button_context_string_get(but, "axismeld_toolkit_capture");
+  const std::string panel_key = (add || event->modifier == 0) ?
+                                    panel_shelf_source(C, win, but) :
+                                    std::string();
+  const bool from_panel = !panel_key.empty();
   const auto unavailable = [&]() {
+    if (add && from_panel) {
+      BKE_report(CTX_wm_reports(C), RPT_WARNING, "Show the main shelf before adding an item.");
+      return true;
+    }
     if (capture && !capture->is_empty()) {
       BKE_report(CTX_wm_reports(C), RPT_WARNING, capture->c_str());
       return true;
@@ -12183,7 +12215,10 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     return unavailable();
   }
   std::string key;
-  if (but->opptr && RNA_struct_find_property(but->opptr, "axismeld_shelf_key")) {
+  if (from_panel) {
+    key = panel_key;
+  }
+  else if (but->opptr && RNA_struct_find_property(but->opptr, "axismeld_shelf_key")) {
     key = RNA_string_get(but->opptr, "axismeld_shelf_key");
   }
   else if (event->type == MIDDLEMOUSE && event->modifier == 0 && !win->parent && but->optype &&
@@ -12231,7 +12266,7 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     /* A shelf button may have its own appearance. Copy that slot, never reconstruct
      * it from just the action key. Other menu additions keep their original route. */
     const auto stamp = button_context_string_get(but, "axismeld_shelf_drag");
-    if (stamp && !stamp->is_empty() && but->opptr &&
+    if (!from_panel && stamp && !stamp->is_empty() && but->opptr &&
         RNA_struct_find_property(but->opptr, "axismeld_shelf_index") &&
         RNA_struct_find_property(after->opptr, "route"))
     {
@@ -12248,9 +12283,10 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     drag->key = key;
     drag->start[0] = event->xy[0];
     drag->start[1] = event->xy[1];
-    drag->source = but->opptr && RNA_struct_find_property(but->opptr, "axismeld_shelf_index") ?
-                       RNA_int_get(but->opptr, "axismeld_shelf_index") :
-                       -1;
+    drag->source = -1;
+    if (!from_panel && but->opptr && RNA_struct_find_property(but->opptr, "axismeld_shelf_index")) {
+      drag->source = RNA_int_get(but->opptr, "axismeld_shelf_index");
+    }
     if (drag->source >= 0) {
       const auto token = button_context_string_get(but, "axismeld_shelf_drag");
       if (!token || token->is_empty()) {

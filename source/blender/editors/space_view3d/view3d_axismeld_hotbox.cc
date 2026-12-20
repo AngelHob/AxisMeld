@@ -4698,7 +4698,12 @@ static wmOperatorStatus list_click(bContext *C, wmOperator *op, const wmEvent *e
   }
   const MenuNode *node = hotbox_find_node(data.snapshot.menus, data.list_row);
   wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_hotbox_shelf", true);
-  if (!node || !ot || !ui::axismeld_shelf_visible(data.window)) {
+  if (!node || !node->enabled || node->kind != MenuKind::Command ||
+      CTX_data_view_layer(C) != data.component_view_layer ||
+      std::find(data.open_path.begin(), data.open_path.end(), data.list_owner) ==
+          data.open_path.end() ||
+      !ot || !ui::axismeld_shelf_visible(data.window))
+  {
     BKE_report(CTX_wm_reports(C), RPT_WARNING, "Use a static command with the main shelf visible");
     return close_guard(C, op, true);
   }
@@ -4932,7 +4937,9 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     if (event->type == LEFTMOUSE && event->modifier == (KM_CTRL | KM_SHIFT) &&
         ISKEYBOARD(data.trigger) && screen_maya_layout(data.window) && !data.open_path.empty() &&
         (data.open_path.front().starts_with("common.") ||
-         data.open_path.front().starts_with("modeling.")) &&
+         data.open_path.front().starts_with("modeling.") ||
+         data.open_path.front().starts_with("pane.") ||
+         data.open_path.front().starts_with("flow.")) &&
         rect.native_menu && !rect.native_menu_standalone && !rect.direction_label &&
         !rect.option_box && !rect.companion && !rect.owner.empty() && node &&
         node->enabled && node->kind == MenuKind::Command)

@@ -185,9 +185,11 @@ class AXISMELD_MT_view_along_axis(Menu):
             return
         token = menubar_runtime.source_token(context)
         from axismeld import panel_repeat
+        from . import space_axismeld_shelf as shelf
         for key, (label, _, _) in viewport_actions.AXIS_VIEWS.items():
             row = self.layout.row()
             panel_repeat.mark_view(row, context, key, token)
+            shelf.panel_row(row, context, key)
             row.enabled, reason = menubar_runtime.available(context, 'command', key, token)
             op = row.operator(AXISMELD_OT_menubar_execute.bl_idname, text=label, translate=False)
             op.kind, op.key, op.token = 'command', key, token
@@ -206,6 +208,8 @@ def _view_command(layout, context, key, token, *, checked=False, label=None):
     _, path, hint = viewport_actions.COMMANDS[key]
     row = layout.row()
     panel_repeat.mark_view(row, context, key, token)
+    from . import space_axismeld_shelf as shelf
+    shelf.panel_row(row, context, key)
     row.enabled, reason = menubar_runtime.available(context, 'command', key, token)
     kwargs = {}
     if checked:
@@ -367,10 +371,13 @@ def draw_compact_view(layout, context):
     frame = layout.column()
     _shortcut_context(frame, source)
     all_row = frame.row()
+    from . import space_axismeld_shelf as shelf
     panel_repeat.mark_view(all_row, context, 'view.frame_all', token)
+    shelf.panel_row(all_row, context, 'view.frame_all')
     all_row.operator("view3d.view_all", text=iface('Frame All', MENU_CONTEXT), translate=False).center = False
     selected = frame.row()
     panel_repeat.mark_view(selected, context, 'view.focus_selected', token)
+    shelf.panel_row(selected, context, 'view.focus_selected')
     selected.operator("view3d.view_selected", text=iface('Frame Selection', MENU_CONTEXT), translate=False)
     if context.space_data.region_quadviews:
         layout.operator("view3d.view_selected", text="Frame Selected (Quad View)").use_all_regions = True
@@ -1297,6 +1304,8 @@ def _draw_item(layout, context, node):
             caption = svg_creation.label(context)
         if kind in {'command', 'action'} and key:
             _search_names(body, node, caption)
+        if kind == 'command' and key and node.get('id') and available:
+            body.context_string_set('axismeld_menu_marking', '#' + node['id'])
         op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=caption,
                            text_ctxt=_caption_context(node), icon=_icon(node))
         op.kind, op.key, op.token, op.reason = kind, key, token, reason or node.get('reason', '')

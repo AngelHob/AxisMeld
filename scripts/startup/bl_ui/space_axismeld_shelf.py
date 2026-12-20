@@ -6,7 +6,7 @@ from pathlib import Path
 import bpy
 from bpy.types import Menu, Operator
 from bpy.props import IntProperty, StringProperty
-from axismeld import shelf_config, menubar_runtime, popup_choices
+from axismeld import shelf_config, menubar_runtime, pane_shelf, popup_choices
 from . import space_axismeld_menubar as bar
 from . import space_axismeld_shelf_marking as shelf_marking
 from .space_axismeld_layout import _PRIMITIVES, _TOOLS, _TARGETS, _SHELVES, _t, _button, is_maya
@@ -15,6 +15,10 @@ _DEFAULTS = {en: keys.split() for en, _, keys in _SHELVES}
 _NAMES = {en: zh for en, zh, _ in _SHELVES}
 _COMMANDS = {'#' + key: node for key, node in bar._NODES.items()
              if node.get('kind') in {'command', 'action'} and (node.get('command') or node.get('action_key'))}
+_PANEL_ROWS, _panel_nodes = pane_shelf.build(_COMMANDS, extra=pane_shelf.DIRECT)
+_COMMANDS.update(_panel_nodes)
+_PANEL_KEYS = {command: key for _, key, command in _PANEL_ROWS.values()}
+del _panel_nodes
 # Preserve saved shelf slots that used the former free-handle alias without offering new ones.
 _LEGACY_UNEVEN = '#maya.modeling.curves.bezier_curves.tangent_options.uneven_anchor_tangents'
 _BROKEN = '#maya.modeling.curves.bezier_curves.tangent_options.break_anchor_tangents'
@@ -360,6 +364,14 @@ class AXISMELD_OT_shelf_drop(_Shelf, Operator):
                                  move_from=source[0] if route == 'move' else None)
 
 
+def panel_row(layout, context, command):
+    """Tag exactly one real menu button. Its existing operator/property owns a plain click."""
+    key = _PANEL_KEYS.get(command)
+    if (key and context.area and context.area.type == 'VIEW_3D' and is_maya(context) and
+            not getattr(context, 'is_menu_search', False)):
+        layout.context_string_set('axismeld_panel_shelf_key', key)
+
+
 class AXISMELD_OT_hotbox_shelf(_Shelf, Operator):
     bl_idname = 'axismeld.hotbox_shelf'
     bl_label = 'Add to Shelf'
@@ -371,14 +383,28 @@ class AXISMELD_OT_hotbox_shelf(_Shelf, Operator):
     def execute(self, context):
         from axismeld.maya_menu_catalog import MAYA_SHELF_ROWS
 
-        entry = MAYA_SHELF_ROWS.get(self.row)
-        key = '#' + entry[1] if entry else ''
+        command = self.command
+        if self.row.startswith('flow.'):
+            from axismeld import hotbox_runtime, hotbox_workflow, workflow_shelf
+            binding = hotbox_workflow.binding(self.row)
+            if (not binding or command != self.row or
+                    binding.row not in hotbox_workflow.rows(hotbox_runtime._settings)):
+                return {'CANCELLED'}
+            entry = workflow_shelf.lookup(self.row, binding, _COMMANDS)
+            key = entry[1] if entry else ''
+            command = binding.key
+        elif self.row in _PANEL_ROWS:
+            entry = _PANEL_ROWS[self.row]
+            key = entry[1]
+        else:
+            entry = MAYA_SHELF_ROWS.get(self.row)
+            key = '#' + entry[1] if entry else ''
         node = _COMMANDS.get(key, {})
         kind = node.get('kind')
-        identity = node.get('command') if kind == 'command' else node.get('action_key')
+        identity = node.get('action_key') if kind == 'action' else node.get('command')
         token = menubar_runtime.source_token(context)
-        if (not entry or entry[0] != self.owner or entry[2] != self.command or
-                not token or key not in _ALLOWED or identity != self.command or
+        if (not entry or entry[0] != self.owner or entry[2] != command or
+                not token or key not in _ALLOWED or identity != command or
                 not menubar_runtime.available(context, kind, identity, token)[0]):
             self.report({'WARNING'}, _t(context, 'Use a static command with the main shelf visible',
                                         '请显示主工具架并选择可用的固定命令'))
@@ -800,6 +826,8 @@ def _label(key, context):
         return _t(context, 'Separator', '分隔线')
     if key.startswith('#'):
         node = _COMMANDS[key]
+        if node.get('command') == pane_shelf.pane_renderer.MENU:
+            return _t(context, 'Scene Renderer', '场景渲染器')
         return bar.iface(node['label'], bar._caption_context(node))
     entry = _TARGETS[key[1:]] if key.startswith('@') else (_TOOLS.get(key) or _PRIMITIVES[key])
     return _t(context, *entry[:2])

@@ -177,6 +177,9 @@ def _from_token(context, token, needs_viewport):
 
 
 def _backend(kind, key):
+    if kind == 'pane_shelf':
+        from . import pane_shelf
+        return pane_shelf if key in pane_shelf.DIRECT else None
     if kind == 'command':
         if key in edit_keys.ROWS:
             return edit_keys

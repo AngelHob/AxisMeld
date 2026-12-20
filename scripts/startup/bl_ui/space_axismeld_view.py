@@ -766,6 +766,14 @@ def _isolation_choice(layout, panel, tag, name, state, *, label=None):
     op.proof = proofs.get(tag, '')
 
 
+def _panel_row(row, context, command):
+    # Stamp only this button. The previous state used for middle-click is separate.
+    from . import space_axismeld_shelf as shelf
+    if command:
+        shelf.panel_row(row, context, command)
+    return row
+
+
 def _draw_isolation_bookmarks(layout, context, panel, *, hotbox=False):
     faces = context.mode == 'EDIT_MESH'
     try:
@@ -778,8 +786,9 @@ def _draw_isolation_bookmarks(layout, context, panel, *, hotbox=False):
             label = (_t(context, 'Bookmark Current Faces', '为当前面建立书签') if faces else
                      _t(context, 'Bookmark Current Objects', '为当前对象建立书签'))
             for automatic in (True, False):
-                op = add.operator('axismeld.isolation_bookmark', text=label if automatic else '',
-                                  translate=False, icon='ADD' if automatic else 'PREFERENCES')
+                button = _panel_row(add.row(align=True), context, viewport_actions.BOOKMARK) if automatic else add
+                op = button.operator('axismeld.isolation_bookmark', text=label if automatic else '',
+                                     translate=False, icon='ADD' if automatic else 'PREFERENCES')
                 op.kind = face_isolation.KIND if faces else 'ISOLATE'
                 op.action, op.auto_name = 'CREATE', automatic
                 op.source = _isolation_source(panel)
@@ -851,12 +860,13 @@ class VIEW3D_MT_axismeld_isolate(Menu):
 
     def draw(self, context):
         self.layout.operator_context = 'INVOKE_REGION_WIN'
-        isolate(self.layout, context)
+        isolate(_panel_row(self.layout.row(), context, 'display.isolate'), context)
         view = context.space_data
         for command, (prop, english, chinese) in viewport_actions.AUTO_LOAD.items():
             if viewport_actions.command_state(context, command) is not None:
                 auto = self.layout.row()
                 auto.enabled = _auto_load_allowed(context)
+                _panel_row(auto, context, command)
                 auto.prop(view, prop, text=_t(context, english, chinese), translate=False)
         if (getattr(view, 'axismeld_isolate_auto_selected', False) and
                 not getattr(view, 'axismeld_isolate_auto_new', True)):
@@ -864,12 +874,14 @@ class VIEW3D_MT_axismeld_isolate(Menu):
                                       '自动加载选定对象优先'), icon='INFO', translate=False)
         self.layout.separator()
         source = _isolation_source(_isolation_panel(context))
-        for action, (_, label) in ISOLATE_ACTIONS.items():
-            op = self.layout.operator('axismeld.isolate_members', text=label)
+        for action, (command, label) in ISOLATE_ACTIONS.items():
+            row = _panel_row(self.layout.row(), context, command)
+            op = row.operator('axismeld.isolate_members', text=label)
             op.action, op.source = action, source
         self.layout.separator()
         previous = self.layout.row()
         previous.enabled = isolation.has_previous(context)
+        _panel_row(previous, context, viewport_actions.ISOLATION_PREVIOUS)
         previous.operator('axismeld.isolation_recall', text=_t(context, 'Previous Isolated Objects',
                           '上一组隔离对象'), icon='LOOP_BACK', translate=False).source = source
         self.layout.menu('VIEW3D_MT_axismeld_isolation_bookmarks', text=_t(context, 'Bookmarks', '书签'),
@@ -877,6 +889,7 @@ class VIEW3D_MT_axismeld_isolate(Menu):
 
 
 def _filter_item(layout, context, action):
+    _panel_row(layout, context, 'display.viewport_' + action.lower())
     label, attribute = VIEWPORT_FILTERS[action]
     checked = viewport_filter_checked(context.space_data, action)
     if action == 'IMAGE_PLANES':
@@ -928,6 +941,7 @@ class VIEW3D_MT_axismeld_viewport(Menu):
                     state = command_state(context, command)
                     row = layout.row()
                     row.enabled = state is not None
+                    _panel_row(row, context, command)
                     repeat.mark(row, context, repeat.SHOW, command, source)
                     row.operator('axismeld.m3_setting', text=_t(context, en, zh), translate=False,
                                  icon='CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT').action = command
@@ -936,7 +950,8 @@ class VIEW3D_MT_axismeld_viewport(Menu):
                     repeat.mark(row, context, repeat.SHOW, action, source)
                     _filter_item(row, context, action)
         layout.separator()
-        layout.popover(panel='VIEW3D_PT_object_type_visibility', text=_t(context, 'Object Types', '对象类型'))
+        row = _panel_row(layout.row(), context, 'view.object_types')
+        row.popover(panel='VIEW3D_PT_object_type_visibility', text=_t(context, 'Object Types', '对象类型'))
 
 
 def _preset_file():
@@ -1163,10 +1178,12 @@ def _draw_presets(layout, context, *, recall_only=False):
             row = layout.row()
             row.enabled = _preset_enabled(action, flags, profiles, active)
             text = _t(context, en, zh) + ' · ' + active
+            _panel_row(row, context, 'display.preset_' + action.lower())
             op = row.operator('axismeld.viewport_preset', text=text, translate=False)
             op.action, op.name, op.revision = action, active, revision
     row = layout.row()
     row.enabled = _preset_enabled('SAVE', flags, profiles, active)
+    _panel_row(row, context, 'display.preset_save')
     op = row.operator('axismeld.viewport_preset', text=_t(context, 'Save Current Selection…', '保存当前选区…'),
                       icon='ADD', translate=False)
     op.action, op.revision = 'SAVE', revision
@@ -1191,6 +1208,7 @@ class VIEW3D_MT_axismeld_playblast_display(Menu):
             row = self.layout.row()
             row.enabled = allowed
             icon = 'NONE' if check is None else ('CHECKBOX_HLT' if check else 'CHECKBOX_DEHLT')
+            _panel_row(row, context, key)
             _shortcut_context(row, source)
             op = row.operator('axismeld.menubar_execute', text=_t(context, en, zh), translate=False, icon=icon)
             op.kind, op.key, op.token, op.reason = 'command', key, token, hint
@@ -1209,18 +1227,21 @@ class VIEW3D_MT_axismeld_show(Menu):
                     text=_t(context, 'Playblast Display', '拍屏显示'), translate=False)
         layout.separator()
         layout.label(text=_t(context, 'Viewport Presets', '视口预设'), translate=False)
-        _filter_item(layout, context, 'ALL')
-        _filter_item(layout, context, 'NONE')
+        _filter_item(layout.row(), context, 'ALL')
+        _filter_item(layout.row(), context, 'NONE')
         _draw_presets(layout, context)
         layout.separator()
-        layout.popover(panel='VIEW3D_PT_overlay', text=_t(context, 'Overlays', '叠加层'))
+        row = _panel_row(layout.row(), context, 'view.overlay_settings')
+        row.popover(panel='VIEW3D_PT_overlay', text=_t(context, 'Overlays', '叠加层'))
         edit_overlay = viewport_actions.EDIT_OVERLAYS.get(context.mode)
         if edit_overlay:
             _, panel, english, chinese = viewport_actions.POPOVERS[edit_overlay]
             row = layout.row()
             row.enabled = context.space_data.overlay.show_overlays
+            _panel_row(row, context, edit_overlay)
             row.popover(panel=panel, text=_t(context, english, chinese), translate=False)
-        layout.popover(panel='VIEW3D_PT_gizmo_display', text=_t(context, 'Gizmos', '操纵器'))
+        row = _panel_row(layout.row(), context, 'view.gizmo_settings')
+        row.popover(panel='VIEW3D_PT_gizmo_display', text=_t(context, 'Gizmos', '操纵器'))
         view = context.space_data
         source = repeat.token(context)
         for prop in ('show_text', 'show_stats', 'show_relationship_lines'):
@@ -1229,29 +1250,38 @@ class VIEW3D_MT_axismeld_show(Menu):
             row.prop(view.overlay, prop)
 
 
+def _shade_command(flat, selected):
+    if selected:
+        return viewport_actions.FLAT_SELECTION if flat else viewport_actions.SHADED_SELECTION
+    return viewport_actions.FLAT_MESH if flat else 'view.shaded'
+
+
 def _shading_modes(layout, context, *, icons=False):
     view = context.space_data
     shading = view.shading
-    if not getattr(view, 'axismeld_mesh_bounds', False):
-        if icons:
-            layout.prop(shading, 'type', text='', expand=True)
-        else:
-            layout.prop(shading, 'type', expand=True)
+    boxed = bool(getattr(view, 'axismeld_mesh_bounds', False))
+    if icons and not boxed:
+        layout.prop(shading, 'type', text='', expand=True)
         return
-    # Solid still backs the box overlay. Keep the native engine's available
-    # choices, with an explicit, unpressed way back to Solid in that same slot.
+    # Only the menu needs one context per mode. Solid's command also clears
+    # flat and selected-only overrides; don't assign it when the RNA button would keep them.
+    commands = {'WIREFRAME': 'view.wireframe', 'MATERIAL': viewport_actions.PREVIEW_MATERIAL}
+    if not (getattr(view, 'axismeld_flat_triangles', False) or
+            getattr(view, 'axismeld_shade_selected', False)):
+        commands['SOLID'] = 'view.shaded'
     for mode in ('WIREFRAME', 'SOLID', 'MATERIAL', 'RENDERED'):
         label = bpy.types.UILayout.enum_item_name(shading, 'type', mode)
         if not label:
             continue
-        if mode == 'SOLID':
-            back = layout.row(align=True)
+        button = layout if icons else _panel_row(layout.column(align=True), context, commands.get(mode))
+        if boxed and mode == 'SOLID':
+            back = button.row(align=True)
             back.operator_context = 'EXEC_REGION_WIN'
             op = back.operator('wm.context_set_boolean', text='' if icons else label, translate=False,
                                icon='SHADING_SOLID', depress=False)
             op.data_path, op.value = 'space_data.axismeld_mesh_bounds', False
         else:
-            layout.prop_enum(shading, 'type', mode, text='' if icons else label, translate=False)
+            button.prop_enum(shading, 'type', mode, text='' if icons else label, translate=False)
 
 
 class VIEW3D_MT_axismeld_shading(Menu):
@@ -1271,6 +1301,7 @@ class VIEW3D_MT_axismeld_shading(Menu):
             entry = self.layout.row()
             ready, reason = menubar_runtime.available(context, 'command', key, source)
             entry.enabled = bool(source and ready)
+            _panel_row(entry, context, key)
             repeat.mark(entry, context, repeat.SHADING, key, source)
             toggle = entry.operator('axismeld.menubar_execute', text=iface(viewport_actions.BOUNDS_LABEL, MENU_CONTEXT),
                                     icon='RADIOBUT_ON' if boxed else 'RADIOBUT_OFF', translate=False)
@@ -1283,16 +1314,21 @@ class VIEW3D_MT_axismeld_shading(Menu):
                 entry = self.layout.row()
                 ready, reason = menubar_runtime.available(context, 'command', key, source)
                 entry.enabled = bool(source and ready)
+                _panel_row(entry, context, key)
                 op = entry.operator('axismeld.menubar_execute', text=iface(label, MENU_CONTEXT),
                                     translate=False, icon='RADIOBUT_OFF')
                 op.kind, op.key, op.token = 'command', key, source
                 op.reason = reason or viewport_actions.COMMANDS[key][2]
         elif flat_viewport.available(context)[0]:
             view = context.space_data
+            flat = getattr(view, 'axismeld_flat_triangles', False)
+            assign_mode = not getattr(view, 'axismeld_vertex_lighting', 0)
             scoped = getattr(view, 'axismeld_shade_selected', False)
             allowed = flat_viewport.available(context, viewport_actions.SHADED_SELECTION)[0]
             if scoped or allowed:
                 row = self.layout.row()
+                if assign_mode:
+                    _panel_row(row, context, _shade_command(flat, not scoped))
                 repeat.mark(row, context, repeat.SHADING, 'axismeld_shade_selected', source)
                 row.prop(view, 'axismeld_shade_selected',
                          text=_t(context, 'Shade Selected Meshes Only', '仅着色选中网格'), translate=False)
@@ -1300,6 +1336,8 @@ class VIEW3D_MT_axismeld_shading(Menu):
                 label = (viewport_actions.SELECTION_LABELS[viewport_actions.FLAT_SELECTION] if scoped else
                          viewport_actions.FLAT_MESH_LABEL)
                 row = self.layout.row()
+                if assign_mode:
+                    _panel_row(row, context, _shade_command(not flat, scoped))
                 repeat.mark(row, context, repeat.SHADING, 'axismeld_flat_triangles', source)
                 row.prop(view, 'axismeld_flat_triangles', text=iface(label, MENU_CONTEXT), translate=False)
         self.layout.separator()
@@ -1318,13 +1356,15 @@ class VIEW3D_MT_axismeld_shading(Menu):
                 if context.mode == 'POSE':
                     row = self.layout.row()
                     row.enabled = bool(token and menubar_runtime.available(context, 'command', key, token)[0])
+                    _panel_row(row, context, key)
                     op = row.operator('axismeld.menubar_execute', text=iface('Cycle Bone Display', MENU_CONTEXT),
                                       translate=False, icon='ARMATURE_DATA')
                     op.kind, op.key, op.token, op.reason = 'command', key, token, viewport_actions.COMMANDS[key][2]
                 continue
             if key == viewport_actions.SMOOTH_WIRE:
-                self.layout.popover(panel=viewport_actions.PANEL_NAMES[key],
-                                    text=iface(viewport_actions.SMOOTH_WIRE_LABEL, MENU_CONTEXT), translate=False)
+                row = _panel_row(self.layout.row(), context, key)
+                row.popover(panel=viewport_actions.PANEL_NAMES[key],
+                            text=iface(viewport_actions.SMOOTH_WIRE_LABEL, MENU_CONTEXT), translate=False)
                 continue
             if key in toggles:
                 label, hint = toggles[key]
@@ -1336,6 +1376,7 @@ class VIEW3D_MT_axismeld_shading(Menu):
                 self.layout.separator()
             pair = self.layout.row(align=True) if key == viewport_actions.FOG else None
             row = pair.row(align=True) if pair is not None else self.layout.row()
+            _panel_row(row, context, key)
             state = None if apply else menubar_runtime.state(context, 'command', key, token)
             blocked = viewport_actions.shading_block(context, key)
             if state and state[0] == 'checkbox':
@@ -1356,7 +1397,8 @@ class VIEW3D_MT_axismeld_shading(Menu):
                 edit.kind, edit.key, edit.token = 'command', option, token
                 edit.reason = reason or viewport_actions.COMMANDS[option][2]
         self.layout.separator()
-        self.layout.popover(panel='VIEW3D_PT_shading', text=_t(context, 'Shading Settings', '着色设置'))
+        row = _panel_row(self.layout.row(), context, 'view.shading_settings')
+        row.popover(panel='VIEW3D_PT_shading', text=_t(context, 'Shading Settings', '着色设置'))
 
 
 class VIEW3D_MT_axismeld_lighting(Menu):
@@ -1367,7 +1409,10 @@ class VIEW3D_MT_axismeld_lighting(Menu):
         if shading.type == 'SOLID':
             modes = self.layout.column(align=True)
             repeat.mark(modes, context, repeat.LIGHTING, 'light.' + shading.light)
-            modes.prop(shading, 'light', expand=True)
+            commands = {mode: key for key, mode in viewport_actions._LIGHTING.items()}
+            for mode in ('STUDIO', 'MATCAP', 'FLAT'):
+                row = _panel_row(modes.column(align=True), context, commands.get(mode))
+                row.prop_enum(shading, 'light', mode)
             from axismeld import menubar_runtime
             from axismeld.translations import iface
             # Header menus must never fall back to a larger viewport in another area.
@@ -1380,6 +1425,7 @@ class VIEW3D_MT_axismeld_lighting(Menu):
             state = menubar_runtime.state(context, 'command', key, token) if token else None
             ready, reason = menubar_runtime.available(context, 'command', key, token)
             toggle.enabled = bool(token and ready and state)
+            _panel_row(toggle, context, key)
             repeat.mark(toggle, context, repeat.LIGHTING, key, token)
             op = toggle.operator('axismeld.menubar_execute', text=iface(path[-1], MENU_CONTEXT),
                                  translate=False, icon='CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT')
@@ -1392,6 +1438,7 @@ class VIEW3D_MT_axismeld_lighting(Menu):
             self.layout.separator()
             row = self.layout.row()
             row.enabled = enabled
+            _panel_row(row, context, key)
             repeat.mark(row, context, repeat.LIGHTING, key, token)
             op = row.operator('axismeld.menubar_execute', text=iface(path[-1], MENU_CONTEXT),
                               translate=False, icon='CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT')
@@ -1415,6 +1462,7 @@ class VIEW3D_MT_axismeld_lighting(Menu):
                     _, path, hint = viewport_actions.COMMANDS[key]
                     state = states[key]
                     row = self.layout.row()
+                    _panel_row(row, context, key)
                     if previous and previous != key:
                         repeat.mark(row, context, repeat.LIGHTING, shading.type + '.' + previous, source)
                     row.enabled = bool(token and state and menubar_runtime.available(context, 'command', key, token)[0])
@@ -1425,14 +1473,20 @@ class VIEW3D_MT_axismeld_lighting(Menu):
                 self.layout.separator()
             else:
                 row = self.layout.row()
+                if viewport_actions._scene_lights(context):
+                    command = (viewport_actions.NO_SCENE_LIGHTS if getattr(shading, 'use_scene_lights' + suffix)
+                               else viewport_actions.SCENE_LIGHTS)
+                    _panel_row(row, context, command)
                 repeat.mark(row, context, repeat.LIGHTING, 'use_scene_lights' + suffix)
                 row.prop(shading, 'use_scene_lights' + suffix)
             row = self.layout.row()
+            _panel_row(row, context, viewport_actions.SCENE_WORLD)
             repeat.mark(row, context, repeat.LIGHTING, 'use_scene_world' + suffix)
             row.prop(shading, 'use_scene_world' + suffix)
         else:
             self.layout.label(text=_t(context, 'Wireframe uses no lights', '线框模式不使用灯光'))
-        self.layout.popover(panel='VIEW3D_PT_shading_lighting', text=_t(context, 'Lighting Settings', '照明设置'))
+        row = _panel_row(self.layout.row(), context, 'view.lighting_settings')
+        row.popover(panel='VIEW3D_PT_shading_lighting', text=_t(context, 'Lighting Settings', '照明设置'))
 
 
 def draw_menus(layout, context):

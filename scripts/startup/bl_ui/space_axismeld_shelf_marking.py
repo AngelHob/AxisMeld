@@ -47,12 +47,43 @@ def _action(item):
     return actions[0] if len(actions) == 1 else ''
 
 
+_MENU_INDEX = -2
+
+
+def _menu_source(context, key):
+    from axismeld import menubar_runtime
+    from . import space_axismeld_menubar as bar
+
+    if (not key.startswith('#') or key.endswith('.options') or
+            context.area.type != 'TOPBAR' or not bar.enabled(context) or
+            context.window.workspace != context.workspace or
+            context.window.view_layer != context.view_layer or
+            ui._hidden_bars(context) & ui._BAR_BITS['MAIN_MENU']):
+        return None
+    style = ui._top_menu_set(context)
+    node = bar._NODES.get(key[1:])
+    if (style == 'BLENDER' or not node or node['id'] != key[1:] or
+            node.get('kind') != 'command' or not node.get('command') or
+            node['command'].endswith('.options')):
+        return None
+    token = menubar_runtime.source_token(context)
+    source = menubar_runtime._from_token(context, token, True)
+    if source:
+        return token, source.area.spaces.active.as_pointer(), style, node['command']
+    return None
+
+
 def _source(context, tab, index, key, *, check_disk=False):
     from . import space_axismeld_shelf as shelf
 
     if not context.window or not context.area or not ui.is_maya(context):
         return None
-    if tab:
+    if not tab and index == _MENU_INDEX:
+        revision = _menu_source(context, key)
+        if not revision:
+            return None
+        item = key
+    elif tab:
         items = shelf.pages().get(tab, ())
         if (shelf._problem or tab != shelf.active(context) or not 0 <= index < len(items) or
                 shelf_config.action(items[index]) != key):
@@ -102,6 +133,22 @@ def draw_toolbox(layout, context, key):
     """Call in the existing axismeld_toolbox_add branch of _status_context."""
     if key and key == getattr(context, 'axismeld_toolbox_add', ''):
         _button(layout, context, '', -1, key)
+
+
+def draw_menu(layout, context, key):
+    """Only the original static button has a valid button_operator at draw time."""
+    if (not isinstance(key, str) or not context.window or not context.area or
+            not ui.is_maya(context) or getattr(context, 'is_menu_search', False)):
+        return
+    button = getattr(context, 'button_operator', None)
+    if (getattr(button, 'axismeld_shelf_key', '') != key or
+            getattr(button, 'axismeld_shelf_index', None) != -1 or
+            getattr(button, 'kind', '') != 'command'):
+        return
+    source = _menu_source(context, key)
+    if (source and getattr(button, 'token', '') == source[0] and
+            getattr(button, 'key', '') == source[3]):
+        _button(layout, context, '', _MENU_INDEX, key)
 
 
 def _caption(action, menus, zh):
