@@ -6,6 +6,8 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Dissolve Highlighted Edge': '溶解高亮边',
+    'Join the faces on the highlighted Multi-Cut edge without removing its vertices': '合并多切割高亮边两侧的面，保留端点',
     'Import Marking Menus': '导入标记菜单',
     'Export Marking Menus': '导出标记菜单',
     'Marking Menu Files': '标记菜单文件',

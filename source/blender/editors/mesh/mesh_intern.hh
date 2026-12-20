@@ -224,6 +224,7 @@ void MESH_OT_face_split_by_edges(wmOperatorType *ot);
 /* *** `editmesh_knife.cc` *** */
 
 void MESH_OT_knife_tool(wmOperatorType *ot);
+void MESH_OT_axismeld_knife_dissolve(wmOperatorType *ot);
 void MESH_OT_knife_project(wmOperatorType *ot);
 /**
  * \param use_tag: When set, tag all faces inside the polylines.

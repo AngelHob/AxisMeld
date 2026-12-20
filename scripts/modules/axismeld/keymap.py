@@ -378,6 +378,19 @@ def generate_keymaps(base, bindings):
             if not any(overlaps(event, shift_drag) for _, event, _ in items):
                 items.append(('mesh.knife_tool', shift_drag, {
                     'properties': [('wait_for_input', True), ('axismeld_shift_slice', True)]}))
+            # Only the idle Knife gets first refusal. Keep both Mesh fallbacks intact.
+            for key in ('BACK_SPACE', 'DEL'):
+                press = {'type': key, 'value': 'PRESS'}
+                if key == 'DEL' and bindings.get('edit.delete') != baseline_bindings()['edit.delete']:
+                    continue
+                if any(overlaps(event, press) for _, event, _ in items):
+                    continue
+                if any(event and overlaps(event, press) and (key != 'DEL' or command != 'edit.delete') and
+                       any(target in {'Mesh', '3D View', '3D View Generic', 'Object Non-modal', 'AxisMeld Hotbox'}
+                           for target in command_targets(command))
+                       for command, event in binding_events(bindings)):
+                    continue
+                items.append(('mesh.axismeld_knife_dissolve', press, None))
         if (name == '3D View Tool: Edit Mesh, Bisect' and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
             # Only interactive Bisect. Poll one native selection gesture or fall through to the cut.

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R593–R596 · 多切割可直接溶解鼠标下高亮的内部边（开发中）
+
+- [多切割空闲入口](development/2026-12-20-multicut-edge-entry.md) 关联[边溶解](development/2026-12-20-knifeedge.md)、[高亮拾取](development/2026-12-20-knifehover.md)与[键图](development/2026-12-20-knifedel.md)。
+
 ## 2026-12-20 · R589–R592 · 多切割的栅格和顶点吸附延伸到普通放点（开发中）
 
 - [多切割首点与按住吸附](development/2026-12-20-multicut-held-targets.md) 结合[候选](development/2026-12-20-knifetarget.md)、[短按](development/2026-12-20-knifehold.md)和[键位提示](development/2026-12-20-knifekeys.md)。

@@ -1463,6 +1463,40 @@ class _defs_edit_mesh:
 
     @ToolDef.from_fn
     def knife():
+        def dissolve_keys(configs, tool_map):
+            # The two stock Mesh fallbacks differ in the Maya preset.
+            shortcuts = {}
+            fallback = set()
+            blocked = set()
+            for name in (tool_map.name, 'Mesh', '3D View', '3D View Generic', 'Object Non-modal',
+                         'Window', 'Screen', 'Frames', 'AxisMeld Hotbox'):
+                km = configs.user.keymaps.get(name)
+                if not km or km.region_type != 'WINDOW' or km.is_modal:
+                    continue
+                if (name not in {tool_map.name, 'Mesh'} and not km.is_user_modified and
+                        not (configs.addon and configs.addon.keymaps.get(name))):
+                    continue
+                for item in km.keymap_items:
+                    key = item.type
+                    if (key not in {'BACK_SPACE', 'DEL'} or not item.active or item.key_modifier != 'NONE' or
+                            not item.any and 1 in (item.ctrl, item.alt, item.shift, item.oskey, item.hyper)):
+                        continue
+                    if (item.value != 'PRESS' or item.any or item.id <= 0 or
+                            item.is_user_modified or item.is_user_defined):
+                        blocked.add(key)
+                    elif (name == tool_map.name and key not in shortcuts and
+                          item.idname == 'mesh.axismeld_knife_dissolve'):
+                        shortcuts[key] = item.to_string(compact=True)
+                    elif (name == 'Mesh' and key not in fallback and
+                          ((key == 'BACK_SPACE' and item.idname == 'wm.call_menu' and
+                            item.properties.name == 'VIEW3D_MT_edit_mesh_delete') or
+                           (key == 'DEL' and item.idname == 'axismeld.command' and
+                            item.properties.command == 'edit.delete'))):
+                        fallback.add(key)
+                    else:
+                        blocked.add(key)
+            return " / ".join(label for key, label in shortcuts.items() if key in fallback and key not in blocked)
+
         def snap_keys_available(configs, tool_map):
             # The ordinary LMB item already accepts a held X/V. Never add a second binding.
             if tool_map.is_user_modified or tool_map.space_type != 'VIEW_3D' or tool_map.is_modal:
@@ -1631,6 +1665,13 @@ class _defs_edit_mesh:
                             row = hints.row(align=True)
                             row.label(text=titles[mode], translate=False)
                             row.label(text=item.to_string(compact=True), translate=False)
+                        if (bpy.context.mode == 'EDIT_MESH' and bpy.context.area and
+                                bpy.context.area.type == 'VIEW_3D' and is_maya_panel(bpy.context)):
+                            shortcut = dissolve_keys(bpy.context.window_manager.keyconfigs, tool_map)
+                            if shortcut:
+                                row = (hints or layout).row(align=True)
+                                row.label(text=_t(bpy.context, "Dissolve Hover Edge", "溶解高亮边"), translate=False)
+                                row.label(text=shortcut, translate=False)
             if show_extra:
                 layout.popover("TOPBAR_PT_tool_settings_extra", text="...")
         return dict(

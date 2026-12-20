@@ -46,6 +46,7 @@
 #include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
+#include "BKE_lib_id.hh"
 #include "BKE_library.hh"
 #include "BKE_main.hh"
 #include "BKE_mesh_types.hh"
@@ -69,6 +70,7 @@
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
+#include "ED_transform_snap_object_context.hh"
 #include "ED_view3d.hh"
 
 #include "WM_api.hh"
@@ -76,6 +78,7 @@
 #include "WM_toolsystem.hh"
 #include "WM_types.hh"
 
+#include "DNA_layer_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DNA_screen_types.h"
@@ -7150,9 +7153,22 @@ struct KnifePreviewGeometry {
   }
 };
 
+/* Only a freshly re-picked edge may be used for an edit. Keep no BMesh pointers. */
+struct KnifeHighlight {
+  int window;
+  uint workspace, scene, object, mesh;
+  uint64_t version;
+  int2 xy, vertices;
+  float3 point;
+  float2 line[2];
+
+  bool operator==(const KnifeHighlight &) const = default;
+};
+
 struct KnifePreview {
   ARegion *region;
   wmPaintCursor *cursor;
+  std::optional<KnifeHighlight> highlight;
   std::optional<KnifePreviewGeometry> geometry;
 };
 
@@ -7218,7 +7234,9 @@ static bool knife_preview_geometry_prepare(KnifePreview &preview, KnifeTool_OpDa
   return true;
 }
 
-static void knife_preview_marker(const KnifeTool_OpData &data, const float2 &offset)
+static void knife_preview_marker(const KnifeTool_OpData &data,
+                                 const float2 &offset,
+                                 const KnifeHighlight *highlight = nullptr)
 {
   const KnifePosData &hit = data.curr;
   if (!hit.vert && !hit.edge && !(data.colors.domain_points && hit.bmface)) {
@@ -7229,7 +7247,25 @@ static void knife_preview_marker(const KnifeTool_OpData &data, const float2 &off
   const float scale = UI_SCALE_FAC;
   const uint pos = GPU_vertformat_attr_add(immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
-  if (hit.edge && !hit.vert) {
+  if (highlight) {
+    const float width = GPU_line_width_get();
+    for (const bool outline : {true, false}) {
+      GPU_line_width((outline ? 4.0f : 2.0f) * scale);
+      if (outline) {
+        immUniformColor3ub(20, 20, 20);
+      }
+      else {
+        immUniformColor3ubv(data.colors.marker[1]);
+      }
+      immBegin(GPU_PRIM_LINES, 2);
+      for (const float2 &end : highlight->line) {
+        immVertex2fv(pos, end + offset);
+      }
+      immEnd();
+    }
+    GPU_line_width(width);
+  }
+  else if (hit.edge && !hit.vert) {
     /* A short highlight near the visible point avoids painting a long line over other faces. */
     const float width = GPU_line_width_get();
     GPU_line_width(2.0f * scale);
@@ -7821,32 +7857,123 @@ static bool knife_loop_insert(KnifeTool_OpData &data, const float2 &mval, const 
   return true;
 }
 
-static void knife_preview_draw(bContext *C,
-                               const int2 &xy,
-                               const float2 & /*tilt*/,
-                               void *customdata)
+/* Knife's BVH covers the visible edit cages. Keep other foreground geometry
+ * out of the destructive shortcut even when the cutting tool allows X-ray. */
+static bool knife_highlight_visible(KnifeTool_OpData &data)
 {
-  KnifePreview &preview = *static_cast<KnifePreview *>(customdata);
-  if (preview.region != CTX_wm_region(C)) {
-    return;
-  }
-  wmWindow *win = CTX_wm_window(C);
-  const wmEvent *event = win->runtime->eventstate;
-  wmOperatorType *ot = WM_operatortype_find("MESH_OT_knife_tool", false);
-  if (!event) {
-    return;
-  }
-  if (const wmOperator *modal = WM_operator_find_modal_by_type(win, ot)) {
-    const auto *stroke = static_cast<const KnifeTool_OpData *>(modal->customdata);
-    if (!stroke || !knife_restart_loop(C, *stroke, *event, LEFTMOUSE)) {
-      return;
-    }
-  }
-  const int loop = event->modifier ? knife_loop_hover_mode(C, *event) : KNIFE_LOOP_OFF;
-  if (event->modifier && !loop) {
-    return;
+  const KnifePosData &hit = data.curr;
+  const bool through = data.cut_through;
+  data.cut_through = false;
+  const bool visible = point_is_visible(
+      &data, hit.cage, hit.mval, bm_elem_from_knife_edge(hit.edge));
+  data.cut_through = through;
+  if (!visible) {
+    return false;
   }
 
+  const ViewContext &vc = data.vc;
+  float3 origin, direction;
+  if (!ED_view3d_win_to_ray_clipped(
+          vc.depsgraph, vc.region, vc.v3d, hit.mval, origin, direction, true))
+  {
+    return false;
+  }
+  float depth = math::dot(hit.cage - origin, direction) - KNIFE_FLT_EPS;
+  if (!(depth > 0.0f)) {
+    return false;
+  }
+  using namespace ed::transform;
+  SnapObjectParams params{};
+  params.snap_target_select = SCE_SNAP_TARGET_NOT_ACTIVE | SCE_SNAP_TARGET_NOT_EDITED;
+  SnapObjectContext *snap = snap_object_context_create();
+  float3 location;
+  const bool blocked = snap_object_project_ray(
+      snap, vc.depsgraph, vc.v3d, &params, origin, direction, &depth, location, nullptr);
+  snap_object_context_destroy(snap);
+  return !blocked;
+}
+
+static bool knife_preview_highlight(bContext *C,
+                                    KnifeTool_OpData &data,
+                                    const int2 &xy,
+                                    KnifeHighlight &result)
+{
+  const KnifePosData &hit = data.curr;
+  const ViewContext &vc = data.vc;
+  const WorkSpace *workspace = CTX_wm_workspace(C);
+  if (!workspace || !data.colors.domain_points || (U.flag & USER_AXISMELD_BLENDER_UI) ||
+      data.isolation.session || hit.vert || !hit.bmface || hit.is_space() || !hit.edge ||
+      hit.edge->is_invalid || !hit.edge->e || hit.edge->v1->ob_index != hit.ob_index ||
+      hit.edge->v2->ob_index != hit.ob_index || !BLI_rcti_isect_pt_v(&vc.region->winrct, xy))
+  {
+    return false;
+  }
+
+  BMEdge *edge = hit.edge->e;
+  BMFace *a, *b;
+  if (BM_elem_flag_test(edge, BM_ELEM_HIDDEN) || !BM_edge_is_contiguous(edge) ||
+      !BM_edge_face_pair(edge, &a, &b) || a == b || !ELEM(hit.bmface, a, b) ||
+      BM_elem_flag_test(a, BM_ELEM_HIDDEN) || BM_elem_flag_test(b, BM_ELEM_HIDDEN) ||
+      (data.only_select && (!BM_elem_flag_test(a, BM_ELEM_SELECT) ||
+                            !BM_elem_flag_test(b, BM_ELEM_SELECT))))
+  {
+    return false;
+  }
+
+  Object *object = data.objects[hit.ob_index];
+  const Base *base = BKE_view_layer_base_find(vc.view_layer, object);
+  if (!base || !BKE_base_is_visible(vc.v3d, base) || !(base->flag & BASE_SELECTABLE) ||
+      !object->data || ID_REAL_USERS(object->data) != 1 ||
+      ID_IS_LINKED(object) || ID_IS_OVERRIDE_LIBRARY(object) ||
+      ID_IS_LINKED(object->data) || ID_IS_OVERRIDE_LIBRARY(object->data) ||
+      !BKE_id_is_editable(vc.bmain, &object->id) || !BKE_id_is_editable(vc.bmain, object->data) ||
+      ED_view3d_axismeld_camera_hidden(C, object))
+  {
+    return false;
+  }
+
+  const auto clip = V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR | V3D_PROJ_TEST_CLIP_BB;
+  float2 screen;
+  if (ED_view3d_project_float_global(vc.region, hit.cage, screen, clip | V3D_PROJ_TEST_CLIP_WIN) !=
+      V3D_PROJ_RET_OK)
+  {
+    return false;
+  }
+  result.window = CTX_wm_window(C)->winid;
+  result.workspace = workspace->id.session_uid;
+  result.scene = vc.scene->id.session_uid;
+  result.object = object->id.session_uid;
+  result.mesh = object->data->session_uid;
+  result.version = DEG_get_update_count(vc.depsgraph);
+  result.xy = xy;
+  result.point = hit.cage;
+  const KnifeVert *ends[] = {hit.edge->v1, hit.edge->v2};
+  for (int i = 0; i < 2; i++) {
+    const KnifeVert *end = ends[i];
+    if (!end->v || BM_elem_flag_test(end->v, BM_ELEM_HIDDEN) ||
+        ED_view3d_project_float_global(vc.region, end->cageco, result.line[i], clip) !=
+            V3D_PROJ_RET_OK ||
+        math::length_squared(result.line[i] - screen) <= square_f(KNIFE_FLT_EPS_PX_VERT))
+    {
+      return false;
+    }
+    result.vertices[i] = BM_elem_index_get(end->v);
+  }
+  const rctf bounds = {0.0f, float(vc.region->winx - 1), 0.0f, float(vc.region->winy - 1)};
+  return BLI_rctf_clamp_segment(&bounds, result.line[0], result.line[1]) &&
+         knife_highlight_visible(data);
+}
+
+/* All transient wrappers belong to this query, including when invoked outside a draw. */
+template<typename Visit>
+static void knife_preview_query(bContext *C,
+                                KnifePreview &preview,
+                                const int2 &xy,
+                                wmOperatorType *ot,
+                                const wmEvent &event,
+                                const int loop,
+                                Visit visit)
+{
   KnifeTool_OpData data{};
   data.vc = em_setup_viewcontext(C);
   data.scene = data.vc.scene;
@@ -7906,13 +8033,11 @@ static void knife_preview_draw(bContext *C,
         (!has_props || RNA_boolean_get(&props, "axismeld_maya_modifiers")))
     {
       knife_point_snap_init(
-          C, data, WM_keymap_active(CTX_wm_manager(C), ot->modalkeymap), *event);
+          C, data, WM_keymap_active(CTX_wm_manager(C), ot->modalkeymap), event);
     }
     const bool snap_first = data.axismeld_snap_first;
     knife_start_cut(&data, mouse);
-    knife_step_marks(data, snap_first);
-    knife_preview_marker(data, offset);
-    knife_draw_edge_percent(data, offset);
+    visit(data, offset, snap_first);
   }
 
   BLI_mempool_destroy(data.refs);
@@ -7922,6 +8047,92 @@ static void knife_preview_draw(bContext *C,
   for (const int i : data.objects.index_range()) {
     preview.geometry->positions[i] = std::move(data.objects_info[i].positions_cage);
   }
+}
+
+static void knife_preview_draw(bContext *C,
+                               const int2 &xy,
+                               const float2 & /*tilt*/,
+                               void *customdata)
+{
+  KnifePreview &preview = *static_cast<KnifePreview *>(customdata);
+  if (preview.region != CTX_wm_region(C)) {
+    return;
+  }
+  preview.highlight.reset();
+  wmWindow *win = CTX_wm_window(C);
+  const wmEvent *event = win->runtime->eventstate;
+  wmOperatorType *ot = WM_operatortype_find("MESH_OT_knife_tool", false);
+  if (!event || !ot) {
+    return;
+  }
+  const wmOperator *modal = WM_operator_find_modal_by_type(win, ot);
+  if (modal) {
+    const auto *stroke = static_cast<const KnifeTool_OpData *>(modal->customdata);
+    if (!stroke || !knife_restart_loop(C, *stroke, *event, LEFTMOUSE)) {
+      return;
+    }
+  }
+  const int loop = event->modifier ? knife_loop_hover_mode(C, *event) : KNIFE_LOOP_OFF;
+  if (event->modifier && !loop) {
+    return;
+  }
+
+  knife_preview_query(C, preview, xy, ot, *event, loop, [&](KnifeTool_OpData &data,
+                                                          const float2 &offset,
+                                                          const bool snap_first) {
+    KnifeHighlight highlight;
+    const bool full = !modal && !event->keymodifier &&
+                      knife_preview_highlight(C, data, xy, highlight);
+    knife_step_marks(data, snap_first);
+    knife_preview_marker(data, offset, full ? &highlight : nullptr);
+    if (full) {
+      preview.highlight = highlight;
+    }
+    knife_draw_edge_percent(data, offset);
+  });
+}
+
+/* The operator checks the key event's own modifiers. A stale highlight must consume
+ * Delete, even after a refresh invalidated the geometry before the next redraw. */
+static BMEdge *knife_highlighted_edge(bContext *C,
+                                      const int2 &xy,
+                                      Object *&r_object,
+                                      bool &r_stale)
+{
+  r_object = nullptr;
+  r_stale = false;
+  ARegion *region = CTX_wm_region(C);
+  wmGizmoMap *map = region ? region->runtime->gizmo_map : nullptr;
+  wmGizmoGroup *group = map ? WM_gizmomap_group_find(map, "MESH_GGT_knife_preview") : nullptr;
+  auto *preview = group ? static_cast<KnifePreview *>(group->customdata) : nullptr;
+  if (!preview || preview->region != region || !preview->highlight) {
+    return nullptr;
+  }
+
+  r_stale = true;
+  wmWindow *win = CTX_wm_window(C);
+  wmOperatorType *ot = WM_operatortype_find("MESH_OT_knife_tool", true);
+  if (!preview->geometry || preview->highlight->xy != xy || !ot || !knife_preview_poll(C) ||
+      !win->runtime->eventstate || win->runtime->eventstate->modifier ||
+      WM_operator_find_modal_by_type(win, ot))
+  {
+    return nullptr;
+  }
+
+  /* The window's current keymodifier can already be the shortcut key itself. */
+  wmEvent event = *win->runtime->eventstate;
+  event.keymodifier = EVENT_NONE;
+  BMEdge *edge = nullptr;
+  knife_preview_query(C, *preview, xy, ot, event, KNIFE_LOOP_OFF,
+                      [&](KnifeTool_OpData &data, const float2 &, bool) {
+    KnifeHighlight current;
+    if (knife_preview_highlight(C, data, xy, current) && current == *preview->highlight) {
+      edge = data.curr.edge->e;
+      r_object = data.objects[data.curr.ob_index];
+      r_stale = false;
+    }
+  });
+  return edge;
 }
 
 static void knife_preview_refresh(const bContext * /*C*/, wmGizmoGroup *group)
@@ -7953,6 +8164,112 @@ static void MESH_GGT_knife_preview(wmGizmoGroupType *type)
       MEM_delete(state);
     };
   };
+}
+
+/* Called only with a fresh preview hit. The caller owns the undo step and must
+ * discard all cached element pointers after an attempted topology change. */
+static bool knife_dissolve_highlighted(bContext *C, Object *object, BMEdge *edge)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  if (!view || !object || !edge || object->type != OB_MESH || !object->data ||
+      !(object->mode & OB_MODE_EDIT) || ID_REAL_USERS(object->data) != 1 || ID_IS_LINKED(object) ||
+      ID_IS_LINKED(object->data) || ID_IS_OVERRIDE_LIBRARY(object) ||
+      ID_IS_OVERRIDE_LIBRARY(object->data) || !ID_IS_EDITABLE(object) ||
+      !ID_IS_EDITABLE(object->data) || ed::mesh::isolate::active_session(view))
+  {
+    return false;
+  }
+
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  const Base *base = BKE_view_layer_base_find(layer, object);
+  if (!base || !(base->flag & BASE_SELECTABLE) || !BKE_base_is_visible(view, base)) {
+    return false;
+  }
+
+  BMEditMesh *em = BKE_editmesh_from_object(object);
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(object);
+  if (!em || !bm || BMO_error_get(bm, nullptr, nullptr, nullptr)) {
+    return false;
+  }
+
+  /* Preview can span multiple edit objects. Check membership without dereferencing
+   * the supplied edge or assuming its element index is up to date. */
+  BMIter iter;
+  BMEdge *item;
+  bool owned = false;
+  BM_ITER_MESH (item, &iter, bm, BM_EDGES_OF_MESH) {
+    if (item == edge) {
+      owned = true;
+      break;
+    }
+  }
+  if (!owned || BM_elem_flag_test(edge, BM_ELEM_HIDDEN) || !BM_edge_is_contiguous(edge) ||
+      edge->l->f == edge->l->radial_next->f ||
+      !(len_squared_v3v3(edge->v1->co, edge->v2->co) > 0.0f))
+  {
+    return false;
+  }
+
+  /* The two directed loops traverse the shared edge in opposite directions.
+   * Skipping each shared half-edge gives the exact ordered boundary of the join. */
+  Vector<BMVert *> boundary;
+  Set<BMVert *> seen;
+  for (BMLoop *side : {edge->l, edge->l->radial_next}) {
+    if (BM_elem_flag_test(side->f, BM_ELEM_HIDDEN) || side->f->len < 3 ||
+        !(BM_face_calc_area(side->f) > 0.0f))
+    {
+      return false;
+    }
+    for (BMLoop *loop = side->next; loop != side; loop = loop->next) {
+      if (BM_elem_flag_test(loop->v, BM_ELEM_HIDDEN) ||
+          BM_elem_flag_test(loop->e, BM_ELEM_HIDDEN) || !is_finite_v3(loop->v->co) ||
+          !seen.add(loop->v))
+      {
+        return false;
+      }
+      boundary.append(loop->v);
+    }
+  }
+  if (BM_face_exists(boundary.data(), int(boundary.size()))) {
+    return false;
+  }
+
+  const int verts = bm->totvert, edges = bm->totedge, faces = bm->totface;
+  BMBackup backup = EDBM_redo_state_store(bm);
+  BM_custom_loop_normals_to_vector_layer(bm);
+  BMHeader *target = &edge->head;
+  const bool dissolved = BMO_op_callf(bm,
+                                       BMO_FLAG_DEFAULTS,
+                                       "dissolve_edges edges=%eb use_verts=%b use_face_split=%b",
+                                       &target,
+                                       1,
+                                       false,
+                                       false);
+  /* The operator can finish without joining anything. Never reuse the old edge
+   * or face pointers here, even when the overall element counts look right. */
+  BMFace *joined = nullptr;
+  if (dissolved && !BMO_error_get(bm, nullptr, nullptr, nullptr) && bm->totvert == verts &&
+      bm->totedge == edges - 1 && bm->totface == faces - 1)
+  {
+    joined = BM_face_exists(boundary.data(), int(boundary.size()));
+  }
+  const float area = joined ? BM_face_calc_area(joined) : 0.0f;
+  const bool ok = area > 0.0f && std::isfinite(area);
+  if (ok) {
+    BM_custom_loop_normals_from_vector_layer(bm, false);
+    EDBM_redo_state_free(&backup);
+  }
+  else {
+    BMO_error_clear(bm);
+    EDBM_redo_state_restore_and_free(&backup, em, bm, false);
+  }
+  EDBMUpdate_Params params{};
+  params.calc_looptris = true;
+  params.calc_normals = true;
+  params.is_destructive = true;
+  EDBM_update(id_cast<Mesh *>(object->data), &params);
+  return ok;
 }
 
 /** \} */
@@ -8035,6 +8352,119 @@ static bool knife_shift_slice_face(KnifeTool_OpData &data, const wmEvent &event)
   BMFace *face = knife_bvh_raycast(&data, origin, direction, 0.0f, &distance, nullptr, nullptr);
   return face && !BM_elem_flag_test(face, BM_ELEM_HIDDEN) &&
          (!data.only_select || BM_elem_flag_test(face, BM_ELEM_SELECT));
+}
+
+/* Preserve both fallback actions: the native menu and the preset's Delete Selected.
+ * Key overrides and add-on accelerators always run on their original route. */
+static bool knife_dissolve_binding(bContext *C, const wmEvent &event)
+{
+  wmWindowManager *wm = CTX_wm_manager(C);
+  const wmKeyMap *tool = WM_keymap_find_all(
+      wm, "3D View Tool: Edit Mesh, Knife", SPACE_VIEW3D, RGN_TYPE_WINDOW);
+  if (!tool || (tool->flag & KEYMAP_USER_MODIFIED)) {
+    return false;
+  }
+  bool found = false;
+  for (const wmKeyMapItem &item : tool->items) {
+    if ((item.flag & KMI_INACTIVE) || !WM_event_match(&event, &item)) {
+      continue;
+    }
+    if (found || item.id <= 0 || (item.flag & KMI_USER_MODIFIED) ||
+        !STREQ(item.idname, "MESH_OT_axismeld_knife_dissolve"))
+    {
+      return false;
+    }
+    found = true;
+  }
+  if (!found) {
+    return false;
+  }
+  bool fallback = false;
+  for (const char *name : {"Mesh", "Object Non-modal", "3D View", "3D View Generic",
+                           "AxisMeld Hotbox", "Frames", "Screen", "Window"})
+  {
+    wmKeyMap *map = WM_keymap_find_all_spaceid_or_empty(wm, name, SPACE_VIEW3D, RGN_TYPE_WINDOW);
+    if (!map || !WM_keymap_poll(C, map)) {
+      continue;
+    }
+    for (const wmKeyMapItem &item : map->items) {
+      if ((item.flag & KMI_INACTIVE) || !WM_event_match(&event, &item)) {
+        continue;
+      }
+      if (fallback || !STREQ(name, "Mesh") || item.id <= 0 ||
+          (item.flag & KMI_USER_MODIFIED) || !item.ptr)
+      {
+        return false;
+      }
+      const bool menu = STREQ(item.idname, "WM_OT_call_menu") &&
+                        RNA_string_get(item.ptr, "name") == "VIEW3D_MT_edit_mesh_delete";
+      const bool direct = event.type == EVT_DELKEY && STREQ(item.idname, "AXISMELD_OT_command") &&
+                          RNA_string_get(item.ptr, "command") == "edit.delete";
+      if (!menu && !direct) {
+        return false;
+      }
+      fallback = true;
+    }
+  }
+  return fallback;
+}
+
+static bool knife_dissolve_poll(bContext *C)
+{
+  if ((U.flag & USER_AXISMELD_BLENDER_UI) || !knife_preview_poll(C) ||
+      !ED_view3d_axismeld_maya_panel(C))
+  {
+    return false;
+  }
+  wmOperatorType *knife = WM_operatortype_find("MESH_OT_knife_tool", true);
+  return knife && !WM_operator_find_modal_by_type(CTX_wm_window(C), knife);
+}
+
+static wmOperatorStatus knife_dissolve_invoke(bContext *C,
+                                              wmOperator * /*op*/,
+                                              const wmEvent *event)
+{
+  ARegion *region = CTX_wm_region(C);
+  if (!ELEM(event->type, EVT_BACKSPACEKEY, EVT_DELKEY) || event->val != KM_PRESS ||
+      event->modifier || event->keymodifier || !region || region->regiontype != RGN_TYPE_WINDOW ||
+      BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) != region ||
+      !knife_dissolve_binding(C, *event))
+  {
+    return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+  }
+  if (event->flag & WM_EVENT_IS_REPEAT) {
+    return OPERATOR_CANCELLED;
+  }
+
+  wmGizmoMap *map = region->runtime->gizmo_map;
+  wmGizmoGroup *group = map ? WM_gizmomap_group_find(map, "MESH_GGT_knife_preview") : nullptr;
+  Object *object = nullptr;
+  bool stale = false;
+  BMEdge *edge = group ? knife_highlighted_edge(C, int2(event->xy), object, stale) : nullptr;
+  if (stale) {
+    /* The user saw a different edge. Never fall through to deleting a selection. */
+    ED_region_tag_redraw(region);
+    return OPERATOR_CANCELLED;
+  }
+  if (!object || !edge) {
+    return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+  }
+
+  /* Neither a successful join nor a rollback may leave borrowed geometry in the cursor. */
+  knife_preview_refresh(C, group);
+  const bool changed = knife_dissolve_highlighted(C, object, edge);
+  ED_region_tag_redraw(region);
+  return changed ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+void MESH_OT_axismeld_knife_dissolve(wmOperatorType *ot)
+{
+  ot->name = "Dissolve Highlighted Edge";
+  ot->idname = "MESH_OT_axismeld_knife_dissolve";
+  ot->description = "Join the faces on the highlighted Multi-Cut edge without removing its vertices";
+  ot->poll = knife_dissolve_poll;
+  ot->invoke = knife_dissolve_invoke;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
 }
 
 static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEvent *event)
