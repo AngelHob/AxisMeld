@@ -29,6 +29,7 @@
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_view3d_types.h"
+#include "DNA_workspace_types.h"
 
 #include "BLI_array.hh"
 #include "BLI_array_utils_c.hh"
@@ -70,6 +71,7 @@
 
 #include "IMB_colormanagement.hh"
 
+#include "ED_axismeld_layout.hh"
 #include "ED_numinput.hh"
 #include "ED_screen.hh"
 #include "ED_undo.hh"
@@ -97,6 +99,7 @@
 
 #include "WM_api.hh"
 #include "WM_tool_handoff.hh"
+#include "WM_toolsystem.hh"
 #include "WM_types.hh"
 #include "wm_event_system.hh"
 
@@ -15323,6 +15326,97 @@ void popup_menu_retval_set(const Block *block, const int retval, const bool enab
 /** \name UI Event Handlers
  * \{ */
 
+static bool axismeld_step_click(bContext *C, ARegion *region, const wmEvent *event)
+{
+  if (event->type != MIDDLEMOUSE || event->val != KM_PRESS || event->modifier ||
+      event->keymodifier || region->regiontype != RGN_TYPE_UI || CTX_wm_region_popup(C) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    return false;
+  }
+
+  wmWindow *win = CTX_wm_window(C);
+  bScreen *screen = CTX_wm_screen(C);
+  ScrArea *area = CTX_wm_area(C);
+  if (!win || !screen || !area || area->spacetype != SPACE_VIEW3D || area->butspacetype ||
+      !screen_maya_view_interface(win) || screen != WM_window_get_active_screen(win) ||
+      CTX_wm_manager(C)->runtime->drags.first_ || screen_region_find_mouse_over(screen, event))
+  {
+    return false;
+  }
+
+  Button *hit = but_find_mouse_over(region, event);
+  if (!hit || hit->type != ButtonType::Menu || !hit->rnaprop || !hit->rnapoin.data ||
+      !RNA_struct_is_a(hit->rnapoin.type, RNA_SpaceView3D) ||
+      RNA_property_type(hit->rnaprop) != PROP_ENUM || hit->block->handle ||
+      block_is_menu(hit->block) || block_is_popover(hit->block) ||
+      (hit->flag & (BUT_DISABLED | BUT_INACTIVE | UI_HIDDEN | UI_SCROLLED | UI_SEARCH_FILTER_NO_MATCH)))
+  {
+    return false;
+  }
+
+  const char *mode = RNA_property_identifier(hit->rnaprop);
+  const char *tool_id, *toggle;
+  if (STREQ(mode, "axismeld_move_step_mode")) {
+    tool_id = "builtin.move";
+    toggle = "axismeld_move_step_enabled";
+  }
+  else if (STREQ(mode, "axismeld_rotate_step_mode")) {
+    tool_id = "builtin.rotate";
+    toggle = "axismeld_rotate_step_enabled";
+  }
+  else if (STREQ(mode, "axismeld_scale_step_mode")) {
+    tool_id = "builtin.scale";
+    toggle = "axismeld_scale_step_enabled";
+  }
+  else {
+    return false;
+  }
+
+  const auto has_view = [](const ScrArea &source) {
+    for (const ARegion &r : source.regionbase) {
+      if (r.regiontype == RGN_TYPE_WINDOW && r.winx > 1 && r.winy > 1 && r.runtime &&
+          r.runtime->visible)
+      {
+        return true;
+      }
+    }
+    return false;
+  };
+  /* A detached sidebar's RNA belongs to the original screen, not the floating window. */
+  if (!has_view(*area)) {
+    area = ED_axismeld_tool_source(C, screen);
+    if (!area || !screen || !has_view(*area) || !screen_maya_view_interface(win->parent)) {
+      return false;
+    }
+  }
+  PointerRNA &ptr = hit->rnapoin;
+  if (ptr.owner_id != &screen->id || ptr.data != area->spacedata.first() ||
+      !ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH))
+  {
+    return false;
+  }
+  const bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  PropertyRNA *enabled = RNA_struct_find_property(&ptr, toggle);
+  if (!tool || !STREQ(tool->idname, tool_id) || !enabled ||
+      !RNA_property_editable(&ptr, hit->rnaprop) || !RNA_property_editable(&ptr, enabled))
+  {
+    return false;
+  }
+
+  /* The RNA setter remembers the last non-zero mode, including absolute snapping. */
+  RNA_property_boolean_set(&ptr, enabled, !RNA_property_boolean_get(&ptr, enabled));
+  RNA_property_update(C, &ptr, enabled);
+  ED_region_tag_redraw(region);
+  WM_event_add_ui_handler(nullptr,
+                          &win->runtime->modalhandlers,
+                          axismeld_hud_release,
+                          nullptr,
+                          nullptr,
+                          eWM_EventHandlerFlag(0));
+  return true;
+}
+
 static bool axismeld_attribute_wheel(bContext *C,
                                      ARegion *region,
                                      const Button *active,
@@ -15423,6 +15517,17 @@ static int region_handler(bContext *C, const wmEvent *event, void * /*userdata*/
         retval = WM_UI_HANDLER_BREAK;
       }
     }
+  }
+
+  if (retval == WM_UI_HANDLER_CONTINUE && !listbox &&
+      (!but || (but->active && but->active->state == BUTTON_STATE_HIGHLIGHT &&
+                !but->active->disable_force)) &&
+      axismeld_step_click(C, region, event))
+  {
+    if (but) {
+      button_tooltip_timer_remove(C, but);
+    }
+    retval = WM_UI_HANDLER_BREAK;
   }
 
   if (retval == WM_UI_HANDLER_CONTINUE && menu_repeat_event(C, region, nullptr, but, event)) {

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R614–R615 · 建模工具包和步进模式中键（开发中）
+
+- [中键切换](development/2026-12-20-stepclick.md) · [工具包](development/2026-12-20-stepkit.md)。
+
 ## 2026-12-20 · R607–R613 · W/E/R 独立步进吸附和浮窗来源（开发中）
 
 - [独立步进](development/2026-12-20-transform-step-snap.md) · [浮窗来源](development/2026-12-20-tool-window-source.md) · [菜单同步](development/2026-12-20-snap-menu-contract.md)。已写入开发分支，编译与验收后置。

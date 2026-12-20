@@ -1805,7 +1805,7 @@ ScrArea *ED_axismeld_tool_source(const bContext *C, bScreen *&r_screen)
   }
   const ARegion *floating = dock_return_region(src, nullptr);
   const char *page = screen_dock_page(floating);
-  if (!page || !STREQ(page, "Tool") || !floating->runtime) {
+  if (!page || !STR_ELEM(page, "Tool", "Modeling Toolkit") || !floating->runtime) {
     return nullptr;
   }
   const auto &record = floating->runtime->sidebar_origin;

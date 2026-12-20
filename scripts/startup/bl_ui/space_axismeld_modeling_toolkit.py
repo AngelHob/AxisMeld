@@ -483,6 +483,12 @@ def draw(layout, context):
         columns = 2 if context.region.width >= 242 * context.preferences.system.ui_scale else 1
         space_axismeld_toolkit_falloff.draw(layout, context, token, edit)
         _constraints(layout, context, token, columns)
+        # Use the active transform only. The toolkit's generic source token can fall
+        # back to a different viewport, so let the Tool panel resolve its own origin.
+        tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+        if tool and tool.idname in {'builtin.move', 'builtin.rotate', 'builtin.scale'}:
+            from .space_toolsystem_toolbar import _defs_transform
+            _defs_transform.draw_step_snap(context, layout, tool.idname.removeprefix('builtin.'), toolkit=True)
         option_columns = 1 if context.region.width < 312 * context.preferences.system.ui_scale else columns
         mesh_columns = columns if edit else option_columns
         _group(layout, context, status, token, mesh_columns, ('Mesh', '网格'), _MESH)

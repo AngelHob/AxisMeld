@@ -340,7 +340,7 @@ class _defs_transform:
                      text=_t(context, "Reset All", "全部重置"), translate=False)
 
     @staticmethod
-    def draw_step_snap(context, layout, kind):
+    def draw_step_snap(context, layout, kind, *, toolkit=False):
         if (not context.region or context.region.type != 'UI' or not context.area or
                 context.area.type != 'VIEW_3D' or not context.window):
             return
@@ -361,6 +361,11 @@ class _defs_transform:
 
         area = context.area
         if visible_window(area):
+            # A pinned panel from the other category can be drawn in the same region.
+            # Detached pages already have a single category override and no tabs.
+            from .space_axismeld_dock import _MODELING
+            if (context.region.active_panel_category == _MODELING) != toolkit:
+                return
             if context.space_data != area.spaces.active or not active(context):
                 return
         else:
@@ -391,7 +396,8 @@ class _defs_transform:
         column.use_property_decorate = False
         narrow = context.region.width < 260 * context.preferences.system.ui_scale
         strip = column if narrow else column.row(align=True)
-        help_text = _t(context, "Status line snap targets take priority", "状态行吸附目标优先")
+        help_text = _t(context, "Middle-click the mode to toggle. Status line snap targets take priority",
+                       "中键单击模式开关步进吸附。状态行吸附目标优先")
         if kind == 'move':
             detail = _t(context, "Absolute: world center or constrained axes", "绝对移动按世界坐标或约束轴中的中心位置步进")
         else:

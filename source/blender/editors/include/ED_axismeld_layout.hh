@@ -14,7 +14,7 @@ struct wmOperatorType;
 struct wmWindow;
 struct View3D;
 
-/** Exact live origin of the current detached Tool page and its owning screen. */
+/** Exact live origin of the detached Tool or Modeling Toolkit page and its owning screen. */
 ScrArea *ED_axismeld_tool_source(const bContext *C, bScreen *&r_screen);
 
 bool ED_axismeld_toolbox_visible(const wmWindow *win);

@@ -620,7 +620,7 @@ static void rna_def_area_api(StructRNA *srna)
   func = RNA_def_function(srna, "axismeld_tool_source", "rna_Area_axismeld_tool_source");
   RNA_def_function_flag(func, FUNC_SELF_AS_RNA | FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(
-      func, "Return the original 3D view of the current detached Tool page, or None");
+      func, "Return the original 3D view of the detached Tool or Modeling Toolkit page, or None");
   parm = RNA_def_pointer(func, "source", "Area", "Source", "Original 3D view");
   RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_RNAPTR);
   RNA_def_function_return(func, parm);
