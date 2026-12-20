@@ -8,6 +8,8 @@
  * Floating Persistent Region
  */
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "MEM_guardedalloc.h"
@@ -22,11 +24,17 @@
 
 #include "BKE_context.hh"
 #include "BKE_screen.hh"
+#include "BKE_wm_runtime.hh"
 
 #include "WM_api.hh"
 #include "WM_types.hh"
+#include "wm_event_system.hh"
 
+#include "UI_axismeld_dock.hh"
+#include "UI_axismeld_hud.hh"
+#include "UI_interface_c.hh"
 #include "UI_interface_layout.hh"
+#include "UI_resources.hh"
 #include "UI_view2d.hh"
 
 #include "BLT_translation.hh"
@@ -34,6 +42,8 @@
 #include "ED_screen.hh"
 
 #include "GPU_framebuffer.hh"
+#include "GPU_immediate.hh"
+#include "interface_axismeld_inview.hh"
 #include "interface_intern.hh"
 
 namespace blender::ui {
@@ -92,6 +102,11 @@ static ARegion *area_find_region_by_type_and_index_hint(const ScrArea *area,
   return region_match_type;
 }
 
+struct HudPlacement {
+  float x, y, width;
+  bool moved;
+};
+
 struct HudRegionData {
   short regionid;
   /**
@@ -103,7 +118,261 @@ struct HudRegionData {
    * so in this case use the first region.
    */
   int region_index_hint;
+  bool restore_expansion;
+  bool was_closed;
+  HudPlacement placement;
+  rcti bounds;
+  uint64_t gesture;
 };
+
+static bool hud_maya(const bContext *C)
+{
+  const ScrArea *area = CTX_wm_area(C);
+  const wmWindow *win = CTX_wm_window(C);
+  return area && area->spacetype == SPACE_VIEW3D && win &&
+         STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && screen_maya_view_interface(win);
+}
+
+static void hud_reflow(ScrArea *area, ARegion *region)
+{
+  ED_area_tag_region_size_update(area, region);
+  ED_region_tag_redraw(region);
+}
+
+void axismeld_hud_reset(ScrArea *area)
+{
+  if (!area || area->spacetype != SPACE_VIEW3D) {
+    return;
+  }
+  ARegion *region = BKE_area_find_region_type(area, RGN_TYPE_HUD);
+  if (region && region->regiondata) {
+    auto &data = *static_cast<HudRegionData *>(region->regiondata);
+    data.placement = {};
+    data.gesture = 0;
+    hud_reflow(area, region);
+  }
+}
+
+static bool hud_expanded(const ARegion *region)
+{
+  const Panel *panel = region->panels.first();
+  return panel && !panel_is_closed(panel);
+}
+
+static bool hud_apply_width(const ARegion *region, const HudPlacement &placement, int &width)
+{
+  if (placement.width <= 0 || !hud_expanded(region)) {
+    return false;
+  }
+  width = std::max(int(10 * UI_UNIT_X), int(std::round(placement.width * UI_SCALE_FAC)));
+  return true;
+}
+
+bool axismeld_hud_place(ARegion *region, const rcti &bounds, int &width, const int height)
+{
+  auto *data = static_cast<HudRegionData *>(region->regiondata);
+  if (!data) {
+    return false;
+  }
+  data->bounds = bounds;
+  const HudPlacement &placement = data->placement;
+  const bool custom = hud_apply_width(region, placement, width);
+  rcti &rect = region->winrct;
+  if (placement.moved) {
+    rect.xmin = bounds.xmin + int(std::round(placement.x * UI_SCALE_FAC));
+    rect.ymin = bounds.ymin + int(std::round(placement.y * UI_SCALE_FAC));
+  }
+  /* Never store a short window's temporary clamp in the requested position or width. */
+  rect.xmin = std::clamp(rect.xmin, bounds.xmin, std::max(bounds.xmin, bounds.xmax - width + 1));
+  rect.ymin = std::clamp(rect.ymin, bounds.ymin, std::max(bounds.ymin, bounds.ymax - height + 1));
+  return custom;
+}
+
+/* The grip lives in the footer margin. The native scrollbar and controls take precedence. */
+static rcti hud_grip(const ARegion *region)
+{
+  const int right = region->winx - 1 -
+                    ((region->flag & RGN_FLAG_SIZE_CLAMP_Y) ? int(UI_UNIT_X) : 0);
+  return {right - int(UI_UNIT_X), right, 0, int(UI_UNIT_Y * 0.56f)};
+}
+
+static void hud_grip_draw(const ARegion *region)
+{
+  const rcti grip = hud_grip(region);
+  const float unit = std::max(1.0f, std::round(float(UI_UNIT_X) / 15.0f));
+  const uint pos = GPU_vertformat_attr_add(
+      immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+  float color[4];
+  theme::get_color_4fv(TH_TEXT, color);
+  immUniformColor4f(color[0], color[1], color[2], 1.0f);
+  for (int i = 0; i < 3; i++) {
+    const float x = grip.xmax - (4 + 3 * i) * unit;
+    immRectf(pos, x, unit * 2, x + unit, unit * (7 - i));
+  }
+  immUnbindProgram();
+}
+
+static bool hud_title_hit(ARegion *region, const wmEvent *event)
+{
+  for (Block &block : region->runtime->uiblocks) {
+    if (!block.panel || block.panel != region->panels.first()) {
+      continue;
+    }
+    int x = event->xy[0], y = event->xy[1];
+    window_to_block(region, &block, &x, &y);
+    if (IN_RANGE(float(x), block.rect.xmin + UI_UNIT_X, block.rect.xmax) &&
+        IN_RANGE(float(y), block.rect.ymax, block.rect.ymax + PNL_HEADER))
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+struct HudDrag {
+  HudPlacement initial;
+  int xy[2];
+  int x, y, width;
+  uint64_t gesture;
+  bool resize;
+  bool started;
+};
+
+static HudRegionData *hud_drag_data(ARegion *region, const HudDrag &drag)
+{
+  if (!region || region->regiontype != RGN_TYPE_HUD) {
+    return nullptr;
+  }
+  auto *data = static_cast<HudRegionData *>(region->regiondata);
+  return data && data->gesture == drag.gesture ? data : nullptr;
+}
+
+static void hud_drag_remove(bContext *C, void *user_data)
+{
+  auto *drag = static_cast<HudDrag *>(user_data);
+  ARegion *region = CTX_wm_region(C);
+  if (HudRegionData *data = hud_drag_data(region, *drag)) {
+    data->placement = drag->initial;
+    data->gesture = 0;
+    hud_reflow(CTX_wm_area(C), region);
+  }
+  if (wmWindow *win = CTX_wm_window(C)) {
+    WM_cursor_modal_restore(win);
+    win->tag_cursor_refresh = true;
+  }
+  MEM_delete(drag);
+}
+
+static int hud_drag_event(bContext *C, const wmEvent *event, void *user_data)
+{
+  auto &drag = *static_cast<HudDrag *>(user_data);
+  wmWindow *win = CTX_wm_window(C);
+  ARegion *region = CTX_wm_region(C);
+  HudRegionData *data = hud_drag_data(region, drag);
+  const bool cancel = !data || !hud_maya(C) || !region->runtime->visible ||
+                      (region->flag & RGN_FLAG_HIDDEN) ||
+                      ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE, WINDEACTIVATE);
+  const bool finish = event->type == LEFTMOUSE && event->val == KM_RELEASE;
+  if (!cancel && (finish || event->type == MOUSEMOVE)) {
+    drag.started |= WM_event_drag_test(event, drag.xy);
+    if (drag.started) {
+      const int dx = event->xy[0] - drag.xy[0];
+      const int dy = event->xy[1] - drag.xy[1];
+      const rcti &bounds = data->bounds;
+      const int width = BLI_rcti_size_x(&bounds) + 1;
+      const int height = BLI_rcti_size_y(&bounds) + 1;
+      HudPlacement &p = data->placement;
+      if (drag.resize) {
+        const int minimum = 10 * UI_UNIT_X;
+        p.width = std::clamp(drag.width + dx, minimum, std::max(minimum, width - drag.x)) /
+                  UI_SCALE_FAC;
+      }
+      else {
+        p.x = std::clamp(drag.x + dx, 0, std::max(0, width - region->winx)) / UI_SCALE_FAC;
+        p.y = std::clamp(drag.y + dy, 0, std::max(0, height - region->winy)) / UI_SCALE_FAC;
+        p.moved = true;
+      }
+      hud_reflow(CTX_wm_area(C), region);
+    }
+  }
+  if (cancel || finish) {
+    const bool toggle = !cancel && !drag.resize && !drag.started && hud_title_hit(region, event);
+    if (!cancel) {
+      data->gesture = 0;
+    }
+    WM_event_remove_ui_handler(
+        &win->runtime->modalhandlers, hud_drag_event, hud_drag_remove, user_data, true);
+    hud_drag_remove(C, user_data);
+    WM_event_add_mousemove(win);
+    if (toggle) {
+      /* Use the panel's own toggle without starting a drag-collapse on mouse release. */
+      wmEvent toggle_event = *event;
+      toggle_event.type = EVT_RETKEY;
+      toggle_event.val = KM_PRESS;
+      toggle_event.modifier = {};
+      handler_panel_region(C, &toggle_event, region, nullptr);
+    }
+    return WM_UI_HANDLER_BREAK;
+  }
+  return ELEM(event->type, LEFTMOUSE, MOUSEMOVE, MOUSEPAN, WHEELUPMOUSE, WHEELDOWNMOUSE) ?
+             WM_UI_HANDLER_BREAK :
+             WM_UI_HANDLER_CONTINUE;
+}
+
+static int hud_placement_event(bContext *C, const wmEvent *event, void * /*user_data*/)
+{
+  if (event->type != LEFTMOUSE || !ELEM(event->val, KM_PRESS, KM_DBL_CLICK) ||
+      event->modifier != 0 || !hud_maya(C))
+  {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  ARegion *region = CTX_wm_region(C);
+  if (!region || region->regiontype != RGN_TYPE_HUD || !region->runtime->visible ||
+      !region->regiondata || !BLI_rcti_isect_pt_v(&region->winrct, event->xy) ||
+      view2d_mouse_in_scrollers(region, &region->v2d, event->xy) ||
+      but_find_mouse_over(region, event) || region_find_active_but(region))
+  {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  auto &data = *static_cast<HudRegionData *>(region->regiondata);
+  if (BLI_rcti_size_x(&data.bounds) <= 0 || BLI_rcti_size_y(&data.bounds) <= 0) {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  const rcti grip = hud_grip(region);
+  const bool resize = hud_expanded(region) &&
+                      BLI_rcti_isect_pt(&grip,
+                                        event->xy[0] - region->winrct.xmin,
+                                        event->xy[1] - region->winrct.ymin);
+  if (!resize && (event->val == KM_DBL_CLICK || !hud_title_hit(region, event))) {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  if (event->val == KM_DBL_CLICK) {
+    axismeld_hud_reset(CTX_wm_area(C));
+    return WM_UI_HANDLER_BREAK;
+  }
+  static uint64_t next_gesture = 0;
+  auto *drag = MEM_new_zeroed<HudDrag>(__func__);
+  data.gesture = ++next_gesture;
+  drag->gesture = data.gesture;
+  drag->initial = data.placement;
+  drag->resize = resize;
+  drag->xy[0] = event->xy[0];
+  drag->xy[1] = event->xy[1];
+  drag->x = region->winrct.xmin - data.bounds.xmin;
+  drag->y = region->winrct.ymin - data.bounds.ymin;
+  drag->width = region->winx;
+  wmWindow *win = CTX_wm_window(C);
+  WM_tooltip_clear(C, win);
+  WM_cursor_modal_set(win, resize ? WM_CURSOR_X_MOVE : WM_CURSOR_MOVE);
+  WM_event_add_ui_handler(C,
+                          &win->runtime->modalhandlers,
+                          hud_drag_event,
+                          hud_drag_remove,
+                          drag,
+                          eWM_EventHandlerFlag(0));
+  return WM_UI_HANDLER_BREAK;
+}
 
 static bool last_redo_poll(const bContext *C, short region_type, int region_index_hint)
 {
@@ -165,6 +434,7 @@ static void hud_panel_operator_redo_draw_header(const bContext *C, Panel *panel)
   wmOperator *op = WM_operator_last_redo(C);
   const std::string opname = WM_operatortype_name(op->type, op->ptr);
   panel_drawname_set(panel, opname);
+  axismeld_inview::draw_header(C, *op, *panel->layout);
 }
 
 static void hud_panel_operator_redo_draw(const bContext *C, Panel *panel)
@@ -181,6 +451,9 @@ static void hud_panel_operator_redo_draw(const bContext *C, Panel *panel)
   panel->runtime->layout_panel_states_storage = &popup_persistent_layout_panel_states(
       op->type->idname);
   template_operator_redo_properties(&col, C);
+  if (hud_maya(C)) {
+    panel->layout->separator(0.6f);
+  }
 }
 
 static void hud_panels_register(ARegionType *art, int space_type, int region_type)
@@ -213,6 +486,10 @@ static void hud_region_init(wmWindowManager *wm, ARegion *region)
   region->v2d.minzoom = 1.0f;
 
   region_handlers_add(&region->runtime->handlers);
+  auto &handlers = region->runtime->handlers;
+  WM_event_remove_ui_handler(&handlers, hud_placement_event, nullptr, nullptr, false);
+  WM_event_add_ui_handler(
+      nullptr, &handlers, hud_placement_event, nullptr, nullptr, eWM_EventHandlerFlag(0));
   region->flag |= RGN_FLAG_TEMP_REGIONDATA;
 }
 
@@ -242,6 +519,9 @@ static void hud_region_layout(const bContext *C, ARegion *region)
       ((area->flag & AREA_FLAG_REGION_SIZE_UPDATE) || (region->sizey != size_y)))
   {
     int winx_new = UI_SCALE_FAC * (region->sizex + 0.5f);
+    if (hud_maya(C)) {
+      hud_apply_width(region, hrd->placement, winx_new);
+    }
     int winy_new = UI_SCALE_FAC * (region->sizey + 0.5f);
     View2D *v2d = &region->v2d;
 
@@ -282,6 +562,10 @@ static void hud_region_draw(const bContext *C, ARegion *region)
     reset_rect.ymax = region->winy;
     draw_menu_back(nullptr, nullptr, &reset_rect);
     ED_region_panels_draw(C, region);
+    if (hud_maya(C) && hud_expanded(region)) {
+      wmOrtho2_region_pixelspace(region);
+      hud_grip_draw(region);
+    }
   }
 }
 
@@ -460,6 +744,13 @@ void ED_area_type_hud_ensure(bContext *C, ScrArea *area)
     ARegion *region_prev = CTX_wm_region(C);
     CTX_wm_region_set(C, region);
     hud_region_layout(C, region);
+    auto *data = static_cast<HudRegionData *>(region->regiondata);
+    if (data && !(region->flag & RGN_FLAG_HIDDEN) &&
+        axismeld_inview::initial_expansion(C, *region, data->restore_expansion, data->was_closed))
+    {
+      hud_reflow(area, region);
+      hud_region_layout(C, region);
+    }
     if (was_hidden) {
       region->winx = region->v2d.winx;
       region->winy = region->v2d.winy;

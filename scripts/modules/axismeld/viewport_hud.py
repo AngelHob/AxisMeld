@@ -79,7 +79,7 @@ COMMANDS = MappingProxyType({
         'Briefly show supported snap, handle, X-ray and clipboard tips from this window in this viewport.'),
     'display.hud_in_view_editors': (
         'In-View Editors', 'In-View Editors (Last Operation)',
-        'Allow the Adjust Last Operation panel in this viewport after supported operations.'),
+        'Show Adjust Last Operation in this viewport. With no default tool, T expands supported mesh primitives.'),
 })
 
 # Editor runtime bits from ED_axismeld_layout.hh, never data-block properties.

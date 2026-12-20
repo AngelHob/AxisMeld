@@ -249,7 +249,7 @@ _SELECTION_HINTS = {
     'display.restore_ui': 'Use Hide All or Show All in this unlocked workspace first',
     **{key: 'Select a single editable local root mesh in Object Mode, without modifiers, constraints, shape keys or locked transforms'
        for key in ('edit.duplicate_special', 'edit.duplicate_special.options')},
-    'transform.show_manipulator': 'Enable active tool gizmos and select objects with the same session default tool',
+    'transform.show_manipulator': 'Use a shared default tool with gizmos enabled or a visible last mesh primitive editor',
     'object.create_annotation': 'Select one local geometry object in a view that allows text and empties',
     'modify.prefix_hierarchy_names': 'Select local editable objects in Object Mode',
     'modify.search_replace_names': 'Select editable objects to rename',

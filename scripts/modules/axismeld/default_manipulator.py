@@ -34,13 +34,30 @@ def common_choice(context):
 
 
 def show_call(context, calls):
-    name = MANIPULATOR_TOOLS.get(common_choice(context))
-    if not name or not context.space_data.show_gizmo or not context.space_data.show_gizmo_tool:
+    choice = common_choice(context)
+    name = MANIPULATOR_TOOLS.get(choice)
+    if name:
+        if not context.space_data.show_gizmo or not context.space_data.show_gizmo_tool:
+            return None
+        from bl_ui.space_toolsystem_common import item_from_id
+        if item_from_id(context, 'VIEW_3D', name) is None:
+            return None
+        return next((call for call in calls if dict(call.kwargs).get('name') == name), None)
+
+    # Mixed or unavailable explicit defaults must still yield to the original T binding.
+    if (context.mode == 'OBJECT' and choice is None and _choices and
+            any(obj.session_uid in _choices for obj in context.selected_objects)):
         return None
-    from bl_ui.space_toolsystem_common import item_from_id
-    if item_from_id(context, 'VIEW_3D', name) is None:
+    call = next((item for item in calls if item.operator == 'ui.axismeld_in_view_editor'
+                 and context.mode in item.modes), None)
+    if (not call or getattr(context.space_data, 'type', '') != 'VIEW_3D' or
+            getattr(context.region, 'type', '') != 'WINDOW' or not context.space_data.show_region_hud):
         return None
-    return next((call for call in calls if dict(call.kwargs)['name'] == name), None)
+    try:
+        # Only the native HUD knows the actual last operator and the region it belongs to.
+        return call if bpy.ops.ui.axismeld_in_view_editor.poll() else None
+    except (AttributeError, RuntimeError):
+        return None
 
 
 class AXISMELD_OT_m3_default_manipulator(Operator):

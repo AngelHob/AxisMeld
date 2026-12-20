@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use a shared default tool with gizmos enabled or a visible last mesh primitive editor': '请为所选对象指定相同的默认工具并启用操纵器，或在基本体创建后使用视图内编辑器',
     'Connect the current selection and return to the Select Tool': '连接当前选择，再返回选择工具',
     'Offset projected points along the live mesh normal in world space': '沿活动参考曲面的世界空间法线移动投射点',
     'Allow projection on the back side of a live face': '允许投射到活动参考曲面的背面',

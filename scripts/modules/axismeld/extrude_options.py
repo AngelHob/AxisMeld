@@ -6,7 +6,7 @@ from math import isfinite
 
 import bmesh
 import bpy
-from bpy.props import EnumProperty, FloatProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 
 from . import menubar_runtime
 from .translations import iface
@@ -77,7 +77,7 @@ def _snapshot(context):
              tuple(map(tuple, obj.matrix_world)), len(bm.verts), len(bm.edges), len(bm.faces),
              frozenset((hash(v), tuple(v.co)) for v in verts),
              frozenset((hash(e), tuple(map(hash, e.verts)), tuple(map(hash, e.link_faces))) for e in edges),
-             frozenset((hash(f), tuple(map(hash, f.verts))) for f in caps))
+             frozenset((hash(f), tuple(map(hash, f.verts)), tuple(f.normal)) for f in caps))
     # Columns of the inverse rotation give the world axes in mesh space.
     axes = tuple(i for i, direction in enumerate(obj.matrix_world.to_3x3().row)
                  if all((e.verts[1].co - e.verts[0].co).normalized().cross(direction).length > 1e-5
@@ -90,18 +90,26 @@ def _snapshot(context):
 class AXISMELD_OT_extrude_options(bpy.types.Operator):
     bl_idname = 'axismeld.extrude_options'
     bl_label = 'Extrude Options'
-    bl_options = {'INTERNAL', 'UNDO'}
+    # The chosen native extrusion must own both undo and the adjustable last operation.
+    bl_options = {'INTERNAL'}
 
     method: EnumProperty(name='Extrude', items=(
         ('REGION', 'Region Along Normals', ''),
         ('INDIVIDUAL', 'Individual Face Normals', ''),
         ('AXIS', 'Region Along World Axis', ''),
+        ('COMBINED', 'Face Extrusion (Offset and Divisions)', ''),
     ), options={'SKIP_SAVE'})
     axis: EnumProperty(name='World Axis', items=(
         ('X', 'X', ''), ('Y', 'Y', ''), ('Z', 'Z', ''),
     ), default='Z', options={'SKIP_SAVE'})
     distance: FloatProperty(name='Distance', subtype='DISTANCE', default=0.1,
                             min=-1e6, max=1e6, precision=5, options={'SKIP_SAVE'})
+    keep_faces_together: BoolProperty(name='Keep Faces Together', default=True, options={'SKIP_SAVE'})
+    thickness: FloatProperty(name='Thickness', subtype='DISTANCE', default=0.1,
+                             min=-1e6, max=1e6, precision=5, options={'SKIP_SAVE'})
+    offset: FloatProperty(name='Offset', subtype='DISTANCE', default=0.0,
+                          min=-1e6, max=1e6, precision=5, options={'SKIP_SAVE'})
+    divisions: IntProperty(name='Divisions', min=1, max=64, default=1, options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -121,6 +129,18 @@ class AXISMELD_OT_extrude_options(bpy.types.Operator):
     def draw(self, context):
         if self._faces:
             self.layout.prop(self, 'method')
+            if self.method == 'COMBINED':
+                self.layout.prop(self, 'keep_faces_together')
+                self.layout.prop(self, 'thickness')
+                self.layout.prop(self, 'offset')
+                self.layout.prop(self, 'divisions')
+                if not self.keep_faces_together and self.offset == 0.0:
+                    self.layout.label(text='Adjacent faces can have coincident side walls.', icon='INFO')
+                if self.thickness == self.offset == 0.0:
+                    self.layout.label(text='Set a nonzero thickness or offset.', icon='ERROR')
+                else:
+                    self.layout.label(text='Positive offset insets, negative offset expands.')
+                return
         if not self._faces or self.method == 'AXIS':
             self.layout.prop(self, 'axis', expand=True)
         self.layout.prop(self, 'distance')
@@ -134,6 +154,16 @@ class AXISMELD_OT_extrude_options(bpy.types.Operator):
             if _snapshot(bpy.context) != self._snapshot:
                 self.report({'WARNING'}, iface('Selection changed. Reopen the options.'))
                 return {'CANCELLED'}
+            if self._faces and self.method == 'COMBINED':
+                if (not isfinite(self.thickness) or not isfinite(self.offset) or
+                        self.thickness == self.offset == 0.0):
+                    self.report({'WARNING'}, iface('Set a nonzero thickness or offset.'))
+                    return {'CANCELLED'}
+                op = bpy.ops.mesh.axismeld_extrude_faces
+                if not op.poll():
+                    return {'CANCELLED'}
+                return op('EXEC_DEFAULT', True, thickness=self.thickness, offset=self.offset,
+                          divisions=self.divisions, keep_faces_together=self.keep_faces_together)
             _, axes, scale = self._snapshot
             if not isfinite(self.distance) or abs(self.distance) <= max(1e-8, scale * 2e-7):
                 self.report({'WARNING'}, iface('Choose a nonzero distance large enough for this mesh.'))
@@ -144,7 +174,7 @@ class AXISMELD_OT_extrude_options(bpy.types.Operator):
                       bpy.ops.mesh.extrude_region_shrink_fatten)
                 if not op.poll() or not bpy.ops.transform.shrink_fatten.poll():
                     return {'CANCELLED'}
-                return op('EXEC_DEFAULT', False, TRANSFORM_OT_shrink_fatten=dict(
+                return op('EXEC_DEFAULT', True, TRANSFORM_OT_shrink_fatten=dict(
                     options, value=self.distance, use_even_offset=False))
             index = 'XYZ'.index(self.axis)
             if index not in axes:
@@ -155,7 +185,7 @@ class AXISMELD_OT_extrude_options(bpy.types.Operator):
                 return {'CANCELLED'}
             delta = [0.0, 0.0, 0.0]
             delta[index] = self.distance
-            return op('EXEC_DEFAULT', False, TRANSFORM_OT_translate=dict(
+            return op('EXEC_DEFAULT', True, TRANSFORM_OT_translate=dict(
                 options, value=delta, orient_type='GLOBAL', use_automerge_and_split=False))
 
 

@@ -416,7 +416,9 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
             if not all(isfinite(value) for vector in transform for value in vector):
                 return {'CANCELLED'}
             return self._create(context, transform=transform)
-        if not self.show_options:
+        # A registered redo may reconstruct the Python operator after closing the dialog.
+        # Only the initial confirmation depends on the dialog's transient owner and snapshot.
+        if not self.show_options or (self.options.is_repeat and not self.options.is_repeat_last):
             return self._create(context)
         from . import menubar_runtime
         source = menubar_runtime._from_token(context, getattr(self, '_source_token', ''), True)

@@ -66,6 +66,7 @@
 #include "UI_interface_layout.hh"
 #include "UI_tree_view.hh"
 
+#include "interface_axismeld_inview.hh"
 #include "interface_intern.hh"
 
 #include "WM_api.hh"
@@ -3541,6 +3542,7 @@ void operatortypes_ui()
   WM_operatortype_append(UI_OT_eyedropper_driver);
   WM_operatortype_append(UI_OT_eyedropper_bone);
   WM_operatortype_append(UI_OT_eyedropper_grease_pencil_color);
+  ui::axismeld_inview::register_operators();
   WM_operatortype_append(UI_OT_axismeld_sidebar_tab);
   WM_operatortype_append(UI_OT_region_start_filter);
   WM_operatortype_append(UI_OT_region_clear_filter);

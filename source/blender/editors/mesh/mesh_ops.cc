@@ -43,6 +43,7 @@ void ED_operatortypes_mesh()
   WM_operatortype_append(MESH_OT_normals_make_consistent);
   WM_operatortype_append(MESH_OT_merge);
   WM_operatortype_append(MESH_OT_axismeld_connect_components);
+  WM_operatortype_append(MESH_OT_axismeld_extrude_faces);
   WM_operatortype_append(MESH_OT_axismeld_loop_action);
   WM_operatortype_append(MESH_OT_axismeld_target_weld);
   WM_operatortype_append(MESH_OT_axismeld_merge_border_edges);

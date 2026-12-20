@@ -39,6 +39,7 @@
 #include "UI_axismeld_dock.hh"
 #include "UI_interface_layout.hh"
 
+#include "interface_axismeld_inview.hh"
 #include "interface_intern.hh"
 
 #include "RNA_access.hh"
@@ -601,6 +602,8 @@ bool popup_context_menu_for_button(bContext *C, Button *but, const wmEvent *even
 
   set_layout_context_from_button(C, layout, but);
   layout.operator_context_set(wm::OpCallContext::InvokeDefault);
+
+  axismeld_inview::context_menu(C, layout, *but);
 
   /* The row under the cursor can differ from the active collection and from
    * the chosen layer. Preserve the ordinary button and add-on menus below. */

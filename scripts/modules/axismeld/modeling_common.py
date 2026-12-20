@@ -1386,9 +1386,10 @@ for choice in MANIPULATOR_TOOLS:
                          difference='Set or clear the default tool for selected objects for this session only'))
 _specs.append(_multi('transform.show_manipulator', 'Show Manipulator Tool', 'Modify',
                      tuple(NativeCall('wm.tool_set_by_id', O, (('name', name), ('cycle', False)), undo=False)
-                           for name in MANIPULATOR_TOOLS.values() if name),
+                           for name in MANIPULATOR_TOOLS.values() if name) +
+                     (NativeCall('ui.axismeld_in_view_editor', O + M, undo=False),),
                      section=('Transformation Tools',), maya=('ShowManipulatorTool',), key='T', replayable=False,
-                     difference='Activate the tool shared by selected objects for this session only'))
+                     difference='Activate the shared session default tool or, if unset, expand the last mesh primitive in this viewport'))
 _specs.append(_entry('transform.universal_tool', 'Universal Transform Tool', 'Modify', 'wm.tool_set_by_id',
                     modes=ALL, kwargs={'name': 'builtin.transform'}, undo=False, replayable=False,
                     key='T', ctrl=True, maya=('UniversalManip', 'MoveRotateScaleTool'), section=('Transform Actions',),

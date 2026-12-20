@@ -86,6 +86,7 @@
 
 #include "buttons/interface_textbox.hh"
 #include "interface_axismeld_channels.hh"
+#include "interface_axismeld_inview.hh"
 #include "interface_intern.hh"
 
 #include "RNA_access.hh"
@@ -475,6 +476,7 @@ struct HandleButtonData {
   bool changed_cursor = false;
   bool changed_wokspace_status = false;
   int axismeld_preview_mouse = 0;
+  bool axismeld_hud_drag = false;
   float axismeld_preview_before = 0.0f;
   bool axismeld_preview_enabled_before = false;
   bool axismeld_preview_snapshot = false;
@@ -1075,7 +1077,9 @@ static void apply_but_func(bContext *C, Button *but)
     text_button->rename_full_new = "";
   }
 
-  after->handle_func = block->handle_func;
+  /* The HUD header shares the redo block. Opening its layout menu must not redo geometry. */
+  after->handle_func = (but->menu_create_func == axismeld_inview::draw_menu) ? nullptr :
+                                                                               block->handle_func;
   after->handle_func_arg = block->handle_func_arg;
   after->retval = but->retval;
 
@@ -4895,6 +4899,14 @@ static void textedit_end(bContext *C, Button *but, HandleButtonData *data)
 #endif
 }
 
+static bool axismeld_hud_cycle_key(const wmEvent *event)
+{
+  return event->type == EVT_TABKEY && event->val == KM_PRESS && !event->keymodifier &&
+         ELEM(event->modifier, KM_CTRL, (KM_CTRL | KM_SHIFT));
+}
+
+static Button *axismeld_hud_cycle_target(const bContext *C, Button &source, bool backward);
+
 static bool textedit_cycle_target(const Button *source, Button &candidate,
                                   const HandleButtonData *data)
 {
@@ -5394,6 +5406,23 @@ static int do_but_textedit(
               but->flag |= BUT_ACTIVATE_ON_INIT_NO_SELECT;
               data->postbut = but;
               data->posttype = BUTTON_ACTIVATE_TEXT_EDITING;
+            }
+            button_activate_state(C, but, BUTTON_STATE_EXIT);
+          }
+        }
+        else if (axismeld_hud_cycle_key(event) && data->state == BUTTON_STATE_TEXT_EDITING &&
+                 !data->is_semi_modal && data->region == CTX_wm_region(C) &&
+                 data->area == CTX_wm_area(C) && data->window == CTX_wm_window(C))
+        {
+          Button *next = axismeld_hud_cycle_target(C, *but, event->modifier & KM_SHIFT);
+          if (next && next != but) {
+            data->postbut = next;
+            data->posttype = BUTTON_ACTIVATE_TEXT_EDITING;
+            /* Moving focus must not round an untouched number to its displayed precision. */
+            if (!data->applied && text_edit.original_string && text_edit.edit_string &&
+                STREQ(text_edit.original_string, text_edit.edit_string))
+            {
+              data->cancel = true;
             }
             button_activate_state(C, but, BUTTON_STATE_EXIT);
           }
@@ -10214,6 +10243,91 @@ static int do_but_TRACKPREVIEW(
   return WM_UI_HANDLER_CONTINUE;
 }
 
+static bool axismeld_redo_owns(const wmOperator &op, const Button &but)
+{
+  if (op.ptr && op.ptr->data == but.rnapoin.data) {
+    return true;
+  }
+  for (const wmOperator &child : op.macro) {
+    if (axismeld_redo_owns(child, but)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static bool axismeld_hud_property(const bContext *C, const Button &but)
+{
+  const ARegion *region = CTX_wm_region(C);
+  const ScrArea *area = CTX_wm_area(C);
+  if (!region || region->regiontype != RGN_TYPE_HUD || !area || area->spacetype != SPACE_VIEW3D ||
+      !ELEM(but.type, ButtonType::Num, ButtonType::NumSlider) || !but.rnaprop ||
+      !but.rnapoin.data || !but.block->panel || !but.block->panel->type || but.block->handle ||
+      !STREQ(but.block->panel->type->idname, "OPERATOR_PT_redo") ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_view_interface(CTX_wm_window(C)))
+  {
+    return false;
+  }
+  const wmOperator *op = WM_operator_last_redo(C);
+  return op && axismeld_redo_owns(*op, but);
+}
+
+static bool axismeld_hud_number(const bContext *C, const Button &but, const HandleButtonData &data)
+{
+  return data.region == CTX_wm_region(C) && data.area == CTX_wm_area(C) &&
+         data.window == CTX_wm_window(C) && axismeld_hud_property(C, but);
+}
+
+static Button *axismeld_hud_cycle_target(const bContext *C, Button &source, const bool backward)
+{
+  const auto eligible = [C](Button &but) {
+    return !(but.flag & (BUT_DISABLED | BUT_INACTIVE | UI_HIDDEN | UI_SEARCH_FILTER_NO_MATCH)) &&
+           !but.semi_modal_state && !but.autocomplete_func &&
+           !(but.active && but.active->disable_force) && axismeld_hud_property(C, but) &&
+           button_is_editable_as_text(&but);
+  };
+  if (!eligible(source)) {
+    return nullptr;
+  }
+
+  /* Use the same block order as native Tab, skipping non-numeric controls on wrap too. */
+  Button *first = nullptr;
+  Button *last = nullptr;
+  bool passed = false;
+  for (Button &candidate : source.block->buttons()) {
+    if (&candidate == &source) {
+      if (backward && last) {
+        return last;
+      }
+      passed = true;
+      continue;
+    }
+    if (!eligible(candidate)) {
+      continue;
+    }
+    if (!backward && passed) {
+      return &candidate;
+    }
+    if (!first) {
+      first = &candidate;
+    }
+    last = &candidate;
+  }
+  return first ? (backward ? last : first) : &source;
+}
+
+/* Esc exits numedit immediately. Consume only the trailing release, even outside the HUD. */
+static int axismeld_hud_release(bContext *C, const wmEvent *event, void * /*userdata*/)
+{
+  if (event->type != WINDEACTIVATE && event->type != MIDDLEMOUSE) {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  WM_event_remove_ui_handler(
+      &CTX_wm_window(C)->runtime->modalhandlers, axismeld_hud_release, nullptr, nullptr, true);
+  return event->type == MIDDLEMOUSE && event->val == KM_RELEASE ? WM_UI_HANDLER_BREAK :
+                                                                 WM_UI_HANDLER_CONTINUE;
+}
+
 /* Only the two temporary preview controls in the owning 3D header use Ctrl-drag tiers. */
 static bool axismeld_preview_field(const bContext *C, const Button *but, const HandleButtonData *data)
 {
@@ -10309,6 +10423,31 @@ static int do_button(bContext *C, Block *block, Button *but, const wmEvent *even
   int retval = WM_UI_HANDLER_CONTINUE;
 
   const bool is_disabled = but->flag & BUT_DISABLED || data->disable_force;
+
+  if (data->axismeld_hud_drag && data->state == BUTTON_STATE_NUM_EDITING) {
+    const bool released = event->type == MIDDLEMOUSE && event->val == KM_RELEASE;
+    const bool escape = ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE) && event->val == KM_PRESS;
+    const bool cancel = escape || ELEM(event->type, WINDEACTIVATE, EVT_BUT_CANCEL) ||
+                        is_disabled || !axismeld_hud_number(C, *but, *data);
+    if (released || cancel) {
+      data->cancel = cancel || !data->dragchange;
+      data->escapecancel = escape;
+      if (!released && event->type != WINDEACTIVATE && data->window == CTX_wm_window(C)) {
+        WM_event_add_ui_handler(nullptr,
+                                &data->window->runtime->modalhandlers,
+                                axismeld_hud_release,
+                                nullptr,
+                                nullptr,
+                                eWM_EventHandlerFlag(0));
+      }
+      button_activate_state(C, but, BUTTON_STATE_EXIT);
+      return WM_UI_HANDLER_BREAK;
+    }
+    /* Only native numeric motion and snapping should reach the left-drag code. */
+    if (event->type != MOUSEMOVE && !event_is_snap(event)) {
+      return WM_UI_HANDLER_BREAK;
+    }
+  }
 
   if (data->axismeld_preview_mouse && data->state == BUTTON_STATE_NUM_EDITING) {
     axismeld_preview_drag(C, but, data, event);
@@ -10454,6 +10593,27 @@ static int do_button(bContext *C, Block *block, Button *but, const wmEvent *even
     return WM_UI_HANDLER_BREAK;
   }
 #endif
+
+  if (!is_disabled && data->state == BUTTON_STATE_HIGHLIGHT && event->type == MIDDLEMOUSE &&
+      event->val == KM_PRESS && !event->modifier && !event->keymodifier &&
+      axismeld_hud_number(C, *but, *data) && but_find_mouse_over(data->region, event) == but)
+  {
+    /* Match do_but_NUM's wrapped screen coordinates and do_but_SLI's block coordinates. */
+    int mx = event->xy[0], my = event->xy[1];
+    if (but->type == ButtonType::Num) {
+      numedit_set_active(but);
+    }
+    if (but->type == ButtonType::NumSlider || !button_is_cursor_warp(but)) {
+      window_to_block(data->region, block, &mx, &my);
+    }
+    data->dragstartx = data->draglastx = mx;
+    data->axismeld_hud_drag = true;
+#ifdef USE_DRAG_MULTINUM
+    data->multi_data.init = HandleButtonMulti::INIT_DISABLE;
+#endif
+    button_activate_state(C, but, BUTTON_STATE_NUM_EDITING);
+    return WM_UI_HANDLER_BREAK;
+  }
 
   if (data->state == BUTTON_STATE_HIGHLIGHT && event->val == KM_PRESS &&
       event->modifier == KM_CTRL && !event->keymodifier &&
@@ -14871,6 +15031,21 @@ static int region_handler(bContext *C, const wmEvent *event, void * /*userdata*/
 
   if (retval == WM_UI_HANDLER_CONTINUE) {
     retval = handle_region_semi_modal_buttons(C, event, region);
+  }
+
+  if (retval == WM_UI_HANDLER_CONTINUE && region->regiontype == RGN_TYPE_HUD &&
+      axismeld_hud_cycle_key(event) && !CTX_wm_region_popup(C) &&
+      (!but || (but->active && but->active->state == BUTTON_STATE_HIGHLIGHT)))
+  {
+    /* A queued key can arrive before hover has switched rows. Never trust stale highlights. */
+    Button *hit = button_find_mouse_over_ex(region, event->xy, false, false, nullptr, nullptr);
+    if (hit) {
+      if (Button *next = axismeld_hud_cycle_target(C, *hit, event->modifier & KM_SHIFT)) {
+        handle_button_activate(C, region, next, BUTTON_ACTIVATE_TEXT_EDITING);
+        but = region_find_active_but(region);
+        retval = WM_UI_HANDLER_BREAK;
+      }
+    }
   }
 
   if (retval == WM_UI_HANDLER_CONTINUE && menu_repeat_event(C, region, nullptr, but, event)) {

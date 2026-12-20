@@ -355,6 +355,7 @@ void MESH_OT_edge_face_add(wmOperatorType *ot);
 void MESH_OT_duplicate(wmOperatorType *ot);
 void MESH_OT_merge(wmOperatorType *ot);
 void MESH_OT_axismeld_connect_components(wmOperatorType *ot);
+void MESH_OT_axismeld_extrude_faces(wmOperatorType *ot);
 void MESH_OT_axismeld_loop_action(wmOperatorType *ot);
 void MESH_OT_axismeld_target_weld(wmOperatorType *ot);
 void MESH_OT_axismeld_merge_border_edges(wmOperatorType *ot);

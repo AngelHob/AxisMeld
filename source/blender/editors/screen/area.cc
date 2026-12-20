@@ -59,6 +59,7 @@
 
 #include "IMB_metadata.hh"
 
+#include "UI_axismeld_hud.hh"
 #include "UI_interface.hh"
 #include "UI_interface_c.hh"
 #include "UI_interface_icons.hh"
@@ -1826,8 +1827,13 @@ bool ED_region_is_overlap(const int spacetype, const int regiontype)
   }
 }
 
-static void region_rect_recursive(
-    ScrArea *area, ARegion *region, rcti *remainder, rcti *overlap_remainder, int quad, const bool maya)
+static void region_rect_recursive(ScrArea *area,
+                                  ARegion *region,
+                                  rcti *remainder,
+                                  rcti *overlap_remainder,
+                                  int quad,
+                                  const bool maya,
+                                  const bool maya_hud)
 {
   using namespace blender::ed;
   rcti *remainder_prev = remainder;
@@ -1927,6 +1933,7 @@ static void region_rect_recursive(
                 (region->sizey > 1 ? region->sizey + 0.5f : region->runtime->type->prefsizey);
   }
 
+  bool temporary_hud_width = false;
   if (is_hidden || (region->flag & RGN_FLAG_POLL_FAILED)) {
     /* hidden is user flag */
   }
@@ -1947,6 +1954,10 @@ static void region_rect_recursive(
     region->winrct.ymin = overlap_remainder_margin.ymin + region->runtime->offset_y;
     if (region->runtime->flag & bke::ARegionRuntimeFlag::HUD_PADDING) {
       region->winrct.ymin += UI_UNIT_Y;
+    }
+    if (maya_hud && region->regiontype == RGN_TYPE_HUD) {
+      temporary_hud_width = ui::axismeld_hud_place(
+          region, overlap_remainder_margin, prefsizex, prefsizey);
     }
     region->winrct.xmax = region->winrct.xmin + prefsizex - 1;
     region->winrct.ymax = region->winrct.ymin + prefsizey - 1;
@@ -2175,7 +2186,7 @@ static void region_rect_recursive(
 
   /* If region opened normally, we store this for hide/reveal usage. */
   /* Prevent rounding errors for UI_SCALE_FAC multiply and divide. */
-  if (region->winx > 1) {
+  if (region->winx > 1 && !temporary_hud_width) {
     region->sizex = (region->winx + 0.5f) / UI_SCALE_FAC;
   }
   if (region->winy > 1) {
@@ -2231,7 +2242,7 @@ static void region_rect_recursive(
 
   BLI_assert(BLI_rcti_is_valid(&region->winrct));
 
-  region_rect_recursive(area, region->next, remainder, overlap_remainder, quad, maya);
+  region_rect_recursive(area, region->next, remainder, overlap_remainder, quad, maya, maya_hud);
 
   /* Tag for redraw if size changes. */
   if (region->winx != prev_winx || region->winy != prev_winy) {
@@ -2437,8 +2448,11 @@ static void area_layout_regions(const wmWindow *win, ScrArea *area, rcti bounds)
   screen_dock_strip_reserve(win, area, &bounds);
   rcti remainder = bounds;
   rcti overlap = bounds;
-  region_rect_recursive(area, area->regionbase.first(), &remainder, &overlap, 0,
-                        screen_maya_layout(win));
+  const bool maya_hud = area->spacetype == SPACE_VIEW3D &&
+                        STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+                        screen_maya_view_interface(win);
+  region_rect_recursive(
+      area, area->regionbase.first(), &remainder, &overlap, 0, screen_maya_layout(win), maya_hud);
   /* Sanitizing an exhausted remainder can leave a thin interactive strip. Keep only
    * the native transport header until the next expanded layout clears TOO_SMALL. */
   if (screen_dock_timeline_folded(win, area)) {

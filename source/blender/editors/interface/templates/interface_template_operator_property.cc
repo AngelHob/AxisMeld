@@ -27,6 +27,7 @@
 #include "WM_api.hh"
 
 #include "UI_interface_layout.hh"
+#include "interface_axismeld_inview.hh"
 #include "interface_intern.hh"
 
 /* we may want to make this optional, disable for now. */
@@ -310,8 +311,10 @@ void template_operator_redo_properties(Layout *layout, const bContext *C)
 #endif
 
     block_func_handle_set(block, ED_undo_operator_repeat_cb_evt, op);
-    template_operator_property_buts_draw_recursive(
-        C, op, *layout, BUT_LABEL_ALIGN_NONE, layout_flags, nullptr /* &has_advanced */);
+    if (!axismeld_inview::draw_properties(C, *op, *layout)) {
+      template_operator_property_buts_draw_recursive(
+          C, op, *layout, BUT_LABEL_ALIGN_NONE, layout_flags, nullptr /* &has_advanced */);
+    }
     /* Warning! this leaves the handle function for any other users of this block. */
 
 #if 0

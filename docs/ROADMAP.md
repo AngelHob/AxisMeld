@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R433–R443 · 视图内编辑器与面挤出分段（开发中）
+
+- [视图内编辑器](development/2026-12-20-inview.md) 与 [重做归属](development/2026-12-20-inviewowners.md) 共用上一步操作。[多段挤出](development/2026-12-20-extrudesteps.md) 选区、数据层和 undo 待分项验证。
+
 ## 2026-12-20 · R428–R432 · 参考面投射与完成连接（开发中）
 
 - [活动约束](development/2026-12-20-quadliveoptions.md)和[完成连接](development/2026-12-20-connectcomplete.md)已接入，后续优先处理建模操作后的视图内编辑。

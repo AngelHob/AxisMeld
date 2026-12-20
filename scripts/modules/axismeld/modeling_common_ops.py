@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Bounded Common adapters. Each compound geometry operation owns exactly one undo."""
 import bpy
-from bpy.props import EnumProperty, StringProperty, FloatVectorProperty
+from bpy.props import EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, StringProperty
 from bpy.types import Operator
 from mathutils import Matrix, Vector
 
@@ -942,12 +942,63 @@ def _creation_poll(context, kind):
     return _object_mode(context) and _operator(CREATORS[kind][0]).poll()
 
 
+_PRIMITIVE_FIELDS = {
+    'ICOSPHERE': ('subdivisions', 'radius'),
+    'GRID': ('x_subdivisions', 'y_subdivisions', 'size'),
+    'CIRCLE': ('vertices', 'radius', 'fill_type'),
+    'MONKEY': ('size',),
+    'PYRAMID': ('pyramid_sides', 'radius', 'depth', 'end_fill_type'),
+    'PRISM': ('prism_sides', 'radius', 'depth', 'end_fill_type'),
+    'SUBDIV_SPHERE': ('segments', 'ring_count', 'radius'),
+    'SUBDIV_CUBE': ('size',),
+    'SUBDIV_CYLINDER': ('vertices', 'radius', 'depth', 'end_fill_type'),
+    'SUBDIV_CONE': ('vertices', 'radius1', 'radius2', 'depth', 'end_fill_type'),
+    'SUBDIV_PLANE': ('size',),
+    'SUBDIV_TORUS': ('major_segments', 'minor_segments', 'major_radius', 'minor_radius'),
+}
+_PRIMITIVE_FILLS = (
+    ('NOTHING', 'Nothing', ''),
+    ('NGON', 'N-Gon', ''),
+    ('TRIFAN', 'Triangle Fan', ''),
+)
+
+
+def _primitive_distance(name, default, *, torus=False):
+    return FloatProperty(name=name, subtype='DISTANCE', unit='LENGTH', default=default,
+                         min=0.0, max=10000.0 if torus else 1e12, soft_min=0.0 if torus or not default else 0.001,
+                         soft_max=100.0, options={'SKIP_SAVE'})
+
+
 class AXISMELD_OT_m3_create(Operator):
     bl_idname = 'axismeld.m3_create'
     bl_label = 'Create Blender Primitive'
     bl_options = {'REGISTER', 'UNDO'}
 
     kind: EnumProperty(items=[(key, key.replace('_', ' ').title(), '') for key in CREATORS])
+    subdivisions: IntProperty(name='Subdivisions', default=2, min=1, max=8, options={'SKIP_SAVE'})
+    x_subdivisions: IntProperty(name='X Subdivisions', default=10, min=1, max=1000, options={'SKIP_SAVE'})
+    y_subdivisions: IntProperty(name='Y Subdivisions', default=10, min=1, max=1000, options={'SKIP_SAVE'})
+    vertices: IntProperty(name='Vertices', default=32, min=3, max=500, options={'SKIP_SAVE'})
+    pyramid_sides: IntProperty(name='Vertices', default=4, min=3, max=500, options={'SKIP_SAVE'})
+    prism_sides: IntProperty(name='Vertices', default=3, min=3, max=500, options={'SKIP_SAVE'})
+    segments: IntProperty(name='Segments', default=32, min=3, max=500, options={'SKIP_SAVE'})
+    ring_count: IntProperty(name='Rings', default=16, min=3, max=500, options={'SKIP_SAVE'})
+    size: _primitive_distance('Size', 2.0)
+    radius: _primitive_distance('Radius', 1.0)
+    radius1: _primitive_distance('Radius 1', 1.0)
+    radius2: _primitive_distance('Radius 2', 0.0)
+    depth: _primitive_distance('Depth', 2.0)
+    fill_type: EnumProperty(name='Fill Type', items=_PRIMITIVE_FILLS, default='NOTHING', options={'SKIP_SAVE'})
+    end_fill_type: EnumProperty(name='Cap Fill Type', items=_PRIMITIVE_FILLS, default='NGON', options={'SKIP_SAVE'})
+    major_segments: IntProperty(name='Major Segments', default=48, min=3, max=256, options={'SKIP_SAVE'})
+    minor_segments: IntProperty(name='Minor Segments', default=12, min=3, max=256, options={'SKIP_SAVE'})
+    major_radius: _primitive_distance('Major Radius', 1.0, torus=True)
+    minor_radius: _primitive_distance('Minor Radius', 0.25, torus=True)
+
+    def draw(self, _context):
+        self.layout.prop(self, 'kind')
+        for field in _PRIMITIVE_FIELDS.get(self.kind, ()):
+            self.layout.prop(self, field)
 
     @classmethod
     def poll(cls, context):
@@ -959,6 +1010,19 @@ class AXISMELD_OT_m3_create(Operator):
         identifier, values = CREATORS[self.kind]
         properties = dict(values, align='WORLD', location=tuple(context.scene.cursor.location),
                           rotation=(0.0, 0.0, 0.0))
+        # Keep untouched native defaults, including the shape-specific cone arguments.
+        for field in _PRIMITIVE_FIELDS.get(self.kind, ()):
+            if not self.properties.is_property_set(field):
+                continue
+            value = getattr(self, field)
+            if field in {'pyramid_sides', 'prism_sides'}:
+                properties['vertices'] = value
+            elif field == 'radius' and self.kind in {'PYRAMID', 'PRISM'}:
+                properties['radius1'] = value
+                if self.kind == 'PRISM':
+                    properties['radius2'] = value
+            else:
+                properties[field] = value
         operation = _operator(identifier)
         if 'enter_editmode' in operation.get_rna_type().properties:
             properties['enter_editmode'] = False

@@ -25,6 +25,7 @@ set(SRC
   editmesh_axismeld_partition.cc
   editmesh_axismeld_slice.cc
   editmesh_axismeld_connect.cc
+  editmesh_axismeld_extrude.cc
   editmesh_axismeld_loop.cc
   editmesh_axismeld_loop_distance.cc
   editmesh_axismeld_loop_offset.cc
