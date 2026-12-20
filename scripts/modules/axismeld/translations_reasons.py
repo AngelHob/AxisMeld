@@ -7,6 +7,34 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Activate the registered Blender tool; subsequent viewport strokes perform edits.':
+        '启用已注册的 Blender 工具，随后在视区拖动进行编辑。',
+    'Copy current-frame Grease Pencil polylines to a 3D Poly curve. Keep the source. '
+    'No materials, animation or Maya brush conversion. The copy is excluded from renders.':
+        '将当前帧的蜡笔折线复制为三维多段线曲线。保留原件，不转换材质、动画或 Maya 笔刷。副本不参与渲染。',
+    'Copy current-frame Grease Pencil polylines to a constant-radius tube mesh. Keep the source. '
+    'No materials, animation or Maya brush conversion. The copy is excluded from renders.':
+        '将当前帧的蜡笔折线复制为等半径管状网格。保留原件，不转换材质、动画或 Maya 笔刷。副本不参与渲染。',
+    'Copy one visible open polyline on the active layer at the current frame to an editable constant-radius NURBS tube. '
+    'No brush conversion or history. Keep the source and exclude the copy from renders.':
+        '将活动层当前帧的一条可见开放折线复制为可编辑的等半径 NURBS 管面。'
+        '保留原件，不转换笔刷或建立构建历史。副本不参与渲染。',
+    'Join two copied open splines at selected endpoints with a local offset.':
+        '按局部偏移量，在选定端点连接两条开放样条线的副本。',
+    'Join two copied patches along selected outer U columns with a local offset.':
+        '按局部偏移量，沿选定的 U 向边界列连接两个曲面片的副本。',
+    'Maya dynamic menu adapter not implemented': '尚未适配此 Maya 动态菜单。',
+    'Object Mode: paint the assigned vertex group. Zero hides the deformation. Show Tool Settings.':
+        '在物体模式下绘制指定顶点组的权重。权重为零时不变形。打开工具设置。',
+    'Sculpt Mode: activate Smooth for the isolated active shape key. Show Tool Settings.':
+        '在雕刻模式下为单独显示的活动形态键启用平滑笔刷，并打开工具设置。',
+    'Set local fit tolerance and U resolution of a new cubic NURBS curve. Keep the source.':
+        '设置新建三次 NURBS 曲线的局部拟合容差和 U 向分辨率，保留原曲线。',
+    'Set the radius and U resolution of a new Bézier arc. Keep both segments.':
+        '设置新建贝塞尔弧的半径和 U 向分辨率，保留两条原线段。',
+    'Transient parameters on one open static NURBS object. Preview points and distances while editing. '
+    'Create independent results in Object Mode.':
+        '在单个静态开放 NURBS 物体上临时选取参数。编辑时预览点和距离，在物体模式下创建独立结果。',
     'Select direct parents or children of the active and selected objects, respecting selectable objects in this 3D View.': '选取活动物体及所选物体的直接父级或子级，仅限当前三维视区中可选的物体。',
     'Blender has no separate per-point skin jiggle cache. Clearing the bake would affect other frames.': 'Blender 没有独立的逐点蒙皮抖动缓存。清除整份烘焙会影响其他帧。',
     'Blender has no separate muscle jiggle cache. The full simulation cache is preserved.': 'Blender 没有可单独删除的肌肉抖动缓存，整份模拟缓存将保留。',

@@ -76,6 +76,21 @@ def walk(nodes):
 
 
 class BindingDecisionTest(unittest.TestCase):
+    def test_scene_assembly_populates_the_empty_capture_with_distinct_options(self):
+        from axismeld import hotbox_catalog, hotbox_runtime
+        snapshot = hotbox_runtime.make_snapshot(generation=1)
+        roots = list(walk(hotbox_catalog.default_catalog()))
+        branch, = (row for row in roots if row['id'] == 'maya.common.create.scene_assembly')
+        self.assertTrue(branch['enabled'])
+        instance, definition = branch['children']
+        self.assertEqual((instance['command'], definition['command']),
+                         ('object.assembly_reference', 'object.assembly_definition'))
+        self.assertEqual(instance['children'], [])
+        options, = definition['children']
+        self.assertEqual(options['command'], 'object.assembly_definition.options')
+        self.assertEqual(options['id'], definition['id'] + '.options')
+        self.assertIn(options['id'], hotbox_runtime.serialize_snapshot(snapshot))
+
     def test_review_explicitly_covers_all_current_ambiguities(self):
         ambiguous = {rtc for rtc, commands in candidates().items() if len(commands) > 1}
         self.assertEqual(len(EXPECTED_PREFERRED), 24)

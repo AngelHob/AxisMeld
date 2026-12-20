@@ -65,11 +65,12 @@ class ContentRuntimeTest(unittest.TestCase):
         source = {n['id']: n for n in walk(hotbox_catalog.default_catalog())}
         ids = ('tools.move.world', 'tools.move.object', 'tools.select.select.marquee',
                'tools.move.select.marquee')
-        context = NS(scene=NS(transform_orientation_slots=[NS(type='LOCAL', use=True),
+        context = NS(selected_objects=(), scene=NS(transform_orientation_slots=[NS(type='LOCAL', use=True),
                          NS(type='GLOBAL', use=False)]), mode='OBJECT',
                      workspace=NS(tools=NS(from_space_view3d_mode=lambda mode, create=False:
                                           NS(idname='builtin.select_box'))))
-        adapter = NS(available=lambda *_: (True, ''))
+        from axismeld import surface_axis
+        adapter = NS(surface_axis=surface_axis, available=lambda *_, cache=None: (True, ''))
         with patch.dict(sys.modules, {'axismeld.adapter': adapter}):
             nodes = hotbox_runtime._apply_runtime_capabilities(context, [deepcopy(source[i]) for i in ids])
         self.assertEqual([(n.get('indicator'), n.get('checked')) for n in nodes],
@@ -88,7 +89,7 @@ class ContentRuntimeTest(unittest.TestCase):
 class ToolSettingsRuntimeTest(unittest.TestCase):
     def setUp(self):
         self.lookup = Mock()
-        self.context = NS(area=NS(type='VIEW_3D'), region=NS(type='WINDOW'), mode='OBJECT',
+        self.context = NS(area=NS(type='VIEW_3D'), region=NS(type='WINDOW'), mode='OBJECT', selected_objects=(),
                           workspace=NS(tools=NS(from_space_view3d_mode=self.lookup)),
                           window_manager=NS(keyconfigs=NS(active=NS(name=hotbox_runtime.PRESET_NAME))))
         self.view = Mock(return_value={'FINISHED'})
@@ -98,7 +99,8 @@ class ToolSettingsRuntimeTest(unittest.TestCase):
             'axismeld._tool_settings_test_adapter', Path(axismeld.__file__).with_name('adapter.py'))
         self.adapter = importlib.util.module_from_spec(spec)
         bpy = NS(ops=NS(view3d=NS(axismeld_view=self.view)))
-        with patch.dict(sys.modules, {'bpy': bpy}):
+        with patch.dict(sys.modules, {'bpy': bpy, 'bpy.props': NS(EnumProperty=Mock()),
+                                      'bpy.types': NS(Operator=object)}):
             spec.loader.exec_module(self.adapter)
         host = patch.object(axismeld, 'adapter', self.adapter, create=True)
         host.start()

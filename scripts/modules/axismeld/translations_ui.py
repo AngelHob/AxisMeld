@@ -6,6 +6,17 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Cameras and Lighting': '摄影机和灯光',
+    'Color Attributes': '颜色属性',
+    'Light Probes': '光照探头',
+    'Lines': '线',
+    'Meshes': '网格',
+    'Other Objects': '其他物体',
+    'Point Clouds': '点云',
+    'Points': '点',
+    'Previous Isolated Objects': '上一组隔离对象',
+    'Speakers': '扬声器',
+    'Use Scene World': '使用场景世界',
     'Select Loaded Brushes in Outliner': '在大纲中全选已加载的笔刷',
     'Loaded Brushes': '已加载笔刷',
     'VR Guides and Annotations': 'VR 辅助图形及批注',

@@ -7188,7 +7188,6 @@ static void rna_def_axismeld_solid_preview(StructRNA *srna)
       {2, "EXPONENTIAL_SQUARED", 0, "Exponential Squared", "Square depth times density before attenuation"},
       {0, nullptr, 0, nullptr, nullptr},
   };
-  static const float fog_color[4] = {0.5f, 0.5f, 0.5f, 1.0f};
   const auto preview = [](PropertyRNA *prop, const char *name, const char *hint) {
     RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NO_DEG_UPDATE);
     RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
@@ -7218,20 +7217,17 @@ static void rna_def_axismeld_solid_preview(StructRNA *srna)
   prop = RNA_def_property(srna, "axismeld_fog_end", PROP_FLOAT, PROP_DISTANCE);
   RNA_def_property_float_sdna(prop, nullptr, "runtime.axismeld_fog_end");
   RNA_def_property_range(prop, 0.0f, 1000000.0f);
-  RNA_def_property_float_default(prop, 100.0f);
   preview(prop, "Fog End", "View depth where linear fog reaches maximum opacity");
 
   prop = RNA_def_property(srna, "axismeld_fog_density", PROP_FLOAT, PROP_FACTOR);
   RNA_def_property_float_sdna(prop, nullptr, "runtime.axismeld_fog_density");
   RNA_def_property_range(prop, 0.0f, 1.0f);
-  RNA_def_property_float_default(prop, 0.1f);
   preview(prop, "Fog Density", "Density for exponential fog modes");
 
   prop = RNA_def_property(srna, "axismeld_fog_color", PROP_FLOAT, PROP_COLOR);
   RNA_def_property_float_sdna(prop, nullptr, "runtime.axismeld_fog_color");
   RNA_def_property_array(prop, 4);
   RNA_def_property_range(prop, 0.0f, 1.0f);
-  RNA_def_property_float_array_default(prop, fog_color);
   preview(prop, "Fog Color", "Linear fog color and maximum opacity");
 }
 

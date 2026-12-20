@@ -299,6 +299,11 @@ def _cut_shortcuts(items):
                       {'active': False}))
 
 
+def _insert_missing(items, index, rows):
+    """Insert factory gestures only once, preserving custom variants and native fallbacks."""
+    items[index:index] = [row for row in rows if row not in items]
+
+
 def generate_keymaps(base, bindings):
     result = deepcopy(base)
     history_keys = {event['type'] for key, event in bindings.items()
@@ -364,7 +369,7 @@ def generate_keymaps(base, bindings):
             # Connect uses Select Box itself. Other tools keep their original mouse bindings.
             drag = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}
             if not any(evt and overlaps(evt, drag) for _, evt in binding_events(bindings)):
-                content['items'].insert(0, ('axismeld.connect_drag', drag, None))
+                _insert_missing(content['items'], 0, [('axismeld.connect_drag', drag, None)])
         if (name == '3D View Tool: Edit Mesh, Knife' and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
             # The running Knife keeps its own modal map. These gestures are for an idle tool.
@@ -438,15 +443,13 @@ def generate_keymaps(base, bindings):
         # transform gizmo. Other gizmos and unconstrained drags fall through unchanged.
         if name == 'Generic Gizmo Maybe Drag':
             # Axis/plane constraints only claim highlighted W/E/R handles in mesh edit mode.
-            content['items'][0:0] = [
+            _insert_missing(content['items'], 0, [
+                ('axismeld.axis_select', {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None),
+                ('axismeld.shift_drag', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG', 'shift': True}, None),
                 ('axismeld.move_surface_slide', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG'}, None),
                 ('axismeld.move_surface_slide', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG',
                                                   'ctrl': True, 'shift': True}, None),
-            ]
-            content['items'].insert(0, ('axismeld.shift_drag',
-                                       {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG', 'shift': True}, None))
-            content['items'].insert(0, ('axismeld.axis_select',
-                                       {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None))
+            ])
         legacy_map = modeling_keymap(name, args)
         mode_map = (name in SELECTION_MAPS and not args.get('modal') and
                     args.get('space_type', 'EMPTY') == 'EMPTY' and args.get('region_type', 'WINDOW') == 'WINDOW')
@@ -483,7 +486,10 @@ def generate_keymaps(base, bindings):
                                      any(('command', command) in item[2].get('properties', ())
                                          for command in (*CONTEXT_HOTBOXES, *OBJECT_BOUND_COMMANDS,
                                                          *VIEW_MODE_KEYS, *interaction_keys.KEYS, 'selection.select_all')))
-                            and not any(overlaps(item[1], event) for event in local_owned)]
+                            and ((name in {'3D View Tool: Move', '3D View Tool: Rotate', '3D View Tool: Scale'} and
+                                  item[0] in {'axismeld.axis_drag', 'axismeld.edge_drag', 'axismeld.axis_clear'}) or
+                                 (name == 'Object Non-modal' and item[0] in {'axismeld.tweak_hold', 'axismeld.tweak_move'}) or
+                                 not any(overlaps(item[1], event) for event in local_owned))]
         for command, event in binding_events(bindings):
             if command == 'hotbox.open' or ((command in MENU_SET_COMMANDS or command in VIEW_MODE_KEYS)
                                             and not menu_set_map):
@@ -537,6 +543,12 @@ def generate_keymaps(base, bindings):
                 if command in interaction_keys.REPEAT:
                     key_event['repeat'] = True
                 item = (operator, key_event, {'properties': [('command', command)]})
+                # These chords intentionally coexist with native fallbacks, so the
+                # event-based cleanup above leaves the old generated rows in place.
+                if ((name in {'Curve', 'Lattice'} and command in TOOL_ROOTS) or
+                        (command in interaction_keys.PROXY_KEYS and event['type'] == 'ACCENT_GRAVE')):
+                    if item in content['items']:
+                        content['items'].remove(item)
                 # Generic also serves non-content regions. Keep the native asset shelf after our poll.
                 if (command in CONTEXT_HOTBOXES or command in interaction_keys.KEYS or
                         command in PANEL_DISPLAY_COMMANDS or name == 'Pose'
@@ -562,6 +574,19 @@ def generate_keymaps(base, bindings):
                 if command not in bindings:
                     content['items'].append(('axismeld.command', {'type': 'NONE', 'value': 'PRESS'},
                                              {'active': False, 'properties': [('command', command)]}))
+        if (name in {'Curve', 'Lattice'} and not args.get('modal') and
+                args.get('space_type', 'EMPTY') == 'EMPTY' and args.get('region_type', 'WINDOW') == 'WINDOW'):
+            from . import control_walk_bindings as walk
+            tails = [(walk.OPS[direction], {'type': walk.DIRECTIONS[direction][0],
+                                            'value': 'PRESS', 'repeat': True}, None)
+                     for direction in ('LEFT', 'RIGHT')]
+            if name == 'Curve':
+                tails.append(('axismeld.hold_hull_length', {'type': 'L', 'value': 'PRESS'}, None))
+            else:
+                tails.extend((walk.OPS[direction], {'type': walk.DIRECTIONS[direction][0],
+                                                    'value': 'PRESS', 'repeat': True, 'ctrl': True},
+                              {'active': False}) for direction in ('IN', 'OUT'))
+            content['items'][:] = [row for row in content['items'] if row not in tails]
         if (name == 'Curve' and not args.get('modal') and args.get('space_type', 'EMPTY') == 'EMPTY' and
                 args.get('region_type', 'WINDOW') == 'WINDOW'):
             # Ctrl+L keeps Select Linked. Defer to custom profile bindings even in later maps.
@@ -570,6 +595,12 @@ def generate_keymaps(base, bindings):
                     event and overlaps(event, gesture) for _, event in binding_events(bindings)):
                 content['items'].append(('axismeld.hold_hull_length', gesture, None))
         if mode_map and name == 'Mesh':
+            # Rebuild only the exact generated tails after the profile bindings.
+            tails = [('axismeld.connect_tool_commit', {'type': key, 'value': 'PRESS'}, None)
+                     for key in ('RET', 'NUMPAD_ENTER')]
+            tails.extend(('axismeld.pick_walk_loop', {'type': key, 'value': 'PRESS'}, None)
+                         for key in ('LEFT_ARROW', 'RIGHT_ARROW'))
+            content['items'][:] = [row for row in content['items'] if row not in tails]
             for key in ('RET', 'NUMPAD_ENTER'):
                 gesture = {'type': key, 'value': 'PRESS'}
                 if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(
@@ -602,19 +633,19 @@ def generate_keymaps(base, bindings):
             grave = {'type': 'ACCENT_GRAVE', 'value': 'PRESS'}
             for index, (operator, event, data) in enumerate(content['items']):
                 if operator == 'object.transfer_mode' and event == grave and data is None:
-                    content['items'][index:index] = [
+                    _insert_missing(content['items'], index, [
                         ('axismeld.tweak_hold', dict(grave), None),
                         ('axismeld.tweak_move', {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG',
                                                   'key_modifier': 'ACCENT_GRAVE'}, None),
-                    ]
+                    ])
                     break
         if name in {'3D View Tool: Move', '3D View Tool: Rotate', '3D View Tool: Scale'}:
-            content['items'][0:0] = [
+            _insert_missing(content['items'], 0, [
                 ('axismeld.axis_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS'}, None),
                 ('axismeld.edge_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS',
                                          'ctrl': True, 'shift': True}, None),
                 ('axismeld.axis_clear', {'type': 'ESC', 'value': 'PRESS'}, None),
-            ]
+            ])
     # Each workspace tool owns its gestures. Leave Industry Poly Build unchanged.
     append_map = '3D View Tool: Edit Mesh, Append to Polygon'
     if not any(name == append_map for name, _args, _content in result):

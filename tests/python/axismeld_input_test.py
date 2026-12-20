@@ -73,12 +73,47 @@ class ProfilesTest(unittest.TestCase):
         bindings = baseline_bindings()
         self.assertEqual(bindings['hotbox.open']['type'], 'SPACE')
         self.assertEqual(bindings['hotbox.open']['value'], 'PRESS')
+        self.assertEqual(bindings['view.create_camera_from_view'], dict(
+            type='C', value='PRESS', alt=False, ctrl=True, shift=True, oskey=False))
         from axismeld.viewport_hud import COMMANDS as HUD_COMMANDS
         self.assertEqual(set(COMMANDS) - set(bindings) - set(MODELING_SPECS), {
             *HUD_COMMANDS,
+            *('playblast.' + key for key in (
+                'override', 'hud', 'handles', 'plugins', 'plugin_shapes', 'all', 'none',
+                'geometry', 'effects', 'rigging', 'lighting', 'utilities',
+                'mesh', 'curve', 'surf', 'meta', 'font', 'curves', 'volume', 'pointcloud',
+                'armature', 'lattice', 'empty', 'camera', 'light', 'light_probe', 'speaker',
+                'grease_pencil', 'image_planes', 'texture_placements', 'follicles', 'controllers',
+                'construction_planes', 'subdiv_surfaces', 'hold_outs', 'dynamics', 'dynamic_constraints',
+                'nparticles', 'fluids', 'ncloths', 'nrigids', 'particle_instancers', 'ik_handles',
+                'grid', 'pivots', 'motion_trails', 'selection_highlighting', 'blue_pencil',
+                'nurbs_cvs', 'nurbs_hulls', 'clip_ghosts', 'dimensions')),
+            'view.selected_lights', 'view.no_scene_lights', 'view.scene_world', 'view.preview_material',
+            'view.mesh_bounds', 'view.apply_shading', 'view.hardware_fog', 'view.hardware_fog.options',
+            'view.hardware_texturing', 'view.shaded_selected', 'view.smooth_wireframe',
+            'view.flat_shade_all', 'view.flat_shade_selected', 'view.two_sided_lighting',
+            'view.x_ray_active_components', 'view.viewport_hud', 'view.pivot_pie', 'view.orientations_pie',
+            'view.film_fit_vertical', 'view.film_fit_fill', 'view.film_fit_overscan', 'view.film_fit_horizontal',
+            'view.film_gate', 'view.no_gate', 'view.resolution_gate', 'view.field_chart',
+            'view.film_origin', 'view.film_pivot', 'view.camera_thirds', 'view.camera_frame_center',
+            'view.camera_pan_zoom_values', 'view.ignore_2d_pan_zoom', 'view.clip_range', 'view.lock_camera',
+            'view.undoable_movement', 'view.sequence_time', 'view.find_perspective_camera',
+            'view.find_orthographic_camera', 'view.find_camera_cut', 'view.next_camera_cut',
+            'view.previous_camera_cut', 'panel.previous_arrangement', 'panel.next_arrangement',
+            'display.isolation_previous', 'file.import_svg',
+            'hotbox.personal_1', 'hotbox.personal_2', 'hotbox.personal_3', 'hotbox.personal_4',
+            'transform.move.options', 'transform.scale.options', 'transform.rotate.options',
+            'orientation.move.parent', 'orientation.scale.parent', 'orientation.move.gimbal',
+            'orientation.scale.gimbal', 'tool.empty_poly_build', 'tool.empty_poly_build.options',
+            'tool.object_mesh_append', 'object.modeling_sculpt', 'object.modeling_sculpt_options',
+            'object.modeling_fill_holes', 'object.modeling_edge_display', 'object.modeling_extrude',
+            'object.modeling_edge_angle', 'object.modeling_edge_angle_options',
+            'object.modeling_soften_edges', 'object.modeling_harden_edges',
+            'object.modeling_triangulate', 'object.modeling_quadrangulate',
+            'object.modeling_quadrangulate_options',
             'view.default_lighting', 'view.flat_lighting', 'view.shadows', 'view.select_camera',
             'view.gate_mask', 'view.safe_areas', 'view.center_selected', 'view.frame_children',
-            'view.create_camera_from_view', 'view.cycle_through_cameras', 'view.look_at_selection',
+            'view.cycle_through_cameras', 'view.look_at_selection',
             'view.align_camera_to_polygon', 'view.along_pos_x', 'view.along_pos_y',
             'view.along_pos_z', 'view.along_neg_x', 'view.along_neg_y', 'view.along_neg_z',
             'view.x_ray_joints', 'view.depth_of_field',
@@ -225,10 +260,14 @@ class KeymapTest(unittest.TestCase):
         base.append((base[0][0], {'space_type': 'VIEW_3D', 'region_type': 'UI'}, {'items': copy.deepcopy(items)}))
         base.append((name, {'space_type': 'VIEW_3D', 'modal': True}, {'items': copy.deepcopy(items)}))
         data = generate_keymaps(base, baseline_bindings())
-        for _, _, content in data[:2]:
+        for entry, _, content in data[:2]:
             expected = copy.deepcopy(items)
             expected[1][2]['properties'] = [('mode', 'XOR')]
             expected[3][2]['properties'] = [('mode', 'ADD')]
+            if operator == 'view3d.select_box':
+                if entry == name:
+                    expected.insert(0, ('axismeld.connect_drag', dict(drag, type='MIDDLEMOUSE'), None))
+                expected.append(('axismeld.tab_stroke', {'type': 'TAB', 'value': 'PRESS'}, None))
             self.assertEqual(content['items'], expected)
         self.assertEqual(data[2:len(base)], base[2:])
         self.assertTrue(all(km[2]['items'] == items for km in base))
@@ -433,13 +472,20 @@ class AddonConflictTest(unittest.TestCase):
 
     def test_mode_and_tool_maps_do_not_gain_unrelated_commands(self):
         for name in ('Sculpt', 'Weight Paint', '3D View Tool: Sculpt, Box Mask',
-                     '3D View Tool: Edit Armature, Roll', 'Grease Pencil Draw Mode'):
+                     '3D View Tool: Edit Armature, Roll', 'Grease Pencil Draw Mode', 'Grease Pencil Edit Mode'):
             for key in ('W', 'A', 'SPACE', 'F'):
                 with self.subTest(name=name, key=key):
                     expected = []
-                    if key == 'SPACE' and name in {'Sculpt', '3D View Tool: Sculpt, Box Mask'}:
+                    if key == 'SPACE' and name in {
+                            'Sculpt', '3D View Tool: Sculpt, Box Mask',
+                            'Grease Pencil Draw Mode', 'Grease Pencil Edit Mode'}:
                         expected.append(f'Addon {name}: addon.example overlaps hotbox.open')
                     self.assertEqual(addon_conflicts(self.addon(name, {'type': key}), baseline_bindings()), expected)
+        for name in ('Grease Pencil Draw Mode', 'Grease Pencil Edit Mode'):
+            for event in (None, {'type': 'F20', 'value': 'PRESS'}):
+                changed = {**baseline_bindings(), 'hotbox.open': event}
+                for key in ('SPACE', 'F20'):
+                    self.assertFalse(addon_conflicts(self.addon(name, {'type': key}), changed))
         for name in ('Curve', 'Lattice'):
             self.assertEqual(addon_conflicts(self.addon(name, {'type': 'SPACE'}), baseline_bindings()),
                              [f'Addon {name}: addon.example overlaps hotbox.open'])

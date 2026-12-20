@@ -472,15 +472,22 @@ def visible_children(reference):
             label = ACTIONS['window.stereo_eye_preview']['label']
             return (*children, dict(id=preview_id, kind='item', label=label, path=(*reference['path'], label),
                                     maya_command='', indicator='', children=()))
-    if reference.get('id') == 'common.create' and not any(
-            row['id'] == 'maya.common.create.scene_assembly' for row in children):
-        from .menubar_reference import REFERENCE_MENUS as menubar
-        assembly = next((row for root in menubar if root['id'] == 'common.create'
-                         for row in root['children'] if row['id'] == 'maya.common.create.scene_assembly'), None)
-        if assembly:
-            index = next((i for i, row in enumerate(children) if row['id'] == 'maya.common.create.asset'),
-                         len(children))
-            children = (*children[:index], assembly, *children[index:])
+    if reference.get('id') == 'common.create':
+        # The hotbox capture may contain an empty dynamic placeholder. Use the same
+        # fixed entries as the top menu, without replacing populated plug-in rows.
+        assembly_id = 'maya.common.create.scene_assembly'
+        slot = next((i for i, row in enumerate(children) if row['id'] == assembly_id), None)
+        if slot is None or (children[slot].get('kind') == 'menu' and not children[slot].get('children')):
+            from .menubar_reference import REFERENCE_MENUS as menubar
+            assembly = next((row for root in menubar if root['id'] == 'common.create'
+                             for row in root['children'] if row['id'] == assembly_id), None)
+            if assembly and assembly.get('children'):
+                if slot is None:
+                    slot = next((i for i, row in enumerate(children) if row['id'] == 'maya.common.create.asset'),
+                                len(children))
+                    children = (*children[:slot], assembly, *children[slot:])
+                else:
+                    children = (*children[:slot], assembly, *children[slot + 1:])
     if reference.get('id') == 'common.create' and not any(
             row['id'] == 'maya.common.create.sweep_mesh' for row in children):
         # The hotbox capture omits this row. Reuse the menubar entry including its option box.

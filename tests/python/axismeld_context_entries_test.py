@@ -35,17 +35,30 @@ class ContextEntriesTest(unittest.TestCase):
         hotbox_runtime.serialize_snapshot(hotbox_runtime.make_snapshot(generation=1))
 
     def test_current_tool_resolution_is_read_only_and_has_no_guess(self):
-        for identifier, root in [('builtin.select_box', 'tools.select'), ('builtin.select_lasso', 'tools.select'),
-                                 ('builtin.move', 'tools.move'), ('builtin.rotate', 'tools.rotate'),
-                                 ('builtin.scale', 'tools.scale'), ('builtin.knife', None)]:
+        def resolve(identifier, mode, native, expected):
             calls = []
+
             def from_mode(mode, *, create):
                 calls.append((mode, create))
                 return SimpleNamespace(idname=identifier)
-            context = SimpleNamespace(mode='EDIT_MESH', workspace=SimpleNamespace(
-                tools=SimpleNamespace(from_space_view3d_mode=from_mode)))
-            self.assertEqual(tool_hotbox.current_tool_root(context), root)
-            self.assertEqual(calls, [('EDIT_MESH', False)])
+
+            context = SimpleNamespace(mode=mode, workspace=SimpleNamespace(
+                tools=SimpleNamespace(from_space_view3d_mode=from_mode)),
+                preferences=SimpleNamespace(view=SimpleNamespace(use_axismeld_blender_ui=native)))
+            with self.subTest(identifier=identifier, mode=mode, native=native):
+                self.assertEqual(tool_hotbox.current_tool_root(context), expected)
+                self.assertEqual(calls, [(mode, False)])
+
+        for identifier, root in [('builtin.select_box', 'tools.select'), ('builtin.select_lasso', 'tools.select'),
+                                 ('builtin.move', 'tools.move'), ('builtin.rotate', 'tools.rotate'),
+                                 ('builtin.scale', 'tools.scale'), ('unknown.tool', None)]:
+            for native in (False, True):
+                resolve(identifier, 'EDIT_MESH', native, root)
+        for identifier, root in [('builtin.knife', 'tools.knife'), ('builtin.loop_cut', 'tools.loopcut'),
+                                 ('builtin.edge_slide', 'tools.edge_slide')]:
+            resolve(identifier, 'EDIT_MESH', False, root)
+            resolve(identifier, 'EDIT_MESH', True, None)
+            resolve(identifier, 'OBJECT', False, None)
 
     def test_bindings_and_native_fallback(self):
         bindings = baseline_bindings()
@@ -53,16 +66,38 @@ class ContextEntriesTest(unittest.TestCase):
             self.assertEqual(bindings[command], dict(type='RIGHTMOUSE', value='PRESS', ctrl=True,
                                                     shift=shift, alt=False, oskey=False))
         native = ('wm.call_menu', {'type': 'RIGHTMOUSE', 'value': 'PRESS', 'ctrl': True}, None)
-        base = [(name, {}, {'items': [native]}) for name in ('Object Mode', 'Mesh', 'Curve')]
+        base = [(name, {}, {'items': [native]}) for name in ('Object Mode', 'Mesh', 'Curve', 'Lattice', 'Armature')]
         generated = generate_keymaps(base, bindings)
+        originals = {name for name, _, _ in base}
+        self.assertTrue(originals.issubset({name for name, _, _ in generated}))
         for name, _, content in generated:
             commands = [dict(item[2]['properties'])['command'] for item in content['items']
                         if item[0] == 'axismeld.command']
             self.assertEqual('context.conversion_hotbox' in commands, name in {'Object Mode', 'Mesh'})
-            self.assertEqual('context.tool_hotbox' in commands, name in {'Object Mode', 'Mesh'})
-            if name != 'AxisMeld Hotbox':
+            self.assertEqual('context.tool_hotbox' in commands, name in {'Object Mode', 'Mesh', 'Curve', 'Lattice'})
+            if name in originals:
                 self.assertIn(native, content['items'])
         self.assertEqual(generate_keymaps(generated, bindings), generated)
+
+    def test_tool_gestures_regenerate_without_displacing_custom_or_native_rows(self):
+        custom = ('axismeld.axis_drag', {'type': 'F', 'value': 'PRESS'}, {'active': False})
+        native = ('object.transfer_mode', {'type': 'ACCENT_GRAVE', 'value': 'PRESS'}, None)
+        base = [('3D View Tool: ' + name, {'space_type': 'VIEW_3D'}, {'items': [custom]})
+                for name in ('Move', 'Rotate', 'Scale')]
+        base.extend([('Generic Gizmo Maybe Drag', {}, {'items': []}),
+                     ('Object Non-modal', {}, {'items': [native]})])
+        first = generate_keymaps(base, baseline_bindings())
+        for _, _, content in first[:3]:
+            self.assertEqual(content['items'][-1], custom)
+            self.assertEqual([item[0] for item in content['items'][:-1]],
+                             ['axismeld.axis_drag', 'axismeld.edge_drag', 'axismeld.axis_clear'])
+        self.assertEqual([item[0] for item in first[3][2]['items']],
+                         ['axismeld.axis_select', 'axismeld.shift_drag',
+                          'axismeld.move_surface_slide', 'axismeld.move_surface_slide'])
+        self.assertEqual(first[4][2]['items'][-1], native)
+        self.assertEqual([item[0] for item in first[4][2]['items'][:-1]],
+                         ['axismeld.tweak_hold', 'axismeld.tweak_move'])
+        self.assertEqual(generate_keymaps(first, baseline_bindings()), first)
 
     def test_non_modeling_paint_maps_are_preserved(self):
         native = ('grease_pencil.brush_stroke', {'type': 'LEFTMOUSE', 'value': 'PRESS', 'alt': True}, None)

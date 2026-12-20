@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R866–R869 · 主界面快捷键与热盒（逐项验证）
+
+- [键图](development/2026-12-20-regeneratekeys.md)、[场景装配菜单](development/2026-12-20-assemblymenu.md)、[视区雾效](development/2026-12-20-fogdefaults.md)及[中文缺项](development/2026-12-20-localizedrows.md)已进入逐项验证。
+
 ## 2026-12-20 · R863–R865 · 首版输入、译表和 RNA 修复（逐项验证）
 
 - [入口修复](development/2026-12-20-entryrepairs.md)后开始逐项验证。按菜单原始来源，删除五个云端条目后共 4,305 项，3,375 项已接入，34 项部分接入，896 项未接入。主界面与建模范围 3,275 项均有路由。明确保灰的 8 项独立计入未接入。当前按首版范围检查宿主。

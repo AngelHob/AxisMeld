@@ -30,9 +30,14 @@ def area_for(layout, editor):
 class WorkspacePresetTest(unittest.TestCase):
     def test_labels_menu_and_shelf_sources(self):
         self.assertEqual(tuple(PRESETS), ('GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING',
-                                         'UV', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING', 'RENDERING_EXPERT'))
+                                         'POSE_SCULPTING', 'UV', 'RIGGING', 'ANIMATION', 'FX',
+                                         'RENDERING', 'RENDERING_EXPERT', 'HAIR_CURVES', 'HAIR_GROOM',
+                                         'INSTANCING', 'SIMULATION', 'MOTION_GRAPHICS'))
         self.assertEqual(tuple(label[1] for label in PRESETS.values()),
-                         ('常规', '建模 - 标准', '建模 - 专家', '雕刻', 'UV 编辑', '绑定', '动画', '特效', '渲染 - 标准', '渲染 - 专家'))
+                         ('常规', '建模 - 标准', '建模 - 专家', '雕刻', '姿态雕刻（形态键）',
+                          'UV 编辑', '绑定', '动画', '特效', '渲染 - 标准', '渲染 - 专家',
+                          '毛发曲线（着色与数据）', '毛发梳理', '实例与分布', '模拟（节点与曲线图）',
+                          '运动图形（着色器与曲线图）'))
         self.assertEqual(len(set(en for en, _ in PRESETS.values())), len(PRESETS))
         shelves = {name for name, _, _ in workflows.SHELVES}
         for key in PRESETS:
@@ -42,7 +47,9 @@ class WorkspacePresetTest(unittest.TestCase):
             self.assertIn(layout['menu'], workflows.MENU_ROOTS)
             self.assertIn(layout['shelf'], shelves)
             menu = {'GENERAL': 'MODELING', 'MODELING_EXPERT': 'MODELING', 'SCULPTING': 'MODELING',
-                    'UV': 'MODELING', 'RENDERING_EXPERT': 'RENDERING'}.get(key, key)
+                    'POSE_SCULPTING': 'MODELING', 'UV': 'MODELING', 'RENDERING_EXPERT': 'RENDERING',
+                    'HAIR_CURVES': 'MODELING', 'HAIR_GROOM': 'MODELING', 'INSTANCING': 'MODELING',
+                    'SIMULATION': 'FX', 'MOTION_GRAPHICS': 'ANIMATION'}.get(key, key)
             self.assertEqual(layout['menu'], menu)
         self.assertEqual(preset('GENERAL', 1920, 900)['shelf'], 'Poly Modeling')
         self.assertEqual(preset('MODELING_EXPERT', 1920, 900)['shelf'], 'Poly Modeling')
