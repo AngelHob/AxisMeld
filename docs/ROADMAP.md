@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-21 · R925 发布 Windows RC6
+
+- [Windows RC6 下载与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.21-rc6-preview) · [开始升级](compatibility/2026-12-21-selection-upgrade.md) · [实际运行与风险](compatibility/2026-12-20-windows-rc.md)。对新问题记录版本、布局、触发行为与输出。优先补当前用户工程和设备的差异，既有证据仍有效时不重跑。
+
 ## 2026-12-21 · R924 主界面与建模 RC6 整包验收
 
 - [主界面与建模 RC6](compatibility/2026-12-20-windows-rc.md)达到本次 Windows 试生产条件，四项长会话已完成。后续按变动范围和新增生产样本补证。关注压缩保存、真实输入设备、混合缩放、跨班次大工程和扩展组合。专业模块与原生 DCC 文件交换独立安排。

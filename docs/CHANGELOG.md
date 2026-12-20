@@ -1,5 +1,10 @@
 # AxisMeld 修改日志
 
+## 2026-12-21 · R925 发布 Windows RC6
+
+- [安装包与便携版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.21-rc6-preview)均已发布。Git 标签与打包源码 `41e803d8ea4` 一致，[验收材料](https://github.com/AngelHob/AxisMeld/commit/8c76fb7d94015bef59b2fa9a4fb4ab2bd69ae1d6)单独提交。匿名回读核对两个程序包和两个校验文件，内容均与成品一致。
+- 更新下载入口、开发者指南和[验收记录](compatibility/2026-12-20-windows-rc.md)。测试站目录和本地状态检查通过，保留 572 项和已有 47 条人工结果。相对上一公开目录，94 项仅更新步骤或预期。继续保留[试生产边界](CURRENT_ISSUES.md)。
+
 ## 2026-12-21 · R924 主界面与建模 RC6 整包验收
 
 - [RC6 整包记录](compatibility/2026-12-20-windows-rc.md)收齐 73 项主流程和 9 项补充，逐项写明候选来源。解压包完成 240 轮插件交换、120 轮多切割、120 轮建模和 3,602.546 秒连续交接。14 份工具循环副本与 3 份建模副本分进程重开。旧版注册安装和便携目录均完成升级、保留用户文件及卸载。

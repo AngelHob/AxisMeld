@@ -10,13 +10,38 @@ AxisMeld 官方版本永久免费，不销售软件，不设置付费功能，�
 
 AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、赞助或官方背书关系。Blender、Autodesk 和 Maya 等名称仅用于事实性说明软件基础及兼容目标。
 
-## 当前版本与开发入口 · 2026-12-20
+## RC6 · Windows x64 主界面与建模试用 · 2026-12-21
+
+**[安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.21-rc6-preview/AxisMeld-2026.12.21-RC6-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.21-rc6-preview/AxisMeld-2026.12.21-rc6-preview-windows-x64.zip) · [发布说明与校验文件](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.21-rc6-preview)**
+
+[构建源码](https://github.com/AngelHob/AxisMeld/commit/41e803d8ea437aeacfad471e60fef10c05fe89a6) · [验收提交](https://github.com/AngelHob/AxisMeld/commit/8c76fb7d94015bef59b2fa9a4fb4ab2bd69ae1d6) · [升级注意事项](docs/compatibility/2026-12-21-selection-upgrade.md) · [验收结果](docs/compatibility/2026-12-20-windows-rc.md) · [测试与反馈](https://angelhob.github.io/AxisMeld/)
+
+**请先备份工程。** Maya 布局保存时会清除带 UV 的本地可写网格的接缝标记，包含隐藏对象和共享网格。要保留手工接缝，请先从首选项启用 Blender 兼容界面，用副本检查保存结果。
+
+- **安装或更新**　先关闭旧版。安装器默认使用 `%LOCALAPPDATA%\AxisMeld`，可选原目录升级。可通过 Windows 应用列表卸载。便携版请完整解压到空目录，运行 `AxisMeld.exe`。文件未签名，使用前核对同名校验文件。
+- **从 Selection 升级**　编辑网格时 Ctrl+D 复制整个物体，保留原组件选择。原位复制组件仍在“编辑网格”。多切割中 Ctrl+D 先复制切割前的物体，Q 只切原件。物体模式下方向键按层级选择。在 3D 视窗中，逗号和句号跳关键帧，按住 Alt 逐帧。
+- **主界面**　紧凑工作区列表保留预设齿轮和长工程名。修正工作区恢复时的资产浏览器绘制、旧工具架按钮及命令搜索确认目标。菜单、键位及旧按钮的迁移见[升级说明](docs/compatibility/2026-12-21-selection-upgrade.md)。
+- **适用范围**　基于 Blender 5.4 Alpha。Windows [73 项主流程和 9 项补充](docs/compatibility/2026-12-21-rc6-workflows.json)均有通过记录。最终包完成 240 轮插件交换、120 轮多切割、120 轮建模和 [2,876 轮一小时工具交接](docs/compatibility/2026-12-21-rc6-endurance.svg)。大项目长时内存变化、实体笔、混合 DPI、CUDA / OptiX 与其他插件组合仍需在对应环境确认。
+
+<details>
+<summary>RC6 下载和解包后的 SHA-256</summary>
+
+- `AxisMeld-2026.12.21-RC6-Setup.exe`　`5a182520d319139e21d7b046ab8ae9fd0c25b5ae60802c1973833d9f1b504960`
+- `AxisMeld-2026.12.21-rc6-preview-windows-x64.zip`　`0f73863f1e27233f409dbec94fff2cc0bb0e99da8902d58eac4d416f1f48f0d0`
+- `AxisMeld.exe`　`f435c77bf0bcd89c84c1ea1e1e29f7e980851ad198913528a17cc8d679747b4c`
+
+</details>
+
+## 开发入口
 
 **[从现有代码继续开发](CONTRIBUTING.md)** · [最新开发分支](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) · [进度、可领取任务与验收标准](docs/ROADMAP.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md)
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。默认分支 `axismeld/integration` 保留较早的代码。普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](CONTRIBUTING.md)。
 
-### 交互开发预览 R917 · [源码](https://github.com/AngelHob/AxisMeld/commit/21fbda2d9e32247f4664c8578d9de8e83f4af61a)
+<details>
+<summary>此前的本地交互预览 R917 与修复说明</summary>
+
+交互开发预览 R917 · [源码](https://github.com/AngelHob/AxisMeld/commit/21fbda2d9e32247f4664c8578d9de8e83f4af61a)
 
 用 R917 或新版本测试分离菜单。[R912](https://github.com/AngelHob/AxisMeld/commit/06768650ba6196085f759627323832777731d1bb) 及之前的分离菜单可能阻止工具写入撤销历史。R917 修复此问题，松开空格后会刷新分离菜单。Ctrl＋Shift 单击可用的工具参数格，可以单独把选项按钮放上工具架。
 
@@ -26,7 +51,11 @@ R912 的命令搜索优先显示当前顶栏路径。搜索 `CreatePolygonCubeOp
 
 先在工程副本上试用。Maya 布局保存时会清除带 UV 的本地可写网格的接缝标记，包括隐藏或共享的网格。见[已验范围与限制](docs/compatibility/2026-12-20-interaction-preview.md)。以下 Selection 下载和操作说明对应 12 月 18 日的公开版本。
 
-## Selection · Windows x64 生产试用
+</details>
+
+## 历史版本 · Selection · 2026-12-18
+
+以下操作和下载针对旧版。RC6 编辑网格时 Ctrl+D 的默认行为有变化，请参阅[升级说明](docs/compatibility/2026-12-21-selection-upgrade.md)。
 
 [安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.18-selection-preview/AxisMeld-2026.12.18-Selection-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.18-selection-preview/AxisMeld-2026.12.18-selection-preview-windows-x64.zip) · [发布页与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-selection-preview) · [对应源码](https://github.com/AngelHob/AxisMeld/commit/1842dd792f393fab45f0528762fa4c67974da763) · [验收记录](docs/compatibility/2026-12-18-selection-acceptance.md)
 

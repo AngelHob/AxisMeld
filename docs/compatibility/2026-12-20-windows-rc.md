@@ -245,6 +245,10 @@ RC5 连续恢复的初始化、界面匹配、恢复、重复恢复、个人配�
 - 记录了 24 个实际自动保存文件修改时间点。部分私有提交的变化接近自动保存，还有几次同时写了测试副本。另以 [保存内存对照](../../tests/python/axismeld_save_memory.py) 在该包新进程中固定工程和文件名。按顺序写 32 次不压缩、160 次压缩、32 次不压缩，随后空闲 20 秒。压缩阶段每 40 次的进程私有提交中位数依次为 1,102.76、1,140.21、1,154.94、1,156.19 MiB。Blender 内存计数的四段中位数均为 74.1 MiB。后续不压缩阶段稳定在 1,156.32 MiB，空闲末段降至 1,146.23 MiB。计数口径不同，保存副本不等同于自动保存。不能由此推断所有增长都来自压缩，也未证实持续泄漏。保留大工程跨班次监测项。
 - 三个图形长会话均使用 Vulkan，按创建和退出时间匹配进程，避免 Windows 复用进程号混入更早的记录。驱动 621.47。多切割、连续建模和一小时分别采到 37、17、355 组 GPU 数据，最长间隔 10.37 秒，均未缺失。一小时内全机显存最高采到 3,325 MiB。整个监控期间 1,942 个采样点，未记录监控范围内的显示驱动、硬件或系统异常事件。12 月 16 日的蓝屏原因仍未确定，本次没有做故障复现。
 
+## 发布回读
+
+2026-12-21 04:06（北京时间）发布 [RC6 预发布版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.21-rc6-preview)。Git 标签指向[运行源码](https://github.com/AngelHob/AxisMeld/commit/41e803d8ea437aeacfad471e60fef10c05fe89a6)，与[补充验证记录](https://github.com/AngelHob/AxisMeld/commit/8c76fb7d94015bef59b2fa9a4fb4ab2bd69ae1d6)分开。未使用账户，分别从公开下载地址取回 [Setup.exe](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.21-rc6-preview/AxisMeld-2026.12.21-RC6-Setup.exe)、[便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.21-rc6-preview/AxisMeld-2026.12.21-rc6-preview-windows-x64.zip)和两个同名校验文件。每块对照本地成品，再核对完整文件长度及 SHA-256。四项均一致。公开站点采用原有编号和人工状态，自动化结果独立保留。
+
 ## 其他开发机如何接续
 
 [逐项结果](2026-12-21-rc6-workflows.json)中的 `sourceCommit` 对应可运行文件，`workflows` 按原 L01～L07 和补充项列出证据来源。带 `-parts` 的项由多份记录合并，保留原始通过阶段和修复后的接续依据。`origins` 里是各包的源码、清单与归档摘要，`receiptSha256` 区分各自的本地回执，不能用它代替安装包的校验值。`longSessions.metrics.fifths` 按轮数等分为五段，依次列出中位数。从实际变动的文件和命令选择受影响项，先查是否已有同内容的通过证据。需要调查时使用新的空目录，不复用上一批输出。
