@@ -10,6 +10,8 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
+#include <string>
 
 #include "BLI_function_ref.hh"
 #include "BLI_string_ref.hh"
@@ -38,6 +40,9 @@ class AbstractView;
 class AbstractViewItem;
 struct Layout;
 struct SearchItems;
+
+/** Resolve a semantic command in the supplied live 3D window region's active keymaps. */
+std::optional<std::string> axismeld_command_shortcut(const bContext *C, const std::string &command);
 
 void button_func_set(Button *but, std::function<void(bContext &)> func);
 void button_func_pushed_state_set(Button *but, std::function<bool(const Button &)> func);

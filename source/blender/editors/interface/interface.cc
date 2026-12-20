@@ -23,6 +23,7 @@
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
+#include "DNA_windowmanager_types.h"
 
 #include "BLI_listbase.hh"
 #include "BLI_rect.hh"
@@ -1676,14 +1677,106 @@ static std::optional<std::string> but_event_operator_string_from_axismeld_menu(c
   {
     return std::nullopt;
   }
+  return axismeld_command_shortcut(source_context, command);
+}
+
+/* Mirror the command-bearing routes in axismeld.keymap.command_operator. Choose one
+ * operator before consulting the handlers, never probe unrelated keymaps on a miss. */
+static const char *axismeld_shortcut_operator(const bContext *C, const std::string &command)
+{
+  if (ELEM(command, "view.maximize_panel", "view.focus_panel")) {
+    return "AXISMELD_OT_panel_display";
+  }
+  if (ELEM(command,
+           "view.menu_set_modeling",
+           "view.menu_set_rigging",
+           "view.menu_set_animation",
+           "view.menu_set_fx",
+           "view.menu_set_rendering"))
+  {
+    return "AXISMELD_OT_menu_set";
+  }
+  if (command == "view.swap_attribute_channel") {
+    return "AXISMELD_OT_swap_attribute_channel";
+  }
+
+  const eContextObjectMode mode = CTX_data_mode_enum(C);
+  if (mode == CTX_MODE_OBJECT && ELEM(command, "tool.mesh_poly_build", "tool.mesh_knife")) {
+    return "AXISMELD_OT_object_mesh_entry";
+  }
+  const bool control = ELEM(mode, CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE);
+  if (command == "selection.toggle_component" &&
+      (control || ELEM(mode, CTX_MODE_EDIT_ARMATURE, CTX_MODE_PARTICLE)))
+  {
+    return "AXISMELD_OT_mask_return";
+  }
+  if (control) {
+    if (command == "selection.clear") {
+      return "AXISMELD_OT_control_clear";
+    }
+    if (command == "selection.select_all" ||
+        (mode != CTX_MODE_EDIT_LATTICE && ELEM(command, "selection.grow", "selection.shrink")))
+    {
+      return "AXISMELD_OT_control_select";
+    }
+  }
+  if (ELEM(mode, CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE)) {
+    if (command == "selection.select_all") {
+      return "AXISMELD_OT_select_all_bones";
+    }
+    if (command == "selection.invert") {
+      return "AXISMELD_OT_bone_invert";
+    }
+    if (ELEM(command, "view.cycle_rig_display", "selection.visible_bones", "display.bone_names") ||
+        (mode == CTX_MODE_POSE && ELEM(command,
+                                      "time.prev_key",
+                                      "time.next_key",
+                                      "time.prev_frame",
+                                      "time.next_frame",
+                                      "time.play_pause",
+                                      "time.start",
+                                      "view.orientations_pie",
+                                      "view.pivot_pie")))
+    {
+      return "AXISMELD_OT_bone_command";
+    }
+  }
+  return "AXISMELD_OT_command";
+}
+
+std::optional<std::string> axismeld_command_shortcut(const bContext *C, const std::string &command)
+{
+  if (!C || command.empty() || command.find('\0') != std::string::npos) {
+    return std::nullopt;
+  }
+  wmWindowManager *wm = CTX_wm_manager(C);
+  wmWindow *win = CTX_wm_window(C);
+  if (!wm || !win || BLI_findindex(&wm->windows, win) == -1 || !win->runtime ||
+      !win->workspace_hook)
+  {
+    return std::nullopt;
+  }
+  bScreen *screen = CTX_wm_screen(C);
+  ScrArea *area = CTX_wm_area(C);
+  ARegion *region = CTX_wm_region(C);
+  if (!screen || screen != WM_window_get_active_screen(win) ||
+      CTX_wm_workspace(C) != WM_window_get_active_workspace(win) || !area || !region ||
+      BLI_findindex(&screen->areabase, area) == -1 || area->spacetype != SPACE_VIEW3D ||
+      area->butspacetype || BLI_findindex(&area->regionbase, region) == -1 ||
+      region->regiontype != RGN_TYPE_WINDOW || !region->runtime || !region->regiondata ||
+      (region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_POLL_FAILED)) || region->winx <= 1 ||
+      region->winy <= 1 || !CTX_wm_view3d(C) || CTX_wm_region_view3d(C) != region->regiondata ||
+      !CTX_data_scene(C) || CTX_data_scene(C) != WM_window_get_active_scene(win) ||
+      !CTX_data_view_layer(C) || CTX_data_view_layer(C) != WM_window_get_active_view_layer(win))
+  {
+    return std::nullopt;
+  }
+
   IDProperty *properties = bke::idprop::create_group(__func__).release();
   BLI_SCOPED_DEFER([&]() { IDP_FreeProperty(properties); });
   IDP_AddToGroup(properties, bke::idprop::create("command", command.c_str()).release());
-  return WM_key_event_operator_string(source_context,
-                                      "AXISMELD_OT_command",
-                                      wm::OpCallContext::InvokeRegionWin,
-                                      properties,
-                                      true);
+  return WM_key_event_operator_string(
+      C, axismeld_shortcut_operator(C, command), wm::OpCallContext::InvokeRegionWin, properties, true);
 }
 
 static std::optional<std::string> but_event_operator_string(const bContext *C, Button *but)

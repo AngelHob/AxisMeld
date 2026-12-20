@@ -62,6 +62,23 @@ std::string hotbox_display_label(const MenuNode &node, const bool compact = fals
   return IFACE_(source.c_str());
 }
 
+/* Avoid counting the G in Grid or Ctrl+G as a separate G shortcut. */
+bool mentions_shortcut(const std::string_view text, const std::string_view shortcut)
+{
+  const auto key_char = [](const char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+           c == '+' || c == '_';
+  };
+  for (size_t i = text.find(shortcut); i != std::string_view::npos; i = text.find(shortcut, i + 1))
+  {
+    const size_t end = i + shortcut.size();
+    if ((i == 0 || !key_char(text[i - 1])) && (end == text.size() || !key_char(text[end]))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 int menu_radio_icon(const MenuSnapshot &snapshot, const MenuNode &node)
 {
   if (node.kind == MenuKind::Setting && node.command == "row.custom") {
@@ -506,6 +523,7 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
     int grip_index = -1;
   };
   std::map<int, std::vector<NativeBlock>> menu_levels;
+  const std::string *hover_shortcut = nullptr;
   for (const Entry &entry : entries) {
     const MenuRect &r = entry.rect;
     if (r.native_menu || r.depth > 0) {
@@ -543,6 +561,24 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
                                      entry.separator,
                                      icon_only ? ICON_NONE : entry.state_icon,
                                      !icon_only && entry.state_column});
+      /* Attach hints only after layout, including the split between a command and its gear. */
+      if (!standalone && !r.direction_label && !r.retained_only && !icon_only && node &&
+          node->kind == MenuKind::Command && node->enabled && r.interactive &&
+          !node->command.empty() && !entry.text.empty())
+      {
+        const auto hint = data.command_shortcuts.find(node->command);
+        if (hint != data.command_shortcuts.end() && !hint->second.empty() &&
+            !mentions_shortcut(entry.text, hint->second))
+        {
+          ui::MenuOverlayItem &item = blocks.back().items.back();
+          item.shortcut = hint->second;
+          if (item.hovered && !data.marking &&
+              !ui::menu_overlay_shortcut_fits(item, r.companion ? companion_menu_scale : 1.0f))
+          {
+            hover_shortcut = &hint->second;
+          }
+        }
+      }
     }
   }
   for (const auto &[depth, blocks] : menu_levels) {
@@ -555,8 +591,14 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
   }
   if (!data.marking && !hover_grip) {
     const MenuNode *hover = hotbox_find_node(data.snapshot.menus, data.hover_id);
-    if (hover && !hover->reason.empty()) {
-      const std::string reason = TIP_(hover->reason.c_str());
+    if (hover && (!hover->reason.empty() || hover_shortcut)) {
+      std::string reason = hover->reason.empty() ? "" : TIP_(hover->reason.c_str());
+      if (hover_shortcut && !mentions_shortcut(reason, *hover_shortcut)) {
+        if (!reason.empty()) {
+          reason += "  ·  ";
+        }
+        reason += *hover_shortcut;
+      }
       // The draw context owns the real window surface, not the source pane.
       // Measure with the same font and wrap width used below; BLF wraps downwards,
       // so lift the first baseline to keep the entire last line above the margin.

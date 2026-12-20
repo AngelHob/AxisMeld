@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R633–R636 · 热盒列表显示当前键位（开发中）
+
+- [热盒快捷键](development/2026-12-20-hotbox-key-hints.md)沿用当前键图和原生绘制。D-07、BI-H01 后置。
+
 ## 2026-12-20 · R629–R632 · 未绑定命令按名称查找与按模式赋键（开发中）
 
 - [未赋键命令](development/2026-12-20-unbound-keys.md) · [查找](development/2026-12-20-keysearch.md) · [新增键位](development/2026-12-20-keynew.md) · [工具架右键](development/2026-12-20-keyshelf.md)。

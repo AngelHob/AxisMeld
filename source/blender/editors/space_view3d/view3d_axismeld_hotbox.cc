@@ -132,6 +132,8 @@ struct ConnectCompletion {
 
 struct HotboxData : HotboxVisual {
   HotboxState state;
+  bool shortcut_indexed = false;
+  std::unordered_set<std::string> shortcut_candidates;
   RadialDwell dwell;
   float companion_start[2] = {};
   double companion_deadline = 0;
@@ -1154,6 +1156,9 @@ static const MenuNode *radial_root(const MenuSnapshot &snapshot, const std::stri
 static void install_snapshot(HotboxData &data, MenuSnapshot &&snapshot)
 {
   data.snapshot = std::move(snapshot);
+  data.command_shortcuts.clear();
+  data.shortcut_candidates.clear();
+  data.shortcut_indexed = false;
   data.painted_personal_page.clear();
   data.outer_zones = data.tool_root.empty() && data.snapshot.style != "center" &&
                      radial_root(data.snapshot, "zone.north") != nullptr;
@@ -1207,6 +1212,61 @@ static void install_snapshot(HotboxData &data, MenuSnapshot &&snapshot)
   menus.push_back(std::move(popup));
 }
 
+/* Resolve visible command hints in the source region, never in the transient drawing context.
+ * Index only the effective configuration. A candidate still has to pass the real handler lookup. */
+static void cache_shortcuts(bContext *C, HotboxData &data)
+{
+  if (!data.menu_layout.supported || data.graph_space || data.open_path.empty() ||
+      CTX_wm_window(C) != data.window || CTX_wm_area(C) != data.area ||
+      CTX_wm_region(C) != data.region || CTX_data_mode_enum(C) != data.mode ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    return;
+  }
+  for (const MenuRect &rect : data.menu_layout.rects) {
+    if (!rect.native_menu || rect.native_menu_standalone || rect.option_box || rect.tear_off ||
+        rect.direction_label || rect.retained_only || !rect.interactive)
+    {
+      continue;
+    }
+    const MenuNode *node = hotbox_find_node(data.snapshot.menus, rect.id);
+    if (!node || node->kind != MenuKind::Command || !node->enabled || node->command.empty() ||
+        node->id.ends_with(".options"))
+    {
+      continue;
+    }
+    if (!data.shortcut_indexed) {
+      wmWindowManager *wm = CTX_wm_manager(C);
+      if (!wm || !wm->runtime || !wm->runtime->userconf) {
+        return;
+      }
+      for (const wmKeyMap &map : wm->runtime->userconf->keymaps) {
+        if ((map.flag & KEYMAP_MODAL) || (map.spaceid && map.spaceid != SPACE_VIEW3D)) {
+          continue;
+        }
+        for (const wmKeyMapItem &item : map.items) {
+          if ((item.flag & KMI_INACTIVE) || !item.ptr || !STRPREFIX(item.idname, "AXISMELD_OT_")) {
+            continue;
+          }
+          PropertyRNA *prop = RNA_struct_find_property(item.ptr, "command");
+          if (prop && RNA_property_type(prop) == PROP_STRING) {
+            data.shortcut_candidates.insert(RNA_string_get(item.ptr, "command"));
+          }
+        }
+      }
+      data.shortcut_indexed = true;
+    }
+    if (data.shortcut_candidates.erase(node->command) != 0) {
+      if (auto shortcut = ui::axismeld_command_shortcut(C, node->command)) {
+        data.command_shortcuts.emplace(node->command, std::move(*shortcut));
+      }
+    }
+    if (data.shortcut_candidates.empty()) {
+      return;
+    }
+  }
+}
+
 static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = false)
 {
   MenuSnapshot next;
@@ -1218,6 +1278,7 @@ static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = fal
     install_snapshot(data, std::move(next));
     hotbox_measure(data);
     hotbox_layout(data);
+    cache_shortcuts(C, data);
     return data.menu_layout.supported;
   }
   const bool personal = personal_marking_root(data.tool_root);
@@ -1243,6 +1304,7 @@ static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = fal
   install_snapshot(data, std::move(next));
   hotbox_measure(data);
   hotbox_layout(data);
+  cache_shortcuts(C, data);
   return data.menu_layout.supported;
 }
 
@@ -3524,6 +3586,7 @@ static bool try_menu_path(bContext *C,
   data.marking = marking;
   hotbox_layout(data);  /* Includes the same-window overflow attempt. */
   if (data.menu_layout.supported) {
+    cache_shortcuts(C, data);
     if (path != data.open_path) {
       data.painted_personal_page.clear();
     }
@@ -4368,6 +4431,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
       cleanup(C, op);
       return OPERATOR_PASS_THROUGH;
     }
+    cache_shortcuts(C, *data);
     data->draw_handle = WM_draw_cb_activate(data->window, draw, data);
   }
   data->timer = WM_event_timer_add(CTX_wm_manager(C), window, TIMER, .02);

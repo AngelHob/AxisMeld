@@ -23,6 +23,7 @@ struct HotboxVisual {
   RadialCenters radial_centers;
   std::unordered_map<std::string, int> scroll_offsets;
   std::unordered_map<std::string, float> label_widths;
+  std::unordered_map<std::string, std::string> command_shortcuts;
   MenuLayout menu_layout;
   std::string pending_leaf;
   std::string hover_id;

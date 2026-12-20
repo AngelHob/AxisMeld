@@ -21,7 +21,11 @@ struct MenuOverlayItem {
   bool separator = false;
   int state_icon = 0;  // Independent checkbox/radio icon, before the semantic icon.
   bool state_column = false;  // Reserve its column even when this row has no state.
+  StringRef shortcut{};  // Optional right-hand hint for plain command rows.
 };
+
+/** Use the same region pixel rectangle and content scale as menu_overlay_draw. */
+bool menu_overlay_shortcut_fits(const MenuOverlayItem &item, float content_scale = 1.0f);
 
 /** Draw native menu components without registering blocks or input handlers.
  * The caller owns hit testing, input and lifetime. Rows must form a contiguous menu.

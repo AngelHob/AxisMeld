@@ -2,14 +2,76 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include <cmath>
 
+#include "BLF_api.hh"
 #include "BKE_context.hh"
 #include "DNA_theme_types.h"
 #include "GPU_matrix.hh"
 #include "UI_interface_c.hh"
+#include "UI_interface_icons.hh"
 #include "UI_menu_overlay.hh"
 #include "interface_intern.hh"
 
 namespace blender::ui {
+static int menu_overlay_state_width(const MenuOverlayItem &item, const float content_scale)
+{
+  return !item.icon_only && !item.separator && (item.state_column || item.state_icon) ?
+             int(20 * UI_SCALE_FAC * content_scale) :
+             0;
+}
+
+static bool menu_overlay_hint_fits(const MenuOverlayItem &item,
+                                   const float content_scale,
+                                   const float aspect)
+{
+  if (item.shortcut.is_empty() || item.label.is_empty() || item.submenu || item.icon_only ||
+      item.separator || item.centered || !std::isfinite(aspect) || aspect <= 0.0f ||
+      item.label.size() + item.shortcut.size() + 2 > UI_MAX_DRAW_STR)
+  {
+    return false;
+  }
+  for (const StringRef text : {item.label, item.shortcut}) {
+    for (const char c : text) {
+      if (c == UI_SEP_CHAR || static_cast<unsigned char>(c) < 32) {
+        return false;
+      }
+    }
+  }
+
+  /* Match widget_draw_text_icon and text_clip_middle_protect_right. Reserve submenu
+   * padding even if only another row of the block might need the right arrow. */
+  const int width = BLI_rcti_size_x(&item.rect) - menu_overlay_state_width(item, content_scale);
+  const float unit = UI_UNIT_X / aspect;
+  const float icon = item.icon ? ICON_DEFAULT_HEIGHT / (aspect * UI_INV_SCALE_FAC) +
+                                     2.0f * UI_SCALE_FAC + 0.2f * UI_UNIT_X :
+                                 0.0f;
+  const float padding = icon + UI_MENU_SUBMENU_PADDING + (UI_TEXT_MARGIN_X + 0.25f) * unit;
+  const float available = width - padding - 0.5f * unit - 4.0f;
+  if (available <= 0.0f) {
+    return false;
+  }
+
+  uiFontStyle font = style_get_dpi()->widget;
+  fontscale(&font.points, aspect);
+  fontstyle_set(&font);
+  const float left = BLF_width(font.uifont_id, item.label.data(), item.label.size());
+  const float right = BLF_width(font.uifont_id, item.shortcut.data(), item.shortcut.size());
+  if (left + right > available) {
+    return false;
+  }
+  /* Native clipping measures the combined string before splitting it for drawing. */
+  char full[UI_MAX_DRAW_STR];
+  item.label.copy_unsafe(full);
+  full[item.label.size()] = UI_SEP_CHAR;
+  item.shortcut.copy_unsafe(full + item.label.size() + 1);
+  return BLF_width(font.uifont_id, full, item.label.size() + item.shortcut.size() + 1) <=
+         available;
+}
+
+bool menu_overlay_shortcut_fits(const MenuOverlayItem &item, const float content_scale)
+{
+  return content_scale > 0.0f && menu_overlay_hint_fits(item, content_scale, 1.0f / content_scale);
+}
+
 void menu_overlay_draw(const bContext *C,
                        const Span<MenuOverlayItem> items,
                        const bool force_opaque,
@@ -31,6 +93,7 @@ void menu_overlay_draw(const bContext *C,
   // text, icons, arrows and internal padding; keep it local to this temporary block.
   block->aspect /= content_scale;
   block_theme_style_set(block, BLOCK_THEME_STYLE_POPUP);
+  Vector<std::pair<Button *, StringRef>> shortcuts;
   Vector<Button *> centered_buttons;
   for (const MenuOverlayItem &item : items) {
     const auto apply_state = [&](Button *button) {
@@ -46,10 +109,7 @@ void menu_overlay_draw(const bContext *C,
     };
     // One native block owns the backdrop. A separate drawing-only button preserves
     // both the status and semantic icon, including empty status cells between pages.
-    const int state_width = !item.icon_only && !item.separator &&
-                                    (item.state_column || item.state_icon) ?
-                                int(20 * UI_SCALE_FAC * content_scale) :
-                                0;
+    const int state_width = menu_overlay_state_width(item, content_scale);
     if (state_width) {
       Button *state = uiDefIconBut(block,
                                   ButtonType::But,
@@ -104,10 +164,18 @@ void menu_overlay_draw(const bContext *C,
     if (item.centered) {
       centered_buttons.append(button);
     }
+    if (menu_overlay_hint_fits(item, content_scale, block->aspect)) {
+      shortcuts.append({button, item.shortcut});
+    }
     apply_state(button);
   }
   block_bounds_set_normal(block, 0);
   block_end(C, block);
+  /* Attach hints only after layout, so neither bounds nor hit rectangles change. */
+  for (const auto &[button, shortcut] : shortcuts) {
+    button->drawflag |= BUT_TEXT_LEFT;
+    button_add_shortcut(button, std::string(shortcut).c_str(), false);
+  }
   for (Button *button : centered_buttons) {
     button->drawflag &= ~BUT_TEXT_LEFT;
   }
