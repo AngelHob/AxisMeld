@@ -61,7 +61,19 @@ def popup(item):
     return tuple(item.get('popup', ())) if isinstance(item, dict) else ()
 
 
+def double_click(item):
+    return item.get('double_click', '') if isinstance(item, dict) else ''
+
+
 def with_popup(item, commands, allowed):
+    return _button(item, commands, double_click(item), allowed)
+
+
+def with_double_click(item, command, allowed):
+    return _button(item, popup(item), command, allowed)
+
+
+def _button(item, commands, command, allowed):
     """Replace the entire slot. Do not mutate a copied page or its undo snapshot."""
     key = action(item)
     if key == '|' or key not in allowed:
@@ -71,16 +83,29 @@ def with_popup(item, commands, allowed):
                      any(type(cmd) is not str or cmd not in choices(key) for cmd in commands) or
                      len(set(commands)) != len(commands)):
         raise ValueError('Invalid popup commands')
+    if type(command) is not str:
+        raise ValueError('Invalid double-click command')
+    if command:
+        choices = getattr(allowed, 'double_choices', None)
+        permitted = choices(key) if callable(choices) else ()
+        if not permitted or isinstance(permitted, str) or command not in permitted:
+            raise ValueError('Invalid double-click command')
     style = item if isinstance(item, dict) else {}
     base = appearance(key, *(style.get(k, '') for k in ('label', 'tip', 'icon', 'badge')))
-    if not commands:
+    if not commands and not command:
         return base
     if isinstance(base, str):
         base = dict(key=key, label='', tip='', icon='', badge='')
-    return dict(base, popup=list(commands))
+    if commands:
+        base['popup'] = list(commands)
+    if command:
+        base['double_click'] = command
+    return base
 
 
 def _version(shelves):
+    if any(double_click(item) for items in shelves.values() for item in items):
+        return 4
     if any(popup(item) for items in shelves.values() for item in items):
         return 3
     return 2 if any(isinstance(item, dict) for items in shelves.values() for item in items) else 1
@@ -89,14 +114,16 @@ def _version(shelves):
 def _item(item, allowed, version):
     if isinstance(item, str) and item in allowed:
         return item
-    if (version in (2, 3) and isinstance(item, dict) and
-            (item.keys() == {'key', 'label', 'tip', 'icon', 'badge'} or
-             (version == 3 and item.keys() == {'key', 'label', 'tip', 'icon', 'badge', 'popup'} and
-              type(item['popup']) is list and item['popup'])) and
-            isinstance(item['key'], str) and item['key'] in allowed):
-        value = with_popup(item, item.get('popup', ()), allowed)
-        if value == item:
-            return value
+    if version in (2, 3, 4) and isinstance(item, dict):
+        fields = {'key', 'label', 'tip', 'icon', 'badge'}
+        if version >= 3 and type(item.get('popup')) is list and item['popup']:
+            fields.add('popup')
+        if version >= 4 and type(item.get('double_click')) is str and item['double_click']:
+            fields.add('double_click')
+        if item.keys() == fields and isinstance(item['key'], str) and item['key'] in allowed:
+            value = with_popup(item, item.get('popup', ()), allowed)
+            if value == item:
+                return value
     raise ValueError('Unregistered shelf action')
 
 
@@ -117,7 +144,7 @@ def _unique_object(pairs):
     return result
 
 
-def _validate(shelves, defaults, allowed, *, version=3):
+def _validate(shelves, defaults, allowed, *, version=4):
     if not isinstance(shelves, dict) or not 1 <= len(shelves) <= MAX_TABS:
         raise ValueError('Expected 1 to 32 shelf tabs')
     if not defaults.keys() <= shelves.keys():
@@ -156,7 +183,7 @@ def _read(path, defaults, allowed):
     except FileNotFoundError:
         return None, None
     if (not isinstance(document, dict) or document.keys() != {'schema_version', 'shelves'} or
-            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3)):
+            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3, 4)):
         raise ValueError('Unsupported shelf configuration')
     version = document['schema_version']
     pages = _validate(document['shelves'], defaults, allowed, version=version)
@@ -335,7 +362,7 @@ def read_page(filepath, allowed, *, expected=None):
     if expected is not None and expected != digest:
         raise ShelfChangedError('Shelf source changed')
     if (not isinstance(document, dict) or document.keys() != {'schema_version', 'name', 'items'} or
-            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3) or
+            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3, 4) or
             not isinstance(document['name'], str)):
         raise ValueError('Unsupported shelf page')
     tab = document['name']

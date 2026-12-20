@@ -46,7 +46,19 @@ _POPUP = {
 }
 
 
+_DOUBLE_COMMANDS = frozenset({
+    'selection.select_all', 'selection.clear', 'selection.grow', 'selection.shrink',
+    'selection.toggle_component', 'selection.vertex_mode', 'selection.edge_mode',
+    'selection.face_mode', 'transform.move', 'transform.rotate', 'transform.scale',
+})
+
+
 class _ShelfActions(set):
+    @classmethod
+    def double_choices(cls, key):
+        # Match the built-in shelf buttons marked axismeld_shelf_tool by _button.
+        return cls.popup_choices(key) & _DOUBLE_COMMANDS if key in _TOOLS else set()
+
     @staticmethod
     def popup_choices(key):
         primary = _COMMANDS.get(key, {}).get('command')
@@ -484,11 +496,14 @@ class AXISMELD_OT_shelf_file(_Shelf, Operator):
                     name += shelf_config.PAGE_SUFFIX
                 if self.action == 'export_v1':
                     shelf_config.export_page(name, self.tab, pages()[self.tab], _ALLOWED, legacy=True)
-                    self.report({'INFO'}, _t(context, 'Exported v1 without styles or additional commands',
-                                            '已导出不含按钮外观和附加命令的 v1 副本'))
+                    self.report({'INFO'}, _t(context, 'Exported v1 without styles, right-click or double-click commands',
+                                            '已导出 v1 副本，不含外观、右键和双击命令'))
                 else:
                     shelf_config.export_page(name, self.tab, pages()[self.tab], _ALLOWED)
-                    self.report({'INFO'}, _t(context, 'Shelf exported', '已导出工具架'))
+                    count = sum(bool(shelf_config.double_click(item)) for item in pages()[self.tab])
+                    self.report({'INFO'}, _t(context, f'Shelf exported · Double-click commands: {count}',
+                                            f'工具架已导出 · 双击命令 {count} 个') if count else
+                                _t(context, 'Shelf exported', '已导出工具架'))
             else:
                 name, items, digest = shelf_config.read_page(self.filepath, _ALLOWED)
                 bars = items.count('|')
@@ -499,7 +514,8 @@ class AXISMELD_OT_shelf_file(_Shelf, Operator):
                     buttons=len(items)-bars, separators=bars,
                     styled=sum(isinstance(item, dict) and any(item[k] for k in ('label', 'icon', 'tip'))
                                for item in items),
-                    popup_count=sum(len(shelf_config.popup(item)) for item in items))
+                    popup_count=sum(len(shelf_config.popup(item)) for item in items),
+                    double_count=sum(bool(shelf_config.double_click(item)) for item in items))
                 if 'CANCELLED' in result:
                     return {'CANCELLED'}
         except (OSError, ValueError, RuntimeError) as error:
@@ -551,6 +567,29 @@ def _popup_choices(self, context):
         if cmd in available]
 
 
+def _draft_key(self, context):
+    if not self.primary or self.primary == _keep(context):
+        return self.expected
+    return _bindings(context).get(self.primary, '')
+
+
+def _double_choices(self, context):
+    zh = context is not None and _t(context, 'en', 'zh') == 'zh'
+    # RNA can request identifiers without a drawing context. Keep stable values
+    # and the current draft even when a new primary makes it invalid.
+    key = _draft_key(self, context) if context else self.expected
+    available = _ALLOWED.double_choices(key) if context else _DOUBLE_COMMANDS
+    default = ('默认 · 工具设置' if zh else 'Default · Tool Settings') if key in _TOOLS else (
+        '无' if zh else 'None')
+    return [('NONE', default, '', 0)] + [
+        (cmd, names[int(zh)], cmd, n) for n, (cmd, names) in enumerate(_POPUP.items(), 1)
+        if cmd in available or (cmd in _DOUBLE_COMMANDS and cmd == self.double_draft)]
+
+
+def _remember_double(self, _context):
+    self.double_draft = self.double_click
+
+
 class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
     bl_idname = 'axismeld.shelf_appearance'
     bl_label = 'Edit Shelf Button'
@@ -559,6 +598,9 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
     index: IntProperty(default=-1, options=_hidden)
     expected: StringProperty(options=_hidden)
     primary: StringProperty(search=_binding_search, search_options=set(), options={'SKIP_SAVE'})
+    double_draft: StringProperty(options=_hidden)
+    double_click: bpy.props.EnumProperty(items=_double_choices, update=_remember_double,
+                                         options={'SKIP_SAVE'})
     caption: StringProperty(options={'SKIP_SAVE'})
     hint: StringProperty(options={'SKIP_SAVE'})
     badge: StringProperty(options={'SKIP_SAVE'})
@@ -588,6 +630,7 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
             return {'CANCELLED'}
         style = item if isinstance(item, dict) else {}
         self.primary = _keep(context)
+        self.double_click = shelf_config.double_click(item) or 'NONE'
         self.caption = style.get('label', '')
         self.hint = style.get('tip', '')
         self.icon = style.get('icon') or 'DEFAULT'
@@ -605,6 +648,21 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
         layout.label(text=_t(context, 'Action', '原操作') + ' · ' + _label(self.expected, context),
                      translate=False)
         layout.prop(self, 'primary', text=_t(context, 'Main Command', '主命令'), translate=False)
+        key = _draft_key(self, context)
+        choices = _ALLOWED.double_choices(key)
+        double = self.double_click
+        conflict = double != 'NONE' and double not in choices
+        if choices or conflict:
+            row = layout.row()
+            row.alert = conflict
+            row.prop(self, 'double_click', text=_t(context, 'Double-click Command', '双击命令'),
+                     translate=False)
+            if conflict:
+                message = (('Choose another command or restore Tool Settings.',
+                            '请更换双击命令或恢复默认工具设置。') if choices else
+                           ('This command has no double-click action. Choose None.',
+                            '此主命令不支持双击，请将双击命令设为“无”。'))
+                layout.label(text=_t(context, *message), icon='ERROR', translate=False)
         col = layout.column()
         col.enabled = not self.reset
         col.prop(self, 'caption', text=_t(context, 'Display Name', '显示名'), translate=False)
@@ -646,6 +704,14 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
                 self.report({'WARNING'}, _t(context, 'Change the conflicting right-click command first.',
                                             '请先修改与新主命令冲突的右键附加命令。'))
                 return {'CANCELLED'}
+            double = shelf_config.double_click(item)
+            if self.properties.is_property_set('double_click'):
+                double = '' if self.double_click == 'NONE' else self.double_click
+            if double and double not in _ALLOWED.double_choices(key):
+                self.report({'WARNING'}, _t(context, 'Change or clear the conflicting double-click command.',
+                                            '请更换或清除与主命令冲突的双击命令。'))
+                return {'CANCELLED'}
+            replacement = shelf_config.with_double_click(replacement, double, _ALLOWED)
             replacement = shelf_config.with_popup(replacement, popup, _ALLOWED)
         except ValueError:
             self.report({'WARNING'}, _t(context, 'Check the button style and remove duplicate commands.',
@@ -671,6 +737,7 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
     separators: IntProperty(options=_hidden)
     styled: IntProperty(options=_hidden)
     popup_count: IntProperty(options=_hidden)
+    double_count: IntProperty(options=_hidden)
     name: StringProperty(name='Name', options={'SKIP_SAVE'}, maxlen=shelf_config.MAX_NAME)
     index: IntProperty(default=-1, options=_hidden)
     tab: StringProperty(options=_hidden)
@@ -688,6 +755,9 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
                 if self.popup_count:
                     self.layout.label(text=_t(context, f'Right-click commands: {self.popup_count}',
                                               f'右键附加命令 · {self.popup_count}'), translate=False)
+                if self.double_count:
+                    self.layout.label(text=_t(context, f'Double-click commands: {self.double_count}',
+                                              f'双击命令 · {self.double_count}'), translate=False)
             row = self.layout.row()
             row.activate_init = True
             row.context_string_set('axismeld_shelf_name', '1')
@@ -853,7 +923,8 @@ def _restore_option(layout, context, tab):
         index, item, _ = _edited[tab]
         current = pages()[tab][index]
         if (shelf_config.action(item) != shelf_config.action(current) or
-                shelf_config.popup(item) != shelf_config.popup(current)):
+                shelf_config.popup(item) != shelf_config.popup(current) or
+                shelf_config.double_click(item) != shelf_config.double_click(current)):
             label = _t(context, 'Undo Button Edit', '撤回按钮修改')
         else:
             label = _t(context, 'Undo Button Appearance', '撤回按钮外观修改')
@@ -1324,8 +1395,8 @@ class AXISMELD_OT_shelf_find_copy(_Shelf, Operator):
 
     @classmethod
     def description(cls, context, properties):
-        return _t(context, 'Find a button by shelf, label or command and copy it to the end of this shelf',
-                  '按页名、按钮名或命令查找，连同外观和右键命令复制到本页末尾')
+        return _t(context, 'Find by shelf, label or command and copy with styles, right-click and double-click commands',
+                  '按页名、按钮名或命令查找，连同外观、右键和双击命令复制到本页末尾')
 
     def invoke(self, context, event):
         tab = active(context)
@@ -1598,8 +1669,8 @@ class AXISMELD_MT_shelf(Menu):
         layout.separator()
         for action, en, zh, icon in (
                 ('export', 'Export This Shelf (.axmshelf)…', '导出本页 (.axmshelf)…', 'EXPORT'),
-                ('export_v1', 'Export v1 Without Styles or Extra Commands…',
-                 '导出 v1 副本（不含外观和附加命令）…', 'DUPLICATE'),
+                ('export_v1', 'Export v1 Without Styles, Right-click or Double-click…',
+                 '导出 v1 副本（不含外观、右键和双击命令）…', 'DUPLICATE'),
                 ('import', 'Import as New Shelf…', '导入为新工具架…', 'IMPORT')):
             if action == 'export_v1' and not any(isinstance(item, dict) for item in pages()[tab]):
                 continue

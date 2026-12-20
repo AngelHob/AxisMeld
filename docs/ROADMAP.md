@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R570–R572 · 工具架内置工具的双击命令（开发中）
+
+- [工具架双击命令](development/2026-12-20-shelf-double-action.md) 明确首击激活、第二击分发和文件版本边界。
+
 ## 2026-12-20 · R565–R569 · 通道盒下部的层名拖动与列宽（开发中）
 
 - [层名调序](development/2026-12-20-layer-track-order.md) 区分视图顺序和 NLA 混合顺序，入口索引补到 R569。

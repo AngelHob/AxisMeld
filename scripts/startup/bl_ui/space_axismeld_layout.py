@@ -631,6 +631,14 @@ def _shelf_target(props):
     return bool(command and menubar_runtime.is_tool_target(context, 'command', command, token))
 
 
+def _double_click_hint(context, command):
+    if command:
+        from .space_axismeld_shelf import _POPUP
+        if command in _POPUP:
+            return _t(context, 'Double-click · ', '双击 · ') + _t(context, *_POPUP[command])
+    return _t(context, 'Double-click for Tool Settings', '双击显示工具设置')
+
+
 class AXISMELD_OT_shelf_action(Operator):
     bl_idname = 'axismeld.shelf_action'
     bl_label = 'Maya Shelf'
@@ -645,6 +653,8 @@ class AXISMELD_OT_shelf_action(Operator):
     axismeld_handoff_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_toolbox_button: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_tool: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_double_command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_double_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_placement_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     recent: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -666,7 +676,7 @@ class AXISMELD_OT_shelf_action(Operator):
         else:
             title = _t(context, *values[:2]) if values else ''
         if properties.axismeld_toolbox_button or properties.axismeld_shelf_tool:
-            title += _t(context, '\nDouble-click for Tool Settings', '\n双击显示工具设置')
+            title += '\n' + _double_click_hint(context, properties.axismeld_double_command)
         if properties.axismeld_shelf_index >= 0 and context.mode == 'OBJECT':
             from axismeld import shelf_mesh_entry
             if key in shelf_mesh_entry.TOOLS:
@@ -707,18 +717,36 @@ class AXISMELD_OT_shelf_action(Operator):
         if self.axismeld_show_settings and self.axismeld_shelf_tool:
             from . import space_axismeld_shelf as shelf
             from axismeld import shelf_config
-            items = shelf.pages().get(shelf.active(context), ())
+            tab = shelf.active(context)
+            items = shelf.pages().get(tab, ())
             index = self.axismeld_shelf_index
             if (self.recent or key not in _TOOLS or not 0 <= index < len(items) or
-                    shelf_config.action(items[index]) != key or self.axismeld_shelf_key != key):
+                    shelf_config.action(items[index]) != key or self.axismeld_shelf_key != key or
+                    self.axismeld_shelf_revision != shelf._drag_token(tab)):
                 return {'CANCELLED'}
+            command_id = shelf_config.double_click(items[index])
+            if command_id != self.axismeld_double_command:
+                return {'CANCELLED'}
+            if command_id:
+                token = self.axismeld_double_source
+                captured = menubar_runtime._from_token(context, token, True)
+                if (shelf._problem or command_id not in shelf._ALLOWED.double_choices(key) or
+                        not captured or captured.area != source.area or captured.region != source.region):
+                    return {'CANCELLED'}
             with _view(source):
                 ctx = bpy.context
                 active = ctx.workspace.tools.from_space_view3d_mode(ctx.mode, create=False)
-                op = bpy.ops.view3d.axismeld_show_tool_settings
-                if not active or active.idname != 'builtin.' + key or not op.poll():
+                if not active or active.idname != 'builtin.' + key:
                     return {'CANCELLED'}
-                return op('EXEC_DEFAULT', False)
+                if not command_id:
+                    op = bpy.ops.view3d.axismeld_show_tool_settings
+                    return op('EXEC_DEFAULT', False) if op.poll() else {'CANCELLED'}
+            try:
+                result = menubar_runtime.run(context, 'command', command_id, token)
+            except (RuntimeError, ValueError) as error:
+                self.report({'WARNING'}, str(error))
+                return {'CANCELLED'}
+            return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         with _view(source):
             if key in _TOOLS or self.recent:
                 if self.recent:
@@ -818,12 +846,16 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     caption = ''
     if index >= 0 and shelf_view in {'TEXT', 'BOTH'}:
         caption = (appearance or {}).get('label') or title
-    if primary or (index >= 0 and key in _TOOLS):
-        title += _t(context, ' · Double-click for Tool Settings', ' · 双击显示工具设置')
     if appearance:
         if appearance['icon']:
             icon = {'icon': appearance['icon']}
         title = appearance['tip'] or appearance['label'] or title
+    double_command = ''
+    if index >= 0 and key in _TOOLS and appearance:
+        from axismeld import shelf_config
+        double_command = shelf_config.double_click(appearance)
+    if primary or (index >= 0 and key in _TOOLS):
+        title += ' · ' + _double_click_hint(context, double_command)
     if placement_hint:
         title += placement_hint
         custom_tip = (custom_tip + placement_hint) if custom_tip else placement_hint.lstrip(' ·')
@@ -841,6 +873,9 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         from . import space_axismeld_shelf as shelf
         op.axismeld_shelf_tool = True
         op.axismeld_shelf_revision = shelf._drag_token(shelf.active(context))
+        if double_command:
+            op.axismeld_double_command = double_command
+            op.axismeld_double_source = menubar_runtime.source_token(context)
     if custom_tip:
         op.axismeld_shelf_tip = custom_tip
 
