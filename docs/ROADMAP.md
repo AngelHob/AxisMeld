@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R909 · R908 便携目录与侧栏焦点检查
+
+- 第三方页签的焦点检查可以[单独执行](development/2026-12-20-sidebar-focus-boundary.md)。后续优先核对同类实例面板和固定面板的共同滚动，保留跨屏和长测待验状态。
+
 ## 2026-12-20 · R902–R908 · 命令搜索、四视图与大纲操作
 
 - 使用[四视图命令来源](development/2026-12-20-quad-command-redraw.md)和[命令名称](development/2026-12-20-selection-search.md)核对搜索。沿用 RET-18、MS-01 等现有编号。余项按[实测记录](compatibility/2026-12-20-interaction-preview.md)去重，暂缓专业模块、格式和整包长测。

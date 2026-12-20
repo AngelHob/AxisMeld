@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R908
+# 主界面交互开发索引 · R251–R909
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -173,5 +173,6 @@
 | R901 源码交付 | [小图标的 Git 存储](2026-12-20-git-icons.md) | 新增两枚工具图标使用普通二进制，保持资源字节和上游 LFS 约定。 |
 | R902–904 搜索显示和匹配 | [搜索宽度](2026-12-20-search-label-space.md) · [两种聚焦名称](2026-12-20-search-view-names.md) · [将别名限定在当前按钮](2026-12-20-search-alias-scope.md) | 保留命令、图标与快捷键，左侧路径按可用空间缩短。 |
 | R905–908 视图、选择和大纲 | [四视图来源](2026-12-20-quad-command-redraw.md) · [原生渲染菜单](2026-12-20-native-group-search.md) · [全选](2026-12-20-selection-search.md) · [大纲反查](2026-12-20-outliner-sets-entry.md) | 先刷新视图来源再接收输入。搜索采用原生命令名，测试区分鼠标所在物体与视口选择。 |
+| R909 插件焦点 | [隔离检查](2026-12-20-sidebar-focus-boundary.md) | 仅观察页签、工具与焦点。 |
 
-**交接边界**　本页索引截至 R908 的开发代码。参见[交互预览实测记录](../compatibility/2026-12-20-interaction-preview.md)区分已验入口与待验场景。跨窗口、改键、拖动取消与单步撤销均按实际覆盖的分支判断。
+**交接边界**　本页索引截至 R909 的开发代码。参见[交互预览实测记录](../compatibility/2026-12-20-interaction-preview.md)区分已验入口与待验场景。跨窗口、改键、拖动取消与单步撤销均按实际覆盖的分支判断。

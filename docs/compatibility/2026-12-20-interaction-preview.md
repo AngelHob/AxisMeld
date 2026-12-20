@@ -50,6 +50,14 @@
 - 通道盒和属性编辑器的中英文竖签共 8 条返回记录，含同组非活动签、Esc 和原宽度恢复。面板 Trax 的热盒快照与分派、锁定拒绝及当前区返回通过。大纲反查初次选到了视口选择的命令。R908 仅修正测试按键顺序，保留菜单最末的框显行。在大纲右击立方体，以相机为活动项，单集直接定位，多集可 Esc 取消，搜索 Zircon 后回车定位且视口选择未变。
 - 在独显网格中运行环切，核对切前、切后、撤销、重做和滑移的面、属性、贴图坐标和选择状态。后台另验合并为 16 个顶点及来源改变时拒绝、转换预览失败回滚、轮廓打孔副本与倾斜拒绝、边链转曲线与分叉拒绝。后台路径只检验逻辑与数据。以上均未改用户工程。
 
+## R908 独立预览与 R909 焦点检查
+
+[程序对应源码 ef1d5915b14](https://github.com/AngelHob/AxisMeld/commit/ef1d5915b14e3c519e3fa2b85663c33f816e9e93)。Windows x64 增量 Release 包含 R905 的原生修复和 R907 的脚本。EXE SHA-256 为 `edcf945514d3bb52f152bdbe215be9f1ccd472fac253164cb7cd3a0c90b18ffa`。R908 更新大纲测试定位，R909 只新增可单独选择的侧栏测试与记录。原有 R900 目录和系统安装保持原样。
+
+- 新建安装树与便携目录，校验 1,636 个脚本及 930 项资源，顶层仅 AxisMeld.exe。独立运行副本中的 7,283 个清单条目逐一比较大小与 SHA-256，另比对清单本身，共 7,284 个文件。没有把运行产生的缓存带入初始预览目录。
+- 运行副本未使用 `--factory-startup`。在隔离配置、中文界面和专用桌面下，鼠标分别放在原生 Item、临时注册的第三方面板、大纲上，按 W、E、R、Ctrl＋A 检查活动工具与页签，三组通过。未发生前台切换。此检查仅覆盖按键焦点，未证明任意插件都兼容。
+- 公开页面和开发目录保留各自已有的手测步骤。MS-01、RET-18、BI-H01、RET-03、RET-14 增加带适用版本的检查条件，572 个编号、17 个历史项及 47 条历史已测状态均保持原样。公开下载仍为 Selection，未打包 R908 安装程序。
+
 ## 复查与边界
 
 在 Windows 用独立配置运行。下列入口分别使用新的输出目录，图形程序串行启动。只复查发生变化的入口。历史未验项按[原清单](../development/2026-12-19-interaction-worklist.md)保留。
@@ -63,6 +71,7 @@ python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/input
 python -B tests/python/axismeld_status_search.py --blender $exe --output "$out/status"
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/names" --only search_spacing search_selection
 python -B tests/python/axismeld_sidebar_return.py --blender $exe --output "$out/tabs"
+python -B tests/python/axismeld_sidebar_focus.py --blender $exe --output "$out/focus" --other-areas
 python -B tests/python/axismeld_r3_window.py --blender $exe --output "$out/trax" --only panel_trax
 python -B tests/python/axismeld_outliner_sets.py --blender $exe --output "$out/sets" --language zh_HANS
 python -B tests/python/axismeld_loopcut_attributes.py --blender $exe --output "$out/attributes" --case isolated

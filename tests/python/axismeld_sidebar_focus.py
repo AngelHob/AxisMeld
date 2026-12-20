@@ -18,7 +18,9 @@ def launch():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--blender', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--modes', action='store_true', help='Only compare armature, pose, curve and lattice shortcuts')
+    scope = p.add_mutually_exclusive_group()
+    scope.add_argument('--modes', action='store_true', help='Only compare armature, pose, curve and lattice shortcuts')
+    scope.add_argument('--other-areas', action='store_true', help='Only check the Item, add-on and Outliner boundaries')
     args = p.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
@@ -28,7 +30,8 @@ def launch():
            '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
     log = root / 'events.log'
     env = isolated_environment(root)
-    env['AXISMELD_SIDEBAR_TEST_VARIANT'] = 'modes' if args.modes else 'sidebar'
+    variant = 'modes' if args.modes else 'other_areas' if args.other_areas else 'sidebar'
+    env['AXISMELD_SIDEBAR_TEST_VARIANT'] = variant
     result = run_private(cmd, env, log, timeout=180)
     result['variant'] = env['AXISMELD_SIDEBAR_TEST_VARIANT']
     with binary.open('rb') as stream:
@@ -38,7 +41,9 @@ def launch():
     cases = json.loads(path.read_text(encoding='utf8')) if path.exists() else {}
     result['cases'] = len(cases)
     result['failures'] = [label for label, record in cases.items() if not record['passed']]
-    result['passed'] = (len(cases) == (8 if args.modes else 28) and not result['returncode'] and
+    complete = (set(cases) == {'native-item', 'third-party', 'outliner'} if args.other_areas else
+                len(cases) == (8 if args.modes else 28))
+    result['passed'] = (complete and not result['returncode'] and
                         not result['foreground'] and not result['failures'] and
                         b'AXISMELD_SIDEBAR_FOCUS_PASS' in data and b'Traceback' not in data)
     (root / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
@@ -418,6 +423,10 @@ def suite():
     assert w.workspace.get('axismeld_maya_layout')
     assert C.window_manager.keyconfigs.active.name == 'AxisMeld_Maya_2026'
     yield from settle(10)
+    if os.environ['AXISMELD_SIDEBAR_TEST_VARIANT'] == 'other_areas':
+        yield from other_areas(w)
+        assert all(record['passed'] for record in records.values()), records
+        return
     yield from matrix(w)
     for numeric in (True, False):
         for history in (None, 'maya', 'native'):
