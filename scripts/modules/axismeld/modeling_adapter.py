@@ -456,6 +456,21 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if call.operator in {'axismeld.jiggle_cache', 'axismeld.jiggle_cache_range'}:
         from . import jiggle_cache
         return _cached(cache, ('jiggle_cache', command), lambda: jiggle_cache.available(context, command))
+    if call.operator == 'axismeld.sculpt_cast':
+        from . import sculpt_cast
+        return _cached(cache, ('sculpt_cast', command), lambda: sculpt_cast.available(context, command))
+    if call.operator == 'axismeld.constraint_mute':
+        from . import constraint_mute
+        return _cached(cache, ('constraint_mute', command), lambda: constraint_mute.available(context, command))
+    if call.operator == 'axismeld.prune_bound_weights':
+        from . import prune_groups
+        return _cached(cache, ('prune_groups', command), lambda: prune_groups.available(context, command))
+    if call.operator == 'axismeld.hair_mesh':
+        from . import hair_mesh
+        return _cached(cache, ('hair_mesh', command), lambda: hair_mesh.available(context, command))
+    if call.operator == 'axismeld.point_mesh':
+        from . import point_mesh
+        return _cached(cache, ('point_mesh', command), lambda: point_mesh.available(context, command))
     if call.operator == 'axismeld.jiggle':
         from . import jiggle
         return _cached(cache, ('jiggle', command), lambda: jiggle.available(context, command))
@@ -565,6 +580,8 @@ def run(context, command, *, invoke=True):
     if not invoke and command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         return {'CANCELLED'}
     if not invoke and (command.startswith('deform.paint_') or command in {
+            'modify.constraints', 'modify.ik_solvers', 'deform.sculpt', 'deform.sculpt.options',
+            'deform.prune_cluster', 'deform.prune_lattice', 'deform.prune_sculpt', 'deform.prune_wire',
             'deform.pose_correction', 'deform.pose_interpolator', 'deform.pose_interpolator.options',
             'deform.jiggle_cache', 'deform.jiggle_cache.options', 'deform.jiggle_cache_attributes',
             'deform.jiggle', 'deform.jiggle.options'}):
@@ -626,6 +643,8 @@ def run(context, command, *, invoke=True):
                                   'object.texture_to_geometry', 'object.create_illustrator',
                                   'object.create_ambient_light', 'object.create_ambient_light.options',
                                   'object.create_volume_light.options', 'object.fluid_to_polygons',
+                                  'object.hair_to_polygons', 'object.hair_to_polygons.options',
+                                  'object.nparticle_to_polygons',
                                   'object.type_to_curves', 'object.displacement_to_polygons',
                                   'object.displacement_to_polygons_with_history',
                                   'display.show_grease_pencil_objects', 'display.show_ik_targets',

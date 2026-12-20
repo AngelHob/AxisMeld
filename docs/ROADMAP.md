@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R736–R749 · 原生分布编辑、转换及按类型清理（开发中）
+
+- [原生转换](development/2026-12-20-native-conversion.md) · [分布编辑](development/2026-12-20-distribution-ui.md) · [绑定权重](development/2026-12-20-prune-groups.md)　扩展已具备相近原生能力的菜单，位点与文件功能分开记录。
+
 ## 2026-12-20 · R719–R735 · 补齐布局、组件中心、变形与缓存入口（开发中）
 
 - [菜单接线](development/2026-12-20-correction-menu.md) · [缓存](development/2026-12-20-cache-menu.md) · [四种布局](development/2026-12-20-workspace-modules.md)　工作区、变形与缓存先落地原生流程，专用插件功能保留说明。

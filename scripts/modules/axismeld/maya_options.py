@@ -82,6 +82,9 @@ _MODIFY_BOXES = {
 
 
 def _modify_option(reference, command):
+    if command == 'object.hair_to_polygons' and _fixed_pair(
+            reference, 'maya.common.modify.convert.convert_xgen_primitives_to_polygons', '', ''):
+        return command + '.options'
     if command == 'transform.proportional' and _fixed_pair(
             reference, 'maya.common.modify.transformation_tools.proportional_modification_tool',
             'ProportionalModificationTool', ''):
@@ -333,8 +336,10 @@ _RESOLVERS = {
     'modeling.mesh_display': _mesh_display_option,
 }
 DIALOGS = frozenset({
+    'deform.sculpt.options',
     'deform.jiggle_cache.options',
     'deform.pose_interpolator.options', 'deform.jiggle.options', 'deform.paint_jiggle.options',
+    'object.hair_to_polygons.options',
     'object.assembly_definition.options',
     'curve.sweep_copy.options', 'curve.radius.options', 'curve.weight.options',
     *create_object_entries.OPTIONS, *CURVE_CREATE_OPTIONS,
@@ -386,6 +391,9 @@ def extension_options(used):
 
 
 def resolve(root, reference, command):
+    if (root == 'modeling.deform' and command == 'deform.sculpt' and
+            _fixed_pair(reference, 'maya.modeling.deform.sculpt', 'CreateSculptDeformer')):
+        return command + '.options', SPECS[command + '.options'].difference
     if (root == 'modeling.deform' and command == 'deform.jiggle_cache' and
             _fixed_pair(reference, 'maya.modeling.deform.jiggle.jiggle_disk_cache', 'CreateDiskCache')):
         return command + '.options', SPECS[command + '.options'].difference
@@ -403,6 +411,9 @@ def resolve(root, reference, command):
     if (root == 'modeling.mesh_display' and command == 'color.prelight' and
             _fixed_pair(reference, 'maya.modeling.mesh_display.prelight_maya', 'PreflightPolygon')):
         return 'color.prelight_options', SPECS['color.prelight_options'].difference
+    if (root == 'common.edit' and command == edit_by_type.EXPRESSIONS and
+            _fixed_pair(reference, edit_by_type.ROWS[command], 'DeleteExpressions')):
+        return edit_by_type.EXPRESSION_OPTIONS, 'Review selected expression drivers or only the active object'
     if (root == 'common.edit' and command == edit_by_type.CHANNELS and
             _fixed_pair(reference, edit_by_type.ROWS[command], 'DeleteChannels')):
         return edit_by_type.CHANNEL_OPTIONS, 'Review selected actions or only the active selected object'

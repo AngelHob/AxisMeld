@@ -674,6 +674,18 @@ _specs.append(op('object.convert_curve.options', 'Polygon Edges to Curve Options
                  section=('Convert',), maya=('CreateCurveFromPolyOptions',),
                  difference='Choose an exact polyline or a NURBS curve from selected non-branching edge chains.',
                  source='scripts/modules/axismeld/edges_to_curve.py'))
+_specs.append(op('object.nparticle_to_polygons', 'Point Cloud to Surface Mesh Copy…', 'Modify',
+                 'axismeld.point_mesh', modes=O, invoke=True, requires='object', section=('Convert',),
+                 maya=('NParticleToPolygons',), replayable=False,
+                 difference='Create a static surface from the current point cloud with a uniform world radius',
+                 source='scripts/modules/axismeld/point_mesh.py'))
+for _suffix, _label, _detail in (
+        ('', 'Hair Curves to Mesh Copy…', 'Sweep open Poly or Catmull-Rom hairs into a static mesh at this frame'),
+        ('.options', 'Hair Curves to Mesh Options…', 'Choose the local radius, profile sides and end caps')):
+    _specs.append(op('object.hair_to_polygons' + _suffix, _label, 'Modify', 'axismeld.hair_mesh',
+                     modes=O, invoke=True, requires='object', section=('Convert',), replayable=False,
+                     kwargs={'show_options': bool(_suffix)}, difference=_detail,
+                     source='scripts/modules/axismeld/hair_mesh.py'))
 _specs.append(op('object.fluid_to_polygons', 'Liquid Surface to Mesh Copy', 'Modify',
                  'axismeld.liquid_mesh', modes=O, invoke=True, requires='object', section=('Convert',),
                  maya=('FluidsToPolygons',), replayable=False,
@@ -1218,6 +1230,16 @@ _specs.extend((
        section=('Object Display',), maya=('UseHardwareShader',),
        source='source/blender/editors/space_view3d/view3d_axismeld_views.cc',
        difference='Restore material colors on selected meshes. With no selection restore this entire viewport'),
+    op('deform.sculpt', 'Sphere Cast with Empty Controller…', 'Deform',
+       'axismeld.sculpt_cast', modes=O, invoke=True, replayable=False, requires='mesh',
+       kwargs={'show_options': False}, maya=('CreateSculptDeformer',),
+       source='scripts/modules/axismeld/sculpt_cast.py',
+       difference='Add a live spherical Cast with a new controller and an independent weight group'),
+    op('deform.sculpt.options', 'Sphere Cast Options…', 'Deform',
+       'axismeld.sculpt_cast', modes=O, invoke=True, replayable=False, requires='mesh',
+       kwargs={'show_options': True}, maya=('CreateSculptDeformerOptions',),
+       source='scripts/modules/axismeld/sculpt_cast.py',
+       difference='Set radius, influence, interior limit and optional weight copy from the active group'),
     op('deform.jiggle_cache', 'Open Soft Body Cache Panel…', 'Deform',
        'axismeld.jiggle_cache', modes=O, invoke=True, replayable=False, requires='mesh',
        kwargs={'action': 'OPEN'}, section=('Jiggle',),
@@ -1561,6 +1583,26 @@ for identifier, label, category, action, maya, difference in (
                         requires='' if action.startswith('DELETE_') else 'two_objects', maya=(maya,),
                         section=('Delete by Type',) if action.startswith('DELETE_') else ('Object Relationships',),
                         difference=difference + (' Animated/driven/NLA or override objects are unavailable; surviving modifiers retain their original instances during rollback.' if action.startswith('DELETE_') else '')))
+
+for _suffix, _kind, _title, _rtc in (
+        ('cluster', 'HOOK', 'Prune Hook Group…', 'PruneCluster'),
+        ('lattice', 'LATTICE', 'Prune Lattice Group…', 'PruneLattice'),
+        ('sculpt', 'CAST', 'Prune Sphere Cast Group…', 'PruneSculpt'),
+        ('wire', 'CURVE', 'Prune Curve Deform Group…', 'PruneWire')):
+    _specs.append(op('deform.prune_' + _suffix, _title, 'Deform', 'axismeld.prune_bound_weights',
+                     modes=O, requires='mesh', section=('Prune Membership',), kwargs={'kind': _kind},
+                     maya=(_rtc,), invoke=True, replayable=False,
+                     difference='Remove zero or low weights from the bound group. Keep the active group unchanged',
+                     source='scripts/modules/axismeld/prune_groups.py'))
+
+for _ik, _key, _title, _rtc, _hint in (
+        (False, 'modify.constraints', 'Selected Object Constraints…', 'EnableConstraints',
+         'Pause object constraints or restore this session’s pauses. Affects every view and render'),
+        (True, 'modify.ik_solvers', 'Selected Armature IK…', 'EnableIKSolvers',
+         'Pause or restore IK and Spline IK on the selected armatures, including hidden bones. Affects renders')):
+    _specs.append(op(_key, _title, 'Modify', 'axismeld.constraint_mute', modes=O, requires='selection',
+                     section=('Evaluate Nodes',), kwargs={'ik': _ik}, maya=(_rtc,), invoke=True, replayable=False,
+                     difference=_hint, source='scripts/modules/axismeld/constraint_mute.py'))
 
 for _restore, _key, _label, _rtc in (
         (True, 'modify.resume_modifiers', 'Restore Paused Viewport Modifiers...', 'EnableAll'),

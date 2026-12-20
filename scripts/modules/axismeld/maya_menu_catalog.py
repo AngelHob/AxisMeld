@@ -147,6 +147,9 @@ _VIEWPORT_SETTINGS = {
     for suffix, (source, command, label, _) in VIEWPORT_SETTINGS.items()
 }
 LIVE_INDICATORS = {
+    # Selection-scoped review dialogs do not represent a scene-wide on/off switch.
+    'modify.constraints': '',
+    'modify.ik_solvers': '',
     'color.display_active': 'checkbox',
     **{key: 'radio' for key in color_preview.CHOICES},
     VIEWPORT_HUD: 'checkbox',
@@ -211,6 +214,11 @@ _ASSET_CHOICE = _ASSET_MENU + '.choose'
 
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
+    if (root_id == 'common.modify' and reference.get('kind') == 'item' and not reference.get('children') and
+            reference.get('id') == 'maya.common.modify.convert.convert_xgen_primitives_to_polygons' and
+            reference.get('maya_command') == '' and tuple(reference.get('path', ())) ==
+            ('Modify', 'Convert', 'Convert XGen Primitives to Polygons')):
+        return 'object.hair_to_polygons', SPECS['object.hair_to_polygons'].difference
     if (root_id == 'common.modify' and reference.get('id') == _ASSET_CHOICE and
             reference.get('kind') == 'item' and not identity and not reference.get('children')):
         return 'asset.choose_current', SPECS['asset.choose_current'].difference
@@ -421,6 +429,8 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'modify.constraints', 'modify.ik_solvers', 'deform.sculpt',
+    'deform.prune_cluster', 'deform.prune_lattice', 'deform.prune_sculpt', 'deform.prune_wire',
     'deform.jiggle_cache', 'deform.jiggle_cache_attributes',
     'deform.pose_correction', 'deform.pose_interpolator', 'deform.jiggle', 'deform.paint_jiggle',
     'display.object_color_preview', 'display.restore_material_color',
@@ -450,6 +460,7 @@ ADAPTED_LABELS = frozenset({
     'display.hide_skin_rigs', 'display.show_skin_rigs',
     'display.hide_bone_controls', 'display.show_bone_controls',
     'display.hide_texture_controls', 'display.show_texture_controls',
+    'object.nparticle_to_polygons', 'object.hair_to_polygons',
     'object.fluid_to_polygons', 'object.create_illustrator',
     'object.type_to_curves', 'object.displacement_to_polygons', 'object.displacement_to_polygons_with_history',
     'object.strokes_to_mesh', 'object.strokes_to_curves', 'object.strokes_to_nurbs',
@@ -748,7 +759,7 @@ def rebuild_maya_menus(roots, node):
                           reason=unavailable)
             if command:
                 MAYA_ADAPTATION_REASONS[identifier] = unavailable
-            indicator = LIVE_INDICATORS.get(command) or reference.get('indicator', '')
+            indicator = LIVE_INDICATORS.get(command, reference.get('indicator', ''))
             if indicator and command not in {pane_renderer.MENU, SMOOTH_WIRE}:
                 result.update(indicator=indicator, checked=False)
                 MAYA_ROW_INDICATORS[identifier] = indicator

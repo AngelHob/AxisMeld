@@ -12,7 +12,13 @@ CHANNELS = 'edit.unlink_object_action'
 CHANNEL_OPTIONS = CHANNELS + '.options'
 LAYER_CHANNELS = 'edit.unlink_layer_actions'
 LAYER_STATIC = 'edit.clear_layer_static_channels'
-OPTIONS = {CHANNELS: CHANNEL_OPTIONS, STATIC: STATIC_OPTIONS}
+EXPRESSIONS = 'edit.clear_object_expressions'
+SCENE_EXPRESSIONS = 'edit.clear_scene_expressions'
+RIGID = 'edit.clear_rigid_bodies'
+LAYER_RIGID = 'edit.clear_layer_rigid_bodies'
+LAYER_JOINTS = 'edit.clear_layer_rigid_constraints'
+EXPRESSION_OPTIONS = EXPRESSIONS + '.options'
+OPTIONS = {CHANNELS: CHANNEL_OPTIONS, STATIC: STATIC_OPTIONS, EXPRESSIONS: EXPRESSION_OPTIONS}
 LAYER_PATHS = 'edit.clear_layer_motion_paths'
 LAYER_CONSTRAINTS = 'edit.clear_layer_constraints'
 STATIC_COMMANDS = frozenset((STATIC, STATIC_OPTIONS))
@@ -27,6 +33,16 @@ _UNLINK = {
 }
 _UNLINK_COMMANDS = {'edit.unlink_layer_' + name: data for name, data in _UNLINK.items()}
 BINDINGS = {
+    ('maya.common.edit.delete_by_type.non_particle_expressions', 'DeleteExpressions'): (
+        EXPRESSIONS, 'Review scripted drivers on selected object transforms and custom numbers. Keep other drivers'),
+    ('maya.common.edit.delete_all_by_type.non_particle_expressions', 'DeleteAllExpressions'): (
+        SCENE_EXPRESSIONS, 'Review scene object expression drivers and skipped targets. Hidden and shared objects are protected'),
+    ('maya.common.edit.delete_by_type.rigid_bodies', 'DeleteRigidBodies'): (
+        RIGID, 'Remove rigid body components from selected objects. Keep the objects and recalculate physics'),
+    ('maya.common.edit.delete_all_by_type.rigid_bodies', 'DeleteAllRigidBodies'): (
+        LAYER_RIGID, 'Review all visible selectable rigid bodies in this layer. Keep objects and recalculate physics'),
+    ('maya.common.edit.delete_all_by_type.rigid_constraints', 'DeleteAllRigidConstraints'): (
+        LAYER_JOINTS, 'Review all visible selectable rigid body constraints. Remove components and keep controller objects'),
     ('maya.common.edit.delete_all_by_type.static_channels', 'DeleteAllStaticChannels'): (
         LAYER_STATIC, 'Review all objects in this view layer, including unselected objects. Remove only constant XYZ curves matching stored and evaluated values. Automatic action ranges may shrink'),
     **{('maya.common.edit.delete_all_by_type.' + name, data[0]): ('edit.unlink_layer_' + name, _UNLINK_HINT)
@@ -54,6 +70,11 @@ ROWS = {value[0]: row for (row, _), value in BINDINGS.items()}
 ROWS.update({option: ROWS[body] + '.options' for body, option in OPTIONS.items()})
 COMMANDS = frozenset(ROWS)
 LABELS = {**{key: data[1] for key, data in _UNLINK_COMMANDS.items()},
+          EXPRESSIONS: 'Remove Selected Object Expression Drivers…',
+          SCENE_EXPRESSIONS: 'Remove Scene Object Expression Drivers…',
+          RIGID: 'Remove Selected Rigid Bodies…',
+          LAYER_RIGID: 'Remove View Layer Rigid Bodies…',
+          LAYER_JOINTS: 'Remove View Layer Rigid Body Constraints…',
           LAYER_STATIC: 'View Layer Static Transform Channels...',
           CHANNELS: 'Detach Object Transform Actions...', LAYER_CHANNELS: 'Detach View Layer Transform Actions...',
           ASSET: 'Active Collection Asset Mark...', ASSETS: 'Scene Collection Asset Marks...',
@@ -62,11 +83,22 @@ LABELS = {**{key: data[1] for key, data in _UNLINK_COMMANDS.items()},
           STATIC: 'Static Transform Channels...',
           CONSTRAINTS: 'Object Constraints...', PATHS: 'Object Motion Path Caches...'}
 ICONS = {**{key: data[2] for key, data in _UNLINK_COMMANDS.items()},
+         EXPRESSIONS: 'DRIVER',
+         SCENE_EXPRESSIONS: 'DRIVER_TRANSFORM',
+         RIGID: 'RIGID_BODY',
+         LAYER_RIGID: 'PHYSICS',
+         LAYER_JOINTS: 'RIGID_BODY_CONSTRAINT',
          LAYER_STATIC: 'FCURVE', CHANNELS: 'ACTION', LAYER_CHANNELS: 'ACTION', ASSET: 'ASSET_MANAGER', ASSETS: 'ASSET_MANAGER', LAYER_PATHS: 'TRACKING',
          LAYER_CONSTRAINTS: 'CONSTRAINT', STATIC: 'FCURVE', CONSTRAINTS: 'CONSTRAINT', PATHS: 'TRACKING'}
 
 
 def _cleanup(command):
+    if command in {EXPRESSIONS, EXPRESSION_OPTIONS, SCENE_EXPRESSIONS}:
+        from . import driver_cleanup
+        return driver_cleanup
+    if command in {RIGID, LAYER_RIGID, LAYER_JOINTS}:
+        from . import rigid_cleanup
+        return rigid_cleanup
     if command == LAYER_STATIC:
         from . import layer_static
         return layer_static

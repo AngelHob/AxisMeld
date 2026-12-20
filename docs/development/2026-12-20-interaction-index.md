@@ -1,4 +1,4 @@
-# 主界面交互开发索引 · R251–R735
+# 主界面交互开发索引 · R251–R749
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
 
@@ -130,5 +130,9 @@
 | R719–725 组件与预览 | [旋转缩放中心](2026-12-20-pivotcenters.md) · [姿态插值](2026-12-20-poseinterpolator.md) · [枢轴热盒](2026-12-20-pivot-mask-menu.md) · [裁剪组件](2026-12-20-trimdomain.md) · [求值统计](2026-12-20-depsgraph-summary.md) · [材质预览](2026-12-20-hardwarepreview.md) | 当前视窗临时中心，裁剪仅作用于保有来源的网格 |
 | R721–731 缓存与节点 | [缓存文件](2026-12-20-cachefiles.md) · [创建 PC2](2026-12-20-meshcachecreate.md) · [节点组](2026-12-20-node-groups.md) · [缓存菜单](2026-12-20-cache-menu.md) · [编辑副本](2026-12-20-cacheedit.md) | 文件不覆盖，顺序追加不承担混合合并 |
 | R729–735 变形与工作区 | [笔划边界](2026-12-20-strokequality.md) · [软体目标](2026-12-20-jiggle.md) · [扩展边界](2026-12-20-extensiondrawing.md) · [校正权重](2026-12-20-painttension.md) · [软体缓存](2026-12-20-jigglecache.md) · [专用工作区](2026-12-20-workspace-modules.md) | 不自动烘焙，既有副本保持原样，布局沿用原生编辑器 |
+| R736–738 毛发与点云 | [毛发曲线](2026-12-20-hairwindow.md) · [毛发网格](2026-12-20-hairmesh.md) · [点云表面](2026-12-20-pointmesh.md) | 单帧网格副本默认不渲染，保留原件 |
+| R739–744 变形与缓存 | [球形投射](2026-12-20-sculptcast.md) · [约束求值](2026-12-20-constraintmute.md) · [缓存绘制](2026-12-20-cachepaint.md) · [按绑定组修剪](2026-12-20-prune-groups.md) | 静音影响渲染，仅本会话可恢复记录 |
+| R741、745–747 实例分布 | [实时网格](2026-12-20-distribution.md) · [静态副本](2026-12-20-distributioncopy.md) · [点云实例](2026-12-20-cloudinstances.md) · [编辑与枢轴](2026-12-20-distribution-ui.md) | 使用 Blender 几何节点，实体化设上限 |
+| R743、748–749 编辑与骨架 | [表达式驱动](2026-12-20-drivercleanup.md) · [刚体组件](2026-12-20-rigidcleanup.md) · [IK 面板](2026-12-20-ikeditor.md) | 先列范围再确认，不删除控制物体 |
 
-**交接边界**　本页索引截至 R735 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。
+**交接边界**　本页索引截至 R749 的开发代码。编译和实窗验收后置，届时逐项确认跨窗来源失效、用户改键让行、拖动取消与单步撤销。

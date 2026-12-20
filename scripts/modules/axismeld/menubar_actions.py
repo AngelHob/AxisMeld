@@ -3,6 +3,7 @@
 """Fixed native object additions and editor windows; metadata imports without bpy."""
 
 from . import cache_menu
+from . import distribution_menu
 from .workflows import CREATES as _CREATES, EDITORS as _EDITORS
 
 ACTIONS = {}
@@ -45,6 +46,7 @@ ACTIONS['editor.shader_groups'] = dict(
     label='Browse Shader Node Groups…', category='Windows', section=(), icon='NODE_MATERIAL',
     reason='Find a shader node group in this file and open it in a new pinned editor')
 ACTIONS.update(cache_menu.ACTIONS)
+ACTIONS.update(distribution_menu.ACTIONS)
 CACHE_ROWS = {row: key for row, key in cache_menu.ROWS.items() if key not in cache_menu.OPTION_ROWS}
 CACHE_SWITCHES = {}
 for _enable, _verb, _rtc in ((False, 'Disable', 'DisableAllGeometryCache'),
@@ -95,7 +97,7 @@ GRAPH_WINDOWS = {
 }
 GRAPH_ROWS = frozenset(row for row, _ in GRAPH_WINDOWS.values())
 GRAPH_OPTIONS = {key + '.options': row + '.options' for key, (row, _) in GRAPH_WINDOWS.items()}
-ACTION_OPTIONS = {**GRAPH_OPTIONS, **cache_menu.OPTION_ROWS}
+ACTION_OPTIONS = {**GRAPH_OPTIONS, **cache_menu.OPTION_ROWS, **distribution_menu.OPTION_ROWS}
 
 
 def graph_option(reference, key):
@@ -130,6 +132,8 @@ WINDOW_ADAPTERS = {
     'window.motion_trail': ('maya.common.windows.animation_editors.motion_trail_editor', 'OpenMotionTrailEditor'),
     'window.ghosting_editor': ('maya.common.windows.animation_editors.ghosting_editor', 'OpenGhostEditor'),
     'window.pose_assets': ('maya.common.windows.animation_editors.pose_editor', 'PoseEditor'),
+    'window.ik_editor': ('maya.common.windows.animation_editors.humanik', 'HIKCharacterControlsTool'),
+    'window.hair_curves': ('maya.common.windows.modeling_editors.xgen_editor', 'OpenXGenEditor'),
     'window.stroke_paint': ('maya.common.windows.modeling_editors.paint_effects', 'PaintEffectsWindow'),
     'editor.trax': ('maya.common.windows.animation_editors.trax_editor', 'CharacterAnimationEditor'),
     'editor.sequencer': ('maya.common.windows.animation_editors.camera_sequencer', 'SequenceEditor'),
@@ -178,6 +182,10 @@ for _key, _label, _icon, _hint in (
          'Edit passes on the current view layer using the active render engine'),
         ('window.camera_markers', 'Camera Markers (Frame Switching)...', 'CAMERA_DATA',
          'Go to a timeline marker or bind the active camera for scene and render camera cuts'),
+        ('window.ik_editor', 'Armature IK Editor', 'CON_KINEMATIC',
+         'Inspect IK and Spline IK on the active armature and locate the owner bone in Pose Mode'),
+        ('window.hair_curves', 'Hair Curves Editor', 'CURVES_DATA',
+         'Edit the surface, UV map, material slots and grooming controls for the active hair curves'),
         ('window.stroke_paint', 'Grease Pencil Drawing Tools', 'BRUSH_DATA',
          'Open layer, material and drawing tools for the active Grease Pencil object'),
         ('window.create_stereo_layer', 'Stereo Camera Collections…', 'OUTLINER_COLLECTION',
@@ -387,9 +395,11 @@ _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
 _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
 OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
-    *cache_menu.ACTIONS, 'create.geometry_nodes_modifier',
+    *distribution_menu.ACTIONS, *cache_menu.ACTIONS, 'create.geometry_nodes_modifier',
     'window.field_weights', 'window.deformer_links', 'window.key_links', 'window.pass_links',
     'window.camera_markers',
+    'window.ik_editor',
+    'window.hair_curves',
     'window.motion_trail', 'window.ghosting_editor', 'window.pose_assets', 'window.stroke_paint', *STEREO_EDITS,
     *GRAPH_WINDOWS, *GRAPH_OPTIONS, 'window.asset_editor', 'window.modifier_profiler', 'window.evaluation_graph',
     'window.channel_control', 'window.animation_layers', 'window.connection_editor', 'window.namespace_editor',
@@ -397,6 +407,21 @@ OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
 
 
 def _object_editor(key):
+    if key in distribution_menu.CREATE_KEYS:
+        from . import instance_distribution
+        return instance_distribution
+    if key in distribution_menu.EDIT_KEYS:
+        from . import distribution_edit
+        return distribution_edit
+    if key == 'mash.distribute_on_points':
+        from . import cloud_instances
+        return cloud_instances
+    if key in distribution_menu.ACTIONS:
+        from . import distribution_copy
+        return distribution_copy
+    if key in cache_menu.PAINT_COMMANDS:
+        from . import cache_paint
+        return cache_paint
     if key in cache_menu.EDIT_COMMANDS:
         from . import cache_edit
         return cache_edit
@@ -448,6 +473,12 @@ def _object_editor(key):
     if key in _MEMBERSHIP:
         from . import selection_relationships
         return selection_relationships
+    if key == 'window.ik_editor':
+        from . import window_ik
+        return window_ik
+    if key == 'window.hair_curves':
+        from . import window_hair
+        return window_hair
     if key == 'window.stroke_paint':
         from . import window_stroke_paint
         return window_stroke_paint

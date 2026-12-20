@@ -17,15 +17,17 @@ from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets,
 from axismeld import menu_repeat, viewport_hud, object_partitions, vertex_bake_sets
 from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor, menubar_actions, window_channel_control,
                        asset_editor, namespace_editor, modifier_profiler, object_graph, window_layers, window_light_linking, window_lights, window_node_choice,
-                       window_ghost, window_motion_paths, window_stereo, window_stroke_paint,
+                       window_ghost, window_motion_paths, window_hair, window_stereo, window_stroke_paint,
                        window_deformer_links, window_field_weights, window_key_links, window_pass_links,
                        window_camera_markers,
                        window_playblast, window_render_properties)
 from axismeld import asset_cleanup, brush_presets, channel_cleanup, layer_cleanup, layer_static
+from axismeld import driver_cleanup, rigid_cleanup, window_ik
 from axismeld import surface_ink, type_unlink, window_evaluation, window_node_groups
 from axismeld import edit_by_type_ui, edit_keys_ui, key_bake, key_range_options
 from axismeld import file_format_options, file_reference_options, file_save_options
-from axismeld import cache_edit, cache_files, cache_view, mesh_cache_create
+from axismeld import cache_edit, cache_files, cache_paint, cache_view, mesh_cache_create
+from axismeld import cloud_instances, distribution_copy, distribution_edit, instance_distribution
 from axismeld import local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_menu_palette as palette, space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
@@ -1629,12 +1631,15 @@ def unregister_props():
 classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
             *asset_editor.classes, *namespace_editor.classes, *modifier_profiler.classes, *window_evaluation.classes, *window_node_groups.classes,
             *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
+            *cloud_instances.classes, *distribution_copy.classes, *distribution_edit.classes,
+            *instance_distribution.classes, *cache_paint.classes,
             *cache_edit.classes, *cache_files.classes, *cache_view.classes, *mesh_cache_create.classes, *window_ghost.classes, *window_motion_paths.classes, *window_stereo.classes,
-            *window_stroke_paint.classes,
+            *window_hair.classes, *window_stroke_paint.classes,
             *window_deformer_links.classes, *window_field_weights.classes,
             *window_key_links.classes, *window_pass_links.classes,
             *window_camera_markers.classes,
             *window_playblast.classes, *window_node_choice.classes,
+            *driver_cleanup.classes, *rigid_cleanup.classes, *window_ik.classes,
             *asset_cleanup.classes, *channel_cleanup.classes, *layer_cleanup.classes,
             *type_unlink.classes, *layer_static.classes, *brush_presets.classes, *surface_ink.classes,
             *edit_by_type_ui.classes, *edit_keys_ui.classes, *key_bake.classes, *key_range_options.classes,

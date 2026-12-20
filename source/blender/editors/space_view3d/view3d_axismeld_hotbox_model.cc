@@ -304,6 +304,12 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "edit.unlink_layer_image_planes",
                                                   "edit.unlink_layer_sounds",
                                                   "edit.unlink_layer_strokes",
+                                                  "edit.clear_object_expressions",
+                                                  "edit.clear_object_expressions.options",
+                                                  "edit.clear_scene_expressions",
+                                                  "edit.clear_rigid_bodies",
+                                                  "edit.clear_layer_rigid_bodies",
+                                                  "edit.clear_layer_rigid_constraints",
                                                   "edit.unlink_object_action",
                                                   "edit.unlink_object_action.options",
                                                   "edit.unlink_layer_actions",
@@ -1191,9 +1197,20 @@ struct Parser {
              (kind == "command" && out.command == key && out.id == id &&
               parent_id == id.substr(0, id.rfind('.')) && parent_command.empty() &&
               children->elements().size() ==
-                  ((key == "edit.clear_static_channels" || key == "edit.unlink_object_action") ? 1 : 0));
+                  ((key == "edit.clear_static_channels" || key == "edit.unlink_object_action" ||
+                    key == "edit.clear_object_expressions") ? 1 : 0));
     };
     if (!delete_matches("edit.unlink_object_action", "maya.common.edit.delete_by_type.channels") ||
+        !delete_matches("edit.clear_object_expressions",
+                        "maya.common.edit.delete_by_type.non_particle_expressions") ||
+        !delete_matches("edit.clear_scene_expressions",
+                        "maya.common.edit.delete_all_by_type.non_particle_expressions") ||
+        !delete_matches("edit.clear_rigid_bodies",
+                        "maya.common.edit.delete_by_type.rigid_bodies") ||
+        !delete_matches("edit.clear_layer_rigid_bodies",
+                        "maya.common.edit.delete_all_by_type.rigid_bodies") ||
+        !delete_matches("edit.clear_layer_rigid_constraints",
+                        "maya.common.edit.delete_all_by_type.rigid_constraints") ||
         !delete_matches("edit.unlink_layer_cameras", "maya.common.edit.delete_all_by_type.cameras") ||
         !delete_matches("edit.unlink_layer_lights", "maya.common.edit.delete_all_by_type.lights") ||
         !delete_matches("edit.unlink_layer_image_planes", "maya.common.edit.delete_all_by_type.image_planes") ||
@@ -1220,6 +1237,8 @@ struct Parser {
     };
     if (!cleanup_option("edit.clear_static_channels.options",
                         "maya.common.edit.delete_by_type.static_channels.options") ||
+        !cleanup_option("edit.clear_object_expressions.options",
+                        "maya.common.edit.delete_by_type.non_particle_expressions.options") ||
         !cleanup_option("edit.unlink_object_action.options",
                         "maya.common.edit.delete_by_type.channels.options"))
     {
@@ -1899,7 +1918,8 @@ struct Parser {
             (key_action ?
                  next.kind != MenuKind::Command || next.command != out.command + ".options" :
                  next.kind != MenuKind::Disabled)) ||
-           ((out.command == "edit.clear_static_channels" || out.command == "edit.unlink_object_action") &&
+           ((out.command == "edit.clear_static_channels" || out.command == "edit.unlink_object_action" ||
+             out.command == "edit.clear_object_expressions") &&
             (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
            (file_action && !file_options && next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||

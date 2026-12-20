@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed Cache menu actions and separate option cells. Safe to import outside Blender."""
 
+PAINT = 'cache.paint_weights'
+PAINT_COMMANDS = frozenset({PAINT, PAINT + '.options'})
 REFRESH = 'cache.refresh_archives'
 UNLINK = 'cache.unlink_geometry'
 OPTIONS = UNLINK + '.options'
@@ -17,6 +19,8 @@ EDIT_COMMANDS = frozenset(key + suffix for key in (APPEND, TRIM, FRAME_REPLACE)
 _ROOT = 'maya.menubar.cache.'
 _GEOMETRY = _ROOT + 'geometry_cache.'
 ROWS = {
+    (_GEOMETRY + 'paint_cache_weights_tool', 'PaintGeomCacheTool'): PAINT,
+    (_GEOMETRY + 'paint_cache_weights_tool.options', 'PaintGeomCacheToolOptions'): PAINT + '.options',
     (_ROOT + 'gpu_cache.refresh_all', 'GpuCacheRefreshAll'): REFRESH,
     (_GEOMETRY + 'create_new_cache', 'geometryCache'): CREATE,
     (_GEOMETRY + 'create_new_cache.options', 'geometryCacheOpt'): CREATE + '.options',
@@ -31,6 +35,10 @@ for _row, _rtc, _cmd in (('append_to_cache', 'geometryAppendCache', APPEND),
     ROWS[_GEOMETRY + _row, _rtc] = _cmd
     ROWS[_GEOMETRY + _row + '.options', _rtc + 'Opt'] = _cmd + '.options'
 _OVERRIDE = {
+    PAINT: ('Paint Mesh Cache Weights', 'WPAINT_HLT',
+            'Paint the vertex group bound to the Mesh Cache modifier without changing the cache file'),
+    PAINT + '.options': ('Paint Mesh Cache Weights Options', 'PREFERENCES',
+                         'Choose or create the cache group and open Tool Settings before painting'),
     APPEND: ('Save Appended PC2 Copy…', 'SEQ_STRIP_DUPLICATE',
              'Append the second selected mesh cache to the active cache in a new PC2 file'),
     APPEND + '.options': ('Append PC2 Samples', 'PREFERENCES', 'Choose a sample range from the second cache to append'),

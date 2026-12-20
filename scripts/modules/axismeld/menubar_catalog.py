@@ -15,10 +15,11 @@ from .menubar_actions import (ACTIONS, ACTION_OPTIONS, CACHE_ROWS, CREATE_BINDIN
                               NODE_MENU_ROWS, STEREO_ACTIONS, STEREO_ROWS, WINDOW_ADAPTERS, graph_option)
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
-from . import cache_menu, edit_by_type, edit_keys, export_selection, file_workflows, maya_options
+from . import cache_menu, distribution_menu, edit_by_type, edit_keys, export_selection, file_workflows, maya_options
 from .modeling_registry import SPECS
 
 CATEGORY_ROOTS = {
+    'MASH': 'menubar.mash',
     'Select': 'common.select', 'Modify': 'common.modify', 'Display': 'common.display',
     'Edit': 'common.edit', 'Create': 'common.create', 'Mesh': 'modeling.mesh',
     'Edit Mesh': 'modeling.edit_mesh', 'Mesh Tools': 'modeling.mesh_tools',
@@ -219,6 +220,7 @@ ROOT_ICONS = {
     'modeling.mesh_display': 'MESH_DATA', 'modeling.curves': 'CURVE_DATA',
     'modeling.surfaces': 'SURFACE_DATA', 'modeling.deform': 'MODIFIER',
     'modeling.uv': 'UV', 'modeling.generate': 'PARTICLES',
+    'menubar.mash': 'MOD_INSTANCE',
     'menubar.cache': 'FILE_CACHE', 'menubar.help': 'HELP',
 }
 KEY_ICONS = {
@@ -230,6 +232,9 @@ KEY_ICONS = {
     'color.bake_set_assign': 'GROUP',
     'color.bake_set_edit': 'PREFERENCES',
     'view.undoable_movement': 'SORTTIME',
+    'object.hair_to_polygons': 'MOD_CURVE',
+    'object.nparticle_to_polygons': 'POINTCLOUD_DATA',
+    'object.fluid_to_polygons': 'MOD_FLUID',
     'object.type_to_curves': 'FONT_DATA',
     'object.displacement_to_polygons': 'MOD_DISPLACE',
     'object.strokes_to_mesh': 'MESH_CYLINDER',
@@ -277,6 +282,13 @@ KEY_ICONS = {
     'display.show_attached_hair': 'HIDE_OFF',
     'deform.pose_correction': 'SHAPEKEY_DATA',
     'deform.pose_interpolator': 'DRIVER',
+    'deform.sculpt': 'MOD_CAST',
+    'deform.prune_cluster': 'HOOK',
+    'deform.prune_lattice': 'MOD_LATTICE',
+    'deform.prune_sculpt': 'MESH_UVSPHERE',
+    'deform.prune_wire': 'CURVE_BEZCURVE',
+    'modify.constraints': 'CONSTRAINT',
+    'modify.ik_solvers': 'CON_KINEMATIC',
     'deform.jiggle_cache': 'FILE_CACHE',
     'deform.jiggle_cache_attributes': 'INFO',
     'deform.jiggle': 'MOD_SOFT',
@@ -510,6 +522,12 @@ def build_menubar():
                 key = _PANEL_ROWS[reference['id']]
                 result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],
                               reason=ACTIONS[key]['reason'])
+            elif root_id == 'menubar.mash' and (reference['id'], identity) in distribution_menu.ROWS:
+                key = distribution_menu.ROWS[reference['id'], identity]
+                result.update(kind='action', command='', action_key=key, icon=ACTIONS[key]['icon'],
+                              label=ACTIONS[key]['label'], reason=ACTIONS[key]['reason'])
+                if option_key := distribution_menu.option(reference, key):
+                    result['options'].update(kind='action', action_key=option_key, reason=ACTIONS[option_key]['reason'])
             elif root_id == 'menubar.cache' and (reference['id'], identity) in CACHE_ROWS:
                 key = CACHE_ROWS[reference['id'], identity]
                 result.update(kind='action', command='', action_key=key, icon=ACTIONS[key]['icon'],

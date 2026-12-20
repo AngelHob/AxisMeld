@@ -769,7 +769,7 @@ for _id, _label, _operator, _kwargs, _modes, _maya in (
         ('vertex_group_remove', 'Remove Selected from Active Group', 'object.vertex_group_remove_from', {'use_all_groups': False}, ('EDIT_MESH',), ()),
         ('vertex_group_normalize', 'Normalize Active Group', 'object.vertex_group_normalize', {}, ('OBJECT', 'EDIT_MESH'), ()),
         ('vertex_group_mirror', 'Mirror Active Group Weights', 'object.vertex_group_mirror', {'mirror_weights': True, 'flip_group_names': False}, ('OBJECT', 'EDIT_MESH'), ('MirrorDeformerWeights',)),
-        ('vertex_group_clean', 'Clean Active Group Weights', 'object.vertex_group_clean', {'limit': 0.01}, ('OBJECT', 'EDIT_MESH'), ('PruneCluster', 'PruneLattice', 'PruneWire'))):
+        ('vertex_group_clean', 'Clean Active Group Weights', 'object.vertex_group_clean', {'limit': 0.01}, ('OBJECT', 'EDIT_MESH'), ())):
     _specs.append(op('deform.' + _id, _label, 'Deform', _operator, kwargs=_kwargs, modes=_modes,
                      maya=_maya, section=('Shape Keys',) if _id.startswith('shape_key') else ('Membership and Hooks',),
                      difference='Native Blender active key / vertex group / lattice operation; indexed topology, group naming and weight semantics differ from Maya deformer nodes.',
