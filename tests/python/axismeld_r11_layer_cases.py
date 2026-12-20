@@ -5,7 +5,7 @@
 import bpy
 from bl_ui import space_axismeld_layer_bar as bar
 from bl_ui import space_axismeld_layer_edit as edit
-from axismeld_r4_channel_cases import LAYER_FIRST_1X, _divider, _panel_image
+from axismeld_r4_channel_cases import LAYER_FIRST_1X, LAYER_FOCUS_X_1X, LAYER_STEP_1X, _divider, _panel_image
 
 
 def _layer(api):
@@ -33,11 +33,12 @@ def _layer(api):
         edit.draw_edit_actions = observe
         yield from wait(7)
         grip = _divider(_panel_image(api, side, 'row-start'))
-        yield from api['tap']('LEFTMOUSE', (side.x + 18, side.y + grip - LAYER_FIRST_1X))
+        focus_x = side.x + LAYER_FOCUS_X_1X
+        yield from api['tap']('LEFTMOUSE', (focus_x, side.y + grip - LAYER_FIRST_1X))
         with api['view']():
             state = bar._display(ctx)
             assert state.row == first_id
-        point = side.x + 78, side.y + grip - LAYER_FIRST_1X - 20
+        point = side.x + 190, side.y + grip - LAYER_FIRST_1X - LAYER_STEP_1X
         yield from api['tap']('RIGHTMOUSE', point)
         api['grab']('row-menu')
         assert observed and all(uid == new.session_uid and req for uid, req in observed), observed
@@ -58,10 +59,10 @@ def _layer(api):
         assert set(obj.users_collection) == original | {new}
         yield from wait(4)
         observed.clear()
-        yield from api['tap']('RIGHTMOUSE', (side.x + 18, point[1]))
+        yield from api['tap']('RIGHTMOUSE', (focus_x, point[1]))
         assert observed and all(uid == new.session_uid and req for uid, req in observed)
         api['grab']('row-circle')
-        yield from api['tap']('R', (side.x + 18, point[1]))
+        yield from api['tap']('R', (focus_x, point[1]))
         with api['view']():
             assert set(obj.users_collection) == original and not new.objects
             assert state.row == first_id and win.view_layer.active_layer_collection == active_layer

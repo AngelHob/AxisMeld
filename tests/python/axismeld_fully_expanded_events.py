@@ -73,43 +73,38 @@ def suite():
         rgb = pixels[:, :, :3]
         return (rgb[:, :, 1] > .24) & (rgb[:, :, 1] > np.maximum(rgb[:, :, 0], rgb[:, :, 2])*.45)
 
-    def companion_rect(pixels, exclude=None, minimum_height=58, min_width=None):
-            # Actual long colored row spans establish bounds; no list-layout constants
-            # or expected coordinates enter this measurement. Text-sized holes close,
-            # while the established radial inner gaps keep radial buttons separate.
-            rgb = pixels[:, :, :3]
-            colored = ((rgb[:, :, 0] > .3) & (rgb[:, :, 2] > .25)
-                       & (np.minimum(rgb[:, :, 0], rgb[:, :, 2]) > 2.2*rgb[:, :, 1]))
-            if exclude is not None:
-                xa,ya,xb,yb = map(int,exclude)
-                colored[max(0,ya-3):yb+3,max(0,xa-3):xb+3] = False
-            minimum_width = (min_width if min_width is not None else (100 if exclude is not None else 150))*scale
-            groups = {}
-            for y in range(region.y+3, region.y+region.height-3):
-                xs = np.flatnonzero(colored[y, region.x+2:region.x+region.width-2])+region.x+2
-                if len(xs) < minimum_width-10*scale:
-                    continue
-                cuts = np.flatnonzero(np.diff(xs) > 28*scale)+1
-                for span in np.split(xs, cuts):
-                    if len(span) and span[-1]-span[0] > minimum_width:
-                        key = (round(int(span[0])/(4*scale)), round(int(span[-1])/(4*scale)))
-                        groups.setdefault(key, []).append((int(span[0]), int(span[-1]), y))
-            candidates = []
-            for rows in groups.values():
-                ys = [row[2] for row in rows]
-                if max(ys)-min(ys) > minimum_height*scale and len(ys) > min(25, minimum_height*.4)*scale:
-                    candidates.append((min(row[0] for row in rows), min(ys),
-                                       max(row[1] for row in rows)+1, max(ys)+1))
-            check(candidates, 'no independently observed companion rectangle')
-            rect=max(candidates, key=lambda r: (r[2]-r[0])*(r[3]-r[1]))
-            # A touching parent button can merge the top row's horizontal
-            # span. Follow the observed list's solid right interior vertically
-            # to retain those rows, independently of labels and row counts.
-            xa,ya,xb,yb=rect
-            column=np.any(colored[:,int(xb-4*scale):int(xb-2*scale)],axis=1)
-            while ya>region.y and column[ya-1]:ya-=1
-            while yb<region.y+region.height and column[yb]:yb+=1
-            return xa,ya,xb,yb
+    from axismeld_hotbox_image_fixture import menu_background_mask, observed_menu_rectangles
+
+    def companion_rect(pixels):
+        # A translated ring can use the entire window, including the status bar.
+        boxes=observed_menu_rectangles(menu_background_mask(pixels),80*scale,30*scale)
+        check(boxes,'no independently observed companion rectangle')
+        return max(boxes,key=lambda r:(r[2]-r[0])*(r[3]-r[1]))
+
+    def south_bounds(pixels,rect,label):
+        # Match the actual first short button above the companion. Never mask
+        # the screenshot or include unrelated viewport text in the search.
+        boxes=observed_menu_rectangles(menu_background_mask(pixels),35*scale,13*scale)
+        candidates=[r for r in boxes if r[1]>=rect[3] and r[3]-r[1]<=27*scale
+                    and r[0]<rect[2] and r[2]>rect[0]]
+        check(candidates,'no radial button above '+repr((label,rect)))
+        x0,y0,x1,y1=min(candidates,key=lambda r:r[1])
+        ink=foreground(pixels[y0:y1,x0:x1])
+        glyph=template(label)
+        h,w=glyph.shape
+        check(h<=ink.shape[0] and w<=ink.shape[1],'south button cannot contain '+label)
+        patches=np.lib.stride_tricks.sliding_window_view(ink,(h,w))
+        count=np.count_nonzero(glyph)
+        best=(-1.,0,0,0,0)
+        for dy,band in enumerate(patches):
+            overlap=np.count_nonzero(band & glyph,axis=(1,2))
+            area=np.count_nonzero(band,axis=(1,2))
+            score=2*overlap/(area+count)
+            dx=int(np.argmax(score))
+            best=max(best,(float(score[dx]),dx,dy,int(overlap[dx]),int(area[dx])))
+        score,dx,dy,_,_=best
+        check(score>.75,'south label F1, position, hits and ink: '+repr((label,best,count,(x0,y0,x1,y1))))
+        return x0+dx,y0+dy,x0+dx+w,y0+dy+h
 
     templates={}
     template_baselines={}
@@ -281,23 +276,25 @@ def suite():
                     matches.append((label,(x0+x1)/2,cy,score))
         return sorted(matches, key=lambda item: -item[2])
 
-    object_labels=('Offset Edge Loop Tool','Smooth','Unsmooth','Subdiv Proxy','Crease Tool',
-                   'Project Curve on mesh','Split mesh with projected curve','Mirror','Mapping',
-                   'Triangulate','Quadrangulate','Reduce','Remesh','Retopologize','Transfer Vertex Order',
+    object_labels=('Offset Edge Loop Tool','Smooth','Unsmooth...','Create Independent Smooth Wire Preview','Crease Tool',
+                   'Curve Shrinkwrap Projection','Split Mesh with Projected Curve on Copy...','Mirror','Mapping',
+                   'Triangulate','Quadrangulate','Reduce','Remesh','Retopologize as Wire Copy','Transfer Vertex Order to Copy',
                    'Separate','Combine','Booleans','Cleanup...','Connect Tool','Quad Draw Tool','Polygon Display')
     create_labels=('Platonic Solid','Pyramid','Prism','Pipe','Helix','Gear','Soccer Ball',
-                   'Super Ellipse','Spherical Harmonics','Ultra Shape','Type','SVG','Quad Draw Tool',
+                   'Super Ellipse','Spherical Harmonics (Four Waves)','Ultra Shape (Superformula)',
+                   'Type','Import SVG as Curves\u2026','Quad Draw Tool',
                    'Interactive Creation','Exit On Completion','Polygon Display All')
     component_labels=('AuditMesh...','Select','Select All','Deselect All','Select Hierarchy','Invert Selection',
                       'Select Similar','Make Live','DG Traversal','Inputs','Outputs','Paint','Metadata','Actions',
                       'UV Sets','Color Sets','Time Editor','Scene Assembly','Material Attributes...',
                       'Assign New Material','Assign Favorite Material','Assign Existing Material')
-    face_labels=('Smart Extrude','Smooth Faces','Assign Invisible Faces','Add Divisions To Faces',
+    face_labels=('Smart Extrude','Smooth Faces','Subdivision Hole Copy','Add Divisions To Faces',
                  'Circularize Components','Connect Components','Detach Components','Triangulate Faces',
-                 'Quadrangulate Faces','Reduce Faces','Remesh','Bridge Faces','Mirror','Extract Faces',
+                 'Quadrangulate Faces','Reduce Faces','Remesh Selected Faces as Wire Copy...',
+                 'Bridge Faces','Mirror Faces','Extract Faces',
                  'Duplicate Face','Transform Component','Connect Tool','Target Weld Tool','Mapping','Polygon Display')
     w_labels=('Selection Constraints','Transform Constraints','Shift Extrude','Shift Duplicate',
-              'Preserve UVs','Preserve Children','Tweak Mode','Update Triad','Move Options')
+              'Preserve UVs','Preserve Children','Tweak Mode','Update Triad','Move Step Snap (This View)','Move Options')
     from axismeld import hotbox_runtime
     import bmesh
     def scene_state():
@@ -352,17 +349,15 @@ def suite():
               'one native session required '+kind)
         before=scene_state()
         picture=capture('fully-expanded-low-'+str(low_y)+'-'+kind)
-        rect=companion_rect(picture,minimum_height=30,min_width=80)
+        rect=companion_rect(picture)
         rows=rendered_rows(picture,rect,labels,compact=True)
         visible=tuple(row[0] for row in rows)
         missing=tuple(label for label in labels if label not in visible)
         duplicates=tuple(label for label in labels if visible.count(label)>1)
-        isolated=picture.copy()
-        xa,ya,xb,yb=map(int,rect);isolated[ya:yb,xa:xb,:]=0
         south_label={'object':'Extrude','create':'Cube','component':'Face','face':'Extrude Face','W':'Select'}[kind]
-        south=tuple(map(int,locate(isolated,(region.x+region.width/2-400*scale,region.y,region.x+region.width/2+400*scale,region.y+region.height-80*scale),south_label)[0]))
+        south=south_bounds(picture,rect,south_label)
         below_ring=bool(rect[3]<south[1])
-        bottom_clearance=(rect[1]-region.y)/scale
+        bottom_clearance=rect[1]/scale
         bottom_aligned=0<=bottom_clearance<=16
         # Unlabelled leading/trailing bands expose visible page controls from
         # screenshot geometry; no runtime layout/readback fields are consulted.
@@ -387,7 +382,7 @@ def suite():
             event('WHEELDOWNMOUSE',shift=shift);event('WHEELUPMOUSE',shift=shift)
             yield from settle(7)
             after_picture=capture('fully-expanded-wheel-'+str(low_y)+'-'+kind)
-            after_rect=companion_rect(after_picture,minimum_height=30,min_width=80)
+            after_rect=companion_rect(after_picture)
             check(tuple(r[0] for r in rendered_rows(after_picture,after_rect,labels,compact=True))==visible and after_rect==rect,
                   'wheel changed complete menu contents or placement '+kind)
             check(view_state()==before_view and scene_state()==before,'wheel leaked to original viewport '+kind)
@@ -442,8 +437,8 @@ def suite():
     display_labels=tuple('Pressure item %02d for full menu layout' % i for i in range(1,57))
     original_snapshot=hotbox_runtime.snapshot
     import json
-    def pressure_snapshot(context):
-        document=json.loads(original_snapshot(context))
+    def pressure_snapshot(context,**kwargs):
+        document=json.loads(original_snapshot(context,**kwargs))
         pending=list(document['menus'])
         while pending:
             node=pending.pop()
@@ -532,8 +527,8 @@ def suite():
     views_labels={'NW':('Left View','Left'),'W':('Top View','Top'),'E':('Right View','Side'),
                   'SW':('Back View','Back'),'SE':('Bottom View','Bottom')}
     tool_labels={'Q':{'N':'Symmetry','S':'Select','W':'Paint Select','E':'Lasso'},
-                 'W':{'NW':'Object','NE':'Component','W':'World','E':'Snap','SW':'Axis','SE':'Keep Spacing'},
-                 'E':{'NW':'Object','NE':'Component','W':'World','E':'Gimbal','SW':'Custom','SE':'Discrete Rotate'},
+                 'W':{'NW':'Object','NE':'Component','W':'World','E':'Snap','SW':'Axis','SE':'Keep Spacing (X Grid)'},
+                 'E':{'NW':'Object','NE':'Component','W':'World','E':'Gimbal','SW':'Custom','SE':'Affect Rotate'},
                  'R':{'NW':'Object','NE':'Component','W':'World','E':'Snap Scale','SW':'Axis','SE':'Relative'}}
     with override():
         hotbox_runtime.reload_settings(bpy.context,session={'schema_version':1,'settings':{
@@ -568,7 +563,7 @@ def suite():
             if key=='W':
                 menu_columns=columns(picture,minimum_width=150*18/24)
                 sequence=tuple(row[0] for rect in menu_columns for row in rendered_rows(picture,rect,w_labels,compact=True))
-                check(sequence==w_labels,'quad W must show all9 direct entries at once')
+                check(sequence==w_labels,'quad W must show all ten direct entries at once')
                 all_rects=(*ring.values(),*menu_columns)
                 check(any(r[0]<source_bounds[0] or r[1]<source_bounds[1] or
                           r[2]>source_bounds[2] or r[3]>source_bounds[3] for r in all_rects),

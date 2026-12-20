@@ -5,7 +5,7 @@
 import bpy
 from bl_ui import space_axismeld_layer_bar as bar
 from bl_ui.space_view3d import VIEW3D_PT_collections
-from axismeld_r4_channel_cases import LAYER_FIRST_1X, _divider, _panel_image
+from axismeld_r4_channel_cases import LAYER_FIRST_1X, LAYER_FOCUS_X_1X, LAYER_STEP_1X, _divider, _panel_image
 
 
 class _Rows:
@@ -144,11 +144,17 @@ def _input(api):
         empty, = set(root.children) - initial - {new}
         assert not empty.objects and set(obj.users_collection) == original | {new}
         api['log']('LAYER_NEW', new.name, empty.name)
-        yield from click(18, LAYER_FIRST_1X + 20)
+        master = layer.layer_collection
+        before = layer.active_layer_collection, tuple(child.hide_viewport for child in master.children)
+        dy = LAYER_FIRST_1X + LAYER_STEP_1X
+        yield from click(LAYER_FOCUS_X_1X, dy)
+        api['grab']('layer-actions-focus')
         with api['view']():
             state = bar._display(ctx)
-            master = layer.layer_collection
-            assert state.row == bar._identity(master.children[new.name])
+            target = bar._identity(master.children[new.name])
+            api['log']('LAYER_FOCUS', side.x + LAYER_FOCUS_X_1X, side.y + grip - dy, state.row, target)
+            assert state.row == target
+            assert before == (layer.active_layer_collection, tuple(child.hide_viewport for child in master.children))
         yield from click(side.width - 98, 62)
         assert next(iter(state.ordered(master, enumerate(master.children))))[1].collection == new
         yield from click(side.width - 78, 62)

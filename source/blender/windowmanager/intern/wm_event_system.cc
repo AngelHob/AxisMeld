@@ -2596,7 +2596,9 @@ void WM_event_remove_handlers(bContext *C, ListBaseT<wmEventHandler> *handlers)
     else if (handler_base->type == WM_HANDLER_TYPE_UI) {
       wmEventHandler_UI *handler = reinterpret_cast<wmEventHandler_UI *>(handler_base);
 
-      if (handler->remove_fn) {
+      /* A postponed UI removal already returned ownership of user_data to the caller.
+       * Exiting before the next dispatch must only free the remaining list node. */
+      if (handler->remove_fn && !(handler_base->flag & WM_HANDLER_DO_FREE)) {
         ScrArea *area_prev = CTX_wm_area(C);
         ARegion *region_prev = CTX_wm_region(C);
         ARegion *region_popup_prev = CTX_wm_region_popup(C);
@@ -6577,7 +6579,9 @@ void WM_event_free_ui_handler_all(bContext *C,
     if (handler_base.type == WM_HANDLER_TYPE_UI) {
       wmEventHandler_UI *handler = reinterpret_cast<wmEventHandler_UI *>(&handler_base);
       if ((handler->handle_fn == handle_fn) && (handler->remove_fn == remove_fn)) {
-        remove_fn(C, handler->user_data);
+        if (remove_fn && !(handler_base.flag & WM_HANDLER_DO_FREE)) {
+          remove_fn(C, handler->user_data);
+        }
         BLI_remlink(handlers, handler);
         wm_event_free_handler(&handler->head);
       }

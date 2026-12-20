@@ -41,13 +41,16 @@ def _inputs(api):
         return _panel_image(api, side, 'inputs-' + tag)
 
     def inserted_row(before, after, top):
-        # Locate the new title from its glyphs in the previously empty part of the stack.
+        # Transform Drivers shifts down when the stack appears or expands. Image
+        # rows run bottom-up, so isolate the topmost changed icon/text band.
         y0 = _divider(before) + 8
         assert _divider(after) + 8 == y0
         diff = np.abs(after[y0:top, 10:-65] - before[y0:top, 10:-65]).max(axis=2)
         pixels = np.where((diff > .08).sum(axis=1) >= 6)[0]
         assert len(pixels) >= 3, (y0, top, pixels)
-        return side.x + 44, side.y + y0 + int((pixels[0] + pixels[-1]) // 2)
+        band = pixels[pixels > pixels[-1] - round(16 * ctx.preferences.system.ui_scale)]
+        assert len(band) >= 3, (y0, top, pixels)
+        return side.x + 44, side.y + y0 + int((band[0] + band[-1]) // 2)
 
     try:
         yield from settle()
@@ -64,9 +67,7 @@ def _inputs(api):
         yield from api['tap']('LEFTMOUSE', header)
         yield from settle()
         stack = image('stack')
-        # Two rows. Use the first modifier's text band, above the second one.
-        center = inserted_row(closed, stack, header[1] - side.y - 10)
-        row = center[0], center[1] + round(10 * ctx.preferences.system.ui_scale)
+        row = inserted_row(closed, stack, header[1] - side.y - round(10 * ctx.preferences.system.ui_scale))
         with ctx.temp_override(window=win, area=area, region=side):
             token = dock._input_token(ctx, obj, 0, mod)
         yield from api['tap']('LEFTMOUSE', row)

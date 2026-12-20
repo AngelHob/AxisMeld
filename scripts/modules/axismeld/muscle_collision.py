@@ -511,4 +511,3 @@ def run(context, command):
 
 COMMAND_POLLS = {key: (lambda context, key=key: available(context, key)[0]) for key in COMMANDS}
 classes = (AXISMELD_OT_muscle_collision,)
-

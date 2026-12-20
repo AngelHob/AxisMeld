@@ -8,6 +8,9 @@ import numpy as np
 
 # Center of the first Display row relative to the splitter, at factory UI scale.
 LAYER_FIRST_1X = 99
+LAYER_STEP_1X = 25
+# Wide sidebar, after the eye, playback, type and properties controls.
+LAYER_FOCUS_X_1X = 104
 
 
 def _panel_image(api, side, name):

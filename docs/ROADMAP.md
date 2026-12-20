@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R895–R900 · 修复折叠后退出，复核层、拍屏和热盒边界（逐项验证）
+
+- [R900 交接](development/2026-12-20-interaction-handoff.md)只从新安装树准备独立预览。依[实测记录](compatibility/2026-12-20-interaction-preview.md)延续原编号，优先未覆盖的实际操作。设备、长时间使用、专业模块与跨软件工程按原范围分开。
+
 ## 2026-12-20 · R885–R894 · 多切割中的复制、工具交接和旧工具架兼容（逐项验证）
 
 - [按键原值](development/2026-12-20-modal-original-key.md)和[虚拟时间](development/2026-12-20-virtual-time-poll.md)修正工具交接。[云服务退出](development/2026-12-20-cloud-ui-checks.md)有隔离宿主和旧工具架读回记录。验证区分真实交互、注册可用和历史未验范围。
