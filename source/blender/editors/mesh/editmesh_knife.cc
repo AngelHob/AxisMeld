@@ -62,6 +62,7 @@
 #include "GPU_state.hh"
 
 #include "ED_axismeld_isolate.hh"
+#include "ED_axismeld_point_history.hh"
 #include "ED_axismeld_snap_keys.hh"
 #include "ED_gizmo_utils.hh"
 #include "ED_mesh.hh"
@@ -1614,6 +1615,57 @@ static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
 /** \name Header
  * \{ */
 
+/* The preset no longer needs a duplicate modal REDO. An older active keymap can
+ * still translate the press before we see it. Query the live binding either way. */
+static bool knife_point_redo_event(bContext *C, const wmEvent &event)
+{
+  if (event.type != EVT_MODAL_MAP) {
+    return ed::axismeld_point_redo_event(C, &event);
+  }
+  wmEvent key = event;
+  key.type = event.prev_type;
+  key.val = event.prev_val;
+  return ed::axismeld_point_redo_event(C, &key);
+}
+
+static void knife_point_redo_hint(bContext *C, wmOperator *op, WorkspaceStatus &status)
+{
+  if (!op->type->modalkeymap || !ED_view3d_axismeld_maya_panel(C)) {
+    return;
+  }
+  const wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);
+  if (!map || (map->flag & KEYMAP_USER_MODIFIED)) {
+    return;
+  }
+  const auto available = [&](wmEventType type, wmEventModifierFlag modifiers) {
+    wmEvent key{};
+    key.type = type;
+    key.val = KM_PRESS;
+    key.modifier = modifiers;
+    for (const wmKeyMapItem &item : map->items) {
+      if (WM_event_match(&key, &item) &&
+          (!map->poll_modal_item || map->poll_modal_item(op, item.propvalue)))
+      {
+        if (item.propvalue != KNF_MODAL_REDO) {
+          return false;
+        }
+        break;
+      }
+    }
+    return ed::axismeld_point_redo_event(C, &key);
+  };
+  if (available(EVT_ZKEY, KM_SHIFT)) {
+    status.item(IFACE_("Redo"), ICON_EVENT_SHIFT, ICON_EVENT_Z);
+  }
+  else if (available(EVT_YKEY, KM_CTRL)) {
+    status.item(IFACE_("Redo"), ICON_EVENT_CTRL, ICON_EVENT_Y);
+  }
+  else if (available(EVT_ZKEY, wmEventModifierFlag(KM_CTRL | KM_SHIFT))) {
+    status.item({}, ICON_EVENT_CTRL);
+    status.item(IFACE_("Redo"), ICON_EVENT_SHIFT, ICON_EVENT_Z);
+  }
+}
+
 static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *kcd)
 {
   auto get_modal_key_str = [&](int id) {
@@ -1667,7 +1719,7 @@ static void knife_update_header(bContext *C, wmOperator *op, KnifeTool_OpData *k
   status.opmodal(IFACE_("Cancel"), op->type, KNF_MODAL_CANCEL);
   status.opmodal(IFACE_("Undo"), op->type, KNF_MODAL_UNDO);
   if (kcd->axismeld_can_restart && !kcd->reposition.redo.is_empty()) {
-    status.opmodal(IFACE_("Redo"), op->type, KNF_MODAL_REDO);
+    knife_point_redo_hint(C, op, status);
   }
   status.opmodal(IFACE_("Pan View"), op->type, KNF_MODAL_PANNING);
   const char *step = kcd->axismeld_snap_divisions > 2 ? IFACE_("Edge Step Snap") :
@@ -6779,13 +6831,19 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   /* Handle modal keymap. */
   int action = event->type == EVT_MODAL_MAP ? int(event->val) :
                                               knife_axismeld_step_transition(C, op, *kcd, *event);
+  /* Never shadow an actual Knife action (including Z axis, undo and handoff).
+   * A mapped REDO alone is not evidence that the shortcut still belongs to redo. */
+  if ((action == KNF_MODAL_REDO ||
+       (action == -1 && ELEM(event->type, EVT_ZKEY, EVT_YKEY))) &&
+      kcd->axismeld_can_restart && !kcd->reposition.redo.is_empty() &&
+      !hasNumInput(&kcd->num) && !ED_numinput_is_editing_expression(kcd->num) &&
+      knife_point_redo_event(C, *event) && knife_history_ready(C, *op, *kcd))
+  {
+    knife_history_replay(C, op, *kcd, true, mval);
+    return OPERATOR_RUNNING_MODAL;
+  }
   if (action == KNF_MODAL_REDO) {
-    /* Never turn an incompatible redo into a point release or a slice action. */
-    if (event->prev_val == KM_PRESS && !(event->flag & WM_EVENT_IS_REPEAT) &&
-        !kcd->reposition.redo.is_empty() && knife_history_ready(C, *op, *kcd))
-    {
-      knife_history_replay(C, op, *kcd, true, mval);
-    }
+    /* A stale modal alias must not fall through to a scene edit or end a drag. */
     return OPERATOR_RUNNING_MODAL;
   }
   if (action == KNF_MODAL_UNDO && kcd->axismeld_can_restart &&

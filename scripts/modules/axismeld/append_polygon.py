@@ -160,6 +160,8 @@ class AXISMELD_OT_append_polygon(bpy.types.Operator):
             stroke = self._stroke
             if not append_session.current(context):
                 return self._end(context)
+            if stroke.snap_event(context, event):
+                return {'RUNNING_MODAL'}
             if event.alt or event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'TRACKPADPAN', 'TRACKPADZOOM',
                                           'MOUSEROTATE', 'MOUSESMARTZOOM', 'NDOF_MOTION'}:
                 # Return navigation to the viewport. Never pass an unfinished drag through as an edit.

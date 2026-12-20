@@ -22,6 +22,7 @@ _OLD = 'This corner is already in the outline'
 _LIMIT = 'Undo the last corner before adding another'
 _CAGE = 'Use Poly Build for this mesh or view'
 _borders = None
+_SNAP_KEYS = {'X': 'GRID', 'C': 'CURVE', 'V': 'VERTEX'}
 
 
 class Settings(NamedTuple):
@@ -142,6 +143,8 @@ class Session:
         # One click can attach two existing corners. Undo it as a single step.
         self.steps = [2]
         self._redo = []
+        self._fallback = getattr(context.space_data, 'axismeld_snap_target', 'OFF')
+        self._held = []
         self.active = None
         self.drag = None
         self.editing = False
@@ -177,6 +180,29 @@ class Session:
             context.workspace.status_text_set(line)
             self.status = line
 
+    def _target(self):
+        return self._held[-1] if self._held else self._fallback
+
+    def snap_event(self, context, event):
+        target = _SNAP_KEYS.get(event.type)
+        if target is None:
+            return False
+        previous = self._target()
+        if event.value == 'RELEASE' and target in self._held:
+            # Release even if the user started navigating after the press.
+            self._held.remove(target)
+        elif (event.value == 'PRESS' and not event.is_repeat and not event.ctrl and not event.alt
+              and not event.oskey and not event.hyper and not (event.shift and event.type == 'C')
+              and target not in self._held):
+            self._held.append(target)
+        else:
+            return False
+        if event.alt:
+            return False
+        if previous != self._target():
+            self.move(context, mouse(context, event))
+        return True
+
     def _candidate(self, frame, pos):
         pick, corners = frame.picker, self.corners
         if not corners:
@@ -198,7 +224,8 @@ class Session:
                 if not added or any(v in corners for v in added):
                     raise ValueError(_OLD)
             else:
-                point = pick.project(pos, corners[:2], planar=frame.options.planar, angle=frame.options.angle)
+                point = pick.project(pos, corners[:2], planar=frame.options.planar,
+                                     angle=frame.options.angle, target=self._target())
                 if point is None:
                     raise ValueError(_PLANE)
                 added = (point,)
@@ -330,7 +357,7 @@ class Session:
         frame = self.frame(context)
         if self.drag is not None:
             point = frame.picker.project(pos, self.corners[:2], planar=frame.options.planar,
-                                         angle=frame.options.angle, depth=self.drag[1])
+                                         angle=frame.options.angle, depth=self.drag[1], target=self._target())
             if point is None:
                 self._draw(context, frame, message=_PLANE)
             else:

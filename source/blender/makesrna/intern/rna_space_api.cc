@@ -7,6 +7,7 @@
  */
 
 #include "DNA_object_types.h"
+#include "DNA_view3d_types.h"
 
 #include "RNA_define.hh"
 
@@ -15,6 +16,7 @@
 #ifdef RNA_RUNTIME
 
 #  include "BLI_listbase.hh"
+#  include "BLI_math_vector.h"
 
 #  include "BKE_context.hh"
 #  include "BKE_global.hh"
@@ -24,6 +26,7 @@
 #  include "ED_fileselect.hh"
 #  include "ED_screen.hh"
 #  include "ED_text.hh"
+#  include "ED_transform_snap_object_context.hh"
 #  include "ED_view3d.hh"
 
 #  include "WM_api.hh"
@@ -72,6 +75,41 @@ static void rna_RegionView3D_update(ID *id, RegionView3D *rv3d, bContext *C)
   }
 }
 
+static void rna_RegionView3D_axismeld_snap_draw_point(ID *id,
+                                                      RegionView3D *rv3d,
+                                                      bContext *C,
+                                                      int target,
+                                                      const float mouse[2],
+                                                      const float position[3],
+                                                      float result[4])
+{
+  using ed::transform::AxisMeldSnapKey;
+  zero_v4(result);
+  wmWindow *win = CTX_wm_window(C);
+  bScreen *screen = id_cast<bScreen *>(id);
+  const ScrArea *area = CTX_wm_area(C);
+  const ARegion *region = CTX_wm_region(C);
+  if (!win || !screen || screen != WM_window_get_active_screen(win) || !area || !region ||
+      area->spacetype != SPACE_VIEW3D || area->butspacetype ||
+      BLI_findindex(&screen->areabase, area) == -1 ||
+      BLI_findindex(&area->regionbase, region) == -1 || region->regiontype != RGN_TYPE_WINDOW ||
+      (region->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_POLL_FAILED)) || region->regiondata != rv3d ||
+      CTX_wm_region_view3d(C) != rv3d || CTX_data_scene(C) != WM_window_get_active_scene(win) ||
+      CTX_data_view_layer(C) != WM_window_get_active_view_layer(win) || !is_finite_v3(position))
+  {
+    return;
+  }
+  const AxisMeldSnapKey key = target == V3D_AXIS_SNAP_GRID ? AxisMeldSnapKey::Grid :
+                              target == V3D_AXIS_SNAP_CURVE ? AxisMeldSnapKey::Curve :
+                              target == V3D_AXIS_SNAP_VERTEX ? AxisMeldSnapKey::Vertex :
+                                                               AxisMeldSnapKey::None;
+  float3 hit;
+  if (ed::transform::axismeld_snap_draw_point(C, key, float2(mouse), float3(position), hit)) {
+    copy_v3_v3(result, hit);
+    result[3] = 1.0f;
+  }
+}
+
 static void rna_SpaceTextEditor_region_location_from_cursor(
     ID *id, SpaceText *st, int line, int column, int r_pixel_pos[2])
 {
@@ -110,6 +148,38 @@ void RNA_api_region_view3d(StructRNA *srna)
   func = RNA_def_function(srna, "update", "rna_RegionView3D_update");
   RNA_def_function_flag(func, FUNC_USE_SELF_ID | FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Recalculate the view matrices");
+
+  static const EnumPropertyItem draw_targets[] = {
+      {V3D_AXIS_SNAP_GRID, "GRID", 0, "Grid", ""},
+      {V3D_AXIS_SNAP_CURVE, "CURVE", 0, "Curve", ""},
+      {V3D_AXIS_SNAP_VERTEX, "VERTEX", 0, "Vertex", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  func = RNA_def_function(
+      srna, "axismeld_snap_draw_point", "rna_RegionView3D_axismeld_snap_draw_point");
+  RNA_def_function_flag(func, FUNC_USE_SELF_ID | FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Find a drawing target in this 3D region");
+  PropertyRNA *parm = RNA_def_enum(
+      func, "target", draw_targets, V3D_AXIS_SNAP_GRID, "Target", "Drawing target");
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_vector(
+      func, "mouse", 2, nullptr, -FLT_MAX, FLT_MAX, "Mouse", "Region pixels", -1e5, 1e5);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_vector(
+      func, "position", 3, nullptr, -FLT_MAX, FLT_MAX, "Position", "Free world point", -1e5, 1e5);
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  parm = RNA_def_float_vector(func,
+                              "result",
+                              4,
+                              nullptr,
+                              -FLT_MAX,
+                              FLT_MAX,
+                              "Hit",
+                              "World XYZ followed by one for a hit, or four zeros for a miss",
+                              -1e5,
+                              1e5);
+  RNA_def_parameter_flags(parm, PROP_THICK_WRAP, ParameterFlag(0));
+  RNA_def_function_output(func, parm);
 }
 
 void RNA_api_space_node(StructRNA *srna)

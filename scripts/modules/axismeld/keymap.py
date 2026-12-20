@@ -299,25 +299,6 @@ def _cut_shortcuts(items):
                       {'active': False}))
 
 
-def _knife_point_redo(items, bindings):
-    # Use the existing modal UNDO as the anchor. Bare Z still constrains the cut.
-    if (not any(action == 'UNDO' and event == {'type': 'Z', 'value': 'PRESS', 'ctrl': True}
-                and (data or {}).get('active', True) for action, event, data in items)
-            or any(action == 'REDO' for action, _, _ in items)):
-        return
-    events = []
-    if bindings.get('edit.redo') == baseline_bindings().get('edit.redo'):
-        events.extend(event for key, event in binding_events(bindings) if key == 'edit.redo' and event)
-    events.append({'type': 'Z', 'value': 'PRESS', 'ctrl': True, 'shift': True})
-    for candidate in events:
-        if any(overlaps(event, candidate) for _, event, _ in items):
-            continue
-        if any(event and key != 'edit.redo' and overlaps(event, candidate)
-               for key, event in binding_events(bindings)):
-            continue
-        items.append(('REDO', dict(candidate), None))
-
-
 def generate_keymaps(base, bindings):
     result = deepcopy(base)
     history_keys = {event['type'] for key, event in bindings.items()
@@ -332,8 +313,6 @@ def generate_keymaps(base, bindings):
     # for this mode (notably Object Mode TWO would otherwise enter Edge mode).
     owned.extend({'type': key} for key in (*RESERVED_KEYS, *SMOOTH_KEYS.values()))
     for name, args, content in result:
-        if name == 'Knife Tool Modal Map' and args.get('modal'):
-            _knife_point_redo(content['items'], bindings)
         if name in {'Time Scrub', 'Dopesheet'}:
             _timeline_bindings(name, args, content['items'])
         if (name in {'Outliner', 'View2D Buttons List'} and args.get('region_type') == 'WINDOW'

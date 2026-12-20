@@ -238,7 +238,18 @@ class Picker:
                     hits.append((distance, -self._depth.dot(co.to_4d()), index, co, pixel))
         return self._nearest(hits)
 
-    def project(self, mouse, seed, *, planar=True, angle=0.0, depth=None):
+    def _on_plane(self, pixel, anchor, normal):
+        near = self._unproject(pixel, -1.0)
+        mid = self._unproject(pixel, 0.0)
+        if near is None or mid is None:
+            return None
+        direction = (mid - near).normalized()
+        if not _finite(direction) or abs(normal.dot(direction)) < 1e-6:
+            return None
+        world = intersect_line_plane(near, mid, anchor, normal)
+        return world if world is not None and _finite(world) else None
+
+    def project(self, mouse, seed, *, planar=True, angle=0.0, depth=None, target='OFF'):
         if not self._inside(mouse) or not isfinite(angle) or not seed or len(seed) != 2:
             return None
         if seed[0] == seed[1] or any(i < 0 or i >= len(self._bm.verts) for i in seed):
@@ -246,10 +257,6 @@ class Picker:
         verts = tuple(self._bm.verts[i] for i in seed)
         edge = self._bm.edges.get(verts)
         if _boundary(edge) != verts:
-            return None
-        near = self._unproject(mouse, -1.0)
-        mid = self._unproject(mouse, 0.0)
-        if near is None or mid is None:
             return None
         a, b = (self._mw @ v.co for v in verts)
         anchor = (a + b) * 0.5
@@ -269,11 +276,29 @@ class Picker:
             normal = self._up
             if depth is not None:
                 anchor = self._mw @ Vector(depth)
-        direction = (mid - near).normalized()
-        if not _finite(direction) or abs(normal.dot(direction)) < 1e-6:
-            return None
-        world = intersect_line_plane(near, mid, anchor, normal)
-        if world is None or not _finite(world):
+        world = self._on_plane(mouse, anchor, normal)
+        if world is None:
             return None
         point = self._local @ world
-        return tuple(point) if self.screen(point) is not None else None
+        free = tuple(point) if self.screen(point) is not None else None
+        if free is None or target not in {'GRID', 'CURVE', 'VERTEX'}:
+            return free
+        snap = getattr(self._context.region_data, 'axismeld_snap_draw_point', None)
+        if snap is None:
+            return free
+        result = snap(target, tuple(mouse), tuple(world))
+        if result[3] != 1.0 or not _finite(result):
+            return free
+        point = self._local @ Vector(result[:3])
+        pixel = self.screen(point)
+        if pixel is None:
+            return free
+        if planar:
+            # Keep the projected target under the pointer, including in perspective.
+            hit = self._on_plane(pixel, anchor, normal)
+            if hit is None:
+                return free
+            point = self._local @ hit
+            if self.screen(point) is None:
+                return free
+        return tuple(point)

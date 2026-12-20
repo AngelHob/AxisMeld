@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <algorithm>
 #include <climits>
 #include <cstdarg>
 #include <optional>
@@ -48,6 +49,7 @@
 #include "DEG_depsgraph.hh"
 
 #include "ED_axismeld_point_history.hh"
+#include "ED_axismeld_snap_keys.hh"
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_screen.hh"
@@ -342,11 +344,74 @@ static bool axismeld_polygon_simple(const Span<int2> path)
 
 enum class PolygonPlacement { View, XY, XZ, YZ, Surface };
 
+using ed::transform::AxisMeldSnapKey;
+
+struct PolygonHit {
+  float3 world;
+  float2 screen;
+  unsigned int surface_uid;
+  bool operator==(const PolygonHit &) const = default;
+};
+using PolygonSnap = std::optional<PolygonHit>;
+
+static bool polygon_surface_hit(ed::transform::SnapObjectContext *snap,
+                                Depsgraph *depsgraph,
+                                const ARegion *region,
+                                const View3D *view,
+                                const float2 &mouse,
+                                float3 &world,
+                                const Object *&target)
+{
+  using namespace ed::transform;
+  SnapObjectParams params{};
+  params.snap_target_select = SCE_SNAP_TARGET_ALL;
+  params.edit_mode_type = SNAP_GEOM_FINAL;
+  params.occlusion_test = SNAP_OCCLUSION_AS_SEEM;
+  const Object *hit = nullptr;
+  if (!snap || !depsgraph ||
+      snap_object_project_view3d_ex(snap,
+                                    depsgraph,
+                                    region,
+                                    view,
+                                    SCE_SNAP_TO_FACE,
+                                    &params,
+                                    nullptr,
+                                    mouse,
+                                    nullptr,
+                                    nullptr,
+                                    world,
+                                    nullptr,
+                                    nullptr,
+                                    &hit,
+                                    nullptr,
+                                    nullptr) != SCE_SNAP_TO_FACE ||
+      !hit || hit->type != OB_MESH || (target && target != hit))
+  {
+    return false;
+  }
+  target = hit;
+  return true;
+}
+
+static bool polygon_plane_hit(const ARegion *region,
+                              const PolygonPlacement placement,
+                              const float3 &origin,
+                              const float2 &mouse,
+                              float3 &world)
+{
+  const int axis = placement == PolygonPlacement::XY ? 2 :
+                   placement == PolygonPlacement::XZ ? 1 : 0;
+  float plane[4] = {0.0f, 0.0f, 0.0f, -origin[axis]};
+  plane[axis] = 1.0f;
+  return ED_view3d_win_to_3d_on_plane(region, plane, mouse, true, world);
+}
+
 static bool axismeld_polygon_positions(bContext *C,
                                        const Span<int2> path,
                                        const float3 &origin,
                                        const PolygonPlacement placement,
-                                       Vector<float3> &positions)
+                                       Vector<float3> &positions,
+                                       const Span<PolygonSnap> hits)
 {
   using namespace ed::transform;
   const View3D *view = CTX_wm_view3d(C);
@@ -355,56 +420,35 @@ static bool axismeld_polygon_positions(bContext *C,
   Depsgraph *depsgraph = surface ? CTX_data_ensure_evaluated_depsgraph(C) : nullptr;
   std::unique_ptr<SnapObjectContext, decltype(&snap_object_context_destroy)> snap(
       surface ? snap_object_context_create() : nullptr, snap_object_context_destroy);
-  SnapObjectParams params{};
-  params.snap_target_select = SCE_SNAP_TARGET_ALL;
-  params.edit_mode_type = SNAP_GEOM_FINAL;
-  params.occlusion_test = SNAP_OCCLUSION_AS_SEEM;
   const Object *target = nullptr;
-  for (const int2 &pixel : path) {
+  for (const int i : path.index_range()) {
+    const int2 &pixel = path[i];
+    const PolygonSnap hit = hits.is_empty() ? std::nullopt : hits[i];
+    const float2 mouse = hit ? hit->screen : float2(pixel);
     float3 world;
     if (placement == PolygonPlacement::View) {
-      ED_view3d_win_to_3d_int(view, region, origin, pixel, world);
+      if (hit) {
+        world = hit->world;
+      }
+      else {
+        ED_view3d_win_to_3d_int(view, region, origin, pixel, world);
+      }
     }
     else if (surface) {
-      const Object *hit = nullptr;
-      const float2 mouse(pixel);
-      if (!snap || !depsgraph ||
-          snap_object_project_view3d_ex(snap.get(),
-                                        depsgraph,
-                                        region,
-                                        view,
-                                        SCE_SNAP_TO_FACE,
-                                        &params,
-                                        nullptr,
-                                        mouse,
-                                        nullptr,
-                                        nullptr,
-                                        world,
-                                        nullptr,
-                                        nullptr,
-                                        &hit,
-                                        nullptr,
-                                        nullptr) != SCE_SNAP_TO_FACE ||
-          !hit || hit->type != OB_MESH || (target && target != hit))
+      if (!polygon_surface_hit(snap.get(), depsgraph, region, view, mouse, world, target) ||
+          (hit && hit->surface_uid != target->id.session_uid))
       {
         return false;
       }
-      target = hit;
     }
-    else {
-      const int axis = placement == PolygonPlacement::XY ? 2 :
-                       placement == PolygonPlacement::XZ ? 1 : 0;
-      float plane[4] = {0.0f, 0.0f, 0.0f, -origin[axis]};
-      plane[axis] = 1.0f;
-      if (!ED_view3d_win_to_3d_on_plane_int(region, plane, pixel, true, world)) {
-        return false;
-      }
+    else if (!polygon_plane_hit(region, placement, origin, mouse, world)) {
+      return false;
     }
     const float3 local = world - origin;
     if (!is_finite_v3(local) || positions.contains(local)) {
       return false;
     }
-    if (placement != PolygonPlacement::View) {
+    if (hit || placement != PolygonPlacement::View) {
       float2 projected;
       if (ED_view3d_project_float_global(
               region, origin + local, projected,
@@ -416,7 +460,7 @@ static bool axismeld_polygon_positions(bContext *C,
     }
     positions.append(local);
   }
-  if (placement != PolygonPlacement::View) {
+  if (!hits.is_empty() || placement != PolygonPlacement::View) {
     const int count = int(positions.size());
     for (int i = 0; i < count; i++) {
       float3 normal;
@@ -501,7 +545,7 @@ static void axismeld_polygon_unitize(const int count, Vector<float2> &uv)
   }
 }
 
-static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
+static wmOperatorStatus polygon_execute(bContext *C, wmOperator *op, const Span<PolygonSnap> hits)
 {
   if (!axismeld_polygon_poll(C)) {
     return OPERATOR_CANCELLED;
@@ -545,7 +589,9 @@ static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
   }
 
   Vector<float3> positions;
-  if (!axismeld_polygon_positions(C, path, origin, placement, positions)) {
+  if ((!hits.is_empty() && hits.size() != size) ||
+      !axismeld_polygon_positions(C, path, origin, placement, positions, hits))
+  {
     BKE_report(op->reports,
                RPT_WARNING,
                placement == PolygonPlacement::Surface ?
@@ -623,6 +669,11 @@ static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
   return OPERATOR_FINISHED;
 }
 
+static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
+{
+  return polygon_execute(C, op, {});
+}
+
 static void axismeld_polygon_cancel(bContext *C, wmOperator *op)
 {
   if (op->customdata) {
@@ -661,6 +712,7 @@ struct PolygonPointChange {
   int count;
   int index; /* -1 restores a removed endpoint. */
   int2 value;
+  PolygonSnap hit;
 };
 
 struct PolygonPointHistory {
@@ -678,6 +730,10 @@ struct PolygonPointHistory {
 /* The polyline may reallocate its points during navigation. Only keep the index. */
 struct PolygonCornerDrag {
   PolygonPointHistory history;
+  ed::transform::AxisMeldSnapKeys keys{};
+  Vector<PolygonSnap> hits;
+  PolygonSnap hover;
+  PolygonSnap original_hit;
   ARegion *region = nullptr;
   ARegionType *region_type = nullptr;
   void *handle = nullptr;
@@ -693,7 +749,7 @@ static void polygon_handle_draw(const bContext * /*C*/, ARegion *region, void *a
 {
   const auto &gesture = *static_cast<const wmGesture *>(arg);
   const auto &drag = *static_cast<const PolygonCornerDrag *>(gesture.user_data.data);
-  if (drag.region != region || drag.active < 0 || drag.active >= gesture.points ||
+  if (drag.region != region || (!drag.hover && drag.active < 0) || drag.active >= gesture.points ||
       !BLI_rcti_compare(&gesture.winrct, &region->winrct))
   {
     return;
@@ -702,7 +758,14 @@ static void polygon_handle_draw(const bContext * /*C*/, ARegion *region, void *a
   const uint pos = GPU_vertformat_attr_add(
       immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
-  for (int i = 0; i <= gesture.points; i++) {
+  if (drag.hover) {
+    const float2 p = drag.hover->screen;
+    immUniformColor3ub(25, 25, 25);
+    imm_draw_circle_fill_2d(pos, p.x, p.y, 6.0f * UI_SCALE_FAC, 16);
+    immUniformColor3ub(80, 225, 255);
+    imm_draw_circle_fill_2d(pos, p.x, p.y, 4.5f * UI_SCALE_FAC, 16);
+  }
+  for (int i = 0; drag.active >= 0 && i <= gesture.points; i++) {
     const bool active = i == gesture.points;
     if (!active && i == drag.active) {
       continue;
@@ -726,6 +789,7 @@ static PolygonCornerDrag *polygon_drag_ensure(wmGesture &gesture)
 {
   if (!gesture.user_data.data) {
     gesture.user_data.data = MEM_new<PolygonCornerDrag>(__func__);
+    static_cast<PolygonCornerDrag *>(gesture.user_data.data)->hits.resize(gesture.points);
     gesture.user_data.free_fn = [](void *data) {
       auto *drag = static_cast<PolygonCornerDrag *>(data);
       if (drag->handle) {
@@ -735,6 +799,107 @@ static PolygonCornerDrag *polygon_drag_ensure(wmGesture &gesture)
     };
   }
   return static_cast<PolygonCornerDrag *>(gesture.user_data.data);
+}
+
+static bool polygon_snap_key(PolygonCornerDrag &drag, const wmEvent &event)
+{
+  auto key = [](const int type, const int modifiers) {
+    if (!(modifiers & (KM_ALT | KM_CTRL | KM_OSKEY))) {
+      if (type == EVT_XKEY) {
+        return AxisMeldSnapKey::Grid;
+      }
+      if (type == EVT_VKEY) {
+        return AxisMeldSnapKey::Vertex;
+      }
+      if (type == EVT_CKEY && !(modifiers & KM_SHIFT)) {
+        return AxisMeldSnapKey::Curve;
+      }
+    }
+    return AxisMeldSnapKey::None;
+  };
+  if (event.type == WINDEACTIVATE) {
+    drag.keys.size = 0;
+    return false;
+  }
+  if (event.type != EVT_MODAL_MAP && event.val == KM_RELEASE) {
+    return drag.keys.release(key(event.type, 0));
+  }
+  if (!drag.keys.size && (ISMOUSE_MOTION(event.type) || event.type == EVT_MODAL_MAP ||
+                         event.type == MIDDLEMOUSE)) {
+    drag.keys.press(key(event.keymodifier, event.modifier));
+  }
+  return event.val == KM_PRESS && !(event.flag & WM_EVENT_IS_REPEAT) &&
+         drag.keys.press(key(event.type, event.modifier));
+}
+
+static PolygonSnap polygon_snap(bContext *C, wmOperator *op, wmGesture &gesture, int2 &pixel)
+{
+  using namespace ed::transform;
+  PolygonCornerDrag &drag = *polygon_drag_ensure(gesture);
+  const AxisMeldSnapKey key = drag.keys.active();
+  if (key == AxisMeldSnapKey::None || gesture.move) {
+    return std::nullopt;
+  }
+  Scene *scene = CTX_data_scene(C);
+  const View3D *view = CTX_wm_view3d(C);
+  ARegion *region = CTX_wm_region(C);
+  const PolygonPlacement placement = PolygonPlacement(RNA_enum_get(op->ptr, "placement"));
+  const float3 origin(scene->cursor.location);
+  const float2 mouse(pixel);
+  float3 free_point;
+  const Object *target = nullptr;
+  Depsgraph *graph = nullptr;
+  if (placement == PolygonPlacement::Surface) {
+    graph = CTX_data_ensure_evaluated_depsgraph(C);
+    if (!polygon_surface_hit(ED_view3d_cursor_snap_context_ensure(scene),
+                             graph, region, view, mouse, free_point, target))
+    {
+      return std::nullopt;
+    }
+  }
+  else if (placement == PolygonPlacement::View) {
+    ED_view3d_win_to_3d_int(view, region, origin, pixel, free_point);
+  }
+  else if (!polygon_plane_hit(region, placement, origin, mouse, free_point)) {
+    return std::nullopt;
+  }
+
+  float3 world;
+  float2 screen;
+  if (!axismeld_snap_draw_point(C, key, mouse, free_point, world) ||
+      ED_view3d_project_float_global(region, world, screen, V3D_PROJ_TEST_CLIP_DEFAULT) !=
+          V3D_PROJ_RET_OK || !is_finite_v2(screen))
+  {
+    return std::nullopt;
+  }
+  /* Restrict the exact projected ray, never the rounded polyline vertex. */
+  if (target) {
+    if (!polygon_surface_hit(ED_view3d_cursor_snap_context_ensure(scene),
+                             graph, region, view, screen, world, target))
+    {
+      return std::nullopt;
+    }
+  }
+  else if (placement != PolygonPlacement::View &&
+           !polygon_plane_hit(region, placement, origin, screen, world))
+  {
+    return std::nullopt;
+  }
+  const int2 rounded(math::round(screen));
+  if (!is_finite_v3(world) || rounded.x < 0 || rounded.y < 0 || rounded.x >= region->winx ||
+      rounded.y >= region->winy || rounded.x > SHRT_MAX || rounded.y > SHRT_MAX)
+  {
+    return std::nullopt;
+  }
+  pixel = rounded;
+  if (!drag.handle && region->runtime->type) {
+    drag.region = region;
+    drag.region_type = region->runtime->type;
+    drag.handle = ED_region_draw_cb_activate(
+        drag.region_type, polygon_handle_draw, &gesture, REGION_DRAW_POST_PIXEL);
+  }
+  ED_region_tag_redraw(region);
+  return PolygonHit{world, screen, target ? target->id.session_uid : 0u};
 }
 
 static PolygonPointHistory *polygon_history(bContext *C, wmOperator *op, wmGesture &gesture)
@@ -764,6 +929,16 @@ static PolygonPointHistory *polygon_history(bContext *C, wmOperator *op, wmGestu
                                     RNA_int_get(op->ptr, "close_after"),
                                     graph,
                                     graph ? DEG_get_update_count(graph) : 0};
+  if (history.source && (history.source->projection != source.projection ||
+                         history.source->placement != source.placement ||
+                         history.source->view != source.view ||
+                         history.source->scene_uid != source.scene_uid ||
+                         history.source->cursor != source.cursor))
+  {
+    auto *drag = polygon_drag_ensure(gesture);
+    drag->hits.fill(std::nullopt);
+    drag->original_hit.reset();
+  }
   if (!history.source || *history.source != source) {
     history.clear();
     history.source = source;
@@ -792,16 +967,19 @@ static void polygon_history_apply(bContext *C,
   }
   auto *xy = static_cast<short (*)[2]>(gesture.customdata);
   stack.remove_last();
+  auto *drag = polygon_drag_ensure(gesture);
   if (change.index < 0) {
     gesture.points++;
+    drag->hits.resize(gesture.points);
   }
   else {
     (redo ? history.moves : history.redo)
-        .append(PolygonPointChange{gesture.points, index, int2(xy[index][0], xy[index][1])});
+        .append(PolygonPointChange{
+            gesture.points, index, int2(xy[index][0], xy[index][1]), drag->hits[index]});
   }
   xy[index][0] = short(change.value.x);
   xy[index][1] = short(change.value.y);
-  auto *drag = static_cast<PolygonCornerDrag *>(gesture.user_data.data);
+  drag->hits[index] = change.hit;
   if (drag->active >= 0) {
     drag->active = index;
   }
@@ -826,8 +1004,10 @@ static void polygon_handle_toggle(bContext *C, wmGesture &gesture, const wmEvent
   else if (region->runtime->type && gesture.points > 0) {
     drag->region = region;
     drag->region_type = region->runtime->type;
-    drag->handle = ED_region_draw_cb_activate(
-        drag->region_type, polygon_handle_draw, &gesture, REGION_DRAW_POST_PIXEL);
+    if (!drag->handle) {
+      drag->handle = ED_region_draw_cb_activate(
+          drag->region_type, polygon_handle_draw, &gesture, REGION_DRAW_POST_PIXEL);
+    }
     if (drag->handle) {
       drag->active = gesture.points - 1;
       const auto *xy = static_cast<const short (*)[2]>(gesture.customdata);
@@ -881,10 +1061,13 @@ static bool axismeld_polygon_adjust(bContext *C,
                       !(event.flag & WM_EVENT_IS_REPEAT);
   const bool deactivate = editing && event.type == WINDEACTIVATE;
   const bool select = editing && event.type == EVT_MODAL_MAP && event.val == GESTURE_MODAL_SELECT;
+  const bool prefix = event.keymodifier != EVENT_NONE &&
+                      !(drag && drag->keys.size &&
+                        ELEM(event.keymodifier, EVT_XKEY, EVT_CKEY, EVT_VKEY));
   const bool left = editing && ((select && event.prev_type == LEFTMOUSE && event.prev_val == KM_PRESS) ||
                                 polygon_stock_double_click(C, op, event));
   if (editing && (select || left) &&
-      (!left || event.modifier || event.keymodifier != EVENT_NONE || gesture.move || !inside))
+      (!left || event.modifier || prefix || gesture.move || !inside))
   {
     return true;
   }
@@ -898,7 +1081,7 @@ static bool axismeld_polygon_adjust(bContext *C,
       return true;
     }
     if (!left && (!middle || event.val != KM_PRESS || event.modifier ||
-                  event.keymodifier != EVENT_NONE || gesture.move || !inside || gesture.points < 1))
+                  prefix || gesture.move || !inside || gesture.points < 1))
     {
       return false;
     }
@@ -923,6 +1106,7 @@ static bool axismeld_polygon_adjust(bContext *C,
       ED_region_tag_redraw(CTX_wm_region(C));
     }
     drag->left_button = left;
+    drag->original_hit = drag->hits[drag->index];
     drag->original = int2(xy[drag->index][0], xy[drag->index][1]);
     drag->press_xy[0] = event.xy[0];
     drag->press_xy[1] = event.xy[1];
@@ -940,6 +1124,7 @@ static bool axismeld_polygon_adjust(bContext *C,
 
   drag->moved |= !interrupt && WM_event_drag_test(&event, drag->press_xy);
   int2 point = drag->original;
+  PolygonSnap hit = drag->original_hit;
   if (drag->moved && !interrupt && inside) {
     const int2 candidate = point + int2(event.xy[0] - drag->press_xy[0],
                                         event.xy[1] - drag->press_xy[1]);
@@ -948,6 +1133,8 @@ static bool axismeld_polygon_adjust(bContext *C,
         candidate.y <= BLI_rcti_size_y(&gesture.winrct))
     {
       point = candidate;
+      hit = polygon_snap(C, op, gesture, point);
+      drag->hover = hit;
     }
   }
   short *corner = xy[drag->index];
@@ -968,10 +1155,18 @@ static bool axismeld_polygon_adjust(bContext *C,
                  "Draw a simple outline without overlapping or flat corners");
     }
   }
-  if (release && int2(corner[0], corner[1]) != drag->original) {
+  if (release && point == int2(corner[0], corner[1]) &&
+      (point != drag->original || hit != drag->original_hit))
+  {
     if (PolygonPointHistory *history = polygon_history(C, op, gesture)) {
       history->redo.clear();
-      history->moves.append(PolygonPointChange{gesture.points, drag->index, drag->original});
+      history->moves.append(
+          PolygonPointChange{gesture.points, drag->index, drag->original, drag->original_hit});
+    }
+    drag->hits[drag->index] = hit;
+    if (drag->hover) {
+      drag->hover.reset();
+      ED_region_tag_redraw(CTX_wm_region(C));
     }
   }
   /* Keep the trailing preview on the last committed corner until ordinary motion resumes. */
@@ -997,6 +1192,37 @@ static bool axismeld_polygon_adjust(bContext *C,
   return !interrupt || (editing && (select || left));
 }
 
+/* WM frees the polyline before exec. Only when precise hits exist, copy the same
+ * committed path and carry the separate coordinates through that boundary. */
+static wmOperatorStatus polygon_submit(bContext *C,
+                                       wmOperator *op,
+                                       wmGesture &gesture,
+                                       const wmEvent &event)
+{
+  auto *drag = static_cast<PolygonCornerDrag *>(gesture.user_data.data);
+  if (drag && std::any_of(drag->hits.begin(), drag->hits.end(), [](const PolygonSnap &hit) {
+        return hit.has_value();
+      }))
+  {
+    const auto *xy = static_cast<const short (*)[2]>(gesture.customdata);
+    RNA_collection_clear(op->ptr, "path");
+    for (int i = 0; i < gesture.points; i++) {
+      PointerRNA item;
+      RNA_collection_add(op->ptr, "path", &item);
+      RNA_float_set_array(&item, "loc", float2(xy[i][0], xy[i][1]));
+    }
+    Vector<PolygonSnap> hits = std::move(drag->hits);
+    WM_gesture_polyline_cancel(C, op);
+    return polygon_execute(C, op, hits);
+  }
+  wmEvent confirm = event;
+  confirm.type = EVT_MODAL_MAP;
+  confirm.val = GESTURE_MODAL_CONFIRM;
+  const auto *xy = static_cast<const short (*)[2]>(gesture.customdata);
+  gesture.mval = int2(xy[gesture.points - 1][0], xy[gesture.points - 1][1]);
+  return WM_gesture_polyline_modal(C, op, &confirm);
+}
+
 static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   auto *gesture = static_cast<wmGesture *>(op->customdata);
@@ -1008,6 +1234,51 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
     axismeld_polygon_cancel(C, op);
     return OPERATOR_CANCELLED;
   }
+  const bool maya = ED_view3d_axismeld_maya_panel(C) && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026");
+  const bool inside = BLI_rcti_isect_pt_v(&region->winrct, event->xy);
+  const int2 mouse(event->xy[0] - region->winrct.xmin, event->xy[1] - region->winrct.ymin);
+  if (maya && !gesture) {
+    /* A dormant polyline can hold temporary keys and a marker before the first click. */
+    gesture = WM_gesture_new(CTX_wm_window(C), region, event, WM_GESTURE_POLYLINE);
+    op->customdata = gesture;
+    gesture->points = 0;
+  }
+  auto *state = gesture ? static_cast<PolygonCornerDrag *>(gesture->user_data.data) : nullptr;
+  if (state && state->hover && (ISMOUSE_MOTION(event->type) || event->type == WINDEACTIVATE ||
+                                event->val == KM_PRESS || event->type == EVT_MODAL_MAP ||
+                                event->val == KM_RELEASE))
+  {
+    state->hover.reset();
+    ED_region_tag_redraw(CTX_wm_region(C));
+  }
+  if (maya) {
+    state = polygon_drag_ensure(*gesture);
+    polygon_history(C, op, *gesture);
+    state->keys.fallback = ed::transform::axismeld_view_snap_target(C);
+    const bool changed = polygon_snap_key(*state, *event);
+    if ((changed || (!gesture->points && ISMOUSE_MOTION(event->type))) &&
+        state->index < 0 && state->active < 0 && !gesture->move && inside)
+    {
+      gesture->mval = mouse;
+      state->hover = polygon_snap(C, op, *gesture, gesture->mval);
+      CTX_wm_screen(C)->do_draw_gesture = true;
+    }
+    if (changed && state->index >= 0 && state->moved) {
+      wmEvent motion = *event;
+      motion.type = MOUSEMOVE;
+      axismeld_polygon_adjust(C, op, *gesture, motion, false);
+    }
+    if (changed) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+  }
+  else if (state) {
+    state->keys = {};
+    state->hits.fill(std::nullopt);
+    state->original_hit.reset();
+    state->history.clear();
+  }
+
   /* Only raw presses reach this branch. Respect remapped Gesture Polyline actions.
    * Space-move needs its last point as a stable translation anchor until release. */
   const bool undo_point = event->val == KM_PRESS && event->keymodifier == EVENT_NONE &&
@@ -1028,6 +1299,18 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
   if (gesture && gesture->points == 0) {
     /* A dormant gesture owns the redo stack but never enters WM's points[-1] paths. */
     if (action != GESTURE_MODAL_SELECT || !BLI_rcti_isect_pt_v(&region->winrct, event->xy)) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    if (maya) {
+      gesture->mval = mouse;
+      state->history.clear();
+      state->hits.clear();
+      state->hits.append(polygon_snap(C, op, *gesture, gesture->mval));
+      auto *xy = static_cast<short (*)[2]>(gesture->customdata);
+      xy[0][0] = short(gesture->mval.x);
+      xy[0][1] = short(gesture->mval.y);
+      gesture->points = 1;
+      CTX_wm_screen(C)->do_draw_gesture = true;
       return OPERATOR_RUNNING_MODAL;
     }
     WM_gesture_polyline_cancel(C, op);
@@ -1052,7 +1335,9 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
       }
       const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
       const int last = gesture->points - 1;
-      history->redo.append(PolygonPointChange{last, -1, int2(xy[last][0], xy[last][1])});
+      history->redo.append(
+          PolygonPointChange{last, -1, int2(xy[last][0], xy[last][1]), state->hits[last]});
+      state->hits.remove_last();
       if (last == 0) {
         const auto *drag = static_cast<const PolygonCornerDrag *>(gesture->user_data.data);
         if (drag->active >= 0) {
@@ -1071,6 +1356,9 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
     else {
       gesture->points--;
       auto *drag = static_cast<PolygonCornerDrag *>(gesture->user_data.data);
+      if (drag) {
+        drag->hits.resize(gesture->points);
+      }
       if (drag && drag->active >= 0) {
         const int last = gesture->points - 1;
         if (drag->active > last) {
@@ -1086,6 +1374,7 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
   }
   const int limit = RNA_int_get(op->ptr, "close_after");
   bool third_click = false;
+  PolygonSnap candidate;
   if (action == GESTURE_MODAL_SELECT) {
     if (!BLI_rcti_isect_pt_v(&region->winrct, event->xy)) {
       return OPERATOR_RUNNING_MODAL;
@@ -1100,7 +1389,10 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
       BKE_report(op->reports, RPT_WARNING, "Press Enter to finish the polygon");
       return OPERATOR_RUNNING_MODAL;
     }
-    gesture->mval = int2(event->xy[0] - region->winrct.xmin, event->xy[1] - region->winrct.ymin);
+    gesture->mval = mouse;
+    if (maya) {
+      candidate = polygon_snap(C, op, *gesture, gesture->mval);
+    }
     /* The generic close-on-click path expects a valid outline (at least three clicks). */
     if (gesture->points == 2) {
       auto *xy = static_cast<short (*)[2]>(gesture->customdata);
@@ -1111,6 +1403,7 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
         third_click = true;
         if (auto *drag = static_cast<PolygonCornerDrag *>(gesture->user_data.data)) {
           drag->history.redo.clear();
+          drag->hits.append(candidate);
         }
         CTX_wm_screen(C)->do_draw_gesture = true;
       }
@@ -1137,27 +1430,43 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
     const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
     first = int2(xy[0][0], xy[0][1]);
   }
-  wmOperatorStatus result = third_click ? OPERATOR_RUNNING_MODAL :
-                                         WM_gesture_polyline_modal(C, op, event);
+  bool close = false;
+  if (maya && action == GESTURE_MODAL_SELECT && gesture->points >= 3 && !third_click) {
+    const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
+    const int last = gesture->points - 1;
+    close = gesture->mval != int2(xy[last][0], xy[last][1]) &&
+            len_v2v2(float2(gesture->mval), float2(xy[0][0], xy[0][1])) <
+                wm::gesture::POLYLINE_CLICK_RADIUS * UI_SCALE_FAC;
+  }
+  wmOperatorStatus result = OPERATOR_RUNNING_MODAL;
+  if (close || (maya && action == GESTURE_MODAL_CONFIRM)) {
+    result = polygon_submit(C, op, *gesture, *event);
+  }
+  else if (!third_click) {
+    result = WM_gesture_polyline_modal(C, op, event);
+  }
   /* Closing on a click near the start may already have freed the gesture. */
   if ((result & OPERATOR_RUNNING_MODAL) && gesture->user_data.data) {
     auto &history = static_cast<PolygonCornerDrag *>(gesture->user_data.data)->history;
     if (previous_count != gesture->points) {
       history.redo.clear();
+      state->hits.append(candidate);
+    }
+    if (maya && !moving && ISMOUSE_MOTION(event->type) && inside) {
+      state->hover = polygon_snap(C, op, *gesture, gesture->mval);
     }
     if (moving) {
       const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
       if (first != int2(xy[0][0], xy[0][1])) {
         history.clear();
+        state->hits.fill(std::nullopt);
       }
     }
   }
   if ((result & OPERATOR_RUNNING_MODAL) && action == GESTURE_MODAL_SELECT && limit >= 3 &&
       gesture->points == limit)
   {
-    wmEvent confirm = *event;
-    confirm.val = GESTURE_MODAL_CONFIRM;
-    result = WM_gesture_polyline_modal(C, op, &confirm);
+    result = polygon_submit(C, op, *gesture, *event);
   }
   if (!(result & OPERATOR_RUNNING_MODAL)) {
     WM_cursor_modal_restore(CTX_wm_window(C));
