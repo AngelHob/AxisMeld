@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Right-click Commands': '右键命令',
+    'Move Up': '上移',
+    'Move Down': '下移',
+    'Remove Command': '移除命令',
     'Create Proximity Correction Guide…': '创建接近修形引导线…',
     'Connect Guide to Proximity Correction Copy…': '连接副本接近修形…',
     'Disconnect Selected Proximity Guide…': '断开选定接近修形引导线…',

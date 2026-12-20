@@ -703,6 +703,13 @@ class AXISMELD_OT_select_channel(Operator):
         prefix = iface(properties.full_label, 'AxisMeld') + '\n' if properties.full_label else ''
         prefix += _t(context, 'Ctrl-drag from an unselected row to add a range, or a selected row to remove it',
                      'Ctrl 拖动通道名，从未选行开始追加，从已选行开始移除') + '\n'
+        if context.mode == 'POSE':
+            return prefix + _t(
+                context, 'Shift extends, Ctrl toggles, right-click edits. With Select active, middle-drag '
+                'horizontally for location, Euler rotation or scale on selected bones of the active armature. '
+                'Shift for fine, Ctrl for fast. Release to apply, Esc to cancel.',
+                'Shift 连选，Ctrl 增减，右键编辑。选择工具下中键横拖，调整活动骨架选中骨的位置、欧拉角或缩放。'
+                'Shift 微调，Ctrl 加速，松开应用，Esc 取消。')
         if context.mode == 'OBJECT':
             return prefix + _t(
                 context, 'Drag labels or Shift-click for a range, Ctrl toggles, right-click edits. With Select active, '
@@ -757,8 +764,8 @@ class AXISMELD_OT_select_channel(Operator):
         _channel_selection[self.token] = selection
         channel_sync.sync(context, self.token, selection[0])
         _scrub_targets.pop(self.token, None)
-        if context.mode == 'OBJECT' and self.row >= 0 and selection[0]:
-            _scrub_targets[self.token] = _channel_targets(context)
+        if context.mode in {'OBJECT', 'POSE'} and self.row >= 0 and selection[0]:
+            _scrub_targets[self.token] = _scrub_binding(context)
         context.area.tag_redraw()
         return {'FINISHED'}
 
@@ -1023,7 +1030,11 @@ def _channel_result(operator, context, operation, result):
         operator.report({'WARNING'}, _t(context, 'Active keying set prevents channel editing',
                                     '当前自动关键帧集不支持单独编辑通道'))
         return {'CANCELLED'}
-    if result.skipped:
+    if result.skipped and context.mode == 'POSE' and operation == 'OFFSET':
+        operator.report({'INFO'}, _t(
+            context, 'Skipped {} channels (locked, driven, connected locations or incompatible animation)',
+            '跳过 {} 个通道（锁定、受驱动、连接骨位置或动画不兼容）').format(result.skipped))
+    elif result.skipped:
         operator.report({'INFO'}, _t(context, f'Skipped {result.skipped} protected or incompatible channels',
                                 f'已跳过 {result.skipped} 个受保护或不兼容的通道'))
     if result.unkeyable:
@@ -1059,8 +1070,16 @@ def _channel_result(operator, context, operation, result):
     return {'FINISHED'} if result.changed else {'CANCELLED'}
 
 
+def _scrub_binding(context):
+    if context.mode == 'POSE':
+        bones = context.selected_pose_bones_from_active_object or ()
+        return (context.active_object.data.session_uid,
+                tuple(sorted((b.name, b.as_pointer(), b.bone.as_pointer(), b.rotation_mode) for b in bones)))
+    return _channel_targets(context)
+
+
 def _scrub_source(context):
-    if (context.mode != 'OBJECT' or not context.area or context.area.type != 'VIEW_3D' or
+    if (context.mode not in {'OBJECT', 'POSE'} or not context.area or context.area.type != 'VIEW_3D' or
             not context.region or context.region.type != 'WINDOW' or
             context.window_manager.keyconfigs.active.name != 'AxisMeld_Maya_2026' or
             not context.scene.is_editable or context.screen.is_animation_playing or
@@ -1069,7 +1088,7 @@ def _scrub_source(context):
     from .space_axismeld_channel_controls import settings
     if settings(context).mode == 'OFF':
         return ''
-    tool = context.workspace.tools.from_space_view3d_mode('OBJECT', create=False)
+    tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
     if not tool or tool.idname not in {'builtin.select', 'builtin.select_box',
                                       'builtin.select_circle', 'builtin.select_lasso'}:
         return ''
@@ -1083,15 +1102,24 @@ def _scrub_source(context):
 
 def _scrub_snapshot(context, token, mask, fields):
     if (_scrub_source(context) != token or _channel_selection[token][0] != mask or
-            _scrub_targets[token] != _channel_targets(context)):
+            _scrub_targets[token] != _scrub_binding(context)):
         return None
     values = {}
     if channel_actions.apply_selected(context, 'OFFSET', fields, preview=values) is None or not values:
         return None
+    if context.mode == 'POSE':
+        # Include the actual keying options and destination, including frame remapping.
+        from bpy_extras.anim_utils import AutoKeying
+        data = context.active_object.animation_data
+        action = data.action if data else None
+        pose = (context.scene.frame_current_final, frozenset(AutoKeying.autokeying_options(context) or ()),
+                action.session_uid if action else 0, data.action_slot_handle if data else 0)
+    else:
+        pose = ()
     scene = context.scene
     units = scene.unit_settings
     return (values, scene.frame_current, scene.frame_subframe, scene.tool_settings.use_keyframe_insert_auto,
-            units.system, units.scale_length, units.system_rotation)
+            units.system, units.scale_length, units.system_rotation, pose)
 
 
 def _scrub_number(units, path, value, precision=4):
@@ -1124,7 +1152,7 @@ class AXISMELD_OT_channel_scrub(Operator):
         if event.alt or event.oskey:
             return {'PASS_THROUGH'}
         if self.axis_slot >= 0:
-            if event.type != 'LEFTMOUSE' or event.value not in {'PRESS', 'CLICK_DRAG'}:
+            if context.mode != 'OBJECT' or event.type != 'LEFTMOUSE' or event.value not in {'PRESS', 'CLICK_DRAG'}:
                 return {'PASS_THROUGH'}
             point = ((event.mouse_prev_press_x, event.mouse_prev_press_y)
                      if event.value == 'CLICK_DRAG' else (event.mouse_x, event.mouse_y))
@@ -1139,13 +1167,19 @@ class AXISMELD_OT_channel_scrub(Operator):
         if not self._token or self._token in _scrub_preview:
             return {'PASS_THROUGH'}
         self._mask = _channel_selection[self._token][0]
-        self._fields = (field,) if self._axis else channel_actions.fields(context.active_object, self._mask)
+        self._fields = (field,) if self._axis else channel_actions.fields(_target(context), self._mask)
         if any(path not in {'location', 'rotation_euler', 'scale'} for path, _ in self._fields):
             return {'PASS_THROUGH'}
         self._start = _scrub_snapshot(context, self._token, self._mask, self._fields)
         if self._start is None:
+            if context.mode == 'POSE' and _scrub_targets[self._token] == _scrub_binding(context):
+                from .space_axismeld_layout import _t
+                self.report({'INFO'}, _t(
+                    context, 'No editable channels. Check locks, drivers, connected bone locations and keying settings.',
+                    '没有可调通道，请查看锁定、驱动、连接骨位置或关键帧设置。'))
             return {'PASS_THROUGH'}
-        controls.preview.start(context, self._token, self._start[0])
+        if context.mode == 'OBJECT':
+            controls.preview.start(context, self._token, self._start[0])
         self._last = event.mouse_prev_press_x
         self._ticks = 0
         self._scale = context.preferences.system.ui_scale
@@ -1168,6 +1202,8 @@ class AXISMELD_OT_channel_scrub(Operator):
             step = response(self._ticks / (10000 * self._scale), self._prefs)
         units = context.scene.unit_settings
         uid = context.active_object.session_uid
+        if context.mode == 'POSE':
+            uid = (uid, context.active_pose_bone.name)
         self._offsets = {}
         precision = 4 if self._axis else self._prefs.precision
         labels = {}
@@ -1211,7 +1247,7 @@ class AXISMELD_OT_channel_scrub(Operator):
         from math import isfinite
         for (_, path, index), base in self._start[0].items():
             result = base + self._offsets[path, index]
-            prop = context.active_object.bl_rna.properties[path]
+            prop = _target(context).bl_rna.properties[path]
             if not isfinite(result) or not prop.hard_min <= result <= prop.hard_max:
                 return {'CANCELLED'}
         result = channel_actions.apply_selected(context, 'OFFSET', self._offsets)

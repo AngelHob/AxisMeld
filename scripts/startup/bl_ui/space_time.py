@@ -527,6 +527,25 @@ def _playback_speed_menu(layout, context):
                 translate=False)
 
 
+class TIME_MT_axismeld_sound(Menu):
+    bl_label = "Sound"
+
+    @classmethod
+    def poll(cls, context):
+        return _maya_timeline(context) and context.scene is not None
+
+    def draw(self, context):
+        from bl_ui.space_axismeld_layout import _t
+        scene = context.scene
+        self.layout.prop(scene, "use_audio", text=_t(context, "Play Scene Audio", "场景播放声音"),
+                         translate=False)
+        # Keep the saved scrubbing choice visible while scene audio is muted.
+        row = self.layout.row()
+        row.enabled = scene.use_audio
+        row.prop(scene, "use_audio_scrub", text=_t(context, "Audio Scrubbing", "拖帧试听"), translate=False)
+
+
+
 class TIME_MT_axismeld_loop(Menu):
     bl_label = "Playback Looping"
 
@@ -956,6 +975,7 @@ def maya_timeline_context_menu(layout, context):
     layout.menu("TIME_MT_axismeld_loop", text=_t(context, "Playback Looping", "循环播放"), translate=False)
     layout.menu("TIME_MT_axismeld_range", text=_t(context, "Set Range To", "将范围设为"), translate=False)
     layout.menu("TIME_MT_axismeld_frame_time", text=_t(context, "Frame Timeline", "适配显示"), translate=False)
+    layout.menu("TIME_MT_axismeld_sound", text=_t(context, "Sound", "声音"), translate=False)
     layout.prop(context.space_data, "show_seconds",
                 text=_t(context, "Use Timecode on Ruler", "标尺使用时间码"), translate=False)
     layout.separator()
@@ -1377,6 +1397,7 @@ classes = (
     TIME_MT_axismeld_frame_time,
     TIME_MT_axismeld_bookmarks,
     TIME_MT_axismeld_playback_speed,
+    TIME_MT_axismeld_sound,
     TIME_MT_axismeld_loop,
     TIME_MT_axismeld_range,
     TIME_MT_view,

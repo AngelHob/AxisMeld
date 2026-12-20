@@ -241,8 +241,15 @@ static void draw_label(const DockTab &tab, const DockSide side, const rcti &box,
 
 }  // namespace
 
-int screen_dock_strip_hit(const wmWindow *win, const ScrArea *area, const int xy[2])
+int screen_dock_strip_hit(const wmWindow *win,
+                          const ScrArea *area,
+                          const int xy[2],
+                          int *r_gap,
+                          rcti *r_marker)
 {
+  if (r_gap) {
+    *r_gap = -1;
+  }
   rcti strip;
   if (!screen_dock_strip_rect(win, area, &strip) || !BLI_rcti_isect_pt_v(&strip, xy)) {
     return -2;
@@ -257,13 +264,41 @@ int screen_dock_strip_hit(const wmWindow *win, const ScrArea *area, const int xy
   if (offset < cursor) {
     return -1;
   }
+  /* The gap is in the original list, before any removal. Both side strips
+   * advance downwards regardless of their label rotation. */
+  const auto insertion = [&](const int gap, const int boundary) {
+    if (!r_gap) {
+      return;
+    }
+    *r_gap = gap;
+    if (!r_marker) {
+      return;
+    }
+    const int width = std::min(scaled(3), span);
+    const int start = std::clamp(boundary - width / 2, 0, span - width);
+    *r_marker = strip;
+    if (top) {
+      r_marker->xmin = strip.xmin + start;
+      r_marker->xmax = r_marker->xmin + width - 1;
+    }
+    else {
+      r_marker->ymax = strip.ymax - start;
+      r_marker->ymin = r_marker->ymax - width + 1;
+    }
+  };
   int index = 0;
   for (const DockTab &tab : layout_tabs(area, span)) {
-    cursor += tab.extent;
-    if (offset < cursor) {
+    if (offset < cursor + tab.extent) {
+      const bool after = 2 * (offset - cursor) >= tab.extent;
+      insertion(index + int(after), cursor + (after ? tab.extent : 0));
       return index;
     }
+    cursor += tab.extent;
     index++;
+  }
+  /* Blank strip beyond the last visible tab still starts a group drag on press. */
+  if (index > 0) {
+    insertion(index, cursor);
   }
   return -1;
 }

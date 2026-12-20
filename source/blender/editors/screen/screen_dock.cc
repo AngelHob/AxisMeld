@@ -196,6 +196,7 @@ struct DockTarget {
   ScrArea *area = nullptr;
   DockAction action = Invalid;
   int slot = -1;
+  rcti marker = {};
 };
 
 static void dock_reindex(const Vector<SpaceLink *> &tabs)
@@ -719,7 +720,36 @@ static DockTarget dock_target(wmWindow *source,
   if (!dock_valid_area(win, area) || dock_busy(win, area, op)) {
     return {};
   }
-  const int hit = screen_dock_strip_hit(win, area, local);
+  int gap = -1;
+  rcti marker{};
+  /* Window-local coordinates need the destination's tab widths as well. */
+  const bool switch_dpi = action == Drag && win != source && win->runtime &&
+                          win->runtime->ghostwin && source->runtime && source->runtime->ghostwin;
+  if (switch_dpi) {
+    WM_window_dpi_set_userdef(win);
+  }
+  const int hit = screen_dock_strip_hit(
+      win, area, local, action == Drag ? &gap : nullptr, &marker);
+  if (switch_dpi) {
+    WM_window_dpi_set_userdef(source);
+  }
+  if (gap >= 0) {
+    if (area == origin) {
+      if (!tab) {
+        return {};
+      }
+      const Vector<SpaceLink *> tabs = screen_dock_tabs(area);
+      const int from = tabs.first_index_of_try(const_cast<SpaceLink *>(tab));
+      if (from < 0 || gap == from || gap == from + 1) {
+        /* Dropping beside the source must not even activate an inactive tab. */
+        return {};
+      }
+      if (from < gap) {
+        gap--;
+      }
+    }
+    return {win, area, Merge, gap, marker};
+  }
   const rcti &r = area->totrct;
   const int x = local[0] - r.xmin, y = r.ymax - local[1];
   if (action == Drag) {
@@ -1486,6 +1516,7 @@ struct DockDrag {
   wmWindow *overlay = nullptr;
   void *callback = nullptr;
   rctf rect = {};
+  rcti marker = {};
   DockAction preview = Invalid;
   int last_xy[2] = {};
   bool original_sidebar = false;
@@ -1501,6 +1532,13 @@ static void dock_draw_preview(const wmWindow * /*win*/, void *arg)
   ui::draw_roundbox_corner_set(ui::CNR_ALL);
   ui::draw_roundbox_4fv_ex(&drag->rect, inner, nullptr, 1, edge, 2 * UI_SCALE_FAC, 3);
   if (drag->preview == Merge) {
+    const rcti &m = drag->marker;
+    if (m.xmax > m.xmin || m.ymax > m.ymin) {
+      const rctf line = {float(m.xmin), float(m.xmax + 1), float(m.ymin), float(m.ymax + 1)};
+      const float accent[4] = {1.0f, 0.73f, 0.16f, 1.0f};
+      ui::draw_roundbox_4fv(&line, true, 0.0f, accent);
+      return;
+    }
     const rctf &r = drag->rect;
     const float size = std::min({40.0f * UI_SCALE_FAC, BLI_rctf_size_x(&r), BLI_rctf_size_y(&r)});
     GPUVertFormat *format = immVertexFormat();
@@ -1578,6 +1616,7 @@ static void dock_preview(bContext *C, wmOperator *op, DockDrag *drag, const wmEv
   }
   drag->overlay = overlay;
   drag->preview = to.action;
+  drag->marker = to.marker;
   rctf &r = drag->rect;
   BLI_rctf_rcti_copy(&r, to.area ? &to.area->totrct : &drag->area->totrct);
   const float w = BLI_rctf_size_x(&r), h = BLI_rctf_size_y(&r);

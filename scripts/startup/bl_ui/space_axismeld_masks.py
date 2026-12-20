@@ -106,6 +106,109 @@ class AXISMELD_OT_reset_pick_mask(Operator):
             return object_picking.reset_defaults(context, fields)
 
 
+# Manual edits, in contrast to the exclusive presets in the parent menu.
+_PICK_GROUPS = {
+    'GEOMETRY': (('mesh', 'surf', 'meta'), 'Meshes, Surfaces, Metaballs', '网格、曲面、融球'),
+    'CURVE_SURFACE': (PICKING_PRESETS['CURVE_SURFACE'][1], 'Curves, Surfaces', '曲线、曲面'),
+    'DEFORM': (PICKING_PRESETS['DEFORM'][1], 'Lattices, Curves', '晶格、曲线'),
+    'FX': (PICKING_PRESETS['FX'][1], 'Point Clouds, Volumes, Hair Curves', '点云、体积、毛发曲线'),
+    'RENDERING': (PICKING_PRESETS['RENDERING'][1], 'Lights, Cameras', '灯光、相机'),
+}
+
+
+def _group_state(context, view):
+    from axismeld.commands import PRESET_NAME
+    from .space_axismeld_layout import is_maya
+    if (not is_maya(context) or context.mode != 'OBJECT' or
+            getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
+        return '', ()
+    active = object_picking._read(view)
+    return repr((context.workspace.session_uid, view.as_pointer(), sorted(active))), active
+
+
+def _group_changes(view, kinds, active):
+    fields = tuple('show_object_select_' + kind for kind in kinds)
+    if not all(hasattr(view, name) for name in fields):
+        return 0, ()
+    count = sum(name in active for name in fields)
+    enable = count != len(fields)
+    changed = tuple(name for name in fields if (name in active) != enable)
+    return count, () if any(view.is_property_readonly(name) for name in changed) else changed
+
+
+class AXISMELD_OT_pick_group(Operator):
+    bl_idname = 'axismeld.pick_group'
+    bl_label = 'Toggle Picking by Group'
+    bl_options = {'INTERNAL'}
+
+    group: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    stamp: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        return _t(context,
+                  'Enable all types in this group, or disable them if all are on. Includes hidden types. '
+                  'Keeps visibility and selection. Manual changes replace the previous preset restore point.',
+                  '部分或全部关闭时整组开启，全部开启时整组关闭。包含已隐藏类型，保留显隐与选区。'
+                  '手动更改后原预设恢复点失效。')
+
+    def execute(self, context):
+        source = menubar_runtime._from_token(context, self.token, True)
+        if not source or not self.stamp or self.group not in _PICK_GROUPS:
+            return {'CANCELLED'}
+        view = source.area.spaces.active
+        stamp, active = _group_state(context, view)
+        if self.stamp != stamp:
+            return {'CANCELLED'}
+        _, changes = _group_changes(view, _PICK_GROUPS[self.group][0], active)
+        if not changes:
+            return {'CANCELLED'}
+        with context.temp_override(area=source.area, region=source.region):
+            written = []
+            try:
+                for name in changes:
+                    written.append(name)
+                    setattr(view, name, name not in active)
+                    if getattr(view, name) == (name in active):
+                        raise RuntimeError
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                for name in reversed(written):
+                    try:
+                        setattr(view, name, name in active)
+                    except (AttributeError, RuntimeError, TypeError, ValueError):
+                        continue
+                object_picking._snapshot(context, view)
+                return {'CANCELLED'}
+            # Match manual changes in the native type controls, even if the user
+            # toggles the same group again before reopening the preset menu.
+            object_picking._snapshot(context, view)
+            source.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def _draw_groups(layout, context, source):
+    from .space_axismeld_layout import _t
+    view = source.area.spaces.active
+    stamp, active = _group_state(context, view)
+    token = menubar_runtime.source_token(context)
+    if not token or not stamp:
+        return
+    column = layout.column()
+    column.operator_context = 'EXEC_DEFAULT'
+    column.label(text=_t(context, 'Picking by Group', '按组增减可拾取类型'), translate=False)
+    for key, (kinds, en, zh) in _PICK_GROUPS.items():
+        count, changes = _group_changes(view, kinds, active)
+        icon = 'CHECKBOX_HLT' if count == len(kinds) else 'REMOVE' if count else 'CHECKBOX_DEHLT'
+        row = column.row()
+        row.enabled = bool(changes)
+        text = f'{_t(context, en, zh)}  {count}/{len(kinds)}'
+        op = row.operator('axismeld.pick_group', text=text, icon=icon, translate=False)
+        op.group, op.token, op.stamp = key, token, stamp
+    layout.separator()
+
+
 class AXISMELD_MT_pick_types(Menu):
     bl_label = 'Object Types'
 
@@ -113,6 +216,7 @@ class AXISMELD_MT_pick_types(Menu):
         source = menubar_runtime.resolve_source(context)
         if not source or context.mode != 'OBJECT':
             return
+        _draw_groups(self.layout, context, source)
         # Bind native per-type controls to the actual view, never to the Top Bar space.
         from .space_view3d import VIEW3D_PT_object_type_visibility
         VIEW3D_PT_object_type_visibility.draw_ex(self, context, source.area.spaces.active, True)
@@ -214,4 +318,5 @@ def draw(layout, context, source, hidden):
 
 from axismeld import trim_domain
 
-classes = (*trim_domain.classes, AXISMELD_OT_reset_pick_mask, AXISMELD_MT_pick_types, AXISMELD_MT_pick_mask)
+classes = (*trim_domain.classes, AXISMELD_OT_reset_pick_mask, AXISMELD_OT_pick_group,
+           AXISMELD_MT_pick_types, AXISMELD_MT_pick_mask)

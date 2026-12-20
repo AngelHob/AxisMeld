@@ -323,7 +323,9 @@ def apply(objects, operation, channels, *, frame=0, options=None, preview=None):
                 if operation == 'OFFSET':
                     original = getattr(obj, path)[index]
                     if preview is not None:
-                        preview[owner.session_uid, path, index] = original
+                        # Pose channels share an ID, but each selected bone has its own starting value.
+                        target = (owner.session_uid, obj.name) if pose else owner.session_uid
+                        preview[target, path, index] = original
                         continue
                     value = original + channels[path, index]
                     if original == value:

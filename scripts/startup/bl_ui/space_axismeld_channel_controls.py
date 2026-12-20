@@ -52,7 +52,7 @@ def response(value, prefs):
 
 def _token(context):
     from .space_axismeld_dock import _panel_token
-    return _panel_token(context, context.area) + repr(settings(context))
+    return _panel_token(context, context.area) + repr(settings(context)) + context.mode
 
 
 def empty_display_source(context):
@@ -162,7 +162,7 @@ class AXISMELD_OT_channel_controls(Operator):
     @classmethod
     def poll(cls, context):
         return bool(context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context) and
-                    not context.area.axismeld_channel_detached and context.mode == 'OBJECT')
+                    not context.area.axismeld_channel_detached and context.mode in {'OBJECT', 'POSE'})
 
     @classmethod
     def description(cls, context, properties):
@@ -173,6 +173,10 @@ class AXISMELD_OT_channel_controls(Operator):
                 'INVISIBLE': ('Invisible Manipulators', '隐藏操纵器'),
                 'STANDARD': ('Standard Manipulators', '标准操纵器'),
             }
+            if context.mode == 'POSE':
+                return _t(context, *labels[prefs.mode]) + _t(
+                    context, ' · Pose uses middle-drag only. Standard handles are for objects. Shift-click to reverse',
+                    ' · 姿态下仅中键横拖调值。标准手柄仅用于物体，Shift 单击反向切换')
             return _t(context, *labels[prefs.mode]) + _t(
                 context, ' · Cycle channel handles with the Select tool. Shift-click to reverse',
                 ' · 选择工具下循环切换通道操纵器，Shift 单击反向切换')
@@ -278,6 +282,8 @@ def draw_button_menu(layout, context):
             column.label(text=_t(context, 'Middle-Drag Readout Precision', '中键拖动读数精度'), translate=False)
         field, options = _PRESETS[group]
         for key, en, zh, value in options:
+            if context.mode == 'POSE' and key == 'STANDARD':
+                en, zh = 'Standard (Handles in Object Mode Only)', '标准（仅物体模式显示手柄）'
             row = column.row()
             row.enabled = group not in {'SPEED', 'CURVE'} or prefs.mode != 'OFF'
             icon = 'RADIOBUT_ON' if getattr(prefs, field) == value else 'RADIOBUT_OFF'
@@ -381,7 +387,7 @@ class AxisDrag:
 def _selected(context):
     from . import space_axismeld_dock as dock
     view = context.space_data
-    if (not _VIEWS or not view or view.type != 'VIEW_3D' or
+    if (context.mode != 'OBJECT' or not _VIEWS or not view or view.type != 'VIEW_3D' or
             settings(context).mode != 'STANDARD' or not context.region_data or
             not view.show_gizmo or not view.show_gizmo_context):
         return '', ()

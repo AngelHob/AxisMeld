@@ -8,6 +8,7 @@ import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Menu, Operator
 
+from axismeld import quick_component_names
 from axismeld import menubar_runtime as runtime, quick_components, quick_names, quick_transform, tool_hotbox
 
 
@@ -84,6 +85,9 @@ def _binding(context, source_key, mode):
     if context.mode == 'EDIT_MESH' and mode in {'ABS', 'REL'}:
         targets, message = quick_components.binding(context, mode)
         return (*key, tool_hotbox.current_tool_root(context), targets), '', message
+    if context.mode == 'EDIT_MESH' and mode == 'SELECT':
+        target, message = quick_component_names.binding(context)
+        return (*key, target), '', message
     if context.mode != 'OBJECT':
         return key, '', _t(context, 'Use Object Mode', '请在物体模式下使用')
     if mode == 'SELECT':
@@ -261,12 +265,14 @@ class AXISMELD_OT_quick_input(Operator):
                 _windows.pop(window, None)
                 self.report({'WARNING'}, reason or _t(context, 'Target changed. Input discarded', '目标已改变，已放弃输入'))
                 return {'CANCELLED'}
+            component_name = mode == 'SELECT' and context.mode == 'EDIT_MESH'
             if self.focus:
                 # Capture the initial selection once the UI has finished dispatching the click.
                 # A focus event itself never commits a property or pushes an undo step.
-                if numeric and context.mode == 'EDIT_MESH':
+                if (numeric or component_name) and context.mode == 'EDIT_MESH':
                     try:
-                        current = quick_components.snapshot(context, mode)
+                        backend = quick_component_names if component_name else quick_components
+                        current = backend.snapshot(context, mode)
                         if draft.components is None or not any(draft.values.values()):
                             draft.components = current
                         elif draft.components != current:
@@ -278,10 +284,17 @@ class AXISMELD_OT_quick_input(Operator):
                         _redraw(context)
                 return {'CANCELLED'}
             draft.values[self.field] = self.text
-            if numeric:
+            if numeric or component_name:
                 try:
                     values = [draft.values.get(k, '') for k in _FIELDS[:3]]
-                    if context.mode == 'EDIT_MESH':
+                    if component_name:
+                        changed, count = quick_component_names.apply(context, self.text, draft.components)
+                        if count:
+                            self.report({'INFO'}, _t(context, f'{count} components selected', f'已选中 {count} 个组件'))
+                        else:
+                            self.report({'WARNING'}, _t(context, 'Incomplete restoration. Undo this operation.',
+                                                         '未能完全恢复，请撤销本次操作。'))
+                    elif context.mode == 'EDIT_MESH':
                         changed = quick_components.apply(context, mode, values, draft.components)
                     else:
                         changed = quick_transform.apply(context, mode, values)
@@ -333,9 +346,16 @@ def draw(row, context):
     else:
         hint = (_t(context, 'Rename selected objects, active first. Enter to apply', '活动物体优先，回车重命名所选物体')
                 if mode == 'RENAME' else _t(context, 'Select by name with * and ?. Press Enter', '支持 * 和 ?，回车按名称选择'))
+        placeholder = _t(context, en, zh)
+        if mode == 'SELECT' and len(draft.identity) >= 5 and draft.identity[3] == 'EDIT_MESH':
+            fields.context_string_set('axismeld_component_input', '1')
+            if not reason:
+                placeholder = ('vtx[0:3]', 'e[0:3]', 'f[0:3]')[draft.identity[4][-1]]
+                hint = _t(context, 'Current mesh and mode only. Enter selects the inclusive range or [*] for all visible',
+                          '仅当前网格和选择模式。回车选取含两端的范围，用 [*] 选全部可见组件')
         fields.context_string_set('axismeld_help', reason or hint)
         fields.ui_units_x = 9.0
-        fields.prop(context.window_manager, _FIELDS[3], text='', placeholder=_t(context, en, zh), translate=False)
+        fields.prop(context.window_manager, _FIELDS[3], text='', placeholder=placeholder, translate=False)
 
 
 classes = (AXISMELD_OT_quick_mode, AXISMELD_OT_quick_reveal, AXISMELD_MT_quick_mode, AXISMELD_OT_quick_input)

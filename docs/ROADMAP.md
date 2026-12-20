@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R800–R808 · 主窗选择、热盒浏览和页签插入（开发中）
+
+- [页签插入](development/2026-12-20-layouttabs.md)、[组件输入](development/2026-12-20-statusselection.md)、[姿态骨调整](development/2026-12-20-channelsteps.md)和[热盒目录穿行](development/2026-12-20-hotboxaim.md)已落源码，随首版统一验收。
+
 ## 2026-12-20 · R792–R799 · 骨架顶点拟合与独立形变副本（开发中）
 
 - [顶点拟合与第三方来源](development/2026-12-20-vertex-learning.md)、[采样和确认](development/2026-12-20-vertex-operator.md)、[材质解绑](development/2026-12-20-materialdetach.md)、[接近修形](development/2026-12-20-smartcollision.md)均待宿主验收。[插件分类过滤](development/2026-12-20-displayplugins.md)继续保灰。

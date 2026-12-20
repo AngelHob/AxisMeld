@@ -946,13 +946,29 @@ class LayoutBuilder {
   {
     MenuRect parent = anchor;
     for (const MenuRect &column : result.native_columns) {
-      if (column.owner == anchor.owner && column.depth == anchor.depth && !anchor.owner.empty()) {
+      if (column.owner == anchor.owner && column.depth == anchor.depth &&
+          column.companion == anchor.companion && !anchor.owner.empty())
+      {
         const float right = std::max(parent.x + parent.width, column.x + column.width);
         const float top = std::max(parent.y + parent.height, column.y + column.height);
         parent.x = std::min(parent.x, column.x);
         parent.y = std::min(parent.y, column.y);
         parent.width = right - parent.x;
         parent.height = top - parent.y;
+      }
+    }
+    /* Continue a left-opening cascade toward the free edge. Reversing
+     * unconditionally here used to lay the third menu over its grandparent. */
+    bool prefer_left = false;
+    if (anchor.native_menu && !anchor.owner.empty()) {
+      for (const MenuRect &column : result.native_columns) {
+        if (column.depth + 1 == anchor.depth && column.companion == anchor.companion &&
+            std::abs(parent.x + parent.width - column.x) < 0.5f &&
+            parent.y < column.y + column.height && parent.y + parent.height > column.y)
+        {
+          prefer_left = true;
+          break;
+        }
       }
     }
     const float origin_x = popup_origin ? (*popup_origin)[0] : center_x;
@@ -979,7 +995,8 @@ class LayoutBuilder {
       /* Preserve the whole parent first. If only the immediate row can remain
        * exposed, attach to that row before considering a remote corner. */
       const MenuRect &obstacle = allow_cover ? anchor : parent;
-      for (const float px : {obstacle.x + obstacle.width, obstacle.x - w}) {
+      const float left_x = obstacle.x - w, right_x = obstacle.x + obstacle.width;
+      for (const float px : {prefer_left ? left_x : right_x, prefer_left ? right_x : left_x}) {
         for (const float py : {aligned_y, margin, top}) {
           if (place(px, py)) { return true; }
         }

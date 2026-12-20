@@ -565,11 +565,17 @@ def _binding_search(_self, context, _text):
 
 def _popup_choices(self, context):
     zh = context is not None and _t(context, 'en', 'zh') == 'zh'
-    available = _ALLOWED.popup_choices(self.expected)
+    # Python reads and writes enum identifiers with a null context. Keep the
+    # numbers stable even when a change of primary makes an existing row invalid.
+    key = _draft_key(self, context) if context else ''
+    available = _ALLOWED.popup_choices(key)
+    # OperatorProperties stores enum numbers. Don't ask for enum strings here,
+    # which would recurse through this items callback.
+    used = {self.get(f'popup_{i}', 0) for i in range(shelf_config.MAX_POPUP)}
     # Strings belong to the module, stable enum values survive omission of the primary action.
     return [('NONE', '无' if zh else 'None', '', 0)] + [
         (cmd, names[int(zh)], cmd, n) for n, (cmd, names) in enumerate(_POPUP.items(), 1)
-        if cmd in available]
+        if cmd in available or (n in used and cmd in menubar_runtime.CORE_COMMANDS)]
 
 
 def _draft_key(self, context):
@@ -593,6 +599,26 @@ def _double_choices(self, context):
 
 def _remember_double(self, _context):
     self.double_draft = self.double_click
+
+
+_ROW_CONTROLS = (
+    ('UP', 'Move Up', 'TRIA_UP'),
+    ('DOWN', 'Move Down', 'TRIA_DOWN'),
+    ('REMOVE', 'Remove Command', 'X'),
+)
+
+
+def _popup_rows(op):
+    return [getattr(op, f'popup_{i}') for i in range(shelf_config.MAX_POPUP)]
+
+
+def _popup_neighbor(rows, index, step):
+    i = index + step
+    while 0 <= i < len(rows):
+        if rows[i] != 'NONE':
+            return i
+        i += step
+    return None
 
 
 class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
@@ -619,6 +645,34 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
     popup_1: bpy.props.EnumProperty(items=_popup_choices, options={'SKIP_SAVE'})
     popup_2: bpy.props.EnumProperty(items=_popup_choices, options={'SKIP_SAVE'})
     popup_3: bpy.props.EnumProperty(items=_popup_choices, options={'SKIP_SAVE'})
+    popup_edit: bpy.props.EnumProperty(
+        items=[('IDLE', 'Right-click Commands', '')] + [
+            (f'{action}_{i}', label, label)
+            for i in range(shelf_config.MAX_POPUP) for action, label, _icon in _ROW_CONTROLS],
+        default='IDLE', options=_hidden)
+
+    def check(self, context):
+        # Keep all edits local to this dialog, including repeated arrow clicks.
+        if self.popup_edit == 'IDLE':
+            return True
+        action, slot = self.popup_edit.split('_')
+        self.popup_edit = 'IDLE'
+        i = int(slot)
+        rows = _popup_rows(self)
+        if rows[i] == 'NONE':
+            return True
+        if action == 'REMOVE':
+            rows.pop(i)
+            rows = [cmd for cmd in rows if cmd != 'NONE']
+            rows += ['NONE'] * (shelf_config.MAX_POPUP - len(rows))
+        else:
+            j = _popup_neighbor(rows, i, -1 if action == 'UP' else 1)
+            if j is None:
+                return True
+            rows[i], rows[j] = rows[j], rows[i]
+        for index, command in enumerate(rows):
+            setattr(self, f'popup_{index}', command)
+        return True
 
     def _current(self, context):
         if (_problem or self.tab != active(context) or self.revision != _revision_token() or
@@ -641,6 +695,7 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
         self.icon = style.get('icon') or 'DEFAULT'
         self.badge = style.get('badge', '')
         commands = shelf_config.popup(item)
+        self.popup_edit = 'IDLE'
         for i in range(shelf_config.MAX_POPUP):
             setattr(self, f'popup_{i}', commands[i] if i < len(commands) else 'NONE')
         self.reset = False
@@ -683,8 +738,23 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
         layout.separator()
         layout.label(text=_t(context, 'Right-click commands · None removes a row',
                              '右键附加命令 · 选“无”移除该行'), translate=False)
-        for i in range(shelf_config.MAX_POPUP):
-            layout.prop(self, f'popup_{i}', text=str(i + 1))
+        rows = _popup_rows(self)
+        allowed = _ALLOWED.popup_choices(key)
+        conflicts = {cmd for cmd in rows if cmd != 'NONE' and (cmd not in allowed or rows.count(cmd) > 1)}
+        for i, cmd in enumerate(rows):
+            row = layout.row(align=True)
+            field = row.row(align=True)
+            field.alert = cmd in conflicts
+            field.prop(self, f'popup_{i}', text=str(i + 1))
+            for action, _label_text, icon in _ROW_CONTROLS:
+                button = row.row(align=True)
+                button.enabled = cmd != 'NONE' and (
+                    action == 'REMOVE' or _popup_neighbor(rows, i, -1 if action == 'UP' else 1) is not None)
+                button.prop_enum(self, 'popup_edit', f'{action}_{i}', text='', icon=icon)
+        if conflicts:
+            layout.label(text=_t(context, 'Replace or remove repeated commands, including the main command.',
+                                 '请更换或移除重复项，右键命令不能与主命令相同。'),
+                         icon='ERROR', translate=False)
 
     def execute(self, context):
         item = self._current(context)
