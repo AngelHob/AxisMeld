@@ -960,7 +960,7 @@ def validate_snapshot(value):
                 key = node['command']
                 if edit_keys.ROWS.get(key) != identifier:
                     raise ValueError('Invalid Edit Keys command')
-                options = {edit_keys.SNAP: edit_keys.SNAP_OPTIONS, edit_keys.SCALE: edit_keys.SCALE_OPTIONS}
+                options = edit_keys.OPTIONS
                 if key in options.values():
                     if (options.get(parent_command) != key or
                             parent_id != edit_keys.ROWS[parent_command] or children):

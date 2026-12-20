@@ -3821,6 +3821,20 @@ static void rna_SpaceGraphEditor_axismeld_paste_token_get(PointerRNA * /*ptr*/, 
   ANIM_axismeld_paste_token(values);
 }
 
+static bool rna_SpaceGraphEditor_axismeld_paste_available(SpaceGraph *space,
+                                                          bContext *C,
+                                                          const int start_frame)
+{
+  if (CTX_wm_space_graph(C) != space) {
+    return false;
+  }
+  std::optional<int> frame;
+  if (start_frame != INT_MIN) {
+    frame = start_frame;
+  }
+  return ANIM_axismeld_graph_paste_available(C, frame);
+}
+
 static bool rna_SpaceGraphEditor_has_ghost_curves_get(PointerRNA *ptr)
 {
   SpaceGraph *sipo = static_cast<SpaceGraph *>(ptr->data);
@@ -9920,6 +9934,23 @@ static void rna_def_space_graph(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_int_funcs(prop, "rna_SpaceGraphEditor_axismeld_paste_token_get", nullptr, nullptr);
   RNA_def_property_ui_text(prop, "Key Paste Token", "Session clipboard revision and key count");
+
+  FunctionRNA *func = RNA_def_function(
+      srna, "axismeld_paste_available", "rna_SpaceGraphEditor_axismeld_paste_available");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(
+      func, "Check single-channel clipboard compatibility and optionally the destination interval");
+  RNA_def_int(func,
+              "start_frame",
+              INT_MIN,
+              INT_MIN,
+              INT_MAX,
+              "Start Frame",
+              "Omit to check only the clipboard and channel",
+              -1048574,
+              1048574);
+  prop = RNA_def_boolean(func, "available", false, "", "The requested checks passed");
+  RNA_def_function_return(func, prop);
 
   prop = RNA_def_property(srna, "has_ghost_curves", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop, "rna_SpaceGraphEditor_has_ghost_curves_get", nullptr);

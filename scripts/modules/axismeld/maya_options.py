@@ -368,7 +368,7 @@ DIALOGS = frozenset({
 })
 OPTION_COMMANDS = DIALOGS.union(
     TRANSFORM_OPTIONS, {'color.prelight_options', window_preview.OPTIONS, edit_by_type.STATIC_OPTIONS,
-                        edit_keys.SNAP_OPTIONS, edit_keys.SCALE_OPTIONS}, file_workflows.OPTIONS)
+                        *edit_keys.OPTIONS.values()}, file_workflows.OPTIONS)
 
 
 def extension_options(used):
@@ -385,6 +385,13 @@ def resolve(root, reference, command):
     if (root == 'common.edit' and command == edit_by_type.STATIC and
             _fixed_pair(reference, edit_by_type.ROWS[command], 'DeleteStaticChannels')):
         return edit_by_type.STATIC_OPTIONS, 'Preview static transform channels and optionally limit to Channel Box rows'
+    if root == 'common.edit' and command in edit_keys.OPTIONS:
+        rtc = {edit_keys.CUT: 'CutKeys', edit_keys.COPY: 'CopyKeys', edit_keys.DELETE: 'DeleteKeys',
+               edit_keys.PASTE: 'PasteKeys'}.get(command)
+        if rtc and _fixed_pair(reference, edit_keys.ROWS[command], rtc):
+            if command == edit_keys.PASTE:
+                return edit_keys.PASTE_OPTIONS, 'Choose a start frame and paste without replacing existing keys'
+            return edit_keys.OPTIONS[command], 'Limit the selected keys to a time range'
     if (root == 'common.edit' and command == edit_keys.SCALE and
             _fixed_pair(reference, edit_keys.ROWS[edit_keys.SCALE], 'ScaleKeys')):
         return edit_keys.SCALE_OPTIONS, 'Scale selected Graph Editor key times around a chosen frame'

@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include "BLI_array.hh"
 #include "BLI_enum_flags.hh"
 #include "BLI_math_vector_types.hh"
@@ -25,6 +27,7 @@ struct FCurve;
 struct Scene;
 struct bAnimContext;
 struct bAnimListElem;
+struct bContext;
 struct bDopeSheet;
 
 /* -------------------------------------------------------------------- */
@@ -548,7 +551,9 @@ bool copy_animedit_keys(bAnimContext *ac, ListBaseT<bAnimListElem> *anim_data);
 
 /** Native Graph clipboard revision and key count, or zeroes if not suitable for 1:1 paste. */
 void ANIM_axismeld_paste_token(int r_token[2]);
-bool ANIM_axismeld_paste_safe(const FCurve &dst, int frame);
+/** Without a frame only check clipboard / target compatibility, never authorize a write. */
+bool ANIM_axismeld_paste_safe(const FCurve &dst, std::optional<int> frame);
+bool ANIM_axismeld_graph_paste_available(bContext *C, std::optional<int> frame);
 
 struct KeyframePasteContext {
   eKeyPasteOffset offset_mode;
@@ -558,6 +563,9 @@ struct KeyframePasteContext {
 
   int num_slots_selected;   /* Number of selected Action Slots to paste into. */
   int num_fcurves_selected; /* Number of selected F-Curves to paste into. */
+
+  /** Override only the time origin of CFRA_START without moving the playhead. */
+  std::optional<int> start_frame = std::nullopt;
 };
 
 eKeyPasteError paste_animedit_keys(bAnimContext *ac,

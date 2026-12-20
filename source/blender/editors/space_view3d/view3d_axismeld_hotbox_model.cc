@@ -280,9 +280,13 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.gizmo_settings",
                                                   "view.object_types",
                                                   "edit.cut_keys",
+                                                  "edit.cut_keys.options",
                                                   "edit.copy_keys",
+                                                  "edit.copy_keys.options",
                                                   "edit.paste_keys",
+                                                  "edit.paste_keys.options",
                                                   "edit.delete_keys",
+                                                  "edit.delete_keys.options",
                                                   "edit.scale_keys",
                                                   "edit.scale_keys.options",
                                                   "edit.snap_keys",
@@ -1161,10 +1165,22 @@ struct Parser {
     {
       return false;
     }
+    /* A key operation and its gear are a fixed pair in both directions. */
+    bool key_action = false;
     const auto key_matches = [&](const std::string_view key, const std::string_view id) {
-      return (out.command != key && out.id != id) ||
-             (kind == "command" && out.command == key && out.id == id &&
-              parent_id == "maya.common.edit.keys" && children->elements().size() == 1);
+      if (out.command == key || out.id == id) {
+        key_action = true;
+        return kind == "command" && out.command == key && out.id == id &&
+               parent_id == "maya.common.edit.keys" && children->elements().size() == 1;
+      }
+      const auto is_option = [](const std::string_view value, const std::string_view base) {
+        return value.starts_with(base) && value.substr(base.size()) == ".options";
+      };
+      const bool option_command = is_option(out.command, key);
+      const bool option_id = is_option(out.id, id);
+      return (!option_command && !option_id) ||
+             (kind == "command" && option_command && option_id && parent_id == id &&
+              parent_command == key && children->elements().is_empty());
     };
     if (!key_matches("edit.cut_keys", "maya.common.edit.keys.cut_keys") ||
         !key_matches("edit.copy_keys", "maya.common.edit.keys.copy_keys") ||
@@ -1172,24 +1188,6 @@ struct Parser {
         !key_matches("edit.delete_keys", "maya.common.edit.keys.delete_keys") ||
         !key_matches("edit.scale_keys", "maya.common.edit.keys.scale_keys") ||
         !key_matches("edit.snap_keys", "maya.common.edit.keys.snap_keys"))
-    {
-      return false;
-    }
-    if ((out.command == "edit.snap_keys.options" ||
-         out.id == "maya.common.edit.keys.snap_keys.options") &&
-        !(kind == "command" && out.command == "edit.snap_keys.options" &&
-          out.id == "maya.common.edit.keys.snap_keys.options" &&
-          parent_id == "maya.common.edit.keys.snap_keys" && parent_command == "edit.snap_keys" &&
-          children->elements().is_empty()))
-    {
-      return false;
-    }
-    if ((out.command == "edit.scale_keys.options" ||
-         out.id == "maya.common.edit.keys.scale_keys.options") &&
-        !(kind == "command" && out.command == "edit.scale_keys.options" &&
-          out.id == "maya.common.edit.keys.scale_keys.options" &&
-          parent_id == "maya.common.edit.keys.scale_keys" && parent_command == "edit.scale_keys" &&
-          children->elements().is_empty()))
     {
       return false;
     }
@@ -1837,7 +1835,7 @@ struct Parser {
             (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
            (!create_option.empty() && (next.kind != MenuKind::Command || next.command != create_option)) ||
            (parent_id == "maya.common.edit.keys" &&
-            ((out.command == "edit.snap_keys" || out.command == "edit.scale_keys") ?
+            (key_action ?
                  next.kind != MenuKind::Command || next.command != out.command + ".options" :
                  next.kind != MenuKind::Disabled)) ||
            (out.command == "edit.clear_static_channels" &&

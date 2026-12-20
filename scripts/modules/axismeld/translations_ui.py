@@ -6,6 +6,19 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'All Selected': '全部选中键',
+    'Start / End': '起止帧',
+    'Include Upper Bound': '包含结束帧',
+    'Selected keys in range': '范围内选中的关键帧',
+    'No selected keys in this time range': '所选时间范围内没有选中的关键帧',
+    'Keep at least one key per channel': '每个通道至少保留一个关键帧',
+    'End frame must be at or after start frame': '结束帧不能早于起始帧',
+    'Use ordered keys within the supported frame range': '请使用有效帧范围内按时间排列的关键帧',
+    'Could not complete the selected key operation': '无法完成所选关键帧操作',
+    'Could not fully restore key selection': '未能完整恢复关键帧选择',
+    'Only empty intervals are allowed. The playhead stays in place.': '仅可粘贴到空白区间，当前帧保持不变。',
+    'Choose an empty interval within the frame range': '请在有效帧范围内选择空白区间',
+    'Place the first copied key at this frame, defaulting to the current frame': '将复制的第一个关键帧放在这里，默认使用当前帧',
     'Hide Namespaces': '隐藏命名空间',
     'Show unambiguous short names for local objects, collections and materials in this Outliner': '在当前大纲中缩短没有重名冲突的本地对象、集合和材质名称',
     'Show Object Contents': '显示对象内容',

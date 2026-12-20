@@ -736,7 +736,7 @@ void GRAPH_OT_copy(wmOperatorType *ot)
 
 /* Never fall back to an unselected or hidden channel. Share exactly the same filter
  * between poll and exec, and pass only the resulting single channel to native paste. */
-static bool axismeld_graph_paste(bContext *C, const bool apply)
+static bool axismeld_graph_paste(bContext *C, const bool apply, std::optional<int> frame)
 {
   bAnimContext ac{};
   const Object *object = CTX_data_active_object(C);
@@ -753,17 +753,21 @@ static bool axismeld_graph_paste(bContext *C, const bool apply)
                                    ANIMFILTER_SEL | ANIMFILTER_FOREDIT;
   ANIM_animdata_filter(&ac, &channels, filter, ac.data, eAnimCont_Types(ac.datatype));
   const bAnimListElem *ale = channels.is_single() ? channels.first() : nullptr;
+  /* Operator poll has no access to properties. Only a read-only query can omit the interval. */
+  if (apply && !frame) {
+    frame = ac.scene->r.cfra;
+  }
   bool ok = ale && ale->type == ANIMTYPE_FCURVE && ale->id == &object->id && ale->adt &&
             ale->fcurve_owner_id && GS(ale->fcurve_owner_id->name) == ID_AC &&
             ID_REAL_USERS(ale->fcurve_owner_id) == 1 && !ID_IS_LINKED(ale->fcurve_owner_id) &&
             !ID_IS_OVERRIDE_LIBRARY(ale->fcurve_owner_id) && !ID_IS_LINKED(ale->id) &&
             !ID_IS_OVERRIDE_LIBRARY(ale->id) &&
             ale->adt->nla_tracks.is_empty() && !(ale->adt->flag & ADT_NLA_EDIT_ON) &&
-            ale->data && ANIM_axismeld_paste_safe(*static_cast<const FCurve *>(ale->data),
-                                                  ac.scene->r.cfra);
+            ale->data && ANIM_axismeld_paste_safe(*static_cast<const FCurve *>(ale->data), frame);
   if (ok && apply) {
     KeyframePasteContext paste{};
     paste.offset_mode = KEYFRAME_PASTE_OFFSET_CFRA_START;
+    paste.start_frame = frame;
     paste.value_offset_mode = KEYFRAME_PASTE_VALUE_OFFSET_NONE;
     paste.merge_mode = KEYFRAME_PASTE_MERGE_MIX;
     paste.num_fcurves_selected = 1;
@@ -773,16 +777,27 @@ static bool axismeld_graph_paste(bContext *C, const bool apply)
   return ok;
 }
 
+bool ANIM_axismeld_graph_paste_available(bContext *C, const std::optional<int> frame)
+{
+  return axismeld_graph_paste(C, false, frame);
+}
+
 static bool axismeld_graph_paste_poll(bContext *C)
 {
-  return axismeld_graph_paste(C, false);
+  return ANIM_axismeld_graph_paste_available(C, std::nullopt);
 }
 
 static wmOperatorStatus axismeld_graph_paste_exec(bContext *C, wmOperator *op)
 {
   int token[2];
   ANIM_axismeld_paste_token(token);
-  if (!token[0] || token[0] != RNA_int_get(op->ptr, "revision") || !axismeld_graph_paste(C, true)) {
+  std::optional<int> frame;
+  if (RNA_struct_property_is_set(op->ptr, "start_frame")) {
+    frame = RNA_int_get(op->ptr, "start_frame");
+  }
+  if (!token[0] || token[0] != RNA_int_get(op->ptr, "revision") ||
+      !axismeld_graph_paste(C, true, frame))
+  {
     return OPERATOR_CANCELLED;
   }
   WM_event_add_notifier(C, NC_ANIMATION | ND_KEYFRAME | NA_EDITED, nullptr);
@@ -798,6 +813,16 @@ void GRAPH_OT_axismeld_paste_keys(wmOperatorType *ot)
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
   PropertyRNA *prop = RNA_def_int(
       ot->srna, "revision", 0, 0, INT_MAX, "Clipboard Revision", "", 0, INT_MAX);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_int(ot->srna,
+                     "start_frame",
+                     0,
+                     INT_MIN,
+                     INT_MAX,
+                     "Start Frame",
+                     "Place the first copied key at this frame, defaulting to the current frame",
+                     -1048574,
+                     1048574);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

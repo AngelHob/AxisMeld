@@ -21,7 +21,8 @@ from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor
                        window_deformer_links, window_field_weights, window_key_links, window_pass_links,
                        window_camera_markers,
                        window_playblast, window_render_properties)
-from axismeld import edit_by_type_ui, edit_keys_ui, file_format_options, file_reference_options, file_save_options
+from axismeld import edit_by_type_ui, edit_keys_ui, key_range_options
+from axismeld import file_format_options, file_reference_options, file_save_options
 from axismeld import cache_view, local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_menu_palette as palette, space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
@@ -1590,7 +1591,8 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             *window_key_links.classes, *window_pass_links.classes,
             *window_camera_markers.classes,
             *window_playblast.classes, *window_node_choice.classes,
-            *edit_by_type_ui.classes, *edit_keys_ui.classes, *file_format_options.classes, *file_reference_options.classes,
+            *edit_by_type_ui.classes, *edit_keys_ui.classes, *key_range_options.classes,
+            *file_format_options.classes, *file_reference_options.classes,
             *file_save_options.classes,
             *local_tutorials.classes,
             *project_folder.classes, *recent_projects.classes, *scene_archive.classes, *selection_relationships.classes,

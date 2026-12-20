@@ -16,9 +16,13 @@ PASTE = 'edit.paste_keys'
 CUT = 'edit.cut_keys'
 DELETE = 'edit.delete_keys'
 PARENT = 'maya.common.edit.keys'
-ROWS = {key: PARENT + '.' + key.split('.')[1] for key in (COPY, CUT, DELETE, SNAP, PASTE, SCALE)}
-ROWS[SNAP_OPTIONS] = ROWS[SNAP] + '.options'
-ROWS[SCALE_OPTIONS] = ROWS[SCALE] + '.options'
+PASTE_OPTIONS = PASTE + '.options'
+PASTING = {PASTE, PASTE_OPTIONS}
+RANGE_OPTIONS = {key: key + '.options' for key in (COPY, CUT, DELETE)}
+RANGE_BODIES = {value: key for key, value in RANGE_OPTIONS.items()}
+OPTIONS = {**RANGE_OPTIONS, PASTE: PASTE_OPTIONS, SNAP: SNAP_OPTIONS, SCALE: SCALE_OPTIONS}
+ROWS = {key: PARENT + '.' + key.split('.')[1] for key in OPTIONS}
+ROWS.update({option: ROWS[key] + '.options' for key, option in OPTIONS.items()})
 BINDINGS = {
     (ROWS[SCALE], 'ScaleKeys'): (SCALE, 'Scale selected Graph Editor key times around the current frame'),
     (ROWS[PASTE], 'PasteKeys'): (PASTE, 'Paste one matching location or scale channel at the current frame without overwriting keys'),
@@ -105,7 +109,7 @@ def _snap_check(fc, flags, snapshot, grids=None):
     return ''
 
 
-def _paste_target(context, obj, action, data, bag, snapshot):
+def _paste_target(context, obj, action, data, bag, snapshot, command):
     import bpy
 
     area = context.area
@@ -122,13 +126,21 @@ def _paste_target(context, obj, action, data, bag, snapshot):
             any(d.data_path == fc.data_path and d.array_index == fc.array_index for d in data.drivers) or
             not bpy.ops.graph.axismeld_paste_keys.poll()):
         return None, 'Copy one matching axis in the Graph Editor and leave the destination interval empty'
+    query = getattr(graph, 'axismeld_paste_available', None)
+    if command == PASTE_OPTIONS:
+        if not query:
+            return None, 'Choosing a paste frame requires an updated application'
+        if not query():
+            return None, 'Copy one matching axis in the Graph Editor'
+    elif query and not query(start_frame=scene.frame_current):
+        return None, 'Copy one matching axis in the Graph Editor and leave the destination interval empty'
     points = ()
     if snapshot:
         points = tuple((tuple(p.co), tuple(p.handle_left), tuple(p.handle_right),
                         p.handle_left_type, p.handle_right_type, p.interpolation,
                         p.select_control_point, p.select_left_handle, p.select_right_handle)
                        for p in fc.keyframe_points)
-    signature = (PASTE, context.screen.session_uid, context.workspace.session_uid,
+    signature = (command, context.screen.session_uid, context.workspace.session_uid,
                  scene.session_uid, context.view_layer.as_pointer(), area.as_pointer(),
                  graph.as_pointer(), context.region.as_pointer(), obj.session_uid,
                  action.session_uid, data.action_slot.as_pointer(), fc.as_pointer(), points,
@@ -136,11 +148,12 @@ def _paste_target(context, obj, action, data, bag, snapshot):
     return (signature, area, context.region), ''
 
 
-def _inspect(context, command, snapshot):
+def _inspect(context, command, snapshot, *, range_filter=False):
     import bpy
     from bpy_extras.anim_utils import action_get_channelbag_for_slot
 
-    if (command not in ROWS or context.mode != 'OBJECT' or context.area.type != 'VIEW_3D' or
+    if (command not in ROWS or command in RANGE_BODIES or (range_filter and command not in RANGE_OPTIONS) or
+            context.mode != 'OBJECT' or context.area.type != 'VIEW_3D' or
             context.window_manager.is_interface_locked or context.screen.is_animation_playing):
         return None, _GRAPH
     areas = [area for area in context.screen.areas if area.type == 'GRAPH_EDITOR']
@@ -178,11 +191,11 @@ def _inspect(context, command, snapshot):
                     action.users - int(action.use_fake_user) != 1 or len(obj.users_scene) != 1 or
                     any(x.library or x.override_library or not x.is_editable for x in (obj, action))):
         return None, ('Use an unshared editable action with Global Undo and no NLA tracks'
-                      if snapping or scaling or command == PASTE else _UNSAFE)
+                      if snapping or scaling or command in PASTING else _UNSAFE)
 
     with context.temp_override(area=area, region=regions[0]):
-        if command == PASTE:
-            return _paste_target(context, obj, action, data, bag, snapshot)
+        if command in PASTING:
+            return _paste_target(context, obj, action, data, bag, snapshot, command)
         if scaling:
             # No native Graph transform: user pivot, proportional editing and auto-merge
             # must not silently change the selected domain or delete neighbours.
@@ -230,7 +243,7 @@ def _inspect(context, command, snapshot):
                     return None, reason
                 rows.append(row)
                 continue
-            if writing and not snapping and all(flags):
+            if writing and not snapping and all(flags) and not range_filter:
                 return None, _UNSAFE
             points = ()
             if snapshot:
@@ -259,20 +272,26 @@ def _inspect(context, command, snapshot):
     return (signature, area, regions[0]), ''
 
 
-def targets(context, command, *, snapshot=True):
+def targets(context, command, *, snapshot=True, range_filter=False):
     try:
-        return _inspect(context, command, snapshot)
+        return _inspect(context, command, snapshot, range_filter=range_filter)
     except (AttributeError, RuntimeError, ReferenceError, ValueError, TypeError):
         return None, _GRAPH
 
 
 def available(context, command):
+    if command in RANGE_BODIES:
+        from . import key_range_options
+        return key_range_options.available(context, command)
     target, reason = targets(context, command, snapshot=False)
     return bool(target), reason
 
 
 def run(context, command):
     import bpy
+    if command in RANGE_BODIES:
+        from . import key_range_options
+        return key_range_options.run(context, command)
     target, _reason = targets(context, command, snapshot=False)
     if not target:
         return {'CANCELLED'}
@@ -284,14 +303,21 @@ def run(context, command):
 
 def hotbox(context, command):
     from bl_ui import space_axismeld_dock as dock
-    target, _reason = targets(context, command)
-    if not target or not dock.hotbox_editor_available(context):
+    def source(ctx):
+        ranged = command in RANGE_BODIES
+        target, _reason = targets(ctx, RANGE_BODIES.get(command, command), range_filter=ranged)
+        if not target:
+            return None
+        if ranged:
+            return target[0], ctx.scene.frame_current, ctx.scene.frame_subframe
+        return target[0]
+
+    original = source(context)
+    if not original or not dock.hotbox_editor_available(context):
         return {'CANCELLED'}
-    original = target[0]
 
     def after_release(ctx, _token):
-        current, _reason = targets(ctx, command)
-        if current and current[0] == original:
+        if source(ctx) == original:
             return run(ctx, command)
         return {'CANCELLED'}
 

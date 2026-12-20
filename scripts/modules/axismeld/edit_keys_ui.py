@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
-from bpy.props import EnumProperty, FloatProperty, StringProperty
+from bpy.props import EnumProperty, FloatProperty, IntProperty, StringProperty
 
 from . import edit_keys, menubar_runtime, scale_keys
 from .translations import iface
@@ -22,6 +22,7 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    start_frame: IntProperty(name='Start Frame', min=-1048574, max=1048574, options={'SKIP_SAVE'})
     factor: FloatProperty(name='Time Scale Factor', min=0.001, max=1000.0, default=1.0,
                           soft_min=0.1, soft_max=4.0, precision=4, options={'SKIP_SAVE'})
     pivot: EnumProperty(name='Time Pivot', items=(('CURRENT', 'Current Frame', ''),
@@ -35,7 +36,8 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
                        default='NEAREST_FRAME', options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
-        if self.command not in edit_keys.ROWS or self.command == edit_keys.COPY:
+        if (self.command not in edit_keys.ROWS or self.command == edit_keys.COPY or
+                self.command in edit_keys.RANGE_BODIES):
             return {'CANCELLED'}
         self._source = menubar_runtime.source_token(context)
         target, _reason = edit_keys.targets(context, self.command)
@@ -53,7 +55,9 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
             if (not self.properties.is_property_set('grid') and _issue(self._signature, self.grid) and
                     not _issue(self._signature, 'NEAREST_SECOND')):
                 self.grid = 'NEAREST_SECOND'
-        elif self.command == edit_keys.PASTE:
+        elif self.command in edit_keys.PASTING:
+            if self.command == edit_keys.PASTE_OPTIONS:
+                self.start_frame = self._signature[-5]
             title = 'Paste Single Channel Keys'
         elif self.command == edit_keys.SNAP:
             if all(p[1][0].is_integer() for row in self._signature[-1] for p in row[-1]):
@@ -69,12 +73,18 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
         if self.command in edit_keys.SCALING:
             scale_keys.draw(self)
             return
-        if self.command == edit_keys.PASTE:
+        if self.command in edit_keys.PASTING:
             count, frame, obj, action, path, index = self._signature[-6:]
             self.layout.label(text=obj, icon='OBJECT_DATA', translate=False)
             self.layout.label(text=action, icon='ACTION', translate=False)
-            self.layout.label(text=f"{path}[{'XYZ'[index]}]  × {count}   " +
-                              iface('Starting at frame') + f' {frame}', translate=False)
+            channel = f"{path}[{'XYZ'[index]}]  × {count}"
+            if self.command == edit_keys.PASTE_OPTIONS:
+                self.layout.label(text=channel, translate=False)
+                self.layout.prop(self, 'start_frame')
+                self.layout.label(text=iface('Only empty intervals are allowed. The playhead stays in place.'),
+                                  icon='INFO', translate=False)
+            else:
+                self.layout.label(text=channel + '   ' + iface('Starting at frame') + f' {frame}', translate=False)
             self.layout.label(text=iface('Pasted keys become selected. Blender recalculates handles.'),
                               translate=False)
             return
@@ -129,9 +139,18 @@ class AXISMELD_OT_edit_keys(bpy.types.Operator):
                             return bpy.ops.graph.snap('EXEC_DEFAULT', False, type=self.grid)
                         if self.command == edit_keys.SNAP:
                             return bpy.ops.graph.snap('EXEC_DEFAULT', False, type='NEAREST_FRAME')
+                        if self.command == edit_keys.PASTE_OPTIONS:
+                            graph = bpy.context.space_data
+                            if not graph.axismeld_paste_available(start_frame=self.start_frame):
+                                self.report({'WARNING'}, iface('Choose an empty interval within the frame range'))
+                                return {'CANCELLED'}
+                            return bpy.ops.graph.axismeld_paste_keys(
+                                'EXEC_DEFAULT', False, revision=expected[-7], start_frame=self.start_frame)
                         if self.command == edit_keys.PASTE:
                             return bpy.ops.graph.axismeld_paste_keys('EXEC_DEFAULT', False,
                                                                      revision=expected[-7])
+                        if self.command not in {edit_keys.CUT, edit_keys.DELETE}:
+                            return {'CANCELLED'}
                         if self.command == edit_keys.CUT:
                             if 'FINISHED' not in bpy.ops.graph.copy('EXEC_DEFAULT', False):
                                 return {'CANCELLED'}

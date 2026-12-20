@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R670–R673 · “编辑 → 关键帧”的四个参数格（开发中）
+
+- [四个关键帧参数格](development/2026-12-20-key-options-menu.md)沿用[原生粘贴](development/2026-12-20-pastetime.md)和[范围选择](development/2026-12-20-keyrange.md)，从[热盒选项](development/2026-12-20-keycells.md)与顶栏进入。
+
 ## 2026-12-20 · R669 · 恢复拍屏显示的热盒分组（开发中）
 
 - [拍屏显示热盒](development/2026-12-20-playblast-hotbox-rows.md)与视区菜单共用注册表。

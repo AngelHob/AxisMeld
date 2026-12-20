@@ -1368,7 +1368,7 @@ void ANIM_axismeld_paste_token(int r_token[2])
   }
 }
 
-bool ANIM_axismeld_paste_safe(const FCurve &dst, const int frame)
+bool ANIM_axismeld_paste_safe(const FCurve &dst, const std::optional<int> frame)
 {
   using namespace blender::ed::animation;
   int token[2];
@@ -1389,7 +1389,10 @@ bool ANIM_axismeld_paste_safe(const FCurve &dst, const int frame)
 
   /* Match KEYFRAME_PASTE_OFFSET_CFRA_START, including native float rounding. MIX would
    * overwrite a coincident key, so require an empty interval including a safety margin. */
-  const float shift = float(frame) - first;
+  if (frame && (*frame < -1048574 || *frame > 1048574)) {
+    return false;
+  }
+  const float shift = frame ? float(*frame) - first : 0.0f;
   const auto valid = [](const BezTriple &key, const float offset) {
     for (const auto &p : key.vec) {
       if (!std::isfinite(p[0] + offset) || !std::isfinite(p[1])) {
@@ -1402,9 +1405,10 @@ bool ANIM_axismeld_paste_safe(const FCurve &dst, const int frame)
   for (int i = 0; i < src.totvert; i++) {
     const float start = src.bezt[i].vec[1][0];
     const float end = start + shift;
-    if (!valid(src.bezt[i], shift) || std::abs(end) > 1048574.0f || end - last <= 0.01f ||
-        (i == 0 && end != float(frame)) ||
-        std::abs(double(end) - (double(start) - first + frame)) > 0.001)
+    if (!valid(src.bezt[i], shift) || std::abs(end) > 1048574.0f ||
+        (frame && end - last <= 0.01f) ||
+        (frame && i == 0 && end != float(*frame)) ||
+        (frame && std::abs(double(end) - (double(start) - first + *frame)) > 0.001))
     {
       return false;
     }
@@ -1414,7 +1418,7 @@ bool ANIM_axismeld_paste_safe(const FCurve &dst, const int frame)
   for (int i = 0; i < dst.totvert; i++) {
     const float time = dst.bezt[i].vec[1][0];
     if (!valid(dst.bezt[i], 0.0f) || time - previous <= 0.01f ||
-        (time - float(frame) >= -0.01f && time - last <= 0.01f))
+        (frame && time - float(*frame) >= -0.01f && time - last <= 0.01f))
     {
       return false;
     }
@@ -2247,7 +2251,8 @@ eKeyPasteError paste_animedit_keys(bAnimContext *ac,
   /* methods of offset */
   switch (paste_context.offset_mode) {
     case KEYFRAME_PASTE_OFFSET_CFRA_START:
-      offset[0] = float(scene->r.cfra - keyframe_copy_buffer->first_frame);
+      offset[0] = float(paste_context.start_frame.value_or(scene->r.cfra)) -
+                  keyframe_copy_buffer->first_frame;
       break;
     case KEYFRAME_PASTE_OFFSET_CFRA_END:
       offset[0] = float(scene->r.cfra - keyframe_copy_buffer->last_frame);

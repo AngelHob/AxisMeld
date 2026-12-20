@@ -7,6 +7,10 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Limit the selected keys to a time range': '限定所选关键帧的时间范围',
+    'Choose a start frame and paste without replacing existing keys': '指定起始帧，不覆盖已有关键帧',
+    'Choosing a paste frame requires an updated application': '需使用支持指定粘贴帧的版本',
+    'Copy one matching axis in the Graph Editor': '请在曲线编辑器复制对应轴的单个通道',
     'No matching material slot is available': '没有可明确匹配的材质槽',
     'No material is assigned to this mesh': '此网格尚未指定材质',
     'Match the selected handle to its opposite or average both at a selected anchor. Keep lengths equal during subsequent transforms.': '选中单侧手柄时匹配另一侧长度，选中锚点时取两侧平均值。后续拖动保持等长。',
