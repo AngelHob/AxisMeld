@@ -7,6 +7,13 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Preview a shortcut for this row on the visual keyboard. Only Apply changes the binding.': '在可视键盘上试选当前行的快捷键。点击应用后才会改变绑定。',
+    'Assign and enable this row only. Other shortcuts stay unchanged.': '只分配并启用当前行，保留其它快捷键。',
+    'Discard this proposed shortcut': '放弃本次试选的快捷键',
+    'Preview a shortcut without changing the current binding': '预览快捷键，保留当前绑定',
+    'This binding changed. Select the row again.': '当前绑定已变化，请重新选择这一行。',
+    'Use the native row to assign this type of input': '此类输入请用原生键位行分配',
+    'Cannot check this shortcut. Use the native keymap row.': '无法判断快捷键占用，请用原生键位行设置。',
     'Could not restore this cut point': '当前切割点无法还原，已保留原笔画',
     'Keep the previous step mode while disabled': '关闭并记住上次步进模式',
     'Snap increments from the initial value': '从起始值开始，按步长变化',

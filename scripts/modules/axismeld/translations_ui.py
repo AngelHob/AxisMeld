@@ -6,6 +6,15 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Preview Shortcut': '预览快捷键',
+    'Choose Shortcut': '选择快捷键',
+    'Record Key': '录入按键',
+    'Unassigned': '未分配',
+    'Shortcut assigned': '已分配快捷键',
+    'Shortcut in use': '快捷键已占用',
+    'Already assigned to this row': '当前行已经使用这个按键',
+    'Apply changes this row only': '应用只修改当前行',
+    'Choose a key or record a shortcut. Highlighted keys have bindings.': '点选或录入快捷键。高亮表示已有绑定。',
     'Step Snap': '步进吸附',
     'Absolute': '绝对',
     'Move Step Snap (This View)': '移动步进吸附（当前视区）',

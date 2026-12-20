@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""An interactive view of Blender's existing keymaps. This module never changes a binding."""
+"""Browse existing keymaps. Only the explicit single-row Apply action changes a binding."""
 
 from collections import Counter
 from functools import cache
@@ -278,10 +278,13 @@ def _listen_source(context):
             context.preferences.active_section != 'KEYMAP'):
         return None
     prefs = _active(context)
-    if not prefs or not prefs.hotkey_keyboard:
+    from . import hotkey_assign
+    draft = hotkey_assign.current(context)
+    if not prefs or not (prefs.hotkey_keyboard or draft):
         return None
     return (_source(context.window, context.area, prefs), context.space_data.as_pointer(),
-            context.region.as_pointer(), _modifiers(prefs), prefs.hotkey_extra)
+            context.region.as_pointer(), _modifiers(prefs), prefs.hotkey_extra,
+            id(draft) if draft else 0)
 
 
 class AXISMELD_OT_hotkey_listen(bpy.types.Operator):
@@ -298,6 +301,8 @@ class AXISMELD_OT_hotkey_listen(bpy.types.Operator):
 
     def invoke(self, context, event):
         self._origin = _listen_source(context)
+        if not self._origin:
+            return {'CANCELLED'}
         self.owner = str(context.space_data.as_pointer())
         self._key = None
         context.window_manager.modal_handler_add(self)
@@ -328,6 +333,14 @@ class AXISMELD_OT_hotkey_listen(bpy.types.Operator):
                     # Consume auto-repeat and release. A modifier can come up before the main key.
                     if event.value != 'RELEASE':
                         return {'RUNNING_MODAL'}
+                    if self._origin[-1]:
+                        from . import hotkey_assign
+                        draft = hotkey_assign.current(context)
+                        if not draft or id(draft) != self._origin[-1]:
+                            return {'CANCELLED'}
+                        draft.choose(context, kind, self._held)
+                        context.area.tag_redraw()
+                        return {'FINISHED'}
                     space = context.space_data
                     clear_related(context)
                     space.filter_type = 'KEY'
@@ -347,6 +360,9 @@ class AXISMELD_OT_hotkey_listen(bpy.types.Operator):
 def draw(context, layout, display_keymaps):
     prefs = _active(context)
     if prefs is None:
+        return 'ALL'
+    from . import hotkey_assign
+    if hotkey_assign.draw(context, layout, display_keymaps):
         return 'ALL'
     top = layout.row(align=True)
     opened = prefs.hotkey_keyboard
@@ -389,18 +405,39 @@ def draw(context, layout, display_keymaps):
                    str(totals[current]) + '  ' + iface('active / total'), translate=False, icon='KEYINGSET')
     else:
         info.label(text='Highlighted keys have active exact bindings', icon='INFO')
-    for keys in (*_MAIN, *(_EXTRA if prefs.hotkey_extra else ())):
+    draw_keys(keyboard, narrow=narrow, extra=prefs.hotkey_extra, current=current, active=active)
+    return scope if current else 'ALL'
+
+
+_SHORT_LABELS = {
+    'SPACE': 'Spc', 'WHEELUPMOUSE': 'Wh↑', 'WHEELDOWNMOUSE': 'Wh↓',
+    'PAGE_UP': 'Pg↑', 'PAGE_DOWN': 'Pg↓', 'PAUSE': 'Pau',
+}
+
+
+def draw_keys(keyboard, *, narrow, extra, current, active, assigning=False):
+    """Brackets mark the current key independently of the active binding count."""
+    if assigning:
+        from . import profiles
+
+    operator = 'axismeld.hotkey_candidate' if assigning else 'axismeld.hotkey_lookup'
+    for keys in (*_MAIN, *(_EXTRA if extra else ())):
         size = (len(keys) + 1) // 2 if narrow and len(keys) > 8 else len(keys)
         for start in range(0, len(keys), size):
             row = keyboard.row(align=True)
             row.scale_y = 1.1
             for event in keys[start:start + size]:
                 label = _LABELS.get(event, event)
+                if narrow:
+                    label = _SHORT_LABELS.get(event, label)
                 if event == current:
                     label = '[' + label + ']'
-                row.operator('axismeld.hotkey_lookup', text=label, translate=False,
-                             depress=bool(active[event])).event = event
-    return scope if current else 'ALL'
+                if assigning and (event == 'ESC' or event.endswith('MOUSE') or event not in profiles.KEY_TYPES):
+                    cell = row.row(align=True)
+                    cell.enabled = False
+                    cell.label(text=label, translate=False)
+                    continue
+                row.operator(operator, text=label, translate=False, depress=bool(active[event])).event = event
 
 
 # Per Preferences editor, store two query strings or a live conflict identity.
@@ -447,6 +484,8 @@ def related_match(path, km, item):
 
 
 def _navigate(window, area, prefs, path):
+    from . import hotkey_assign
+    hotkey_assign.discard(area.spaces.active)
     key = area.spaces.active.as_pointer()
     _routes.pop(key, None)
     if path:
@@ -542,6 +581,8 @@ class AXISMELD_OT_hotkey_related(bpy.types.Operator):
 
 
 def clear_related(context):
+    from . import hotkey_assign
+    hotkey_assign.discard(context.space_data)
     _routes.pop(context.space_data.as_pointer(), None)
 
 
@@ -581,6 +622,9 @@ def draw_related_item(row, path, km, item):
         return
     phase = bpy.types.KeyMapItem.bl_rna.properties['value'].enum_items.get(item.value)
     row.label(text=iface(phase.name, 'WindowManager') if phase else item.value, translate=False)
+    if len(path) == 1:
+        from . import hotkey_assign
+        hotkey_assign.button(row, path, km, item)
     if len(path) == 1 and (chord := _exact_key(item)):
         op = row.operator('axismeld.hotkey_related', text='', icon='VIEWZOOM')
         op.command = path[0]

@@ -1,0 +1,92 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""On-demand occupancy for one proposed keyboard press. Never retain live RNA."""
+
+from . import keymap
+from .hotkey_keyboard import binding_command
+
+
+def _scope(km, item, command, configs):
+    modes = keymap._map_modes(km)
+    if not modes:
+        return modes
+    if km.name in keymap.command_targets(command):
+        pose_space = (command == 'hotbox.open' and item.id == keymap._pose_space_owner(configs))
+        return modes.intersection(keymap._command_modes(command, pose_space=pose_space))
+    # These supplemental maps are added after the primary profile bindings.
+    if ((command == keymap.MASK_TOGGLE and km.name in keymap.MASK_MAPS.values()) or
+            (command == 'selection.invert' and km.name in keymap.BONE_MAPS) or
+            (km.name in keymap.CONTROL_SELECTION and
+             (command == 'selection.clear' or command in keymap.CONTROL_SELECTION[km.name]))):
+        return modes
+    return frozenset()
+
+
+def _overlaps(item, key, mods):
+    # A press can also eat the start of a release, click or key-modifier gesture.
+    # WM checks a key_modifier only on the item that explicitly requests it.
+    if not item.active or item.type == 'NONE' or (item.type != key and item.key_modifier != key):
+        return False
+    if item.any:
+        return True
+    ctrl, shift, alt = mods
+    return (item.ctrl in (-1, ctrl) and item.shift in (-1, shift) and item.alt in (-1, alt) and
+            item.oskey != 1 and item.hyper != 1)
+
+
+def _running_maps(wm, modes):
+    # RNA identifies modal operators per window, not per editor. Never infer a
+    # 3D context for shared operators such as TRANSFORM_OT_translate.
+    for window in wm.windows:
+        if not window.screen or not any(area.type == 'VIEW_3D' for area in window.screen.areas):
+            continue
+        for op in window.modal_operators:
+            name = getattr(op, 'bl_idname', '')
+            if not (name.startswith('VIEW3D_OT_') or
+                    ('Mesh' in modes and name.startswith('MESH_OT_')) or
+                    ('Curve' in modes and name.startswith('CURVE_OT_')) or
+                    ('Sculpt' in modes and name.startswith('SCULPT_OT_'))):
+                continue
+            modal = wm.keyconfigs.user.keymaps.find_modal(name)
+            if modal is not None:
+                yield modal.active(), name
+
+
+def conflicts(context, km, item, command, key, modifiers):
+    """Return distinct (map name, English command label or operator ID) in map order.
+
+    Call after a chord change and again before writing. Unsupported sources must
+    stay in the native editor. This function neither polls nor executes operators.
+    """
+    wm = context.window_manager
+    configs = wm.keyconfigs
+    source = binding_command(km, item)
+    if (not configs.user or getattr(configs.active, 'name', '') != keymap.PRESET_NAME or
+            source is None or source.id != command):
+        raise ValueError('Unsupported keymap source')
+    scope = _scope(km, item, command, configs)
+    if not scope:
+        raise ValueError('Unsupported keymap scope')
+
+    identity = keymap.conflict_row(km, item)
+    rows = {}
+    for base in configs.user.keymaps:
+        other = base.active()
+        modes = keymap._map_modes(other)
+        if scope.isdisjoint(modes):
+            continue
+        for peer in other.keymap_items:
+            if not _overlaps(peer, key, modifiers) or keymap.conflict_row(other, peer) == identity:
+                continue
+            bound = binding_command(other, peer)
+            if bound:
+                # A manually copied binding outside its declared maps is still
+                # a potential owner in its actual map. Do not assume it passes.
+                narrower = _scope(other, peer, bound.id, configs)
+                if narrower and scope.isdisjoint(narrower):
+                    continue
+            rows[other.name, bound.label if bound else peer.idname] = None
+    for modal, operator in _running_maps(wm, scope):
+        if any(_overlaps(peer, key, modifiers) for peer in modal.keymap_items):
+            rows[modal.name, operator] = None
+    return tuple(rows)
