@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "BLI_function_ref.hh"
 #include "BLI_math_vector_types.hh"
 
@@ -16,8 +18,12 @@ struct TransDataContainer;
 /** Share the edited selection's KD tree for this call only. */
 void axismeld_global_begin(TransInfo *t, FunctionRef<float(const float3 &)> distance);
 void axismeld_global_apply(TransInfo *t, FunctionRef<void(TransDataContainer *)> apply);
+/** Full active prefix count before sampling. */
+int64_t axismeld_global_preview_count(const TransInfo *t);
+/** Visit synchronous, borrowed batches. Stride is global across all targets and batches. */
 void axismeld_global_foreach_preview(const TransInfo *t,
-                                     FunctionRef<void(const TransDataContainer &)> visit);
+                                     FunctionRef<void(const TransDataContainer &)> visit,
+                                     int64_t stride = 1);
 bool axismeld_global_commit(bContext *C, TransInfo *t);
 void axismeld_global_free(TransInfo *t);
 

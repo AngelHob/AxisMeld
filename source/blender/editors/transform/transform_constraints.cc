@@ -1110,12 +1110,7 @@ static void draw_global_soft_preview(const TransInfo *t, const RegionView3D &rv)
 
   /* Count containers without visiting individual vertices, then stride across the
    * combined range so a large first mesh cannot consume the entire drawing budget. */
-  int64_t total = 0;
-  axismeld_global_foreach_preview(t, [&](const TransDataContainer &tc) {
-    if (tc.data && tc.data_len > 0) {
-      total += tc.data_len;
-    }
-  });
+  const int64_t total = axismeld_global_preview_count(t);
   if (total == 0) {
     return;
   }
@@ -1140,13 +1135,9 @@ static void draw_global_soft_preview(const TransInfo *t, const RegionView3D &rv)
 
   constexpr int batch_limit = 2048;
   int used = 0;
-  int64_t next = 0;
   axismeld_global_foreach_preview(t, [&](const TransDataContainer &tc) {
-    if (!tc.data || tc.data_len <= 0) {
-      return;
-    }
-    for (; next < tc.data_len; next += stride) {
-      const TransData &td = tc.data[next];
+    for (int i = 0; i < tc.data_len; i++) {
+      const TransData &td = tc.data[i];
       if (!td.loc || !(td.factor > 0.0f && td.factor <= 1.0f) ||
           (td.flag & (TD_SKIP | TD_NO_LOC)))
       {
@@ -1176,8 +1167,7 @@ static void draw_global_soft_preview(const TransInfo *t, const RegionView3D &rv)
         used = 0;
       }
     }
-    next -= tc.data_len;
-  });
+  }, stride);
   if (used != 0) {
     immEnd();
   }

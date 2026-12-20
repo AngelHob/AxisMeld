@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 #include "MEM_guardedalloc.h"
 #include "DNA_mesh_types.h"
@@ -50,6 +51,8 @@
 #include "ED_view3d.hh"
 
 #include "bmesh.hh"
+#include "editmesh_axismeld_shift_border.hh"
+#include "editmesh_axismeld_shift_region.hh"
 #include "mesh_intern.hh" /* own include */
 
 namespace blender {
@@ -470,15 +473,17 @@ static wmOperatorStatus edbm_extrude_region_exec(bContext *C, wmOperator *op)
   return OPERATOR_FINISHED;
 }
 
-/* One bounded face extrusion. WM owns the backup until after transformEnd. */
+/* Single face, connected region or boundary chain. WM owns the backup until transformEnd. */
 struct EDBMShiftExtrude {
   uint object_uid, mesh_uid;
   BMEditMesh *edit;
   BMesh *bm;
   BMBackup backup;
-  BMFace *original;
+  BMFace *original = nullptr;
   float tolerance;
-  bool removed_base;
+  bool removed_base = false;
+  bool border = false;
+  std::unique_ptr<AxisMeldShiftRegion> region;
 };
 
 static void shift_extrude_update(Mesh *mesh)
@@ -598,41 +603,54 @@ wmOperatorStatus EDBM_axismeld_shift_extrude_begin(bContext *C,
   }
   Mesh *mesh = id_cast<Mesh *>(ob->data);
   BMEditMesh *em = BKE_editmesh_from_object(ob);
-  if (!em || em->selectmode != SCE_SELECT_FACE || mesh->symmetry || mesh->key ||
+  if (!em || !ELEM(em->selectmode, SCE_SELECT_FACE, SCE_SELECT_EDGE) || mesh->symmetry || mesh->key ||
       ID_IS_OVERRIDE_LIBRARY(scene))
   {
     return OPERATOR_PASS_THROUGH;
   }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
-  BMFace *face = shift_extrude_face(bm);
-  if (!face) {
-    return OPERATOR_PASS_THROUGH;
-  }
-  float span = 0.0f;
-  BMLoop *l = BM_FACE_FIRST_LOOP(face);
-  for (int i = 0; i < face->len; i++, l = l->next) {
-    if (!BM_elem_flag_test(l->v, BM_ELEM_SELECT) || !BM_elem_flag_test(l->e, BM_ELEM_SELECT) ||
-        BM_elem_flag_test(l->v, BM_ELEM_HIDDEN) || BM_elem_flag_test(l->e, BM_ELEM_HIDDEN) ||
-        !BM_vert_is_manifold(l->v) ||
-        (!BM_edge_is_boundary(l->e) && !BM_edge_is_contiguous(l->e)) ||
-        BM_elem_flag_test(l->radial_next->f, BM_ELEM_HIDDEN))
-    {
+  const bool edge = em->selectmode == SCE_SELECT_EDGE;
+  std::unique_ptr<AxisMeldShiftRegion> region;
+  float eps = 0.0f;
+  if (edge) {
+    if (!axismeld_shift_border_prepare(bm, eps)) {
       return OPERATOR_PASS_THROUGH;
     }
-    span = std::max(span, len_v3v3(l->v->co, l->next->v->co));
   }
-  const float eps = span * 1e-6f;
-  float normal[3];
-  if (!shift_extrude_polygon(face, eps, normal)) {
-    return OPERATOR_PASS_THROUGH;
-  }
-  const float *origin = l->v->co;
-  for (int i = 0; i < face->len; i++, l = l->next) {
-    float delta[3];
-    sub_v3_v3v3(delta, l->v->co, origin);
-    if (std::abs(dot_v3v3(delta, normal)) > eps) {
+  else if (BMFace *face = shift_extrude_face(bm)) {
+    float span = 0.0f;
+    BMLoop *l = BM_FACE_FIRST_LOOP(face);
+    for (int i = 0; i < face->len; i++, l = l->next) {
+      if (!BM_elem_flag_test(l->v, BM_ELEM_SELECT) || !BM_elem_flag_test(l->e, BM_ELEM_SELECT) ||
+          BM_elem_flag_test(l->v, BM_ELEM_HIDDEN) || BM_elem_flag_test(l->e, BM_ELEM_HIDDEN) ||
+          !BM_vert_is_manifold(l->v) ||
+          (!BM_edge_is_boundary(l->e) && !BM_edge_is_contiguous(l->e)) ||
+          BM_elem_flag_test(l->radial_next->f, BM_ELEM_HIDDEN))
+      {
+        return OPERATOR_PASS_THROUGH;
+      }
+      span = std::max(span, len_v3v3(l->v->co, l->next->v->co));
+    }
+    eps = span * 1e-6f;
+    float normal[3];
+    if (!shift_extrude_polygon(face, eps, normal)) {
       return OPERATOR_PASS_THROUGH;
     }
+    const float *origin = l->v->co;
+    for (int i = 0; i < face->len; i++, l = l->next) {
+      float delta[3];
+      sub_v3_v3v3(delta, l->v->co, origin);
+      if (std::abs(dot_v3v3(delta, normal)) > eps) {
+        return OPERATOR_PASS_THROUGH;
+      }
+    }
+  }
+  else {
+    region = std::make_unique<AxisMeldShiftRegion>();
+    if (!axismeld_shift_region_prepare(bm, *region)) {
+      return OPERATOR_PASS_THROUGH;
+    }
+    eps = region->eps;
   }
   auto *drag = MEM_new<EDBMShiftExtrude>(__func__);
   drag->object_uid = ob->id.session_uid;
@@ -642,8 +660,13 @@ wmOperatorStatus EDBM_axismeld_shift_extrude_begin(bContext *C,
   drag->tolerance = eps;
   drag->backup = EDBM_redo_state_store(bm);
   BMesh *saved = drag->backup.bmcopy;
-  drag->original = shift_extrude_face(saved);
-  if (!drag->original || saved->totface != bm->totface || saved->totloop != bm->totloop ||
+  drag->border = edge;
+  drag->region = std::move(region);
+  if (!edge && !drag->region) {
+    drag->original = shift_extrude_face(saved);
+  }
+  if ((!edge && !drag->region && !drag->original) || saved->totface != bm->totface ||
+      saved->totloop != bm->totloop ||
       saved->totvert != bm->totvert || saved->totedge != bm->totedge ||
       !shift_extrude_layers(bm->vdata, saved->vdata) ||
       !shift_extrude_layers(bm->edata, saved->edata) ||
@@ -654,11 +677,21 @@ wmOperatorStatus EDBM_axismeld_shift_extrude_begin(bContext *C,
     shift_extrude_free(drag);
     return OPERATOR_PASS_THROUGH;
   }
-  const int n = drag->original->len;
-  if (!edbm_extrude_ex(ob, BM_FACE, BM_ELEM_SELECT, false, false, false, true)) {
+  const char types = edge ? BM_VERT | BM_EDGE : BM_FACE;
+  if (!edbm_extrude_ex(ob, types, BM_ELEM_SELECT, false, false, false, true)) {
     return OPERATOR_CANCELLED;
   }
   shift_extrude_update(mesh);
+  if (edge || drag->region) {
+    const bool ok = edge ? axismeld_shift_border_valid(bm, saved, eps, false) :
+                           axismeld_shift_region_capture(bm, saved, *drag->region);
+    if (!ok) {
+      return OPERATOR_CANCELLED;
+    }
+    *r_drag = drag;
+    return OPERATOR_FINISHED;
+  }
+  const int n = drag->original->len;
   BMFace *cap = shift_extrude_face(bm);
   drag->removed_base = bm->totface == saved->totface + n;
   if (!cap || cap->len != n || bm->totvert != saved->totvert + n ||
@@ -680,6 +713,14 @@ bool EDBM_axismeld_shift_extrude_valid(bContext *C, const EDBMShiftExtrude &drag
       BKE_editmesh_bmesh_get(ob) != drag.bm)
   {
     return false;
+  }
+  if (drag.border) {
+    return drag.edit->selectmode == SCE_SELECT_EDGE &&
+           axismeld_shift_border_valid(drag.bm, drag.backup.bmcopy, drag.tolerance, true);
+  }
+  if (drag.region) {
+    return drag.edit->selectmode == SCE_SELECT_FACE &&
+           axismeld_shift_region_valid(drag.bm, *drag.region, allow_inset);
   }
   const BMFace *cap = shift_extrude_face(drag.bm);
   const float eps = drag.tolerance;

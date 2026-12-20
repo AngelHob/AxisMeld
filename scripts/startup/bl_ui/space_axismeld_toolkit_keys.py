@@ -76,6 +76,23 @@ def _common(context, tool, configs):
                 yield bindings[key] + '+' + _t(context, 'LMB drag', '左拖'), _t(context, 'Adjust radius', '调整半径')
                 yield bindings[key] + '+' + _t(context, 'MMB drag', '中拖'), _t(context, 'Set from zero', '从零调半径')
 
+    if tool.idname not in {'builtin.move', 'builtin.rotate', 'builtin.scale'}:
+        return
+    wm = context.window_manager
+    if context.mode == 'OBJECT' and getattr(wm, 'axismeld_shift_duplicate', False):
+        hint = _t(context, 'Drag to duplicate', '拖动手柄复制')
+    elif (context.mode == 'EDIT_MESH' and getattr(wm, 'axismeld_shift_extrude', False) and
+          tuple(context.tool_settings.mesh_select_mode) in {(False, True, False), (False, False, True)}):
+        hint = _t(context, 'Drag to extrude', '拖动手柄挤出')
+    else:
+        return
+    for _, item in _items(configs.user, 'Generic Gizmo Maybe Drag'):
+        if (item.idname == 'axismeld.shift_drag' and item.type == 'LEFTMOUSE' and
+                item.value == 'CLICK_DRAG' and item.shift == 1 and item.key_modifier == 'NONE' and
+                not (item.any or item.ctrl or item.alt or item.oskey or item.hyper)):
+            yield _key(context, item), hint
+            break
+
 
 def _ring(context, tool, items):
     offset = tool.idname == 'builtin.offset_edge_loop_cut'

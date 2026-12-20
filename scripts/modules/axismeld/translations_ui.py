@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Shift-drag a transform handle to extrude a face region or boundary edges.': '按住 Shift 拖动变换手柄，挤出成片的选面或边界边。',
+    'Shift-drag a transform handle to duplicate the selected static meshes. Materials remain shared.': '按住 Shift 拖动变换手柄，复制选中的静态网格。副本与原对象共享材质。',
+    'Duplicate selected static meshes or extrude faces and boundary edges with a transform handle': '拖动变换手柄复制选中的静态网格，或挤出面和边界边。',
     'Custom Falloff Curve': '自定义衰减曲线',
     'Custom Falloff Color': '自定义权重色带',
     'Falloff Curve': '衰减曲线',

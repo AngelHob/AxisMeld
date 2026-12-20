@@ -830,6 +830,9 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
     const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
     BKE_report(op->reports,
                RPT_WARNING,
+               CTX_data_tool_settings(C)->selectmode == SCE_SELECT_EDGE ?
+                   (zh ? "侧面退化或沿边界折回，已取消挤出" :
+                         "Extrusion cancelled: sides collapsed or folded over the boundary") :
                t->mode == TFM_ROTATION ?
                    (zh ? "旋转未使顶面完整离开原平面或侧面退化，已取消挤出" :
                          "Extrusion cancelled: rotate the entire cap off the plane without collapsing sides") :
@@ -2155,7 +2158,7 @@ static bool axismeld_shift_drag_poll(bContext *C)
   const auto mode = CTX_data_mode_enum(C);
   return ((mode == CTX_MODE_OBJECT && wm->runtime->axismeld_shift_duplicate) ||
           (mode == CTX_MODE_EDIT_MESH && wm->runtime->axismeld_shift_extrude)) &&
-         axismeld_gizmo_highlight_axis(C) != -1;
+         axismeld_gizmo_shift_axes(C) != 0;
 }
 
 static wmOperatorStatus axismeld_shift_drag_invoke(bContext *C, wmOperator *op, const wmEvent *event)
@@ -2167,8 +2170,8 @@ static wmOperatorStatus axismeld_shift_drag_invoke(bContext *C, wmOperator *op, 
   {
     return OPERATOR_PASS_THROUGH;
   }
-  const int axis = axismeld_gizmo_highlight_axis(C);
-  if (axis < 0 || axis > 2) {
+  const int axes = axismeld_gizmo_shift_axes(C);
+  if (axes == 0) {
     return OPERATOR_PASS_THROUGH;
   }
   const bToolRef *tool = CTX_wm_area(C)->runtime.tool;
@@ -2184,10 +2187,14 @@ static wmOperatorStatus axismeld_shift_drag_invoke(bContext *C, wmOperator *op, 
   RNA_enum_set(op->ptr, "mode", mode);
   Scene *scene = CTX_data_scene(C);
   const TransformOrientationSlot *orientation = BKE_scene_orientation_slot_get(scene, slot);
-  RNA_enum_set(op->ptr, "orient_type", BKE_scene_orientation_slot_get_index(orientation));
-  bool constraint[3] = {};
-  constraint[axis] = true;
-  RNA_boolean_set_array(op->ptr, "constraint_axis", constraint);
+  /* Center handles move freely or scale uniformly. Only the outer dial is view-aligned. */
+  RNA_enum_set(op->ptr,
+               "orient_type",
+               axes == 8 ? int(V3D_ORIENT_VIEW) : BKE_scene_orientation_slot_get_index(orientation));
+  if (!ELEM(axes, 7, 8)) {
+    const bool constraint[3] = {bool(axes & 1), bool(axes & 2), bool(axes & 4)};
+    RNA_boolean_set_array(op->ptr, "constraint_axis", constraint);
+  }
   RNA_boolean_set(op->ptr, "release_confirm", true);
   RNA_boolean_set(op->ptr, "use_proportional_edit", false);
   EDBMShiftExtrude *extrude = nullptr;
@@ -2203,8 +2210,8 @@ static wmOperatorStatus axismeld_shift_drag_invoke(bContext *C, wmOperator *op, 
     BKE_report(op->reports,
                RPT_WARNING,
                BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
-                   "Shift 拖动复制需要单个可编辑静态网格，请关闭自动关键帧或使用 Ctrl+D" :
-                   "Shift Duplicate needs one editable static mesh with Auto Key off");
+                   "Shift 拖动复制需要独立的可编辑静态网格，请关闭自动关键帧或使用 Ctrl+D" :
+                   "Shift Duplicate requires independent editable static meshes with Auto Key off");
     return OPERATOR_CANCELLED;
   }
   const wmOperatorStatus result = transform_invoke(C, op, event);
@@ -2231,7 +2238,7 @@ static void AXISMELD_OT_shift_drag(wmOperatorType *ot)
   TRANSFORM_OT_transform(ot);
   ot->name = "Shift Duplicate or Extrude";
   ot->idname = "AXISMELD_OT_shift_drag";
-  ot->description = "Duplicate a static mesh or extrude a selected face along the highlighted axis";
+  ot->description = "Duplicate selected static meshes or extrude faces and boundary edges with a transform handle";
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO | OPTYPE_BLOCKING;
   ot->exec = nullptr;
   ot->invoke = axismeld_shift_drag_invoke;

@@ -31,6 +31,8 @@ namespace ed::transform {
 
 /** Narrow AxisMeld bridge. False/-1 means native input must remain untouched. */
 int axismeld_gizmo_highlight_axis(const bContext *C, bool object_handles = false);
+/** Shift drag only. XYZ bits, 7 for unconstrained center, 8 for view rotation, 0 for no hit. */
+int axismeld_gizmo_shift_axes(const bContext *C);
 bool axismeld_gizmo_slide_constraint(const bContext *C, bool r_axis[3], bool &r_trackball);
 int axismeld_gizmo_selected_axis(const bContext *C, bool object_handles = false);
 bool axismeld_gizmo_select_axis(const bContext *C);

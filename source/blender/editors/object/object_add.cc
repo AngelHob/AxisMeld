@@ -7,6 +7,7 @@
  */
 
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
@@ -28,7 +29,9 @@
 #include "DNA_object_types.h"
 #include "DNA_pointcloud_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
 #include "DNA_speaker_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_vfont_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
@@ -37,10 +40,12 @@
 #include "BLI_bounds.hh"
 #include "BLI_ghash.hh"
 #include "BLI_listbase.hh"
+#include "BLI_map.hh"
 #include "BLI_math_color_c.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_matrix_types.hh"
 #include "BLI_math_rotation_c.hh"
+#include "BLI_math_vector_c.hh"
 #include "BLI_math_vector_types.hh"
 #include "BLI_rand.hh"
 #include "BLI_set.hh"
@@ -116,6 +121,7 @@
 #include "RNA_define.hh"
 #include "RNA_enum_types.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface_icons.hh"
 #include "UI_interface_layout.hh"
 
@@ -150,6 +156,7 @@
 #include "AS_asset_library.hh"
 
 #include "ANIM_bone_collections.hh"
+#include "ANIM_keyframing.hh"
 
 #include "UI_resources.hh"
 
@@ -5406,16 +5413,128 @@ static wmOperatorStatus duplicate_exec_impl(bContext *C, wmOperator *op, const b
   return OPERATOR_FINISHED;
 }
 
-struct ShiftDuplicate {
-  uint scene;
-  std::string layer;
-  uint source;
-  uint object = 0;
-  uint mesh = 0;
+/* Only keep session identities across transform events. */
+struct ShiftCopy {
+  uint mesh;
+  uint collection;
 };
+
+struct ShiftDuplicate {
+  uint scene = 0;
+  std::string layer;
+  uint active = 0;
+  uint active_copy = 0;
+  Set<uint> sources;
+  Map<uint, ShiftCopy> copies;
+};
+
+struct ShiftTarget {
+  Collection *collection = nullptr;
+  Object *copy = nullptr;
+};
+
+static uint shift_collection_uid(const Scene *scene, const Collection *collection)
+{
+  /* Embedded master collections need not carry an independent session UID. */
+  return collection == scene->master_collection ? scene->id.session_uid : collection->id.session_uid;
+}
+
+/* Mirror the static-object restrictions of ED_view3d_axismeld_pivot_target without
+ * changing the active object or narrowing selection to trick its single-object poll. */
+static bool shift_duplicate_static(bContext *C, View3D *view, Base *base)
+{
+  Object *ob = base->object;
+  if (!BASE_VISIBLE(view, base) || !BASE_SELECTABLE(view, base) ||
+      ED_view3d_axismeld_camera_hidden(C, ob) || ob->type != OB_MESH || !ob->data ||
+      ob->mode != OB_MODE_OBJECT || ob->parent || ob->adt || ob->rigidbody_object ||
+      ob->rigidbody_constraint || (ob->transflag & OB_DUPLI) || !ob->constraints.is_empty() ||
+      !ob->modifiers.is_empty() || ob->id.lib || ob->data->lib || !ID_IS_EDITABLE(ob) ||
+      !ID_IS_EDITABLE(ob->data) || ID_IS_OVERRIDE_LIBRARY(ob) || ID_IS_OVERRIDE_LIBRARY(ob->data) ||
+      ob->id.us != 1 || ob->data->us != 1 || ob->dt < OB_SOLID || (ob->dtx & OB_DRAW_IN_FRONT) ||
+      (ob->protectflag & (OB_LOCK_LOC | OB_LOCK_ROT | OB_LOCK_ROTW | OB_LOCK_SCALE)) ||
+      ob->rotmode == ROT_MODE_AXISANGLE || !is_zero_v3(ob->dloc) || !is_zero_v3(ob->drot) ||
+      ob->dquat[0] != 1 || !is_zero_v3(ob->dquat + 1) || !is_finite_v3(ob->scale) ||
+      !is_finite_v3(ob->loc) || !is_finite_v3(ob->rot) || !is_finite_v4(ob->quat) ||
+      (ob->rotmode == ROT_MODE_QUAT && std::abs(dot_qtqt(ob->quat, ob->quat) - 1) > 1e-6f))
+  {
+    return false;
+  }
+#ifdef WITH_PYTHON
+  if (axismeld_duplicate_has_data(*ob)) {
+    return false;
+  }
+#endif
+  for (int axis = 0; axis < 3; axis++) {
+    if (ob->scale[axis] <= 0 || ob->dscale[axis] != 1) {
+      return false;
+    }
+  }
+  const Mesh *mesh = id_cast<Mesh *>(ob->data);
+  return mesh->faces_num > 0 && !mesh->adt && !mesh->key;
+}
+
+static bool shift_duplicate_targets(bContext *C, Map<Object *, ShiftTarget> &targets)
+{
+  Scene *scene = CTX_data_scene(C);
+  Main *bmain = CTX_data_main(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  View3D *view = CTX_wm_view3d(C);
+  if (!bmain || !scene || !layer || !view || !CTX_wm_window(C) || !CTX_wm_region_view3d(C) ||
+      !CTX_wm_region(C) || CTX_wm_region(C)->regiontype != RGN_TYPE_WINDOW ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_layout(CTX_wm_window(C)) ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT || view->localvd || view->local_view_uid ||
+      ED_screen_animation_playing(CTX_wm_manager(C)) || !U.undosteps || !(U.uiflag & USER_GLOBALUNDO) ||
+      scene->id.lib || ID_IS_OVERRIDE_LIBRARY(scene) || !ID_IS_EDITABLE(scene) ||
+      !scene->toolsettings || animrig::is_autokey_on(scene) ||
+      (scene->toolsettings->transform_flag & (SCE_XFORM_AXIS_ALIGN | SCE_XFORM_DATA_ORIGIN)) ||
+      !BKE_view_layer_synced_ensure(*bmain, scene, layer))
+  {
+    return false;
+  }
+  Base *active = BKE_view_layer_active_base_get(layer);
+  if (!active || active->object != CTX_data_active_object(C) || !(active->flag & BASE_SELECTED)) {
+    return false;
+  }
+  for (Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    if (base.flag & BASE_SELECTED) {
+      if (!shift_duplicate_static(C, view, &base)) {
+        return false;
+      }
+      targets.add_new(base.object, ShiftTarget{});
+    }
+  }
+  for (const Object &other : bmain->objects) {
+    if (other.parent && targets.contains(other.parent)) {
+      return false;
+    }
+  }
+
+  /* Find the actual editable collection once, including the master collection.
+   * A collection shared across scenes would also expose the copy in another scene. */
+  bool valid = true;
+  for (Scene &owner : bmain->scenes) {
+    FOREACH_SCENE_COLLECTION_BEGIN (&owner, collection) {
+      for (const CollectionObject &member : collection->gobject) {
+        if (ShiftTarget *target = targets.lookup_ptr(member.ob)) {
+          valid &= &owner == scene && BKE_collection_is_content_editable(collection) &&
+                   shift_collection_uid(scene, collection) != 0;
+          target->collection = collection;
+        }
+      }
+    }
+    FOREACH_SCENE_COLLECTION_END;
+  }
+  for (const ShiftTarget &target : targets.values()) {
+    if (!target.collection) {
+      return false;
+    }
+  }
+  return valid && targets.contains(active->object);
+}
 
 static void shift_duplicate_notify(bContext *C, Scene *scene)
 {
+  ED_outliner_select_sync_from_object_tag(C);
   DEG_relations_tag_update(CTX_data_main(C));
   DEG_id_tag_update(&scene->id, ID_RECALC_SYNC_TO_EVAL | ID_RECALC_SELECT | ID_RECALC_BASE_FLAGS);
   WM_event_add_notifier(C, NC_SCENE | ND_OB_SELECT, scene);
@@ -5425,7 +5544,7 @@ static void shift_duplicate_notify(bContext *C, Scene *scene)
 static void shift_duplicate_complete(bContext *C, void *userdata, const bool finished)
 {
   const ShiftDuplicate &drag = *static_cast<ShiftDuplicate *>(userdata);
-  if (finished || !C || !drag.object || drag.object == drag.source) {
+  if (finished || !C || drag.copies.is_empty()) {
     return;
   }
   Main *bmain = CTX_data_main(C);
@@ -5433,93 +5552,204 @@ static void shift_duplicate_complete(bContext *C, void *userdata, const bool fin
     return;
   }
   Scene *scene = id_cast<Scene *>(BKE_libblock_find_session_uid(bmain, ID_SCE, drag.scene));
-  Object *copy = id_cast<Object *>(BKE_libblock_find_session_uid(bmain, ID_OB, drag.object));
-  /* Do not delete an object that has been adopted by another user during the modal. */
-  if (!scene || (copy && (copy->id.lib || copy->id.us > 1 || copy->mode != OB_MODE_OBJECT))) {
+  if (!scene) {
     return;
   }
-  ViewLayer *layer = BKE_view_layer_find(scene, drag.layer.c_str());
-  if (layer) {
-    BKE_view_layer_synced_ensure(*bmain, scene, layer);
-    Object *source = id_cast<Object *>(BKE_libblock_find_session_uid(bmain, ID_OB, drag.source));
-    if (Base *base = source ? BKE_view_layer_base_find(layer, source) : nullptr) {
-      Base *active = BKE_view_layer_active_base_get(layer);
-      base_select(base, BA_SELECT);
-      if (!active || active->object == copy) {
-        layer->basact = base;
-        base_active_refresh(bmain, scene, layer);
+
+  /* Never rely on current selection or names to identify disposable objects. */
+  Set<uint> owned;
+  FOREACH_SCENE_COLLECTION_BEGIN (scene, collection) {
+    const uint uid = shift_collection_uid(scene, collection);
+    for (const CollectionObject &member : collection->gobject) {
+      const uint object = member.ob->id.session_uid;
+      const ShiftCopy *copy = drag.copies.lookup_ptr(object);
+      if (copy && copy->collection == uid) {
+        owned.add(object);
       }
     }
   }
-  if (copy) {
-    BKE_id_delete(bmain, &copy->id);
+  FOREACH_SCENE_COLLECTION_END;
+  Set<ID *> remove;
+  for (Object &ob : bmain->objects) {
+    const uint uid = ob.id.session_uid;
+    if (drag.copies.contains(uid) && !ob.id.lib && !ID_IS_OVERRIDE_LIBRARY(&ob) &&
+        ob.mode == OB_MODE_OBJECT && (ob.id.us == 0 || (ob.id.us == 1 && owned.contains(uid))))
+    {
+      remove.add(&ob.id);
+    }
   }
-  /* Resolve again after deletion. Never use the current data pointer as ownership proof. */
-  if (drag.mesh) {
-    ID *mesh = BKE_libblock_find_session_uid(bmain, ID_ME, drag.mesh);
-    if (mesh && !mesh->lib && mesh->us == 0) {
-      BKE_id_delete(bmain, mesh);
+  if (!remove.is_empty()) {
+    BKE_id_multi_delete(bmain, remove);
+  }
+
+  /* Mesh identity is captured from the native duplication map, never from an
+   * object after handlers have run. Re-resolve only after dropping object users. */
+  Set<uint> meshes;
+  for (const ShiftCopy &copy : drag.copies.values()) {
+    if (copy.mesh) {
+      meshes.add(copy.mesh);
+    }
+  }
+  Set<ID *> unused;
+  for (Mesh &mesh : bmain->meshes) {
+    if (meshes.contains(mesh.id.session_uid) && !mesh.id.lib && mesh.id.us == 0) {
+      unused.add(&mesh.id);
+    }
+  }
+  if (!unused.is_empty()) {
+    BKE_id_multi_delete(bmain, unused);
+  }
+  ViewLayer *layer = BKE_view_layer_find(scene, drag.layer.c_str());
+  if (layer && BKE_view_layer_synced_ensure(*bmain, scene, layer)) {
+    for (Base &base : *BKE_view_layer_object_bases_get(layer)) {
+      const uint uid = base.object->id.session_uid;
+      if (drag.copies.contains(uid)) {
+        base_select(&base, BA_DESELECT);
+      }
+      if (drag.sources.contains(uid)) {
+        base_select(&base, BA_SELECT);
+        if (uid == drag.active) {
+          layer->basact = &base;
+          base_active_refresh(bmain, scene, layer);
+        }
+      }
     }
   }
   shift_duplicate_notify(C, scene);
 }
 
-bool axismeld_shift_duplicate_begin(bContext *C, wmOperator *op)
+static bool shift_duplicate_batch(bContext *C,
+                                  Map<Object *, ShiftTarget> &targets,
+                                  ShiftDuplicate &drag)
 {
-  /* Same single-user, unanimated, dependency-free target as Maya pivot editing. */
-  const uint uid = ED_view3d_axismeld_pivot_target(C);
-  if (!uid) {
-    return false;
-  }
-  Scene *scene = CTX_data_scene(C);
   Main *bmain = CTX_data_main(C);
+  Scene *scene = CTX_data_scene(C);
   ViewLayer *layer = CTX_data_view_layer(C);
-  Base *base = BKE_view_layer_active_base_get(layer);
   View3D *view = CTX_wm_view3d(C);
-  if (!base || base->object->id.session_uid != uid || scene->id.lib ||
-      ID_IS_OVERRIDE_LIBRARY(scene) || view->localvd || ED_screen_animation_playing(CTX_wm_manager(C)) ||
-      (base->object->protectflag & OB_LOCK_SCALE) ||
-      (scene->toolsettings->transform_flag & SCE_XFORM_DATA_ORIGIN))
-  {
-    return false;
+
+  /* As in duplicate_exec_impl, create the whole batch before remapping references.
+   * Do not expose a partial selection to copy_object_set_idnew. */
+  BKE_main_id_newptr_and_tag_clear(bmain);
+  for (auto item : targets.items()) {
+    Object *source = item.key;
+    Object *copy = nullptr;
+    object_add_duplicate_internal(bmain,
+                                  source,
+                                  USER_DUP_MESH,
+                                  LIB_ID_DUPLICATE_IS_SUBPROCESS | LIB_ID_DUPLICATE_IS_ROOT_ID,
+                                  &copy);
+    if (!copy || copy == source) {
+      break;
+    }
+    item.value.copy = copy;
+    ID *mesh = source->data->newid;
+    const uint mesh_uid = mesh && mesh != source->data ? mesh->session_uid : 0;
+    drag.copies.add_new(copy->id.session_uid,
+                        ShiftCopy{mesh_uid, shift_collection_uid(scene, item.value.collection)});
+    if (source->id.session_uid == drag.active) {
+      drag.active_copy = copy->id.session_uid;
+    }
   }
-#ifdef WITH_PYTHON
-  if (axismeld_duplicate_has_data(*base->object)) {
-    return false;
-  }
-#endif
-  Object *source = base->object;
-  auto *drag = MEM_new<ShiftDuplicate>(__func__, ShiftDuplicate{scene->id.session_uid, layer->name, uid});
-  if (!WM_operator_completion_callback_set(op, shift_duplicate_complete, drag, [](void *data) {
-        MEM_delete(static_cast<ShiftDuplicate *>(data));
-      }))
-  {
-    MEM_delete(drag);
-    return false;
+  for (const ShiftTarget &target : targets.values()) {
+    if (target.copy) {
+      BKE_libblock_relink_to_newid(bmain, &target.copy->id, ID_REMAP_SKIP_USER_CLEAR);
+    }
   }
   BKE_main_id_newptr_and_tag_clear(bmain);
-  Object *copy = nullptr;
-  Base *target = add_duplicate_tracked(bmain, scene, layer, base, USER_DUP_MESH, &copy);
-  if (!copy || copy == source) {
-    BKE_main_id_newptr_and_tag_clear(bmain);
+  if (drag.copies.size() != targets.size() || !drag.active_copy) {
     return false;
   }
-  drag->object = copy->id.session_uid;
-  if (copy->data && copy->data != source->data && copy->type == OB_MESH) {
-    drag->mesh = copy->data->session_uid;
+
+  for (const ShiftTarget &target : targets.values()) {
+    Object *copy = target.copy;
+    const ShiftCopy &ids = drag.copies.lookup(copy->id.session_uid);
+    if (!ids.mesh || !copy->data || copy->data->session_uid != ids.mesh || copy->data->us != 1 ||
+        !BKE_collection_object_add(bmain, target.collection, copy))
+    {
+      return false;
+    }
+    DEG_id_tag_update_ex(bmain, copy->data, ID_RECALC_EDITORS);
   }
-  base = BKE_view_layer_base_find(layer, source);
-  if (!base || !target || !drag->mesh || copy->data->us != 1 || !BASE_SELECTABLE(view, target)) {
-    BKE_main_id_newptr_and_tag_clear(bmain);
+  if (!BKE_view_layer_synced_ensure(*bmain, scene, layer)) {
     return false;
   }
-  base_select(base, BA_DESELECT);
-  base_select(target, BA_SELECT);
-  base_activate(C, target);
+  Base *next_active = nullptr;
+  for (const auto item : targets.items()) {
+    Base *src = BKE_view_layer_base_find(layer, item.key);
+    Base *dst = BKE_view_layer_base_find(layer, item.value.copy);
+    if (!src || !dst || !(src->flag & BASE_SELECTED)) {
+      return false;
+    }
+    object_add_sync_local_view(src, dst);
+    if (!BASE_SELECTABLE(view, dst)) {
+      return false;
+    }
+    if (dst->object->id.session_uid == drag.active_copy) {
+      next_active = dst;
+    }
+  }
+  if (!next_active) {
+    return false;
+  }
+  for (const auto item : targets.items()) {
+    base_select(BKE_view_layer_base_find(layer, item.key), BA_DESELECT);
+    base_select(BKE_view_layer_base_find(layer, item.value.copy), BA_SELECT);
+  }
+  base_activate(C, next_active);
   shift_duplicate_notify(C, scene);
-  /* Evaluation can run handlers. Do not start a transform on a changed selection. */
-  CTX_data_ensure_evaluated_depsgraph(C);
-  return ED_view3d_axismeld_pivot_target(C) == drag->object;
+  return true;
+}
+
+/* Evaluation may have run arbitrary handlers. Resolve fresh bases and match every
+ * selected object, its mesh and its collection before starting the transform. */
+static bool shift_duplicate_ready(bContext *C, const ShiftDuplicate &drag)
+{
+  Map<Object *, ShiftTarget> targets;
+  if (!shift_duplicate_targets(C, targets) || targets.size() != drag.copies.size() ||
+      CTX_data_scene(C)->id.session_uid != drag.scene ||
+      drag.layer != CTX_data_view_layer(C)->name ||
+      CTX_data_active_object(C)->id.session_uid != drag.active_copy)
+  {
+    return false;
+  }
+  for (const auto item : targets.items()) {
+    const ShiftCopy *copy = drag.copies.lookup_ptr(item.key->id.session_uid);
+    if (!copy || copy->mesh != item.key->data->session_uid ||
+        copy->collection != shift_collection_uid(CTX_data_scene(C), item.value.collection))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool axismeld_shift_duplicate_begin(bContext *C, wmOperator *op)
+{
+  Map<Object *, ShiftTarget> targets;
+  if (!shift_duplicate_targets(C, targets)) {
+    return false;
+  }
+  auto *drag = MEM_new<ShiftDuplicate>(__func__);
+  drag->scene = CTX_data_scene(C)->id.session_uid;
+  drag->layer = CTX_data_view_layer(C)->name;
+  drag->active = CTX_data_active_object(C)->id.session_uid;
+  for (Object *source : targets.keys()) {
+    drag->sources.add(source->id.session_uid);
+  }
+  if (shift_duplicate_batch(C, targets, *drag)) {
+    targets.clear();
+    CTX_data_ensure_evaluated_depsgraph(C);
+    if (shift_duplicate_ready(C, *drag) &&
+        WM_operator_completion_callback_set(op, shift_duplicate_complete, drag, [](void *data) {
+          MEM_delete(static_cast<ShiftDuplicate *>(data));
+        }))
+    {
+      return true;
+    }
+  }
+  shift_duplicate_complete(C, drag, false);
+  MEM_delete(drag);
+  return false;
 }
 
 static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)

@@ -13,7 +13,7 @@ COMMANDS = {
     PRESERVE_UV: ('Preserve UVs',
                   'Preserve UVs during W/E/R mesh drags in this view. Other face attributes are unchanged.'),
     EXTRUDE: ('Shift Extrude',
-                'Shift-drag an axis to extrude one flat triangle or quad. Rotate clear of the face or inset without collapsing sides.'),
+                'Shift-drag a transform handle to extrude a face region or boundary edges.'),
     TWEAK: ('Tweak Mode',
                 'Hide transform handles and middle-drag the selection. Hold backtick temporarily over a mesh or empty space.'),
     TRACKBALL: ('Free Rotate',
@@ -21,7 +21,7 @@ COMMANDS = {
     POSITIVE: ('Prevent Flip While Scaling',
                 'Drag across the center without flipping. A zero scale or explicit negative input is still possible.'),
     DUPLICATE: ('Shift Duplicate',
-                'Shift-drag a transform axis to duplicate a single static mesh. Materials remain shared.'),
+                'Shift-drag a transform handle to duplicate the selected static meshes. Materials remain shared.'),
 }
 _FIELDS = {
     PRESERVE_UV: ('space_data', 'axismeld_preserve_uv'),

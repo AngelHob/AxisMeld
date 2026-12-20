@@ -857,6 +857,44 @@ static void gizmo_get_axis_constraint(const int axis_idx, bool r_axis[3])
   }
 }
 
+int axismeld_gizmo_shift_axes(const bContext *C)
+{
+  wmGizmoGroup *group = axismeld_group(C);
+  if (!group) {
+    return 0;
+  }
+  const auto *ggd = static_cast<const GizmoGroup *>(group->customdata);
+  if (ggd->all_hidden) {
+    return 0;
+  }
+  const int tool = axismeld_tool(C);
+  for (int i = 0; i < MAN_AXIS_LAST; i++) {
+    if (gizmo_get_axis_type(i) != tool) {
+      continue;
+    }
+    const wmGizmo *gz = ggd->gizmos[i];
+    if (!gz || !(gz->state & WM_GIZMO_STATE_HIGHLIGHT) ||
+        (gz->flag & (WM_GIZMO_HIDDEN | WM_GIZMO_HIDDEN_SELECT | WM_GIZMO_HIDDEN_KEYMAP)))
+    {
+      continue;
+    }
+    if (ELEM(i, MAN_AXIS_TRANS_C, MAN_AXIS_SCALE_C)) {
+      return 7;
+    }
+    if (i == MAN_AXIS_ROT_C) {
+      /* The view dial is distinct from the trackball inside it. */
+      return 8;
+    }
+    if (i == MAN_AXIS_ROT_T) {
+      return 0;
+    }
+    bool axes[3];
+    gizmo_get_axis_constraint(i, axes);
+    return int(axes[0]) | (int(axes[1]) << 1) | (int(axes[2]) << 2);
+  }
+  return 0;
+}
+
 bool axismeld_gizmo_slide_constraint(const bContext *C, bool r_axis[3], bool &r_trackball)
 {
   wmGizmoGroup *group = axismeld_group(C);

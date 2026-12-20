@@ -32,6 +32,8 @@ set(SRC
   editmesh_axismeld_loop_path.cc
   editmesh_axismeld_vertex_extrude.cc
   editmesh_axismeld_walk.cc
+  editmesh_axismeld_shift_border.cc
+  editmesh_axismeld_shift_region.cc
   editmesh_axismeld_weld.cc
   editmesh_axismeld_weld_path.cc
   editmesh_axismeld_weld_preview.cc
@@ -84,6 +86,8 @@ set(SRC
   editmesh_axismeld_slice.hh
   mesh_axismeld_join.hh
   mesh_axismeld_span.hh
+  editmesh_axismeld_shift_border.hh
+  editmesh_axismeld_shift_region.hh
   editmesh_axismeld_weld_path.hh
   editmesh_axismeld_weld_preview.hh
   editmesh_axismeld_weld_uv.hh

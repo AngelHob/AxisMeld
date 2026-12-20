@@ -18,8 +18,10 @@
 #include "BLI_math_matrix.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_rand_c.hh"
 #include "BLI_map.hh"
 #include "BLI_string.hh"
+#include "BLI_time.hh"
 #include "BLI_utildefines.hh"
 #include "BLI_vector.hh"
 
@@ -65,8 +67,8 @@ struct GlobalTarget {
   int faces_num;
   float4x4 matrix;
   Vector<Point> points;
-  /* Allocate full transformation data only for vertices in the current radius. */
-  Vector<TransData> data;
+  /* Only the active distance prefix needs weights and a destination. */
+  Vector<float> weights;
   Vector<float3> result;
   TransDataContainer tc{};
 
@@ -116,24 +118,64 @@ struct GlobalTarget {
           return radius < p.distance;
         });
     const int count = int(stop - points.begin());
-    data.resize(count);
     result.resize(count);
-    tc.data = data.data();
-    tc.data_len = count;
-    for (int i = 0; i < count; i++) {
-      const Point &p = points[i];
-      TransData &td = data[i];
-      td = {};
-      td.loc = result[i];
-      copy_v3_v3(td.iloc, p.position);
-      copy_v3_v3(td.loc, td.iloc);
-      copy_v3_v3(td.center, td.iloc);
+    weights.resize(count, 0.0f);
+  }
+
+  /* Both native application and preview borrow the same workspace. Return the distance to
+   * the next sample in the following target, including when this target was skipped. */
+  int64_t foreach_batch(Vector<TransData> &scratch,
+                        int64_t next,
+                        const int64_t stride,
+                        const bool preview,
+                        FunctionRef<void(int, TransDataContainer &)> visit)
+  {
+    const int64_t count = result.size();
+    if (next >= count) {
+      return next - count;
+    }
+
+    const int64_t samples = 1 + (count - 1 - next) / stride;
+    const int batch_size = int(std::min<int64_t>(8192, samples));
+    if (scratch.size() < batch_size) {
+      const int initialized = int(scratch.size());
+      scratch.resize(batch_size);
+      for (int i = initialized; i < batch_size; i++) {
+        scratch[i] = {};
+        unit_m3(scratch[i].axismtx);
+      }
+    }
+    tc.data = scratch.data();
+    for (int i = 0; i < batch_size; i++) {
+      TransData &td = scratch[i];
       copy_m3_m3(td.mtx, tc.mat3);
       copy_m3_m3(td.smtx, tc.imat3);
-      unit_m3(td.axismtx);
-      td.dist = td.rdist = p.distance;
     }
-    transdata_proportional_factors(t, &tc);
+
+    int64_t remaining = samples;
+    while (remaining > 0) {
+      tc.data_len = int(std::min<int64_t>(batch_size, remaining));
+      const int first = int(next);
+      for (int i = 0; i < tc.data_len; i++) {
+        const Point &p = points[next];
+        TransData &td = scratch[i];
+        td.loc = result[next];
+        copy_v3_v3(td.iloc, p.position);
+        copy_v3_v3(td.center, td.iloc);
+        if (!preview) {
+          copy_v3_v3(td.loc, td.iloc);
+        }
+        td.dist = td.rdist = p.distance;
+        td.factor = weights[next];
+        if (--remaining > 0) {
+          next += stride;
+        }
+      }
+      visit(first, tc);
+    }
+    tc.data = nullptr;
+    tc.data_len = 0;
+    return stride - (count - next);
   }
 
   bool matches(const Object &ob) const
@@ -175,6 +217,10 @@ struct GlobalTarget {
 struct AxisMeldGlobalFalloff {
   unsigned int scene_uid;
   Vector<std::unique_ptr<GlobalTarget>> targets;
+  Vector<TransData> scratch;
+  int64_t preview_count = 0;
+  unsigned int random_seed = unsigned(BLI_time_now_seconds_i());
+  bool custom_curve = false;
   float size = -1.0f;
   short falloff = -1;
   int applied_mode = -1;
@@ -231,33 +277,71 @@ void axismeld_global_apply(TransInfo *t, FunctionRef<void(TransDataContainer *)>
   if (!global_mode(t) || t->state == TRANS_CANCEL || !(t->prop_size > 0.0f)) {
     return;
   }
-  const bool update = state->size != t->prop_size || state->falloff != t->prop_mode;
+  const bool update = state->size != t->prop_size || state->falloff != t->prop_mode ||
+                      state->custom_curve != t->axismeld_soft_curve;
+  std::unique_ptr<RNG, decltype(&BLI_rng_free)> random(nullptr, BLI_rng_free);
+  if (update && t->prop_mode == PROP_RANDOM && !t->axismeld_soft_curve) {
+    random.reset(BLI_rng_new(0));
+  }
+  state->preview_count = 0;
   for (const std::unique_ptr<GlobalTarget> &target : state->targets) {
     if (update) {
       target->resize(t);
     }
-    TransDataContainer &tc = target->tc;
-    if (!tc.data_len) {
+    if (target->result.is_empty()) {
       continue;
     }
-    mul_v3_m4v3(tc.center_local, tc.imat, t->center_global);
-    apply(&tc);
+    state->preview_count += target->result.size();
+    if (random) {
+      /* Stable distance/index order makes each point's draw independent of the radius
+       * and of how many vertices on preceding objects came into range. */
+      BLI_rng_srandom(random.get(), state->random_seed ^ target->object_uid);
+    }
+    mul_v3_m4v3(target->tc.center_local, target->tc.imat, t->center_global);
+    target->foreach_batch(state->scratch, 0, 1, false, [&](int first, TransDataContainer &tc) {
+      if (update) {
+        RNG *native_rng = t->rng;
+        if (random) {
+          t->rng = random.get();
+        }
+        transdata_proportional_factors(t, &tc);
+        t->rng = native_rng;
+        for (int i = 0; i < tc.data_len; i++) {
+          target->weights[first + i] = tc.data[i].factor;
+        }
+      }
+      apply(&tc);
+    });
   }
   state->size = t->prop_size;
   state->falloff = t->prop_mode;
+  state->custom_curve = t->axismeld_soft_curve;
   state->applied_mode = int(t->mode);
 }
 
-void axismeld_global_foreach_preview(const TransInfo *t,
-                                     FunctionRef<void(const TransDataContainer &)> visit)
+int64_t axismeld_global_preview_count(const TransInfo *t)
 {
   const AxisMeldGlobalFalloff *state = t->axismeld_global_soft;
-  if (state && state->applied_mode == int(t->mode) && global_mode(t)) {
-    for (const std::unique_ptr<GlobalTarget> &target : state->targets) {
-      if (target->tc.data_len > 0) {
-        visit(target->tc);
-      }
-    }
+  if (!state || state->applied_mode != int(t->mode) || !global_mode(t)) {
+    return 0;
+  }
+  return state->preview_count;
+}
+
+void axismeld_global_foreach_preview(const TransInfo *t,
+                                     FunctionRef<void(const TransDataContainer &)> visit,
+                                     const int64_t stride)
+{
+  if (stride <= 0 || axismeld_global_preview_count(t) == 0) {
+    return;
+  }
+  AxisMeldGlobalFalloff &state = *t->axismeld_global_soft;
+  int64_t next = 0;
+  for (const std::unique_ptr<GlobalTarget> &target : state.targets) {
+    next = target->foreach_batch(
+        state.scratch, next, stride, true, [&](int /*first*/, TransDataContainer &tc) {
+          visit(tc);
+        });
   }
 }
 

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R480–R485 · Shift 拖动手柄复制多物体、挤出面组与边界链（开发中）
+
+- [Shift 手柄](development/2026-12-20-shift-transform.md) 串起[多选复制](development/2026-12-20-shiftmulti.md)、[面组](development/2026-12-20-shiftregions.md)、[边界链](development/2026-12-20-shiftedgeborder.md)。[全局软选择](development/2026-12-20-softbatches.md) 限制临时记录量。
+
 ## 2026-12-20 · R476–R479 · 软选择的中键调径、曲线和色带（开发中）
 
 - [半径与衰减编辑](development/2026-12-20-softprofile-controls.md) 已接入，设置限当前视区，跨编辑器和撤销待后置验收。
