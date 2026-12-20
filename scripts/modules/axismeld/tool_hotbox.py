@@ -43,6 +43,8 @@ DIRECT_TOOL_MENUS = {
     'builtin.edge_slide': 'tools.edge_slide',
     'builtin.axismeld_quad_draw': 'tools.quad_draw',
     'builtin.axismeld_connect': 'tools.connect',
+    'builtin.axismeld_target_weld': 'tools.target_weld',
+    'builtin.axismeld_crease': 'tools.crease',
 }
 
 

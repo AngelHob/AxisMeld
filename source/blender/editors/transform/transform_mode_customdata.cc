@@ -6,6 +6,7 @@
  * \ingroup edtransform
  */
 
+#include <cmath>
 #include <cstdlib>
 
 #include "BLI_math_vector_c.hh"
@@ -100,8 +101,67 @@ static void apply_value_impl(TransInfo *t, const char *value_name)
   ED_area_status_text(t->area, str);
 }
 
+static void apply_tool_crease(TransInfo *t)
+{
+  const bool absolute = t->axismeld_crease_mode == AxisMeldCreaseMode::Absolute;
+  const bool modal = (t->flag & T_MODAL) != 0;
+  const float base = absolute ? t->axismeld_crease_mean : 0.0f;
+  float value = t->values[0];
+  if (modal) {
+    /* The pointer supplies a displacement. Numeric input supplies the actual target
+     * or signed increment, as does the saved value on non-modal replay. */
+    value += base;
+    if (t->values[0] != 0.0f || t->axismeld_crease_started) {
+      transform_snap_increment(t, &value);
+    }
+    applyNumInput(&t->num, &value);
+  }
+  if (!std::isfinite(value)) {
+    t->state = TRANS_CANCEL;
+    return;
+  }
+  const float minimum = absolute ? 0.0f : -1.0f;
+  CLAMP(value, minimum, 1.0f);
+  t->values_final[0] = value;
+  t->axismeld_crease_started |= !modal || hasNumInput(&t->num) || value != base;
+  if (t->axismeld_crease_started) {
+    FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+      threading::parallel_for(IndexRange(tc->data_len), 1024, [&](const IndexRange range) {
+        for (const int i : range) {
+          TransData &td = tc->data[i];
+          if (!td.val || (td.flag & TD_SKIP)) {
+            continue;
+          }
+          *td.val = absolute ? value : td.ival + value;
+          CLAMP(*td.val, 0.0f, 1.0f);
+        }
+      });
+    }
+    recalc_data(t);
+  }
+
+  char str[UI_MAX_DRAW_STR];
+  const char *label = absolute ? IFACE_("Crease (Absolute)") : IFACE_("Crease (Relative)");
+  if (modal && hasNumInput(&t->num)) {
+    char input[NUM_STR_REP_LEN];
+    outputNumInput(&t->num, input, t->scene->unit);
+    SNPRINTF_UTF8(str, "%s: %s  (%.3f)", label, input, value);
+  }
+  else if (absolute) {
+    SNPRINTF_UTF8(str, "%s: %.3f", label, value);
+  }
+  else {
+    SNPRINTF_UTF8(str, "%s: %+.3f", label, value);
+  }
+  ED_area_status_text(t->area, str);
+}
+
 static void applyCrease(TransInfo *t)
 {
+  if (t->axismeld_crease_mode != AxisMeldCreaseMode::Native) {
+    apply_tool_crease(t);
+    return;
+  }
   apply_value_impl(t, IFACE_("Crease"));
 }
 
@@ -112,7 +172,25 @@ static void applyBevelWeight(TransInfo *t)
 
 static void init_mode_impl(TransInfo *t)
 {
-  initMouseInputMode(t, &t->mouse, INPUT_SPRING_DELTA);
+  const bool tool_crease = ELEM(t->mode, TFM_EDGE_CREASE, TFM_VERT_CREASE) &&
+                           t->axismeld_crease_mode != AxisMeldCreaseMode::Native;
+  initMouseInputMode(t, &t->mouse, tool_crease ? INPUT_HORIZONTAL_RATIO : INPUT_SPRING_DELTA);
+  if (tool_crease && (t->flag & T_MODAL) &&
+      t->axismeld_crease_mode == AxisMeldCreaseMode::Absolute)
+  {
+    double sum = 0.0;
+    int count = 0;
+    FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+      for (const int i : IndexRange(tc->data_len)) {
+        const TransData &td = tc->data[i];
+        if (td.val && !(td.flag & TD_SKIP)) {
+          sum += td.ival;
+          count++;
+        }
+      }
+    }
+    t->axismeld_crease_mean = count ? float(sum / count) : 0.0f;
+  }
 
   t->idx_max = 0;
   t->num.idx_max = 0;

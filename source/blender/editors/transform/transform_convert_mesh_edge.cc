@@ -10,6 +10,8 @@
 
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_set.hh"
+#include "BLI_vector.hh"
 
 #include "BKE_context.hh"
 #include "BKE_customdata.hh"
@@ -24,6 +26,48 @@ namespace blender::ed::transform {
 /** \name Edge (for crease) Transform Creation
  * \{ */
 
+/* Start at both ends of each selected edge, including selected zero-weight edges.
+ * No mesh tags or selection flags are borrowed by this walk. */
+static void crease_connected_edges(BMesh *bm, Set<BMEdge *> &edges)
+{
+  const int offset = CustomData_get_offset_named(&bm->edata, CD_PROP_FLOAT, "crease_edge");
+  if (offset == -1) {
+    return;
+  }
+  Set<BMVert *> seen;
+  Vector<BMVert *> pending;
+  const auto enqueue = [&](BMVert *v) {
+    if (!BM_elem_flag_test(v, BM_ELEM_HIDDEN) && seen.add(v)) {
+      pending.append(v);
+    }
+  };
+  BMIter iter;
+  BMEdge *edge;
+  BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
+    if (BM_elem_flag_test(edge, BM_ELEM_SELECT) && !BM_elem_flag_test(edge, BM_ELEM_HIDDEN) &&
+        !BM_elem_flag_test(edge->v1, BM_ELEM_HIDDEN) &&
+        !BM_elem_flag_test(edge->v2, BM_ELEM_HIDDEN))
+    {
+      enqueue(edge->v1);
+      enqueue(edge->v2);
+    }
+  }
+  while (!pending.is_empty()) {
+    BMVert *vert = pending.pop_last();
+    BM_ITER_ELEM (edge, &iter, vert, BM_EDGES_OF_VERT) {
+      BMVert *other = BM_edge_other_vert(edge, vert);
+      if (BM_elem_flag_test(edge, BM_ELEM_HIDDEN) || BM_elem_flag_test(other, BM_ELEM_HIDDEN)) {
+        continue;
+      }
+      const float weight = BM_ELEM_CD_GET_FLOAT(edge, offset);
+      if (weight > 0.0f && weight <= 1.0f) {
+        edges.add(edge);
+        enqueue(other);
+      }
+    }
+  }
+}
+
 static void createTransEdge(bContext * /*C*/, TransInfo *t)
 {
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {
@@ -36,10 +80,19 @@ static void createTransEdge(bContext * /*C*/, TransInfo *t)
     const bool is_prop_edit = (t->flag & T_PROP_EDIT) != 0;
     const bool is_prop_connected = (t->flag & T_PROP_CONNECTED) != 0;
     int cd_edge_float_offset;
+    tc->axismeld_crease_created = false;
+    const bool extend = t->mode == TFM_EDGE_CREASE && t->axismeld_extend_selection;
+    Set<BMEdge *> connected;
+    if (extend) {
+      crease_connected_edges(bm, connected);
+    }
+    const auto included = [&](BMEdge *edge) {
+      return BM_elem_flag_test(edge, BM_ELEM_SELECT) || (extend && connected.contains(edge));
+    };
 
     BM_ITER_MESH (eed, &iter, bm, BM_EDGES_OF_MESH) {
       if (!BM_elem_flag_test(eed, BM_ELEM_HIDDEN)) {
-        if (BM_elem_flag_test(eed, BM_ELEM_SELECT)) {
+        if (included(eed)) {
           countsel++;
         }
         if (is_prop_edit) {
@@ -77,6 +130,7 @@ static void createTransEdge(bContext * /*C*/, TransInfo *t)
       BLI_assert(t->mode == TFM_EDGE_CREASE);
       if (!CustomData_has_layer_named(&bm->edata, CD_PROP_FLOAT, "crease_edge")) {
         BM_data_layer_add_named(bm, &bm->edata, CD_PROP_FLOAT, "crease_edge");
+        tc->axismeld_crease_created = t->axismeld_crease_mode != AxisMeldCreaseMode::Native;
       }
       cd_edge_float_offset = CustomData_get_offset_named(&bm->edata, CD_PROP_FLOAT, "crease_edge");
     }
@@ -85,14 +139,14 @@ static void createTransEdge(bContext * /*C*/, TransInfo *t)
 
     BM_ITER_MESH (eed, &iter, bm, BM_EDGES_OF_MESH) {
       if (!BM_elem_flag_test(eed, BM_ELEM_HIDDEN) &&
-          (BM_elem_flag_test(eed, BM_ELEM_SELECT) || is_prop_edit))
+          (included(eed) || is_prop_edit))
       {
         float *fl_ptr;
         /* Need to set center for center calculations. */
         mid_v3_v3v3(td->center, eed->v1->co, eed->v2->co);
 
         td->loc = nullptr;
-        if (BM_elem_flag_test(eed, BM_ELEM_SELECT)) {
+        if (included(eed)) {
           td->flag = TD_SELECTED;
         }
         else {

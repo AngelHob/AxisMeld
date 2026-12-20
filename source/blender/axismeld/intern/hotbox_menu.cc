@@ -1739,6 +1739,7 @@ std::optional<MenuBounds> tool_ring_marker(const MenuLayout &layout,
         belongs_to("tools.scale") || belongs_to("tools.knife") || belongs_to("tools.loopcut") ||
         belongs_to("tools.offset_loop") || belongs_to("tools.edge_slide") ||
         belongs_to("tools.quad_draw") || belongs_to("tools.connect") ||
+        belongs_to("tools.target_weld") || belongs_to("tools.crease") ||
         belongs_to("tools.component_mask") ||
         belongs_to("tools.polygon_mask")))
   {

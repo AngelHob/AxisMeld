@@ -1739,6 +1739,25 @@ static void TRANSFORM_OT_vert_slide(wmOperatorType *ot)
   properties_register(ot, P_MIRROR | P_GEO_SNAP | P_CORRECT_UV);
 }
 
+static void axismeld_crease_properties(wmOperatorType *ot)
+{
+  static const EnumPropertyItem modes[] = {
+      {int(AxisMeldCreaseMode::Native), "NATIVE", 0, "Native", "Use the native crease gesture"},
+      {int(AxisMeldCreaseMode::Absolute), "ABSOLUTE", 0, "Absolute", "Set one crease weight"},
+      {int(AxisMeldCreaseMode::Relative), "RELATIVE", 0, "Relative", "Offset each crease weight"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  PropertyRNA *prop = RNA_def_enum(
+      ot->srna, "axismeld_crease_mode", modes, int(AxisMeldCreaseMode::Native), "Crease Mode", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna,
+                         "axismeld_extend_selection",
+                         false,
+                         "Extend Selection",
+                         "Include connected visible creased edges without changing selection");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+}
+
 static void TRANSFORM_OT_edge_crease(wmOperatorType *ot)
 {
   /* Identifiers. */
@@ -1757,6 +1776,7 @@ static void TRANSFORM_OT_edge_crease(wmOperatorType *ot)
 
   RNA_def_float_factor(ot->srna, "value", 0, -1.0f, 1.0f, "Factor", "", -1.0f, 1.0f);
 
+  axismeld_crease_properties(ot);
   WM_operatortype_props_advanced_begin(ot);
 
   properties_register(ot, P_SNAP);
@@ -1780,6 +1800,7 @@ static void TRANSFORM_OT_vert_crease(wmOperatorType *ot)
 
   RNA_def_float_factor(ot->srna, "value", 0, -1.0f, 1.0f, "Factor", "", -1.0f, 1.0f);
 
+  axismeld_crease_properties(ot);
   WM_operatortype_props_advanced_begin(ot);
 
   properties_register(ot, P_SNAP);

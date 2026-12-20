@@ -113,6 +113,13 @@ struct RingMenuState {
   int extend_mode = 0, relax_mode = 0;
   bool connect = false, preview = true;
   int drag_mode = 0;
+  bool target_weld = false, merge_to_center = false, preserve_uvs = true;
+  float pick_radius_scale = 1.0f;
+  int weld_select_mode = 0;
+  bool crease = false, crease_relative = false, crease_extend = false;
+  bool crease_sets_available = false;
+  int crease_domain = -1;
+  uint64_t crease_selection = 0;
   bool operator==(const RingMenuState &) const = default;
 };
 
@@ -2114,9 +2121,20 @@ static constexpr char quad_draw_root[] = "tools.quad_draw";
 static constexpr char quad_draw_operator[] = "AXISMELD_OT_quad_draw";
 static constexpr char connect_root[] = "tools.connect";
 static constexpr char connect_operator[] = "AXISMELD_OT_connect_tool_commit";
+static constexpr char crease_root[] = "tools.crease";
+static constexpr char crease_operator[] = "AXISMELD_OT_crease_drag";
+static constexpr char crease_sets_operator[] = "AXISMELD_OT_crease_quick_set";
+static constexpr char weld_root[] = "tools.target_weld";
+static constexpr char weld_operator[] = "MESH_OT_axismeld_target_weld";
 
 static const char *ring_menu_root(const RingMenuState &state)
 {
+  if (state.crease) {
+    return crease_root;
+  }
+  if (state.target_weld) {
+    return weld_root;
+  }
   if (state.connect) {
     return connect_root;
   }
@@ -2131,6 +2149,8 @@ enum class RingSetting {
   Smoothing, Half, Percent, Clamp, CorrectUV,
   AutoWeld, Extend, Relax,
   ConnectDrag, ConnectPreview,
+  WeldCenter, WeldTarget, WeldUV, WeldReset,
+  CreaseRelative, CreaseExtend, CreaseCreate, CreaseNamed, CreaseRecall,
 };
 struct RingChoice {
   const char *id, *direction, *en, *zh;
@@ -2192,8 +2212,29 @@ static constexpr RingChoice connect_choices[] = {
     {"tools.connect.preview", "W", "Show Preview", "显示预览", RingSetting::ConnectPreview},
 };
 
+static constexpr RingChoice crease_choices[] = {
+    {"tools.crease.relative", "W", "Relative Mode", "相对模式", RingSetting::CreaseRelative},
+    {"tools.crease.extend", "E", "Extend to Creased Edges", "扩展到相连折痕边", RingSetting::CreaseExtend},
+    {"tools.crease.sets.create", "N", "Create Set", "创建选择集", RingSetting::CreaseCreate},
+    {"tools.crease.sets.named", "E", "Create Named Set…", "命名创建…", RingSetting::CreaseNamed},
+    {"tools.crease.sets.recall", "S", "Select Set…", "选择成员…", RingSetting::CreaseRecall},
+};
+
+static constexpr RingChoice weld_choices[] = {
+    {"tools.target_weld.center", "W", "Merge to Center", "向中心合并", RingSetting::WeldCenter},
+    {"tools.target_weld.target", "E", "Merge to Target", "向目标合并", RingSetting::WeldTarget},
+    {"tools.target_weld_menu.preserve_uvs", "", "Preserve UVs", "保留 UV", RingSetting::WeldUV},
+    {"tools.target_weld_menu.reset", "", "Reset Settings", "重置设置", RingSetting::WeldReset},
+};
+
 static Span<RingChoice> ring_menu_choices(const RingMenuState &state)
 {
+  if (state.crease) {
+    return Span<RingChoice>(crease_choices);
+  }
+  if (state.target_weld) {
+    return Span<RingChoice>(weld_choices);
+  }
   if (state.connect) {
     return Span<RingChoice>(connect_choices);
   }
@@ -2231,6 +2272,65 @@ static bool ring_menu_state(bContext *C, const std::string_view root, RingMenuSt
   state.object_uid = object->id.session_uid;
   state.mesh_uid = static_cast<const ID *>(object->data)->session_uid;
   state.session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
+  if (root == crease_root) {
+    wmOperatorType *ot = WM_operatortype_find(crease_operator, true);
+    if (!tool || !STREQ(tool->idname, "builtin.axismeld_crease") || !ot || G.moving ||
+        WM_operator_find_modal_by_type(CTX_wm_window(C), ot) || !WM_operator_poll(C, ot))
+    {
+      return false;
+    }
+    const int mode = CTX_data_scene(C)->toolsettings->selectmode;
+    state.crease_domain = mode == SCE_SELECT_VERTEX ? 0 : mode == SCE_SELECT_EDGE ? 1 : -1;
+    if (state.crease_domain < 0) {
+      return false;
+    }
+    PointerRNA props;
+    if (!WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props)) {
+      props = WM_operator_properties_create_ptr(ot);
+    }
+    for (const char *name : {"relative_mode", "extend_selection"}) {
+      PropertyRNA *prop = RNA_struct_find_property(&props, name);
+      if (!prop || RNA_property_type(prop) != PROP_BOOLEAN || RNA_property_array_check(prop)) {
+        return false;
+      }
+    }
+    state.crease = true;
+    state.crease_relative = RNA_boolean_get(&props, "relative_mode");
+    state.crease_extend = RNA_boolean_get(&props, "extend_selection");
+    wmOperatorType *sets = WM_operatortype_find(crease_sets_operator, true);
+    state.crease_sets_available = sets && WM_operator_poll(C, sets);
+    if (state.crease_sets_available &&
+        !selected_modeling_context(C, modeling_roots[state.crease_domain], &state.crease_selection))
+    {
+      state.crease_selection = 0;
+    }
+    return true;
+  }
+  if (root == weld_root) {
+    wmOperatorType *ot = WM_operatortype_find(weld_operator, true);
+    if (!tool || !STREQ(tool->idname, "builtin.axismeld_target_weld") || !ot || G.moving ||
+        WM_operator_find_modal_by_type(CTX_wm_window(C), ot) || !WM_operator_poll(C, ot))
+    {
+      return false;
+    }
+    PointerRNA props;
+    if (!WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props)) {
+      props = WM_operator_properties_create_ptr(ot);
+    }
+    for (const char *key : {"merge_to_center", "preserve_uvs", "pick_radius_scale"}) {
+      PropertyRNA *prop = RNA_struct_find_property(&props, key);
+      const auto type = STREQ(key, "pick_radius_scale") ? PROP_FLOAT : PROP_BOOLEAN;
+      if (!prop || RNA_property_type(prop) != type || RNA_property_array_check(prop)) {
+        return false;
+      }
+    }
+    state.target_weld = true;
+    state.weld_select_mode = BKE_editmesh_from_object(CTX_data_edit_object(C))->selectmode;
+    state.merge_to_center = RNA_boolean_get(&props, "merge_to_center");
+    state.preserve_uvs = RNA_boolean_get(&props, "preserve_uvs");
+    state.pick_radius_scale = RNA_float_get(&props, "pick_radius_scale");
+    return std::isfinite(state.pick_radius_scale);
+  }
   if (root == quad_draw_root || root == connect_root) {
     const bool connect = root == connect_root;
     const char *tool_id = connect ? "builtin.axismeld_connect" : "builtin.axismeld_quad_draw";
@@ -2375,6 +2475,15 @@ static bool ring_menu_state(bContext *C, const std::string_view root, RingMenuSt
 static bool ring_choice_enabled(const RingMenuState &state, const RingSetting setting)
 {
   switch (setting) {
+    case RingSetting::CreaseRelative:
+      return state.crease;
+    case RingSetting::CreaseExtend:
+      return state.crease && state.crease_domain == 1;
+    case RingSetting::CreaseCreate:
+    case RingSetting::CreaseNamed:
+      return state.crease_sets_available && state.crease_selection != 0;
+    case RingSetting::CreaseRecall:
+      return state.crease_sets_available;
     case RingSetting::Smoothing:
     case RingSetting::Half:
     case RingSetting::Percent:
@@ -2402,6 +2511,76 @@ static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
   root.kind = MenuKind::Menu;
   root.presentation = "radial";
   root.enabled = true;
+  if (state.crease) {
+    MenuNode sets{};
+    sets.id = "tools.crease.sets";
+    sets.direction = "N";
+    sets.label = zh ? "折痕选择集" : "Crease Sets";
+    sets.presentation = "radial";
+    sets.enabled = state.crease_sets_available;
+    sets.kind = sets.enabled ? MenuKind::Menu : MenuKind::Disabled;
+    for (const RingChoice &choice : crease_choices) {
+      MenuNode item{};
+      item.id = item.command = choice.id;
+      item.direction = choice.direction;
+      item.label = zh ? choice.zh : choice.en;
+      item.enabled = ring_choice_enabled(state, choice.setting);
+      item.kind = item.enabled ? MenuKind::Command : MenuKind::Disabled;
+      if (ELEM(choice.setting, RingSetting::CreaseRelative, RingSetting::CreaseExtend)) {
+        item.indicator = "checkbox";
+        item.checked = choice.setting == RingSetting::CreaseRelative ? state.crease_relative :
+                                                                      item.enabled && state.crease_extend;
+        if (!item.enabled) {
+          item.reason = zh ? "仅适用于边选择" : "Available in edge selection mode";
+        }
+        root.children.push_back(std::move(item));
+      }
+      else if (sets.enabled) {
+        if (!item.enabled) {
+          item.reason = zh ? "请先选点或边" : "Select vertices or edges first";
+        }
+        sets.children.push_back(std::move(item));
+      }
+    }
+    root.children.push_back(std::move(sets));
+    snapshot.menus.push_back(std::move(root));
+    return;
+  }
+  if (state.target_weld) {
+    MenuNode list{};
+    list.id = "tools.target_weld_menu";
+    list.kind = MenuKind::Menu;
+    list.presentation = "list";
+    list.enabled = true;
+    for (const RingChoice &choice : weld_choices) {
+      MenuNode item{};
+      item.id = item.command = choice.id;
+      item.direction = choice.direction;
+      item.label = zh ? choice.zh : choice.en;
+      item.kind = MenuKind::Command;
+      item.enabled = true;
+      if (!item.direction.empty()) {
+        item.indicator = "radio";
+        item.checked = state.merge_to_center == (choice.setting == RingSetting::WeldCenter);
+        root.children.push_back(std::move(item));
+        continue;
+      }
+      if (choice.setting == RingSetting::WeldUV) {
+        item.indicator = "checkbox";
+        item.checked = state.preserve_uvs;
+      }
+      else {
+        MenuNode divider{};
+        divider.id = "tools.target_weld_menu.separator";
+        divider.kind = MenuKind::Separator;
+        list.children.push_back(std::move(divider));
+      }
+      list.children.push_back(std::move(item));
+    }
+    snapshot.menus.push_back(std::move(root));
+    snapshot.menus.push_back(std::move(list));
+    return;
+  }
   MenuNode count{};
   count.id = state.offset ? "tools.offset_loop.amount" : "tools.loopcut.count";
   count.presentation = "radial";
@@ -2513,6 +2692,71 @@ static bool ring_menu_apply(bContext *C, const RingMenuState &expected, const Ri
       !ring_choice_enabled(state, setting))
   {
     return false;
+  }
+  if (state.crease) {
+    if (ELEM(setting, RingSetting::CreaseCreate, RingSetting::CreaseNamed, RingSetting::CreaseRecall)) {
+      const char *action = setting == RingSetting::CreaseCreate ? "CREATE" :
+                           setting == RingSetting::CreaseNamed ? "NAMED" : "RECALL";
+      PointerRNA props = WM_operator_properties_create(crease_sets_operator);
+      PropertyRNA *prop = RNA_struct_find_property(&props, "action");
+      int value;
+      if (!prop || RNA_property_type(prop) != PROP_ENUM ||
+          !RNA_property_enum_value(C, &props, prop, action, &value))
+      {
+        WM_operator_properties_free(&props);
+        return false;
+      }
+      RNA_enum_set(&props, "action", value);
+      const wmOperatorStatus result = WM_operator_name_call(
+          C, crease_sets_operator, wm::OpCallContext::InvokeDefault, &props, nullptr);
+      WM_operator_properties_free(&props);
+      return (result & (OPERATOR_FINISHED | OPERATOR_RUNNING_MODAL)) != 0;
+    }
+    if (!ELEM(setting, RingSetting::CreaseRelative, RingSetting::CreaseExtend)) {
+      return false;
+    }
+    wmOperatorType *ot = WM_operatortype_find(crease_operator, false);
+    PointerRNA props;
+    WM_toolsystem_ref_properties_ensure_from_operator(WM_toolsystem_ref_from_context(C), ot, &props);
+    if (setting == RingSetting::CreaseRelative) {
+      RNA_boolean_set(&props, "relative_mode", !state.crease_relative);
+    }
+    else {
+      RNA_boolean_set(&props, "extend_selection", !state.crease_extend);
+    }
+    ED_area_tag_redraw(CTX_wm_area(C));
+    WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+    return true;
+  }
+  if (state.target_weld) {
+    if (!ELEM(setting, RingSetting::WeldCenter, RingSetting::WeldTarget,
+              RingSetting::WeldUV, RingSetting::WeldReset))
+    {
+      return false;
+    }
+    const bool center = setting == RingSetting::WeldCenter;
+    if (ELEM(setting, RingSetting::WeldCenter, RingSetting::WeldTarget) &&
+        center == state.merge_to_center)
+    {
+      return true;
+    }
+    wmOperatorType *ot = WM_operatortype_find(weld_operator, false);
+    PointerRNA props;
+    WM_toolsystem_ref_properties_ensure_from_operator(WM_toolsystem_ref_from_context(C), ot, &props);
+    if (setting == RingSetting::WeldReset) {
+      RNA_boolean_set(&props, "merge_to_center", false);
+      RNA_boolean_set(&props, "preserve_uvs", true);
+      RNA_float_set(&props, "pick_radius_scale", 1.0f);
+    }
+    else if (setting == RingSetting::WeldUV) {
+      RNA_boolean_set(&props, "preserve_uvs", !state.preserve_uvs);
+    }
+    else {
+      RNA_boolean_set(&props, "merge_to_center", center);
+    }
+    ED_area_tag_redraw(CTX_wm_area(C));
+    WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+    return true;
   }
   if (state.connect) {
     if (!ELEM(setting, RingSetting::ConnectDrag, RingSetting::ConnectPreview)) {
@@ -2819,7 +3063,7 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   }
   if (data.tool_root == loopcut_root || data.tool_root == offset_root ||
       data.tool_root == edge_slide_root || data.tool_root == quad_draw_root ||
-      data.tool_root == connect_root)
+      data.tool_root == connect_root || data.tool_root == weld_root || data.tool_root == crease_root)
   {
     if (data.tool_root == ring_menu_root(data.ring_state) &&
         data.direct_context_session && leaf.enabled && leaf.kind == MenuKind::Command &&
@@ -3443,7 +3687,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
   const bool knife = tool_root == knife_root;
   const bool loopcut = tool_root == loopcut_root || tool_root == offset_root ||
                        tool_root == edge_slide_root || tool_root == quad_draw_root ||
-                       tool_root == connect_root;
+                       tool_root == connect_root || tool_root == weld_root || tool_root == crease_root;
   const bool personal = personal_marking_root(tool_root);
   const bool tool = key_mark || personal || mask || knife || loopcut ||
                     tool_root == "tools.select" || tool_root == "tools.move" ||
@@ -3559,7 +3803,8 @@ static wmOperatorStatus start_hotbox(bContext *C,
       continue;
     }
     if (!paint_space && tool_root != edge_slide_root && tool_root != quad_draw_root &&
-        tool_root != connect_root && handler.type == WM_HANDLER_TYPE_OP &&
+        tool_root != connect_root && tool_root != weld_root && tool_root != crease_root &&
+        handler.type == WM_HANDLER_TYPE_OP &&
         (tool_root.empty() || (modeling && !object_modeling) || (direct_context && !conversion)) &&
         WM_modal_tool_browse(C, reinterpret_cast<const wmEventHandler_Op *>(&handler), event))
     {

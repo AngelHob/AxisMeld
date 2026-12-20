@@ -22,6 +22,7 @@
 
 #include "GPU_state.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_clip.hh"
 #include "ED_image.hh"
 #include "ED_screen.hh"
@@ -2153,6 +2154,30 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
       options |= CTX_OBMODE_XFORM_OBDATA | CTX_NO_PET;
     }
   }
+  t->axismeld_crease_mode = AxisMeldCreaseMode::Native;
+  t->axismeld_extend_selection = false;
+  t->axismeld_crease_started = false;
+  t->axismeld_crease_mean = 0.0f;
+  /* The edge conversion runs before transform_mode_init. Never read a tool's last-used
+   * properties for ordinary crease operators or generic transform calls. */
+  if (ELEM(mode, TFM_EDGE_CREASE, TFM_VERT_CREASE) &&
+      (prop = RNA_struct_find_property(op->ptr, "axismeld_crease_mode")) &&
+      RNA_property_is_set(op->ptr, prop))
+  {
+    t->axismeld_crease_mode = AxisMeldCreaseMode(RNA_property_enum_get(op->ptr, prop));
+    if (t->axismeld_crease_mode != AxisMeldCreaseMode::Native) {
+      const View3D *view = CTX_wm_view3d(C);
+      if ((!event && !RNA_struct_property_is_set(op->ptr, "value")) ||
+          CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH ||
+          (view && (view->localvd || ed::mesh::isolate::active_session(view))))
+      {
+        return false;
+      }
+      t->axismeld_extend_selection = mode == TFM_EDGE_CREASE &&
+                                     RNA_boolean_get(op->ptr, "axismeld_extend_selection");
+      options |= CTX_NO_PET;
+    }
+  }
   t->options = eTContext(options);
 
   t->mode = eTfmMode(mode);
@@ -2407,10 +2432,30 @@ wmOperatorStatus transformEnd(bContext *C, TransInfo *t)
   t->context = C;
 
   if (!ELEM(t->state, TRANS_STARTING, TRANS_RUNNING)) {
+    /* A vertical motion or modifier event alone must not flatten mixed weights or
+     * register the untouched average as a replayable absolute operation. */
+    if ((t->flag & T_MODAL) && t->axismeld_crease_mode != AxisMeldCreaseMode::Native &&
+        !t->axismeld_crease_started)
+    {
+      t->state = TRANS_CANCEL;
+    }
     /* Handle restoring objects. */
     if (t->state == TRANS_CANCEL) {
       exit_code = OPERATOR_CANCELLED;
       restoreTransObjects(t); /* Calls #recalc_data(). */
+      if (t->axismeld_crease_mode != AxisMeldCreaseMode::Native) {
+        FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+          if (tc->axismeld_crease_created) {
+            BMesh *bm = BKE_editmesh_bmesh_get_for_write(tc->obedit);
+            if (t->mode == TFM_EDGE_CREASE) {
+              BM_data_layer_free_named(bm, &bm->edata, "crease_edge");
+            }
+            else {
+              BM_data_layer_free_named(bm, &bm->vdata, "crease_vert");
+            }
+          }
+        }
+      }
     }
     else {
       if (t->flag & T_CLNOR_REBUILD) {

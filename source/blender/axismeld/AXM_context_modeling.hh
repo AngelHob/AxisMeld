@@ -179,6 +179,9 @@ inline std::string_view companion_root(const std::string_view root)
   if (root == bezier_anchor_root) {
     return bezier_menu;
   }
+  if (root == "tools.target_weld") {
+    return "tools.target_weld_menu";
+  }
   if (root == control_rmb_root) {
     return control_rmb_menu;
   }
@@ -192,6 +195,9 @@ inline std::string_view companion_owner(const std::string_view id)
 {
   if (id == bezier_menu || id.starts_with("context.bezier_menu.")) {
     return bezier_menu;
+  }
+  if (id == "tools.target_weld_menu" || id.starts_with("tools.target_weld_menu.")) {
+    return "tools.target_weld_menu";
   }
   if (id == control_rmb_menu || id.starts_with("context.control_menu.")) {
     return control_rmb_menu;

@@ -260,6 +260,70 @@ def _finish(build):
     return tuple(f[::-1] if reverse else f for f in faces)
 
 
+def _clear_corner(picker, face):
+    """Clip visible mesh segments against the convex projected quad."""
+    xy = picker.co2d
+    corners = {p.vert for p in face if p.vert is not None}
+    sides = {frozenset((a.vert, b.vert)) for a, b in _pairs(face)}
+    center = sum((p.xy for p in face), Vector((0, 0))) * 0.25
+    planes = []
+    for a, b in _pairs(face):
+        n = _perp(b.xy - a.xy)
+        planes.append((a.xy, n if n.dot(center - a.xy) > 0 else -n))
+    left, right = min(p.xy.x for p in face), max(p.xy.x for p in face)
+    bottom, top = min(p.xy.y for p in face), max(p.xy.y for p in face)
+    for v, p in xy.items():
+        if (v not in corners and left <= p.x <= right and bottom <= p.y <= top and
+                all((p - a).dot(n) >= -1e-4 for a, n in planes)):
+            _guard(not picker.visible(v))
+    for edge in picker.bm.edges:
+        u, v = edge.verts
+        a, b = xy.get(u), xy.get(v)
+        if (a is None or b is None or edge.hide or
+                (a.x < left and b.x < left) or (a.x > right and b.x > right) or
+                (a.y < bottom and b.y < bottom) or (a.y > top and b.y > top)):
+            continue
+        if u in corners and v in corners and frozenset((u, v)) in sides:
+            continue
+        lo, hi = 0.0, 1.0
+        for origin, n in planes:
+            da, db = (a - origin).dot(n), (b - origin).dot(n)
+            # Exact end contacts at an existing corner are allowed.
+            if abs(da) <= 1e-4:
+                da = 0.0
+            if abs(db) <= 1e-4:
+                db = 0.0
+            if da < 0 and db < 0:
+                break
+            if da < 0:
+                lo = max(lo, da / (da - db))
+            elif db < 0:
+                hi = min(hi, da / (da - db))
+            if lo > hi:
+                break
+        else:
+            if (hi == 0 and u in corners) or (lo == 1 and v in corners):
+                continue
+            _guard(not (picker.visible(u) and picker.visible(v)))
+
+
+def _corner(picker, vertex, delta, weld):
+    _guard(_open(vertex) and vertex.is_boundary)
+    edges = [e for e in vertex.link_edges if e.is_boundary]
+    _guard(len(edges) == 2)
+    a, b = (e.other_vert(vertex) for e in edges)
+    _guard(_open(a) and _open(b) and picker.visible(a) and picker.visible(b))
+    _guard(picker.bm.edges.get((a, b)) is None)
+    _guard(all(_outside(picker, e, delta).dot(delta) > 0.5 for e in edges))
+    build = _Build(picker, weld)
+    tip = build.point(picker.co2d[vertex] + delta, vertex, (a, vertex, b))
+    _guard(tip.vert is None or picker.bm.edges.get((vertex, tip.vert)) is None)
+    build.faces.append((build.old(a), build.old(vertex), build.old(b), tip))
+    result = _finish(build)
+    _clear_corner(picker, result[0])
+    return result
+
+
 def plan(picker, start, path, mode, width, weld):
     """Return an event-local tuple of quads, or None without editing the mesh."""
     try:
@@ -267,6 +331,15 @@ def plan(picker, start, path, mode, width, weld):
                isfinite(width) and width > 0 and isfinite(weld) and weld >= 0)
         radius = 12.0 * bpy.context.preferences.system.ui_scale
         edge, _ = picker.nearest_edge(start, radius)
+        if mode == 'EDGE':
+            vertex = picker.nearest_vert(start, radius)
+            if vertex is not None and (edge is None or vertex in edge.verts):
+                try:
+                    return _corner(picker, vertex, path[-1] - start, weld)
+                except (ArithmeticError, IndexError, ReferenceError, RuntimeError, ValueError):
+                    # No mesh writes yet. Retry the original drag with a fresh build.
+                    if edge is None:
+                        return None
         build = _Build(picker, weld)
         if edge is not None:
             build.extend(edge, path[-1] - start, mode)

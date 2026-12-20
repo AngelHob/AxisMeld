@@ -897,6 +897,7 @@ class _defs_edit_mesh:
 
         return dict(
             idname="builtin.axismeld_crease",
+            operator="axismeld.crease_drag",
             label="Crease Tool",
             description="Select vertices or edges, then drag with the middle mouse button to adjust creases",
             icon="ops.mesh.axismeld_crease",
@@ -925,11 +926,13 @@ class _defs_edit_mesh:
     def target_weld():
         def draw_settings(_context, layout, tool):
             props = tool.operator_properties("mesh.axismeld_target_weld")
-            layout.prop(props, "merge_to_center")
+            layout.prop(props, "merge_to_center", text="Merge to Center")
+            layout.prop(props, "preserve_uvs", text="Preserve UVs")
             layout.prop(props, "pick_radius_scale")
 
         return dict(
             idname="builtin.axismeld_target_weld",
+            operator="mesh.axismeld_target_weld",
             draw_settings=draw_settings,
             label="Target Weld",
             description="Drag within one mesh to weld vertices or boundary edges at the target or midpoint",

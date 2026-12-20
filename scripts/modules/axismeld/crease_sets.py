@@ -8,7 +8,7 @@ import bmesh
 import bpy
 from bpy.props import EnumProperty, FloatProperty, StringProperty
 
-from . import component_sets, set_management
+from . import component_sets, popup_choices, set_management
 
 _ATTR = {'EDGE': 'crease_edge', 'POINT': 'crease_vert'}
 _MODE = {(True, False, False): 'POINT', (False, True, False): 'EDGE'}
@@ -217,4 +217,77 @@ class AXISMELD_OT_crease_set(bpy.types.Operator):
             self.cancel(context)
 
 
-classes = (AXISMELD_OT_crease_set,)
+class AXISMELD_OT_crease_quick_set(bpy.types.Operator):
+    """Route tool actions to the component set operators that own undo."""
+    bl_idname = 'axismeld.crease_quick_set'
+    bl_label = 'Crease Selection Sets'
+    bl_options = {'INTERNAL'}
+    bl_property = 'choice'
+
+    action: EnumProperty(items=(('CREATE', 'Create Set', '', 0),
+                                ('NAMED', 'Create Named Set', '', 1),
+                                ('RECALL', 'Select Set', '', 2)),
+                         options={'HIDDEN', 'SKIP_SAVE'})
+    choice_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    choice: EnumProperty(items=popup_choices.items('choice'), options={'SKIP_SAVE'},
+                         translation_context='AXISMELD_SET_NAME')
+
+    @classmethod
+    def poll(cls, context):
+        return (bpy.ops.axismeld.crease_drag.poll() and bpy.ops.axismeld.crease_set.poll() and
+                bpy.ops.axismeld.component_set.poll())
+
+    def _reject(self, context):
+        self.report({'WARNING'}, _t(context, 'Check set, visible members and edit context',
+                                    '请检查选择集、可见成员和编辑环境'))
+        return {'CANCELLED'}
+
+    def invoke(self, context, event):
+        try:
+            if self.action == 'RECALL':
+                self._source = _stamp(context)
+                choices = []
+                for token, name, domain in component_sets.rows(context):
+                    if domain in _ATTR:
+                        kind = _t(context, 'Edges', '边') if domain == 'EDGE' else _t(context, 'Vertices', '点')
+                        choices.append((token, f'{kind} · {name}', ''))
+                if not choices:
+                    self.report({'INFO'}, _t(context, 'No vertex or edge sets on this mesh',
+                                             '此网格没有点集或边集'))
+                    return {'CANCELLED'}
+                popup_choices.bind(self, choice=choices)
+                context.window_manager.invoke_search_popup(self)
+                return {'RUNNING_MODAL'}
+
+            if not _selection(context):
+                self.report({'WARNING'}, _t(context, 'Select vertices or edges in one mode',
+                                            '请在单一点或边模式中选择成员'))
+                return {'CANCELLED'}
+            if self.action == 'NAMED':
+                status = bpy.ops.axismeld.crease_set('INVOKE_DEFAULT', True, page='CREATE')
+                return {'FINISHED'} if 'RUNNING_MODAL' in status else status
+            if self.action != 'CREATE':
+                return {'CANCELLED'}
+            source, owners, _ = _stamp(context)
+            names = {name for _, name, _ in component_sets.rows(context)}
+            name = next(f'creaseSet{i}' for i in range(1, len(names) + 2) if f'creaseSet{i}' not in names)
+            return bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='CREATE',
+                                                   source=source, owners=owners, name=name)
+        except _ERRORS:
+            return self._reject(context)
+
+    def execute(self, context):
+        try:
+            token = self.choice
+            if (self.action != 'RECALL' or not self.poll(context) or
+                    getattr(self, '_source', None) != _stamp(context) or
+                    not any(candidate == token for candidate, _, _ in self._popup_choices['choice'])):
+                return self._reject(context)
+            return bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='SELECT',
+                                                   source=self._source[0], owners=self._source[1],
+                                                   token=token)
+        except _ERRORS:
+            return self._reject(context)
+
+
+classes = (AXISMELD_OT_crease_set, AXISMELD_OT_crease_quick_set)

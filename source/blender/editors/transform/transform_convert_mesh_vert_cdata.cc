@@ -59,6 +59,7 @@ static void createTransMeshVertCData(bContext * /*C*/, TransInfo *t)
   BLI_assert(ELEM(t->mode, TFM_BWEIGHT, TFM_VERT_CREASE));
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {
     BMEditMesh *em = BKE_editmesh_from_object(tc->obedit);
+    tc->axismeld_crease_created = false;
     BMesh *bm = BKE_editmesh_bmesh_get_for_write(tc->obedit);
     BMVert *eve;
     BMIter iter;
@@ -85,6 +86,7 @@ static void createTransMeshVertCData(bContext * /*C*/, TransInfo *t)
     else {
       if (!CustomData_has_layer_named(&bm->vdata, CD_PROP_FLOAT, "crease_vert")) {
         BM_data_layer_add_named(bm, &bm->vdata, CD_PROP_FLOAT, "crease_vert");
+        tc->axismeld_crease_created = t->axismeld_crease_mode != AxisMeldCreaseMode::Native;
       }
       cd_offset = CustomData_get_offset_named(&bm->vdata, CD_PROP_FLOAT, "crease_vert");
     }

@@ -6,6 +6,22 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Merge to Target': '向目标合并',
+    'Adjust UVs to preserve texture placement on the faces moved by Target Weld': '焊接时校正受影响面的 UV，尽量保持原贴图位置',
+    'Cannot preserve UVs on this selection. Weld cancelled': '无法保留此选区的 UV，已取消焊接',
+    'Could not weld all components. Mesh restored': '无法焊接全部组件，网格已还原',
+    'Choose a continuous source boundary and a matching target path': '请拖动连续的边界链，目标边界需能逐边对应',
+    'Crease (Absolute)': '折痕（绝对）',
+    'Crease (Relative)': '折痕（相对）',
+    'Crease Selection Sets': '折痕选择集',
+    'Create Named Set': '命名创建选择集',
+    'Select Set': '选择集合成员',
+    'Extend to Creased Edges': '扩展到相连折痕边',
+    'Include connected visible creased edges without changing selection': '同时修改相连的可见折痕边，保留原选区',
+    'Crease Mode': '折痕模式',
+    'Use the native crease gesture': '使用原生折痕手势',
+    'Set one crease weight': '将折痕设为同一权重',
+    'Offset each crease weight': '分别偏移各自的折痕权重',
     'Width Divisions': '宽度分段',
     'Height Divisions': '高度分段',
     'Section Radius': '截面半径',

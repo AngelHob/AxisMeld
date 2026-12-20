@@ -39,7 +39,40 @@ def can_edit(context, domain):
                 (attr is None or (attr.domain == domain and attr.data_type == 'FLOAT')))
 
 
-def _capture(context, domain):
+def _tool_properties(context):
+    tool = context.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
+    if not tool or tool.idname != TOOL:
+        raise ValueError
+    return tool.operator_properties('axismeld.crease_drag')
+
+
+def _settings(context, domain):
+    props = _tool_properties(context)
+    return props.relative_mode, domain == 'EDGE' and props.extend_selection
+
+
+def _connected_edges(seeds, layer):
+    # Preserve the seeds as a prefix even if two selections cover the same chain.
+    ordered = list(seeds)
+    seen = set(seeds)
+    visited = set()
+    for edge in ordered:
+        for vert in edge.verts:
+            if vert.hide:
+                raise ValueError
+            if vert in visited:
+                continue
+            visited.add(vert)
+            for other in vert.link_edges:
+                if other in seen or other.hide or other.other_vert(vert).hide:
+                    continue
+                seen.add(other)
+                if other[layer] > 0:
+                    ordered.append(other)
+    return tuple(ordered)
+
+
+def _capture(context, domain, extend=False):
     if not can_edit(context, domain):
         raise ValueError
     obj = context.edit_object
@@ -53,12 +86,15 @@ def _capture(context, domain):
     selected = tuple(item for item in seq if item.select and not item.hide)
     if not selected or len(selected) != (mesh.total_vert_sel if domain == 'POINT' else mesh.total_edge_sel):
         raise ValueError
+    seed_count = len(selected)
+    if extend and domain == 'EDGE' and layer is not None:
+        selected = _connected_edges(selected, layer)
     weights = (array('f', (item[layer] for item in selected)) if layer is not None else
                array('f', [0]) * len(selected))
     if not all(0 <= v <= 1 for v in weights):
         raise ValueError
     identity = (obj.session_uid, mesh.session_uid, context.space_data.as_pointer(), domain,
-                len(bm.verts), len(bm.edges), len(bm.faces), layer is not None)
+                len(bm.verts), len(bm.edges), len(bm.faces), layer is not None, seed_count)
     return identity, selected, weights
 
 
@@ -103,20 +139,36 @@ def draw_settings(context, layout):
     if not domain:
         layout.label(text=_text(context, 'Use vertex or edge mode', '请切换到点或边模式'), translate=False)
         return
+    try:
+        props = _tool_properties(context)
+    except _ERRORS:
+        return
+    header = context.region.type == 'TOOL_HEADER'
+    # One control, shared with the marking menu. Off means an absolute weight.
+    layout.prop(props, 'relative_mode', text=_text(context, 'Relative Mode', '相对模式'), translate=False)
+    if domain == 'EDGE':
+        label = (_text(context, 'Extend', '扩展') if header else
+                 _text(context, 'Extend to Creased Edges', '扩展到相连折痕边'))
+        layout.prop(props, 'extend_selection', text=label, translate=False)
     row = layout.row(align=True)
     row.operator_context = 'INVOKE_DEFAULT'
     label = (_text(context, 'Vertex Crease…', '点折痕…') if domain == 'POINT' else
              _text(context, 'Edge Crease…', '边折痕…'))
-    row.operator('axismeld.crease_components', text=label, translate=False,
-                 icon='VERTEX_CREASE' if domain == 'POINT' else 'EDGE_CREASE').domain = domain
-    if context.region.type != 'TOOL_HEADER':
-        layout.label(text=_text(context, 'Drag MMB on selection', '选中后中键拖动'), translate=False)
+    op = row.operator('axismeld.crease_components', text=label, translate=False,
+                      icon='VERTEX_CREASE' if domain == 'POINT' else 'EDGE_CREASE')
+    op.domain = domain
+    op.from_tool = True
+    if not header:
+        layout.label(text=_text(context, 'MMB drag · Weight 0–1', '中键拖动 · 权重 0–1'), translate=False)
 
 
 class AXISMELD_OT_crease_drag(bpy.types.Operator):
     bl_idname = 'axismeld.crease_drag'
     bl_label = 'Adjust Selected Creases'
     bl_options = {'INTERNAL'}
+
+    relative_mode: BoolProperty(name='Relative Mode', default=False)
+    extend_selection: BoolProperty(name='Extend to Creased Edges', default=False)
 
     @classmethod
     def poll(cls, context):
@@ -132,9 +184,12 @@ class AXISMELD_OT_crease_drag(bpy.types.Operator):
                                           '请选择点或边，并关闭比例编辑'))
             return {'CANCELLED'}
         try:
-            _capture(context, domain)
+            relative, extend = _settings(context, domain)
+            _capture(context, domain, extend)
             op = bpy.ops.transform.vert_crease if domain == 'POINT' else bpy.ops.transform.edge_crease
-            result = op('INVOKE_DEFAULT', True)
+            result = op('INVOKE_DEFAULT', True,
+                        axismeld_crease_mode='RELATIVE' if relative else 'ABSOLUTE',
+                        axismeld_extend_selection=extend, release_confirm=True)
         except _ERRORS:
             return {'CANCELLED'}
         # The native transform owns the modal handler and undo step.
@@ -148,6 +203,7 @@ class AXISMELD_OT_crease_components(bpy.types.Operator):
 
     domain: EnumProperty(items=(('POINT', 'Vertices', ''), ('EDGE', 'Edges', '')),
                          options={'SKIP_SAVE', 'HIDDEN'})
+    from_tool: BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})
     relative: BoolProperty(options={'SKIP_SAVE'})
     weight: FloatProperty(min=0, max=1, default=0.5, precision=4, options={'SKIP_SAVE'})
     delta: FloatProperty(min=-1, max=1, precision=4, options={'SKIP_SAVE'})
@@ -169,7 +225,11 @@ class AXISMELD_OT_crease_components(bpy.types.Operator):
             return self._reject(context)
         try:
             with menubar_runtime._override(source):
-                self._state = _capture(context, self.domain)
+                self._tool_state = _settings(context, self.domain) if self.from_tool else None
+                self._extend = False
+                if self._tool_state is not None:
+                    self.relative, self._extend = self._tool_state
+                self._state = _capture(context, self.domain, self._extend)
         except _ERRORS:
             return self._reject(context)
         values = self._state[2]
@@ -184,8 +244,9 @@ class AXISMELD_OT_crease_components(bpy.types.Operator):
     def draw(self, context):
         ui = self.layout
         lo, hi = self._range
-        ui.label(text=_text(context, 'Selected / current weights', '选中数量 / 当前权重') +
-                 f'   {len(self._state[2])}   {lo:.4g} – {hi:.4g}', translate=False)
+        label = (_text(context, 'Edges including connected creases', '影响边数（含相连折痕边）')
+                 if self._extend else _text(context, 'Selected / current weights', '选中数量 / 当前权重'))
+        ui.label(text=label + f'   {len(self._state[2])}   {lo:.4g} – {hi:.4g}', translate=False)
         ui.prop(self, 'relative', text=_text(context, 'Adjust each value', '逐项增减'), translate=False)
         if self.relative:
             ui.prop(self, 'delta', text=_text(context, 'Delta', '增量'), translate=False)
@@ -199,7 +260,9 @@ class AXISMELD_OT_crease_components(bpy.types.Operator):
             return self._reject(context)
         try:
             with menubar_runtime._override(source):
-                current = _capture(context, self.domain)
+                if self._tool_state is not None and _settings(context, self.domain) != self._tool_state:
+                    return self._reject(context)
+                current = _capture(context, self.domain, self._extend)
                 if current != self._state:
                     return self._reject(context)
                 _, items, values = current

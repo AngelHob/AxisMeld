@@ -706,6 +706,8 @@ struct TransDataContainer {
   int data_mirror_len;
   /** Total number of transformed gp-frames. */
   int data_gpf_len;
+  /** Remove only the layer created by the current crease tool on cancel. */
+  bool axismeld_crease_created;
 
   Object *obedit;
 
@@ -827,6 +829,8 @@ struct TransDataContainer {
   }
 };
 
+enum class AxisMeldCreaseMode : uint8_t { Native, Absolute, Relative };
+
 struct TransInfo {
   TransDataContainer *data_container;
   int data_container_len;
@@ -864,6 +868,10 @@ struct TransInfo {
   /** Held Maya snap modifiers exist only for this transform, never in ToolSettings. */
   AxisMeldSnapState axismeld_snap;
   AxisMeldPivotStart axismeld_pivot;
+  AxisMeldCreaseMode axismeld_crease_mode;
+  bool axismeld_extend_selection;
+  bool axismeld_crease_started;
+  float axismeld_crease_mean;
   /** Captured once for this mesh drag. Zero keeps native mesh mirror settings. */
   uint8_t axismeld_world_mirror_axis;
   /** Original world-space handle position. A zero stamp means native pivot behavior. */
