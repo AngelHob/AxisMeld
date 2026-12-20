@@ -32,8 +32,15 @@ ENTRIES = {
                                    (('target_weld', 'MergeVertexTool', 'MergeVertexToolOptions'),)),
 }
 BY_OBJECT = {entry.object_command: body + '.options' for body, entry in ENTRIES.items() if entry.object_command}
+LAYOUT_HINT = 'This tool is available in the Maya layout.'
 QUAD_HINT = 'Quad Draw requires one editable local mesh with single-user data and no shape keys'
 APPEND_HINT = 'Click an open edge, add corners or boundary edges, then press Enter to append a face'
+
+
+def maya_tools_visible(context):
+    """The tools are registered per workspace, independently of the active keymap."""
+    return bool(not context.preferences.view.use_axismeld_blender_ui and context.workspace and
+                context.workspace.get('axismeld_maya_layout') == 1)
 
 
 def quad_target(objects):

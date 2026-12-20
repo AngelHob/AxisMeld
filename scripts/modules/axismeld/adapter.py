@@ -291,6 +291,9 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
             return False, 'Component modeling hotbox is unavailable in this context'
     if command in {'tool.empty_poly_build', 'tool.empty_poly_build.options'}:
         from . import empty_poly_build
+        from .modeling_tool_entries import LAYOUT_HINT, maya_tools_visible
+        if not maya_tools_visible(context):
+            return False, LAYOUT_HINT
         if empty_poly_build.allowed(context, show_options=command.endswith('.options')):
             return True, ''
         return False, 'Deselect all objects in an editable 3D viewport'

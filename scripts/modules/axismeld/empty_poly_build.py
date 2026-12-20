@@ -23,7 +23,7 @@ def allowed(context, *, show_options=False, reference=None):
             context.region.type == 'WINDOW' and context.region_data and view and
             view.type == 'VIEW_3D' and not view.local_view and not view.use_local_collections and
             view.show_object_viewport_mesh and view.show_object_select_mesh and
-            not context.preferences.view.use_axismeld_blender_ui and
+            modeling_tool_entries.maya_tools_visible(context) and
             getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME and
             context.scene and collection and not collection.hide_viewport and not collection.hide_select and
             all(item.is_editable and not item.library and not item.override_library

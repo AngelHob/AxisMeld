@@ -572,6 +572,11 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if call.operator == 'axismeld.paint_transfer_attributes':
         from . import transfer_weight_paint
         return transfer_weight_paint.available(context, options=command.endswith('.options'))
+    if context.mode == 'EDIT_MESH' and command in {'tool.mesh_crease', 'tool.mesh_connect', 'tool.mesh_target_weld'}:
+        from .modeling_tool_entries import LAYOUT_HINT, maya_tools_visible
+        if context.preferences.view.use_axismeld_blender_ui or (command == 'tool.mesh_crease' and
+                                                               not maya_tools_visible(context)):
+            return False, LAYOUT_HINT
     if call.operator == 'axismeld.mesh_tool_settings':
         from . import modeling_tool_settings
         return modeling_tool_settings.available(context, command, cache=cache)

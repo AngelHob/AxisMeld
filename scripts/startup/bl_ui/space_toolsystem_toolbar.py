@@ -4361,11 +4361,11 @@ class VIEW3D_PT_tools_active(ToolSelectPanelHelper, Panel):
                 if ((item is _defs_edit_mesh.target_weld or item is _defs_edit_mesh.axismeld_connect) and context and
                         context.preferences.view.use_axismeld_blender_ui):
                     continue
-                if (item in (_defs_edit_mesh.crease, _defs_edit_mesh.axismeld_quad_draw,
-                             _defs_edit_mesh.axismeld_append) and context and
-                        (context.preferences.view.use_axismeld_blender_ui or
-                         not context.workspace or context.workspace.get('axismeld_maya_layout') != 1)):
-                    continue
+                if context and item in (_defs_edit_mesh.crease, _defs_edit_mesh.axismeld_quad_draw,
+                                        _defs_edit_mesh.axismeld_append):
+                    from axismeld.modeling_tool_entries import maya_tools_visible
+                    if not maya_tools_visible(context):
+                        continue
                 if not (type(item) is ToolDef) and callable(item):
                     yield from item(context)
                 else:

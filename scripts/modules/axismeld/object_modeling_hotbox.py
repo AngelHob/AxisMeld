@@ -4,7 +4,9 @@
 from types import MappingProxyType
 from .polygon_display_keys import POLYGON_ROWS, POLYGON_HINT, RESET_HINT, RESET
 
-from .modeling_tool_entries import APPEND_HINT, BY_OBJECT, ENTRIES, QUAD_HINT, quad_target
+from .modeling_tool_entries import (
+    APPEND_HINT, BY_OBJECT, ENTRIES, LAYOUT_HINT, QUAD_HINT, maya_tools_visible, quad_target,
+)
 
 OBJECT_ROOT = 'context.modeling_object'
 OBJECT_MENU = 'context.modeling_object_menu'
@@ -142,6 +144,8 @@ def quad_reference(context, *, validate=False):
 
 
 def quad_edit_reason(context, editing, *, validate=False):
+    if not maya_tools_visible(context):
+        return LAYOUT_HINT
     reference = quad_reference(context, validate=validate)
     if reference is None:
         active = getattr(context.space_data, 'axismeld_quad_reference_active', None)
@@ -154,6 +158,8 @@ def quad_edit_reason(context, editing, *, validate=False):
 
 def quad_entry(context, targets, target_uid='', *, validate=False):
     """Return (source for a fresh mesh or None, refusal reason or empty string)."""
+    if not maya_tools_visible(context):
+        return None, LAYOUT_HINT
     reference = quad_reference(context, validate=validate)
     if reference is None:
         active = getattr(context.space_data, 'axismeld_quad_reference_active', None)

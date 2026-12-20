@@ -710,6 +710,7 @@ ZH_HANS = {
     'Requires a Maya 3D View in Object or Mesh Edit Mode.': '需要 Maya 三维视图中的物体模式或网格编辑模式。',
     'This version does not support per-view snap targets.': '当前版本不支持独立视图吸附目标。',
     'Requires the Maya layout and keymap.': '需要 Maya 布局和键图。',
+    'This tool is available in the Maya layout.': '此工具仅在 Maya 布局中可用。',
     'Use an idle Maya mesh view with overlays, outside isolation and clipping': '请在空闲的 Maya 网格视图中开启叠加显示，退出独立显示和裁剪',
     'Select one editable local single-user mesh or edit only eligible meshes together': '请单选本地单用户可编辑网格，或仅同时编辑符合条件的网格',
     'Each mesh needs visible faces and one active Subdivision Surface with Edit Mode and On Cage enabled': '每个网格须有可见面，且仅有一个启用编辑模式与笼上显示的细分曲面修改器',

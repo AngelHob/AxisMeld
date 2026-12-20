@@ -162,6 +162,27 @@ def suite():
         expect('knife')
 
     yield from preset('AxisMeld_Maya_2026')
+    case = os.environ.get('AXISMELD_TEST_SUITE', 'knife-return')
+    from axismeld import adapter, modeling_tool_entries
+    if case == 'knife-return':
+        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        yield from settle(20)
+        area = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
+        region = next(r for r in area.regions if r.type == 'WINDOW')
+        pointer[:] = region.x + region.width // 2, region.y + region.height // 2
+        with override():
+            assert modeling_tool_entries.maya_tools_visible(bpy.context)
+            assert adapter.available(bpy.context, 'tool.object_mesh_poly_build')[0]
+    elif case == 'knife-layout-guard':
+        with override():
+            ctx = bpy.context
+            assert not modeling_tool_entries.maya_tools_visible(ctx)
+            assert not adapter.available(ctx, 'tool.object_mesh_poly_build')[0]
+            obj = ctx.active_object
+            obj.select_set(False)
+            for command in ('tool.empty_poly_build', 'tool.empty_poly_build.options'):
+                assert not adapter.available(ctx, command)[0]
+            obj.select_set(True)
     theme = bpy.context.preferences.themes[0].user_interface
     for colors in (theme.wcol_menu, theme.wcol_menu_back, theme.wcol_menu_item):
         colors.inner = colors.inner_sel = (.8, .04, .65, 1)
@@ -186,7 +207,28 @@ def suite():
     with override():
         bpy.ops.ed.undo_push(message='Original selected quad')
 
-    if os.environ.get('AXISMELD_TEST_SUITE') == 'tool-chain':
+    if case == 'knife-layout-guard':
+        with override():
+            for command in ('tool.mesh_poly_build', 'tool.mesh_crease'):
+                assert adapter.available(bpy.context, command) == (False, modeling_tool_entries.LAYOUT_HINT)
+                assert not adapter.available(bpy.context, command + '.options')[0]
+                assert not adapter.is_tool_target(bpy.context, command)
+            assert modeling_tool_entries.append_tool(bpy.context) == 'builtin.poly_build'
+            assert adapter.available(bpy.context, 'tool.mesh_append')[0]
+        yield from activate()
+        yield from stroke()
+        yield from tap('Q', ctrl=True, shift=True)
+        expect('knife', KNIFE)
+        assert state() == original
+        yield from tap('ESC')
+        expect('knife')
+        yield from tap('Q', ctrl=True, shift=True)
+        expect('knife')
+        assert state() == original
+        print('AXISMELD_KNIFE_LAYOUT_GUARD_PASS', flush=True)
+        return
+
+    if case == 'tool-chain':
         def owners():
             return sorted(op.bl_idname for op in win.modal_operators)
 
@@ -295,13 +337,17 @@ def suite():
 
     for key, target, source in (('Q', 'select_box', 'shortcut'), ('W', 'move', 'K'),
                                 ('E', 'rotate', 'hotbox'), ('R', 'scale', 'shortcut'),
-                                ('Q', 'poly_build', 'shortcut')):
+                                ('Q', 'axismeld_quad_draw', 'shortcut')):
         yield from activate(source)
         yield from stroke()
         if target == 'select_box':
             with override():
                 bpy.ops.screen.screenshot(filepath=str(ART / 'pending-cut.png'))
-        yield from tap(key, ctrl=target == 'poly_build', shift=target == 'poly_build')
+        quad_draw = target == 'axismeld_quad_draw'
+        if quad_draw:
+            with override():
+                assert adapter.is_tool_target(bpy.context, 'tool.mesh_poly_build')
+        yield from tap(key, ctrl=quad_draw, shift=quad_draw)
         expect(target)
         check_split()
         yield from undo()
@@ -380,7 +426,12 @@ def suite():
     assert state() == original
     yield from stroke()
     yield from tap('Q', shift=True)
-    expect('knife', KNIFE)
+    expect('select_box')
+    check_split()
+    yield from undo()
+    print('PASS Shift+Q component selection confirms one cut with single Undo', flush=True)
+    yield from activate()
+    yield from stroke()
     yield from tap('RET')
     expect('knife')
     check_split()
