@@ -1598,9 +1598,8 @@ def draw_topbar(layout, context):
         layout.label(text=_t(context, 'Workspace', '工作区'))
         work = layout.row(align=True)
         # Match the stock menu labels while allowing long project names to grow the popup.
-        view = context.preferences.view
-        work.ui_units_x = 8.5 if view.use_translate_interface and view.language.startswith('zh') else 9.7
-        from .space_axismeld_workspaces import _label
+        from .space_axismeld_workspaces import _label, picker_units
+        work.ui_units_x = picker_units(context)
         work.menu('AXISMELD_MT_general_workspace', text=_label(context, context.workspace),
                   translate=False)
         locked = context.workspace.get('axismeld_layout_locked') == 1

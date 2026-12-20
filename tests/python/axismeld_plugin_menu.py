@@ -382,6 +382,9 @@ def open_view_menu(ui, name, *, compatibility=False):
         if level == 'view':
             if compatibility:
                 return
+            point = ui.target(name + '-more', 'More View Options' if english else '更多视图选项')
+            ui.event('MOUSEMOVE', 'NOTHING', point)
+            yield from settle(22)
             point = ui.target(name + '-view', 'Mesh Context Menu' if english else '网格上下文菜单')
             assert not DRAWS, DRAWS
 

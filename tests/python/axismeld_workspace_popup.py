@@ -16,6 +16,7 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--picker-only', action='store_true', help='Measure the workspace picker only')
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('The desktop replay requires Windows')
@@ -31,6 +32,7 @@ def run():
     with tempfile.TemporaryDirectory(prefix='popup-', dir=output) as temp:
         env = isolated_environment(temp)
         env['AXISMELD_TEST_ARTIFACTS'] = str(output)
+        env['AXISMELD_PICKER_ONLY'] = '1' if args.picker_only else '0'
         command = [str(binary), '--factory-startup', '--offline-mode', '--disable-autoexec',
                    '--window-border', '--window-geometry', '80', '80', '1440', '900',
                    '--enable-event-simulate', '--python-exit-code', '1', '--python', str(script)]
@@ -39,9 +41,10 @@ def run():
         result['binarySha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
     text = log.read_text(encoding='utf-8', errors='replace')
     print(text, flush=True)
+    result['pickerOnly'] = args.picker_only
 
     result['passed'] = (not result['returncode'] and not result['foreground'] and
-                        'AXISMELD_WORKSPACE_POPUP_PASS' in text and
+                        ('AXISMELD_PICKER_PASS' if args.picker_only else 'AXISMELD_WORKSPACE_POPUP_PASS') in text and
                         'Traceback' not in text and 'property not found' not in text)
     (output / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
     if not result['passed']:
@@ -79,6 +82,11 @@ class Items:
     def __init__(self):
         self.operators = []
 
+    def row(self, **kwargs):
+        child = Items()
+        child.operators = self.operators
+        return child
+
     def operator(self, identifier, **kwargs):
         from types import SimpleNamespace
         op = SimpleNamespace(identifier=identifier, **kwargs)
@@ -102,7 +110,38 @@ def inspect_menu(menu, ctx):
     return items
 
 
+def check_picker_width(path, scale, *, long_name=False):
+    """Read the factory theme button and popup from the same captured frame."""
+    import numpy as np
+
+    image = bpy.data.images.load(str(path), check_existing=False)
+    try:
+        image.colorspace_settings.name = 'Non-Color'
+        width, height = image.size
+        buffer = np.empty(width * height * 4, dtype=np.float32)
+        image.pixels.foreach_get(buffer)
+        area = buffer.reshape(height, width, 4)[::-1, -round(430 * scale):-round(15 * scale), :3]
+        rgb = np.rint(area[:round(298 * scale)] * 255).astype(np.int16)
+    finally:
+        bpy.data.images.remove(image)
+    red, green, blue = rgb[round(4 * scale):round(20 * scale)].transpose(2, 0, 1)
+    active = (blue - red > 52) & (blue > 100) & (blue - green > 30)
+    button = np.flatnonzero(active.sum(axis=0) > 1)
+    background = np.all(rgb[round(32 * scale):] == 24, axis=2)
+    panel = np.flatnonzero(background.mean(axis=0) > 0.84)
+    assert button.size > 40 and panel.size > 12, (path.name, button.size, panel.size)
+    # Include the one-pixel outline on either side of the popup.
+    trigger, popup = int(np.ptp(button)) + 1, int(np.ptp(panel)) + 3
+    print('PICKER_WIDTH', path.name, trigger, popup, flush=True)
+    assert abs(panel[-1] + 1 - button[-1]) <= 3 * scale, path.name
+    if long_name:
+        assert popup > trigger + 40 * scale, (path.name, trigger, popup)
+    else:
+        assert abs(popup - trigger) <= 12 * scale, (path.name, trigger, popup)
+
+
 def suite():
+    from bl_ui import space_axismeld_workspaces as ws
     ctx = bpy.context
     win = ctx.window
     preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
@@ -136,6 +175,49 @@ def suite():
             win.event_simulate(type='ESC', value=value)
         yield from wait()
 
+    if os.environ['AXISMELD_PICKER_ONLY'] == '1':
+        for value in (1.0, 1.5):
+            prefs.view.ui_scale = value
+            yield from wait(12)
+            scale = prefs.system.ui_scale
+            for lang in ('en_US', 'zh_HANS'):
+                prefs.view.language = lang
+                yield from wait(10)
+                with ctx.temp_override(window=win):
+                    items = inspect_menu(ui.AXISMELD_MT_general_workspace, ctx)
+                    presets = [op for op in items.operators
+                               if op.identifier == 'axismeld.workspace_profile' and op.action == 'PRESET']
+                    assert [op.target for op in presets] == list(ws.PRESETS)
+                    assert len({op.text for op in presets}) == len(presets)
+                    assert ws._label(ctx, workspace) == presets[0].text
+                    links = [op.target for op in items.operators if op.identifier == 'axismeld.workspace_menu_link']
+                    assert set(links) == ws.menu_options.TARGETS and len(links) == len(set(links))
+                yield from click(-75, 10)
+                name = 'picker-' + lang + '-' + str(scale)
+                shot(name)
+                check_picker_width(ART / (name + '.png'), scale)
+                if lang == 'zh_HANS' and scale == 1:
+                    yield from click(-44, 36)
+                    shot('gear')
+                yield from escape()
+                assert win.workspace.session_uid == identity and not win.modal_operators
+        prefs.view.ui_scale = scale = 1.0
+        yield from wait(12)
+        with ctx.temp_override(window=win):
+            assert bpy.ops.workspace.duplicate('EXEC_DEFAULT', False) == {'FINISHED'}
+        yield from wait(12)
+        label = '制作镜头 Long Project Workspace 012'
+        win.workspace.name = label
+        with ctx.temp_override(window=win):
+            rows = inspect_menu(ui.AXISMELD_MT_general_workspace, ctx).operators
+            assert any(op.identifier == 'axismeld.choose_workspace' and op.name == label for op in rows)
+        yield from click(-75, 10)
+        shot('project-long')
+        check_picker_width(ART / 'project-long.png', scale, long_name=True)
+        yield from escape()
+        print('AXISMELD_PICKER_PASS', flush=True)
+        return
+
     expected = ('MODELING', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING')
 
     def check_sets(active):
@@ -155,12 +237,21 @@ def suite():
             items = inspect_menu(ui.AXISMELD_MT_general_workspace, ctx)
             ids = [op.identifier for op in items.operators]
             assert ids.count('workspace.duplicate') == ids.count('axismeld.rename_workspace') == 1
-            actions = [op.action for op in items.operators if op.identifier == 'axismeld.workspace_profile']
-            assert actions.count('PRESET') == 7 and {'SAVE', 'RESET'} <= set(actions)
+            profiles = [op for op in items.operators if op.identifier == 'axismeld.workspace_profile']
+            assert [op.target for op in profiles if op.action == 'PRESET'] == list(ws.PRESETS)
+            assert {'SAVE', 'RESET'} <= {op.action for op in profiles}
+            links = [op.target for op in items.operators if op.identifier == 'axismeld.workspace_menu_link']
+            assert links == [key for key in ws.PRESETS if key in ws.menu_options.TARGETS]
+            assert ids[-1] == 'axismeld.rename_workspace'
         yield from click(-75, 10)
         shot('workspace-' + language)
         if language == 'zh_HANS':
-            yield from click(-107, 249)
+            # Renaming follows all presets and project groups, so its absolute row varies.
+            for key in ('END', 'RET'):
+                for value in ('PRESS', 'RELEASE'):
+                    win.event_simulate(type=key, value=value)
+                    yield from wait(3)
+            yield from wait()
             shot('rename-menu')
         yield from escape()
         assert workspace.name == 'Maya.003'

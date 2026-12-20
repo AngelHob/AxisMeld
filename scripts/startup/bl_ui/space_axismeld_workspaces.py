@@ -490,6 +490,34 @@ def _preset(context, key):
     return layout
 
 
+def picker_units(context):
+    view = context.preferences.view
+    return 8.5 if view.use_translate_interface and view.language.startswith('zh') else 9.7
+
+
+# The picker and its button share short titles. The Window menu and tooltips
+# still describe the editors in each preset.
+_PICKER_TITLES = {
+    'POSE_SCULPTING': ('Pose Sculpting', '姿态雕刻'),
+    'HAIR_CURVES': ('Hair Curves', '毛发曲线'),
+    'INSTANCING': ('Instancing', '实例与分布'),
+    'SIMULATION': ('Simulation', '模拟'),
+    'MOTION_GRAPHICS': ('Motion Graphics', '运动图形'),
+}
+
+
+_PICKER_ACTIONS = {
+    'UPDATE': ('Update Saved', '更新已存工作区'),
+    'RENAME': ('Rename Saved…', '重命名已存工作区…'),
+    'DELETE': ('Delete Saved…', '删除已存工作区…'),
+    'RESET': ('Reset Workspace', '重置当前工作区'),
+}
+
+
+def _picker_title(context, key):
+    return _t(context, *_PICKER_TITLES.get(key, PRESETS[key]))
+
+
 def _label(context, workspace):
     profile = _current(workspace)
     if profile:
@@ -502,7 +530,7 @@ def _label(context, workspace):
     if dot and len(suffix) >= 3 and suffix.isascii() and suffix.isdigit():
         name = base
     if key and name in {'Maya', 'Maya ' + key.title()}:
-        return _t(context, *PRESETS[key])
+        return _picker_title(context, key)
     return workspace.name
 
 
@@ -1003,10 +1031,14 @@ def draw_menu(layout, context, *, extra=False):
             continue
         linked = identifier in menu_options.TARGETS
         row = layout.row(align=True) if linked else layout
+        if linked and not extra:
+            # Popup bounds already add three units for the icon, action and submenu margins.
+            # The text and gear share one row. Project names can still expand the menu.
+            row.ui_units_x = picker_units(context) - 3.25
         if identifier in _MODE_SAFE:
             row.enabled = _mode_safe(context, identifier)
-        _button(row, context, 'PRESET', identifier, _t(context, *labels),
-                'CHECKMARK' if identifier == key else 'NONE')
+        title = _t(context, *labels) if extra else _picker_title(context, identifier)
+        _button(row, context, 'PRESET', identifier, title, 'CHECKMARK' if identifier == key else 'NONE')
         if linked:
             menu_options.draw_option(row.row(align=True), context, identifier)
     # Keep project copies, including the layout that was active before a reset.
@@ -1039,15 +1071,17 @@ def draw_menu(layout, context, *, extra=False):
         _button(layout, context, 'SAVE', icon='FILE_NEW')
         from . import space_axismeld_workspace_exchange as exchange
         for command in WORKSPACE_FILES:
-            exchange.draw_action(layout, context, command)
+            exchange.draw_action(layout, context, command, compact=True)
     if state and state['profiles']:
+        titles = _actions if extra else _PICKER_ACTIONS
         if active in state['profiles']:
-            _button(layout, context, 'UPDATE', active, icon='FILE_TICK')
+            _button(layout, context, 'UPDATE', active, _t(context, *titles['UPDATE']), icon='FILE_TICK')
         for action in ('RENAME', 'DELETE'):
-            layout.menu('AXISMELD_MT_workspace_' + action.lower(), text=_t(context, *_actions[action]),
+            layout.menu('AXISMELD_MT_workspace_' + action.lower(), text=_t(context, *titles[action]),
                         translate=False)
     if not extra or active or not _builtin(context.workspace):
-        _button(layout, context, 'RESET', active, icon='LOOP_BACK')
+        title = None if extra else _t(context, *_PICKER_ACTIONS['RESET'])
+        _button(layout, context, 'RESET', active, title, icon='LOOP_BACK')
     layout.separator()
 
 

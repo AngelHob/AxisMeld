@@ -134,8 +134,9 @@ def window():
                 assert bpy.ops.wm.call_menu(name=ui._MENU_NAMES[menu]) in ({'INTERFACE'}, {'FINISHED'})
             yield .35
             print('SELECT', engine, action, flush=True)
+            # Home selects the tear-off grip above the first command.
             key('HOME')
-            for _ in range(index):
+            for _ in range(index + 1):
                 key('DOWN_ARROW')
             key('RET')
             deadline = time.monotonic() + 80

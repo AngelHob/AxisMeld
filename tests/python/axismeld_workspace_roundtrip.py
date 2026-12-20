@@ -21,6 +21,7 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--reuse-seed', type=Path, help='Continue with a copy of a completed plain project')
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
@@ -28,7 +29,17 @@ def launch():
     env = isolated_environment(root)
     config = root / 'user/config/axismeld/workspaces.json'
     checksums = {}
-    for step in ('seed', 'save', 'cross', 'compat', 'restart', 'corrupt'):
+    steps = ('seed', 'save', 'cross', 'compat', 'restart', 'corrupt')
+    if args.reuse_seed:
+        source = args.reuse_seed.resolve(strict=True)
+        log = (source / 'seed.log').read_bytes()
+        assert b'ROUNDTRIP_PASS seed' in log and b'Traceback' not in log and b'Blender quit' in log
+        sample = root / 'plain.blend'
+        sample.write_bytes((source / sample.name).read_bytes())
+        checksums[sample] = hashlib.sha256(sample.read_bytes()).digest()
+        print('ROUNDTRIP_SEED', checksums[sample].hex(), flush=True)
+        steps = steps[1:]
+    for step in steps:
         if step == 'corrupt':
             # A separate user profile keeps the healthy snapshot available for inspection.
             damaged = root / 'damaged'
@@ -258,8 +269,11 @@ def suite():
         write_sample('tagged')
         yield from apply('PRESET', 'ANIMATION')
         area = editor('GRAPH_EDITOR')
-        yield from click(area, 38, drag=125)
-        assert tabs(ws._capture(C, main()))[0] == ('GRAPH_EDITOR', 2)
+        # Place the tab on the right half of Dope Sheet, after the grip and Graph Editor.
+        assert tabs(ws._capture(C, main()))[0] == ('GRAPH_EDITOR', 1)
+        yield from click(area, 38, drag=191)
+        moved = tabs(ws._capture(C, main()))
+        assert moved[0] == ('GRAPH_EDITOR', 2), moved
         yield from click(editor('OUTLINER'), 38)
         screen = dict(width=800, height=600, areas=[dict(x=0, y=0, w=800, h=600, spaces=[dict(type='UV')])])
         with C.temp_override(window=main()):
@@ -288,7 +302,7 @@ def suite():
         graph = editor('GRAPH_EDITOR')
         yield from click(graph, 38)
         assert (graph.type, graph.ui_type) == ('DOPESHEET_EDITOR', 'DOPESHEET'), graph.ui_type
-        yield from click(graph, 115)
+        yield from click(graph, 157)
         assert graph.type == 'GRAPH_EDITOR'
         yield from apply('RESET', PROFILE)
         check_personal()

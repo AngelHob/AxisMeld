@@ -85,16 +85,18 @@ def label(context, key):
     return _t(context, *_LABELS[_KEYS[key]])
 
 
-def draw_action(layout, context, key):
+def draw_action(layout, context, key, *, compact=False):
     row = layout.row()
     row.enabled = available(context, key)[0]
     row.operator_context = 'INVOKE_DEFAULT'
     if _KEYS[key] == 'EXPORT':
-        row.menu(AXISMELD_MT_workspace_export.__name__, text=label(context, key), translate=False,
-                 icon='EXPORT')
+        row.menu(AXISMELD_MT_workspace_export.__name__,
+                 text=_t(context, 'Export Saved…', '导出已存工作区…') if compact else label(context, key),
+                 translate=False, icon='EXPORT')
     else:
-        op = row.operator('axismeld.workspace_file', text=label(context, key), translate=False,
-                          icon='IMPORT')
+        op = row.operator('axismeld.workspace_file',
+                          text=_t(context, 'Import Workspace…', '导入工作区…') if compact else label(context, key),
+                          translate=False, icon='IMPORT')
         op.action = 'IMPORT'
         if row.enabled:
             op.origin = _token(context, ws._read())
