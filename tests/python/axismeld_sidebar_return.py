@@ -19,6 +19,7 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--across-displays', action='store_true', help='Only exercise narrow dual-screen return')
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('A private Windows desktop is required')
@@ -29,6 +30,8 @@ def launch():
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     env = isolated_environment(output)
     env['LOCALAPPDATA'] = str(output / 'local')
+    if args.across_displays:
+        env.update(AXISMELD_CROSS_RETURN='1', AXISMELD_TEST_ARTIFACTS=str(output))
     command = [str(binary), '--factory-startup', '--offline-mode', '--disable-autoexec',
                '--window-border', '--window-geometry', '30', '30', '1480', '900',
                '--enable-event-simulate', '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
@@ -38,7 +41,7 @@ def launch():
     print(text, flush=True)
     result.update(binarySha256=digest, cases=[line for line in text.splitlines() if line.startswith('RETURN_OK ')])
     result['passed'] = (not result['returncode'] and not result['foreground'] and
-                        len(result['cases']) == 8 and 'AXISMELD_SIDEBAR_RETURN_PASS' in text and
+                        len(result['cases']) == (2 if args.across_displays else 8) and 'AXISMELD_SIDEBAR_RETURN_PASS' in text and
                         'Traceback' not in text and 'BLI_assert failed' not in text)
     (output / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
     if not result['passed']:
@@ -156,7 +159,84 @@ def exercise():
     print('AXISMELD_SIDEBAR_RETURN_PASS', flush=True)
 
 
-steps = exercise()
+def across_displays():
+    import gpu
+    import axismeld_monitor_events as monitors
+    bpy.app.timers.unregister(monitors.tick)
+    screens = monitors.work_areas()
+    print('CROSS_DISPLAYS', screens, gpu.platform.backend_type_get(), flush=True)
+    assert len(screens) >= 2, 'Two actual displays are required'
+    prefs.view.language = 'zh_HANS'
+    prefs.view.use_translate_interface = True
+    win = bpy.context.window
+    yield from dock.preset('AxisMeld_Maya_2026')
+    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    yield from dock.settle(14)
+    main, = monitors.handles()
+    monitors.match_client(win, main)
+    main_rect = monitors.bounds(main)
+    user = monitors.user
+    user.GetDpiForWindow.argtypes = (monitors.W.HWND,)
+    user.MonitorFromWindow.argtypes = (monitors.W.HWND, monitors.W.DWORD)
+    user.MonitorFromWindow.restype = monitors.W.HANDLE
+    primary = user.MonitorFromWindow(main, 0)
+    assert primary and user.GetDpiForWindow(main)
+    view = dock.area_of(win, 'VIEW_3D')
+    windows = bpy.context.window_manager.windows
+    scale = prefs.system.ui_scale
+    assert len(windows) == 1
+    for page, panel in (('Channel Box', bpy.types.VIEW3D_PT_axismeld_channels),
+                        ('Attribute Editor', bpy.types.VIEW3D_PT_axismeld_attributes)):
+        if dock.sidebar(view).active_panel_category != page:
+            yield from dock.pointer(win, dock.category(view, page))
+        yield from dock.settle()
+        region = dock.sidebar(view)
+        assert region.active_panel_category == page
+        old_width = region.width
+        edge = (region.x, region.y + region.height - round(68 * scale))
+        dest = (edge[0] + round(48 * scale), edge[1])
+        yield from dock.event(win, edge)
+        yield from dock.event(win, edge, 'LEFTMOUSE', 'PRESS')
+        yield from dock.event(win, dest)
+        yield from dock.event(win, dest, 'LEFTMOUSE', 'RELEASE')
+        yield from dock.settle(10)
+        width = region.width
+        print('NARROW', page, old_width, width, flush=True)
+        assert 100 * scale < width <= old_width - 24 * scale, (page, old_width, width)
+        before = dock.layout(win)
+        target = screens[1]
+        # Send pointer events in the source client's bottom-left coordinate space.
+        drop = (target[0] + 210 - win.x,
+                user.GetSystemMetrics(79) - (target[1] + target[3]) // 2 - win.y)
+        yield from dock.pointer(win, dock.category(view, page), drop)
+        yield from dock.settle(12)
+        child, = (w for w in windows if w != win)
+        handle, = (h for h in monitors.handles() if h != main)
+        assert child.parent == win and user.GetWindow(handle, 4) == main
+        monitors.match_client(child, handle)
+        second = user.MonitorFromWindow(handle, 0)
+        print('DETACHED', page, monitors.bounds(handle), 'dpi', user.GetDpiForWindow(main),
+              user.GetDpiForWindow(handle), 'scale', scale, flush=True)
+        assert second and second != primary and user.GetDpiForWindow(handle)
+        assert not view.spaces.active.show_region_ui
+        tab, = child.screen.areas
+        yield from dock.verify_panel(tab, panel)
+        start = dock.strip(tab, 16)
+        back = (win.x + view.x + view.width - 34 - child.x,
+                win.y + view.y + view.height // 2 - child.y)
+        yield from dock.pointer(child, start, back, 'ESC')
+        yield from dock.settle(8)
+        assert len(windows) == 2 and user.MonitorFromWindow(handle, 0) == second
+        assert not view.spaces.active.show_region_ui and dock.layout(win) == before
+        yield from dock.pointer(child, start, back)
+        yield from dock.settle(16)
+        yield from check_return(win, view, before, page, panel, width)
+        assert monitors.handles() == [main] and monitors.bounds(main) == main_rect
+        print('RETURN_OK', 'cross-display', page, width, flush=True)
+    print('AXISMELD_SIDEBAR_RETURN_PASS', flush=True)
+
+
+steps = across_displays() if os.environ.get('AXISMELD_CROSS_RETURN') == '1' else exercise()
 
 
 def tick():

@@ -17,6 +17,7 @@ def digest(path):
 def launch():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--only', choices=('appearance', 'endpoints', 'captions'), default='appearance')
+    p.add_argument('--continue-editor', type=Path, help='Use the completed shelf styles of an interrupted edit')
     p.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
     for flag in ('blender', 'output'):
         p.add_argument('--' + flag, type=Path, required=True)
@@ -34,6 +35,21 @@ def launch():
            '--window-geometry', '20', '20', '1440', '900', '--enable-event-simulate',
            '--python-exit-code', '1', '--python', str(script)]
     receipt = dict(binary=digest(exe), script=digest(script), passed=False, runs={})
+    if args.continue_editor:
+        previous = args.continue_editor.resolve(strict=True)
+        result = json.loads((previous / 'result.json').read_bytes())
+        assert args.only == 'appearance' and not result['passed'] and result['binary'] == receipt['binary']
+        assert 'edit' in result['runs'] and result['runs']['edit']['foreground'] == 0
+        log = (previous / 'edit.log').read_text(encoding='utf8', errors='replace')
+        images = dict(line.split()[1:] for line in log.splitlines() if line.startswith('SHELF_STYLE '))
+        assert set(images) == {'DEFAULT', 'ICONS', 'TEXT', 'BOTH'} and len(set(images.values())) == 4
+        assert 'edit_ring(ctx, hr)' in log and (previous / 'editor.png').is_file()
+        config = Path('user/config/axismeld')
+        (root / config).mkdir()
+        for name in ('shelves.json', 'shelves.json.bak', 'shelf-view.json'):
+            (root / config / name).write_bytes((previous / config / name).read_bytes())
+        (root / 'styles.json').write_text(json.dumps(images), encoding='utf8')
+        receipt['continuedFrom'] = digest(previous / 'result.json')
     try:
         for step in (('edit', 'reopen') if args.only == 'appearance' else (args.only,)):
             env['AXM_PROFILE_STEP'] = step
@@ -63,6 +79,10 @@ def edit_ring(ctx, runtime):
         _snapshot = cls._snapshot
         _remember = cls._remember
         _organize = cls._organize
+        _set_rows = cls._set_rows
+        _search_changes = cls._search_changes
+        _assignment_snapshot = cls._assignment_snapshot
+        _remember_assignments = cls._remember_assignments
 
         def report(self, level, text):
             self.issue = text
@@ -73,14 +93,14 @@ def edit_ring(ctx, runtime):
     draft.page = '1'
     draft.copy_from_2 = True
     cls.check(draft, ctx)
-    name, slots = draft._snapshot(2)
-    assert draft._snapshot(1) == (name, slots)
+    name, slots, rows = draft._snapshot(2)
+    assert draft._snapshot(1) == (name, slots, rows)
     draft.rotate_right = True
     cls.check(draft, ctx)
-    assert draft._snapshot(1) == (name, slots[-1:] + slots[:-1])
+    assert draft._snapshot(1) == (name, slots[-1:] + slots[:-1], rows)
     draft.undo_ring = True
     cls.check(draft, ctx)
-    assert draft._snapshot(1) == (name, slots)
+    assert draft._snapshot(1) == (name, slots, rows)
     draft.label_1 = '常用工具'
     draft.item_1_NE = ''
     draft.north_LEFTMOUSE = editor._choices('zone', True)[0]['zone.custom1']
@@ -181,7 +201,14 @@ def scenario(root, step):
 
     evidence = root / 'profiles.json'
     shelf.pages()
-    if step == 'edit':
+    if step == 'edit' and (root / 'styles.json').is_file():
+        images = json.loads((root / 'styles.json').read_bytes())
+        assert not hot.exists() and op.shelf_tab(tab=tab) == ok
+        yield from wait()
+        assert shelf._view_style == 'BOTH' and shelf.pages()[tab] == expected
+        edit_ring(ctx, hr)
+        yield from wait()
+    elif step == 'edit':
         assert sc.load_view(path) == ('DEFAULT', 'missing') and not hot.exists()
         assert op.shelf_edit(action='new', name=tab) == ok
         for k in ('move', '|', 'rotate', key):

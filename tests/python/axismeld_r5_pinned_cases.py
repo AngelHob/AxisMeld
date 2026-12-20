@@ -316,5 +316,166 @@ def _instances(api):
         yield from settle()
 
 
+class VIEW3D_PT_r5_magenta(bpy.types.Panel):
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'R5 Order'
+    bl_label = 'Magenta'
+
+    def draw(self, context):
+        row = self.layout.split(factor=.4)
+        row.prop(context.window_manager, 'r5_magenta_color', text='')
+        row.prop(context.window_manager, 'r5_magenta_hit', text='Magenta', toggle=True)
+
+
+class VIEW3D_PT_r5_cyan(bpy.types.Panel):
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'R5 Order'
+    bl_label = 'Cyan'
+
+    def draw(self, context):
+        row = self.layout.split(factor=.4)
+        row.prop(context.window_manager, 'r5_cyan_color', text='')
+        row.prop(context.window_manager, 'r5_cyan_hit', text='Cyan', toggle=True)
+
+
+def _pin_reorder(api):
+    """Drag ordinary pinned roots by their grips. No instanced list callback is involved."""
+    import sys
+    from axismeld_r4_channel_cases import _changed
+
+    assert '--factory-startup' in sys.argv and '--enable-event-simulate' in sys.argv
+    wm = bpy.context.window_manager
+    assert len(wm.windows) == 1
+    area = api['loc']()[0]
+    side = next(r for r in area.regions if r.type == 'UI')
+    space = area.spaces.active
+    before = space.show_region_ui, side.active_panel_category
+    put, wait, tap = api['put'], api['wait'], api['tap']
+    scale = bpy.context.preferences.system.ui_scale
+    types = VIEW3D_PT_r5_magenta, VIEW3D_PT_r5_cyan
+    colors = {'magenta': (1, 0, 1), 'cyan': (0, 1, 1)}
+    registered, props = [], []
+    for cls in types:
+        name = cls.__name__
+        assert not hasattr(bpy.types, name) and bpy.types.Panel.bl_rna_get_subclass_py(name) is None, name
+    for key in colors:
+        for suffix in ('color', 'hit'):
+            assert not hasattr(bpy.types.WindowManager, f'r5_{key}_{suffix}')
+
+    def settle():
+        put('MOUSEMOVE', 'NOTHING')
+        area.tag_redraw()
+        yield from wait(8)
+
+    def markers(img, tag, floor):
+        r, g, b = img.transpose(2, 0, 1)
+        result = {}
+        for key, mask in (('magenta', (r > .65) & (g < .2) & (b > .65)),
+                          ('cyan', (r < .2) & (g > .65) & (b > .65))):
+            rows = np.flatnonzero(mask.sum(axis=1) > 18)
+            assert 5 <= len(rows) < 48 and rows[0] > floor and np.all(np.diff(rows) == 1), (tag, key, rows)
+            result[key] = int(np.median(rows))
+        api['log']('R5_PIN_ROWS', tag, result)
+        return result
+
+    def shot(tag):
+        assert side.active_panel_category == 'Channel Box'
+        return _panel_image(api, side, 'r5-order-' + tag)
+
+    def check(tag):
+        img = shot(tag)
+        assert _divider(img) == divider, tag
+        keep = np.s_[6:divider - 7, 7:side.width - 39]
+        changed = _changed(initial[keep], img[keep])
+        assert changed < 8, (tag, changed)
+        return markers(img, tag, divider)
+
+    def hits(rows):
+        return {key: getattr(wm, f'r5_{key}_hit') for key in rows}
+
+    try:
+        for key, color in colors.items():
+            for suffix, prop in (
+                    ('color', bpy.props.FloatVectorProperty(
+                        size=3, subtype='COLOR', default=color, options={'SKIP_SAVE'})),
+                    ('hit', bpy.props.BoolProperty(options={'SKIP_SAVE'}))):
+                name = f'r5_{key}_{suffix}'
+                setattr(bpy.types.WindowManager, name, prop)
+                props.append(name)
+        for cls in types:
+            bpy.utils.register_class(cls)
+            registered.append(cls)
+        space.show_region_ui = True
+        yield from settle()
+        side.active_panel_category = 'R5 Order'
+        yield from settle()
+        assert side.active_panel_category == 'R5 Order' and side.width > 160
+        source = markers(_panel_image(api, side, 'r5-order-source'), 'source', 0)
+        # Equal one-row panels. Calibrate the header center from the first visible root.
+        header = side.height - round(13 * scale) - max(source.values())
+        assert 0 < header < abs(source['magenta'] - source['cyan'])
+        for line in sorted(source.values(), reverse=True):
+            yield from tap('LEFTMOUSE', pt=(side.x + side.width // 3, side.y + line + header), shift=True)
+        side.active_panel_category = 'Channel Box'
+        yield from settle()
+        divider = _divider(shot('attached'))
+        assert divider > 20
+        point = side.x + side.width // 3, side.y + divider + 55
+        put('MOUSEMOVE', 'NOTHING', point)
+        yield from wait(3)
+        for _ in range(30):
+            put('WHEELDOWNMOUSE', pt=point)
+            yield from wait(1)
+        yield from settle()
+        initial = shot('before')
+        assert _divider(initial) == divider
+        rows = markers(initial, 'before', divider)
+        lower, upper = sorted(rows, key=rows.get)
+        assert rows[upper] - rows[lower] > header
+        # The right edge includes the vertical category tabs, panel margin and half grip.
+        x = side.x + side.width - round(47 * scale)
+        start = side.y + rows[lower] + header
+        end = min(side.y + side.height - round(45 * scale), side.y + rows[upper] + header + round(70 * scale))
+        assert end > side.y + rows[upper] + header
+        api['log']('R5_PIN_DRAG', lower, x, start, end, divider)
+        put('MOUSEMOVE', 'NOTHING', (x, start))
+        yield from wait(3)
+        put('LEFTMOUSE', pt=(x, start))
+        yield from wait(2)
+        for i in range(1, 9):
+            put('MOUSEMOVE', 'NOTHING', (x, start + (end - start) * i // 8))
+            yield from wait(2)
+        # Native drag temporarily uses the single-column layout. Check the restored
+        # divider and lower pane once the drop animation has finished.
+        api['grab']('r5-order-drag')
+        put('LEFTMOUSE', 'RELEASE', (x, end))
+        yield from wait(20)
+        yield from settle()
+        moved = check('after')
+        assert moved[lower] > moved[upper] + header, (rows, moved)
+        assert hits(moved) == dict.fromkeys(colors, False)
+        for key in (lower, upper):
+            expected = hits(moved)
+            expected[key] = True
+            yield from tap('LEFTMOUSE', pt=(side.x + int(side.width * .61), side.y + moved[key]))
+            yield from settle()
+            assert hits(moved) == expected, (key, hits(moved))
+            assert check('hit-' + key) == moved
+            api['log']('R5_PIN_HIT', key, hits(moved))
+    finally:
+        if before[1]:
+            side.active_panel_category = before[1]
+        space.show_region_ui = before[0]
+        for cls in reversed(registered):
+            assert getattr(bpy.types, cls.__name__, None) is cls
+            bpy.utils.unregister_class(cls)
+        for name in props:
+            delattr(bpy.types.WindowManager, name)
+        yield from settle()
+
+
 def cases():
-    return [('channel_pinned', _pinned), ('channel_instances', _instances)]
+    return [('channel_pinned', _pinned), ('channel_instances', _instances),
+            ('channel_pin_reorder', _pin_reorder)]

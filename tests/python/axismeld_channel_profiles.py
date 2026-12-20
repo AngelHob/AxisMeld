@@ -99,8 +99,11 @@ def shot(name):
 
 def point(row, numeric=False):
     scale = C.preferences.system.ui_scale
-    x = UI.width - round(70*scale) if row < 0 else round(UI.width*(.545 if numeric else .19))
-    return UI.x+x, UI.y+UI.height-round((15 if row < 0 else 71+20*row)*scale)
+    # The fixed Channel Box has separate control, menu and object-name rows.
+    if row < 0:
+        return UI.x + round((100 if row == -1 else 38) * scale), UI.y + UI.height - round(38 * scale)
+    x = round(UI.width * (.545 if numeric else .19))
+    return UI.x + x, UI.y + UI.height - round((99 + 20 * row) * scale)
 
 
 def send(pos, key, val, **kw):
@@ -203,9 +206,9 @@ def capture(operation, row=-1):
 
     writers = []
 
-    def watch(layout, context, clicked=None):
+    def watch(layout, context, clicked=None, *, section='ALL'):
         writers.clear()
-        draw(Forward(layout), context, clicked)
+        draw(Forward(layout), context, clicked, section=section)
         if clicked == (None if row < 0 else row):
             for prop in writers:
                 if prop.operation == operation:
@@ -319,12 +322,12 @@ def keys():
     yield from tap(point(0), 'LEFTMOUSE')
     yield from show('SELECTED')
     assert view()[1:3] == (1, 1)
-    old = yield from capture('KEY_ALL')
+    old = yield from capture('KEY_ALL', -2)
     C.scene.frame_set(11, subframe=.5)
     yield from wait()
     execute(old, NO)
     assert not any(curves(o) for o in objects())
-    fresh = yield from capture('KEY_ALL')
+    fresh = yield from capture('KEY_ALL', -2)
     assert old['targets'] != fresh['targets']
     assert bpy.ops.ed.undo_push(message='Key all transforms') == OK
     execute(fresh)

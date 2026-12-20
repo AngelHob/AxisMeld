@@ -165,15 +165,20 @@ def suite():
             event('LEFT_CTRL', 'RELEASE')
         yield from settle()
 
-    # First assertion uses only the old public gesture and native observers.
-    name = seed()
-    before = state()
-    yield from begin()
-    check(state() == before, 'opening Object root mutated mode/selection/mesh')
-    yield from release()
-    idle('first center cancellation')
-    check(state() == before, 'canceling Object root mutated mode/selection/mesh')
-    print('PASS Object Shift+RMB opens exactly one non-mutating hotbox', flush=True)
+    resume = os.environ.get('AXISMELD_OBJECT_MODELING_FROM', '')
+    check(resume in {'', 'disabled'}, 'Unknown Object modeling continuation: ' + resume)
+    if not resume:
+        # First assertion uses only the old public gesture and native observers.
+        name = seed()
+        before = state()
+        yield from begin()
+        check(state() == before, 'opening Object root mutated mode/selection/mesh')
+        yield from release()
+        idle('first center cancellation')
+        check(state() == before, 'canceling Object root mutated mode/selection/mesh')
+        print('PASS Object Shift+RMB opens exactly one non-mutating hotbox', flush=True)
+    else:
+        print('BEGIN Object modeling continuation from disabled', flush=True)
     from axismeld import hotbox_runtime, runtime
     check(not runtime.diagnostics, 'runtime diagnostics: ' + repr(runtime.diagnostics))
 
@@ -306,158 +311,172 @@ def suite():
             obj.select_set(False)
         bpy.context.view_layer.objects.active = None
 
-    # Each tool is a mode/selection transaction before any native stroke occurs.
-    for direction, tool in (('E', 'builtin.poly_build'), ('SW', 'builtin.loop_cut'), ('W', 'builtin.knife')):
+    if not resume:
+        # Each tool is a mode/selection transaction before any native stroke occurs.
+        for direction, tool in (('E', 'builtin.poly_build'), ('SW', 'builtin.loop_cut'), ('W', 'builtin.knife')):
+            for preselect in (False, True):
+                name = seed()
+                ortho()
+                if preselect:
+                    deselect()
+                yield from settle(8)
+                expected = baseline('Object ' + tool + ' entry')
+                recent = hotbox_runtime.recent.items()
+                yield from action(direction, point=project((0, 0, 0)))
+                activated(tool, [name])
+                check(topology(name) == (4, 4, 1), 'activating tool edited geometry')
+                check(hotbox_runtime.recent.items() == recent, 'persistent tool entry polluted Recent')
+                yield from undo_to(expected, 'Object ' + tool + ' entry')
+        print('PASS three tools selected/preselected entry and one Undo mode/selection transaction', flush=True)
+
+        name = seed()
+        ortho()
+        yield from settle(8)
+        before = baseline('Object via Normals to Multi-Cut')
+        yield from begin(point=project((0, 0, 0)))
+        yield from move_to(OBJECT, 'SE')
+        check(state() == before, 'passing through Normals must not edit the mesh')
+        yield from move_to(OBJECT, 'W')
+        yield from release()
+        activated('builtin.knife', [name])
+        check(topology(name) == (4, 4, 1), 'passing through Normals changed mesh data')
+        yield from undo_to(before, 'Object via Normals to Multi-Cut')
+        print('PASS Object Normals list to Multi-Cut and a single Undo', flush=True)
+
+        # A genuine partial native activation is followed by an injected exception.
+        # Only the boundary is replaced; target capture, event dispatch, mode entry,
+        # actual tool change, rollback and all observers run through the real system.
+        from axismeld import object_modeling_ops
+
+        def tool_slots():
+            values = []
+            for mode in ('OBJECT', 'EDIT_MESH'):
+                tool = bpy.context.workspace.tools.from_space_view3d_mode(mode, create=False)
+                values.append(tool.idname if tool else '')
+            return tuple(values)
+
+        def raw_component_flags():
+            return tuple(sorted((obj.name, tuple(tuple((element.select, element.hide) for element in domain)
+                                     for domain in (obj.data.vertices, obj.data.edges, obj.data.polygons)))
+                                for obj in bpy.context.scene.objects if obj.type == 'MESH'))
+
         for preselect in (False, True):
             name = seed()
-            ortho()
+            with override():
+                bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='EDIT')
+                bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', False, name='builtin.select_circle')
+                bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='OBJECT')
+                bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', False, name='builtin.move')
+            obj = bpy.data.objects[name]
+            for index, domain in enumerate((obj.data.vertices, obj.data.edges, obj.data.polygons)):
+                for number, element in enumerate(domain):
+                    element.select = (number + index) % 2 == 0
+                    element.hide = number == index
+            bpy.context.tool_settings.mesh_select_mode = (True, False, False)
+            obj.data.update()
             if preselect:
                 deselect()
+            ortho()
+            obj.location.x = .15
             yield from settle(8)
-            expected = baseline('Object ' + tool + ' entry')
-            recent = hotbox_runtime.recent.items()
-            yield from action(direction, point=project((0, 0, 0)))
-            activated(tool, [name])
-            check(topology(name) == (4, 4, 1), 'activating tool edited geometry')
-            check(hotbox_runtime.recent.items() == recent, 'persistent tool entry polluted Recent')
-            yield from undo_to(expected, 'Object ' + tool + ' entry')
-    print('PASS three tools selected/preselected entry and one Undo mode/selection transaction', flush=True)
+            sentinel = baseline('failed entry Undo sentinel A')
+            sentinel_flags = raw_component_flags()
+            obj.location.x = .3
+            yield from settle()
+            expected = baseline('failed entry Undo sentinel B')
+            expected_flags = raw_component_flags()
+            expected_slots = tool_slots()
+            expected_recent = hotbox_runtime.recent.items()
+            original_set_tool = object_modeling_ops._set_tool
+            injection = {'fired': False, 'changed': False}
 
-    name = seed()
-    ortho()
-    yield from settle(8)
-    before = baseline('Object via Normals to Multi-Cut')
-    yield from begin(point=project((0, 0, 0)))
-    yield from move_to(OBJECT, 'SE')
-    check(state() == before, 'passing through Normals must not edit the mesh')
-    yield from move_to(OBJECT, 'W')
-    yield from release()
-    activated('builtin.knife', [name])
-    check(topology(name) == (4, 4, 1), 'passing through Normals changed mesh data')
-    yield from undo_to(before, 'Object via Normals to Multi-Cut')
-    print('PASS Object Normals list to Multi-Cut and a single Undo', flush=True)
+            def partial_activation_then_fail(context, identifier):
+                if not injection['fired']:
+                    injection['fired'] = True
+                    original_set_tool(context, 'builtin.select_box')
+                    current = context.workspace.tools.from_space_view3d_mode('EDIT_MESH').idname
+                    injection['changed'] = current == 'builtin.select_box' and current != expected_slots[1]
+                    raise RuntimeError('intentional GUI acceptance partial tool activation failure')
+                return original_set_tool(context, identifier)
 
-    # A genuine partial native activation is followed by an injected exception.
-    # Only the boundary is replaced; target capture, event dispatch, mode entry,
-    # actual tool change, rollback and all observers run through the real system.
-    from axismeld import object_modeling_ops
+            object_modeling_ops._set_tool = partial_activation_then_fail
+            try:
+                yield from action('W', point=project((.3, 0, 0)))
+            finally:
+                object_modeling_ops._set_tool = original_set_tool
+            idle('injected activation failure')
+            check(injection['fired'] and injection['changed'], 'failure fixture never changed actual Edit tool')
+            check(state() == expected and raw_component_flags() == expected_flags,
+                  'failed partial activation did not restore full scene and raw component select/hide flags')
+            check(tool_slots() == expected_slots, 'failed partial activation did not restore both mode tool slots')
+            check(hotbox_runtime.recent.items() == expected_recent, 'failed partial activation entered Recent')
+            # A failed entry must not push a wrapper step: next Undo crosses B to A.
+            yield from undo_to(sentinel, 'failed entry creates no Undo step')
+            check(raw_component_flags() == sentinel_flags, 'failure Undo sentinel changed raw component flags')
+        print('PASS selected/preselected partial activation rollback, both tool slots and no Undo step', flush=True)
 
-    def tool_slots():
-        values = []
-        for mode in ('OBJECT', 'EDIT_MESH'):
-            tool = bpy.context.workspace.tools.from_space_view3d_mode(mode, create=False)
-            values.append(tool.idname if tool else '')
-        return tuple(values)
-
-    def raw_component_flags():
-        return tuple(sorted((obj.name, tuple(tuple((element.select, element.hide) for element in domain)
-                                 for domain in (obj.data.vertices, obj.data.edges, obj.data.polygons)))
-                            for obj in bpy.context.scene.objects if obj.type == 'MESH'))
-
-    for preselect in (False, True):
+        # Selection wins over a different foreground object beneath the actual pointer.
         name = seed()
+        selected = bpy.data.objects[name]
         with override():
-            bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='EDIT')
-            bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', False, name='builtin.select_circle')
-            bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='OBJECT')
-            bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', False, name='builtin.move')
-        obj = bpy.data.objects[name]
-        for index, domain in enumerate((obj.data.vertices, obj.data.edges, obj.data.polygons)):
-            for number, element in enumerate(domain):
-                element.select = (number + index) % 2 == 0
-                element.hide = number == index
-        bpy.context.tool_settings.mesh_select_mode = (True, False, False)
-        obj.data.update()
-        if preselect:
-            deselect()
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 2))
+        foreground = bpy.context.active_object
+        foreground.select_set(False)
+        selected.select_set(True)
+        bpy.context.view_layer.objects.active = selected
+        foreground_name = foreground.name
+        foreground_before = mesh_state(foreground)
         ortho()
-        obj.location.x = .15
         yield from settle(8)
-        sentinel = baseline('failed entry Undo sentinel A')
-        sentinel_flags = raw_component_flags()
-        obj.location.x = .3
-        yield from settle()
-        expected = baseline('failed entry Undo sentinel B')
-        expected_flags = raw_component_flags()
-        expected_slots = tool_slots()
-        expected_recent = hotbox_runtime.recent.items()
-        original_set_tool = object_modeling_ops._set_tool
-        injection = {'fired': False, 'changed': False}
+        expected = baseline('selected priority')
+        yield from action('W', point=project((0, 0, 2)))
+        activated('builtin.knife', [name])
+        check(not bpy.data.objects[foreground_name].select_get()
+              and mesh_state(bpy.data.objects[foreground_name]) == foreground_before,
+              'pointer foreground overrode current selection')
+        yield from undo_to(expected, 'selected priority')
 
-        def partial_activation_then_fail(context, identifier):
-            if not injection['fired']:
-                injection['fired'] = True
-                original_set_tool(context, 'builtin.select_box')
-                current = context.workspace.tools.from_space_view3d_mode('EDIT_MESH').idname
-                injection['changed'] = current == 'builtin.select_box' and current != expected_slots[1]
-                raise RuntimeError('intentional GUI acceptance partial tool activation failure')
-            return original_set_tool(context, identifier)
-
-        object_modeling_ops._set_tool = partial_activation_then_fail
-        try:
-            yield from action('W', point=project((.3, 0, 0)))
-        finally:
-            object_modeling_ops._set_tool = original_set_tool
-        idle('injected activation failure')
-        check(injection['fired'] and injection['changed'], 'failure fixture never changed actual Edit tool')
-        check(state() == expected and raw_component_flags() == expected_flags,
-              'failed partial activation did not restore full scene and raw component select/hide flags')
-        check(tool_slots() == expected_slots, 'failed partial activation did not restore both mode tool slots')
-        check(hotbox_runtime.recent.items() == expected_recent, 'failed partial activation entered Recent')
-        # A failed entry must not push a wrapper step: next Undo crosses B to A.
-        yield from undo_to(sentinel, 'failed entry creates no Undo step')
-        check(raw_component_flags() == sentinel_flags, 'failure Undo sentinel changed raw component flags')
-    print('PASS selected/preselected partial activation rollback, both tool slots and no Undo step', flush=True)
-
-    # Selection wins over a different foreground object beneath the actual pointer.
-    name = seed()
-    selected = bpy.data.objects[name]
-    with override():
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 2))
-    foreground = bpy.context.active_object
-    foreground.select_set(False)
-    selected.select_set(True)
-    bpy.context.view_layer.objects.active = selected
-    foreground_name = foreground.name
-    foreground_before = mesh_state(foreground)
-    ortho()
-    yield from settle(8)
-    expected = baseline('selected priority')
-    yield from action('W', point=project((0, 0, 2)))
-    activated('builtin.knife', [name])
-    check(not bpy.data.objects[foreground_name].select_get()
-          and mesh_state(bpy.data.objects[foreground_name]) == foreground_before,
-          'pointer foreground overrode current selection')
-    yield from undo_to(expected, 'selected priority')
-
-    # Entire selected set is captured; shared data remains shared without copies.
-    for shared in (False, True):
-        name = seed()
-        first = bpy.data.objects[name]
-        other = bpy.data.objects.new('Other Mesh', first.data if shared else first.data.copy())
-        bpy.context.collection.objects.link(other)
-        other.location.x = 5
-        other.select_set(True)
-        other_name = other.name
-        yield from settle()
-        expected = baseline('multi object entry')
-        yield from action('W')
-        activated('builtin.knife', [name, other_name], shared=shared)
-        check(bpy.context.active_object.name == name, 'multi entry changed active')
-        check((bpy.data.objects[name].data == bpy.data.objects[other_name].data) == shared,
-              'tool entry changed shared mesh data identity')
-        yield from undo_to(expected, 'multi object entry')
-    print('PASS selected priority, independent multi object and shared mesh data', flush=True)
+        # Entire selected set is captured; shared data remains shared without copies.
+        for shared in (False, True):
+            name = seed()
+            first = bpy.data.objects[name]
+            other = bpy.data.objects.new('Other Mesh', first.data if shared else first.data.copy())
+            bpy.context.collection.objects.link(other)
+            other.location.x = 5
+            other.select_set(True)
+            other_name = other.name
+            yield from settle()
+            expected = baseline('multi object entry')
+            yield from action('W')
+            activated('builtin.knife', [name, other_name], shared=shared)
+            check(bpy.context.active_object.name == name, 'multi entry changed active')
+            check((bpy.data.objects[name].data == bpy.data.objects[other_name].data) == shared,
+                  'tool entry changed shared mesh data identity')
+            yield from undo_to(expected, 'multi object entry')
+        print('PASS selected priority, independent multi object and shared mesh data', flush=True)
 
     # Cancellation/stale sessions must retain externally changed state, never retarget.
-    for cancel in ('center', 'disabled', 'escape', 'shift-first', 'selection', 'active', 'data', 'delete', 'collection-lock'):
+    cases = ('center', 'disabled', 'escape', 'shift-first', 'selection', 'active', 'data', 'delete', 'collection-lock')
+    for cancel in cases[cases.index(resume) if resume else 0:]:
         name = seed()
         other = bpy.data.objects.new('Other', bpy.data.objects[name].data.copy())
         bpy.context.collection.objects.link(other)
         other.location.x = 5
+        if cancel == 'disabled':
+            # North is now Target Weld. Extrude requires exactly one editable mesh.
+            other.select_set(True)
         yield from settle()
+        direction = 'W'
+        if cancel == 'disabled':
+            menu = nodes()
+            extrude = menu[OBJECT + '.extrude']
+            check(extrude['command'] == 'object.modeling_extrude' and not extrude['enabled']
+                  and extrude['reason'] and menu[OBJECT + '.knife']['enabled'],
+                  'Two selected meshes must disable Extrude but keep Multi-Cut available: ' + repr(extrude))
+            direction = extrude['direction']
+            print('DISABLED', direction, extrude['command'], extrude['reason'], flush=True)
         yield from begin()
-        yield from move_to(OBJECT, 'N' if cancel == 'disabled' else 'W')
+        yield from move_to(OBJECT, direction)
         if cancel == 'center':
             event('MOUSEMOVE', 'NOTHING', origin, shift=True)
         elif cancel == 'escape':
@@ -487,7 +506,8 @@ def suite():
               cancel + ' committed or mutated a canceled/stale Object session')
         if cancel == 'collection-lock':
             bpy.context.collection.hide_select = False
-    print('PASS cancellation, selection/active/data identity changes and deleted targets', flush=True)
+    print('PASS', 'cancellation from disabled' if resume else 'cancellation',
+          'and selection/active/data identity changes and deleted targets', flush=True)
 
     # Nearest native GPU candidate cannot pass through a non-Mesh foreground.
     name = seed()
@@ -921,7 +941,8 @@ def suite():
                 idle('center return edge release')
                 check(state() == before, f'{layout} {domain} center return edge dispatched an adjacent action')
         print('PASS Object rendered Views clearance', layout, reference, flush=True)
-    print('AXISMELD_OBJECT_MODELING_EVENTS_PASS', flush=True)
+    print('AXISMELD_OBJECT_MODELING_FROM_DISABLED_PASS' if resume else
+          'AXISMELD_OBJECT_MODELING_EVENTS_PASS', flush=True)
 
 
 steps = suite()

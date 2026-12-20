@@ -40,8 +40,13 @@ def launch():
     parser.add_argument('--manage', action='store_true', help='Check UV sync, the split dock and ID filter')
     parser.add_argument('--keys', action='store_true', help='Replay UV shortcuts and marking menus')
     parser.add_argument('--menu', action='store_true', help='Test Modeling > UV and 3D brushes')
+    parser.add_argument('--only', nargs='+', choices=('tools', 'menu', 'keys', 'click', 'manage'),
+                        help='Run only independent window stages, without recreating the project')
     parser.add_argument('--gpu-backend', choices=('opengl', 'vulkan', 'metal'))
     args = parser.parse_args()
+    if args.only and (len(set(args.only)) != len(args.only) or
+                      any((args.tools, args.menu, args.keys, args.click, args.manage))):
+        parser.error('--only requires distinct stages and cannot be mixed with full-run switches')
     exe = args.blender.resolve(strict=True)
     root = args.output.resolve()
     if root.exists() or root.is_relative_to(exe.parent) or args.output.is_symlink():
@@ -65,6 +70,9 @@ def launch():
             stages.append('click')
         if args.manage:
             stages.append('manage')
+        if args.only:
+            stages = args.only
+            report['partial'] = True
         for stage in stages:
             work = root / stage
             work.mkdir()
@@ -87,13 +95,16 @@ def launch():
             assert ('UV_EDITOR_PASS ' + stage).encode() in data, log
             report['stages'][stage] = read(work / 'checks.json')
         assert report['binary'] == digest(exe) and report['script'] == digest(SCRIPT)
-        created = report['stages']['create']
-        assert all(stage['modules'] == created['modules'] for stage in report['stages'].values())
-        assert created['blend'] == report['stages']['reopen']['blend'] == digest(root / 'uv.blend')
+        first = report['stages'][stages[0]]
+        assert list(report['stages']) == stages
+        assert all(stage['modules'] == first['modules'] for stage in report['stages'].values())
+        if not args.only:
+            assert first['blend'] == report['stages']['reopen']['blend'] == digest(root / 'uv.blend')
         report['passed'] = True
     finally:
-        write(root / 'result.json', report)
-        print('UV_EDITOR_RESULT', root / 'result.json', report['passed'])
+        target = root / ('partial.json' if args.only else 'result.json')
+        write(target, report)
+        print('UV_EDITOR_PARTIAL' if args.only else 'UV_EDITOR_RESULT', target, report['passed'])
 
 
 if not __debug__:
@@ -2746,26 +2757,29 @@ def menu_checks():
             assert bpy.ops.screen.screenshot(filepath=str(path)) == DONE
             REPORT.setdefault('screenshots', {})[tag] = digest(path)
 
-    def choose(y, *, option=False, capture_menu=False):
+    # Centers measured in the 1440 x 960 Chinese menu, including its tear-off grip.
+    row_centers = dict(sets=69, checker=113, automatic=139, cut=569, grab=591)
+
+    def choose(row, *, option=False, capture_menu=False):
         yield from send(win, 655, 948)
         if capture_menu:
             capture('modeling-uv')
-        yield from send(win, 880 if option else 715, win.height - y)
+        yield from send(win, 880 if option else 715, win.height - row_centers[row])
 
     def point(x, y):
         p = location_3d_to_region_2d(C.region, C.region_data, C.edit_object.matrix_world @ Vector((x, y, 0)))
         return int(p.x + C.region.x), int(p.y + C.region.y)
 
     yield from wait(18)
-    yield from choose(102, capture_menu=True)
+    yield from choose('checker', capture_menu=True)
     assert checker._handle and len(checker._views) == 1
     capture('checker')
     for tool_name, row, cancel, ctrl in (
-            ('cancel-cut', 557, True, False), ('cut', 557, False, False), ('sew', 557, False, True),
-            ('cancel-grab', 580, True, False), ('grab', 580, False, False)):
+            ('cancel-cut', 'cut', True, False), ('cut', 'cut', False, False), ('sew', 'cut', False, True),
+            ('cancel-grab', 'grab', True, False), ('grab', 'grab', False, False)):
         with editor(win, area):
             old = coords()
-            a, b = (point(.984, .3), point(1.02, .7)) if row == 557 else (point(.92, .92), point(1.2, .7))
+            a, b = (point(.984, .3), point(1.02, .7)) if row == 'cut' else (point(.92, .92), point(1.2, .7))
         yield from choose(row)
         assert len(surface._handles) == 1, tool_name
         yield from event('MOUSEMOVE', 'NOTHING', a, ctrl=ctrl)
@@ -2789,20 +2803,20 @@ def menu_checks():
     with editor(win, area):
         assert coords() == old and coords('Baked') == other and geometry(C.edit_object) == before
         assert not C.edit_object.material_slots
-    yield from choose(102)
+    yield from choose('checker')
     assert not checker._views and checker._handle is None
     assert checker._dirty not in bpy.app.handlers.depsgraph_update_post
-    yield from choose(128, option=True)
+    yield from choose('automatic', option=True)
     capture('automatic-options')
-    yield from press('ESC', (880, 832))
+    yield from press('ESC', (880, win.height - row_centers['automatic']))
     with editor(win, area):
         assert coords() == old
-    yield from choose(128)
+    yield from choose('automatic')
     with editor(win, area):
         assert coords() != old and coords('Baked') == other
-    yield from choose(58)
+    yield from choose('sets')
     capture('uv-sets')
-    yield from press('ESC', (715, 902))
+    yield from press('ESC', (715, win.height - row_centers['sets']))
     with editor(win, area):
         assert len(C.edit_object.data.uv_layers) == 2
         assert not surface._handles and not win.modal_operators

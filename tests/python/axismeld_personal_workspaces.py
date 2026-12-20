@@ -15,6 +15,7 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--continue-presets', type=Path, help='Resume after the saved layout and restart checks')
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
@@ -26,7 +27,19 @@ def launch():
         startup.wShowWindow = subprocess.SW_HIDE
     env = isolated_environment(root)
     config = root / 'user/config/axismeld/workspaces.json'
-    for step in ('save', 'restart', 'presets', 'editors', 'quad', 'main_windows', 'invalid', 'factory'):
+    steps = ('save', 'restart', 'presets', 'editors', 'quad', 'main_windows', 'invalid', 'factory')
+    if args.continue_presets:
+        prior = args.continue_presets.resolve(strict=True)
+        for step in steps[:2]:
+            log = (prior / (step + '.log')).read_bytes()
+            assert ('WORKSPACE_PASS ' + step).encode() in log and b'Traceback' not in log
+        previous = prior / 'user/config/axismeld'
+        config.parent.mkdir()
+        for item in (config.name, config.name + '.bak'):
+            (config.parent / item).write_bytes((previous / item).read_bytes())
+        print('CONTINUE presets', flush=True)
+        steps = steps[2:]
+    for step in steps:
         env['AXISMELD_WS_STEP'] = step
         flags = ['--factory-startup'] if step == 'factory' else []
         if step == 'invalid':
@@ -85,6 +98,52 @@ def capture():
     print('LAYOUT', result['name'], [[s['type'] for s in a['spaces']] for a in result['main']['areas']],
           len(result['windows']), result['menu'], result['shelf'], flush=True)
     return result
+
+
+def check_asset_header():
+    """Exercise the transient missing params and subsequent draws on the same header."""
+    from types import SimpleNamespace
+    from bl_ui.space_filebrowser import FILEBROWSER_HT_header
+
+    class Header:
+        def __init__(self):
+            self.layout = self
+            self.calls = []
+
+        def separator_spacer(self):
+            self.calls.append('spacer')
+
+        def popover(self, panel, **kwargs):
+            self.calls.append(panel)
+
+        def prop_with_popover(self, owner, attr, **kwargs):
+            self.calls.append((owner, attr, kwargs['panel']))
+
+        def row(self):
+            return self
+
+        def prop(self, owner, attr, **kwargs):
+            self.calls.append((owner, attr))
+
+        def operator(self, identifier, **kwargs):
+            self.calls.append(identifier)
+            return SimpleNamespace()
+
+    header = Header()
+    space = SimpleNamespace(params=None, type='FILE_BROWSER', browse_mode='ASSETS')
+    context = SimpleNamespace(space_data=space, area=SimpleNamespace(regions=[]))
+    for ref in (None, 'LOCAL', 'ESSENTIALS', 'Imported'):
+        params = space.params = SimpleNamespace(asset_library_reference=ref) if ref else None
+        header.calls.clear()
+        FILEBROWSER_HT_header.draw_asset_browser_buttons(header, context)
+        if not ref:
+            assert header.calls == ['spacer']
+        else:
+            assert ('ASSETBROWSER_PT_import_settings' in header.calls) == (ref == 'Imported')
+            assert (params, 'display_type', 'ASSETBROWSER_PT_display') in header.calls
+            assert (params, 'filter_search') in header.calls and 'ASSETBROWSER_PT_filter' in header.calls
+            assert 'screen.region_toggle' in header.calls
+    print('ASSET_HEADER_TRANSITION_OK', flush=True)
 
 
 def suite():
@@ -291,10 +350,15 @@ def suite():
             assert [s['type'] for s in sorted(entries, key=lambda s: s['rank'])] == list(ui._TARGETS)
             subtype = {'GRAPH_EDITOR': 'FCURVES', 'DOPESHEET_EDITOR': 'DOPESHEET', 'FILE_BROWSER': 'FILES'}
             assert area.ui_type == subtype.get(key, key), (key, area.type, area.ui_type)
+            if key == 'ASSETS':
+                params = area.spaces.active.params
+                assert params and params.asset_library_reference and hasattr(params, 'filter_search')
+                print('ASSET_HEADER_READY', params.display_type, flush=True)
             print('EDITOR', index, key, flush=True)
         assert list(bpy.data.objects.keys()) == original
         return
     assert STEP == 'presets'
+    check_asset_header()
     for key in ws.PRESETS:
         run('PRESET', key)
         yield from wait()

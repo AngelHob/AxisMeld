@@ -18,6 +18,8 @@ from axismeld_hotbox_image_fixture import (
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 OUTPUT = Path(os.environ['AXISMELD_TEST_ARTIFACTS']).resolve()
 PROFILE = os.environ['AXISMELD_INPUT_PROFILE']
+START = os.environ.get('AXISMELD_INPUT_START', 'full')
+assert START in {'full', 'return', 'options'}
 assert Path(bpy.app.tempdir).resolve().is_relative_to(ROOT)
 assert Path(os.environ['BLENDER_USER_CONFIG']).resolve().is_relative_to(ROOT)
 assert not bpy.app.background and not bpy.data.filepath
@@ -26,6 +28,8 @@ bpy.context.preferences.view.show_splash = False
 bpy.context.preferences.view.show_tooltips = False
 HOTBOX = 'VIEW3D_OT_axismeld_hotbox'
 REPORT = {'profile': PROFILE, 'simulated': True, 'checks': []}
+if START != 'full':
+    REPORT['partialFrom'] = START
 
 
 def record(message):
@@ -130,82 +134,92 @@ def suite():
     initial = scene()
     slot = bpy.context.scene.transform_orientation_slots[1]
     slot.type = 'GLOBAL'
-    for kind, value, options in (('W', 'RELEASE', {'repeat': True}),
-                                 ('LEFTMOUSE', 'PRESS', {'repeat': True}),
-                                 ('W', 'PRESS', {'tablet': 'PEN'}),
-                                 ('MOUSEMOVE', 'NOTHING', {'pressure': .2})):
-        try:
-            win.event_simulate(type=kind, value=value, **options)
-        except RuntimeError:
-            continue
-        raise AssertionError(('Invalid event accepted', kind, value, options))
-    plain = win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=origin[0], y=origin[1])
-    assert not plain.is_repeat and not plain.is_tablet and not plain.is_mouse_absolute
-    send('MOUSEMOVE', 'NOTHING', device='ERASER', pressure=0.)
-    send('MOUSEMOVE', 'NOTHING')
-    yield from settle()
-    record('Guarded combinations, plain defaults and eraser hover')
-    send('SPACE')
-    yield from settle(17)
-    assert modals() == [HOTBOX], modals()
-    for _ in range(24):
-        send('SPACE', repeat=True)
-    yield from settle(2)
-    assert modals() == [HOTBOX], modals()
-    send('SPACE', 'RELEASE')
-    yield from settle()
-    assert not modals() and len([r for r in area.regions if r.type == 'WINDOW']) == 1
-    record('24 Space repeats did not restart timing or toggle quad view')
-    pen('MOUSEMOVE', 'NOTHING', origin, 0.)
-    send('W')
-    yield from settle()
-    pen('LEFTMOUSE', pressure=.25)
-    yield from settle()
-    root, columns = observe('move')
-    assert len(columns) == 1 and tool() == 'builtin.move' and modals() == [HOTBOX]
-    for _ in range(16):
-        send('W', repeat=True)
-    yield from settle(4)
-    assert observe('auto-repeat') == (root, columns)
-    assert modals() == [HOTBOX] and scene() == initial
-    record('16 W repeats kept one unchanged radial menu during a pen press')
-    # Cross the submenu and reach a concrete parent action in one queue batch.
-    pen('MOUSEMOVE', 'NOTHING', center(root['rects']['S']), .3)
-    pen('MOUSEMOVE', 'NOTHING', center(root['rects']['NW']), .85)
-    pen('LEFTMOUSE', 'RELEASE', pressure=0.)
-    send('W', 'RELEASE')
-    yield from settle()
-    assert slot.type == 'LOCAL' and tool() == 'builtin.move' and not modals(), (slot.type, modals())
-    record('Quick pen crossing executed the intended orientation once')
-    for i in range(5):
-        send('MOUSEMOVE', 'NOTHING', origin)
+    if START == 'full':
+        for kind, value, options in (('W', 'RELEASE', {'repeat': True}),
+                                     ('LEFTMOUSE', 'PRESS', {'repeat': True}),
+                                     ('W', 'PRESS', {'tablet': 'PEN'}),
+                                     ('MOUSEMOVE', 'NOTHING', {'pressure': .2})):
+            try:
+                win.event_simulate(type=kind, value=value, **options)
+            except RuntimeError:
+                continue
+            raise AssertionError(('Invalid event accepted', kind, value, options))
+        plain = win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=origin[0], y=origin[1])
+        assert not plain.is_repeat and not plain.is_tablet and not plain.is_mouse_absolute
+        send('MOUSEMOVE', 'NOTHING', device='ERASER', pressure=0.)
+        send('MOUSEMOVE', 'NOTHING')
+        yield from settle()
+        record('Guarded combinations, plain defaults and eraser hover')
+        send('SPACE')
+        yield from settle(17)
+        assert modals() == [HOTBOX], modals()
+        for _ in range(24):
+            send('SPACE', repeat=True)
+        yield from settle(2)
+        assert modals() == [HOTBOX], modals()
+        send('SPACE', 'RELEASE')
+        yield from settle()
+        assert not modals() and len([r for r in area.regions if r.type == 'WINDOW']) == 1
+        record('24 Space repeats did not restart timing or toggle quad view')
+        pen('MOUSEMOVE', 'NOTHING', origin, 0.)
         send('W')
-        send('LEFTMOUSE')
-        send('LEFTMOUSE', 'RELEASE')
+        yield from settle()
+        pen('LEFTMOUSE', pressure=.25)
+        yield from settle()
+        root, columns = observe('move')
+        assert len(columns) == 1 and tool() == 'builtin.move' and modals() == [HOTBOX]
+        for _ in range(16):
+            send('W', repeat=True)
+        yield from settle(4)
+        assert observe('auto-repeat') == (root, columns)
+        assert modals() == [HOTBOX] and scene() == initial
+        record('16 W repeats kept one unchanged radial menu during a pen press')
+        # Cross the submenu and reach a concrete parent action in one queue batch.
+        pen('MOUSEMOVE', 'NOTHING', center(root['rects']['S']), .3)
+        pen('MOUSEMOVE', 'NOTHING', center(root['rects']['NW']), .85)
+        pen('LEFTMOUSE', 'RELEASE', pressure=0.)
         send('W', 'RELEASE')
-        yield from settle(3)
-        assert not modals() and tool() == 'builtin.move' and scene() == initial, i
-    record('Five fast press and release sequences left no modal owner')
-    pen('MOUSEMOVE', 'NOTHING', origin, 0.)
-    send('W')
-    yield from settle()
-    pen('LEFTMOUSE')
-    yield from settle()
-    root, columns = observe('second-move')
-    pen('MOUSEMOVE', 'NOTHING', center(root['rects']['N']), .4)
-    yield from settle(16)
-    child, _ = observe('symmetry', ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W'))
-    pen('MOUSEMOVE', 'NOTHING', center(child['rects']['W']), .55)
-    yield from settle()
-    pen('MOUSEMOVE', 'NOTHING', (child['rects']['W'][2] + 8 * scale,
-                                 child['center'][1] - 19 * scale), .55)
-    yield from settle()
-    assert observe('returned') == (root, columns)
-    pen('LEFTMOUSE', 'RELEASE', pressure=0.)
-    send('W', 'RELEASE')
-    yield from settle()
-    assert slot.type == 'LOCAL' and not modals() and scene() == initial
-    record('Stationary pen dwell and parent return preserved the selection')
+        yield from settle()
+        assert slot.type == 'LOCAL' and tool() == 'builtin.move' and not modals(), (slot.type, modals())
+        record('Quick pen crossing executed the intended orientation once')
+        for i in range(5):
+            send('MOUSEMOVE', 'NOTHING', origin)
+            send('W')
+            send('LEFTMOUSE')
+            send('LEFTMOUSE', 'RELEASE')
+            send('W', 'RELEASE')
+            yield from settle(3)
+            assert not modals() and tool() == 'builtin.move' and scene() == initial, i
+        record('Five fast press and release sequences left no modal owner')
+    else:
+        with override():
+            assert bpy.ops.wm.tool_set_by_id(name='builtin.move') == {'FINISHED'}
+        slot.type = 'LOCAL'
+        yield from settle()
+    if START != 'options':
+        pen('MOUSEMOVE', 'NOTHING', origin, 0.)
+        send('W')
+        yield from settle()
+        pen('LEFTMOUSE')
+        yield from settle()
+        root, columns = observe('second-move')
+        pen('MOUSEMOVE', 'NOTHING', center(root['rects']['N']), .4)
+        yield from settle(16)
+        child, _ = observe('symmetry', ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W'))
+        pen('MOUSEMOVE', 'NOTHING', center(child['rects']['W']), .55)
+        yield from settle()
+        west, southwest = child['rects']['W'], child['rects']['SW']
+        # Follow the observed gap between rows, even for compact or scaled layouts.
+        gap = west[1] - southwest[3]
+        assert gap >= 3 * scale, (west, southwest)
+        pen('MOUSEMOVE', 'NOTHING', (west[2] + 8 * scale, (west[1] + southwest[3]) / 2), .55)
+        yield from settle()
+        assert observe('returned') == (root, columns)
+        pen('LEFTMOUSE', 'RELEASE', pressure=0.)
+        send('W', 'RELEASE')
+        yield from settle()
+        assert slot.type == 'LOCAL' and not modals() and scene() == initial
+        record('Stationary pen dwell and parent return preserved the selection')
     with override():
         area.spaces.active.show_region_ui = True
     yield from settle(15)
@@ -219,15 +233,17 @@ def suite():
         pen('MOUSEMOVE', 'NOTHING', current, 0.)
         send('W')
         yield from settle()
+        # Native dropdowns use the same diagnostic color. A tall W menu can
+        # even touch the Playback button on a short timeline.
+        existing = menu_background_mask(picture('before-options-' + expected))
         pen('LEFTMOUSE')
         yield from settle()
-        # The narrow sidebar's own dropdowns can share the diagnostic ring
-        # color. The W companion has a unique height and we need its last row.
         pixels = picture('options-' + expected)
-        columns = observed_menu_rectangles(menu_background_mask(pixels), 60 * scale, 100 * scale)
+        columns = observed_menu_rectangles(menu_background_mask(pixels) & ~existing,
+                                           60 * scale, 100 * scale)
         assert len(columns) == 1, columns
         x0, y0, x1, y1 = columns[0]
-        assert abs((y1 - y0) / scale - (9 * 18 + 3 * 4.5)) <= 4, columns
+        assert abs((y1 - y0) / scale - (10 * 18 + 3 * 4.5)) <= 4, columns
         pen('MOUSEMOVE', 'NOTHING', ((x0 + x1) / 2, y0 + 9 * scale), .7)
         yield from settle(4)
         pen('LEFTMOUSE', 'RELEASE', pressure=0.)
@@ -257,7 +273,8 @@ def tick():
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(1)
-    print('AXISMELD_PRODUCTION_INPUT_PASS', PROFILE, flush=True)
+    marker = 'AXISMELD_PRODUCTION_INPUT_PASS' if START == 'full' else 'AXISMELD_PRODUCTION_INPUT_PARTIAL'
+    print(marker, PROFILE, START, flush=True)
     bpy.ops.wm.quit_blender()
     return None
 

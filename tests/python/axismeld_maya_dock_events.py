@@ -30,7 +30,7 @@ def settle(count=6):
         yield
 
 
-def panels(win, event):
+def panels(win, event, resume):
     from bl_ui import space_axismeld_layout as general, space_axismeld_menubar as bar
     context = bpy.context
     scale = context.preferences.system.ui_scale
@@ -61,7 +61,8 @@ def panels(win, event):
         with context.temp_override(window=win, area=area, region=header):
             assert 'INTERFACE' in bpy.ops.wm.call_menu(name=name)
         yield from settle(2)
-        for key in ['HOME'] + ['DOWN_ARROW'] * index:
+        path = ['HOME'] + ['DOWN_ARROW'] * index if index >= 0 else ['END'] + ['UP_ARROW'] * -index
+        for key in path:
             event(key)
             event(key, 'RELEASE')
             yield from settle(2)
@@ -75,27 +76,30 @@ def panels(win, event):
     area.spaces.active.overlay.show_floor = False
     yield from settle()
     previous, geometry = state(), layout()
-    assert switch('TOPBAR') == switch('UV', token='expired') == {'CANCELLED'}
-    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
-    assert switch('UV') == {'CANCELLED'}
-    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
-    for other in win.screen.areas:
-        if other != area:
-            assert not dock._has_view(other)
-            assert switch('VIEW_3D', target=other) == {'CANCELLED'}
-    assert layout() == geometry and state() == previous
+    if resume != 'uv':
+        assert switch('TOPBAR') == switch('UV', token='expired') == {'CANCELLED'}
+        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+        assert switch('UV') == {'CANCELLED'}
+        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+        for other in win.screen.areas:
+            if other != area:
+                assert not dock._has_view(other)
+                assert switch('VIEW_3D', target=other) == {'CANCELLED'}
+        assert layout() == geometry and state() == previous
 
-    # Keyboard selection in the real header menus. Restore from the Window
-    # menu while there is no active 3D region to fall back to.
-    yield from popup('VIEW3D_MT_axismeld_panel_group_1', 0, '10-modeling-panels')
-    assert area.ui_type == 'UV' and len(context.window_manager.windows) == 1
-    yield from popup(bar._MENU_NAMES['common.windows'], 0, '11-window-return')
-    assert area.type == 'VIEW_3D' and state() == previous
+        # Keyboard selection in the real header menus. Restore from the Window
+        # menu while there is no active 3D region to fall back to.
+        yield from popup('VIEW3D_MT_axismeld_panel_group_1', 0, '10-modeling-panels')
+        assert area.ui_type == 'UV' and len(context.window_manager.windows) == 1
+        yield from popup(bar._MENU_NAMES['common.windows'], 0, '11-window-return')
+        assert area.type == 'VIEW_3D' and state() == previous
 
     keys = [key for _, _, rows in general._GROUPS for key, *_ in rows]
     assert len(keys) == len(set(keys)) == 24
     assert 'VIEW_3D' in keys
     subtypes = {'GRAPH_EDITOR': 'FCURVES', 'DOPESHEET_EDITOR': 'DOPESHEET', 'FILE_BROWSER': 'FILES'}
+    if resume == 'uv':
+        keys = keys[:keys.index('UV') + 1]
     for key in reversed(keys):
         if key == 'VIEW_3D':
             continue
@@ -107,7 +111,11 @@ def panels(win, event):
         assert switch('VIEW_3D', token=token) == {'CANCELLED'}
         if key == 'UV':
             header = next(r for r in area.regions if r.type == 'HEADER')
-            point = (header.x + round(15 * scale), header.y + header.height // 2)
+            # The UV Editor prepends its Chinese menus and two toggles before SCREEN_BACK.
+            with context.temp_override(window=win):
+                path = str(OUTPUT / '11-uv-header.png')
+                assert bpy.ops.screen.screenshot(filepath=path) == {'FINISHED'}
+            point = (header.x + round(521 * scale), header.y + header.height // 2)
             event('MOUSEMOVE', 'NOTHING', point)
             yield from settle(3)
             event('LEFTMOUSE')
@@ -116,12 +124,13 @@ def panels(win, event):
         else:
             assert switch('VIEW_3D') == {'FINISHED'}, key
         yield from settle(5)
-        assert area.type == 'VIEW_3D' and state() == previous, (key, state(), previous)
+        assert area.type == 'VIEW_3D', (key, area.ui_type)
+        assert state() == previous, (key, state(), previous)
         assert layout() == geometry and len(context.window_manager.windows) == 1
         print('PANEL_RETURN', key, flush=True)
-    print('PASS 23 panel editors, native subtypes, header, Window menu, lock and stale token', flush=True)
-    # Restore missing rows in this view. When both rows are present, the
-    # first item is the mode menu and the next two are viewpoint and cameras.
+    if resume != 'uv':
+        print('PASS 23 panel editors, native subtypes, header, Window menu, lock and stale token', flush=True)
+    # Restore missing rows before opening the Layouts submenu.
     area.spaces.active.show_region_tool_header = False
     yield from settle()
     assert not area.spaces.active.show_region_tool_header
@@ -129,9 +138,12 @@ def panels(win, event):
     assert area.spaces.active.show_region_header and area.spaces.active.show_region_tool_header
     assert state() == previous
     for count in (4, 0):
-        yield from popup('VIEW3D_MT_axismeld_panels', 3, '12-panel-quad-' + str(count))
+        yield from popup('VIEW3D_MT_axismeld_panel_layouts', 0, '12-panel-quad-' + str(count))
         assert len(area.spaces.active.region_quadviews) == count
-    for index, command in ((4, 'maximize_panel'), (5, 'focus_panel')):
+    # End moves to Panel Editor. Three floating-window entries, the editor
+    # groups and three footer commands follow Focus Panel in a main window.
+    focus = -(6 + len(general._GROUPS))
+    for index, command in ((focus - 1, 'maximize_panel'), (focus, 'focus_panel')):
         yield from popup('VIEW3D_MT_axismeld_panels', index, '13-' + command)
         assert win.screen.show_fullscreen
         area, = (a for a in win.screen.areas if a.type == 'VIEW_3D')
@@ -308,7 +320,7 @@ def suite():
         boxes = observed_menu_rectangles(menu_background_mask(pixels), 60 * scale, 100 * scale)
         assert len(boxes) == 1, boxes
         x0, y0, x1, y1 = boxes[0]
-        assert abs((y1-y0)/scale - ({'W': 9, 'E': 11, 'R': 10}[key] * 18 + 13.5)) <= 4
+        assert abs((y1-y0)/scale - ({'W': 10, 'E': 12, 'R': 11}[key] * 18 + 13.5)) <= 4
         event('MOUSEMOVE', 'NOTHING', ((x0+x1)/2, y0 + 9*scale))
         yield from settle()
         event('LEFTMOUSE', 'RELEASE')
@@ -318,111 +330,130 @@ def suite():
 
     check('Channel Box')
     regular_width = sidebar.width
-    shot('01-channels', 'Channel Box')
-    with override():
-        assert property_navigation.panel_available(bpy.context, 'ATTRIBUTE')[0]
-    yield from swap()
-    check('Attribute Editor')
-    assert abs(sidebar.width - 481 * prefs.system.ui_scale) <= 3, sidebar.width
-    shot('02-attributes', 'Attribute Editor')
-    yield from swap()
-    check('Channel Box')
-    assert sidebar.width == regular_width
-    yield from choose('Channel Box')
-    check(None)
-    yield from choose('Modeling Toolkit')
-    check('Modeling Toolkit')
-    shot('03-modeling', 'Modeling Toolkit')
-    for page in ('View', 'Item'):
-        sidebar.active_panel_category = page
-        area.tag_redraw()
+    resume = os.environ.get('AXISMELD_INPUT_START', 'full')
+    assert resume in {'full', 'options', 'uv'}
+    if resume == 'uv':
+        prefs.view.language = 'zh_HANS'
+        with override():
+            assert bpy.ops.object.select_all(action='DESELECT') == {'FINISHED'}
+        yield from settle(10)
+    else:
+        if resume == 'full':
+            shot('01-channels', 'Channel Box')
+            with override():
+                assert property_navigation.panel_available(bpy.context, 'ATTRIBUTE')[0]
+            yield from swap()
+            check('Attribute Editor')
+            assert abs(sidebar.width - 481 * prefs.system.ui_scale) <= 3, sidebar.width
+            shot('02-attributes', 'Attribute Editor')
+            yield from swap()
+            check('Channel Box')
+            assert sidebar.width == regular_width
+            yield from choose('Channel Box')
+            check(None)
+            yield from choose('Modeling Toolkit')
+            check('Modeling Toolkit')
+            shot('03-modeling', 'Modeling Toolkit')
+            for page in ('View', 'Item'):
+                sidebar.active_panel_category = page
+                area.tag_redraw()
+                yield from settle()
+                check(page)
+            for page in ('Tool', 'Attribute Editor'):
+                yield from choose(page)
+                check(page)
+        else:
+            yield from choose('Attribute Editor')
+        before = sidebar.width
+        # Blender only exposes the resize handle alongside visible panel content.
+        edge = (sidebar.x, sidebar.y + sidebar.height - round(68 * prefs.system.ui_scale))
+        event('MOUSEMOVE', 'NOTHING', edge)
+        yield from settle(3)
+        event('LEFTMOUSE')
+        yield from settle(2)
+        event('MOUSEMOVE', 'NOTHING', (edge[0] - 60, edge[1]))
         yield from settle()
-        check(page)
-    for page in ('Tool', 'Attribute Editor'):
-        yield from choose(page)
-        check(page)
-    before = sidebar.width
-    # Blender only exposes the resize handle alongside visible panel content.
-    edge = (sidebar.x, sidebar.y + sidebar.height - round(68 * prefs.system.ui_scale))
-    event('MOUSEMOVE', 'NOTHING', edge)
-    yield from settle(3)
-    event('LEFTMOUSE')
-    yield from settle(2)
-    event('MOUSEMOVE', 'NOTHING', (edge[0] - 60, edge[1]))
-    yield from settle()
-    event('LEFTMOUSE', 'RELEASE')
-    yield from settle(10)
-    print('DOCK_WIDTH', before, sidebar.width, flush=True)
-    assert sidebar.width >= before + 30
-    custom_width = sidebar.width
-    with override():
-        assert bpy.ops.axismeld.properties_window('EXEC_DEFAULT', False) == {'FINISHED'}
-    yield from settle(12)
-    child, = (w for w in wm.windows if w != win)
-    assert child.screen.areas[0].type == 'PROPERTIES'
-    with bpy.context.temp_override(window=child):
-        assert bpy.ops.wm.window_close('EXEC_DEFAULT', False) == {'FINISHED'}
-    yield from settle(12)
-    check('Attribute Editor')
-    prefs.view.language = 'zh_HANS'
-    yield from settle(10)
-    shot('04-attributes-zh', 'Attribute Editor')
-    yield from swap()
-    check('Channel Box')
-    assert sidebar.width == regular_width
-    shot('05-channels-zh', 'Channel Box')
-    saved_colors = []
-    for colors in (prefs.themes[0].user_interface.wcol_menu,
-                   prefs.themes[0].user_interface.wcol_menu_back,
-                   prefs.themes[0].user_interface.wcol_menu_item):
-        saved_colors.append((colors, tuple(colors.inner), tuple(colors.inner_sel)))
-        colors.inner = colors.inner_sel = (.8, .04, .65, 1)
-    for key, page in (('W', 'Channel Box'), ('E', 'Attribute Editor'), ('R', 'Modeling Toolkit')):
-        if dock._current(area) != page:
-            yield from choose(page)
-        check(page)
-        expected_width = custom_width if page == 'Attribute Editor' else regular_width
-        assert sidebar.width == expected_width
-        yield from options(key, key + '-open')
-        check('Tool')
-        assert sidebar.width == regular_width
-        yield from options(key, key + '-restore')
-        check(page)
-        assert sidebar.width == expected_width
-    for colors, inner, selected in saved_colors:
-        colors.inner = inner
-        colors.inner_sel = selected
-    print('PASS Ctrl+A, native pages, independent Properties and W/E/R returns', flush=True)
-    with override():
-        assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
-    yield from settle()
-    shot('06-modeling-edit')
-    yield from choose('Channel Box')
-    check('Channel Box')
-    yield from swap()
-    check('Attribute Editor')
-    with override():
-        assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
-        assert bpy.ops.object.armature_add(enter_editmode=True) == {'FINISHED'}
-    yield from settle()
-    yield from swap()
-    check('Channel Box')
-    shot('07-armature')
-    with override():
-        assert bpy.ops.object.mode_set(mode='POSE') == {'FINISHED'}
-    yield from settle()
-    shot('08-pose')
-    yield from swap()
-    check('Attribute Editor')
-    with override():
-        assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
-        assert bpy.ops.object.select_all(action='DESELECT') == {'FINISHED'}
-    yield from settle()
-    yield from swap()
-    check('Channel Box')
-    shot('09-empty')
-    print('PASS edit mesh, armature, pose and empty selection', flush=True)
-    yield from panels(win, event)
+        event('LEFTMOUSE', 'RELEASE')
+        yield from settle(10)
+        print('DOCK_WIDTH', before, sidebar.width, flush=True)
+        assert sidebar.width >= before + 30
+        custom_width = sidebar.width
+        if resume == 'full':
+            with override():
+                assert bpy.ops.axismeld.properties_window('EXEC_DEFAULT', False) == {'FINISHED'}
+            yield from settle(12)
+            child, = (w for w in wm.windows if w != win)
+            assert child.screen.areas[0].type == 'PROPERTIES'
+            with bpy.context.temp_override(window=child):
+                assert bpy.ops.wm.window_close('EXEC_DEFAULT', False) == {'FINISHED'}
+            yield from settle(12)
+            check('Attribute Editor')
+            prefs.view.language = 'zh_HANS'
+            yield from settle(10)
+            shot('04-attributes-zh', 'Attribute Editor')
+            yield from swap()
+            check('Channel Box')
+            assert sidebar.width == regular_width
+            shot('05-channels-zh', 'Channel Box')
+        else:
+            prefs.view.language = 'zh_HANS'
+            yield from settle(10)
+            yield from choose('Channel Box')
+        saved_colors = []
+        for colors in (prefs.themes[0].user_interface.wcol_menu,
+                       prefs.themes[0].user_interface.wcol_menu_back,
+                       prefs.themes[0].user_interface.wcol_menu_item):
+            saved_colors.append((colors, tuple(colors.inner), tuple(colors.inner_sel)))
+            colors.inner = colors.inner_sel = (.8, .04, .65, 1)
+        for key, page in (('W', 'Channel Box'), ('E', 'Attribute Editor'), ('R', 'Modeling Toolkit')):
+            if dock._current(area) != page:
+                yield from choose(page)
+            check(page)
+            expected_width = custom_width if page == 'Attribute Editor' else regular_width
+            assert sidebar.width == expected_width
+            yield from options(key, key + '-open')
+            check('Tool')
+            assert sidebar.width == regular_width
+            yield from options(key, key + '-restore')
+            check(page)
+            assert sidebar.width == expected_width
+        for colors, inner, selected in saved_colors:
+            colors.inner = inner
+            colors.inner_sel = selected
+        if resume == 'full':
+            print('PASS Ctrl+A, native pages, independent Properties and W/E/R returns', flush=True)
+        else:
+            print('PASS W/E/R returns', flush=True)
+        with override():
+            assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+        yield from settle()
+        shot('06-modeling-edit')
+        yield from choose('Channel Box')
+        check('Channel Box')
+        yield from swap()
+        check('Attribute Editor')
+        with override():
+            assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+            assert bpy.ops.object.armature_add(enter_editmode=True) == {'FINISHED'}
+        yield from settle()
+        yield from swap()
+        check('Channel Box')
+        shot('07-armature')
+        with override():
+            assert bpy.ops.object.mode_set(mode='POSE') == {'FINISHED'}
+        yield from settle()
+        shot('08-pose')
+        yield from swap()
+        check('Attribute Editor')
+        with override():
+            assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+            assert bpy.ops.object.select_all(action='DESELECT') == {'FINISHED'}
+        yield from settle()
+        yield from swap()
+        check('Channel Box')
+        shot('09-empty')
+        print('PASS edit mesh, armature, pose and empty selection', flush=True)
+    yield from panels(win, event, resume)
     original_name = original.name
     yield from reopen_panels()
     win = bpy.context.window
@@ -434,7 +465,7 @@ def suite():
     with bpy.context.temp_override(window=win, area=area):
         token = dock._panel_token(bpy.context, area)
         assert bpy.ops.axismeld.change_panel(editor='UV', token=token) == {'CANCELLED'}
-    print('AXISMELD_DOCK_PASS', flush=True)
+    print('AXISMELD_DOCK_PASS' if resume == 'full' else 'AXISMELD_DOCK_PARTIAL', flush=True)
 
 
 steps = suite()

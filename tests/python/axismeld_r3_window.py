@@ -142,6 +142,10 @@ from axismeld_rc_shading_cases import cases as rc_shading
 from axismeld_rc_material_search import cases as rc_material_search
 from axismeld_rc_crease_search import cases as rc_crease_search
 from axismeld_rc_camera_search import cases as rc_camera_search
+from axismeld_rc_copy_rollback import cases as rc_rollback
+from axismeld_rc_draft_cases import cases as rc_draft
+from axismeld_rc_sculpt_cases import cases as rc_sculpt
+from axismeld_rc_weld_cases import cases as rc_weld
 
 ctx = bpy.context
 root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
@@ -176,10 +180,14 @@ def suite():
              *r17_status(), *r17_tools(), *r17_layer(), *r18_gesture(),
              *r18_layer(), *r18_feedback(), *r18_model(), *r875_entry(), *r913_shelf(),
              *rc_layers(), *rc_multiview(), *rc_surface(), *rc_names(), *rc_shading(),
-             *rc_material_search(), *rc_crease_search(), *rc_camera_search()]
+             *rc_material_search(), *rc_crease_search(), *rc_camera_search(),
+             *rc_rollback(), *rc_draft(), *rc_sculpt(), *rc_weld()]
     cases = dict(tests)
     selected = json.loads(os.environ['AXM_R3_CASES'])
-    assert len(cases) == len(tests) and set(selected) <= cases.keys(), selected
+    if len(cases) != len(tests):
+        from collections import Counter
+        raise AssertionError([k for k, count in Counter(k for k, _ in tests).items() if count > 1])
+    assert set(selected) <= cases.keys(), set(selected) - cases.keys()
     ctx.preferences.view.show_tooltips = False
     ctx.preferences.view.language = 'en_US'
     win, = ctx.window_manager.windows

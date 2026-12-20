@@ -24,6 +24,10 @@ class FILEBROWSER_HT_header(Header):
 
         layout.separator_spacer()
 
+        # A restored workspace can draw this header before the asset parameters exist.
+        if params is None:
+            return
+
         if params.asset_library_reference not in {'LOCAL', 'ESSENTIALS'}:
             layout.popover("ASSETBROWSER_PT_import_settings", text="Import Settings")
 

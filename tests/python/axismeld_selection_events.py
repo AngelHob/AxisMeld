@@ -82,181 +82,184 @@ def suite():
             obj.select_set(True)
         bpy.context.view_layer.objects.active = active
 
-    clear_scene()
-    visible_mesh = mesh_object('VisibleMesh', [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
-    visible_empty = bpy.data.objects.new('VisibleEmpty', None)
-    bpy.context.collection.objects.link(visible_empty)
-    camera_data = bpy.data.cameras.new('VisibleCameraData')
-    visible_camera = bpy.data.objects.new('VisibleCamera', camera_data)
-    bpy.context.collection.objects.link(visible_camera)
-    hidden = mesh_object('HiddenMesh', [(0, 0, 0)], [])
-    hidden.hide_set(True)
-    locked = mesh_object('LockedMesh', [(0, 0, 0)], [])
-    locked.hide_select = True
-    bpy.context.view_layer.objects.active = None
-    with override():
-        check(adapter.available(bpy.context, 'selection.select_all') == (True, ''),
-              'Object Select All incorrectly requires an active mesh')
-        check(hotbox_runtime.dispatch(bpy.context, 'selection.select_all') == {'FINISHED'},
-              'Object Select All did not preserve native FINISHED')
-    check({obj.name for obj in bpy.context.selected_objects} ==
-          {'VisibleMesh', 'VisibleEmpty', 'VisibleCamera'},
-          f'Object Select All eligibility mismatch: {[obj.name for obj in bpy.context.selected_objects]!r}')
-    with override():
-        for command in ('selection.grow', 'selection.shrink'):
-            check(adapter.available(bpy.context, command) == (False, 'Requires mesh Edit Mode'),
-                  command + ' Object availability reason changed')
-            check(hotbox_runtime.dispatch(bpy.context, command) == {'CANCELLED'},
-                  command + ' dispatched outside mesh Edit Mode')
-        wrong_area = next(a for a in win.screen.areas if a.type != 'VIEW_3D')
-    wrong_region = next((r for r in wrong_area.regions if r.type == 'WINDOW'), wrong_area.regions[-1])
-    with bpy.context.temp_override(window=win, area=wrong_area, region=wrong_region):
-        check(not adapter.available(bpy.context, 'selection.select_all')[0],
-              'selection action accepted a non-3D editor')
-    with override():
-        check(adapter.available(bpy.context, 'selection.unknown') ==
-              (False, 'Unknown AxisMeld command'), 'unknown selection ID was accepted')
-        check(hotbox_runtime.dispatch(bpy.context, 'selection.unknown') == {'CANCELLED'},
-              'unknown selection ID dispatched')
-    print('PASS Object eligibility, exact context gates and unknown rejection', flush=True)
+    start = os.environ.get('AXISMELD_SELECTION_FROM', 'all')
+    check(start in {'all', 'menu'}, f'unknown selection entry {start!r}')
+    if start == 'all':
+        clear_scene()
+        visible_mesh = mesh_object('VisibleMesh', [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
+        visible_empty = bpy.data.objects.new('VisibleEmpty', None)
+        bpy.context.collection.objects.link(visible_empty)
+        camera_data = bpy.data.cameras.new('VisibleCameraData')
+        visible_camera = bpy.data.objects.new('VisibleCamera', camera_data)
+        bpy.context.collection.objects.link(visible_camera)
+        hidden = mesh_object('HiddenMesh', [(0, 0, 0)], [])
+        hidden.hide_set(True)
+        locked = mesh_object('LockedMesh', [(0, 0, 0)], [])
+        locked.hide_select = True
+        bpy.context.view_layer.objects.active = None
+        with override():
+            check(adapter.available(bpy.context, 'selection.select_all') == (True, ''),
+                  'Object Select All incorrectly requires an active mesh')
+            check(hotbox_runtime.dispatch(bpy.context, 'selection.select_all') == {'FINISHED'},
+                  'Object Select All did not preserve native FINISHED')
+        check({obj.name for obj in bpy.context.selected_objects} ==
+              {'VisibleMesh', 'VisibleEmpty', 'VisibleCamera'},
+              f'Object Select All eligibility mismatch: {[obj.name for obj in bpy.context.selected_objects]!r}')
+        with override():
+            for command in ('selection.grow', 'selection.shrink'):
+                check(adapter.available(bpy.context, command) == (False, 'Requires mesh Edit Mode'),
+                      command + ' Object availability reason changed')
+                check(hotbox_runtime.dispatch(bpy.context, command) == {'CANCELLED'},
+                      command + ' dispatched outside mesh Edit Mode')
+            wrong_area = next(a for a in win.screen.areas if a.type != 'VIEW_3D')
+        wrong_region = next((r for r in wrong_area.regions if r.type == 'WINDOW'), wrong_area.regions[-1])
+        with bpy.context.temp_override(window=win, area=wrong_area, region=wrong_region):
+            check(not adapter.available(bpy.context, 'selection.select_all')[0],
+                  'selection action accepted a non-3D editor')
+        with override():
+            check(adapter.available(bpy.context, 'selection.unknown') ==
+                  (False, 'Unknown AxisMeld command'), 'unknown selection ID was accepted')
+            check(hotbox_runtime.dispatch(bpy.context, 'selection.unknown') == {'CANCELLED'},
+                  'unknown selection ID dispatched')
+        print('PASS Object eligibility, exact context gates and unknown rejection', flush=True)
 
-    object_selection = {obj.name for obj in bpy.context.selected_objects}
-    hotbox_runtime.recent._items = []
-    hotbox_runtime.recent.record('transform.move')
-    before_recent = hotbox_runtime.recent.items()
-    with override():
-        native_noop = bpy.ops.object.select_all('EXEC_DEFAULT', action='SELECT')
-    check({obj.name for obj in bpy.context.selected_objects} == object_selection and
-          bpy.context.mode == 'OBJECT' and hotbox_runtime.recent.items() == before_recent,
-          'native already-selected Object Select All changed selection, mode or AxisMeld Recent')
-    with override():
-        result = hotbox_runtime.dispatch(bpy.context, 'selection.select_all')
-    check(native_noop == {'FINISHED'} and result == native_noop,
-          f'visible locked-object status changed: native={native_noop}, adapter={result}')
-    check({obj.name for obj in bpy.context.selected_objects} == object_selection and
-          bpy.context.mode == 'OBJECT',
-          'visible locked-object Select All changed selection or mode')
-    check(hotbox_runtime.recent.items() == ('selection.select_all', *before_recent),
-          f'visible locked-object Select All Recent policy changed: {hotbox_runtime.recent.items()!r}')
-    print('PASS selectable Object set already selected plus visible locked object returns FINISHED '
-          'and records Recent', flush=True)
-
-    locked.hide_set(True)
-    object_selection = {obj.name for obj in bpy.context.selected_objects}
-    hotbox_runtime.recent._items = []
-    hotbox_runtime.recent.record('transform.rotate')
-    before_recent = hotbox_runtime.recent.items()
-    with override():
-        native_noop = bpy.ops.object.select_all('EXEC_DEFAULT', action='SELECT')
-    check({obj.name for obj in bpy.context.selected_objects} == object_selection and
-          bpy.context.mode == 'OBJECT' and hotbox_runtime.recent.items() == before_recent,
-          'native all-visible-selected Object Select All changed selection, mode or Recent')
-    with override():
-        result = hotbox_runtime.dispatch(bpy.context, 'selection.select_all')
-    check(native_noop == {'CANCELLED'} and result == native_noop,
-          f'all-visible-selected Object status changed: native={native_noop}, adapter={result}')
-    check({obj.name for obj in bpy.context.selected_objects} == object_selection and
-          bpy.context.mode == 'OBJECT' and hotbox_runtime.recent.items() == before_recent,
-          'all-visible-selected Object Select All changed selection, mode or Recent')
-    print('PASS all-visible-selected Object native CANCELLED and unchanged selection/mode/Recent',
-          flush=True)
-
-    clear_scene()
-    with override():
-        native_noop = bpy.ops.object.select_all('EXEC_DEFAULT', action='SELECT')
+        object_selection = {obj.name for obj in bpy.context.selected_objects}
+        hotbox_runtime.recent._items = []
+        hotbox_runtime.recent.record('transform.move')
         before_recent = hotbox_runtime.recent.items()
-        result = hotbox_runtime.dispatch(bpy.context, 'selection.select_all')
-    check(result == native_noop, f'empty-scene status changed: native={native_noop}, adapter={result}')
-    if result == {'FINISHED'}:
-        check(hotbox_runtime.recent.items()[0] == 'selection.select_all',
-              'FINISHED empty-scene result was not recorded')
-    else:
-        check(hotbox_runtime.recent.items() == before_recent,
-              'non-FINISHED empty-scene result created a Recent record')
-    print(f'PASS empty-scene native status and Recent policy: {result}', flush=True)
+        with override():
+            native_noop = bpy.ops.object.select_all('EXEC_DEFAULT', action='SELECT')
+        check({obj.name for obj in bpy.context.selected_objects} == object_selection and
+              bpy.context.mode == 'OBJECT' and hotbox_runtime.recent.items() == before_recent,
+              'native already-selected Object Select All changed selection, mode or AxisMeld Recent')
+        with override():
+            result = hotbox_runtime.dispatch(bpy.context, 'selection.select_all')
+        check(native_noop == {'FINISHED'} and result == native_noop,
+              f'visible locked-object status changed: native={native_noop}, adapter={result}')
+        check({obj.name for obj in bpy.context.selected_objects} == object_selection and
+              bpy.context.mode == 'OBJECT',
+              'visible locked-object Select All changed selection or mode')
+        check(hotbox_runtime.recent.items() == ('selection.select_all', *before_recent),
+              f'visible locked-object Select All Recent policy changed: {hotbox_runtime.recent.items()!r}')
+        print('PASS selectable Object set already selected plus visible locked object returns FINISHED '
+              'and records Recent', flush=True)
 
-    component = mesh_object('ComponentMesh',
-                            [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)],
-                            [(0, 1, 2, 3)])
-    select_objects([component], component)
-    with override():
-        bpy.ops.object.mode_set(mode='EDIT')
-    for mode, collection_name in (((True, False, False), 'verts'),
-                                  ((False, True, False), 'edges'),
-                                  ((False, False, True), 'faces')):
-        bpy.context.tool_settings.mesh_select_mode = mode
+        locked.hide_set(True)
+        object_selection = {obj.name for obj in bpy.context.selected_objects}
+        hotbox_runtime.recent._items = []
+        hotbox_runtime.recent.record('transform.rotate')
+        before_recent = hotbox_runtime.recent.items()
+        with override():
+            native_noop = bpy.ops.object.select_all('EXEC_DEFAULT', action='SELECT')
+        check({obj.name for obj in bpy.context.selected_objects} == object_selection and
+              bpy.context.mode == 'OBJECT' and hotbox_runtime.recent.items() == before_recent,
+              'native all-visible-selected Object Select All changed selection, mode or Recent')
+        with override():
+            result = hotbox_runtime.dispatch(bpy.context, 'selection.select_all')
+        check(native_noop == {'CANCELLED'} and result == native_noop,
+              f'all-visible-selected Object status changed: native={native_noop}, adapter={result}')
+        check({obj.name for obj in bpy.context.selected_objects} == object_selection and
+              bpy.context.mode == 'OBJECT' and hotbox_runtime.recent.items() == before_recent,
+              'all-visible-selected Object Select All changed selection, mode or Recent')
+        print('PASS all-visible-selected Object native CANCELLED and unchanged selection/mode/Recent',
+              flush=True)
+
+        clear_scene()
+        with override():
+            native_noop = bpy.ops.object.select_all('EXEC_DEFAULT', action='SELECT')
+            before_recent = hotbox_runtime.recent.items()
+            result = hotbox_runtime.dispatch(bpy.context, 'selection.select_all')
+        check(result == native_noop, f'empty-scene status changed: native={native_noop}, adapter={result}')
+        if result == {'FINISHED'}:
+            check(hotbox_runtime.recent.items()[0] == 'selection.select_all',
+                  'FINISHED empty-scene result was not recorded')
+        else:
+            check(hotbox_runtime.recent.items() == before_recent,
+                  'non-FINISHED empty-scene result created a Recent record')
+        print(f'PASS empty-scene native status and Recent policy: {result}', flush=True)
+
+        component = mesh_object('ComponentMesh',
+                                [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)],
+                                [(0, 1, 2, 3)])
+        select_objects([component], component)
+        with override():
+            bpy.ops.object.mode_set(mode='EDIT')
+        for mode, collection_name in (((True, False, False), 'verts'),
+                                      ((False, True, False), 'edges'),
+                                      ((False, False, True), 'faces')):
+            bpy.context.tool_settings.mesh_select_mode = mode
+            with override():
+                bpy.ops.mesh.reveal(select=False)
+                bpy.ops.mesh.select_all(action='DESELECT')
+            bm = bmesh.from_edit_mesh(component.data)
+            elements = getattr(bm, collection_name)
+            elements.ensure_lookup_table()
+            elements[0].hide_set(True)
+            bmesh.update_edit_mesh(component.data)
+            with override():
+                check(hotbox_runtime.dispatch(bpy.context, 'selection.select_all') == {'FINISHED'},
+                      f'{collection_name} Select All failed')
+            bm = bmesh.from_edit_mesh(component.data)
+            elements = getattr(bm, collection_name)
+            elements.ensure_lookup_table()
+            check(not elements[0].select and all(element.select for element in elements[1:] if not element.hide),
+                  f'{collection_name} hidden component was selected or visible component omitted')
+
+        bpy.context.tool_settings.mesh_select_mode = (False, False, True)
         with override():
             bpy.ops.mesh.reveal(select=False)
-            bpy.ops.mesh.select_all(action='DESELECT')
+            bpy.ops.mesh.select_all(action='SELECT')
         bm = bmesh.from_edit_mesh(component.data)
-        elements = getattr(bm, collection_name)
-        elements.ensure_lookup_table()
-        elements[0].hide_set(True)
-        bmesh.update_edit_mesh(component.data)
+        bm.faces.ensure_lookup_table()
+        edit_selection = {face.index for face in bm.faces if face.select}
+        check(edit_selection == set(range(len(bm.faces))), 'failed to establish all-selected Edit fixture')
+        hotbox_runtime.recent._items = []
+        hotbox_runtime.recent.record('transform.scale')
+        before_recent = hotbox_runtime.recent.items()
         with override():
-            check(hotbox_runtime.dispatch(bpy.context, 'selection.select_all') == {'FINISHED'},
-                  f'{collection_name} Select All failed')
+            native_noop = bpy.ops.mesh.select_all('EXEC_DEFAULT', action='SELECT')
         bm = bmesh.from_edit_mesh(component.data)
-        elements = getattr(bm, collection_name)
-        elements.ensure_lookup_table()
-        check(not elements[0].select and all(element.select for element in elements[1:] if not element.hide),
-              f'{collection_name} hidden component was selected or visible component omitted')
+        bm.faces.ensure_lookup_table()
+        check({face.index for face in bm.faces if face.select} == edit_selection and
+              bpy.context.mode == 'EDIT_MESH' and hotbox_runtime.recent.items() == before_recent,
+              'native already-selected Edit Select All changed selection, mode or AxisMeld Recent')
+        with override():
+            result = hotbox_runtime.dispatch(bpy.context, 'selection.select_all')
+        bm = bmesh.from_edit_mesh(component.data)
+        bm.faces.ensure_lookup_table()
+        check(native_noop == {'FINISHED'} and result == native_noop,
+              f'already-selected Edit status changed: native={native_noop}, adapter={result}')
+        check({face.index for face in bm.faces if face.select} == edit_selection and
+              bpy.context.mode == 'EDIT_MESH',
+              'already-selected Edit Select All changed selection or mode')
+        check(hotbox_runtime.recent.items() == ('selection.select_all', *before_recent),
+              f'already-selected Edit Select All Recent policy changed: {hotbox_runtime.recent.items()!r}')
+        print('PASS already-selected Edit native FINISHED and observable Recent policy', flush=True)
+        with override():
+            bpy.ops.mesh.reveal(select=False)
+            bpy.ops.object.mode_set(mode='OBJECT')
+        print('PASS vertex/edge/face Select All excludes hidden components', flush=True)
 
-    bpy.context.tool_settings.mesh_select_mode = (False, False, True)
-    with override():
-        bpy.ops.mesh.reveal(select=False)
-        bpy.ops.mesh.select_all(action='SELECT')
-    bm = bmesh.from_edit_mesh(component.data)
-    bm.faces.ensure_lookup_table()
-    edit_selection = {face.index for face in bm.faces if face.select}
-    check(edit_selection == set(range(len(bm.faces))), 'failed to establish all-selected Edit fixture')
-    hotbox_runtime.recent._items = []
-    hotbox_runtime.recent.record('transform.scale')
-    before_recent = hotbox_runtime.recent.items()
-    with override():
-        native_noop = bpy.ops.mesh.select_all('EXEC_DEFAULT', action='SELECT')
-    bm = bmesh.from_edit_mesh(component.data)
-    bm.faces.ensure_lookup_table()
-    check({face.index for face in bm.faces if face.select} == edit_selection and
-          bpy.context.mode == 'EDIT_MESH' and hotbox_runtime.recent.items() == before_recent,
-          'native already-selected Edit Select All changed selection, mode or AxisMeld Recent')
-    with override():
-        result = hotbox_runtime.dispatch(bpy.context, 'selection.select_all')
-    bm = bmesh.from_edit_mesh(component.data)
-    bm.faces.ensure_lookup_table()
-    check(native_noop == {'FINISHED'} and result == native_noop,
-          f'already-selected Edit status changed: native={native_noop}, adapter={result}')
-    check({face.index for face in bm.faces if face.select} == edit_selection and
-          bpy.context.mode == 'EDIT_MESH',
-          'already-selected Edit Select All changed selection or mode')
-    check(hotbox_runtime.recent.items() == ('selection.select_all', *before_recent),
-          f'already-selected Edit Select All Recent policy changed: {hotbox_runtime.recent.items()!r}')
-    print('PASS already-selected Edit native FINISHED and observable Recent policy', flush=True)
-    with override():
-        bpy.ops.mesh.reveal(select=False)
-        bpy.ops.object.mode_set(mode='OBJECT')
-    print('PASS vertex/edge/face Select All excludes hidden components', flush=True)
-
-    clear_scene()
-    tri = ([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
-    unique_a = mesh_object('UniqueA', *tri)
-    unique_b = mesh_object('UniqueB', *tri)
-    shared_a = mesh_object('SharedA', *tri)
-    shared_b = mesh_object('SharedB', [], [], data=shared_a.data)
-    select_objects([unique_a, unique_b, shared_a, shared_b], unique_a)
-    with override():
-        bpy.ops.object.mode_set(mode='EDIT')
-        bpy.context.tool_settings.mesh_select_mode = (False, False, True)
-        bpy.ops.mesh.select_all(action='DESELECT')
-        check(hotbox_runtime.dispatch(bpy.context, 'selection.select_all') == {'FINISHED'},
-              'multi-object Select All failed')
-    for data in {unique_a.data, unique_b.data, shared_a.data}:
-        bm = bmesh.from_edit_mesh(data)
-        check(all(face.select for face in bm.faces), f'multi-object data {data.name} not selected')
-    check(bpy.context.mode == 'EDIT_MESH', 'multi-object Select All changed mode')
-    with override():
-        bpy.ops.object.mode_set(mode='OBJECT')
-    print('PASS multi-object unique/shared-data Select All preserves Edit Mode', flush=True)
+        clear_scene()
+        tri = ([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
+        unique_a = mesh_object('UniqueA', *tri)
+        unique_b = mesh_object('UniqueB', *tri)
+        shared_a = mesh_object('SharedA', *tri)
+        shared_b = mesh_object('SharedB', [], [], data=shared_a.data)
+        select_objects([unique_a, unique_b, shared_a, shared_b], unique_a)
+        with override():
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+            bpy.ops.mesh.select_all(action='DESELECT')
+            check(hotbox_runtime.dispatch(bpy.context, 'selection.select_all') == {'FINISHED'},
+                  'multi-object Select All failed')
+        for data in {unique_a.data, unique_b.data, shared_a.data}:
+            bm = bmesh.from_edit_mesh(data)
+            check(all(face.select for face in bm.faces), f'multi-object data {data.name} not selected')
+        check(bpy.context.mode == 'EDIT_MESH', 'multi-object Select All changed mode')
+        with override():
+            bpy.ops.object.mode_set(mode='OBJECT')
+        print('PASS multi-object unique/shared-data Select All preserves Edit Mode', flush=True)
 
     clear_scene()
     vertices = [(float(x), float(y), 0.0) for y in range(6) for x in range(6)]
@@ -290,30 +293,36 @@ def suite():
 
     expected_grown_faces = {6, 7, 8, 11, 12, 13, 16, 17, 18}
     expected_shrunk_faces = {12}
-    set_faces({12})
-    with override():
-        check(hotbox_runtime.dispatch(bpy.context, 'selection.grow') == {'FINISHED'}, 'grid grow failed')
-    check(selected_faces() == expected_grown_faces,
-          f'Face Step grow mismatch: {selected_faces()!r}')
-    set_faces(expected_grown_faces)
-    with override():
-        check(hotbox_runtime.dispatch(bpy.context, 'selection.shrink') == {'FINISHED'}, 'grid shrink failed')
-    check(selected_faces() == expected_shrunk_faces,
-          f'Face Step shrink mismatch: {selected_faces()!r}')
-    check(bpy.context.mode == 'EDIT_MESH', 'Grow/Shrink changed Edit Mode')
-    bm = bmesh.from_edit_mesh(grid.data)
-    bm.verts.ensure_lookup_table()
-    bm.faces.ensure_lookup_table()
-    live_uv_layer = bm.loops.layers.uv['UVMap']
-    live_vertices = tuple(tuple(vertex.co) for vertex in bm.verts)
-    live_faces = tuple(tuple(loop.vert.index for loop in face.loops) for face in bm.faces)
-    live_uvs = tuple(tuple(loop[live_uv_layer].uv) for face in bm.faces for loop in face.loops)
-    check(live_vertices == initial_vertices and live_faces == initial_faces and live_uvs == initial_uvs,
-          'selection actions changed mesh counts/coordinates or UV coordinates')
-    print('PASS 5x5 Face Step grow/shrink literals and geometry/UV invariants', flush=True)
+
+    def check_grid():
+        check(bpy.context.mode == 'EDIT_MESH', 'selection event left Edit Mode')
+        bm = bmesh.from_edit_mesh(bpy.context.edit_object.data)
+        bm.verts.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        live_uv_layer = bm.loops.layers.uv['UVMap']
+        live_vertices = tuple(tuple(vertex.co) for vertex in bm.verts)
+        live_faces = tuple(tuple(loop.vert.index for loop in face.loops) for face in bm.faces)
+        live_uvs = tuple(tuple(loop[live_uv_layer].uv) for face in bm.faces for loop in face.loops)
+        check(live_vertices == initial_vertices and live_faces == initial_faces and live_uvs == initial_uvs,
+              'selection actions changed mesh counts/coordinates or UV coordinates')
+
+    if start == 'all':
+        set_faces({12})
+        with override():
+            check(hotbox_runtime.dispatch(bpy.context, 'selection.grow') == {'FINISHED'}, 'grid grow failed')
+        check(selected_faces() == expected_grown_faces,
+              f'Face Step grow mismatch: {selected_faces()!r}')
+        set_faces(expected_grown_faces)
+        with override():
+            check(hotbox_runtime.dispatch(bpy.context, 'selection.shrink') == {'FINISHED'}, 'grid shrink failed')
+        check(selected_faces() == expected_shrunk_faces,
+              f'Face Step shrink mismatch: {selected_faces()!r}')
+        check(bpy.context.mode == 'EDIT_MESH', 'Grow/Shrink changed Edit Mode')
+        check_grid()
+        print('PASS 5x5 Face Step grow/shrink literals and geometry/UV invariants', flush=True)
 
     sys.path.insert(0, str(Path(__file__).parent))
-    from axismeld_hotbox_geometry_fixture import native_page, native_fixture_surface
+    from axismeld_hotbox_geometry_fixture import native_page, native_fixture_surface, primary_titles
     native_fixture_surface((0,0,win.width,win.height))
     scale = bpy.context.preferences.system.ui_scale
     cx, cy = region.x + region.width // 2, region.y + region.height // 2
@@ -331,19 +340,36 @@ def suite():
 
     def label_width(label):
         blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
-        icons = {'AxisMeld', 'Vertex', 'Edge', 'Face'}
         return blf.dimensions(0, label)[0] / scale + 20
 
-    from axismeld.hotbox_catalog import default_catalog
-    entries = next(n for n in default_catalog()[0]['children'] if n['id'] == 'common.select')['children']
-    labels = [n['label'] for n in entries]
-    center_width = (label_width('AxisMeld') + 40) * scale
-    center = (cx-center_width/2, cy-19*scale, center_width, 38*scale)
-
-    def positions(anchor):
-        return native_page(anchor, labels, lambda label: label_width(label) + (20 if any(n.get('indicator') for n in entries) else 0) + (24 if any(n['label']==label and any(c['id'].endswith('.options') for c in n['children']) for n in entries) else 0),
+    def menu_targets(held=False):
+        with override():
+            menus = json.loads(hotbox_runtime.snapshot(bpy.context))['menus']
+        common = next(row for row in menus if row['id'] == 'common')
+        parent = next(node for node in common['children'] if node['id'] == 'common.select')
+        if held:
+            middle = next(row for row in menus if row['id'] == 'center')['children'][1]
+            width = (label_width(middle['label']) + 40) * scale
+            anchor = (cx - width / 2, cy - 19 * scale, width, 38 * scale)
+        else:
+            anchor = primary_titles(menus, (cx, cy), scale, label_width)[parent['label']]
+        entries = parent['children']
+        widths = {}
+        state = any(item.get('indicator') for item in entries)
+        for item in entries:
+            label = item['label']
+            width = 0 if item['kind'] == 'separator' else label_width(label) + 20 * state
+            if item['kind'] != 'menu' and item['children']:
+                width += 24
+            widths[label] = max(widths.get(label, 0), width)
+        page = native_page(anchor, [item['label'] for item in entries], widths.__getitem__,
                            (region.x, region.y, region.width, region.height), scale,
-                           submenu_indices=[i for i, n in enumerate(entries) if n['kind'] == 'menu'])['items']
+                           submenu_indices=[i for i, item in enumerate(entries) if item['kind'] == 'menu'])
+        targets = {item['command']: midpoint(page['items'][i]) for i, item in enumerate(entries)
+                   if item.get('command') in expected_actions}
+        check(set(targets) == set(expected_actions), f'incomplete selection menu: {targets}')
+        print('SELECTION_TARGETS', anchor, targets, flush=True)
+        return midpoint(anchor), targets
 
     def modal_open():
         return any(operator.bl_idname == 'VIEW3D_OT_axismeld_hotbox'
@@ -378,54 +404,53 @@ def suite():
                   f'{command}: {key} tool unavailable immediately after hotbox close')
 
     yield from anchor_undo({12}, {0})
-    common_labels = ['File', 'Edit', 'Create', 'Select', 'Modify', 'Display', 'Windows']
-    widths = [label_width(label) + 40 for label in common_labels]
-    common_span = sum(widths) + 10 * (len(widths)-1)
-    start = cx/scale - common_span/2
-    select_x = start + sum(widths[:3]) + 30
-    select_rect = (select_x*scale, (cy+96*scale)-19*scale, widths[3]*scale, 38*scale)
     yield from open_box()
-    event('LEFTMOUSE', point=midpoint(select_rect)); event('LEFTMOUSE', 'RELEASE')
+    title, targets = menu_targets()
+    event('MOUSEMOVE', 'NOTHING', title)
+    event('LEFTMOUSE'); event('LEFTMOUSE', 'RELEASE')
     yield from settle()
-    menu_items = positions(select_rect)
     screenshot = artifacts / 'selection-select-menu.png'
     with override():
         bpy.ops.screen.screenshot(filepath=str(screenshot))
-    event('LEFTMOUSE', point=midpoint(menu_items[next(i for i,n in enumerate(entries) if n['command']=='selection.select_all')])); event('LEFTMOUSE', 'RELEASE')
+    event('MOUSEMOVE', 'NOTHING', targets['selection.select_all'])
+    event('LEFTMOUSE'); event('LEFTMOUSE', 'RELEASE')
     yield from settle()
     check(selected_faces() == set(range(25)), 'clicked Select All leaf did not select all faces')
     check(not modal_open() and hotbox_runtime.recent.items()[0] == 'selection.select_all',
           'clicked Select All did not close-before and record Recent')
     yield from release_space()
+    check_grid()
     yield from verify_tools('selection.select_all')
     with override():
         check(bpy.ops.ed.undo() == {'FINISHED'}, 'Select All event undo failed')
     yield from settle()
-    grid = bpy.data.objects['SelectionGrid']
+    check_grid()
     check(bpy.context.mode == 'EDIT_MESH' and selected_faces() == {12},
           f'one undo did not restore pre-Select All selection: {selected_faces()!r}')
 
     hotbox_runtime.reload_settings(bpy.context, session={
         'schema_version': 1, 'settings': {'center_buttons': {'RIGHTMOUSE': 'common.select'}}})
-    for command, index, before, expected in (
-            ('selection.grow', next(i for i,n in enumerate(entries) if n['command']=='selection.grow'), {12}, expected_grown_faces),
-            ('selection.shrink', next(i for i,n in enumerate(entries) if n['command']=='selection.shrink'), expected_grown_faces, expected_shrunk_faces)):
+    for command, before, expected in (
+            ('selection.grow', {12}, expected_grown_faces),
+            ('selection.shrink', expected_grown_faces, expected_shrunk_faces)):
         yield from anchor_undo(before, {0} if before != {0} else {24})
         yield from open_box()
         event('RIGHTMOUSE')
         yield from settle()
-        event('MOUSEMOVE', 'NOTHING', midpoint(positions(center)[index]))
+        _, targets = menu_targets(held=True)
+        event('MOUSEMOVE', 'NOTHING', targets[command])
         event('RIGHTMOUSE', 'RELEASE')
         yield from settle()
         check(selected_faces() == expected, command + ' held hotbox result mismatch')
         check(not modal_open() and hotbox_runtime.recent.items()[0] == command,
               command + ' did not close-before and record Recent')
         yield from release_space()
+        check_grid()
         yield from verify_tools(command)
         with override():
             check(bpy.ops.ed.undo() == {'FINISHED'}, command + ' event undo failed')
         yield from settle()
-        grid = bpy.data.objects['SelectionGrid']
+        check_grid()
         check(bpy.context.mode == 'EDIT_MESH' and selected_faces() == before,
               f'{command}: one undo did not restore pre-action selection: {selected_faces()!r}')
         set_faces(expected)
@@ -434,12 +459,16 @@ def suite():
     yield from open_box()
     event('RIGHTMOUSE')
     yield from settle()
-    event('MOUSEMOVE', 'NOTHING', midpoint(positions(center)[next(i for i,n in enumerate(entries) if n['command']=='selection.grow')]))
+    _, targets = menu_targets(held=True)
+    event('MOUSEMOVE', 'NOTHING', targets['selection.grow'])
+    yield from settle()
+    check(modal_open(), 'selection gesture closed before cancellation')
     event('ESC'); event('ESC', 'RELEASE')
     yield from settle()
     event('RIGHTMOUSE', 'RELEASE')
     yield from release_space()
-    check(selected_faces() == before_selection and hotbox_runtime.recent.items() == before_recent,
+    check_grid()
+    check(not modal_open() and selected_faces() == before_selection and hotbox_runtime.recent.items() == before_recent,
           'canceled selection gesture changed scene or Recent')
     print('PASS real clicked/held selection leaves close, Recent, W/E/R and cancellation', flush=True)
 
@@ -462,8 +491,10 @@ def suite():
                    if item.idname == 'axismeld.command' and
                    item.properties.command == 'selection.select_all')
     check(binding.type == 'F13', 'private Select All binding did not reload')
-    check([COMMANDS[command].key for command in expected_actions] == ['A', 'PERIOD', 'COMMA'] and
-          baseline_bindings()['view.frame_all']['type'] == 'A',
+    defaults = baseline_bindings()
+    check([(defaults[key]['type'], defaults[key]['ctrl'], defaults[key]['shift'])
+           for key in (*expected_actions, 'view.frame_all')] ==
+          [('A', True, True), ('PERIOD', False, True), ('COMMA', False, True), ('A', False, False)],
           'verified default metadata or existing A binding changed')
     bpy.context.view_layer.objects.active = None
     event('MOUSEMOVE', 'NOTHING', (cx, cy)); yield from settle()
@@ -471,7 +502,7 @@ def suite():
     check({obj.name for obj in bpy.context.selected_objects} == {'BoundA', 'BoundB'},
           'reloaded private Select All binding was ineffective')
     print('PASS private user binding save/reload and unchanged defaults', flush=True)
-    print('AXISMELD_SELECTION_EVENTS_PASS', flush=True)
+    print('AXISMELD_SELECTION_MENU_PASS' if start == 'menu' else 'AXISMELD_SELECTION_EVENTS_PASS', flush=True)
 
 
 steps = suite()

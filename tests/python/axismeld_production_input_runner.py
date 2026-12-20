@@ -58,7 +58,13 @@ def main():
     parser.add_argument('--artifacts', required=True, type=Path)
     parser.add_argument('--profile', choices=('all', 'guard', 'standard', 'narrow', 'scaled', 'secondary', 'dock'),
                         default='all')
+    parser.add_argument('--from-step', choices=('return', 'options', 'uv'), help='Resume an interrupted profile')
     args = parser.parse_args()
+    if args.from_step:
+        viewport = args.profile in {'standard', 'narrow', 'scaled', 'secondary'}
+        if not ((viewport and args.from_step in {'return', 'options'}) or
+                (args.profile == 'dock' and args.from_step in {'options', 'uv'})):
+            parser.error('--from-step requires a viewport with return/options or dock with options/uv')
     directory = args.artifacts.resolve()
     directory.mkdir(parents=True, exist_ok=True)
     binary = args.blender.resolve(strict=True)
@@ -94,6 +100,7 @@ def main():
             env = isolated_environment(folder)
             env['AXISMELD_TEST_ARTIFACTS'] = str(output)
             env['AXISMELD_INPUT_PROFILE'] = name
+            env['AXISMELD_INPUT_START'] = args.from_step or 'full'
             env['AXISMELD_MONITORS'] = json.dumps(monitors)
             command = [str(binary), '--factory-startup', '--disable-autoexec', '--window-border',
                        '--window-geometry', *map(str, geometry)]
@@ -104,9 +111,12 @@ def main():
                                  stderr=subprocess.STDOUT, timeout=150)
             (output / 'events.log').write_bytes(run.stdout)
             marker = b'AXISMELD_DOCK_PASS' if name == 'dock' else b'AXISMELD_PRODUCTION_INPUT_PASS'
+            if args.from_step:
+                marker = b'AXISMELD_DOCK_PARTIAL' if name == 'dock' else b'AXISMELD_PRODUCTION_INPUT_PARTIAL'
+                summary['partialFrom'] = args.from_step
             passed = (not run.returncode and marker in run.stdout and
                       b'Traceback (most recent call last):' not in run.stdout)
-            summary['results'][name] = 'PASS' if passed else 'FAIL'
+            summary['results'][name] = ('PARTIAL' if args.from_step else 'PASS') if passed else 'FAIL'
             print(name, summary['results'][name], flush=True)
             if not passed:
                 sys.stdout.buffer.write(run.stdout[-1800:])

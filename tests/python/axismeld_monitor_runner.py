@@ -20,6 +20,26 @@ def run_private(command, env, log, timeout=120):
     # cannot keep a GUI application from taking foreground focus on startup.
     import msvcrt
     import os
+    import time
+
+    # Optional out-of-tree record. Keep it independent of Blender's stdout.
+    evidence = os.environ.get('AXISMELD_TEST_TRACE')
+    trace = None
+    if evidence:
+        folder = Path(evidence)
+        if not folder.is_absolute() or not folder.is_dir() or (folder / 'STOP').exists():
+            raise RuntimeError('Invalid or stopped test trace directory')
+        trace = folder / 'processes.jsonl'
+
+    def record(stage, **fields):
+        if trace is not None:
+            event = dict(stage=stage, timeNs=time.time_ns(), pid=info.pid, **fields)
+            try:
+                with trace.open('a', encoding='utf8') as stream:
+                    print(json.dumps(event), file=stream)
+            except OSError as exc:
+                # A diagnostic failure must not release a running child from the timeout guard.
+                print('Process trace failed:', exc, file=sys.stderr)
 
     class Startup(C.Structure):
         _fields_ = [
@@ -68,7 +88,7 @@ def run_private(command, env, log, timeout=120):
             if not kernel.CreateProcessW(command[0], line, None, None, True, 0x400 | 0x08000000,
                                          block, None, C.byref(startup), C.byref(info)):
                 raise C.WinError(C.get_last_error())
-        import time
+        record('created')
         end = time.monotonic() + timeout
         samples = active = 0
         while True:
@@ -82,12 +102,14 @@ def run_private(command, env, log, timeout=120):
             samples += 1
             active += int(pid.value == info.pid)
             if time.monotonic() >= end or active:
+                record('foreground' if active else 'timeout', samples=samples)
                 kernel.TerminateProcess(info.process, 1)
                 kernel.WaitForSingleObject(info.process, 5000)
                 raise RuntimeError('Unexpected foreground activation' if active else 'GUI timed out')
         code = W.DWORD()
         if not kernel.GetExitCodeProcess(info.process, C.byref(code)):
             raise C.WinError(C.get_last_error())
+        record('exited', returncode=code.value, samples=samples, foreground=active)
         return {'returncode': code.value, 'samples': samples, 'foreground': active}
     finally:
         if info.thread:

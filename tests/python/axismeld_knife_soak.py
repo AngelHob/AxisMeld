@@ -239,6 +239,8 @@ if __name__ == '__main__':
         raise SystemExit
     import bpy
     import bmesh
+    import gpu
+    print('ENDURANCE_GRAPHICS', os.getpid(), gpu.platform.backend_type_get(), time.time_ns(), flush=True)
     directory, rounds, mode = sys.argv[-3:]
     ROUNDS = int(rounds)
     sys.path.insert(0, directory)

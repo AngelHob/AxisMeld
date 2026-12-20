@@ -19,9 +19,9 @@ ANCHOR = PAGE + '__GUID-5C4AFBBE-8393-4A8F-A44D-0988BA112EDD'
 URL = f'https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Basics/files/{PAGE}.htm#{ANCHOR}'
 EXPECTED = {'create': 'bpy.ops.axismeld.isolation_bookmark', 'recall': 'bpy.ops.axismeld.isolation_recall'}
 GROUPS = {'Amber Patch': (0, 2), 'Cobalt Wing': (1, 2)}
-SAVE = 'Bookmark Current Objects'
+SAVE = 'Bookmark Current Faces'
 MANUAL = 'wm.doc_view_manual_ui_context'
-HELPERS = {'read_pixels', 'shot', 'glyph', 'caption', 'center', 'mouse', 'escape', 'open_menu'}
+HELPERS = {'read_pixels', 'shot', 'glyph', 'caption', 'center', 'mouse', 'escape', 'open_menu', 'icon_slots'}
 
 
 def menu_code(path):

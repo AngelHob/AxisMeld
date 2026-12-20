@@ -41,7 +41,11 @@ def _edit_keys(api):
         area.spaces.active.dopesheet.show_only_selected = True
         select(1)
         with api['view']():
-            for command in keys.ROWS:
+            # No Graph Editor copy has occurred and frame 1 is occupied.
+            for command in keys.PASTING:
+                ok, reason = keys.available(ctx, command)
+                assert not ok and reason, (command, reason)
+            for command in (*keys.RANGE_OPTIONS, *keys.RANGE_OPTIONS.values()):
                 ok, reason = keys.available(ctx, command)
                 assert ok, (command, reason)
             extra = bpy.data.objects.new('SharedAction', None)

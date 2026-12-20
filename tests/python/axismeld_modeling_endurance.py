@@ -362,6 +362,8 @@ def run_session(bpy, out, status):
 
 
 def window(bpy, out):
+    import gpu
+    print('ENDURANCE_GRAPHICS', os.getpid(), gpu.platform.backend_type_get(), time.time_ns(), flush=True)
     assert os.environ['AXISMELD_TEST_DESKTOP'] and not bpy.app.online_access and not bpy.data.filepath
     assert Path(bpy.utils.user_resource('CONFIG')).resolve().is_relative_to(Path(os.environ['AXISMELD_TEST_ROOT']))
     prefs = bpy.context.preferences

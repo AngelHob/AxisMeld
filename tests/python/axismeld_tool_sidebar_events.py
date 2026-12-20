@@ -116,7 +116,7 @@ def suite():
         x0, y0, x1, y1 = columns[0]
         # Three 4.5 px dividers and the authored number of 18 px rows. Target the
         # last row relative to its rendered bottom, independent of ring translation.
-        expected = {'W': 9, 'E': 11, 'R': 10}[key] * 18 + 3 * 4.5
+        expected = {'W': 10, 'E': 12, 'R': 11}[key] * 18 + 3 * 4.5
         assert abs((y1-y0)/scale - expected) <= 4, (name, columns, expected)
         return ((x0+x1)/2, y0 + 9*scale)
 

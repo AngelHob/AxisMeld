@@ -11,7 +11,8 @@ import traceback
 
 SCRIPT = Path(__file__).resolve()
 GROUPS = {'Amber Patch': (0, 2), 'Cobalt Wing': (1, 2)}
-SAVE = 'Bookmark Current Objects'
+SAVE = 'Bookmark Current Faces'
+STAGES = ('initial', 'single', 'double')
 
 
 def digest(path):
@@ -25,6 +26,7 @@ def launch():
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--fixtures', type=Path, default=SCRIPT.parent)
     parser.add_argument('--helpers', type=Path, default=SCRIPT.parent)
+    parser.add_argument('--resume-options', type=Path, help='Prior menu run with both face bookmarks checked')
     args = parser.parse_args()
     if sys.platform != 'win32' or not __debug__:
         parser.error('Requires Windows and assertions')
@@ -37,9 +39,24 @@ def launch():
     helper = (args.helpers / 'axismeld_panel_isolate_window.py').resolve(strict=True)
     image = (fixtures / 'axismeld_hotbox_image_fixture.py').resolve(strict=True)
     assert not root.is_relative_to(exe.parent)
+    prev = args.resume_options.resolve(strict=True) if args.resume_options else None
+    originals = {}
+
+    def checked_inputs():
+        files = ['result.json', 'states.jsonl', 'events.log', *(stage + '-2.png' for stage in STAGES)]
+        return {key: digest(prev / key) for key in files}
+
+    if prev:
+        assert not root.is_relative_to(prev)
+        originals = checked_inputs()
+        prior = json.loads((prev / 'result.json').read_bytes())
+        assert not prior['passed'] and prior['samples'] and prior['foreground'] == 0
+        assert (prior['binary'], prior['helper'], prior['image']) == (digest(exe), digest(helper), digest(image))
+        assert prior['states'][:18] == [stage for stage in STAGES for _ in range(6)]
     root.mkdir(parents=True, exist_ok=False)
     env = isolated_environment(root)
     env['AXISMELD_TEST_ISOLATE_COMPONENTS'] = '1'
+    env['AXM_BOOKMARK_RESUME'] = str(prev) if prev else ''
     log = root / 'events.log'
     cmd = [str(exe), '--offline-mode', '--disable-autoexec', '--enable-event-simulate',
            '--window-geometry', '40', '40', '1680', '960', '--python-exit-code', '1',
@@ -48,12 +65,18 @@ def launch():
     text = log.read_bytes()
     trace = root / 'states.jsonl'
     states = [json.loads(s)['stage'] for s in trace.read_text('utf8').splitlines()] if trace.exists() else []
+    if prev:
+        assert checked_inputs() == originals
+    marker = b'MENU_BOOKMARK_OPTIONS_OK' if prev else b'MENU_BOOKMARK_OK'
     passed = (result['returncode'] == result['foreground'] == 0 and result['samples'] > 0
-              and b'MENU_BOOKMARK_OK' in text and b'Traceback' not in text and text.rstrip().endswith(b'Blender quit')
+              and marker in text and b'Traceback' not in text and text.rstrip().endswith(b'Blender quit')
               and b'Not freed memory blocks' not in text and 'cancelled' in states and 'icons' in states)
     result.update(binary=digest(exe), helper=digest(helper), image=digest(image), script=digest(SCRIPT),
                   states=states, passed=passed)
-    (root / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
+    if prev:
+        result.update(partial=True, previous=originals)
+    output = 'options.json' if prev else 'result.json'
+    (root / output).write_text(json.dumps(result, indent=2), encoding='utf8')
     sys.stdout.buffer.write(text[-2400:])
     if not passed:
         raise SystemExit(1)
@@ -76,6 +99,7 @@ import axismeld_hotbox_image_fixture as images
 
 assert Path(panel.__file__).resolve() == Path(HELPER) and not bpy.app.timers.is_registered(panel.tick)
 assert Path(images.__file__).resolve() == Path(IMAGE) and mode == 'filtered' and fb.available()
+RESUME = os.environ.get('AXM_BOOKMARK_RESUME')
 C, ROOT = bpy.context, panel.ROOT
 assert not C.preferences.filepaths.use_scripts_auto_execute
 
@@ -185,13 +209,43 @@ def open_menu(stage):
                                                  50 * scale, 12 * scale)
         screen = popup
     rows = {label: caption(stage, screen, label, boxes) for label in GROUPS}
+    return screen, boxes, rows, icon_slots(screen, rows, scale)
+
+
+def icon_slots(screen, rows, scale):
     # Compare the icon slots just left of the text, independent of popup placement.
     icons = {}
     for name, bounds in rows.items():
         x, y = bounds[0], center(bounds)[1]
         radius = round(10 * scale)
         icons[name] = screen[y-radius:y+radius, x-round(27*scale):x-1, :3].copy()
-    return screen, boxes, rows, icons
+    return icons
+
+
+def prior_icons(folder):
+    states = [json.loads(s) for s in (folder / 'states.jsonl').read_text('utf8').splitlines()]
+    for count, stage in enumerate(STAGES):
+        state, *rows = [row for row in states if row['stage'] == stage]
+        expected = list(GROUPS)[:count]
+        assert state['expected'] == expected and len(set(state['checked'])) == count
+        assert state['faces'] == sorted({i for key in expected for i in GROUPS[key]})
+        assert [r['label'] for r in rows] == ['Show', 'Isolate Select', 'Bookmarks', *GROUPS]
+        assert all(r['score'] > .75 for r in rows)
+        screen = read_pixels(folder / (stage + '-2.png'))
+        locations = {r['label']: r['bounds'] for r in rows if r['label'] in GROUPS}
+        yield icon_slots(screen, locations, C.preferences.system.ui_scale)
+
+
+def save_options(screen, boxes):
+    # The main button now saves immediately. Only the gear opens the name dialog.
+    bounds = caption('save', screen, SAVE, boxes)
+    x, y = center(bounds)
+    right, = [r for l, b, r, t in boxes if l <= x < r and b <= y < t]
+    radius = round(9 * C.preferences.system.ui_scale)
+    assert right - 2 * radius > bounds[0] + bounds[2]
+    slot = screen[y-radius:y+radius, right-2*radius:right, :3]
+    assert int((slot.min(axis=2) > .16).sum()) >= 8
+    return right - radius, y
 
 
 def compare_icons(samples):
@@ -255,14 +309,22 @@ def suite():
         for name, ids in GROUPS.items():
             assert fb.members(C, tokens[name]) == {C.edit_object: {'FACE': ids}}
 
-    samples = []
-    for count, stage in enumerate(('initial', 'single', 'double')):
-        verify(stage, count)
-        screen, boxes, rows, icons = yield from open_menu(stage)
-        samples.append(icons)
-        if count < 2:
-            yield from mouse(center(rows[list(GROUPS)[count]]), True)
-    save = center(caption('save', screen, SAVE, boxes))
+    if RESUME:
+        samples = list(prior_icons(Path(RESUME)))
+        for token in tokens.values():
+            assert isolation.change(C, token, True) == {'FINISHED'}
+        yield from panel.settle(15)
+        verify('ready', 2)
+        screen, boxes, _, _ = yield from open_menu('options')
+    else:
+        samples = []
+        for count, stage in enumerate(STAGES):
+            verify(stage, count)
+            screen, boxes, rows, icons = yield from open_menu(stage)
+            samples.append(icons)
+            if count < 2:
+                yield from mouse(center(rows[list(GROUPS)[count]]), True)
+    save = save_options(screen, boxes)
     yield from mouse(save, True)
     dialog = shot('dialog')
     changed = np.abs(dialog[:, :, :3] - screen[:, :, :3]).max(axis=2) > .03
@@ -290,7 +352,7 @@ def tick():
             next(steps)
         return .035
     except StopIteration:
-        print('MENU_BOOKMARK_OK', flush=True)
+        print('MENU_BOOKMARK_OPTIONS_OK' if RESUME else 'MENU_BOOKMARK_OK', flush=True)
         bpy.ops.wm.quit_blender('EXEC_DEFAULT')
     except BaseException:
         traceback.print_exc()
