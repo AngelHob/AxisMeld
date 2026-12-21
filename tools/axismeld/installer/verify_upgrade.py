@@ -235,7 +235,7 @@ def registered(token, dest, package):
     return {k: reg[k] for k in ('DisplayVersion', 'InstallLocation', 'HelperSha256', 'ManifestSha256')}
 
 
-def invoke(root, token, package, row, *, uninstall=False):
+def invoke(root, token, package, row, *, uninstall=False, expected=0):
     need(sys.platform == 'win32' and root.name in TRACKS, 'Windows private test directory required')
     private_key(token)
     dest = local(root)/TARGET
@@ -257,7 +257,23 @@ def invoke(root, token, package, row, *, uninstall=False):
     status = subprocess.run(command, env=env, cwd=root, stdin=subprocess.DEVNULL, timeout=300,
                             creationflags=subprocess.CREATE_NO_WINDOW, check=False)
     step['returncode'] = status.returncode
-    need(status.returncode == 0, f'Unexpected {command[1]} exit {status.returncode}')
+    need(status.returncode == expected, f'Unexpected {command[1]} exit {status.returncode}, expected {expected}')
+
+
+def check_retired_script(root, token, new, row, seeded, name):
+    """A genuine portable manifest does not authorize removal of an edited module."""
+    dest = local(root/TARGET)
+    path = local(dest/name)
+    need(path.is_relative_to(dest) and digest(path) == seeded[name], 'Unexpected retired module')
+    original = path.read_bytes()
+    changed = original + b'\n# local customization\n'
+    path.write_bytes(changed)
+    invoke(root, token, new, row, expected=1)
+    need(registration(token) is None and not any(root.glob('.am-*')),
+         'Rejected upgrade left a registration or staging directory')
+    compare(inventory(dest), seeded | {name: sha256(changed).hexdigest()}, row, 'protectedEdit')
+    path.write_bytes(original)
+    need(digest(path) == seeded[name], 'Could not restore retired test module')
 
 
 def remove_test_install(root, token, package, row):
@@ -306,8 +322,14 @@ def exercise(root, old, new, row, checkpoint):
             previous = old.files
         compare(inventory(dest), previous, row, 'before')
         extras = row['userFiles'] = add_users(dest, token)
-        compare(inventory(dest), previous | extras, row, 'seeded')
+        seeded = previous | extras
+        compare(inventory(dest), seeded, row, 'seeded')
         checkpoint()
+        if root.name == 'portable':
+            retired = sorted(k for k in old.files.keys() - new.files.keys() if k.endswith('.py'))
+            if retired:
+                check_retired_script(root, token, new, row, seeded, retired[0])
+                checkpoint()
         invoke(root, token, new, row)
         row['currentRegistration'] = registered(token, dest, new)
         compare(inventory(dest), new.installed | extras, row, 'upgraded')

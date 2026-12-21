@@ -176,6 +176,27 @@ class Upgrade(unittest.TestCase):
         self.assertIn('receipt mismatch', self.execute(1)['error'])
         self.process.assert_not_called()
 
+    def test_edited_portable_module(self):
+        dest = u.fresh(self.root/u.TARGET)
+        script = dest/'retired.py'
+        source = b'# original'
+        script.write_bytes(source)
+        row = {}
+        with patch.object(u, 'invoke') as install:
+            u.check_retired_script(self.root, 'test', None, row, u.inventory(dest), script.name)
+            install.assert_called_once_with(self.root, 'test', None, row, expected=1)
+        self.assertEqual(script.read_bytes(), source)
+        self.assertEqual(row['protectedEdit']['changed'], [])
+
+    def test_rejected_upgrade_must_leave_edit_intact(self):
+        dest = u.fresh(self.root/u.TARGET)
+        script = dest/'retired.py'
+        script.write_bytes(b'# original')
+        with patch.object(u, 'invoke', side_effect=lambda *a, **kw: script.write_bytes(b'# replaced')):
+            with self.assertRaisesRegex(ValueError, 'Inventory mismatch at protectedEdit'):
+                u.check_retired_script(self.root, 'test', None, {}, u.inventory(dest), script.name)
+        self.assertEqual(script.read_bytes(), b'# replaced')
+
     def test_guard(self):
         with self.assertRaises(ValueError):
             u.private_key('')
