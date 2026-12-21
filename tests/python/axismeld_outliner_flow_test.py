@@ -4,7 +4,7 @@
 import importlib.util
 from pathlib import Path
 import sys
-from types import SimpleNamespace as NS
+from types import ModuleType, SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
 
@@ -29,30 +29,43 @@ class Layout:
         getattr(space, name)
         self.operator(name, **kwargs)
 
+    menu = operator
+    prop_menu_enum = prop
+
 
 class OutlinerFlow(unittest.TestCase):
     def setUp(self):
+        path = Path(__file__).resolve().parents[2] / 'scripts/startup/bl_ui/space_outliner.py'
+        package = ModuleType('bl_ui')
+        package.__path__ = [str(path.parent)]
         modules = {
+            'bl_ui': package,
             'bpy': NS(), 'bpy.types': NS(Header=object, Operator=object, Menu=object, Panel=object),
-            'bpy.props': NS(EnumProperty=lambda **kwargs: kwargs),
+            'bpy.props': NS(EnumProperty=dict, FloatVectorProperty=dict, StringProperty=dict, BoolProperty=dict),
             'bpy.app.translations': NS(contexts=NS()),
             'bl_ui.space_axismeld_layout': NS(is_maya_panel=lambda c: c.maya, _t=lambda c, en, zh: zh if c.zh else en),
         }
         self.enterContext(patch.dict(sys.modules, modules))
-        path = Path(__file__).resolve().parents[2] / 'scripts/startup/bl_ui/space_outliner.py'
         spec = importlib.util.spec_from_file_location('bl_ui.space_outliner', path)
         self.ui = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = self.ui
         spec.loader.exec_module(self.ui)
         self.op = self.ui.OUTLINER_OT_axismeld_display()
         self.space = NS(type='OUTLINER', display_mode='VIEW_LAYER', use_filter_object=True,
                         use_filter_children=False, use_filter_collection=True, use_filter_object_content=True,
                         use_filter_object_data=False, use_filter_object_materials=True, use_filter_object_mesh=False,
+                        use_filter_object_animation=True, axismeld_hide_namespaces=False, axismeld_ignore_hidden=False,
+                        axismeld_ignore_colors=False, scroll_to_active=True, expand_on_focus=False, sort_method='NAME',
                         filter_state='VISIBLE', filter_invert=True, filter_text='Rig', use_sync_select=False)
         self.context = NS(space_data=self.space, maya=True, zh=False)
 
     def draw(self):
         layout = Layout()
-        self.ui.OUTLINER_MT_context_menu_view.draw(NS(layout=layout), self.context)
+        if self.ui.OUTLINER_MT_axismeld_display.poll(self.context):
+            self.ui.OUTLINER_MT_axismeld_display.draw(NS(layout=layout), self.context)
+            self.ui._draw_tree_presets(layout, self.context, ('SELECTED', 'ALL'))
+        else:
+            self.ui.OUTLINER_MT_context_menu_view.draw(NS(layout=layout), self.context)
         return layout.items
 
     def apply(self, preset, **expected):
@@ -65,12 +78,14 @@ class OutlinerFlow(unittest.TestCase):
 
     def test_hierarchy_and_contents(self):
         self.space.use_filter_object = False
-        self.assertFalse(any(i.enabled for i in self.draw()[-3:]))
+        self.assertFalse(next(i for i in self.draw() if i.name == 'use_filter_object_content').enabled)
         self.apply('HIERARCHY', use_filter_object=True, use_filter_collection=False,
                    use_filter_children=True, use_filter_object_content=False)
-        self.assertEqual([i.enabled for i in self.draw()[-3:]], [True, False, False])
+        self.assertEqual([i.branch for i in self.draw() if i.name == 'outliner.axismeld_show_content'],
+                         ['SHAPES', 'MATERIALS', 'ANIMATION'])
         self.apply('COLLECTIONS', use_filter_collection=True, use_filter_object_content=True)
-        self.assertTrue(all(i.enabled for i in self.draw()[-3:]))
+        self.assertTrue(next(i for i in self.draw() if i.name == 'use_filter_object_data').enabled)
+        self.assertEqual([i.branch for i in self.draw() if i.name == 'outliner.axismeld_show_content'], ['MATERIALS'])
 
     def test_selected_and_clear(self):
         self.space.use_filter_object = False
@@ -91,13 +106,14 @@ class OutlinerFlow(unittest.TestCase):
             self.assertFalse(items[-1].open)
 
     def test_labels_and_dispatch(self):
-        self.assertEqual(self.draw()[5].text, 'Object Hierarchy Only')
+        self.assertEqual(self.draw()[0].text, 'Object Hierarchy Only')
         self.context.zh = True
-        rows = self.draw()[5:]
-        self.assertEqual([i.text for i in rows], ['仅对象层级', '集合和对象', '仅选中对象', '清除对象状态筛选',
-                                                  '对象内容', '对象数据', '已分配材质'])
-        self.assertEqual([i.preset for i in rows[:4]], ['HIERARCHY', 'COLLECTIONS', 'SELECTED', 'ALL'])
-        for row in rows[:4]:
+        items = self.draw()
+        rows = [item for item in items if hasattr(item, 'preset')]
+        self.assertEqual([i.text for i in rows], ['仅对象层级', '集合和对象', '仅选中对象', '清除对象状态筛选'])
+        self.assertEqual([i.preset for i in rows], ['HIERARCHY', 'COLLECTIONS', 'SELECTED', 'ALL'])
+        self.assertTrue({'对象内容', '形状（对象数据）', '已分配材质'} <= {getattr(i, 'text', '') for i in items})
+        for row in rows:
             self.assertEqual(self.op.description(self.context, row), row.text)
 
 
