@@ -10,13 +10,35 @@ AxisMeld 官方版本永久免费，不销售软件，不设置付费功能，�
 
 AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、赞助或官方背书关系。Blender、Autodesk 和 Maya 等名称仅用于事实性说明软件基础及兼容目标。
 
-## 当前版本与开发入口 · 2026-12-18
+## 0.1.1 · Windows x64 试用版 · 2026-12-21
+
+**[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.1-preview/AxisMeld-0.1.1-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.1-preview/AxisMeld-0.1.1-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview)**
+
+[对应源码](https://github.com/AngelHob/AxisMeld/commit/23a4503d26e44685fbb7e4760dc7b70e17ea2b53) · [实际界面](https://github.com/AngelHob/AxisMeld/blob/b4fe71b51f0f03ef73b68ec2c66d10916e0b13bd/docs/compatibility/2026-12-21-0.1.1-viewport.png) · [验收与升级记录](https://github.com/AngelHob/AxisMeld/blob/b4fe71b51f0f03ef73b68ec2c66d10916e0b13bd/docs/compatibility/2026-12-21-0.1.1-windows.md) · [测试与反馈](https://angelhob.github.io/AxisMeld/)
+
+**先用工程副本试用。** 在 Maya 布局下保存会清除所有带 UV 的本地可写网格的接缝标记，包括隐藏和共享网格。要保留手工接缝，先在首选项切换至 Blender 兼容界面，用副本保存并重开确认。
+
+- **升级**　0.1.1 接续 2026.12.21-RC6。关闭旧版，备份工程和配置，核对下载校验值。安装器默认安装到 `%LOCALAPPDATA%\AxisMeld`，可选原目录升级，并通过 Windows 应用列表卸载。便携版请完整解压到空目录，运行 `AxisMeld.exe`。
+- **窗口**　解锁布局后，右击左上角编辑器类型切换普通或页签模式，滚轮在页签条换页。拖动标题栏空白处或页签可浮动和回并。左侧大纲与工具设置同组，右侧原生属性的“常用”页可调整通道、修改器和层的高度。
+- **视图与建模**　视区的方向、枢轴、吸附和衰减控件居中，显示控件靠右。修复 F 取景和独立显示中的空格视角切换。Shift＋右键更快打开建模热盒。倒角、挤出、内插面和附加到多边形可用 Ctrl＋Shift＋右键打开工具菜单。网格编辑下 Ctrl＋D 复制整个物体，原位复制组件仍在「编辑网格」。
+- **适用范围**　基于 Blender 5.4 Alpha，未签名，未启用 OptiX。已验证发行包首启、配置迁移和从 RC6 升级。生产插件、混合 DPI 双屏、数位笔和大型工程需在目标环境验证。[逐项结果](https://github.com/AngelHob/AxisMeld/blob/b4fe71b51f0f03ef73b68ec2c66d10916e0b13bd/docs/compatibility/2026-12-21-0.1.1-windows.json)
+
+<details>
+<summary>0.1.1 下载与解包后的 SHA-256</summary>
+
+- `AxisMeld-0.1.1-Setup.exe`　`add79688c9fbd0cab49a3489362ad4d6d5b6bfbff9b1b66620489f01d04fe5c7`
+- `AxisMeld-0.1.1-preview-windows-x64.zip`　`544e9279be509f440b3012eb227ac08c3016e3ac6dc9124e2ba7c1d96dd221b7`
+- `AxisMeld.exe`　`fe1ca26772db5543f3673fd9f1ac6afcbb6b69a694fa7c94f9ccd97be819bb87`
+
+</details>
+
+## 开发入口
 
 **[从现有代码继续开发](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)** · [最新开发分支](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) · [进度、可领取任务与验收标准](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/ROADMAP.md) · [六个专业的分工](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-team-modules.md)
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。**当前页面位于默认分支 `axismeld/integration`，这里的代码早于 Controls。请从上方链接进入开发分支。** 普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)。
 
-## Selection · Windows x64 生产试用
+## 历史版本 · Selection · 2026-12-18
 
 [安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.18-selection-preview/AxisMeld-2026.12.18-Selection-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.18-selection-preview/AxisMeld-2026.12.18-selection-preview-windows-x64.zip) · [发布页与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-selection-preview) · [对应源码](https://github.com/AngelHob/AxisMeld/commit/1842dd792f393fab45f0528762fa4c67974da763) · [验收记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-18-selection-acceptance.md)
 
@@ -52,7 +74,7 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 </details>
 
-[上一版 Assembly](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-assembly-preview) · [复制与原生交换验收](https://github.com/AngelHob/AxisMeld/blob/b07a172c519bb0d9dc1d4f6db8c0391567e73b53/docs/compatibility/2026-12-18-assembly-acceptance.md)
+[历史版 Assembly](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-assembly-preview) · [复制与原生交换验收](https://github.com/AngelHob/AxisMeld/blob/b07a172c519bb0d9dc1d4f6db8c0391567e73b53/docs/compatibility/2026-12-18-assembly-acceptance.md)
 
 [历史版 Workshop](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-workshop-preview) · [原生选择集和多切割验收](https://github.com/AngelHob/AxisMeld/blob/f99a9df04941e0a6abd84214091f30f3833c5b54/docs/compatibility/2026-12-18-workshop-acceptance.md)
 
@@ -189,7 +211,16 @@ Official AxisMeld releases are free of charge, contain no paid features, and dis
 
 AxisMeld is not affiliated with, endorsed by, sponsored by, or an official release of the Blender Foundation or Autodesk.
 
-## Current Windows preview
+## Current Windows preview · AxisMeld 0.1.1
+
+[Windows x64 installer](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.1-preview/AxisMeld-0.1.1-Setup.exe) · [Portable ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.1-preview/AxisMeld-0.1.1-preview-windows-x64.zip) · [Release notes and checksums](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview) · [Source](https://github.com/AngelHob/AxisMeld/commit/23a4503d26e44685fbb7e4760dc7b70e17ea2b53)
+
+**Test a copy first.** Saving with the Maya layout clears seam flags on writable local meshes with UV maps, including hidden and shared meshes. To preserve hand-marked seams, choose the Blender-compatible interface in Preferences before saving and check a reopened copy.
+
+This unsigned Blender 5.4 Alpha build follows RC6 and excludes OptiX. Close the old build and run the installer in its original folder to upgrade, or extract the ZIP to an empty directory. The Properties editor opens on Common. Unlock the layout to manage floating editors and tabs. The [release notes](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview) cover modeling menus, viewport shortcuts and upgrade checks.
+
+<details>
+<summary>Earlier preview history and operating notes</summary>
 
 In Endurance, pressing E while W is still down selects Rotate. Releasing W and E in either order keeps Rotate active. Closing a floating editor in one workspace preserves the pinned images and text in the other workspace.
 
@@ -212,6 +243,8 @@ In Object Mode, type a transform value in the Channel Box to set the same value 
 Double-click a primary tool or the last used tool in the Toolbox to show its settings. The Timeline steps one frame at a time. Open Playback Options to jump by your configured interval.
 
 Use the workspace menu to choose a preset, arrange tabs and floating windows, then select **Save Workspace As…**. Reopen it from **My Workspaces** in another project. Choose **Update Saved Workspace** to keep further changes. In the 3D Viewport, Ctrl+A switches between the Attribute Editor and the Channel Box and layers.
+
+</details>
 
 ## Phase 0 status (historical)
 
