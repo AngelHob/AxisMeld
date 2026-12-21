@@ -95,6 +95,31 @@ class OutlinerFlow(unittest.TestCase):
         self.space.filter_invert = True
         self.apply('ALL', filter_invert=False)
 
+    def test_new_and_saved_maya_outliners(self):
+        other = NS(type='VIEW_3D')
+        reference = NS(type='OUTLINER', display_mode='LIBRARIES')
+        screen = NS(areas=[NS(spaces=[other, self.space]), NS(spaces=[reference])])
+        page = {'type': 'OUTLINER'}
+        layout = {'areas': [{'spaces': [{'type': 'VIEW_3D'}, page]}, {'spaces': [{'type': 'OUTLINER'}]}]}
+        original = vars(self.space).copy()
+        self.ui.workspace_outliners(screen, layout)  # Legacy personal layout.
+        self.assertEqual(vars(self.space), original)
+        self.ui.workspace_outliners(screen, layout, default=True)
+        expected = original | dict(use_filter_children=True, use_filter_collection=False,
+                                   use_filter_object_content=False)
+        self.assertEqual(vars(self.space), expected)
+        self.apply('COLLECTIONS', use_filter_collection=True, use_filter_object_content=True)
+        self.space.use_filter_children = False
+        self.ui.workspace_outliners(screen, layout, capture=True)
+        self.assertEqual(page, dict(type='OUTLINER', use_filter_object=True, use_filter_collection=True,
+                                    use_filter_children=False, use_filter_object_content=True))
+        self.assertEqual(layout['areas'][1]['spaces'][0], {'type': 'OUTLINER'})
+        self.ui.init_maya_outliner(self.space)
+        self.assertEqual(vars(self.space), expected)
+        self.ui.workspace_outliners(screen, layout, default=True)
+        self.assertEqual(vars(self.space), original)
+        self.assertEqual(vars(reference), dict(type='OUTLINER', display_mode='LIBRARIES'))
+
     def test_native_fallback(self):
         for self.context.maya, self.space.type, self.space.display_mode in (
                 (False, 'OUTLINER', 'VIEW_LAYER'), (True, 'OUTLINER', 'SCENES'),

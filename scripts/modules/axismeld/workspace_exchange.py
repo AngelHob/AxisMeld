@@ -34,6 +34,7 @@ _COMMON_SPLITS = {'common_layer_split', 'common_modifier_split'}
 _BOOL = {'show_sidebar', 'tools', 'channels', 'header', 'bottom', 'tool_header', 'detached'} | _PROPERTIES_BOOL
 _SIZES = {'sidebar_width', 'attribute_width', 'tools_width', 'channels_width', 'preview_height'}
 _Q = {'q0', 'q1', 'q2', 'q3'}
+OUTLINER_FILTERS = {'use_filter_object', 'use_filter_children', 'use_filter_collection', 'use_filter_object_content'}
 
 
 class Changed(config.WorkspaceError):
@@ -69,10 +70,12 @@ def _screen(screen):
             _require(type(value) in (float, int) and 0 <= value <= 1)
         _require(type(area['spaces']) is list and 1 <= len(area['spaces']) <= 256)
         for page in area['spaces']:
-            _fields(page, {'type'}, _BOOL | _SIZES | {
+            _fields(page, {'type'}, _BOOL | _SIZES | OUTLINER_FILTERS | {
                 'sidebar', 'rank', 'views', 'sequencer_view', 'channel_split', 'shape_keys',
                 'properties_visible_tabs'} | _COMMON_SPLITS)
             _require(page['type'] in _EDITORS and page.get('sidebar', '') in _SIDEBARS)
+            if OUTLINER_FILTERS.intersection(page):
+                _require(page['type'] == 'OUTLINER' and all(type(page.get(k)) is bool for k in OUTLINER_FILTERS))
             if _PROPERTIES_BOOL.intersection(page) or 'properties_visible_tabs' in page:
                 _require(page['type'] == 'PROPERTIES')
             if 'common_page' in page or _COMMON_SPLITS.intersection(page):

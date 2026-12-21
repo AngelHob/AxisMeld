@@ -30,6 +30,7 @@
 
 #include "BKE_context.hh"
 #include "BKE_path_templates.hh"
+#include "BKE_screen.hh"
 
 #include "RNA_access.hh"
 #include "WM_types.hh"
@@ -5360,6 +5361,38 @@ static void widget_box(Button *but,
 {
   WidgetBase wtb;
   widget_init(&wtb);
+
+  /* Common's collection cards use the Outliner's selection colors and the
+   * panel header for idle rows. Never change a theme or unrelated box. */
+  uiWidgetColors row_colors;
+  if (but && but->block->panel && but->block->panel->type &&
+      STREQ(but->block->panel->type->idname, "PROPERTIES_PT_axismeld_layers"))
+  {
+    const auto row = button_context_string_get(but, "axismeld_collection_row").value_or("");
+    if (row == "ACTIVE" || row == "SELECTED" || row == "NORMAL") {
+      row_colors = *wcol;
+      if (row == "NORMAL") {
+        theme::get_color_4ubv(TH_PANEL_HEADER, row_colors.inner);
+        /* Match the default dark Workspace header as displayed. */
+        if (row_colors.inner[0] == 61 && row_colors.inner[1] == 61 && row_colors.inner[2] == 61) {
+          row_colors.inner[0] = row_colors.inner[1] = row_colors.inner[2] = 62;
+        }
+      }
+      else {
+        const bool active = row == "ACTIVE";
+        theme::get_color_type_3ubv(
+            active ? TH_SELECT_ACTIVE : TH_SELECT_HIGHLIGHT, SPACE_OUTLINER, row_colors.inner);
+        /* Match outliner_draw_highlights, including the brighter active border. */
+        for (int i = 0; i < 3; i++) {
+          row_colors.outline[i] = std::min(255, int(row_colors.inner[i]) + (active ? 40 : 0));
+        }
+        row_colors.outline[3] = 255;
+      }
+      row_colors.inner[3] = 255;
+      row_colors.shaded = 0;
+      wcol = &row_colors;
+    }
+  }
 
   uchar old_col[3];
   copy_v3_v3_uchar(old_col, wcol->inner);

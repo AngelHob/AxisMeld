@@ -334,6 +334,23 @@ class WorkspacePresetTest(unittest.TestCase):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 preset(*args)
 
+    def test_object_hierarchy_flags_only_apply_to_complete_outliner_pages(self):
+        screen = preset('GENERAL', 1024, 600)['main']
+        page = area_for({'main': screen}, 'OUTLINER')['spaces'][0]
+        workspace_exchange._screen(screen)  # Legacy layout, no filter flags.
+        page.update(use_filter_object=True, use_filter_children=True, use_filter_collection=False,
+                    use_filter_object_content=False)
+        workspace_exchange._screen(screen)
+        for override in ({'type': 'VIEW_3D'}, {'use_filter_children': 1}, {'use_filter_collection': 'yes'}):
+            original = page.copy()
+            page.update(override)
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(screen)
+            page.update(original)
+        del page['use_filter_object_content']
+        with self.assertRaises(workspace_exchange.config.WorkspaceError):
+            workspace_exchange._screen(screen)
+
 
 if __name__ == '__main__':
     unittest.main()

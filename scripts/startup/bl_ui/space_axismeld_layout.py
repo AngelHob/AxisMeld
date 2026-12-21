@@ -68,6 +68,21 @@ def _next_interface_window():
     return .02 if _interface_pending else None
 
 
+def _open_maya_workspace(context):
+    # The native operator can also select a pre-existing project workspace.
+    # Only the newly allocated layout needs initial display settings.
+    from .space_outliner import init_maya_outliner
+    existing = {w.session_uid for w in bpy.data.workspaces}
+    result = bpy.ops.workspace.axismeld_maya('EXEC_DEFAULT', False)
+    if result == {'FINISHED'} and not context.preferences.view.use_axismeld_blender_ui:
+        for workspace in bpy.data.workspaces:
+            if workspace.session_uid not in existing and _tagged(workspace):
+                for screen in workspace.screens:
+                    for area in screen.areas:
+                        init_maya_outliner(area.spaces.active)
+    return result
+
+
 def _apply_interface(context, *, switching=False):
     """Use the user's interface preference, never a layout flag from a loaded file."""
     native = context.preferences.view.use_axismeld_blender_ui
@@ -126,7 +141,7 @@ def _apply_interface(context, *, switching=False):
             existing = next((w for w in bpy.data.workspaces if _tagged(w)), None) if len(windows) > 1 else None
             if existing is not None:
                 assign(window, existing)
-            elif bpy.ops.workspace.axismeld_maya('EXEC_DEFAULT', False) != {'FINISHED'}:
+            elif _open_maya_workspace(context) != {'FINISHED'}:
                 return False
             elif len(windows) > 1:
                 targets.update(w.session_uid for w in bpy.data.workspaces if _tagged(w))
@@ -296,8 +311,8 @@ class AXISMELD_OT_open_editor(Operator):
                     assert area.type == self.editor
                     if self.editor == 'SEQUENCE_EDITOR' and not context.preferences.view.use_axismeld_blender_ui:
                         area.spaces.active.view_type = 'SEQUENCER_PREVIEW'
-                from axismeld.menubar_actions import align_new_editor_header
-                align_new_editor_header(context)
+                from axismeld.menubar_actions import initialize_new_editor
+                initialize_new_editor(context, hierarchy=self.editor == 'OUTLINER')
             return {'FINISHED'}
         except (AssertionError, ReferenceError, RuntimeError, TypeError, ValueError) as error:
             with context.temp_override(window=win):
@@ -1592,7 +1607,7 @@ class AXISMELD_OT_maya_layout(Operator):
                 bpy.ops.workspace.axismeld_maya.poll())
 
     def execute(self, context):
-        return bpy.ops.workspace.axismeld_maya('EXEC_DEFAULT', False)
+        return _open_maya_workspace(context)
 
 
 def draw_entry(layout, context, *, compact=False):

@@ -1,5 +1,10 @@
 # AxisMeld 修改日志
 
+## 2026-12-21 · Maya 对象层级与 Common 集合管理
+
+- Maya 新建大纲默认仅显示对象层级，支持切回集合和对象，保存个人布局时保留筛选。Common 在 Shape 下列出选中活动物体的直接集合。集合行采用大纲活动色、灰色圆角背景和右侧排序手柄。移除上下箭头、选行圆点、勾号及独立成员按钮。右键可选成员和增删直属物体，双击名称改名，色块设置集合标签。
+- [设计和验证](development/2026-12-21-common-hierarchy.md)记录 48 项针对性 Python 测试、隔离窗口回放、重启和取色结果。沿用 RET-19、RET-20，保留全部人工记录。实体鼠标双击、主题与高分屏仍待人工检查。独立的工作区菜单目录测试仍有基线失败。本次没有更新发布包。
+
 ## 2026-12-21 · R936 发布 0.1.1 试用版
 
 - [GitHub 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview)对应源码 `23a4503d26e` 和[成品验收](https://github.com/AngelHob/AxisMeld/blob/b4fe71b51f0f03ef73b68ec2c66d10916e0b13bd/docs/compatibility/2026-12-21-0.1.1-windows.md)。Windows x64 安装包、便携 ZIP 及两份 SHA-256 文件已公开。匿名完整回读四份附件后逐一对比哈希和本地成品。

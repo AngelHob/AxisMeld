@@ -7,7 +7,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 from bpy.types import Menu, Operator, UIList
 
-from .space_axismeld_channel_host import view_space
+from .space_axismeld_channel_host import is_common, view_space
 from .space_axismeld_layer_edit import _host_key, _layer_host, _selected, _source, _source_view, _writable
 from . import space_axismeld_layer_membership as membership
 from .space_axismeld_layout import _t
@@ -364,7 +364,8 @@ class AXISMELD_OT_layer_name(Operator):
             if (not _writable(layer.collection) or not bpy.ops.axismeld.layer_properties.poll()):
                 return {'CANCELLED'}
             result = bpy.ops.axismeld.layer_properties(
-                'INVOKE_DEFAULT', True, token=str(layer.collection.session_uid), row_request=_request(context, layer))
+                'INVOKE_DEFAULT', True, token=str(layer.collection.session_uid), row_request=_request(context, layer),
+                rename_only=is_common(context.area))
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         if event.alt:
             index = _native_index(context.view_layer.layer_collection, layer)
@@ -479,19 +480,21 @@ def _button(row, source, action, token='', **kwargs):
 
 def name_control(context):
     state = _display(context)
+    common = is_common(context.area)
     if state.isolate_names:
         return None
     source = repr((_source(context), context.workspace.session_uid))
 
     def draw(row, child, icon):
         token = _identity(child)
-        if not state.alphabetical:
+        if not common and not state.alphabetical:
             row.context_string_set('axismeld_order_kind', 'LAYER')
             row.context_string_set('axismeld_order_key', token)
         old = row.operator_context
         row.operator_context = 'INVOKE_DEFAULT'
+        selected = not common and token in state.selected
         op = row.operator('axismeld.layer_name', text=child.name, icon=icon, translate=False,
-                          emboss=token in state.selected, depress=token in state.selected)
+                          emboss=selected, depress=selected)
         op.source, op.token, op.title = source, token, child.name
         row.operator_context = old
 
@@ -515,11 +518,19 @@ def collection_controls(context, draw_members):
             stamp = _order_stamp(context, state, parent, (child for _, child in ordered))
         return ordered
 
-    def members(row, child, icon):
+    def set_row_context(row, child):
         token = _identity(child)
         row.context_string_set('axismeld_layer_origin', source)
         row.context_string_set('axismeld_layer_occurrence', token)
         row.context_string_set('axismeld_layer_title', child.name)
+        return token
+
+    def members(row, child, icon):
+        if draw_members is None:
+            if child.collection.library:
+                return 'LIBRARY_DATA_INDIRECT' if child.collection.is_library_indirect else 'LIBRARY_DATA_DIRECT'
+            return 'NONE'
+        token = set_row_context(row, child)
         previous = row.operator_context
         row.operator_context = 'INVOKE_DEFAULT'
         _button(row, source, 'FOCUS', token, text='', emboss=False,
@@ -534,7 +545,24 @@ def collection_controls(context, draw_members):
         # Keep layer names aligned when the active destination changes.
         return 'CHECKMARK' if child == context.view_layer.active_layer_collection else 'BLANK1'
 
-    return members, order
+    def prepare_row(row, child):
+        # A block inherits the last context. Replace the entire row identity
+        # before creating any buttons, including those without a drag target.
+        token = set_row_context(row, child)
+        status = 'SELECTED' if token in state.selected else 'NORMAL'
+        if child == context.view_layer.active_layer_collection:
+            status = 'ACTIVE'
+        row.context_string_set('axismeld_collection_row', status)
+        row.context_string_set('axismeld_order_kind', 'LAYER')
+        row.context_string_set('axismeld_order_key', token)
+        row.context_string_set('axismeld_order_stamp', stamp)
+
+    def grip(row):
+        row.enabled = bool(stamp)
+        op = row.operator('axismeld.row_reorder', text='', icon='GRIP', emboss=False)
+        op.kind = 'LAYER'
+
+    return members, order, grip, prepare_row
 
 
 def _menu_row(state):
@@ -557,13 +585,14 @@ def _tools(layout, context, state, *, labels=False):
     source = repr(_source(context))
     if labels:
         layout.operator_context = 'INVOKE_DEFAULT'
-    for action, icon, en, zh in (('UP', 'TRIA_UP', 'Move Layer Up', '上移层'),
-                                 ('DOWN', 'TRIA_DOWN', 'Move Layer Down', '下移层')):
-        button = layout.row(align=True)
-        button.enabled = bool(state.row) and state.same_parent and not state.alphabetical
-        op = _button(button, source, action, state.row,
-                     text=_t(context, en, zh) if labels else '', icon=icon)
-        op.revision = state.revision
+    if not is_common(context.area):
+        for action, icon, en, zh in (('UP', 'TRIA_UP', 'Move Layer Up', '上移层'),
+                                     ('DOWN', 'TRIA_DOWN', 'Move Layer Down', '下移层')):
+            button = layout.row(align=True)
+            button.enabled = bool(state.row) and state.same_parent and not state.alphabetical
+            op = _button(button, source, action, state.row,
+                         text=_t(context, en, zh) if labels else '', icon=icon)
+            op.revision = state.revision
     for include, icon, en, zh in ((False, 'COLLECTION_NEW', 'New Empty Layer...', '新建空层…'),
                                    (True, 'GROUP', 'New Layer from Selection...', '从选中物体新建层…')):
         button = layout.row(align=True)
@@ -597,15 +626,19 @@ def _draw_members(layout, context, layer, request=''):
     if not request:
         layout.label(text=layer.name, translate=False, icon='OUTLINER_COLLECTION')
     token = str(layer.collection.session_uid)
-    row = layout.row()
+    row = layout.column()
     with _source_view(context) as area:
         row.enabled = area is not None and layer.visible_get()
     row.operator_context = 'INVOKE_DEFAULT'
     if not request:
         row.context_pointer_set('layer_collection', layer)
     op = row.operator('axismeld.layer_members', icon='RESTRICT_SELECT_OFF',
-                      text=_t(context, 'Select Objects in Layer', '选择层内物体'), translate=False)
+                      text=_t(context, 'Select Objects in Collection', '选择集合内物体'), translate=False)
     op.token, op.row_request = token, request
+    if is_common(context.area):
+        op = row.operator('axismeld.layer_members', icon='ADD',
+                          text=_t(context, 'Add to Current Selection', '追加到当前选择'), translate=False)
+        op.token, op.row_request, op.extend_selection = token, request, True
     return token
 
 
@@ -1111,8 +1144,8 @@ class VIEW3D_MT_axismeld_layers(Menu):
             return
         _, layer = _row(context, state.row)
         if not layer:
-            layout.label(text=_t(context, 'Choose a row with its circle', '请单击圆点选择一行'),
-                         translate=False, icon='RADIOBUT_OFF')
+            layout.label(text=_t(context, 'Select a collection row', '请选择集合行'),
+                         translate=False, icon='OUTLINER_COLLECTION')
             return
         request = _request(context, layer)
         layout.label(text=layer.name, translate=False, icon='OUTLINER_COLLECTION')
@@ -1146,8 +1179,9 @@ class VIEW3D_MT_axismeld_layer_options(Menu):
         self.layout.template_search(context.window, 'view_layer', context.scene, 'view_layers',
                                     new='scene.view_layer_add', unlink='scene.view_layer_remove')
         self.layout.prop(view_space(context), 'use_local_collections')
-        _button(self.layout, source, 'NAME_ISOLATE', text=_t(context, *_ACTIONS['NAME_ISOLATE']),
-                icon='CHECKBOX_HLT' if state.isolate_names else 'CHECKBOX_DEHLT')
+        if not is_common(context.area):
+            _button(self.layout, source, 'NAME_ISOLATE', text=_t(context, *_ACTIONS['NAME_ISOLATE']),
+                    icon='CHECKBOX_HLT' if state.isolate_names else 'CHECKBOX_DEHLT')
         _button(self.layout, source, 'NEW_CURRENT',
                 text=_t(context, 'Make New Collections Current', '将新建集合设为当前'),
                 icon='CHECKBOX_HLT' if state.make_current else 'CHECKBOX_DEHLT')
@@ -1157,23 +1191,28 @@ class VIEW3D_MT_axismeld_layer_help(Menu):
     bl_label = 'Help'
 
     def draw(self, context):
+        common = is_common(context.area)
         name_help = (
             (('HIDE_OFF', 'Click a name to isolate. Shift-click to extend.', '单击层名独显，Shift 单击扩展独显'),)
             if _display(context).isolate_names else (
-                ('CHECKMARK', 'Click a name to set the current layer. Double-click to edit.',
-                 '单击层名设为当前集合，双击编辑名称和颜色'),
+                ('CHECKMARK', 'Click a name to select the row. Double-click to rename.',
+                 '单击名称选行，双击改名'),
                 ('SORTSIZE', 'Manual order: middle-drag a name or selected sibling rows above or below a sibling.',
                  '手动顺序下，中键拖动层名或所选同级行到同级目标的上方或下方'),
-                ('HIDE_OFF', 'Alt-click a name to isolate. Options restores Blender clicks.',
-                 'Alt 单击独显。“选项”可恢复 Blender 单击方式')))
+                ('HIDE_OFF', 'Alt-click a name to isolate.',
+                 'Alt 单击独显')))
         for icon, en, zh in (
-                ('RADIOBUT_ON', 'Circle selects a row. Arrows reorder this view only.', '圆点选行，箭头只调整本视图顺序'),
+                (('GRIP', 'Drag the right handle to reorder siblings in this view.',
+                  '拖动最右手柄调整本视图的同级顺序') if common else
+                 ('RADIOBUT_ON', 'Circle selects a row. Arrows reorder this view only.', '圆点选行，箭头只调整本视图顺序')),
                 ('RADIOBUT_ON', 'Shift selects a range. Ctrl toggles. Ctrl+Shift adds a range.',
                  'Shift 连选，Ctrl 增减，Ctrl＋Shift 追加区间'),
-                ('LAYER_USED', 'Select members. Shift-click adds to selection.', '成员图标选择物体，Shift 单击追加'),
+                ('LAYER_USED', 'Right-click the name for object selection and membership.', '右键名称可选择物体或编辑成员'),
                 ('RESTRICT_SELECT_OFF', 'Right-click a selected row to select members of all selected layers.',
                  '右键单击已选行可选择所有选中层的成员'),
-                ('CHECKMARK', 'Current collection for new objects in this view layer.', '该视图层中新建物体的默认集合'),
+                (('OUTLINER_COLLECTION', 'The highlighted current collection receives new objects.',
+                  '高亮的当前集合用于放置新建物体') if common else
+                 ('CHECKMARK', 'Current collection for new objects in this view layer.', '该视图层中新建物体的默认集合')),
                 *name_help,
                 ('LOOP_BACK', 'Restore the previous eyes in Layers before saving.',
                  '如不保留当前显隐，请在保存前用层菜单恢复'),
@@ -1202,22 +1241,26 @@ class VIEW3D_MT_axismeld_layer_bar(Menu):
             _titles(self.layout, context)
 
 
-def draw_bar(layout, context, *, popup=False):
+def draw_bar(layout, context, *, popup=False, inline=False):
     width = context.region.width / context.preferences.system.ui_scale
     state = _display(context)
     compact = not popup and width < 175
-    row = layout.row(align=True)
+    # The panel includes its horizontal margins. Reserve two creation buttons,
+    # independent of the translated menu labels.
+    strip = (layout.split(factor=1.0 - 40 / (width - 18), align=True)
+             if inline and not compact else layout)
+    row = strip.row(align=True)
     row.alignment = 'LEFT'
     row.context_string_set('axismeld_display_source', repr(_source(context)))
     row.context_string_set('axismeld_display_row', _menu_row(state))
     row.context_string_set('axismeld_display_compact', '1' if compact else '0')
-    if not popup and width < 222:
+    if not popup and width < (198 if inline else 222):
         row.menu('VIEW3D_MT_axismeld_layer_bar', text='' if compact else _t(context, 'Layers', '层'),
-                 icon='DOWNARROW_HLT', translate=False)
+                 icon='NONE' if inline and not compact else 'DOWNARROW_HLT', translate=False)
     else:
         _titles(row, context)
     if not compact:
-        controls = layout.row(align=True)
+        controls = strip.row(align=True)
         controls.alignment = 'RIGHT'
         _tools(controls, context, state)
 

@@ -200,6 +200,36 @@ _DISPLAY_PRESETS = {
 }
 
 
+def _apply_display(space, values):
+    for prop, value in values.items():
+        if getattr(space, prop) != value:
+            setattr(space, prop, value)
+
+
+def init_maya_outliner(space, page=None, *, default=True):
+    """Only for newly constructed Maya editors. Existing screens own their filters."""
+    if space.type != 'OUTLINER' or space.display_mode != 'VIEW_LAYER':
+        return
+    hierarchy = _DISPLAY_PRESETS['HIERARCHY'][2]
+    if page and all(type(page.get(key)) is bool for key in hierarchy):
+        _apply_display(space, {key: page[key] for key in hierarchy})
+    elif default:
+        _apply_display(space, hierarchy)
+
+
+def workspace_outliners(screen, layout, *, capture=False, default=False):
+    # The native capture and materialize paths preserve area and space order,
+    # including inactive dock tabs. No RNA references survive the call.
+    for area, box in zip(screen.areas, layout['areas']):
+        for space, page in zip(area.spaces, box['spaces']):
+            if page['type'] != 'OUTLINER' or space.type != 'OUTLINER' or space.display_mode != 'VIEW_LAYER':
+                continue
+            if capture:
+                page.update({key: getattr(space, key) for key in _DISPLAY_PRESETS['HIERARCHY'][2]})
+            else:
+                init_maya_outliner(space, page, default=default)
+
+
 class OUTLINER_OT_axismeld_display(Operator):
     bl_idname = "outliner.axismeld_display"
     bl_label = "Outliner Display"
@@ -220,10 +250,7 @@ class OUTLINER_OT_axismeld_display(Operator):
         return _t(context, *_DISPLAY_PRESETS[properties.preset][:2])
 
     def execute(self, context):
-        space = context.space_data
-        for prop, value in _DISPLAY_PRESETS[self.preset][2].items():
-            if getattr(space, prop) != value:
-                setattr(space, prop, value)
+        _apply_display(context.space_data, _DISPLAY_PRESETS[self.preset][2])
         return {'FINISHED'}
 
 

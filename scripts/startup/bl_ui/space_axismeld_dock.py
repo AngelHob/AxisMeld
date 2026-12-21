@@ -1897,6 +1897,9 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
         number = 0
         col = layout.column(align=True)
         col.use_property_split = True
+        if channel_host.is_common(context.area):
+            # Leave a line under Shape without moving the user's panel split.
+            col.scale_y = .85
         for name, prop, locks in (('Translate', 'location', 'lock_location'),
                                   ('Rotate', rotation, 'lock_rotation'),
                                   ('Scale', 'scale', 'lock_scale')):
@@ -1951,6 +1954,8 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
         if target == context.active_object:
             if target.data is not None:
                 _channel_shape(layout, context, target)
+            if channel_host.is_common(context.area) and target.select_get(view_layer=context.view_layer):
+                _channel_collections(layout, context, target)
             channel_blends.draw(layout, context, target)
             if not channel_host.is_common(context.area):
                 _channel_inputs(layout, context, target)
@@ -2081,6 +2086,7 @@ class AXISMELD_OT_layer_members(Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     direct_only: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    extend_selection: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     row_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
@@ -2121,7 +2127,7 @@ class AXISMELD_OT_layer_members(Operator):
         if not targets:
             return {'CANCELLED'}
         desired = set(targets)
-        if event.shift:
+        if self.extend_selection or event.shift:
             desired.update(selected)
         objects = context.view_layer.objects
         if desired == selected and objects.active in desired:
@@ -2328,7 +2334,7 @@ class VIEW3D_PT_axismeld_layer_bar(_ChannelSidebar, Panel):
                 name = context.view_layer.name if multiple else _t(context, 'Local', '本地')
                 hint.label(text='' if compact else name, translate=False,
                            icon='LAYER_ACTIVE' if local else 'RENDERLAYERS')
-            draw_bar(column, context)
+            draw_bar(column, context, inline=channel_host.is_common(context.area))
 
 
 class VIEW3D_PT_axismeld_layers(_ChannelSidebar, Panel):
@@ -2338,15 +2344,19 @@ class VIEW3D_PT_axismeld_layers(_ChannelSidebar, Panel):
     bl_options = {'HIDE_HEADER'}
 
     def _draw_collection(self, *args):
+        from functools import partial
         from .space_view3d import VIEW3D_PT_collections
-        from .space_axismeld_layer_edit import draw_actions
+        from .space_axismeld_layer_edit import common_row, draw_actions
         from .space_axismeld_layer_bar import collection_controls, name_control
         context = bpy.context
-        members, order = collection_controls(context, _draw_layer_members)
+        common = channel_host.is_common(context.area)
+        members, order, grip, prepare_row = collection_controls(
+            context, None if common else _draw_layer_members)
         width = context.region.width / context.preferences.system.ui_scale
-        return VIEW3D_PT_collections._draw_collection(self, *args, draw_members=members,
-                                                      draw_actions=draw_actions, order_children=order,
-                                                      draw_name=name_control(context), stack_layer=width < 224)
+        return VIEW3D_PT_collections._draw_collection(
+            self, *args, draw_members=members, draw_actions=draw_actions, order_children=order,
+            draw_name=name_control(context), stack_layer=width < 224,
+            row_layout=partial(common_row, width=width, draw_grip=grip, prepare_row=prepare_row) if common else None)
 
     def draw(self, context):
         from .space_view3d import VIEW3D_PT_collections
@@ -2360,8 +2370,10 @@ class VIEW3D_PT_axismeld_layers(_ChannelSidebar, Panel):
                 self.layout.label(text='No active 3D viewport', icon='INFO')
                 return
             layer = context.view_layer
-            self.layout.use_property_split = True
-            self._draw_collection(self.layout, layer, view.use_local_collections, layer.layer_collection, 0)
+            body = self.layout.column()
+            body.use_property_split = False
+            body.use_property_decorate = False
+            self._draw_collection(body, layer, view.use_local_collections, layer.layer_collection, 0)
         else:
             VIEW3D_PT_collections.draw(self, context)
 
@@ -2471,6 +2483,45 @@ def _shape_source(context):
             area.axismeld_channel_detached or area.axismeld_attribute_detached):
         return ''
     return f'{context.scene.session_uid}:{context.active_object.data.session_uid}:{context.view_layer.name}'
+
+
+def _direct_collections(root, obj):
+    """Walk the scene once, including excluded paths and multiply linked collections."""
+    pending = [root]
+    seen = set()
+    name = obj.name
+    while pending:
+        collection = pending.pop()
+        if collection in seen:
+            continue
+        seen.add(collection)
+        # An object from another library can have the same name.
+        match = collection.objects.get(name)
+        if match == obj or (match is not None and any(item == obj for item in collection.objects)):
+            yield collection
+        pending.extend(reversed(collection.children[:]))
+
+
+def _channel_collections(layout, context, obj):
+    import blf
+
+    # Leave room for the margins and icon. Break at names whenever possible.
+    scale = context.preferences.system.ui_scale
+    # Font zero is shared with the last editor drawn, including the viewport HUD.
+    blf.size(0, context.preferences.ui_styles[0].widget.points * scale)
+    budget = max(context.region.width - 50 * scale, 1)
+    column = layout.column(align=True)
+    line = ''
+    for collection in _direct_collections(context.scene.collection, obj):
+        name = collection.name
+        joined = f'{line}  ·  {name}' if line else name
+        if line and blf.dimensions(0, joined)[0] > budget:
+            column.label(text=line, icon='OUTLINER_COLLECTION', translate=False)
+            line = name
+        else:
+            line = joined
+    if line:
+        column.label(text=line, icon='OUTLINER_COLLECTION', translate=False)
 
 
 def _channel_shape(layout, context, obj):

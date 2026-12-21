@@ -9,6 +9,7 @@ from bpy.props import BoolProperty, StringProperty
 from bpy.types import Operator
 
 from .space_axismeld_layout import _t, is_maya_panel
+from .space_axismeld_channel_host import is_common
 
 
 def _anim_page(context):
@@ -89,16 +90,18 @@ class AXISMELD_OT_row_reorder(Operator):
 
     @classmethod
     def poll(cls, context):
-        return bool(context.area and context.area.type == 'VIEW_3D' and context.region and
-                    context.region.type == 'UI' and is_maya_panel(context) and
-                    not context.window_manager.is_interface_locked)
+        if not context.area or not context.region or context.window_manager.is_interface_locked:
+            return False
+        return is_maya_panel(context) and (
+            (context.area.type == 'VIEW_3D' and context.region.type == 'UI') or
+            (is_common(context.area) and context.region.type == 'WINDOW'))
 
     def execute(self, context):
         if (not self.stamp or self.source == self.target or
                 not self.properties.is_property_set('before')):
             return {'CANCELLED'}
         animation = _anim_page(context)
-        if self.kind == 'TRACK' and animation:
+        if self.kind == 'TRACK' and animation and not is_common(context.area):
             return _move_track(self, context)
         if self.kind == 'LAYER' and not animation:
             from .space_axismeld_layer_bar import reorder
