@@ -658,7 +658,8 @@ def _double_click_hint(context, command):
 
 class AXISMELD_OT_shelf_action(Operator):
     bl_idname = 'axismeld.shelf_action'
-    bl_label = 'Maya Shelf'
+    # description() already names the actual tool on these icon-only buttons.
+    bl_label = ''
     bl_options = {'INTERNAL'}
     key: StringProperty(options={'SKIP_SAVE'})
     axismeld_shelf_index: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})

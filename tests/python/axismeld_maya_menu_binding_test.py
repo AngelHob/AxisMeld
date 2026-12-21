@@ -8,10 +8,12 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
 from axismeld.maya_menu_catalog import _binding
 from axismeld.modeling_registry import SPECS
-from axismeld_expected_hotbox import CREATE_OPTIONS, HOTBOX_LABELS
+from axismeld_expected_hotbox import CREATE_OPTIONS, HOTBOX_LABELS, UV, WINDOWS
+from axismeld_expected_modeling_labels import ADAPTED_ROWS
 
 # Deliberately independent of the binder's preferred/unavailable constants.
 EXPECTED_PREFERRED = {
@@ -140,7 +142,10 @@ class BindingDecisionTest(unittest.TestCase):
 
     def test_similar_uses_native_picker_and_keeps_vertex_filter(self):
         spec = SPECS['selection.similar']
-        call, = spec.calls
+        call, objects = spec.calls
+        self.assertEqual((objects.operator, objects.modes, objects.kwargs),
+                         ('axismeld.similar_objects', ('OBJECT',), ()))
+        self.assertTrue(objects.invoke and objects.undo)
         self.assertEqual(call.modes, ('EDIT_MESH',))
         self.assertEqual(call.operator, 'wm.call_menu')
         self.assertEqual(dict(call.kwargs), {'name': 'VIEW3D_MT_edit_mesh_select_similar'})
@@ -191,15 +196,21 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 1222, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 1438, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
         self.assertTrue(extension['enabled'])
         allowed = [self.by_id[identifier] for identifier in EXPECTED_ROOTS] + [extension]
-        reachable = {entry['command'] for entry in walk(allowed) if entry['kind'] == 'command'}
+        reachable = {entry['command'] for entry in walk(allowed) if entry['kind'] == 'command' and entry['enabled']}
         self.assertEqual(set(SPECS) - reachable, set())
         nested = {command: key for key, command in CREATE_OPTIONS.items()}
+        nested.update({
+            'modify.paint_color_attribute': 'maya.common.modify.paint_attributes_tool',
+            'modify.paint_color_attribute.options': 'maya.common.modify.paint_attributes_tool.options',
+            'display.handle_visibility': 'maya.pane.show.viewport.handles',
+            'color.prelight_options': 'm3.color.prelight.options',
+        })
         nested['curve.extrude.options'] = 'maya.modeling.curves.extend.extend_curve.options'
         nested['display.hud_poly_count.options'] = 'maya.common.display.heads_up_display.poly_count.options'
         for primitive in ('sphere', 'cube', 'plane', 'cylinder', 'cone', 'torus', 'disc'):
@@ -291,11 +302,38 @@ class FinalCatalogBindingTest(unittest.TestCase):
             if entry['command']:
                 self.assertEqual(assigned.setdefault(entry['id'], entry['command']), entry['command'])
 
+    def test_merged_aliases_and_dynamic_additions_keep_their_commands(self):
+        aliases = {
+            'selection.rigid_constraints': ('SelectAllRigidConstraints', 'SelectAllDynamicConstraints'),
+            'selection.particle_emitters': ('SelectAllParticles', 'SelectAllNParticles'),
+            'display.transform_center': ('ToggleRotationPivots', 'ToggleScalePivots'),
+        }
+        for command, identities in aliases.items():
+            self.assertEqual(SPECS[command].maya, identities)
+            self.assertEqual(self.by_id['m3.' + command]['command'], command)
+        for key, command in {
+                'maya.common.display.heads_up_display.xgen_info': 'display.hud_xgen_info',
+                'axismeld.pane.view.camera_settings.thirds': 'view.camera_thirds',
+                'axismeld.pane.view.camera_settings.frame_center': 'view.camera_frame_center',
+                'maya.pane.panels.stereo.axismeld_eye_preview': 'panel.stereo_eye_preview',
+        }.items():
+            row = self.by_id[key]
+            self.assertEqual((row['command'], row['enabled'], row['kind']), (command, True, 'command'))
+
     def reference_children(self, actual, expected):
-        # Only these reviewed insertions and a shared pivot toggle differ
-        # from Maya. Check them in place before pairing every original row.
+        # Check reviewed additions in place before pairing every remaining source row.
         inserts = {
             'common.create': (8, ['m3.curve.sweep_copy']),
+            'maya.common.create.scene_assembly': (0, ['m3.object.assembly_reference', 'm3.object.assembly_definition']),
+            'maya.common.modify.asset': (4, ['m3.asset.controls']),
+            'maya.common.modify.asset.advanced_assets.set_current_asset': (1, ['m3.asset.choose_current']),
+            'maya.common.display.heads_up_display': (21, ['maya.common.display.heads_up_display.xgen_info']),
+            'maya.pane.view.camera_settings': (21, ['axismeld.pane.view.camera_settings.thirds',
+                                                     'axismeld.pane.view.camera_settings.frame_center']),
+            'maya.pane.panels.stereo': (4, ['maya.pane.panels.stereo.axismeld_eye_preview']),
+            'maya.modeling.mesh_display.assign_existing_set': (0, ['m3.color.bake_set_assign']),
+            'maya.modeling.mesh_display.color_material_channel': (6, ['m3.color.lighting_diffuse']),
+            'modeling.deform': (3, ['m3.deform.curve_warp']),
             'common.display': (15, ['axismeld.common.display.subdivision_preview']),
             'maya.common.display.hide': (12, ['m3.display.hide_subdiv_previews']),
             'maya.common.display.show': (13, ['m3.display.show_subdiv_previews']),
@@ -305,25 +343,48 @@ class FinalCatalogBindingTest(unittest.TestCase):
             'modeling.edit_mesh': (35, ['m3.mesh.create_crease_set']),
         }
         children = list(actual['children'])
+        if expected['id'] == 'modeling.deform':
+            branch = children.pop(16)
+            self.assertEqual(branch['id'], 'maya.modeling.deform.muscle')
+            commands = [row for row in walk((branch,)) if row['kind'] == 'command']
+            self.assertEqual(len(commands), 66)
+            for row in commands:
+                self.assertTrue(row['enabled'])
+                self.assertEqual(row['id'], 'm3.' + row['command'])
+                self.assertEqual(row['label'], SPECS[row['command']].label)
         if expected['id'] in inserts:
             offset, ids = inserts[expected['id']]
             self.assertEqual([x['id'] for x in children[offset:offset + len(ids)]], ids)
             del children[offset:offset + len(ids)]
-        original = [n for n in expected.get('children', ())
-                    if n['id'] != 'maya.common.display.transform_display.scale_pivots']
+        omitted = {
+            'maya.modeling.mesh_tools.sculpting_tools',
+            'maya.common.display.transform_display.scale_pivots',
+            'maya.common.select.all_by_type.dynamic_constraints',
+            'maya.common.select.all_by_type.nparticles',
+            'maya.modeling.generate.cloud_services',
+            'maya.modeling.generate.character_generator',
+            'maya.modeling.generate.recap',
+        }
+        original = [n for n in expected.get('children', ()) if n['id'] not in omitted]
         self.assertEqual(len(children), len(original), expected['id'])
         return zip(children, original, strict=True)
 
     def test_maya_main_trees_have_exact_reference_structure_without_blender_sections(self):
-        from axismeld.maya_menu_catalog import ADAPTED_LABELS
+        from axismeld.maya_menu_catalog import ADAPTED_LABELS, MAYA_SOURCE_ROWS
         self.assertNotIn('maya.common.display.transform_display.scale_pivots', self.by_id)
         self.assertEqual(self.by_id['m3.display.transform_center']['command'], 'display.transform_center')
         self.assertEqual(tuple(node['id'] for node in self.reference), EXPECTED_ROOTS)
         seen_preferred = set()
+        reviewed = set()
         def compare(actual, expected):
             with self.subTest(path=expected.get('path', expected['id'])):
+                self.assertEqual(MAYA_SOURCE_ROWS.get(actual['id'], actual['id']), expected['id'])
                 cmd = actual['command']
                 label = SPECS[cmd].label if cmd in ADAPTED_LABELS else HOTBOX_LABELS.get(cmd, expected['label'])
+                if expected['id'] in ADAPTED_ROWS:
+                    reviewed.add(expected['id'])
+                    command, label = ADAPTED_ROWS[expected['id']]
+                    self.assertEqual(cmd, command)
                 self.assertEqual(actual['label'], label)
                 self.assertFalse(actual['id'].startswith('internal.'))
                 kind = expected.get('kind', 'menu')
@@ -362,14 +423,20 @@ class FinalCatalogBindingTest(unittest.TestCase):
         for expected in self.reference:
             compare(self.by_id[expected['id']], expected)
         self.assertEqual(seen_preferred, set(EXPECTED_PREFERRED))
+        self.assertEqual(reviewed, set(ADAPTED_ROWS))
 
     def test_real_options_are_independent_cells_never_reexecuting_main(self):
         from axismeld.maya_options import OPTION_COMMANDS
         pane = {'view.tumble', 'view.track', 'view.dolly', 'view.zoom_box', 'view.roll',
                 'view.azimuth_elevation', 'view.yaw_pitch', 'view.walk', 'display.isolation_bookmark',
-                'view.renderer_menu', 'view.look_through_selected'}
+                'view.renderer_menu', 'view.look_through_selected', 'view.hardware_fog'}
         special = {'view.camera_pan_zoom': 'view.camera_pan_zoom_values',
-                   'display.viewport_grid': 'display.grid.options'}
+                   'display.viewport_grid': 'display.grid.options', 'color.prelight': 'color.prelight_options'}
+        generate = {'generate.' + name for name in (
+            'paint_effects_tool', 'brush_animation.loop_brush_animation', 'brush_animation.make_brush_spring',
+            'brush_animation.bake_spring_animation', 'curve_utilities.make_pressure_curve',
+            'auto_paint.paint_grid', 'auto_paint.paint_random', 'preset_blending')}
+        disabled = set()
         found = enabled = 0
 
         def compare_options(actual, expected):
@@ -381,8 +448,9 @@ class FinalCatalogBindingTest(unittest.TestCase):
                 self.assertEqual(option['id'], actual['id'] + '.options')
                 self.assertEqual(option['label'], 'Options')
                 cmd = actual['command']
-                target = CREATE_OPTIONS.get(option['id']) or special.get(cmd)
-                if cmd in pane or cmd + '.options' in OPTION_COMMANDS:
+                target = (CREATE_OPTIONS.get(option['id']) or special.get(cmd) or
+                          UV.get(option['id']) or WINDOWS.get(option['id']))
+                if cmd in pane or cmd in generate or cmd + '.options' in OPTION_COMMANDS:
                     target = cmd + '.options'
                 if target:
                     self.assertEqual((option['kind'], option['enabled'], option['command']),
@@ -392,6 +460,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
                     if cmd == 'edit.duplicate_special':
                         self.assertTrue(SPECS[target].calls[0].invoke)
                 else:
+                    disabled.add(option['id'])
                     self.assertEqual((option['kind'], option['enabled'], option['command']),
                                      ('disabled', False, ''), actual['id'])
                 self.assertEqual(option['children'], [])
@@ -413,8 +482,12 @@ class FinalCatalogBindingTest(unittest.TestCase):
         # R11 selects two explicit targets in the same relative shape-key block.
         # R14 adds independent stroke options for Spray, Repeat and Imprint.
         # R15 adds Graph snap settings and two Edit Mode shape-key blend dialogs.
-        self.assertEqual(enabled, 306)
-        self.assertEqual(found, 369, 'Review a deliberate reference Options inventory change')
+        self.assertEqual(disabled, {'maya.common.file.export_to_offline_file.options',
+                                    'maya.common.file.assign_offline_file.options',
+                                    'maya.common.modify.asset.export_proxy_asset.options'})
+        # Retiring Sculpting Tools removes 22 paired options, no unrelated cells.
+        self.assertEqual(enabled, 344)
+        self.assertEqual(found, 347, 'Review a deliberate reference Options inventory change')
 
 
 if __name__ == '__main__':

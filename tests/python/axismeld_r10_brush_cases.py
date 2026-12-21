@@ -5,12 +5,7 @@
 from math import isclose
 
 import bpy
-from axismeld import maya_options, modeling_adapter, sculpt_detail_filter
-from axismeld.maya_menu_reference import REFERENCE_MENUS as SPACE
-from axismeld.menubar_reference import REFERENCE_MENUS as TOP
-
-
-_BODY = 'sculpt.detail_filter'
+from axismeld_native_brush_fixture import check_retirement
 
 
 def _fixture(ctx):
@@ -42,11 +37,9 @@ def _fixture(ctx):
     ctx.view_layer.update()
     obj.select_set(True)
     ctx.view_layer.objects.active = obj
-    assert not modeling_adapter.available(ctx, _BODY)[0]
     # RNA construction bypasses the normal Add operator. Record the object
     # before entering sculpt so Undo has an actual previous scene to restore.
     assert bpy.ops.ed.undo_push(message='R10 Detail mesh') == {'FINISHED'}
-    assert not sculpt_detail_filter.undo_ready(ctx)
     assert bpy.ops.object.mode_set('EXEC_DEFAULT', True, mode='SCULPT') == {'FINISHED'}
 
 
@@ -59,12 +52,7 @@ def _data(ctx):
 
 
 def _detail(api):
-    key = _BODY + '.options'
-    for menus in (TOP, SPACE):
-        root = next(row for row in menus if row['id'] == 'modeling.mesh_tools')
-        group = next(row for row in root['children'] if row['id'].endswith('.sculpting_tools'))
-        row = next(entry for entry in group['children'] if entry['id'].endswith('.amplify_tool'))
-        assert maya_options.resolve(root['id'], row, _BODY)[0] == key
+    check_retirement()
 
     def history(stage):
         stack = ctx.window_manager.undo_stack
@@ -81,20 +69,10 @@ def _detail(api):
         start_index = ctx.window_manager.undo_stack.active_index
         assert all(initial[1][36:]) and not any(initial[1][:36])
         assert initial[2][22] == 0.5 and initial[2][31] == 1
-        ok, reason = modeling_adapter.available(ctx, _BODY)
-        assert ok, reason
-        assert modeling_adapter.run(ctx, _BODY) == {'RUNNING_MODAL'}
-    yield from api['wait'](5)
-    yield from api['tap']('ESC', count=7)
-    with api['view']():
-        assert _data(ctx) == initial
-        call = modeling_adapter.resolve(ctx, key)
-        assert call.invoke and call.undo and dict(call.kwargs)['show_options']
-        status = modeling_adapter.operation(call)('INVOKE_DEFAULT', True, **dict(call.kwargs),
-                                                  strength=0.2, axes=(False, False, True))
-        assert status == {'RUNNING_MODAL'} and _data(ctx) == initial
-    yield from api['wait'](5)
-    yield from api['tap']('RET', count=8)
+        assert bpy.ops.sculpt.mesh_filter('EXEC_DEFAULT', True, type='ENHANCE_DETAILS',
+                                          strength=0.2, iteration_count=1, orientation='LOCAL',
+                                          deform_axis={'Z'}) == {'FINISHED'}
+    yield from api['wait'](8)
     with api['view']():
         updated = _data(ctx)
         assert updated[1:] == initial[1:]

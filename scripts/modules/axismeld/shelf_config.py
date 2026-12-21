@@ -29,7 +29,20 @@ ICONS = (
 
 
 # Historical profile keys only. Never put these back into the execution registry.
+def _retired_sculpt_keys():
+    # Only the 22 previously registered menu bodies and their option cells.
+    # The polygon Knife, deformers and surface tools have separate IDs.
+    for stem in ('sculpt', 'smooth', 'relax', 'grab', 'pinch', 'flatten', 'foamy', 'spray',
+                 'repeat', 'imprint', 'wax', 'scrape', 'fill', 'knife', 'smear', 'bulge',
+                 'amplify', 'freeze', 'smooth_target', 'clone_target', 'mask_target', 'erase_target'):
+        owner = 'maya.modeling.mesh_tools.sculpting_tools.' + stem + '_tool'
+        command = 'detail_filter' if stem == 'amplify' else stem
+        yield '#' + owner
+        yield f'#axismeld.option:{owner}:command:sculpt.{command}.options'
+
+
 RETIRED_KEYS = frozenset({
+    *_retired_sculpt_keys(),
     '#maya.modeling.generate.character_generator',
     '#maya.modeling.generate.recap',
     '#maya.menubar.flow.open_web_monitor',
@@ -220,6 +233,11 @@ def _read(path, defaults, allowed):
     version = document['schema_version']
     pages = _decode_pages(document['shelves'], defaults, allowed, version,
                           'Unsupported shelf configuration')
+    # Retire the old stock page only in a full profile. Keep customized pages
+    # (including decorated buttons) under their existing name as personal tabs.
+    if ('Poly Modeling' in defaults and 'Sculpting' not in defaults and
+            pages.get('Sculpting') == ['@ASSETS', '@PROPERTIES']):
+        del pages['Sculpting']
     return pages, data
 
 
@@ -264,8 +282,11 @@ def save(path, shelves, defaults, allowed, *, expected=...):
     """
     path = Path(path)
     value = _validate(shelves, defaults, allowed)
-    data = (json.dumps({'schema_version': _version(value), 'shelves': value},
-                       ensure_ascii=False, indent=2) + '\n').encode()
+    document = {'schema_version': _version(value), 'shelves': value}
+    data = (json.dumps(document, ensure_ascii=False, indent=2) + '\n').encode()
+    if len(data) > MAX_BYTES:
+        # An existing compact profile may fit only without pretty-print whitespace.
+        data = json.dumps(document, ensure_ascii=False, separators=(',', ':')).encode()
     if len(data) > MAX_BYTES:
         raise ValueError('Shelf configuration exceeds 1 MiB')
     path.parent.mkdir(parents=True, exist_ok=True)

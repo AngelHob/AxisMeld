@@ -28,6 +28,13 @@ void SCREEN_OT_axismeld_time_slider(wmOperatorType *ot);
 bool screen_dock_timeline_folded(const wmWindow *win, const ScrArea *area);
 enum class DockSide { Top, Left, Right };
 
+/* Workspace restoration and single-instance lookup must agree on this role. */
+inline bool screen_dock_reference_editor(const SpaceOutliner &space)
+{
+  return space.outlinevis == SO_LIBRARIES && (space.filter & SO_FILTER_ID_TYPE) &&
+         space.filter_id_type == ID_LI;
+}
+
 /* The two low bits belong to temporary/full-screen spaces. Zero rank is ordinary
  * editor history. Explicit ranks keep the visual order stable on activation. */
 constexpr int dock_max_tabs = 63;
@@ -102,6 +109,12 @@ inline const char *screen_dock_page(const ARegion *region)
   }
   return nullptr;
 }
+/* A selector subtype of VIEW_3D. No new SpaceLink type or file format. */
+constexpr int dock_tool_settings_subtype = 1;
+void screen_dock_copy_sidebar_pages(const ScrArea &source, ScrArea &copy);
+const ARegion *screen_dock_tool_region(const ScrArea *area, const SpaceLink *tab);
+SpaceLink *screen_dock_create_tool(ScrArea *area, const Scene *scene);
+wmOperatorStatus screen_dock_focus_tool(bContext *C, ScrArea *area);
 bool screen_dock_enabled(const wmWindow *win);
 void screen_dock_add_outliner_tool(ScrArea *outline, ScrArea *view, const Scene *scene);
 ScrArea *screen_dock_outliner_tool(const wmWindow *win);

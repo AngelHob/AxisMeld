@@ -22,7 +22,7 @@ inline constexpr std::string_view object_modeling_commands[] = {
     "tool.mesh_target_weld", "object.modeling_fill_holes", "object.modeling_edge_display",
     "object.modeling_harden_edges", "object.modeling_edge_angle",
     "object.modeling_edge_angle_options", "object.modeling_soften_edges",
-    "object.modeling_sculpt", "object.modeling_sculpt_options", "object.modeling_extrude"};
+    "object.modeling_extrude"};
 inline constexpr std::string_view object_modeling_menu = "context.modeling_object_menu";
 
 inline constexpr std::string_view creation_root = "context.create";

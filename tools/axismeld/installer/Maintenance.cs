@@ -272,6 +272,63 @@ internal static class Maintenance
         }
     }
 
+    // Setup always deletes stage. Take the file out of the live tree before hashing it:
+    // an editor can replace a pathname while a delete-sharing read handle is still open.
+    static void UndoAddition(string dest, string backup, string name, string expected, Func<Stream, string> hash)
+    {
+        string path = Path.Combine(dest, name);
+        string held = Path.Combine(backup, ".am-" + Guid.NewGuid().ToString("N").Substring(0, 20));
+        File.Move(path, held);
+        try
+        {
+            using (var file = File.OpenRead(held))
+                if (hash(file) != expected) throw new IOException("文件已被修改。");
+            File.Delete(held);
+        }
+        catch
+        {
+            // File.Move never replaces a concurrent save. Keep both versions if necessary.
+            try { File.Move(held, path); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                throw new IOException("原位恢复失败，文件保留在 " + held, e);
+            }
+            throw;
+        }
+        if (File.Exists(path)) throw new IOException("回退期间文件被重新保存。");
+    }
+
+    internal static void Rollback(string dest, string backup, List<string> added, List<string> removed,
+                                  Dictionary<string, string> incoming, Func<Stream, string> hash)
+    {
+        string conflict = null;
+        void Restore(string name, bool undoAddition)
+        {
+            try
+            {
+                if (undoAddition) UndoAddition(dest, backup, name, incoming[name], hash);
+                else Move(backup, dest, name);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                if (conflict == null) conflict = name + " (" + e.Message + ")";
+            }
+        }
+        // Apply installs the new launcher last. If it stays live, leave its runtime intact.
+        int next = added.Count - 1;
+        if (next >= 0 && Paths.Equals(added[next], Launcher)) Restore(added[next--], true);
+        if (conflict == null)
+        {
+            for (int i = next; i >= 0; i--) Restore(added[i], true);
+            // Launcher was removed first. Keep it in backup if the runtime is incomplete.
+            for (int i = removed.Count - 1; i >= 0; i--)
+                if (conflict == null || !Paths.Equals(removed[i], Launcher)) Restore(removed[i], false);
+        }
+        if (conflict != null)
+            throw new IOException("回退未完成，请勿启动程序。请先备份安装目录并检查冲突文件：" +
+                                  conflict + "\n回退备份目录：" + backup);
+    }
+
     // Do not recursively remove the destination, even on rollback. The only files moved
     // out of it are those present and identical to the previous shipping inventory.
     internal static void Apply(string dest, string stage, Dictionary<string, string> incoming,
@@ -332,8 +389,7 @@ internal static class Maintenance
         }
         catch
         {
-            for (int i = added.Count - 1; i >= 0; i--) Move(dest, stage, added[i]);
-            for (int i = removed.Count - 1; i >= 0; i--) Move(backup, dest, removed[i]);
+            Rollback(dest, backup, added, removed, incoming, Hash);
             if (!existed) Prune(dest, added);
             Prune(backup, outgoing);
             throw;

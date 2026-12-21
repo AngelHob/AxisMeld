@@ -4,9 +4,7 @@
 
 import bmesh
 import bpy
-from axismeld import maya_options, modeling_adapter
-from axismeld.maya_menu_reference import REFERENCE_MENUS as SPACE
-from axismeld.menubar_reference import REFERENCE_MENUS as TOP
+from axismeld_native_brush_fixture import check_retirement
 
 
 def _read(ctx):
@@ -15,15 +13,7 @@ def _read(ctx):
 
 
 def _case(api):
-    clone = 'sculpt.clone_target'
-    erase = 'sculpt.erase_target'
-    for menus in (TOP, SPACE):
-        root = next(r for r in menus if r['id'] == 'modeling.mesh_tools')
-        group = next(r for r in root['children'] if r['id'].endswith('.sculpting_tools'))
-        for key in (clone, erase):
-            row = next(r for r in group['children'] if r['id'].endswith('.' + key[7:] + '_tool'))
-            assert maya_options.resolve(root['id'], row, key)[0] == key + '.options'
-
+    check_retirement()
     ctx = bpy.context
     with api['view']():
         assert bpy.ops.mesh.primitive_plane_add(enter_editmode=False) == {'FINISHED'}
@@ -48,41 +38,15 @@ def _case(api):
         bmesh.update_edit_mesh(obj.data, destructive=False)
         initial = _read(ctx)
         assert initial == ((2, True, False), (2, False, False), (2, False, False), (2, False, True))
-        obj.data.use_mirror_x = True
-        assert not modeling_adapter.available(ctx, clone)[0]
-        obj.data.use_mirror_x = False
-        active.lock_shape = True
-        assert not modeling_adapter.available(ctx, erase)[0]
-        active.lock_shape = False
         assert bpy.ops.ed.undo_push(message='R15 target selection') == {'FINISHED'}
-        assert modeling_adapter.run(ctx, erase, invoke=False) == {'CANCELLED'}
-        assert modeling_adapter.run(ctx, erase) == {'RUNNING_MODAL'}
-    yield from api['wait'](5)
-    with api['view']():
-        bm = bmesh.from_edit_mesh(ctx.edit_object.data)
-        bm.verts.ensure_lookup_table()
-        bm.verts[1].select_set(True)
-        bmesh.update_edit_mesh(ctx.edit_object.data, destructive=False)
-        changed = _read(ctx)
-    yield from api['tap']('RET', count=6)
-    with api['view']():
-        assert _read(ctx) == changed
-        bm.verts[1].select_set(False)
-        bmesh.update_edit_mesh(ctx.edit_object.data, destructive=False)
-        call = modeling_adapter.resolve(ctx, clone + '.options')
-        assert modeling_adapter.operation(call)('INVOKE_DEFAULT', True, factor=0.5,
-                                                **dict(call.kwargs)) == {'RUNNING_MODAL'}
-    yield from api['wait'](5)
-    yield from api['tap']('RET', count=7)
-    with api['view']():
+        assert bpy.ops.mesh.blend_from_shape('EXEC_DEFAULT', True, shape='From',
+                                             blend=0.5, add=False) == {'FINISHED'}
         assert _read(ctx) == ((4, True, False), *initial[1:])
     yield from api['tap']('Z', ctrl=True, count=8)
     with api['view']():
         assert _read(ctx) == initial
-        assert modeling_adapter.run(ctx, erase) == {'RUNNING_MODAL'}
-    yield from api['wait'](5)
-    yield from api['tap']('RET', count=7)
-    with api['view']():
+        assert bpy.ops.mesh.blend_from_shape('EXEC_DEFAULT', True, shape='Base',
+                                             blend=1.0, add=False) == {'FINISHED'}
         assert _read(ctx) == ((0, True, False), *initial[1:])
         assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
         obj = ctx.object

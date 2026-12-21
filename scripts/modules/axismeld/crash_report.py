@@ -3,6 +3,7 @@
 """Windows crash observer. Standalone, stdlib only. Never import bpy here."""
 
 import ctypes as ct
+from contextlib import contextmanager
 import hashlib
 import json
 import mmap
@@ -113,22 +114,68 @@ def token_for(grant):
     return None
 
 
+def removal_pending():
+    return (root() / 'revoking').is_file()
+
+
 def grant_id():
     try:
+        if removal_pending():
+            return None
         value = (root() / 'consent').read_text('ascii')
         return value if re.fullmatch('[0-9a-f]{32}', value) else None
     except (OSError, ValueError):
         return None
 
 
-def revoke():
+@contextmanager
+def _locked(name):
+    """Never block a second observer or UI. Closing the handle releases the byte lock."""
+    import msvcrt
+    with (root() / name).open('a+b') as lock:
+        lock.seek(0)
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            yield None
+        else:
+            yield lock
+
+
+def _revoke(lock):
+    marker = root() / 'revoking'
+    marker.touch()
     (root() / 'consent').unlink(missing_ok=True)
     if not ct.WinDLL('Advapi32', use_last_error=True).CredDeleteW(TARGET, 1, 0):
         if ct.get_last_error() != 1168:  # ERROR_NOT_FOUND
             raise OSError('Credential removal failed')
+    # Increment the decision generation even if the grant is absent both before
+    # and after another window's authorize/revoke cycle. No credential data.
+    lock.write(b'\0')
+    lock.flush()
+    marker.unlink(missing_ok=True)
+
+
+def revoke():
+    root().mkdir(parents=True, exist_ok=True)
+    with _locked('authorization.lock') as acquired:
+        if not acquired:
+            raise OSError('Authorization busy')
+        _revoke(acquired)
+
+
+def _decision(lock):
+    if removal_pending():
+        raise OSError('Credential removal pending')
+    return grant_id(), os.fstat(lock.fileno()).st_size
 
 
 def authorize(chinese):
+    root().mkdir(parents=True, exist_ok=True)
+    with _locked('authorization.lock') as acquired:
+        if not acquired:
+            raise OSError('Authorization busy')
+        before = _decision(acquired)
     # Keep credentials out of operator properties, Blender undo, Info and .blend files.
     class Prompt(ct.Structure):
         _fields_ = [('size', ct.c_uint32), ('owner', ct.c_void_p), ('message', ct.c_wchar_p),
@@ -146,17 +193,19 @@ def authorize(chinese):
             return False
         if code or not re.fullmatch(r'(?:github_pat_|ghp_)[A-Za-z0-9_]{24,200}', secret.value):
             raise ValueError('Invalid GitHub token format')
-        root().mkdir(parents=True, exist_ok=True)
         grant = uuid.uuid4().hex
         item = Credential(type=1, target=TARGET, size=len(secret.value) * 2, blob=ct.addressof(secret),
                           persist=2, user=grant)
-        if not ct.windll.advapi32.CredWriteW(ct.byref(item), 0):
-            raise OSError('Credential storage failed')
-        try:
-            (root() / 'consent').write_text(grant, encoding='ascii')
-        except OSError:
-            revoke()
-            raise
+        with _locked('authorization.lock') as acquired:
+            if not acquired or removal_pending() or before != _decision(acquired):
+                return False
+            if not ct.windll.advapi32.CredWriteW(ct.byref(item), 0):
+                raise OSError('Credential storage failed')
+            try:
+                (root() / 'consent').write_text(grant, encoding='ascii')
+            except OSError:
+                _revoke(acquired)
+                raise
         return True
     finally:
         ct.memset(secret, 0, ct.sizeof(secret))
@@ -185,48 +234,107 @@ def post_issue(body, token):
 
 def save(path, data):
     temp = path.with_suffix('.' + uuid.uuid4().hex + '.tmp')
-    temp.write_text(json.dumps(data, indent=2), encoding='ascii')
-    temp.replace(path)
+    try:
+        temp.write_text(json.dumps(data, indent=2), encoding='ascii')
+        temp.replace(path)
+    except OSError:
+        try:
+            temp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def _read_report(path):
+    if path.is_file() and not path.is_symlink() and path.stat().st_size <= 8192:
+        return json.loads(path.read_text('ascii'))
 
 
 def recent():
-    return sorted(root().glob('crash-*.json'), reverse=True)
+    reports = []
+    for path in root().glob('crash-*.json'):
+        if not re.fullmatch(r'crash-[0-9]{19}-[0-9a-f]{8}\.json', path.name):
+            continue
+        try:
+            item = _read_report(path)
+            if not isinstance(item, dict) or set(item) - {
+                    'version', 'build', 'fault', 'steps', 'state', 'grant', 'issue'}:
+                continue
+            if item['state'] not in ('local', 'pending', 'unknown', 'sent', 'suppressed', 'rejected'):
+                continue
+            if item['grant'] is not None and not re.fullmatch('[0-9a-f]{32}', item['grant']):
+                continue
+            payload(item)
+        except (KeyError, OSError, TypeError, ValueError, RecursionError):
+            continue
+        reports.append(path)
+    return sorted(reports, reverse=True)
 
 
-def deliver(path):
-    """Attempt once per report. Claim a shared time slot across simultaneous instances."""
-    grant = grant_id()
-    if not grant or not path.is_file() or path.stat().st_size > 8192:
-        return
-    report = json.loads(path.read_text('ascii'))
-    if report.get('state') != 'pending' or report.get('grant') != grant:
+def _expire(stamp, now, interval):
+    try:
+        stat = stamp.stat()
+        if stat.st_size == 0 and now - stat.st_mtime >= interval and not stamp.is_symlink():
+            stamp.unlink(missing_ok=True)
+    except FileNotFoundError:
+        pass
+
+
+def _claim(path, grant):
+    report = _read_report(path)
+    if not isinstance(report, dict) or report.get('state') != 'pending' or report.get('grant') != grant:
         return
     body = payload(report)
     token = token_for(grant)
-    if not token:
+    if not token or grant_id() != grant:
         return
     now = time.time()
     signature = body['title'].rsplit(' ', 1)[-1]
-    # Exclusive creation avoids two observers racing. Never replay an ambiguous POST.
-    for name, interval in (('signature-' + signature, 86400), ('rate', 1800)):
-        stamp = root() / (name + '.stamp')
-        try:
-            if stamp.exists() and now - stamp.stat().st_mtime >= interval:
-                stamp.unlink()
-            stamp.touch(exist_ok=False)
-        except FileExistsError:
-            report['state'] = 'suppressed'
+    claimed = []
+    try:
+        for name, interval in (('signature-' + signature, 86400), ('rate', 1800)):
+            stamp = root() / (name + '.stamp')
+            try:
+                _expire(stamp, now, interval)
+                stamp.touch(exist_ok=False)
+                claimed.append(stamp)
+            except FileExistsError:
+                report['state'] = 'suppressed'
+                save(path, report)
+                return
+        report['state'] = 'unknown'
+        save(path, report)
+        if grant_id() != grant:
+            report.update(state='local', grant=None)
             save(path, report)
             return
-    report['state'] = 'unknown'
-    save(path, report)
-    if grant_id() != grant:
+        claimed.clear()  # Only an actual attempt consumes these slots.
+        return report, body, token
+    finally:
+        for stamp in claimed:
+            stamp.unlink(missing_ok=True)
+
+
+def deliver(path):
+    """Serialize state transitions, not network requests. Close releases the byte lock."""
+    grant = grant_id()
+    if not grant:
         return
+    with _locked('delivery.lock') as acquired:
+        if not acquired:
+            return
+        claim = _claim(path, grant)
+    if not claim:
+        return
+    report, body, token = claim
     status, number = post_issue(body, token)
-    report['state'] = status
-    if number:
-        report['issue'] = number
-    save(path, report)
+    with _locked('delivery.lock') as acquired:
+        if not acquired or _read_report(path) != report:
+            return
+        report['state'] = status
+        if number:
+            report['issue'] = number
+        save(path, report)
 
 
 def record(data, code, version, build):
@@ -254,11 +362,13 @@ def record(data, code, version, build):
     # stale. Defer that case until the next explicitly online launch.
     if grant and online and JOURNAL.unpack(data)[1]:
         deliver(path)
-    for old in recent()[20:]:
-        old.unlink(missing_ok=True)
-    for old in root().glob('signature-*.stamp'):
-        if time.time() - old.stat().st_mtime > 86400:
-            old.unlink(missing_ok=True)
+    with _locked('delivery.lock') as acquired:
+        if acquired:
+            for old in recent()[20:]:
+                old.unlink(missing_ok=True)
+            for old in root().glob('signature-*.stamp'):
+                if re.fullmatch(r'signature-[0-9a-f]{16}\.stamp', old.name):
+                    _expire(old, time.time(), 86400)
     return path
 
 

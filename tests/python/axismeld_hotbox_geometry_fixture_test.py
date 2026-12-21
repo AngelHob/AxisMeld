@@ -7,6 +7,7 @@ import sys
 from types import SimpleNamespace
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from axismeld_hotbox_geometry_fixture import (ellipse_page, native_page, native_fixture_surface,
                                              primary_placeholder, primary_titles, visible_bounds)
 
@@ -25,7 +26,11 @@ class VisibleBoundsTest(unittest.TestCase):
         finally:
             sys.path.pop(0)
         source = hotbox_runtime.make_snapshot(generation=1)
+        before = json.loads(json.dumps(source))
         original = hotbox_runtime.serialize_snapshot(source)
+        self.assertEqual(source, before)
+        del before['settings']['marking_menus']
+        self.assertEqual(json.loads(original), before)
         runtime = SimpleNamespace(snapshot=lambda: original)
         source_file = source['menus'][0]['children'][0]
         self.assertEqual((source_file['id'], source_file['kind'], source_file['enabled']),
@@ -39,7 +44,7 @@ class VisibleBoundsTest(unittest.TestCase):
                 self.assertEqual((item['id'], item['label'], item['kind'], item['enabled']),
                                  ('common.file', source_file['label'], 'disabled', False))
                 copy['menus'][0]['children'][0] = source_file
-                self.assertEqual(copy, source)
+                self.assertEqual(copy, before)
                 raise RuntimeError('interrupted capture')
         self.assertEqual(runtime.snapshot(), original)
 

@@ -66,7 +66,13 @@ class Adapter(unittest.TestCase):
                   '_shelf_builtin_key', 'AXISMELD_MT_toolbox_group', 'TOPBAR_PT_axismeld_toolbox'}
         action = next(node for node in tree.body if getattr(node, 'name', '') == 'AXISMELD_OT_shelf_action')
         execute = next(method for method in action.body if getattr(method, 'name', '') == 'execute')
+        wanted.add('_double_click_hint')
+        self.action_label = next(ast.literal_eval(field.value) for field in action.body
+                                 if isinstance(field, ast.Assign) and field.targets[0].id == 'bl_label')
+        describe = next(method for method in action.body if getattr(method, 'name', '') == 'description')
+        describe.decorator_list = []
         tree.body = [node for node in tree.body if getattr(node, 'name', '') in wanted]
+        tree.body.append(describe)
         tree.body.append(execute)
         self.tools = [(tool('builtin.bevel'), tool('addon.test', None)), tool('builtin.measure')]
         self.source = object()
@@ -85,6 +91,22 @@ class Adapter(unittest.TestCase):
                        bpy=NS(context=self.ctx, app=NS(translations=NS(pgettext_iface=lambda text: text))),
                        menubar_runtime=NS(source_token=lambda c: 'view1'))
         exec(compile(tree, str(path), 'exec'), self.ui)
+
+    def test_tooltips_name_the_actual_tool_and_shortcut(self):
+        self.assertEqual(self.action_label, '')
+        self.ui.update(__package__='bl_ui', _PRIMITIVES={}, _t=lambda c, en, zh: zh if c.chinese else en)
+        keys = NS(mesh_menu_shortcut=lambda c, tool, **kw: 'Ctrl+Shift+RMB' if tool == 'builtin.extrude_region' else '')
+        props = NS(key='', toolbox_id='builtin.extrude_region', recent='', axismeld_toolbox_button=True,
+                   axismeld_double_command='', axismeld_shelf_index=-1)
+        with patch.dict(sys.modules, {'bl_ui.space_axismeld_toolkit_keys': keys}):
+            for chinese, label, hint in ((False, 'Extrude Region', 'Double-click for Tool Settings'),
+                                         (True, '整体挤出', '双击显示工具设置')):
+                self.ctx.chinese = chinese
+                props.toolbox_label = label
+                lines = self.ui['description'](None, self.ctx, props).splitlines()
+                self.assertEqual(lines[:2], [label, hint])
+                self.assertEqual(len(lines), 3)
+                self.assertTrue(lines[-1].endswith('Ctrl+Shift+RMB'))
 
     def test_source_mode_and_unregistered_item_refuse_stale_button(self):
         _, rows, active, stamp = self.ui['_mode_tools'](self.source)

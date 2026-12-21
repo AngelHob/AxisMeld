@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Cross-boundary contracts: new application menus cannot widen the old hotbox."""
+from copy import deepcopy
 import hashlib
 import json
 import re
@@ -52,9 +53,38 @@ HUD_ROWS = ('camera_names', 'current_frame', 'evaluation', 'frame_rate', 'object
 
 
 class MenubarIsolationTests(unittest.TestCase):
+    def _before_sculpt_retirement(self, tree):
+        """Reinsert just the two removed branches in a test copy for the old fingerprints."""
+        from axismeld.commands import COMMANDS
+        from axismeld.hotbox_runtime import SUPPORTED_COMMANDS
+        from axismeld.modeling_registry import SPECS
+
+        fixture = json.loads(Path(__file__).with_name('axismeld_hotbox_retired_sculpt.json').read_text('utf8'))
+        self.assertEqual(fixture['base'], '4fdefa296a7b61b934dde97bdb37095cb7e1cdca')
+        self.assertEqual([(r['parent'], r['offset'], r['entry']['id']) for r in fixture['rows']], [
+            ('modeling.mesh_tools', 13, 'maya.modeling.mesh_tools.sculpting_tools'),
+            ('context.modeling_object', 7, 'context.modeling_object.sculpt')])
+        coverage = json.loads((ROOT / 'docs/maya-mapping/2026-09-14-m3-modeling-coverage.json').read_text('utf8'))
+        records = {row['id']: SimpleNamespace(**row) for row in coverage['retired_native_commands']}
+        retired = set(records) | {'object.modeling_sculpt', 'object.modeling_sculpt_options'}
+        self.assertEqual(len(retired), 46)
+        self.assertTrue(retired.isdisjoint(COMMANDS))
+        self.assertTrue(retired.isdisjoint(SUPPORTED_COMMANDS))
+        self.assertTrue(all(r.key is None and not r.default_bindings for r in records.values()))
+        index = {n['id']: n for n in walk(tree)}
+        self.assertTrue(retired.isdisjoint(n['command'] for n in index.values()))
+        removed = list(walk([r['entry'] for r in fixture['rows']]))
+        self.assertCountEqual([n['command'] for n in removed if n['command']], retired)
+        self.assertTrue(set(index).isdisjoint(n['id'] for n in removed))
+        for row in fixture['rows']:
+            index[row['parent']]['children'].insert(row['offset'], row['entry'])
+        self.historical_specs = {**SPECS, **records}
+        self.historical_commands = {**COMMANDS, **dict.fromkeys(retired, SimpleNamespace(key=None))}
+        return tree
+
     def _restore_interaction_catalog(self, tree, command_ids, added_commands):
         """Keep all preview actions reachable, and remove only the reviewed differences."""
-        from axismeld.commands import COMMANDS
+        COMMANDS = self.historical_commands
         delta = json.loads(Path(__file__).with_name('axismeld_hotbox_interactions.json').read_text('utf-8'))
         self.assertEqual(delta['versions'], ['821b6e67037', '9c45fc6915e'])
         additions = set(delta['new_commands'])
@@ -134,7 +164,7 @@ class MenubarIsolationTests(unittest.TestCase):
 
     def _restore_viewport_catalog(self, tree, command_ids, added_commands):
         """Keep the earlier complete-tree fingerprints, including every active R2 command."""
-        from axismeld.commands import COMMANDS
+        COMMANDS = self.historical_commands
 
         delta = json.loads(Path(__file__).with_name('axismeld_hotbox_viewport_modeling.json').read_text('utf-8'))
         self.assertEqual(delta['versions'], ['258762e603c', 'a9a5a693cd9'])
@@ -170,7 +200,7 @@ class MenubarIsolationTests(unittest.TestCase):
 
     def _restore_command_delta(self, tree, command_ids, added_commands, file, versions, count, bindings=None):
         """Verify menu and default-key changes before reversing one reviewed delta."""
-        from axismeld.commands import COMMANDS
+        COMMANDS = self.historical_commands
 
         delta = json.loads(Path(__file__).with_name(file).read_text('utf-8'))
         self.assertEqual(delta['versions'], versions)
@@ -184,7 +214,7 @@ class MenubarIsolationTests(unittest.TestCase):
 
     def _restore_layers_keys_catalog(self, tree, command_ids, added_commands):
         """Check R5 native routes, then replay the entire previously delivered menu."""
-        from axismeld.commands import COMMANDS
+        COMMANDS = self.historical_commands
 
         delta = json.loads(Path(__file__).with_name('axismeld_hotbox_layers_keys.json').read_text('utf-8'))
         self.assertEqual(delta['versions'], ['5cb16515a5d', 'b46d74af317'])
@@ -197,7 +227,7 @@ class MenubarIsolationTests(unittest.TestCase):
 
     def _restore_workspace_time_catalog(self, tree, command_ids, added_commands):
         """Check the R4 aliases, options and time slider before replaying the R3 boundary."""
-        from axismeld.commands import COMMANDS
+        COMMANDS = self.historical_commands
 
         delta = json.loads(Path(__file__).with_name('axismeld_hotbox_workspace_time.json').read_text('utf-8'))
         self.assertEqual(delta['versions'], ['7458fe12b16', 'f7d3ac195a8'])
@@ -232,7 +262,7 @@ class MenubarIsolationTests(unittest.TestCase):
 
     def _restore_rc6_catalog(self, tree, command_ids, added_commands):
         """Reverse only reviewed ID/field changes from the two committed catalogs."""
-        from axismeld.commands import COMMANDS
+        COMMANDS = self.historical_commands
 
         def digest(data):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
@@ -289,7 +319,7 @@ class MenubarIsolationTests(unittest.TestCase):
 
     def _restore_december_catalog(self, tree, command_ids, added_commands):
         """Check live routes before reversing the reviewed changes on a fresh tree."""
-        from axismeld.commands import COMMANDS
+        COMMANDS = self.historical_commands
 
         def digest(data):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
@@ -430,8 +460,8 @@ class MenubarIsolationTests(unittest.TestCase):
 
     def _restore_legacy_modeling_rows(self, tree, added_commands, live):
         """Pin the original labels, positions, indicators and independent option cells."""
-        from axismeld.modeling_registry import SPECS
-        from axismeld.commands import COMMANDS
+        SPECS = self.historical_specs
+        COMMANDS = self.historical_commands
         edits = {
             'mesh.boolean_split_edges': ('mesh.booleans.split_edges', 'Maya command adapter not implemented'),
             **{'mesh.boolean_' + part: ('mesh.booleans.' + part, 'Maya command adapter not implemented')
@@ -903,13 +933,15 @@ class MenubarIsolationTests(unittest.TestCase):
             build_menubar()
             self.assertEqual(default_catalog(), before)
             self.assertEqual(set(COMMANDS), command_ids)
-            projected = self._restore_december_catalog(default_catalog(), command_ids, added_commands)
+            historical = self._before_sculpt_retirement(default_catalog())
+            old_ids = set(self.historical_commands)
+            projected = self._restore_december_catalog(deepcopy(historical), old_ids, added_commands)
             normalized = legacy_nodes(projected)
             self._restore_legacy_isolate_rows(normalized)
-            self._restore_legacy_modeling_rows(normalized, added_commands, before)
+            self._restore_legacy_modeling_rows(normalized, added_commands, historical)
             serialized = json.dumps(normalized, sort_keys=True, separators=(',', ':')).encode()
             self.assertEqual(hashlib.sha256(serialized).hexdigest(), expected_tree)
-            self.assertEqual(hashlib.sha256('\n'.join(sorted(command_ids - added_commands)).encode()).hexdigest(),
+            self.assertEqual(hashlib.sha256('\n'.join(sorted(old_ids - added_commands)).encode()).hexdigest(),
                              expected_commands)
 
     def test_isolate_select_keeps_one_native_dispatch_per_action(self):

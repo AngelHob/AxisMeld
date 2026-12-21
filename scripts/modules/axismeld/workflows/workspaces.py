@@ -7,8 +7,6 @@ PRESETS = {
     'GENERAL': ('General', '常规'),
     'MODELING': ('Modeling - Standard', '建模 - 标准'),
     'MODELING_EXPERT': ('Modeling - Expert', '建模 - 专家'),
-    'SCULPTING': ('Sculpting', '雕刻'),
-    'POSE_SCULPTING': ('Pose Sculpting (Shape Keys)', '姿态雕刻（形态键）'),
     'UV': ('UV Editing', 'UV 编辑'),
     'RIGGING': ('Rigging', '绑定'),
     'ANIMATION': ('Animation', '动画'),
@@ -24,17 +22,17 @@ PRESETS = {
 
 # Only reviewed equivalents share a route with the workspace picker.
 WORKSPACE_MENU = 'maya.common.windows.workspaces'
+RETIRED_PRESETS = ('SCULPTING', 'POSE_SCULPTING')
+RETIRED_ROWS = frozenset(WORKSPACE_MENU + '.' + key.lower() for key in RETIRED_PRESETS)
 WORKSPACE_FILES = ('workspace.import_workspace_files', 'workspace.export_workspace_file')
-MENU_LINK_PRESETS = frozenset({'GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING', 'RIGGING', 'ANIMATION',
-                               'RENDERING', 'RENDERING_EXPERT', 'POSE_SCULPTING', 'MOTION_GRAPHICS',
+MENU_LINK_PRESETS = frozenset({'GENERAL', 'MODELING', 'MODELING_EXPERT', 'RIGGING', 'ANIMATION',
+                               'RENDERING', 'RENDERING_EXPERT', 'MOTION_GRAPHICS',
                                'HAIR_CURVES', 'HAIR_GROOM', 'INSTANCING', 'SIMULATION'})
 WORKSPACE_ROWS = {
     **{WORKSPACE_MENU + '.' + key.split('.')[1]: ('FILE', key) for key in WORKSPACE_FILES},
     WORKSPACE_MENU + '.general': ('PRESET', 'GENERAL'),
     WORKSPACE_MENU + '.modeling_standard': ('PRESET', 'MODELING'),
     WORKSPACE_MENU + '.modeling_expert': ('PRESET', 'MODELING_EXPERT'),
-    WORKSPACE_MENU + '.sculpting': ('PRESET', 'SCULPTING'),
-    WORKSPACE_MENU + '.pose_sculpting': ('PRESET', 'POSE_SCULPTING'),
     WORKSPACE_MENU + '.uv_editing': ('PRESET', 'UV'),
     WORKSPACE_MENU + '.rigging': ('PRESET', 'RIGGING'),
     WORKSPACE_MENU + '.animation': ('PRESET', 'ANIMATION'),
@@ -61,7 +59,7 @@ WORKSPACE_ROWS[WORKSPACE_COMMANDS[REMOVE_CURRENT]] = ('DELETE_CURRENT', '')
 def _file_rows(nodes):
     # Preserve the Maya import row, and insert our single-file export only at runtime.
     source, target = (WORKSPACE_COMMANDS[key] for key in WORKSPACE_FILES)
-    result = [node for node in nodes if node['id'] != target]
+    result = [node for node in nodes if node['id'] != target and node['id'] not in RETIRED_ROWS]
     for index, node in enumerate(result):
         if node['id'] == source:
             result.insert(index + 1, dict(id=target, kind='command', label='Export Saved Workspace…',
@@ -89,10 +87,8 @@ _LAYOUTS = {
     'GENERAL': ('MODELING', 'Poly Modeling', 'Channel Box', ()),
     'MODELING': ('MODELING', 'Poly Modeling', 'Modeling Toolkit', ()),
     'MODELING_EXPERT': ('MODELING', 'Poly Modeling', '', ()),
-    'SCULPTING': ('MODELING', 'Sculpting', 'Channel Box', ()),
-    'POSE_SCULPTING': ('MODELING', 'Sculpting', 'Channel Box', ('DOPESHEET_EDITOR', 'ASSETS', 'PROPERTIES')),
     'HAIR_CURVES': ('MODELING', 'FX', 'Attribute Editor', ('ShaderNodeTree', 'PROPERTIES', 'SPREADSHEET')),
-    'HAIR_GROOM': ('MODELING', 'Sculpting', 'Channel Box', ('ASSETS', 'PROPERTIES')),
+    'HAIR_GROOM': ('MODELING', 'Curves', 'Channel Box', ('ASSETS', 'PROPERTIES')),
     'INSTANCING': ('MODELING', 'Poly Modeling', 'Modeling Toolkit', ('GeometryNodeTree', 'ASSETS', 'SPREADSHEET')),
     'SIMULATION': ('FX', 'FX', 'Attribute Editor', ('GeometryNodeTree', 'GRAPH_EDITOR', 'PROPERTIES')),
     'MOTION_GRAPHICS': ('ANIMATION', 'Animation', 'Attribute Editor', ('ShaderNodeTree', 'ASSETS', 'GRAPH_EDITOR')),
@@ -139,8 +135,6 @@ def preset(key, width, height, scale=1.0):
     outline_y = bottom
     companion = None
     tabs = [{'type': editor, 'header': True} for editor in editors]
-    if key == 'POSE_SCULPTING':
-        tabs[0].update(shape_keys=True, channels=True)
 
     if key == 'UV':
         # Give UV the wider half and open its own tool settings instead of two sidebars.

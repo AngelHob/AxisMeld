@@ -6,13 +6,14 @@ from itertools import combinations
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
 from axismeld import workflows, workspace_exchange
-from axismeld.workflows.workspaces import PRESETS, preset
+from axismeld.workflows.workspaces import PRESETS, WORKSPACE_COMMANDS, WORKSPACE_MENU, preset, window_items
 
 
 def editor_ids():
@@ -29,12 +30,12 @@ def area_for(layout, editor):
 
 class WorkspacePresetTest(unittest.TestCase):
     def test_labels_menu_and_shelf_sources(self):
-        self.assertEqual(tuple(PRESETS), ('GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING',
-                                         'POSE_SCULPTING', 'UV', 'RIGGING', 'ANIMATION', 'FX',
+        self.assertEqual(tuple(PRESETS), ('GENERAL', 'MODELING', 'MODELING_EXPERT',
+                                         'UV', 'RIGGING', 'ANIMATION', 'FX',
                                          'RENDERING', 'RENDERING_EXPERT', 'HAIR_CURVES', 'HAIR_GROOM',
                                          'INSTANCING', 'SIMULATION', 'MOTION_GRAPHICS'))
         self.assertEqual(tuple(label[1] for label in PRESETS.values()),
-                         ('常规', '建模 - 标准', '建模 - 专家', '雕刻', '姿态雕刻（形态键）',
+                         ('常规', '建模 - 标准', '建模 - 专家',
                           'UV 编辑', '绑定', '动画', '特效', '渲染 - 标准', '渲染 - 专家',
                           '毛发曲线（着色与数据）', '毛发梳理', '实例与分布', '模拟（节点与曲线图）',
                           '运动图形（着色器与曲线图）'))
@@ -46,15 +47,46 @@ class WorkspacePresetTest(unittest.TestCase):
             self.assertEqual(layout['windows'], [])
             self.assertIn(layout['menu'], workflows.MENU_ROOTS)
             self.assertIn(layout['shelf'], shelves)
-            menu = {'GENERAL': 'MODELING', 'MODELING_EXPERT': 'MODELING', 'SCULPTING': 'MODELING',
-                    'POSE_SCULPTING': 'MODELING', 'UV': 'MODELING', 'RENDERING_EXPERT': 'RENDERING',
+            menu = {'GENERAL': 'MODELING', 'MODELING_EXPERT': 'MODELING',
+                    'UV': 'MODELING', 'RENDERING_EXPERT': 'RENDERING',
                     'HAIR_CURVES': 'MODELING', 'HAIR_GROOM': 'MODELING', 'INSTANCING': 'MODELING',
                     'SIMULATION': 'FX', 'MOTION_GRAPHICS': 'ANIMATION'}.get(key, key)
             self.assertEqual(layout['menu'], menu)
         self.assertEqual(preset('GENERAL', 1920, 900)['shelf'], 'Poly Modeling')
         self.assertEqual(preset('MODELING_EXPERT', 1920, 900)['shelf'], 'Poly Modeling')
-        self.assertEqual(preset('SCULPTING', 1920, 900)['shelf'], 'Sculpting')
+        self.assertEqual(preset('HAIR_GROOM', 1920, 900)['shelf'], 'Curves')
+        for key in ('SCULPTING', 'POSE_SCULPTING'):
+            with self.assertRaises(ValueError):
+                preset(key, 1920, 900)
         self.assertEqual(preset('UV', 1920, 900)['shelf'], 'UV Editing')
+
+    def test_retired_sculpt_layouts_keep_custom_shape_key_editors(self):
+        rules = dict(packed=json.dumps, menus=workflows.MENU_ROOTS,
+                     shelves={name for name, _, _ in workflows.SHELVES}, status_keys=set(), bar_mask=0)
+        for key in ('SCULPTING', 'POSE_SCULPTING'):
+            self.assertNotIn('workspace.' + key.lower(), WORKSPACE_COMMANDS)
+            source = WORKSPACE_MENU + '.' + key.lower()
+            self.assertNotIn(source, {node['id'] for node in window_items([{'id': source}])})
+            saved = preset('ANIMATION', 1920, 900)
+            saved.update(settings={}, builtin=key, shelf='Sculpting')
+            tabs = area_for(saved, 'DOPESHEET_EDITOR')['spaces']
+            next(page for page in tabs if page['type'] == 'DOPESHEET_EDITOR').update(shape_keys=True, channels=True)
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / 'Pose.axmworkspace'
+                raw = json.dumps(dict(format='AxisMeld.Workspace', version=1, name='Pose', layout=saved)).encode()
+                path.write_bytes(raw)
+                _, restored, _ = workspace_exchange.read(path, **rules)
+                self.assertEqual(path.read_bytes(), raw)
+                self.assertNotIn('builtin', restored)
+                self.assertEqual(restored['shelf'], 'Poly Modeling')
+                self.assertEqual(restored['main'], saved['main'])
+                exported = path.with_name('Copy.axmworkspace')
+                workspace_exchange.export(exported, 'Pose', saved, **rules)
+                self.assertEqual(workspace_exchange.read(exported, **rules)[1], restored)
+                self.assertEqual(saved['builtin'], key)
+                saved['builtin'] += '_UNKNOWN'
+                with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                    workspace_exchange.export(path.with_name('Bad.axmworkspace'), 'Bad', saved, **rules)
 
     def test_exact_screen_cover_and_registered_editors(self):
         targets = editor_ids()
@@ -177,7 +209,7 @@ class WorkspacePresetTest(unittest.TestCase):
         edge = preset('GENERAL', 805, 600)
         self.assertEqual(area_for(edge, 'PROPERTIES')['w'], 268)
         self.assertEqual(area_for(edge, 'VIEW_3D')['w'], 312)
-        companions = {'RIGGING': ['DRIVERS'], 'POSE_SCULPTING': ['DOPESHEET_EDITOR', 'ASSETS'],
+        companions = {'RIGGING': ['DRIVERS'],
                       'HAIR_GROOM': ['ASSETS'], 'SIMULATION': ['GeometryNodeTree', 'GRAPH_EDITOR'],
                       'HAIR_CURVES': ['ShaderNodeTree', 'SPREADSHEET'],
                       'RENDERING_EXPERT': ['IMAGE_EDITOR', 'TEXT_EDITOR']}
@@ -200,8 +232,6 @@ class WorkspacePresetTest(unittest.TestCase):
                         self.assertEqual(group['x'] + group['w'], 960)
                         pages = group['spaces']
                     self.assertEqual([s['type'] for s in pages], expected)
-                    if key == 'POSE_SCULPTING':
-                        self.assertTrue(pages[0]['shape_keys'] and pages[0]['channels'])
 
     def test_properties_exchange_fields_are_optional_typed_and_scoped(self):
         screen = preset('GENERAL', 1024, 600)['main']
@@ -223,6 +253,19 @@ class WorkspacePresetTest(unittest.TestCase):
                 workspace_exchange._screen(screen)
             del screen['areas'][0]['spaces'][0][field]
 
+    def test_reference_editor_is_optional_and_only_on_outliners(self):
+        screen = preset('GENERAL', 1024, 600)['main']
+        pages = {p['type']: p for area in screen['areas'] for p in area['spaces']}
+        workspace_exchange._screen(screen)
+        for value in (True, False):
+            pages['OUTLINER']['reference_editor'] = value
+            workspace_exchange._screen(screen)
+        for editor, value in (('OUTLINER', 1), ('OUTLINER', None), ('VIEW_3D', True)):
+            pages[editor]['reference_editor'] = value
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(screen)
+            del pages[editor]['reference_editor']
+
     def test_container_mode_is_optional_and_area_scoped(self):
         screen = preset('GENERAL', 1024, 600)['main']
         area = area_for({'main': screen}, 'OUTLINER')
@@ -238,19 +281,44 @@ class WorkspacePresetTest(unittest.TestCase):
         with self.assertRaises(workspace_exchange.config.WorkspaceError):
             workspace_exchange._screen(screen)
 
-    def test_common_dividers_require_a_right_properties_area_and_valid_order(self):
+    def test_common_dividers_require_properties_navigation_and_valid_order(self):
         screen = preset('GENERAL', 1024, 600)['main']
         page = next(a['spaces'][0] for a in screen['areas'] if a['spaces'][0]['type'] == 'PROPERTIES')
         page.update(common_layer_split=2425, common_modifier_split=5148)
         workspace_exchange._screen(screen)
+        page['navigation_right'] = False
+        workspace_exchange._screen(screen)
         for updates in ({'common_layer_split': 5148}, {'common_modifier_split': 2000},
                         {'common_layer_split': True}, {'common_modifier_split': 10000},
-                        {'common_page': 'TRUE'}, {'navigation_right': False}):
+                        {'common_page': 'TRUE'}, {'navigation_right': 0}):
             before = page.copy()
             page.update(updates)
             with self.assertRaises(workspace_exchange.config.WorkspaceError):
                 workspace_exchange._screen(screen)
             page.update(before)
+
+        del page['navigation_right']
+        with self.assertRaises(workspace_exchange.config.WorkspaceError):
+            workspace_exchange._screen(screen)
+
+    def test_common_visibility_does_not_change_native_tab_mask(self):
+        screen = preset('GENERAL', 1024, 600)['main']
+        page = next(a['spaces'][0] for a in screen['areas'] if a['spaces'][0]['type'] == 'PROPERTIES')
+        page.update(properties_visible_tabs=0, properties_tool=False)
+        self.assertNotIn('common_visible', page)
+        workspace_exchange._screen(screen)
+        for value in (False, True):
+            page['common_visible'] = value
+            workspace_exchange._screen(screen)
+            self.assertEqual(page['properties_visible_tabs'], 0)
+        for value in (0, 1, 'True', None):
+            page['common_visible'] = value
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(screen)
+        del page['common_visible']
+        area_for({'main': screen}, 'VIEW_3D')['spaces'][0]['common_visible'] = False
+        with self.assertRaises(workspace_exchange.config.WorkspaceError):
+            workspace_exchange._screen(screen)
 
     def test_properties_visible_tabs_mask(self):
         screen = preset('GENERAL', 1024, 600)['main']
@@ -301,7 +369,7 @@ class WorkspacePresetTest(unittest.TestCase):
         self.assertEqual(area_for(short, 'GRAPH_EDITOR')['x'], area_for(short, 'OUTLINER')['w'])
 
     def test_small_window_keeps_all_tabs_and_active_view(self):
-        editors = {'GENERAL': [], 'MODELING': [], 'SCULPTING': [], 'UV': ['UV', 'IMAGE_EDITOR'],
+        editors = {'GENERAL': [], 'MODELING': [], 'UV': ['UV', 'IMAGE_EDITOR'],
                    'RIGGING': ['DRIVERS', 'PROPERTIES'],
                    'ANIMATION': ['GRAPH_EDITOR', 'DOPESHEET_EDITOR', 'NLA_EDITOR'],
                    'FX': ['GeometryNodeTree', 'SPREADSHEET'],

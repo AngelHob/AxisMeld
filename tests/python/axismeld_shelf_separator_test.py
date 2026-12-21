@@ -20,14 +20,23 @@ sys.path.insert(0, str(ROOT / 'scripts/modules'))
 from axismeld import shelf_config
 
 
+def menu_modules():
+    # Button menus resolve keyboard bindings lazily during draw.
+    return patch.dict(sys.modules, {
+        'axismeld.adapter': SimpleNamespace(TOOLS={'tool.move': 'builtin.move'}),
+        'axismeld.hotkey_keyboard': SimpleNamespace(can_open_bindings=lambda *args: False),
+    })
+
+
 def load_shelf(path):
-    bar = SimpleNamespace(_NODES={})
+    bar = SimpleNamespace(_NODES={}, _SHELF_OPTIONS={})
     layout = SimpleNamespace(
         _PRIMITIVES={}, _TOOLS={'move': ('Move', '移动')}, _TARGETS={},
         _SHELVES=(('Poly Modeling', '建模', '| move | | move |'),),
         _t=lambda ctx, en, zh: zh if ctx.chinese else en, _button=None, is_maya=lambda ctx: ctx.maya)
-    props = SimpleNamespace(IntProperty=lambda **kw: kw, StringProperty=lambda **kw: kw)
-    modules = {'bl_ui': SimpleNamespace(space_axismeld_menubar=bar),
+    props = SimpleNamespace(BoolProperty=dict, IntProperty=dict, StringProperty=dict)
+    marking = SimpleNamespace(classes=(), draw=lambda *args: None, _menu_source=lambda *args: None)
+    modules = {'bl_ui': SimpleNamespace(space_axismeld_menubar=bar, space_axismeld_shelf_marking=marking),
                'bl_ui.space_axismeld_layout': layout, 'bpy': SimpleNamespace(),
                'bpy.types': SimpleNamespace(Menu=object, Operator=object), 'bpy.props': props}
     spec = importlib.util.spec_from_file_location(
@@ -59,8 +68,10 @@ class SeparatorTest(unittest.TestCase):
         self.ctx.axismeld_shelf_index = index
         self.ctx.axismeld_shelf_key = key
         layout = Layout()
-        self.shelf.AXISMELD_MT_shelf_button.draw(SimpleNamespace(layout=layout), self.ctx)
-        return [(entry[2]['text'], entry[3], entry[4]) for entry in layout.log if entry[0] == 'operator']
+        with menu_modules():
+            self.shelf.AXISMELD_MT_shelf_button.draw(SimpleNamespace(layout=layout), self.ctx)
+        return [(entry[2]['text'], entry[3], entry[4]) for entry in layout.log
+                if entry[:2] == ('operator', 'axismeld.shelf_edit')]
 
     def execute(self, op):
         op.report = lambda _level, message: self.warnings.append(message)

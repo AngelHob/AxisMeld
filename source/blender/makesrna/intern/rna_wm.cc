@@ -3059,6 +3059,7 @@ static void rna_def_windowmanager(BlenderRNA *brna)
   RNA_def_property_boolean_funcs(prop,
                                  "rna_WindowManager_axismeld_shift_extrude_get",
                                  "rna_WindowManager_axismeld_shift_extrude_set");
+  RNA_def_property_boolean_default(prop, true);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Shift Extrude",
                            "Shift-drag a transform handle to extrude a face region or boundary edges.");
@@ -3068,6 +3069,7 @@ static void rna_def_windowmanager(BlenderRNA *brna)
   RNA_def_property_boolean_funcs(prop,
                                  "rna_WindowManager_axismeld_shift_duplicate_get",
                                  "rna_WindowManager_axismeld_shift_duplicate_set");
+  RNA_def_property_boolean_default(prop, true);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Shift Duplicate",
                            "Shift-drag a transform handle to duplicate the selected static meshes. Materials remain shared.");

@@ -2131,32 +2131,50 @@ static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const 
   return transform_invoke(C, op, &start_event);
 }
 
+bool axismeld_slide_blocks_modal_action(const wmOperator *op, const int action)
+{
+  return STREQ(op->idname, "AXISMELD_OT_move_surface_slide") &&
+         (ELEM(action,
+               TFM_MODAL_TRANSLATE,
+               TFM_MODAL_ROTATE,
+               TFM_MODAL_RESIZE,
+               TFM_MODAL_TRACKBALL,
+               TFM_MODAL_VERT_EDGE_SLIDE,
+               TFM_MODAL_ROTATE_NORMALS,
+               TFM_MODAL_EDIT_SNAP_SOURCE_ON) ||
+          ELEM(action,
+               TFM_MODAL_AXIS_X,
+               TFM_MODAL_AXIS_Y,
+               TFM_MODAL_AXIS_Z,
+               TFM_MODAL_PLANE_X,
+               TFM_MODAL_PLANE_Y,
+               TFM_MODAL_PLANE_Z,
+               TFM_MODAL_AUTOCONSTRAINT,
+               TFM_MODAL_AUTOCONSTRAINTPLANE));
+}
+
 static wmOperatorStatus surface_slide_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   if (event->type == WINDEACTIVATE) {
     transform_cancel(C, op);
     return OPERATOR_CANCELLED;
   }
-  /* A generic transform mode change would discard this operator's surface and cancel policy.
-   * Leave temporary X snapping and the standard release/confirm/handoff path intact. */
-  if (event->type == EVT_MODAL_MAP &&
-      (ELEM(event->val,
-            TFM_MODAL_TRANSLATE,
-            TFM_MODAL_ROTATE,
-            TFM_MODAL_RESIZE,
-            TFM_MODAL_TRACKBALL,
-            TFM_MODAL_VERT_EDGE_SLIDE,
-            TFM_MODAL_ROTATE_NORMALS,
-            TFM_MODAL_EDIT_SNAP_SOURCE_ON) ||
-       (ELEM(event->val,
-             TFM_MODAL_AXIS_X,
-             TFM_MODAL_AXIS_Y,
-             TFM_MODAL_AXIS_Z,
-             TFM_MODAL_PLANE_X,
-             TFM_MODAL_PLANE_Y,
-             TFM_MODAL_PLANE_Z) && event->prev_type != EVT_XKEY)))
-  {
-    return OPERATOR_RUNNING_MODAL;
+  if (event->type == EVT_MODAL_MAP && axismeld_slide_blocks_modal_action(op, event->val)) {
+    /* Keep the physical snap key, but never arm the modal X-axis tap. */
+    if (event->val == TFM_MODAL_AXIS_X && event->prev_type == EVT_XKEY && !event->modifier) {
+      wmEvent snap = *event;
+      snap.type = EVT_XKEY;
+      snap.val = event->prev_val;
+      return transform_modal(C, op, &snap);
+    }
+    /* A middle-button release can both match auto-constraint and finish the slide. */
+    const auto &t = *static_cast<const TransInfo *>(op->customdata);
+    if (!(ELEM(event->val, TFM_MODAL_AUTOCONSTRAINT, TFM_MODAL_AUTOCONSTRAINTPLANE) &&
+          event->prev_val == KM_RELEASE && event->prev_type == t.launch_event &&
+          (t.flag & T_RELEASE_CONFIRM)))
+    {
+      return OPERATOR_RUNNING_MODAL;
+    }
   }
   return transform_modal(C, op, event);
 }

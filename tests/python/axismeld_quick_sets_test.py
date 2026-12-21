@@ -126,15 +126,35 @@ class Tests(unittest.TestCase):
 
     def test_pose_uses_native_entries(self):
         from axismeld_menubar_ui_test import Layout, load_ui
-        ui = load_ui()
+        ui, lazy = load_ui()
+        self.enterContext(patch.dict(sys.modules, lazy))
         self.context.mode = 'POSE'
         self.context.window_manager = SimpleNamespace(keyconfigs=SimpleNamespace(
             active=SimpleNamespace(name='AxisMeld_Maya_2026')))
+        from axismeld import hotbox_sets, menubar_catalog, workspace_menu_catalog
+        catalog = workspace_menu_catalog.build_workspace_menubar()
+        nodes = {row['id']: row for row in menubar_catalog._walk(catalog['menus'])}
+        create = nodes['maya.common.create.sets.quick_select_set']
+        self.assertEqual(create['command'], 'sets.quick_create')
+        self.context.area = self.context.space_data = SimpleNamespace(type='VIEW_3D')
+        self.context.region = SimpleNamespace(type='WINDOW')
+        self.context.object = Item('Rig')
+        self.context.object.type, self.context.object.mode = 'ARMATURE', 'POSE'
+        self.context.object.data = Item('Bones')
+        self.context.object.data.users = 1
+        self.context.object.selection_sets = []
+        self.context.selected_pose_bones_from_active_object = ()
+        with patch.object(ui.bpy, 'ops', create=True) as ops:
+            ops.pose.selection_set_add_and_assign.return_value = {'FINISHED'}
+            self.assertEqual(hotbox_sets.run(self.context, create['command']), {'FINISHED'})
+            ops.pose.selection_set_add_and_assign.assert_called_once_with('INVOKE_DEFAULT', True)
         layout = Layout()
-        for key in (ui._QUICK_CREATE, ui._QUICK_SELECT):
-            ui._draw_item(layout, self.context, {'id': key, 'kind': 'disabled', 'label': 'Quick Select Set...'})
-        self.assertEqual([row[1] for row in layout.log], [
-            'pose.selection_set_add_and_assign', 'POSE_MT_selection_sets_select'])
+        ui._draw_item(layout, self.context, nodes[ui._QUICK_SELECT])
+        self.assertEqual([row[1] for row in layout.log], ['POSE_MT_selection_sets_select'])
+        self.context.objects_in_mode = (self.context.object, Item('Other'))
+        ui._MENU_NAMES[ui._QUICK_SELECT] = 'CUSTOM_SELECT'
+        ui._draw_item(layout, self.context, nodes[ui._QUICK_SELECT])
+        self.assertEqual(layout.log[-1][1], 'CUSTOM_SELECT')
 
     def test_alias_and_renames(self):
         self.assertEqual(qs.rows(self.scene), [[self.token, '组', ['B', '甲']]])

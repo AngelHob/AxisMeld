@@ -3,6 +3,7 @@
 """One ordered outline per gesture. Only numbers survive between input events."""
 
 from typing import NamedTuple
+from weakref import WeakValueDictionary
 
 import bmesh
 import bpy
@@ -22,6 +23,8 @@ _OLD = 'This corner is already in the outline'
 _LIMIT = 'Undo the last corner before adding another'
 _CAGE = 'Use Poly Build for this mesh or view'
 _borders = None
+# Status text belongs to a workspace, even when its windows have separate strokes.
+_status_owners = WeakValueDictionary()
 _SNAP_KEYS = {'X': 'GRID', 'C': 'CURVE', 'V': 'VERTEX'}
 
 
@@ -174,12 +177,13 @@ class Session:
         self._draw(context, frame)
 
     def clear(self, context):
-        append_preview.clear(context)
-        if self.status:
+        append_preview.clear_stroke(context, self.source[0], id(self))
+        if _status_owners.get(self.workspace_id) is self:
+            del _status_owners[self.workspace_id]
             ws = next((w for w in bpy.data.workspaces if w.session_uid == self.workspace_id), None)
             if ws is not None:
                 ws.status_text_set(None)
-            self.status = ''
+        self.status = ''
 
     def _message(self, context, message=''):
         if message:
@@ -191,8 +195,9 @@ class Session:
         else:
             text = iface('Click to add · Home edits corners · Delete steps back · Enter creates the face')
         line = iface('Append to Polygon') + '  ' + str(len(self.corners)) + '   ' + text
-        if self.status != line:
+        if self.status != line or _status_owners.get(self.workspace_id) is not self:
             context.workspace.status_text_set(line)
+            _status_owners[self.workspace_id] = self
             self.status = line
 
     def _target(self):
@@ -261,7 +266,7 @@ class Session:
         self.can_planar = frame.options.planar or append_geometry.can_constrain(outline)
         append_preview.show(context, borders=frame.borders(context), path=outline,
                             triangles=triangles, hover=frame.positions(added), active=active,
-                            valid=not message, editing=self.editing or self.drag is not None)
+                            valid=not message, editing=self.editing or self.drag is not None, owner=id(self))
         self._message(context, message)
 
     def _temporary(self):

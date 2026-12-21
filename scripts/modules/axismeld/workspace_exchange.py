@@ -9,7 +9,7 @@ from pathlib import Path, PureWindowsPath
 import stat
 
 from . import panel_icon_bar, shelf_config, workspace_config as config
-from .workflows.workspaces import PRESETS
+from .workflows.workspaces import PRESETS, RETIRED_PRESETS
 
 
 SUFFIX = '.axmworkspace'
@@ -25,11 +25,11 @@ _DOCK = {'Channel Box', 'Attribute Editor', 'Modeling Toolkit', 'Tool'}
 _SIDEBARS = _DOCK | {'', 'Item', 'View', 'Action', 'Animation', 'Node', 'Image', 'Strip',
                      'Cache', 'Proxy', 'Scopes', 'Mask', 'Track', 'Solve', 'Stabilization',
                      'Options', 'Group', 'Text', 'Navigation', 'Attributes', 'Bookmarks',
-                     'Filter', 'Footage', 'Shape Key', 'Variables', 'Sets', 'General'}
+                     'Filter', 'Footage', 'Shape Key', 'Variables', 'Sets', 'General', 'NURBS Proto'}
 # DNA_space_enums.h: BCONTEXT_TOOL and BCONTEXT_TOT. Higher bits stay local to Blender.
 _PROPERTIES_TOOL = 1 << 14
 _PROPERTIES_MASK = (1 << 21) - 1
-_PROPERTIES_BOOL = {'navigation_right', 'properties_tool', 'common_page'}
+_PROPERTIES_BOOL = {'navigation_right', 'properties_tool', 'common_page', 'common_visible'}
 _COMMON_SPLITS = {'common_layer_split', 'common_modifier_split'}
 _BOOL = {'show_sidebar', 'tools', 'channels', 'header', 'bottom', 'tool_header', 'detached'} | _PROPERTIES_BOOL
 _SIZES = {'sidebar_width', 'attribute_width', 'tools_width', 'channels_width', 'preview_height'}
@@ -71,12 +71,12 @@ def _screen(screen):
         for page in area['spaces']:
             _fields(page, {'type'}, _BOOL | _SIZES | {
                 'sidebar', 'rank', 'views', 'sequencer_view', 'channel_split', 'shape_keys',
-                'properties_visible_tabs'} | _COMMON_SPLITS)
+                'properties_visible_tabs', 'reference_editor'} | _COMMON_SPLITS)
             _require(page['type'] in _EDITORS and page.get('sidebar', '') in _SIDEBARS)
             if _PROPERTIES_BOOL.intersection(page) or 'properties_visible_tabs' in page:
                 _require(page['type'] == 'PROPERTIES')
             if 'common_page' in page or _COMMON_SPLITS.intersection(page):
-                _require(page['type'] == 'PROPERTIES' and page.get('navigation_right') is True)
+                _require(page['type'] == 'PROPERTIES' and 'navigation_right' in page)
                 lower = page.get('common_layer_split', 2600)
                 upper = page.get('common_modifier_split', 5300)
                 _int(lower, 1, 9998)
@@ -92,6 +92,8 @@ def _screen(screen):
             for key in _SIZES.intersection(page):
                 _int(page[key])
             _int(page.get('rank', 0))
+            if 'reference_editor' in page:
+                _require(page['type'] == 'OUTLINER' and type(page['reference_editor']) is bool)
             if 'shape_keys' in page:
                 _require(page['type'] == 'DOPESHEET_EDITOR' and type(page['shape_keys']) is bool)
             if 'channel_split' in page:
@@ -160,6 +162,15 @@ def _path(filepath):
     return path
 
 
+def _project_legacy(layout):
+    # Keep the actual screen and its editor modes, even for discontinued presets.
+    if isinstance(layout, dict):
+        if layout.get('builtin') in RETIRED_PRESETS:
+            layout.pop('builtin')
+        if layout.get('shelf') == 'Sculpting':
+            layout['shelf'] = 'Poly Modeling'
+
+
 def read(filepath, *, expected=None, **rules):
     path = _path(filepath)
     _require(stat.S_ISREG(shelf_config._plain_stat(path).st_mode))
@@ -174,6 +185,7 @@ def read(filepath, *, expected=None, **rules):
     _require(doc['format'] == _FORMAT and type(doc['version']) is int and doc['version'] == 1)
     name = config.clean_name(doc['name'])
     _require(name == doc['name'] and not any(ch in name for ch in '/\\:'))
+    _project_legacy(doc['layout'])
     _validate(doc['layout'], **rules)
     return name, doc['layout'], digest
 
@@ -183,6 +195,7 @@ def export(filepath, name, saved, **rules):
     _require(config.clean_name(name) == name and not any(ch in name for ch in '/\\:'))
     layout = dict(saved)
     layout.pop('name', None)
+    _project_legacy(layout)
     if layout.get('shelf') not in rules['shelves']:
         layout.pop('shelf', None)
     _validate(layout, **rules)

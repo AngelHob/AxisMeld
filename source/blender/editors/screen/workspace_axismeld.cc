@@ -231,13 +231,18 @@ static bool parse_layout(const char *layout, Plan &plan)
       {
         return false;
       }
+      if (page->lookup("reference_editor") &&
+          (editor->type != SPACE_OUTLINER || !page->lookup_bool("reference_editor").has_value()))
+      {
+        return false;
+      }
       if (page->lookup("shape_keys") &&
           (editor->type != SPACE_ACTION || editor->subtype != SACTCONT_DOPESHEET ||
            !page->lookup_bool("shape_keys").has_value()))
       {
         return false;
       }
-      for (const char *key : {"navigation_right", "properties_tool", "common_page"}) {
+      for (const char *key : {"navigation_right", "properties_tool", "common_page", "common_visible"}) {
         if (page->lookup(key) && (editor->type != SPACE_PROPERTIES ||
                                   !page->lookup_bool(key).has_value()))
         {
@@ -249,7 +254,7 @@ static bool parse_layout(const char *layout, Plan &plan)
       {
         const int layer = number(*page, "common_layer_split", ui::channel_layer_split_default);
         const int modifier = number(*page, "common_modifier_split", ui::channel_modifier_split_default);
-        if (editor->type != SPACE_PROPERTIES || !page->lookup_bool("navigation_right").value_or(false) ||
+        if (editor->type != SPACE_PROPERTIES || !page->lookup_bool("navigation_right").has_value() ||
             (page->lookup("common_layer_split") && !page->lookup_int("common_layer_split")) ||
             (page->lookup("common_modifier_split") && !page->lookup_int("common_modifier_split")) ||
             !(0 < layer && layer < modifier && modifier < 10000))
@@ -315,6 +320,11 @@ static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &
   const ARegion *nav = sl.spacetype == SPACE_PROPERTIES ?
                            BKE_region_find_in_listbase_by_type(&regions, RGN_TYPE_NAV_BAR) :
                            nullptr;
+  if (sl.spacetype == SPACE_OUTLINER &&
+      screen_dock_reference_editor(reinterpret_cast<const SpaceOutliner &>(sl)))
+  {
+    page.append_bool("reference_editor", true);
+  }
   if (sl.spacetype == SPACE_ACTION &&
       reinterpret_cast<const SpaceAction &>(sl).mode == SACTCONT_SHAPEKEY)
   {
@@ -360,16 +370,20 @@ static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &
           const uint32_t tabs = reinterpret_cast<const SpaceProperties &>(sl).visible_tabs;
           const bool right = region.alignment == RGN_ALIGN_RIGHT;
           page.append_bool("navigation_right", right);
-          if (right) {
-            page.append_bool("common_page", reinterpret_cast<const SpaceProperties &>(sl).mainbuser ==
-                                                BCONTEXT_AXISMELD_CHANNEL);
+          const bool common = reinterpret_cast<const SpaceProperties &>(sl).mainbuser ==
+                              BCONTEXT_AXISMELD_CHANNEL;
+          if (right || common) {
+            page.append_bool("common_page", common);
+          }
+          if (!(tabs & (1u << BCONTEXT_AXISMELD_CHANNEL))) {
+            page.append_bool("common_visible", false);
           }
           page.append_bool("properties_tool", (tabs & (1u << BCONTEXT_TOOL)) != 0);
           page.append_int("properties_visible_tabs", tabs & ((1u << BCONTEXT_AXISMELD_CHANNEL) - 1));
         }
         break;
       case RGN_TYPE_WINDOW:
-        if (nav && nav->alignment == RGN_ALIGN_RIGHT && region.runtime) {
+        if (nav && region.runtime) {
           const int layer = ui::channel_split_get(region);
           const int modifier = ui::channel_modifier_split_get(region);
           if (layer < modifier && (layer != ui::channel_layer_split_default ||
@@ -516,7 +530,13 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
   screen_area_spacelink_add(scene, area, item.type);
   SpaceLink *sl = area->spacedata.first();
   screen_dock_rank_set(sl, number(page, "rank"));
-  if (item.type == SPACE_NODE) {
+  if (item.type == SPACE_OUTLINER && page.lookup_bool("reference_editor").value_or(false)) {
+    SpaceOutliner &space = *area->spacedata.first_as<SpaceOutliner>();
+    space.outlinevis = SO_LIBRARIES;
+    space.filter_id_type = ID_LI;
+    space.filter |= SO_FILTER_ID_TYPE;
+  }
+  else if (item.type == SPACE_NODE) {
     const auto tree = page.lookup_str("type");
     STRNCPY_UTF8(area->spacedata.first_as<SpaceNode>()->tree_idname, tree->c_str());
   }
@@ -562,6 +582,9 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
             region.alignment = *right ? RGN_ALIGN_RIGHT : RGN_ALIGN_LEFT;
           }
           SpaceProperties &space = *area->spacedata.first_as<SpaceProperties>();
+          SET_FLAG_FROM_TEST(space.visible_tabs,
+                             page.lookup_bool("common_visible").value_or(true),
+                             1u << BCONTEXT_AXISMELD_CHANNEL);
           if (page.lookup_bool("common_page").value_or(false)) {
             space.mainb = space.mainbuser = BCONTEXT_AXISMELD_CHANNEL;
           }
@@ -575,7 +598,7 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
         }
         break;
       case RGN_TYPE_WINDOW:
-        if (item.type == SPACE_PROPERTIES && page.lookup_bool("navigation_right").value_or(false)) {
+        if (item.type == SPACE_PROPERTIES && page.lookup_bool("navigation_right").has_value()) {
           ui::channel_split_set(region, number(page, "common_layer_split", ui::channel_layer_split_default));
           ui::channel_modifier_split_set(
               region, number(page, "common_modifier_split", ui::channel_modifier_split_default));

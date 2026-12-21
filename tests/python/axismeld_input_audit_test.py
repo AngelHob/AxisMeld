@@ -65,26 +65,36 @@ class InputAuditTest(unittest.TestCase):
         generic[index] = ('axismeld.command', *generic[index][1:])
         self.assertTrue(any('operator' in e and 'view.focus_panel' in e for e in self.report()['errors']))
 
-    def test_attribute_and_select_chords_are_confined_to_four_mode_maps(self):
+    def test_attribute_and_select_chords_are_confined_to_supported_mode_maps(self):
         targets = ['Armature', 'Mesh', 'Object Mode', 'Pose']
+        controls = ['Curve', 'Lattice']
         report = self.report()
         for command, label in (('view.swap_attribute_channel', 'Ctrl+A'), ('selection.select_all', 'Ctrl+Shift+A')):
             row, = [r for r in report['bindings'] if r['command'] == command]
             self.assertEqual(row['input'], label)
-            self.assertEqual(row['placements'], targets)
+            expected_maps = sorted(targets + controls) if command == 'selection.select_all' else targets
+            self.assertEqual(row['placements'], expected_maps)
             self.assertEqual(row['reference_comparison'], 'same_event_definition')
             for item in row['placement_details']:
                 expected = ('axismeld.swap_attribute_channel' if command.startswith('view.') else
+                            'axismeld.control_select' if item['map'] in controls else
                             'axismeld.select_all_bones' if item['map'] in {'Armature', 'Pose'} else 'axismeld.command')
                 self.assertEqual(item['operator'], expected)
                 self.assertEqual(item['context'], {'space_type': 'EMPTY', 'region_type': 'WINDOW'})
         def chords(data):
             return [(name, item) for name, _, content in data if name not in targets for item in content['items']
-                    if item[1]['type'] == 'A' and item[1].get('ctrl')]
+                    if item[1]['type'] == 'A' and item[1].get('ctrl') and item[0] != 'axismeld.control_select']
         self.assertEqual(chords(self.generated), chords(self.base))
+        for name in controls:
+            items = next(c['items'] for n, _, c in self.generated if n == name)
+            index = next(i for i, item in enumerate(items) if self.audit.command_id(item) == 'selection.select_all')
+            self.assertEqual(items[index + 1], (name.lower() + '.select_all',
+                                               dict(type='A', value='PRESS', ctrl=True, shift=True),
+                                               {'properties': [('action', 'DESELECT')]}))
         native_pose = next(c['items'] for n, _, c in self.base if n == 'Pose')
         pose = next(c['items'] for n, _, c in self.generated if n == 'Pose')
-        self.assertEqual(pose[2:], native_pose)
+        self.assertEqual(pose[10:-1], native_pose)
+        self.assertEqual(self.audit.command_id(pose[-1]), 'selection.invert')
         self.assertEqual({item[0] for item in pose[:2]}, {'axismeld.swap_attribute_channel', 'axismeld.select_all_bones'})
 
     def test_pose_fallback_order_and_extra_armature_changes_fail_audit(self):
@@ -190,6 +200,115 @@ class InputAuditTest(unittest.TestCase):
         self.assertTrue(all(r['placements'] and r['references'] for r in rows))
         self.assertEqual(report['verification']['manual'], 'not_reassessed')
 
+    def test_reapplying_preset_does_not_grow_or_reorder_keymaps(self):
+        current = self.generated
+        for _ in range(2):
+            current = self.audit.generate_keymaps(current, self.audit.baseline_bindings())
+            self.assertEqual(current, self.generated)
+
+    def test_existing_duplicate_cut_templates_are_repaired_in_one_pass(self):
+        previous = copy.deepcopy(self.generated)
+        for name, _, content in previous:
+            if name in {'3D View', 'Dopesheet'}:
+                cuts = [item for item in content['items'] if item[0].endswith('_camera_cut')]
+                self.assertEqual(len(cuts), 2)
+                content['items'].extend(cuts * 3)
+        self.assertEqual(self.audit.generate_keymaps(previous, self.audit.baseline_bindings()), self.generated)
+
+    def test_reapplication_preserves_camera_cut_overrides(self):
+        for name in ('Dopesheet', '3D View'):
+            items = next(c['items'] for n, _, c in self.generated if n == name)
+            for i, (operator, event, data) in enumerate(items):
+                if operator == 'axismeld.next_camera_cut':
+                    items[i] = (operator, dict(event, type='F19'), data)
+                elif operator == 'axismeld.previous_camera_cut':
+                    items[i] = (operator, event, {'active': True})
+        result = self.audit.generate_keymaps(self.generated, self.audit.baseline_bindings())
+        for name in ('Dopesheet', '3D View'):
+            def cuts(maps):
+                return [r for n, _, c in maps if n == name for r in c['items'] if r[0].endswith('_camera_cut')]
+            self.assertEqual(len(cuts(result)), 2)
+            self.assertEqual(cuts(result), cuts(self.generated))
+
+    def test_component_pivot_preserves_annotations_rebinds_and_conflicts(self):
+        command = 'transform.edit_pivot'
+        annotation = ('wm.tool_set_by_id', {'type': 'D', 'value': 'PRESS'},
+                      {'properties': [('name', 'builtin.annotate'), ('cycle', True)]})
+        bindings = self.audit.baseline_bindings()
+        original = bindings[command]
+        mesh = next(c['items'] for n, _, c in self.base if n == 'Mesh')
+
+        def check(expected):
+            result = self.audit.generate_keymaps(self.base, bindings)
+            items = next(c['items'] for n, _, c in result if n == 'Mesh')
+            actions = [row for row in items if self.audit.command_id(row) == command]
+            self.assertEqual(actions, [('view3d.axismeld_component_pivot', expected, None)] if expected else [])
+            self.assertEqual(items.count(annotation), int(annotation in mesh))
+            if expected == original and annotation in mesh:
+                self.assertLess(items.index(actions[0]), items.index(annotation))
+            self.assertEqual(sum(self.audit.command_id(row) == 'transform.toggle_pivot' for row in items), 1)
+
+        self.assertIn(annotation, mesh)
+        check(original)
+        bindings[command] = None
+        check(None)
+        bindings[command] = {'type': 'F19', 'value': 'PRESS'}
+        check(bindings[command])
+        bindings[command] = original
+        mesh.append(('wm.custom', {'type': 'D', 'value': 'PRESS'}, None))
+        check(None)
+        mesh.pop()
+        mesh.remove(annotation)
+        check(original)
+        mesh.append((*annotation[:2], {'properties': [('name', 'builtin.annotate')]}))
+        check(None)
+
+    def test_held_options_repeat_and_inactive_slots_are_checked(self):
+        rows = {n: c['items'] for n, _, c in self.generated}
+        mesh_k = next(row for row in rows['Mesh'] if row[0] == 'axismeld.virtual_time')
+        mesh_k[2]['properties'][0] = ('fallback', 'NONE')
+        held = next(row for row in rows['Object Mode'] if row[0] == 'axismeld.camera_frame_drag')
+        held[2]['properties'][0] = ('held', False)
+        step = next(row for row in rows['3D View'] if self.audit.command_id(row) == 'time.next_key')
+        del step[1]['repeat']
+        inactive = next(row for row in rows['Object Mode'] if self.audit.command_id(row) == 'view.select_camera')
+        inactive[2]['active'] = True
+        rows['Dopesheet'].pop()
+        errors = self.report()['errors']
+        for fragment in ('time.virtual_slider', 'view.camera_pan_zoom', 'time.next_key', 'view.select_camera', 'Dopesheet'):
+            self.assertTrue(any(fragment in msg for msg in errors), errors)
+
+    def test_native_sculpt_only_adds_guarded_return_from_surface_conversion(self):
+        native = next(c['items'] for name, _, c in self.base if name == 'Sculpt')
+        sculpt = next(c['items'] for name, _, c in self.generated if name == 'Sculpt')
+        self.assertEqual([item for item in sculpt if item[0] != 'axismeld.return_tool'], native)
+        self.assertEqual([e['type'] for op, e, _ in sculpt if op == 'axismeld.return_tool'], list('QWER'))
+
+    def test_adjacent_editor_native_actions_and_map_identities_are_protected(self):
+        for name in ('Outliner', 'Sculpt', 'Image', 'Graph Editor', 'Node Editor'):
+            items = next(c['items'] for n, _, c in self.generated if n == name)
+            items[0], items[1] = items[1], items[0]
+        self.generated.append(copy.deepcopy(next(row for row in self.generated if row[0] == 'Frames')))
+        self.generated.append(('Other', {'space_type': 'EMPTY', 'region_type': 'WINDOW'}, {'items': []}))
+        errors = self.report()['errors']
+        for name in ('Outliner', 'Sculpt', 'Image', 'Graph Editor', 'Node Editor', 'Frames', 'Other'):
+            self.assertTrue(any(name in msg for msg in errors), errors)
+
+    def test_conditional_brush_binding_is_not_an_unconditional_match(self):
+        report = self.report()
+        soft, = [row for row in report['bindings'] if row['command'] == 'selection.soft']
+        self.assertEqual(soft['reference_comparison'], 'conditional_binding')
+        reference, = soft['references']
+        self.assertEqual({branch['PRESS'] for branch in reference['branches']},
+                         {'dR_softSelStickyPress', 'ModifyUpperRadiusPress'})
+        self.assertTrue(all(branch['RELEASE'] for branch in reference['branches']))
+        proxy, = [row for row in report['bindings'] if row['command'] == 'mesh.smooth_proxy.options']
+        self.assertEqual(proxy['references'][0]['identity'], 'SmoothProxy')
+        self.assertIn('SmoothProxyOptions', proxy['references'][0]['notes'])
+        for row in report['inactive']:
+            self.assertIs(row['properties']['active'], False)
+        self.assertEqual(len(report['inactive']), 17)
+
     def test_missing_binding_is_an_error(self):
         mesh = next(c for n, a, c in self.generated if n == 'Mesh')
         mesh['items'] = [i for i in mesh['items'] if self.audit.command_id(i) != 'transform.move']
@@ -224,7 +343,9 @@ class InputAuditTest(unittest.TestCase):
         report = self.report()
         self.assertFalse(any(r['operator'].startswith('axismeld.') for r in report['inherited']))
         self.assertIn('owned_auxiliary', report)
-        items = [row for row in report['owned_auxiliary'] if not row['operator'].startswith('action.axismeld_')]
+        items = [row for row in report['owned_auxiliary'] if row['operator'].startswith('axismeld.axis_')]
+        self.assertEqual({row['map'] for row in report['owned_auxiliary'] if row['operator'] == 'axismeld.edge_drag'},
+                         {'3D View Tool: ' + tool for tool in ('Move', 'Rotate', 'Scale')})
         self.assertEqual(len(items), 7)
         self.assertEqual({r['operator'] for r in items},
                          {'axismeld.axis_select', 'axismeld.axis_drag', 'axismeld.axis_clear'})
@@ -235,12 +356,16 @@ class InputAuditTest(unittest.TestCase):
         self.assertEqual(report['errors'], [])
         rows = [row for row in report['owned_auxiliary'] if row['operator'].startswith('action.axismeld_')]
         self.assertEqual([row['map'] for row in rows].count('Time Scrub'), 3)
-        self.assertEqual([row['map'] for row in rows].count('Dopesheet'), 7)
+        self.assertEqual([row['map'] for row in rows].count('Dopesheet'), 14)
+        self.assertEqual([r['operator'] for r in report['inactive'] if r['map'] == 'Dopesheet'],
+                         ['axismeld.previous_camera_cut', 'axismeld.next_camera_cut'])
         scrub = next(km[2]['items'] for km in self.generated if km[0] == 'Time Scrub')
         self.assertEqual(scrub[1][0], 'anim.change_frame')
         scrub[1], scrub[0] = scrub[0], scrub[1]
         sheet = next(km[2]['items'] for km in self.generated if km[0] == 'Dopesheet')
-        sheet[-1][2]['properties'] = [('command', 'PLAY')]
+        start = next(item for item in sheet if item[0] == 'action.axismeld_time_navigation' and
+                     item[2]['properties'] == [('command', 'START')])
+        start[2]['properties'] = [('command', 'PLAY')]
         errors = self.report()['errors']
         for name in ('Time Scrub', 'Dopesheet'):
             self.assertTrue(any('timeline map' in e and name in e for e in errors))

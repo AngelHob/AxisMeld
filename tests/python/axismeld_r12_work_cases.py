@@ -6,10 +6,10 @@ import bpy
 from bl_ui import space_axismeld_workspaces as ws
 
 
-def _sculpting(api):
+def _hair_groom(api):
     ctx, win = bpy.context, api['win']
-    command = 'workspace.sculpting'
-    assert ws.WORKSPACE_COMMANDS[command] == 'maya.common.windows.workspaces.sculpting'
+    command = 'workspace.xgen_interactive_groom'
+    assert ws.WORKSPACE_COMMANDS[command] == 'maya.common.windows.workspaces.xgen_interactive_groom'
 
     def identity():
         return (win.scene.session_uid, win.view_layer.name, ctx.mode, ctx.active_object.session_uid,
@@ -26,20 +26,20 @@ def _sculpting(api):
         yield from api['wait'](22)
         with api['view']():
             assert not ws._pending and identity() == before, (key, before, identity())
-            assert ws._checked_preset(ctx) == key.upper()
+            assert ws._checked_preset(ctx) == ws.WORKSPACE_ROWS[ws.WORKSPACE_COMMANDS['workspace.' + key]][1]
 
     with api['view']():
         assert ctx.mode == 'OBJECT' and ws._checked_preset(ctx) == 'GENERAL'
-        assert ws._instance('SCULPTING', win) is None
+        assert ws._instance('HAIR_GROOM', win) is None
         assert bpy.ops.mesh.primitive_cube_add(enter_editmode=False) == {'FINISHED'}
         source = controls()
         original = {w.session_uid for w in bpy.data.workspaces}
-    yield from switch('sculpting')
+    yield from switch('xgen_interactive_groom')
     with api['view']():
-        sculpt = win.workspace
+        groom = win.workspace
         layout = controls()
-        assert layout[2:] == ('MODELING', 'Sculpting')
-        assert {w.session_uid for w in bpy.data.workspaces} == original | {sculpt.session_uid}
+        assert layout[2:] == ('MODELING', 'Curves')
+        assert {w.session_uid for w in bpy.data.workspaces} == original | {groom.session_uid}
         assert not ctx.space_data.show_region_toolbar
         screen = ws._capture_screen(ctx, win)
         viewport, = (a for a in screen['areas'] if a['spaces'][0]['type'] == 'VIEW_3D')
@@ -62,7 +62,6 @@ def _sculpting(api):
         original_outline = left.spaces.active.as_pointer()
         old_filter = left.spaces.active.filter_text
         left.spaces.active.filter_text = 'Cube'
-        right = next(r for r in ctx.area.regions if r.type == 'UI')
         before = identity()
         properties_width = props.width
 
@@ -88,34 +87,34 @@ def _sculpting(api):
     with api['view']():
         assert identity() == before
         check_right()
+    with ctx.temp_override(window=win, area=props):
+        props.spaces.active.context = 'OBJECT'
+    yield from api['wait'](8)
+    assert props.spaces.active.context == 'OBJECT'
     assert api['dispatch']('properties.channel') == {'FINISHED'}
     yield from api['wait'](12)
     with api['view']():
-        assert ctx.space_data.show_region_ui and right.active_panel_category == 'Channel Box'
-        assert right.width > 40 and identity() == before
-        ctx.space_data.show_region_ui = False
-    yield from api['wait'](12)
-    with api['view']():
+        assert props.spaces.active.context == 'AXISMELD_CHANNEL' and identity() == before
         check_right()
     yield from switch('general')
     with api['view']():
         assert controls() == source
-        sculpt.use_pin_scene = True
+        groom.use_pin_scene = True
         try:
             assert api['dispatch'](command) == {'CANCELLED'}
             assert not ws._pending and controls() == source
         finally:
-            sculpt.use_pin_scene = False
+            groom.use_pin_scene = False
         assert bpy.ops.object.mode_set(mode='SCULPT') == {'FINISHED'}
     yield from api['wait'](5)
-    yield from switch('sculpting')
+    yield from switch('xgen_interactive_groom')
     with api['view']():
         assert controls() == layout and ctx.mode == 'SCULPT'
         assert left.type == 'OUTLINER' and left.spaces.active.as_pointer() == original_outline
         assert left.spaces.active.filter_text == 'Cube'
         left.spaces.active.filter_text = old_filter
         assert not ctx.space_data.show_region_toolbar
-        assert {w.session_uid for w in bpy.data.workspaces} == original | {sculpt.session_uid}
+        assert {w.session_uid for w in bpy.data.workspaces} == original | {groom.session_uid}
     yield from switch('general')
     with api['view']():
         assert controls() == source and ctx.mode == 'SCULPT'
@@ -123,4 +122,5 @@ def _sculpting(api):
 
 
 def cases():
-    return [('sculpting_workspace', _sculpting)]
+    # Keep the original test ID for the historical catalog.
+    return [('sculpting_workspace', _hair_groom)]

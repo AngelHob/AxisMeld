@@ -8781,7 +8781,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
 static void rna_def_space_properties_filter(StructRNA *srna)
 {
   /* Order must follow `buttons_context_items`. */
-  constexpr std::array<StringRefNull, BCONTEXT_TOT - 1> filter_items = {
+  constexpr std::array<StringRefNull, BCONTEXT_TOT> filter_items = {
       "show_properties_tool",           "show_properties_render",
       "show_properties_output",         "show_properties_scene",
       "show_properties_view_layer",     "show_properties_compositor",
@@ -8792,7 +8792,7 @@ static void rna_def_space_properties_filter(StructRNA *srna)
       "show_properties_material",       "show_properties_texture",
       "show_properties_particles",      "show_properties_physics",
       "show_properties_effects",        "show_properties_strip",
-      "show_properties_strip_modifier",
+      "show_properties_strip_modifier", "show_properties_common",
   };
 
   for (const int i : IndexRange(filter_items.size())) {
@@ -8803,6 +8803,9 @@ static void rna_def_space_properties_filter(StructRNA *srna)
     PropertyRNA *prop = RNA_def_property(srna, prop_name.c_str(), PROP_BOOLEAN, PROP_NONE);
     RNA_def_property_boolean_sdna(prop, nullptr, "visible_tabs", value);
     RNA_def_property_ui_text(prop, item.name, "");
+    if (item.value == BCONTEXT_AXISMELD_CHANNEL) {
+      RNA_def_property_translation_context(prop, "AxisMeld Maya Workspace");
+    }
     RNA_def_property_update(
         prop, NC_SPACE | ND_SPACE_PROPERTIES, "rna_SpaceProperties_context_update");
   }

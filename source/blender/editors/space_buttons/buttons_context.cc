@@ -630,6 +630,14 @@ static bool buttons_context_linestyle_pinnable(const bContext *C, ViewLayer *vie
 }
 #endif
 
+bool buttons_maya_properties(const bContext *C)
+{
+  const wmWindow *window = CTX_wm_window(C);
+  const ScrArea *area = CTX_wm_area(C);
+  return area && area->spacetype == SPACE_PROPERTIES && screen_maya_view_interface(window) &&
+         WM_window_get_active_screen(window)->state == SCREENNORMAL;
+}
+
 static bool buttons_context_path(
     const bContext *C, SpaceProperties *sbuts, ButsContextPath *path, int mainb, int flag)
 {
@@ -647,16 +655,10 @@ static bool buttons_context_path(
   /* This page follows the live selection, including an empty selection. Never expose
    * a pinned data-block as an alternative target, including during off-screen search. */
   if (mainb == BCONTEXT_AXISMELD_CHANNEL) {
-    const ScrArea *area = CTX_wm_area(C);
-    if (!area || area->spacetype != SPACE_PROPERTIES || sbuts->pinid ||
-        (sbuts->flag & SB_PIN_CONTEXT) || !screen_maya_view_interface(window))
-    {
-      return false;
-    }
-    const ARegion *nav = BKE_area_find_region_type(area, RGN_TYPE_NAV_BAR);
-    /* Runtime links are created lazily after workspaces and .blend screens load. */
-    return nav && RGN_ALIGN_ENUM_FROM_MASK(nav->alignment) == RGN_ALIGN_RIGHT &&
-           (window->parent || screen_maya_layout(window));
+    return !sbuts->pinid && !(sbuts->flag & SB_PIN_CONTEXT) && buttons_maya_properties(C);
+  }
+  if (mainb == BCONTEXT_TOOL && buttons_maya_properties(C)) {
+    return false;
   }
 
   /* If some ID datablock is pinned, set the root pointer. */
@@ -860,6 +862,10 @@ void buttons_context_compute(const bContext *C, SpaceProperties *sbuts)
    * set to the user, so that once that context comes
    * back, the tab is activated again */
   sbuts->mainb = sbuts->mainbuser;
+  const bool maya = buttons_maya_properties(C);
+  if (maya && sbuts->mainb == BCONTEXT_TOOL && (flag & (1 << BCONTEXT_AXISMELD_CHANNEL))) {
+    sbuts->mainb = BCONTEXT_AXISMELD_CHANNEL;
+  }
 
   /* in case something becomes invalid, change */
   if ((flag & (1 << sbuts->mainb)) == 0) {
@@ -880,6 +886,20 @@ void buttons_context_compute(const bContext *C, SpaceProperties *sbuts)
     }
   }
 
+  /* Resolve visibility before building the data path in a Maya layout.
+   * Keep the requested page when pinning temporarily makes it unavailable. */
+  sbuts->pathflag = flag;
+  if (maya && (flag & sbuts->visible_tabs)) {
+    const auto requested = sbuts->mainbuser;
+    buttons_apply_filter(sbuts);
+    if (!(flag & (1 << requested))) {
+      sbuts->mainbuser = requested;
+    }
+  }
+  else if (maya && sbuts->mainb == BCONTEXT_AXISMELD_CHANNEL) {
+    /* An empty editor must not remain an active Channel Box host. */
+    sbuts->mainb = BCONTEXT_OBJECT;
+  }
   buttons_context_path(C, sbuts, path, sbuts->mainb, pflag);
 
   if (!(flag & (1 << sbuts->mainb))) {
@@ -897,8 +917,6 @@ void buttons_context_compute(const bContext *C, SpaceProperties *sbuts)
   else {
     sbuts->flag &= ~SB_SHADING_CONTEXT;
   }
-
-  sbuts->pathflag = flag;
 }
 
 static bool is_pointer_in_path(ButsContextPath *path, PointerRNA *ptr)

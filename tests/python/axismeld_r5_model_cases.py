@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """R3 private-window driver: native settings, no synthetic brush strokes."""
 import bpy
-from axismeld import adapter, sculpt_brushes
+from axismeld_native_brush_fixture import activate, check_retirement
 
 
 def _fixture(name):
@@ -62,36 +62,26 @@ def _tool(api, previous):
 
 
 def _smooth(api):
-    cmd = 'sculpt.smooth_target.options'
+    check_retirement()
     with api['view']():
         obj, target = _fixture('R5 Smooth')
         other = obj.shape_key_add(name='Dependent', from_mix=False)
         other.relative_key = target
         obj.active_shape_key_index = 1
         before = _positions(obj)
-        assert not adapter.available(bpy.context, cmd)[0]
         assert bpy.ops.object.mode_set(mode='SCULPT') == {'FINISHED'}
     try:
         yield from api['wait'](8)
         with api['view']():
-            assert not adapter.available(bpy.context, cmd)[0], 'dependent key'
-            other.relative_key = obj.data.shape_keys.reference_key
-            other.value = 1.0
-            assert not adapter.available(bpy.context, cmd)[0], 'second contributing key'
-            other.value = 0.0
-            target.lock_shape = True
-            assert not adapter.available(bpy.context, cmd)[0], 'locked target'
-            target.lock_shape = False
-            bpy.context.view_layer.update()
-            valid, reason = adapter.available(bpy.context, cmd)
-            assert valid, reason
-        previous = _before_tool(api)
-        result = api['dispatch'](cmd)
-        assert result == {'FINISHED'}, result
+            assert other.relative_key == target
+            brush = activate(bpy.context, 'Smooth')
+            assert brush.sculpt_brush_type == 'SMOOTH'
+            previous = _before_tool(api)
+            assert bpy.ops.view3d.axismeld_show_tool_settings() == {'FINISHED'}
         yield from api['wait'](10)
         yield from _tool(api, previous)
         with api['view']():
-            assert sculpt_brushes.active(bpy.context, 'sculpt.smooth')
+            assert bpy.context.tool_settings.sculpt.brush == brush
             assert obj.active_shape_key == target and _positions(obj) == before
     finally:
         with api['view']():
@@ -99,34 +89,26 @@ def _smooth(api):
 
 
 def _mask(api):
-    cmd = 'sculpt.mask_target.options'
+    check_retirement()
     with api['view']():
         obj, target = _fixture('R5 Mask')
         before = _positions(obj)
-        assert not adapter.available(bpy.context, cmd)[0], 'missing group'
         group = obj.vertex_groups.new(name='Target Mask')
         group.add([0], 0.5, 'REPLACE')
         target.vertex_group = group.name
         previous = obj.vertex_groups.new(name='Keep')
         obj.vertex_groups.active_index = previous.index
-        group.lock_weight = True
-        assert not adapter.available(bpy.context, cmd)[0], 'locked mask'
-        group.lock_weight = False
         bpy.context.view_layer.update()
     try:
-        tabs = _before_tool(api)
-        for key in ('ESC', 'RET'):
-            with api['view']():
-                valid, reason = adapter.available(bpy.context, cmd)
-                assert valid, reason
-            result = api['dispatch'](cmd)
-            assert result == {'RUNNING_MODAL'}, result
-            yield from api['wait'](6)
-            assert obj.mode == 'OBJECT' and obj.vertex_groups.active == previous
-            yield from api['tap'](key, count=10)
-            if key == 'ESC':
-                assert obj.mode == 'OBJECT' and obj.vertex_groups.active == previous
-                assert tabs[0].type == 'OUTLINER' and _right(api['loc']()[0]) == tabs[3]
+        with api['view']():
+            tabs = _before_tool(api)
+            assert obj.vertex_groups.active == previous
+            obj.vertex_groups.active_index = group.index
+            assert bpy.ops.object.mode_set(mode='WEIGHT_PAINT') == {'FINISHED'}
+        yield from api['wait'](8)
+        with api['view']():
+            assert bpy.ops.view3d.axismeld_show_tool_settings() == {'FINISHED'}
+        yield from api['wait'](10)
         yield from _tool(api, tabs)
         assert obj.mode == 'WEIGHT_PAINT' and obj.vertex_groups.active == group
         assert group.weight(0) == 0.5 and _positions(obj) == before

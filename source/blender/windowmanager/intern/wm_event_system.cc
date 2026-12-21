@@ -55,9 +55,11 @@
 #include "BKE_undo_system.hh"
 #include "BKE_workspace.hh"
 
+#include "BLT_lang.hh"
 #include "BLT_translation.hh"
 
 #include "ED_asset.hh"
+#include "ED_axismeld_snap_keys.hh"
 #include "ED_axismeld_view_targets.hh"
 #include "ED_fileselect.hh"
 #include "ED_geometry.hh"
@@ -2820,8 +2822,13 @@ bool WM_modal_tool_workspace_change(wmWindowManager *wm,
    * region as one unit before that happens. Never guess between multiple views. */
   ScrArea *area = nullptr;
   ARegion *region = nullptr;
+  /* A freshly materialized screen has no measured region sizes yet. Ignore
+   * only explicitly detached categories, never a temporarily small viewport. */
+  const bool maya_ui = G.factory_startup || !(U.flag & USER_AXISMELD_BLENDER_UI);
   for (ScrArea &candidate : target->areabase) {
-    if (candidate.spacetype != SPACE_VIEW3D) {
+    if (candidate.spacetype != SPACE_VIEW3D ||
+        (maya_ui && screen_dock_is_sidebar_page(&candidate)))
+    {
       continue;
     }
     for (ARegion &item : candidate.regionbase) {
@@ -3044,8 +3051,9 @@ static bool wm_tool_external_shelf(bContext *C,
   }
   int views = 0;
   bool owner = false;
+  const bool maya_ui = screen_maya_view_interface(CTX_wm_window(C));
   for (const ScrArea &view : CTX_wm_screen(C)->areabase) {
-    if (view.spacetype != SPACE_VIEW3D) {
+    if (view.spacetype != SPACE_VIEW3D || (maya_ui && screen_dock_is_sidebar_page(&view))) {
       continue;
     }
     for (const ARegion &part : view.regionbase) {
@@ -8368,11 +8376,70 @@ void WM_window_cursor_keymap_status_refresh(bContext *C, wmWindow *win)
 /** \name Modal Keymap Status
  * \{ */
 
+/* The status bar has a different area from the modal transform. Query the same handoff
+ * policy in the owning viewport. Never dispatch the key or confirm the transform. */
+static bool wm_transform_status_handoff(bContext *C,
+                                        wmWindow *win,
+                                        wmEventHandler_Op *handler,
+                                        const wmKeyMapItem &item,
+                                        ui::Layout &row,
+                                        const bool zh)
+{
+  if (item.type != EVT_RKEY || item.val != KM_PRESS || item.shift || item.ctrl || item.alt ||
+      item.oskey || item.hyper || item.keymodifier || !win->runtime->eventstate ||
+      item.id < 0 || (item.flag & KMI_USER_MODIFIED))
+  {
+    return false;
+  }
+  wmEvent test = *win->runtime->eventstate;
+  test.type = EVT_RKEY;
+  test.val = KM_PRESS;
+  test.flag = eWM_EventFlag(0);
+  test.modifier = wmEventModifierFlag(0);
+  test.keymodifier = EVENT_NONE;
+  test.utf8_buf[0] = '\0';
+  ScrArea *area = CTX_wm_area(C);
+  ARegion *region = CTX_wm_region(C);
+  wm_handler_op_context(C, handler, &test);
+  wmEvent finish;
+  const wmToolHandoff action = wm_event_tool_handoff(C, handler, &test, finish, false);
+  const wmKeyMapItem *target = action == wmToolHandoff::Confirm ? wm_tool_binding(C, &test) :
+                                                                 nullptr;
+  const bool scale = target && target->ptr && STREQ(target->idname, "AXISMELD_OT_command") &&
+                     RNA_string_get(target->ptr, "command") == "transform.scale";
+  CTX_wm_area_set(C, area);
+  CTX_wm_region_set(C, region);
+  if (scale) {
+    ui::template_event_from_keymap_item(
+        &row, zh ? "切换缩放工具" : "Switch to Scale Tool", &item, true);
+  }
+  return action != wmToolHandoff::Keep;
+}
+
+/* The generic template merges three consecutive bindings without checking inactive
+ * items. Keep that compact form only for the original Maya axis and plane chords. */
+static bool wm_transform_status_compact_axes(const wmKeyMap *map, const EnumPropertyItem *items)
+{
+  const bool plane = STREQ(items->identifier, "PLANE_X");
+  const wmEventType keys[] = {EVT_XKEY, EVT_YKEY, EVT_ZKEY};
+  for (int i = 0; i < 3; i++) {
+    const wmKeyMapItem *item = WM_modalkeymap_find_propvalue(map, items[i].value);
+    if (!item || (item->flag & KMI_INACTIVE) || item->type != keys[i] ||
+        item->val != KM_PRESS || item->shift != (plane ? KM_MOD_HELD : KM_NOTHING) ||
+        item->ctrl || item->alt || item->oskey || item->hyper || item->keymodifier)
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool WM_window_modal_keymap_status_draw(bContext *C, wmWindow *win, ui::Layout &layout)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
   wmKeyMap *keymap = nullptr;
   wmOperator *op = nullptr;
+  wmEventHandler_Op *source = nullptr;
   for (wmEventHandler &handler_base : win->runtime->modalhandlers) {
     if (handler_base.type == WM_HANDLER_TYPE_OP) {
       wmEventHandler_Op *handler = reinterpret_cast<wmEventHandler_Op *>(&handler_base);
@@ -8383,6 +8450,7 @@ bool WM_window_modal_keymap_status_draw(bContext *C, wmWindow *win, ui::Layout &
         if (keymap_test && keymap_test->modal_items) {
           keymap = keymap_test;
           op = op_test;
+          source = handler;
           break;
         }
       }
@@ -8394,6 +8462,16 @@ bool WM_window_modal_keymap_status_draw(bContext *C, wmWindow *win, ui::Layout &
   const EnumPropertyItem *items = static_cast<const EnumPropertyItem *>(keymap->modal_items);
 
   ui::Layout &row = layout.row(true);
+  /* This draws in the status bar. The originating area may have been replaced
+   * by a workspace switch, so check membership before reading its editor type. */
+  const bScreen *screen = WM_window_get_active_screen(win);
+  const bool maya_transform = source && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+                              STREQ(keymap->idname, "Transform Modal Map") &&
+                              source->context.region_type == RGN_TYPE_WINDOW &&
+                              source->context.area && screen &&
+                              BLI_findindex(&screen->areabase, source->context.area) != -1 &&
+                              source->context.area->spacetype == SPACE_VIEW3D;
+  const bool zh = maya_transform && BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
   for (int i = 0; items[i].identifier; i++) {
     if (!items[i].identifier[0]) {
       continue;
@@ -8404,6 +8482,56 @@ bool WM_window_modal_keymap_status_draw(bContext *C, wmWindow *win, ui::Layout &
       continue;
     }
 
+    if (maya_transform) {
+      const wmKeyMapItem *first = WM_modalkeymap_find_propvalue(keymap, items[i].value);
+      const wmKeyMapItem *binding = first;
+      while (binding && (binding->propvalue != items[i].value || (binding->flag & KMI_INACTIVE))) {
+        binding = binding->next;
+      }
+      const bool blocked = ed::transform::axismeld_slide_blocks_modal_action(op, items[i].value);
+      if (STREQ(items[i].identifier, "AXIS_X")) {
+        std::string held;
+        const bool grid = ed::transform::axismeld_transform_snap_hint(op, keymap, EVT_XKEY);
+        if (grid) {
+          held += zh ? " X 网格" : " X Grid";
+        }
+        if (ed::transform::axismeld_transform_snap_hint(op, keymap, EVT_CKEY)) {
+          held += zh ? " C 曲线" : " C Curve";
+        }
+        if (ed::transform::axismeld_transform_snap_hint(op, keymap, EVT_VKEY)) {
+          held += zh ? " V 顶点" : " V Vertex";
+        }
+        if (ed::transform::axismeld_transform_snap_hint(op, keymap, EVT_JKEY)) {
+          held += zh ? " J 步进" : " J Step";
+        }
+        if (!held.empty()) {
+          const bool tap_x = grid && !blocked && binding && binding->type == EVT_XKEY &&
+                             binding->val == KM_PRESS && !binding->shift && !binding->ctrl &&
+                             !binding->alt && !binding->oskey && !binding->hyper &&
+                             !binding->keymodifier;
+          row.label((zh ? "按住" : "Hold") + held +
+                        (tap_x ? (zh ? " · 轻按" : " · Tap") : ""),
+                    ICON_NONE);
+          row.separator(0.6f);
+        }
+      }
+      if (!binding || blocked) {
+        continue;
+      }
+      if (STR_ELEM(items[i].identifier, "ROTATE", "TRACKBALL") &&
+          wm_transform_status_handoff(C, win, source, *binding, row, zh))
+      {
+        continue;
+      }
+      if (binding != first || (STR_ELEM(items[i].identifier, "AXIS_X", "PLANE_X") &&
+                               !wm_transform_status_compact_axes(keymap, items + i)))
+      {
+        if (binding->val != KM_RELEASE || !ISKEYBOARD(binding->type)) {
+          ui::template_event_from_keymap_item(&row, items[i].name, binding, true);
+        }
+        continue;
+      }
+    }
     const int num_items_used = template_status_bar_modal_item(&row, op, keymap, items + i);
     if (num_items_used > 0) {
       /* Skip items in case consecutive items were merged. */

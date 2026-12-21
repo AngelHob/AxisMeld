@@ -19,7 +19,8 @@ from axismeld_menubar_ui_test import Layout, load_ui
 class HelpTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ui = load_ui()
+        cls.ui, lazy = load_ui()
+        cls.enterClassContext(patch.dict(sys.modules, lazy))
         cls.context = SimpleNamespace(preferences=SimpleNamespace(
             view=SimpleNamespace(use_translate_interface=False)))
         cls.root = next(n for n in build_workspace_menubar()['menus'] if n['id'] == 'menubar.help')

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
+from copy import deepcopy
 import json
 from pathlib import Path
 import sys
@@ -7,7 +8,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
 from axismeld import hotbox_catalog, hotbox_runtime
 from axismeld.commands import COMMANDS, baseline_bindings
-from axismeld.keymap import generate_keymaps, validate_global_bindings
+from axismeld.keymap import generate_keymaps, overlaps, validate_global_bindings
 from axismeld.profiles import resolve_profiles
 
 
@@ -34,13 +35,22 @@ class ComponentHotboxTest(unittest.TestCase):
         # snapshot must not mutate the shared catalog for subsequent Space use.
         settings = hotbox_runtime.current_settings()
         settings['center_buttons'].update(LEFTMOUSE='internal', RIGHTMOUSE='internal.marking')
-        with patch.object(hotbox_runtime, '_settings', settings), patch.object(
-                hotbox_runtime, '_apply_runtime_capabilities', side_effect=lambda _, menus, **kw: menus):
-            for options in ({}, {'include_empty_rmb': True}, {}):
-                data = json.loads(hotbox_runtime.snapshot(None, **options))
-                self.assertEqual(data['settings'], settings)
+        original = deepcopy(settings)
+        # The Edit popup provider polls live bpy operators, independent of pointer selection.
+        with (patch.object(hotbox_runtime, '_settings', settings),
+              patch.object(hotbox_runtime.hotbox_edit, 'insert'),
+              patch.object(hotbox_runtime, '_apply_runtime_capabilities', side_effect=lambda _, menus, **kw: menus)):
+            for pointer in (False, True, False):
+                data = json.loads(hotbox_runtime.snapshot(None, include_empty_rmb=pointer,
+                                                          include_workflows=not pointer, component_actions=pointer))
+                expected = deepcopy(original)
+                del expected['marking_menus']
+                if pointer:
+                    del expected['zone_buttons']
+                self.assertEqual(data['settings'], expected)
+                self.assertEqual(settings, original)
                 ids = {item['id'] for item in walk(data['menus'])}
-                self.assertEqual('context.empty' in ids, bool(options))
+                self.assertEqual('context.empty' in ids, pointer)
         self.assertNotIn('context.empty', {item['id'] for item in walk(hotbox_catalog.default_catalog())})
 
     def test_component_ring_and_disabled_slots(self):
@@ -52,11 +62,15 @@ class ComponentHotboxTest(unittest.TestCase):
                           'S': 'selection.face_mode', 'NE': 'mode.object'})
         self.assertEqual(ring['E']['kind'], 'menu')
         self.assertEqual([n['label'] for n in ring['E']['children']], ['UV', 'UV Shell'])
-        self.assertTrue(all(not n['enabled'] for n in ring['E']['children']))
-        for direction, reason in [('SW', 'M2-vertex-face'), ('SE', 'M2-multi-component')]:
-            self.assertFalse(ring[direction]['enabled'])
-            self.assertEqual(ring[direction]['command'], '')
-            self.assertIn(reason, ring[direction]['reason'])
+        self.assertTrue(all(not n['enabled'] and n['kind'] == 'disabled' and not n['command'] and n['reason']
+                            for n in ring['E']['children']))
+        self.assertEqual(len(nodes['context.components']['children']), 7)
+        for direction, suffix, command in (('SW', 'vertex_face', 'selection.vertex_face_pick'),
+                                            ('SE', 'multi', 'selection.multi_component')):
+            row = ring[direction]
+            self.assertEqual((row['id'], row['kind'], row['enabled'], row['command']),
+                             ('context.components.' + suffix, 'command', True, command))
+            self.assertIn(command, hotbox_runtime.SUPPORTED_COMMANDS)
         self.assertIn('mode.object', hotbox_runtime.SUPPORTED_COMMANDS)
         self.assertEqual(hotbox_catalog.command_policy('mode.object'), (True, True))
         hotbox_runtime.serialize_snapshot(hotbox_runtime.make_snapshot(generation=1))
@@ -84,20 +98,23 @@ class ComponentHotboxTest(unittest.TestCase):
         bindings = baseline_bindings()
         self.assertIn('context.component_hotbox', bindings)
         active = generate_keymaps(base, bindings)
-        for name, _, content in active:
-            if name in {'Object Mode', 'Mesh'}:
-                self.assertEqual(content['items'][0][2]['properties'], [('command', 'context.component_hotbox')])
-                self.assertIn(native, content['items'])
+
+        def plain_right_click(items):
+            return [item for item in items if overlaps(item[1], native[1]) and item[1]['value'] in {'PRESS', 'ANY'}]
+
+        component = ('axismeld.command', bindings['context.component_hotbox'],
+                     {'properties': [('command', 'context.component_hotbox')]})
+        maps = {name: content['items'] for name, _, content in active}
+        for name in ('Object Mode', 'Mesh'):
+            self.assertEqual(plain_right_click(maps[name]), [component, native])
         self.assertEqual(generate_keymaps(active, bindings), active)
         for event in (None, {'type': 'F13', 'value': 'PRESS'}):
             changed = generate_keymaps(active, {**bindings, 'context.component_hotbox': event})
-            for name, _, content in changed:
-                if name in {'Object Mode', 'Mesh'}:
-                    self.assertIn(native, content['items'])
-                    owned = [i for i in content['items'] if i[0] == 'axismeld.command' and i[2]['properties'] == [('command', 'context.component_hotbox')]]
-                    self.assertEqual(len(owned), int(event is not None))
-                    if owned:
-                        self.assertEqual(owned[0][1]['type'], 'F13')
+            maps = {name: content['items'] for name, _, content in changed}
+            for name in ('Object Mode', 'Mesh'):
+                self.assertEqual(plain_right_click(maps[name]), [native])
+                owned = [item for item in maps[name] if item[0] == component[0] and item[2] == component[2]]
+                self.assertEqual(owned, [(component[0], event, component[2])] if event else [])
 
 if __name__ == '__main__':
     unittest.main()

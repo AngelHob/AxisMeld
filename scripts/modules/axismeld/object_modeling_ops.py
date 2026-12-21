@@ -354,10 +354,6 @@ def surface_available(context, command, targets):
         from . import object_fill
         return (True, '') if object_fill.allowed(obj) else (
             False, 'Use one editable single-user mesh with a simple opening')
-    if body == 'object.modeling_sculpt':
-        from . import object_sculpt
-        return (True, '') if object_sculpt.allowed(context, obj) else (
-            False, 'Use one local sculptable mesh without pending dynamic topology')
     return False, 'Unknown AxisMeld command'
 
 
@@ -415,9 +411,6 @@ class AXISMELD_OT_object_modeling_action(Operator):
         if self._target_signature is None:
             self.report({'WARNING'}, 'Select an eligible Mesh or a valid pointer target')
             return {'CANCELLED'}
-        if self.command == 'object.modeling_sculpt_options':
-            # The options gesture opens the native Tool tab after entering Sculpt Mode.
-            return self.execute(context)
         if self.command == EDGE_DISPLAY:
             return {'CANCELLED'}
         if self.command in OBJECT_SURFACE_ACTIONS:
@@ -500,9 +493,6 @@ class AXISMELD_OT_object_modeling_action(Operator):
             if body == 'object.modeling_fill_holes':
                 from . import object_fill
                 return object_fill.run(context, target, self)
-            if body == 'object.modeling_sculpt':
-                from . import object_sculpt
-                return object_sculpt.run(context, target, self, options=self.command.endswith('_options'))
             return {'CANCELLED'}
         if not target.data.polygons:
             self.report({'WARNING'}, 'Modifier requires Mesh faces')

@@ -12,7 +12,7 @@ from mathutils import Matrix, Vector
 
 from axismeld import channel_actions
 from . import space_axismeld_channel_preview as preview
-from .space_axismeld_channel_host import channel_area, is_host, source_area
+from .space_axismeld_channel_host import channel_area, is_common, is_host, source_area
 from .space_axismeld_layout import _t, is_maya_panel
 
 
@@ -303,15 +303,42 @@ def draw_button_menu(layout, context):
     op.choice, op.source = 'RESET', source
 
 
+def _in_header(context):
+    return (is_common(context.area) and is_maya_panel(context) and not context.screen.show_fullscreen and
+            context.space_data.show_properties_common and context.space_data.show_region_header)
+
+
+def _button_width(narrow):
+    return 3.0 if narrow else 4.4
+
+
+def draw_common_search(layout, context):
+    if not _in_header(context):
+        return False
+    width = context.region.width / context.preferences.system.ui_scale
+    narrow = width < 240
+    line = layout.row(align=True)
+    search = line.row(align=True)
+    # Reserve the editor selector, options popover and padding around the group.
+    search.ui_units_x = min(8.0, max(2.0, width / 20 - 4.5 - _button_width(narrow)))
+    search.prop(context.space_data, 'search_filter', icon='VIEWZOOM', text='')
+    _draw_buttons(line.row(align=True), context, narrow)
+    return True
+
+
 def draw(layout, context):
-    prefs = settings(context)
+    if _in_header(context):
+        return
     line = layout.row(align=True)
     line.alignment = 'RIGHT'
-    row = line.row(align=True)
+    _draw_buttons(line.row(align=True), context, context.region.width < 165 * context.preferences.system.ui_scale)
+
+
+def _draw_buttons(row, context, narrow):
+    prefs = settings(context)
     token = _token(context)
     icon = {'INVISIBLE': 'MOUSE_MMB_DRAG', 'OFF': 'CANCEL', 'STANDARD': 'GIZMO'}[prefs.mode]
-    narrow = context.region.width < 165 * context.preferences.system.ui_scale
-    row.ui_units_x = 3.0 if narrow else 4.4
+    row.ui_units_x = _button_width(narrow)
     for action, image, text, pressed in (
             ('MODE', icon, '', prefs.mode == 'STANDARD'),
             ('SPEED', 'TIME' if narrow else 'NONE', '' if narrow else f'{prefs.speed:g}×', prefs.speed != 1.0),

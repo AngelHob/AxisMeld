@@ -16,6 +16,11 @@ from axismeld.menubar_reference import REFERENCE_MENUS
 
 MODEL_SOURCE_ROOTS = tuple('modeling.' + suffix for suffix in
     ('mesh', 'edit_mesh', 'mesh_tools', 'mesh_display', 'curves', 'surfaces', 'uv'))
+SCULPT_BODIES = {'maya.modeling.mesh_tools.sculpting_tools.' + name + '_tool' for name in (
+    'sculpt', 'smooth', 'grab', 'pinch', 'flatten', 'relax', 'foamy', 'scrape', 'fill', 'knife',
+    'wax', 'bulge', 'smear', 'freeze', 'amplify', 'imprint', 'spray', 'repeat', 'clone_target',
+    'erase_target', 'smooth_target', 'mask_target')}
+SCULPT_OPTIONS = {key + '.options' for key in SCULPT_BODIES}
 GROUP_IDS = {'Components': 'modeling.edit_mesh', 'Vertex': 'viewport.modeling.vertex',
              'Edge': 'viewport.modeling.edge', 'Face': 'viewport.modeling.face',
              'Curve': 'viewport.modeling.curve_projection'}
@@ -30,6 +35,10 @@ GROUP_ITEMS = {
     'Curve': ('project_curve_on_mesh', 'split_mesh_with_projected_curve'),
 }
 GROUP_OPTIONS = {'Components': 8, 'Vertex': 2, 'Edge': 1, 'Face': 5, 'Curve': 2}
+TANGENTS = {
+    'maya.modeling.curves.bezier_curves.tangent_options.even_anchor_tangents': 'curve.lock_anchor_tangents',
+    'maya.modeling.curves.bezier_curves.tangent_options.uneven_anchor_tangents': 'curve.unlock_anchor_tangents',
+}
 
 
 def walk(nodes, *, options=False):
@@ -73,7 +82,8 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
         self.assertNotIn('viewport.modeling.components', self.roots)
         self.assertNotIn('viewport.modeling.curve_projection', self.roots)
         self.assertNotIn('viewport.modeling.curve', self.roots)
-        self.assertEqual(len(self.roots), 43)
+        self.assertEqual({r['id'] for r in REFERENCE_MENUS} - set(self.roots), {'menubar.flow'})
+        self.assertEqual(len(self.roots), 42)
         self.assertEqual(self.actual['edit_mesh_groups'], GROUP_IDS)
         for label, identifier in GROUP_IDS.items():
             caption = {'Components': 'Edit Mesh', 'Curve': 'Curve Projection'}.get(label, label)
@@ -89,7 +99,8 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
                              tuple('maya.modeling.edit_mesh.' + suffix for suffix in suffixes), label)
             self.assertEqual(sum(bool(node.get('options')) for node in rows), GROUP_OPTIONS[label])
         components = self.roots['modeling.edit_mesh']['children']
-        flip = next(i for i, n in enumerate(components) if n['label'] == 'Flip')
+        flip = next(i for i, n in enumerate(components) if n['id'] == 'maya.modeling.edit_mesh.flip')
+        self.assertEqual(components[flip]['label'], 'Flip Components Across Symmetry Seam')
         self.assertEqual(components[flip - 1]['id'], 'maya.modeling.edit_mesh.separator_2744843f61')
 
     def test_all_source_function_payloads_and_options_are_unchanged_and_unique(self):
@@ -101,13 +112,40 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
         body_ids = {node['id'] for node in reference_nodes if node.get('kind') == 'item'}
         option_ids = {node['options']['id'] for node in reference_nodes if node.get('options')}
         self.assertEqual((len(body_ids), len(option_ids)), (1829, 639))
-        self.assertTrue(body_ids | option_ids <= set(expected))
-        self.assertTrue(body_ids | option_ids <= set(self.api.routes(self.actual)))
+        retired = {
+            'maya.menubar.flow.flow_wedging.create_new_job', 'maya.menubar.flow.flow_wedging.open_job_monitor',
+            'maya.menubar.flow.open_web_monitor', 'maya.menubar.help.services_and_support.autodesk_account',
+            'maya.modeling.generate.character_generator', 'maya.modeling.generate.recap'}
+        merged = {
+            'maya.common.display.transform_display.scale_pivots': 'maya.common.display.transform_display.rotate_pivots',
+            'maya.common.select.all_by_type.dynamic_constraints': 'maya.common.select.all_by_type.rigid_constraints',
+            'maya.common.select.all_by_type.nparticles': 'maya.common.select.all_by_type.particles'}
+        stereo = 'maya.menubar.rendering.stereo.'
+        for repeated, original in (
+                ('editors_191d05fa7a_2.custom_stereo_rig', 'editors.custom_stereo_rig'),
+                ('editors_191d05fa7a_2.custom_multi_rig', 'editors.custom_multi_rig'),
+                ('create_fc2dd94212_2.stereo_camera', 'create.stereo_camera'),
+                ('create_fc2dd94212_2.multi_stereo_rig', 'create.multi_stereo_rig'),
+                ('make_links_a2e3b286d6_2', 'make_links'), ('break_links_9e77557b21_2', 'break_links')):
+            merged[stereo + repeated] = stereo + original
+        original = {node['id']: node for node in reference_nodes}
+        from axismeld.modeling_registry import SPECS
+        for alias, target in merged.items():
+            if alias.startswith(stereo):
+                self.assertEqual(original[alias]['path'], original[target]['path'])
+                self.assertIn(target, expected)
+            else:
+                self.assertIn(original[alias]['maya_command'], SPECS[expected[target]['command']].maya)
+        workspaces = {'maya.common.windows.workspaces.' + name + suffix
+                      for name in ('sculpting', 'pose_sculpting') for suffix in ('', '.options')}
+        omitted = retired | merged.keys() | TANGENTS.keys() | SCULPT_BODIES | SCULPT_OPTIONS | workspaces
+        for inventory in (expected, self.api.routes(self.actual)):
+            self.assertEqual((body_ids | option_ids) - inventory.keys(), omitted)
         exposed_roots = set().union(*self.actual['sets'].values())
         self.assertEqual(set(self.roots) - exposed_roots, {'modeling.generate'})
         self.assertEqual(self.actual['archived_roots'], ('modeling.generate',))
 
-    def test_modeling_reachability_covers_231_functions_and_161_options(self):
+    def test_modeling_reachability_preserves_all_nonretired_functions_and_options(self):
         expected_roots = ('modeling.mesh', 'modeling.edit_mesh', 'modeling.mesh_tools',
                          'modeling.mesh_display', 'modeling.curves', 'modeling.surfaces', 'modeling.uv')
         self.assertEqual(self.actual['modeling_roots'], expected_roots)
@@ -115,14 +153,27 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
         body_ids = {node['id'] for node in reference_nodes if node.get('kind') == 'item'}
         option_ids = {node['options']['id'] for node in reference_nodes if node.get('options')}
         self.assertEqual((len(body_ids), len(option_ids)), (231, 161))
+        self.assertEqual({row['id'] for row in reference_nodes if row.get('kind') == 'item' and
+                          row['id'].startswith('maya.modeling.mesh_tools.sculpting_tools.')}, SCULPT_BODIES)
+        self.assertTrue(SCULPT_OPTIONS <= option_ids)
+        body_ids -= SCULPT_BODIES
+        option_ids -= SCULPT_OPTIONS
+        self.assertEqual((len(body_ids), len(option_ids)), (209, 139))
         routes = self.api.routes(self.actual, self.actual['modeling_roots'])
         all_maya_ids = {node['id'] for node in walk(REFERENCE_MENUS, options=True)
                         if node.get('kind') == 'item'}
-        self.assertEqual(set(routes) & all_maya_ids, body_ids | option_ids)
+        self.assertEqual(set(routes) & all_maya_ids, (body_ids | option_ids) - TANGENTS.keys())
+        for identifier, command in TANGENTS.items():
+            destination = 'menubar.command.' + command
+            self.assertIn(destination, routes)
+            self.assertEqual(self.nodes[destination]['command'], command)
+            reference = next(n for n in reference_nodes if n['id'] == identifier)
+            for key in ('path', 'maya_command'):
+                self.assertEqual(self.nodes[destination][key], reference[key])
 
     def test_blender_extensions_follow_exact_component_and_purpose_routes(self):
         targets = {
-            ('Vertex', 'Extrude'): ('extrude_vertices',),
+            ('Vertex', 'Extrude'): ('extrude_vertices', 'extrude_vertex_faces'),
             ('Vertex', 'Connect'): ('connect_pairs', 'make_edge_face'),
             ('Vertex', 'Smooth'): ('average_laplacian',),
             ('Vertex', 'Split'): ('rip', 'rip_fill', 'rip_extend'),
@@ -133,18 +184,22 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
             ('Edge', 'Delete'): ('dissolve_edges', 'delete_edge_loop'),
             ('Face', 'Extrude'): ('extrude_faces_individual', 'extrude_along_normals'),
             ('Face', 'Fill'): ('fill', 'grid_fill', 'beautify_fill'),
-            ('Face', 'Topology'): ('intersect_faces', 'split_by_edges'),
+            ('Face', 'Topology'): ('intersect_faces', 'split_by_edges', 'bevel_region_boundary',
+                                   'bridge_faces', 'mirror_faces'),
             ('Face', 'Delete'): ('dissolve_faces',),
             ('Face', 'Inset and Shell'): ('inset', 'solidify_faces', 'wireframe_faces'),
             ('Face', 'Face Boolean'): ('boolean_faces_union', 'boolean_faces_difference', 'boolean_faces_intersection'),
             ('Edit Mesh',): ('duplicate_whole', 'duplicate_components'),
             ('Edit Mesh', 'Split'): ('detach_selection',),
             ('Edit Mesh', 'Merge'): ('merge_cursor', 'merge_first', 'merge_last', 'merge_collapse', 'merge_border_edges'),
-            ('Edit Mesh', 'Transform'): ('flatten',),
+            ('Edit Mesh', 'Transform'): ('flatten', 'spin'),
+            ('Edit Mesh', 'Creases'): ('create_crease_set',),
+            ('Edit Mesh', 'Connect'): ('connect_components',),
+            ('Mesh Tools', 'Curve Projection', 'Projected Cutting'): ('project_cut',),
         }
         original = next(root for root in self.source['menus'] if root['id'] == 'modeling.edit_mesh')
         extensions = {n['id']: n for n in walk((original,)) if n.get('origin') == 'blender_extension'}
-        self.assertEqual(len(extensions), 37)
+        self.assertEqual(len(extensions), 45)
         expected_ids = {'menubar.command.mesh.' + suffix for items in targets.values() for suffix in items}
         self.assertEqual(expected_ids, set(extensions))
         actual = {n['id']: n for label in GROUP_ITEMS
@@ -155,13 +210,13 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
         for purpose, items in targets.items():
             for suffix in items:
                 identifier = 'menubar.command.mesh.' + suffix
-                prefix = () if purpose[0] == 'Edit Mesh' else ('Edit Mesh',)
+                prefix = () if purpose[0] in {'Edit Mesh', 'Mesh Tools'} else ('Edit Mesh',)
                 self.assertEqual(actual_routes[identifier], prefix + purpose + (extensions[identifier]['label'],), identifier)
-        expected_counts = {'Vertex': 8, 'Edge': 6, 'Face': 14, 'Edit Mesh': 9}
+        expected_counts = {'Vertex': 9, 'Edge': 6, 'Face': 17, 'Edit Mesh': 12, 'Curve Projection': 1}
         actual_counts = dict.fromkeys(expected_counts, 0)
         for identifier in extensions:
             child = actual_routes[identifier][1]
-            owner = child if child in ('Vertex', 'Edge', 'Face') else 'Edit Mesh'
+            owner = child if child in ('Vertex', 'Edge', 'Face', 'Curve Projection') else 'Edit Mesh'
             actual_counts[owner] += 1
         self.assertEqual(actual_counts, expected_counts)
 
@@ -285,8 +340,42 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
         spec.loader.exec_module(module)
         inventory = module.build_inventory()
         self.assertEqual(inventory['counts']['modeling_projected_roots'], 7)
-        self.assertEqual(inventory['counts']['total'], 392)
+        self.assertEqual(inventory['counts']['total'], 348)
+        self.assertEqual(inventory['coverage']['retired_source_ids'], sorted(SCULPT_BODIES | SCULPT_OPTIONS))
         rows = {row['id']: row for row in inventory['entries']}
+        for source, command in TANGENTS.items():
+            self.assertEqual(rows[source]['projected_id'], 'menubar.command.' + command)
+            self.assertEqual(rows[source]['binding_key'], command)
+        uv = {
+            'uv_set_editor': 'map_list', 'assign_checker_shader': 'preview',
+            'automatic': 'smart', 'best_plane': 'best_plane', 'camera_based': 'camera',
+            'contour_stretch': 'contour', 'normal_based': 'normal', 'cylindrical': 'cylinder',
+            'planar': 'planar', 'spherical': 'sphere', 'auto_seams': 'auto_seams',
+            'cut_uv_edges': 'split', 'sew_uv_edges': 'sew', 'split_uvs': 'separate',
+            'delete_uvs': 'unmap', 'merge_uvs': 'merge',
+            '3d_cut_and_sew_uv_tool': 'surface_cut', '3d_grab_uv_tool': 'surface_grab',
+        }
+        options = {'smart', 'camera', 'contour', 'normal', 'cylinder', 'planar', 'sphere',
+                   'auto_seams', 'merge', 'surface_cut', 'surface_grab'}
+        overrides = {'maya.modeling.uv.' + suffix + tail: action for suffix, action in uv.items()
+                     for tail in (('', '.options') if action in options else ('',))}
+        self.assertEqual({key for key, row in rows.items() if 'maya_panel' in row}, overrides.keys())
+        self.assertEqual({key for key, row in rows.items() if row['presentation'] == 'gray_placeholder'},
+                         overrides.keys())
+        for key, action in overrides.items():
+            panel = rows[key]['maya_panel']
+            option = key.endswith('.options')
+            operator = 'axismeld.uv_viewport'
+            if not option and action in {'surface_cut', 'surface_grab'}:
+                operator = 'axismeld.uv_surface'
+            elif action == 'preview':
+                operator = 'axismeld.uv_preview'
+            self.assertEqual((panel['action'], panel['operator'], panel['options_only']), (action, operator, option))
+        for key, row in rows.items():
+            if row['entry_type'] == 'options' and key not in overrides:
+                parent = rows[key.removesuffix('.options')]['binding_key']
+                target = 'color.prelight_options' if parent == 'color.prelight' else parent + '.options'
+                self.assertEqual((row['binding_kind'], row['binding_key']), ('command', target))
         for label, suffixes in GROUP_ITEMS.items():
             if label not in ('Vertex', 'Edge', 'Face'):
                 continue
@@ -328,7 +417,7 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
         self.assertEqual(routes['maya.modeling.edit_mesh.chamfer_vertices.options'],
                          ('Edit Mesh', 'Vertex', 'Chamfer Vertices', 'Options'))
         self.assertEqual(routes['maya.modeling.edit_mesh.split_mesh_with_projected_curve'],
-                         ('Mesh Tools', 'Curve Projection', 'Split Mesh with Projected Curve'))
+                         ('Mesh Tools', 'Curve Projection', 'Split Mesh with Projected Curve on Copy...'))
         self.assertEqual(routes['maya.modeling.edit_mesh.add_divisions'], ('Edit Mesh', 'Add Divisions'))
         node = functions(self.actual['menus'])['maya.modeling.edit_mesh.chamfer_vertices']
         self.assertEqual(node['path'], ('Edit Mesh', 'Chamfer Vertices'))

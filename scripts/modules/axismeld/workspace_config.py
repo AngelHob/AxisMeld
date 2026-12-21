@@ -152,8 +152,9 @@ def save(root, state):
         raise WorkspaceError('Load the workspace configuration before saving')
     _validate(state)
     content = _encode(state)
-    data = content + b'\n'
-    if len(data) > MAX_BYTES:
+    snapshot = _revision(content)
+    # Re-encoding numbers can expand a valid file. A no-op retains the original bytes.
+    if len(content) > MAX_BYTES and state.saved_content != snapshot:
         raise WorkspaceError('Workspace configuration exceeds 8 MiB')
     root = Path(root)
     path = root / 'workspaces.json'
@@ -167,9 +168,9 @@ def save(root, state):
             previous = _read(path)
             if _revision(previous) != state.revision:
                 raise WorkspaceError('Workspace configuration changed on disk. Reload before saving')
-            snapshot = _revision(content)
             if state.saved_content == snapshot:
                 return
+            data = content if len(content) == MAX_BYTES else content + b'\n'
             if previous is not None:
                 backup = root / 'workspaces.json.bak'
                 # On POSIX, os.replace can overwrite a read-only file. Check both before rotation.

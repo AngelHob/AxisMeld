@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "BKE_context.hh"
+#include "BLI_listbase.hh"
 #include "BLI_math_vector_c.hh"
 #include "DNA_scene_types.h"
 #include "DNA_view3d_types.h"
@@ -414,11 +415,67 @@ void axismeld_transform_snap_init(TransInfo *t, wmOperator *op, const wmEvent *e
   }
 }
 
-bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
+/* A custom modal press or release owns the whole keystroke. Check individual items:
+ * an unrelated change to the transform keymap must not disable temporary snapping. */
+static bool custom_snap_binding(const wmKeyMap *map, const wmEventType type)
+{
+  if (map) {
+    wmEvent test{};
+    test.type = type;
+    for (const wmKeyMapItem &item : map->items) {
+      if (item.id >= 0 && !(item.flag & KMI_USER_MODIFIED)) {
+        continue;
+      }
+      for (const short value : {KM_PRESS, KM_RELEASE}) {
+        test.val = value;
+        if (WM_event_match(&test, &item)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+bool axismeld_transform_snap_hint(const wmOperator *op, const wmKeyMap *map, const int key)
+{
+  const auto *t = static_cast<const TransInfo *>(op->customdata);
+  return t && t->axismeld_snap.enabled && supported_mode(t) &&
+         !t->axismeld_snap.projected_center && !hasNumInput(&t->num) &&
+         !ED_numinput_is_editing_expression(t->num) && !(t->modifiers & MOD_EDIT_SNAP_SOURCE) &&
+         (key != EVT_JKEY || !(t->modifiers & MOD_SNAP_FORCED)) &&
+         !custom_snap_binding(map, wmEventType(key));
+}
+
+static bool snap_pointer_dragged(const wmEvent *event, const int origin[2])
+{
+  /* The previous press is X or C. WM_event_drag_threshold would therefore
+   * use the much larger keyboard threshold, swallowing short pointer drags. */
+  const int pixels = WM_event_is_tablet(event) ? U.drag_threshold_tablet : U.drag_threshold_mouse;
+  const int threshold = int(pixels * UI_SCALE_FAC);
+  return std::abs(event->xy[0] - origin[0]) > threshold ||
+         std::abs(event->xy[1] - origin[1]) > threshold;
+}
+
+bool axismeld_transform_snap_event(TransInfo *t,
+                                   wmOperator *op,
+                                   const wmEvent *event,
+                                   short &r_tap_action)
 {
   AxisMeldSnapState &state = t->axismeld_snap;
   if (!state.enabled) {
     return false;
+  }
+  const wmEventType type = event->type == EVT_MODAL_MAP ? event->prev_type : event->type;
+  const short value = event->type == EVT_MODAL_MAP ? event->prev_val : event->val;
+  /* Apply the same jitter tolerance as native click-drag gestures. Once a
+   * drag starts, returning to its origin must not turn it back into a tap. */
+  if (state.tap_action &&
+      (value == KM_PRESS || type == WINDEACTIVATE ||
+       ((ELEM(type, MOUSEMOVE, INBETWEEN_MOUSEMOVE) || value == KM_RELEASE) &&
+        (event->modifier || snap_pointer_dragged(event, state.tap_xy)))))
+  {
+    state.tap_action = 0;
   }
   if (state.refresh_on_motion && event->type == MOUSEMOVE) {
     state.refresh_on_motion = false;
@@ -476,13 +533,17 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
     }
   }
 
-  const wmEventType type = event->type == EVT_MODAL_MAP ? event->prev_type : event->type;
-  const short value = event->type == EVT_MODAL_MAP ? event->prev_val : event->val;
   const AxisMeldSnapKey key = snap_key(type);
   if (key == AxisMeldSnapKey::None) {
     return false;
   }
   if (value == KM_RELEASE && state.release(key)) {
+    if (state.tap_action && !state.size && !hasNumInput(&t->num) &&
+        !ED_numinput_is_editing_expression(t->num))
+    {
+      r_tap_action = state.tap_action;
+    }
+    state.tap_action = 0;
     if (key == AxisMeldSnapKey::Increment) {
       state.step_flip = false;
     }
@@ -492,8 +553,12 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
   if (state.pinned() && hasNumInput(&t->num)) {
     return false;
   }
-  /* Keep units such as "cm" available. An earlier C press still owns its release. */
-  if (key == AxisMeldSnapKey::Curve && (hasNumInput(&t->num) || (event->modifier & KM_SHIFT))) {
+  /* Keep Shift+X, typed units like cm, and explicit user actions in the native map.
+   * Previously held keys always get their release above. */
+  if (ELEM(key, AxisMeldSnapKey::Grid, AxisMeldSnapKey::Curve) &&
+      (event->modifier || state.projected_center || hasNumInput(&t->num) ||
+       ED_numinput_is_editing_expression(t->num) || (t->modifiers & MOD_EDIT_SNAP_SOURCE)))
+  {
     return false;
   }
   const bool increment = key == AxisMeldSnapKey::Increment;
@@ -506,7 +571,24 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
   {
     return false;
   }
+  const wmKeyMap *map = op->type->modalkeymap ?
+                            WM_keymap_active(CTX_wm_manager(t->context), op->type->modalkeymap) :
+                            nullptr;
+  if (custom_snap_binding(map, type) ||
+      (event->type == EVT_MODAL_MAP &&
+       !((type == EVT_XKEY && event->val == TFM_MODAL_AXIS_X) ||
+         (type == EVT_CKEY && event->val == TFM_MODAL_CONS_OFF))))
+  {
+    return false;
+  }
   if (state.press(key, current_settings(t))) {
+    if (state.size == 1 && event->type == EVT_MODAL_MAP && !event->keymodifier &&
+        !(event->flag & WM_EVENT_IS_REPEAT))
+    {
+      state.tap_action = event->val;
+      state.tap_xy[0] = event->xy[0];
+      state.tap_xy[1] = event->xy[1];
+    }
     if (increment) {
       state.step_flip = flip;
     }

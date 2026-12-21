@@ -457,6 +457,7 @@ struct AxisMeldValueEdit {
   int mask;
   std::string stamp;
   unsigned int active_uid;
+  int context_mode;
   Vector<unsigned int> selected;
 };
 #endif
@@ -2501,7 +2502,11 @@ static bool axismeld_channel_writable(PointerRNA &ptr,
 
 static bool selectcontext_begin(bContext *C, Button *but, uiSelectContextStore *selctx_data)
 {
-  if (axismeld_attribute_cell(but)) {
+  /* An Alt drag can take the generic numeric path before text editing begins.
+   * Component channels belong to the edit object even in multi-object mode. */
+  if (axismeld_attribute_cell(but) ||
+      (axismeld_channel_field(but) && CTX_data_mode_enum(C) != CTX_MODE_OBJECT))
+  {
     return false;
   }
   PointerRNA lptr;
@@ -2598,7 +2603,7 @@ static bool selectcontext_begin(bContext *C, Button *but, uiSelectContextStore *
   return success;
 }
 
-/* Only the value widgets opt into this group. Label and scrub selections are independent. */
+/* These row markers are local to the Common panel's transform fields. */
 static int axismeld_value_index(const Button *but, const StringRef key, const int limit)
 {
   const auto text = button_context_string_get(but, key);
@@ -2610,6 +2615,24 @@ static int axismeld_value_index(const Button *but, const StringRef key, const in
   return result.ec == std::errc() && result.ptr == text->end() && index >= 0 && index < limit ?
              index :
              -1;
+}
+
+static int axismeld_entry_mask(const Button *but)
+{
+  const int values = axismeld_value_index(but, "axismeld_value_mask", 1024);
+  return values == 0 ? axismeld_value_index(but, "axismeld_label_mask", 1024) : values;
+}
+
+static bool axismeld_transform_source(bContext *C, const Button *but)
+{
+  const int mode = CTX_data_mode_enum(C);
+  if (mode == CTX_MODE_OBJECT) {
+    return CTX_data_active_object(C) == but->rnapoin.data;
+  }
+  return ELEM(mode, CTX_MODE_EDIT_MESH, CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE,
+              CTX_MODE_EDIT_LATTICE) &&
+         CTX_data_edit_object(C) == but->rnapoin.data &&
+         CTX_data_active_object(C) == but->rnapoin.data;
 }
 
 static Vector<unsigned int> axismeld_value_objects(bContext *C)
@@ -2632,14 +2655,14 @@ static void axismeld_value_begin(bContext *C, Button *but, HandleButtonData *dat
   }
 #endif
   const int row = axismeld_value_index(but, "axismeld_value_row", 10);
-  const int mask = axismeld_value_index(but, "axismeld_value_mask", 1024);
+  const int mask = axismeld_entry_mask(but);
   if (row < 0 || mask <= 0 || !(mask & (1 << row)) || mask == (1 << row)) {
     return;
   }
   const auto stamp = button_context_string_get(but, "axismeld_value_stamp");
   data->axismeld_values.emplace(AxisMeldValueEdit{
       row, mask, stamp ? stamp->c_str() : "", but->rnapoin.owner_id->session_uid,
-      axismeld_value_objects(C)});
+      CTX_data_mode_enum(C), axismeld_value_objects(C)});
 }
 
 static bool axismeld_value_field(Button &field, const int row, const int mode)
@@ -2669,8 +2692,8 @@ static ChannelCommit axismeld_value_commit(bContext *C,
                                            const bool delta)
 {
   const AxisMeldValueEdit &edit = *data->axismeld_values;
-  if (edit.stamp.empty() || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
-      CTX_data_active_object(C) != but->rnapoin.data || !axismeld_channel_field(but) ||
+  if (edit.stamp.empty() || CTX_data_mode_enum(C) != edit.context_mode ||
+      !axismeld_transform_source(C, but) || !axismeld_channel_field(but) ||
       but->rnapoin.owner_id->session_uid != edit.active_uid ||
       edit.selected != axismeld_value_objects(C))
   {
@@ -2690,7 +2713,7 @@ static ChannelCommit axismeld_value_commit(bContext *C,
     }
     const auto stamp = button_context_string_get(&field, "axismeld_value_stamp");
     if (fields[row] || !stamp || *stamp != StringRef(edit.stamp) ||
-        axismeld_value_index(&field, "axismeld_value_mask", 1024) != edit.mask ||
+        axismeld_entry_mask(&field) != edit.mask ||
         field.rnapoin.data != but->rnapoin.data || !axismeld_value_field(field, row, mode))
     {
       return ChannelCommit::Invalid;
@@ -4775,10 +4798,13 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
 
 #ifdef USE_ALLSELECT
   if (is_num_but) {
-    if (axismeld_channel_field(but) && CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
-      data->select_others.channel_text = true;
+    if (axismeld_channel_field(but) && axismeld_transform_source(C, but)) {
       axismeld_value_begin(C, but, data);
-      data->select_others.channel_single |= IS_ALLSELECT_EVENT(win->runtime->eventstate);
+      /* Component rows belong to this edit object alone. Never let a second
+       * participant in multi-object edit mode inherit its transform. */
+      const bool edit = CTX_data_mode_enum(C) != CTX_MODE_OBJECT;
+      data->select_others.channel_text = true;
+      data->select_others.channel_single |= edit || IS_ALLSELECT_EVENT(win->runtime->eventstate);
     }
     else if (const auto token = button_context_string_get(but, "axismeld_pose_input");
              token && !token->is_empty() && !IS_ALLSELECT_EVENT(win->runtime->eventstate) &&
@@ -5535,8 +5561,7 @@ static int do_but_textedit(
             }
           }
           if (data->select_others.channel_text &&
-              (CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
-               CTX_data_active_object(C) != but->rnapoin.data || !axismeld_channel_field(but)))
+              (!axismeld_transform_source(C, but) || !axismeld_channel_field(but)))
           {
             /* Don't broadcast to a different source after a context change. */
             data->cancel = true;
@@ -10953,7 +10978,7 @@ static int do_button(bContext *C, Block *block, Button *but, const wmEvent *even
       event->val == KM_PRESS && !event->keymodifier &&
       ELEM(event->modifier, KM_SHIFT, (KM_SHIFT | KM_CTRL)) &&
       ELEM(but->type, ButtonType::Num, ButtonType::NumSlider) &&
-      button_context_string_get(but, "axismeld_value_row") && axismeld_channel_field(but))
+      button_context_string_get(but, "axismeld_value_selected") && axismeld_channel_field(but))
   {
     const int row = axismeld_value_row(but);
     const int mask = axismeld_value_mask(but);

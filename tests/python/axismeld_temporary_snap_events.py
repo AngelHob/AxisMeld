@@ -107,7 +107,112 @@ def suite():
     def unchanged(before, label):
         check(snapshot() == before, label + ': temporary input changed ToolSettings')
 
+    def tap(kind, **mods):
+        event(kind, **mods)
+        yield from settle(2)  # A redraw or timer between press and release is not motion.
+        event(kind, 'RELEASE', **mods)
+        yield from settle()
+
+    def axis_taps():
+        yield from start()
+        before = snapshot()
+        # A small displacement during a tap is normal on a mouse or a pen.
+        event('X')
+        yield from settle(2)
+        position[0] += 1
+        event('MOUSEMOVE', 'NOTHING')
+        yield from settle(2)
+        event('X', 'RELEASE')
+        yield from settle()
+        event('MOUSEMOVE', 'NOTHING', world=(2.63, 1.37, 0))
+        yield from settle()
+        check(abs(cube.location.x - 2.63) < .08 and abs(cube.location.y - .27) < .001,
+              'Tap X failed to constrain translation: ' + str(tuple(cube.location)))
+        event('C')
+        event('MOUSEMOVE', 'NOTHING', world=(3.24, 2.21, 0))
+        yield from settle()
+        event('C', 'RELEASE')
+        event('MOUSEMOVE', 'NOTHING', world=(2.8, 1.9, 0))
+        yield from settle()
+        check(abs(cube.location.y - .27) < .001, 'Held C cleared the current constraint')
+        yield from tap('C')
+        event('MOUSEMOVE', 'NOTHING', world=(2.63, 1.37, 0))
+        yield from settle()
+        check(abs(cube.location.y - 1.37) < .08, 'Tap C did not clear the constraint')
+        yield from tap('X', shift=True)
+        event('MOUSEMOVE', 'NOTHING', world=(3.24, 2.21, 0))
+        yield from settle()
+        check(abs(cube.location.x - .13) < .001 and abs(cube.location.y - 2.21) < .08,
+              'Shift+X did not exclude X: ' + str(tuple(cube.location)))
+        yield from cancel()
+        unchanged(before, 'Axis / clear / plane')
+
+        def screenshot(name):
+            capture = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', root)) / name
+            with override():
+                check(bpy.ops.screen.screenshot(filepath=str(capture)) == {'FINISHED'},
+                      'Transform status capture failed: ' + name)
+
+        # Tilt the view so a free rotation cannot also pass as rotation about X.
+        view.view_rotation = Quaternion((0, 1, 0), .45)
+        yield from settle()
+        for key, name in (('F21', 'rotate'), ('F22', 'resize')):
+            item = km.keymap_items.new('transform.' + name, key, 'PRESS')
+            yield from settle()
+            event('MOUSEMOVE', 'NOTHING', world=(2.13, .27, 0))
+            yield from settle()
+            yield from tap(key)
+            yield from tap('X')
+            event('MOUSEMOVE', 'NOTHING', world=(3.13, 1.27, 0))
+            yield from settle()
+            if name == 'rotate':
+                delta = cube.rotation_euler
+                screenshot('rotate-x.png')
+            else:
+                delta = cube.scale - Vector((1, 1, 1))
+            check(abs(delta.x) > .01 and abs(delta.y) < .001 and abs(delta.z) < .001,
+                  name + ' did not use X: ' + str(tuple(delta)))
+            yield from cancel()
+            km.keymap_items.remove(item)
+            unchanged(before, name)
+        view.view_rotation = Quaternion((1, 0, 0, 0))
+        yield from settle()
+
+        # A user may put a different modal action on X. It must work on press, before release.
+        modal = bpy.context.window_manager.keyconfigs.active.keymaps['Transform Modal Map']
+        axes = {k.propvalue: k for k in modal.keymap_items if k.propvalue in {'AXIS_X', 'AXIS_Y'}}
+        plane_y = next(k for k in modal.keymap_items if k.propvalue == 'PLANE_Y')
+        # Plain Y can invoke Recent Tool once its modal axis has been disabled.
+        axes['AXIS_Y'].active = plane_y.active = False
+        yield from settle()
+        yield from start()
+        yield from tap('Y', shift=True)
+        event('MOUSEMOVE', 'NOTHING', world=(2.63, 1.37, 0))
+        yield from settle()
+        check(abs(cube.location.x - 2.63) < .08 and abs(cube.location.y - 1.37) < .08,
+              'Disabled Y still constrained movement')
+        screenshot('disabled-y.png')
+        yield from cancel()
+        axes['AXIS_Y'].active = plane_y.active = True
+        axes['AXIS_X'].type = 'F18'
+        axes['AXIS_Y'].type = 'X'
+        yield from settle()
+        yield from start()
+        event('X')
+        event('MOUSEMOVE', 'NOTHING', world=(2.63, 1.37, 0))
+        yield from settle()
+        check(abs(cube.location.x - .13) < .001 and abs(cube.location.y - 1.37) < .08,
+              'Overrode a custom modal binding')
+        screenshot('remapped-xy.png')
+        event('X', 'RELEASE')
+        yield from cancel()
+        axes['AXIS_Y'].type = 'Y'
+        axes['AXIS_X'].type = 'X'
+        yield from settle()
+        print('AXISMELD_TRANSFORM_TAPS_PASS', flush=True)
+
     yield from settle(10)
+    yield from axis_taps()
     baseline = snapshot()
     for key in ('X', 'V', 'J'):
         event(key)

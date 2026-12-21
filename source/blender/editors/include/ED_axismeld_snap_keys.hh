@@ -4,6 +4,8 @@
 
 namespace blender {
 struct bContext;
+struct wmKeyMap;
+struct wmOperator;
 }
 
 namespace blender::ed::transform {
@@ -12,6 +14,12 @@ enum class AxisMeldSnapKey { None, Grid, Vertex, Increment, Curve };
 
 /** Snapshot an opt-in target without modifying native snapping settings. */
 AxisMeldSnapKey axismeld_view_snap_target(bContext *C);
+
+/** For an active Transform Modal Map only. Respect custom press and release bindings. */
+bool axismeld_transform_snap_hint(const wmOperator *op, const wmKeyMap *map, int key);
+
+/* Shared by the dedicated slide handler and its status display. */
+bool axismeld_slide_blocks_modal_action(const wmOperator *op, int action);
 
 /* The last key held wins. Auto-repeat must not reorder the keys or grow the stack.
  * Both placement and TransInfo store this in zero-initialized modal state. */

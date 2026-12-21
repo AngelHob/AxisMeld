@@ -30,7 +30,8 @@ class KeymapTest(unittest.TestCase):
         before = deepcopy(base)
         result = generate_keymaps(base, {})
         self.assertEqual(before, base)
-        self.assertEqual(base[2:], result[2:])
+        self.assertEqual(base[2:], result[2:len(base)])
+        self.check_tool_maps(result[len(base):])
         self.assertEqual(result[1][2]['items'][0], reset)
         self.assertNotIn('action.axismeld_reset_playback_range', [i[0] for i in result[1][2]['items']])
         events = result[0][2]['items']
@@ -39,20 +40,46 @@ class KeymapTest(unittest.TestCase):
         self.assertEqual(events[3:], [('action.axismeld_select_time',
                                        dict(type='LEFTMOUSE', value='PRESS', shift=True, alt=True), None)])
 
+    def check_tool_maps(self, maps):
+        self.assertEqual([name for name, _, _ in maps], [
+            '3D View Tool: Edit Mesh, Append to Polygon', '3D View Tool: Edit Mesh, Quad Draw'])
+        for _, owner, data in maps:
+            self.assertEqual(owner, dict(space_type='VIEW_3D', region_type='WINDOW'))
+            self.assertTrue(data['items'])
+            self.assertFalse(any(op.startswith('action.') for op, _, _ in data['items']))
+
     def test_missing_shortcuts(self):
         base = [('Time Scrub', dict(space_type='EMPTY', region_type='WINDOW'), {'items': []}),
                 ('Dopesheet', dict(space_type='DOPESHEET_EDITOR', region_type='WINDOW'), {'items': []})]
-        scrub, action = generate_keymaps(base, {})
+        result = generate_keymaps(base, {})
+        scrub, action, *tools = result
+        self.check_tool_maps(tools)
         self.assertEqual([event for _, event, _ in scrub[2]['items']], [
             dict(type='LEFTMOUSE', value='PRESS', shift=True),
             dict(type='LEFTMOUSE', value='PRESS', shift=True, alt=True)])
         self.assertEqual(action[2]['items'][0], ('action.axismeld_reset_playback_range',
                                                 dict(type='BACK_SLASH', value='PRESS', alt=True), None))
-        navigation = action[2]['items'][1:]
+        navigation = action[2]['items'][1:7]
+        self.assertEqual([op for op, _, _ in navigation], ['action.axismeld_time_navigation'] * 6)
+        bookmarks = action[2]['items'][7:-2]
+        self.assertEqual([(op, args['properties']) for op, _, args in bookmarks], [
+            ('action.axismeld_add_bookmark', [('quick', False)]),
+            ('action.axismeld_add_bookmark', [('quick', True)]),
+            ('action.axismeld_jump_bookmark', [('direction', 'PREVIOUS')]),
+            ('action.axismeld_jump_bookmark', [('direction', 'NEXT')]),
+            ('action.axismeld_frame_bookmark', [('relative', 'CURRENT')]),
+            ('action.axismeld_frame_bookmark', [('relative', 'PREVIOUS')]),
+            ('action.axismeld_frame_bookmark', [('relative', 'NEXT')])])
+        self.assertEqual(action[2]['items'][-2:], [
+            ('axismeld.previous_camera_cut', dict(type='LEFT_ARROW', value='PRESS', ctrl=True), {'active': False}),
+            ('axismeld.next_camera_cut', dict(type='RIGHT_ARROW', value='PRESS', ctrl=True), {'active': False})])
         self.assertEqual([k for _, _, settings in navigation for _, k in settings['properties']],
                          ['PREV_KEY', 'NEXT_KEY', 'PREV_FRAME', 'NEXT_FRAME', 'PLAY', 'START'])
         self.assertEqual([e.get('repeat', False) for _, e, _ in navigation], [True] * 4 + [False] * 2)
-        self.assertEqual(generate_keymaps([scrub, action], {}), [scrub, action])
+        self.assertEqual(generate_keymaps(result, {}), result)
+        action[2]['items'][-2][1]['type'] = 'F9'
+        action[2]['items'][-1][2]['active'] = True
+        self.assertEqual(generate_keymaps(result, {}), result)
 
 
 class TimeSliderTest(unittest.TestCase):
@@ -60,7 +87,8 @@ class TimeSliderTest(unittest.TestCase):
         self.box = Mock(return_value={'FINISHED'})
         self.click = Mock(return_value={'FINISHED'})
         self.box.poll.return_value = True
-        self.scene = NS(session_uid=42, frame_start=10, frame_end=120, frame_current=20, frame_subframe=.5,
+        self.scene = NS(sequence_editor=None, is_nla_tweakmode=False, objects=[], session_uid=42,
+                        frame_start=10, frame_end=120, frame_current=20, frame_subframe=.5,
                         use_preview_range=True, frame_preview_start=30, frame_preview_end=60,
                         is_editable=True, lock_frame_selection_to_range=False, playback_loop_mode='BOUNCE',
                         bl_rna=NS(properties={'frame_current': NS(hard_min=-500, hard_max=500)}))
@@ -83,7 +111,7 @@ class TimeSliderTest(unittest.TestCase):
                       app=NS(handlers=NS(load_pre=[], load_post=[], persistent=lambda f: f)))
         layout = NS(is_maya=lambda c: c.maya, _t=lambda c, en, zh: zh if c.chinese else en)
         modules = patch.dict(sys.modules, {
-            'bpy': self.bpy, 'bpy.props': NS(IntProperty=Mock(), EnumProperty=Mock(), StringProperty=Mock()),
+            'bpy': self.bpy, 'bpy.props': NS(BoolProperty=dict, IntProperty=dict, EnumProperty=dict, StringProperty=dict),
             'bpy.types': NS(Menu=object, Operator=object, Panel=object),
             'bpy.app.translations': NS(pgettext_n=Mock(), contexts=Mock()),
             'bl_ui.space_axismeld_layout': layout,
@@ -310,7 +338,13 @@ class TimeSliderTest(unittest.TestCase):
             layout = Mock()
             self.ui.maya_timeline_context_menu(layout, self.ctx)
             self.assertEqual([call.kwargs['text'] for call in layout.menu.call_args_list], [
-                '时间书签' if chinese else 'Time Bookmarks', title, '将范围设为' if chinese else 'Set Range To'])
+                '时间书签' if chinese else 'Time Bookmarks', '播放速度' if chinese else 'Playback Speed', title,
+                '将范围设为' if chinese else 'Set Range To', '适配显示' if chinese else 'Frame Timeline',
+                '声音' if chinese else 'Sound'])
+            layout.prop.assert_called_once_with(self.ctx.space_data, 'show_seconds',
+                                                text='标尺使用时间码' if chinese else 'Use Timecode on Ruler',
+                                                translate=False)
+            layout.reset_mock()
             self.ui.TIME_MT_axismeld_loop.draw(NS(layout=layout), self.ctx)
             self.assertEqual(layout.operator.call_count, 5)
             self.assertEqual([call.kwargs['text'] for call in layout.operator.call_args_list

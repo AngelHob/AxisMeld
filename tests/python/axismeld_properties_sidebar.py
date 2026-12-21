@@ -8,7 +8,7 @@ import traceback
 
 import bpy
 from bl_ui import space_axismeld_dock as dock
-from bl_ui.space_properties import tabs_attr_infos
+from bl_ui.space_properties import tabs_attr_infos, visible_tab_items
 
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 ART = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', ROOT)).resolve()
@@ -158,10 +158,122 @@ def check_buttons(win, view, props, nav, ui):
         dock._dock_button = original
 
 
+def check_visibility(win, props, other):
+    from bl_ui import space_axismeld_workspaces as ws
+    from axismeld import workspace_exchange
+    space = props.spaces.active
+    body = region(props)
+    ctx = bpy.context
+
+    def override():
+        return ctx.temp_override(window=win, area=props, region=body)
+
+    def refresh():
+        props.tag_redraw()
+        yield from wait(10)
+
+    def unavailable(key):
+        with override():
+            try:
+                space.context = key
+            except TypeError:
+                return
+        raise AssertionError('Unavailable context could be activated: ' + key)
+
+    def snapshot():
+        screen = ws._capture_screen(ctx, win)
+        workspace_exchange._screen(screen)
+        return screen['areas'][list(win.screen.areas).index(props)]['spaces'][0]
+
+    with override():
+        items = visible_tab_items(ctx)
+        assert items[0][0] == 'show_properties_common' and items[1:] == tabs_attr_infos[1:]
+    assert space.show_properties_common
+    original = {key: getattr(space, key) for key, _, _ in tabs_attr_infos}
+    space.show_properties_tool = True
+    yield from refresh()
+    unavailable('TOOL')
+    with override():
+        space.context = 'AXISMELD_CHANNEL'
+    yield from refresh()
+    before = snapshot()
+    assert before['common_page'] and before.get('common_visible', True)
+    nav = region(props, 'NAVIGATION_BAR')
+    for alignment in ('LEFT', 'RIGHT'):
+        with ctx.temp_override(window=win, area=props, region=nav):
+            assert bpy.ops.screen.region_flip() == {'FINISHED'}
+        yield from refresh()
+        assert nav.alignment == alignment and space.context == 'AXISMELD_CHANNEL'
+        unavailable('TOOL')
+        flipped = snapshot()
+        assert flipped['common_page'] and flipped['navigation_right'] == (alignment == 'RIGHT')
+    space.show_properties_common = False
+    yield from refresh()
+    assert space.context == 'RENDER', space.context
+    unavailable('AXISMELD_CHANNEL')
+    hidden = snapshot()
+    assert not hidden['common_visible'] and hidden['properties_visible_tabs'] == before['properties_visible_tabs']
+    assert hidden['properties_tool']
+    for key, _, _ in items:
+        setattr(space, key, False)
+    yield from refresh()
+    assert len(space.tab_search_results) == 0
+    shot(win, props, 'All-hidden')
+    space.show_properties_common = True
+    yield from refresh()
+    assert space.context == 'AXISMELD_CHANNEL'
+    space.show_properties_object = True
+    yield from refresh()
+    with override():
+        space.search_filter = 'Object Extension'
+    yield from refresh()
+    assert space.context == 'OBJECT' and any(space.tab_search_results)
+    space.show_properties_object = False
+    yield from refresh()
+    assert space.context == 'AXISMELD_CHANNEL'
+    with override():
+        space.search_filter = ''
+    space.show_properties_object = True
+    space.pin_id = other
+    space.use_pin_id = True
+    panels.clear()
+    yield from refresh()
+    assert space.context == 'OBJECT' and space.pin_id == other
+    unavailable('AXISMELD_CHANNEL')
+    assert panels['object'][-1] == pointer(other) and win.view_layer.objects.active != other
+    for enabled in (False, True):
+        space.show_properties_common = enabled
+        yield from refresh()
+        assert space.context == 'OBJECT' and space.pin_id == other
+    space.pin_id = None
+    yield from refresh()
+    assert space.context == 'AXISMELD_CHANNEL'
+    for key, value in original.items():
+        setattr(space, key, value)
+    yield from refresh()
+    print('PROPERTIES_VISIBILITY_OK', hidden['properties_visible_tabs'], flush=True)
+
+
 def suite(draws):
     win = bpy.context.window
     manager = bpy.context.window_manager
     scene = win.scene
+    if not win.workspace.get('axismeld_maya_layout'):
+        native = next(a for a in win.screen.areas if a.type == 'PROPERTIES')
+        editor = native.spaces.active
+        original, shown = editor.context, editor.show_properties_tool
+        editor.show_properties_tool = True
+        native.tag_redraw()
+        yield from wait()
+        with bpy.context.temp_override(window=win, area=native, region=region(native)):
+            assert visible_tab_items(bpy.context) == tabs_attr_infos
+            editor.context = 'TOOL'
+        yield from wait()
+        assert editor.context == 'TOOL'
+        editor.context = original
+        editor.show_properties_tool = shown
+        yield from wait()
+        print('PROPERTIES_NATIVE_TOOL_OK', flush=True)
     preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
                   if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(preset))
@@ -275,12 +387,8 @@ def suite(draws):
     yield from page('STRIP_MODIFIER')
     assert seen == keys - {'TOOL'}, sorted(seen)
 
-    space.show_properties_tool = True
-    yield from refresh()
-    assert all(getattr(space, name) for name in filters)
-    yield from page('TOOL')
+    yield from check_visibility(win, props, gp)
     yield from page('OBJECT')
-    space.show_properties_tool = False
     yield from check_buttons(win, view, props, nav, ui)
     unchanged()
     view.spaces.active.show_region_ui = True

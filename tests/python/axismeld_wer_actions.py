@@ -14,9 +14,14 @@ SCRIPT = Path(__file__).resolve()
 TOOLS = {'w': 'builtin.move', 'e': 'builtin.rotate', 'r': 'builtin.scale', 'q': 'builtin.select_box'}
 DRAG = 'AXISMELD_OT_shift_drag'
 GESTURE = 'initial press preview cancel second-press second-preview commit undo redo'
-STAGES = {k: GESTURE for k in ('w', 'e', 'r', 'extrude')}
-STAGES.update(flat='initial press preview rejected',
+STAGES = {k: GESTURE for k in ('w', 'e', 'r', 'edge', 'plane', 'center')}
+STAGES.update(extrude=GESTURE.replace('initial', 'initial click'),
+              flat='initial press preview rejected',
+              rotate_axis='drag tap locked commit',
+              surface_input='slide after-x after-shift-x commit',
+              disabled='object-before object-disabled mesh-before mesh-disabled',
               tweak='visible held restored initial preview cancel held-drag released-drag commit undo visible-again')
+TILT = math.radians(20)
 
 
 def launch():
@@ -92,9 +97,21 @@ def move(x, y, *, shift=False, delay=3, **mods):
 
 
 def handle(tool):
-    # Face +X has center (1,0,0), top face has center (0,0,1). Top orthographic projection.
-    x, y = panel.project(C.area, (1 if case == 'extrude' else 0, 0))
+    # The +X face and the open edge both have their pivot at (1, 0, 0).
+    x, y = panel.project(C.area, (int(C.mode == 'EDIT_MESH' and case != 'flat'), 0))
     scale = C.preferences.system.ui_scale
+    if case == 'center':
+        yield from move(C.region.x+x, C.region.y+y)
+        assert bpy.ops.axismeld.shift_drag.poll() and not bpy.ops.axismeld.axis_select.poll()
+        return
+    if case == 'plane':
+        # Scan the projected XY diagonal from outside, away from the center disk.
+        for radius in range(80, 17, -3):
+            offset = radius * scale
+            yield from move(C.region.x+x+offset, C.region.y+y+offset*math.cos(TILT), delay=2)
+            if bpy.ops.axismeld.shift_drag.poll() and not bpy.ops.axismeld.axis_select.poll():
+                return
+        raise AssertionError(('no XY plane handle', pos))
     for radius in range(21, 162, 3):
         offset = radius*scale*(.707107 if tool == 'e' else 1)
         yield from move(C.region.x+x+offset, C.region.y+y+(offset if tool == 'e' else 0))
@@ -128,7 +145,7 @@ def geometry(mesh):
                 min_area=round(min(f.calc_area() for f in bm.faces), 6))
 
 
-def record(stage, owner=None, *, shot=False):
+def record(stage, owner=None, *, shot=False, switches=(True, True)):
     objects = {o.name: dict(mesh=o.data.name, users=o.data.users, geo=geometry(o.data),
                             loc=point(o.location), rot=point(o.rotation_euler), size=point(o.scale))
                for o in C.scene.objects if o.type == 'MESH'}
@@ -145,7 +162,7 @@ def record(stage, owner=None, *, shot=False):
     if shot:
         assert bpy.ops.screen.screenshot(filepath=str(panel.ROOT / (stage + '.png'))) == {'FINISHED'}
     assert owners == ([owner] if owner else []), (stage, owners)
-    assert flags == [case in ('w','e','r'), case in ('extrude','flat'), False], (stage, flags)
+    assert flags == [*switches, False], (stage, flags)
     assert C.space_data.show_gizmo
     return state
 
@@ -169,14 +186,27 @@ def check_change(before, after):
     else:
         assert after['selection'] == [name] and after['active'] == name and before['meshes'] == after['meshes']
         g = after['objects'][name]['geo']
+        if case == 'edge':
+            assert g['counts'] == [6, 7, 2] and g['min_area'] > 0
+            end, = [pair for pair, selected, hidden in g['edges'] if selected and not hidden]
+            assert end[0][0] == end[1][0] > 1.001 and [v[1:] for v in end] == [(-1, 0), (1, 0)]
+            assert src['geo']['faces'][0] in g['faces']
+            assert sorted(end + [(1, -1, 0), (1, 1, 0)]) in [face for face, *_ in g['faces']]
+            return
         assert g['counts'] == [12, 20, 10] and g['closed']
         cap, = [corners for corners, selected, hidden, tag in g['faces'] if selected and not hidden]
         assert len(cap) == 4
-        if case == 'extrude':
+        if case != 'flat':
             assert min(v[0] for v in cap) > 1.001 and g['min_area'] > 0
             assert all(old in g['faces'] for old in src['geo']['faces'] if not old[1])
             assert {v for v, _, _ in src['geo']['verts']} <= {v for v, _, _ in g['verts']}
-            assert sorted(v[1:] for v in cap) == [(-1,-1), (-1,1), (1,-1), (1,1)]
+            # The tilted view separates XY motion from screen-plane motion.
+            dx, dy, dz = (sum(v[i] for v in cap) / 4 for i in range(3))
+            assert all(abs(v[0] - dx) < .0001 for v in cap)
+            assert sorted((round(v[1] - dy, 4), round(v[2] - dz, 4)) for v in cap) == [
+                (-1, -1), (-1, 1), (1, -1), (1, 1)]
+            assert (dy > .001 if case in ('plane', 'center') else abs(dy) < .0001), cap
+            assert abs(dz - (dy * math.tan(TILT) if case == 'center' else 0)) < .0001, cap
             assert sum(not sel and any(v[0] > 1.001 for v in f) for f, sel, _, _ in g['faces']) == 4
         else:
             assert max(v[0] for v in cap) > 1.001 and all(v[2] == 1 for v in cap)
@@ -185,6 +215,13 @@ def check_change(before, after):
 def shift(tool):
     assert bpy.ops.ed.undo_push(message='Before Shift gesture') == {'FINISHED'}
     before = record('initial')
+    if case == 'extrude':
+        yield from handle(tool)
+        event('LEFT_SHIFT', shift=True)
+        yield from tap('LEFTMOUSE', shift=True)
+        event('LEFT_SHIFT', 'RELEASE')
+        yield from panel.settle()
+        assert record('click') == before
     for cancel in ([False] if case == 'flat' else [True, False]):
         prefix = '' if cancel or case == 'flat' else 'second-'
         yield from handle(tool)
@@ -195,8 +232,9 @@ def shift(tool):
         event('LEFTMOUSE', shift=True)
         yield from panel.settle(3)
         assert record(prefix + 'press') == before
+        dy = 4 if case in ('plane', 'center') else -4 if tool == 'e' else 0
         for i in range(1, 10):
-            yield from move(x+8*i, y+(-4*i if tool == 'e' else 0), shift=True, delay=1)
+            yield from move(x+8*i, y+dy*i, shift=True, delay=1)
         yield from panel.settle()
         preview = record(prefix + 'preview', DRAG, shot=True)
         check_change(before, preview)
@@ -268,22 +306,133 @@ def tweak():
 
 
 def prepare_face():
+    if case == 'edge':
+        mesh = C.active_object.data
+        mesh.clear_geometry()
+        mesh.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)])
+        mesh.update()
     assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
-    assert bpy.ops.mesh.select_mode(type='FACE') == {'FINISHED'}
+    assert bpy.ops.mesh.select_mode(type='EDGE' if case == 'edge' else 'FACE') == {'FINISHED'}
     bpy.ops.mesh.select_all(action='DESELECT')
     mesh = C.edit_object.data
     bm = bmesh.from_edit_mesh(mesh)
     layer = bm.faces.layers.int.new('Artist')
     for index, f in enumerate(bm.faces):
         f[layer] = 100 + index
-    axis = 0 if case == 'extrude' else 2
-    face, = [f for f in bm.faces if f.normal[axis] > .99]
-    face.select_set(True)
-    bm.faces.active = face
     bm.select_history.clear()
-    bm.select_history.add(face)
+    if case == 'edge':
+        edge, = [e for e in bm.edges if all(v.co.x == 1 for v in e.verts)]
+        edge.select_set(True)
+        bm.select_history.add(edge)
+    else:
+        axis = 2 if case == 'flat' else 0
+        face, = [f for f in bm.faces if f.normal[axis] > .99]
+        face.select_set(True)
+        bm.faces.active = face
+        bm.select_history.add(face)
     bm.select_flush_mode()
     bmesh.update_edit_mesh(mesh, destructive=False)
+
+
+def disabled():
+    from axismeld import transform_gestures as gestures
+    for mode, command, flags in (('object', gestures.DUPLICATE, (False, True)),
+                                 ('mesh', gestures.EXTRUDE, (True, False))):
+        if mode == 'mesh':
+            prepare_face()
+            yield from panel.settle(10)
+            yield from tap('W')
+        assert current() == TOOLS['w']
+        yield from handle('w')
+        assert bpy.ops.axismeld.shift_drag.poll()
+        before = record(mode + '-before')
+        assert gestures.run(C, command) == {'FINISHED'}
+        yield from panel.settle()
+        yield from handle('w')
+        assert not bpy.ops.axismeld.shift_drag.poll()
+        x, y = pos
+        event('LEFT_SHIFT', shift=True)
+        event('LEFTMOUSE', shift=True)
+        yield from panel.settle(3)
+        for i in range(1, 7):
+            yield from move(x+8*i, y, shift=True, delay=1)
+        assert DRAG not in [o.bl_idname for o in C.window.modal_operators]
+        assert len([o for o in C.scene.objects if o.type == 'MESH']) == 1
+        if mode == 'mesh':
+            assert geometry(C.edit_object.data)['counts'] == [8, 12, 6]
+        yield from tap('ESC', shift=True)
+        event('LEFTMOUSE', 'RELEASE', shift=True)
+        event('LEFT_SHIFT', 'RELEASE')
+        yield from panel.settle(10)
+        assert record(mode + '-disabled', switches=flags) == before
+        assert gestures.run(C, command) == {'FINISHED'}
+
+
+def rotate_axis(obj):
+    # Scan the live Z ring, then change its constraint with the mouse still down.
+    owner = 'TRANSFORM_OT_rotate'
+    yield from handle('e')
+    x, y = pos
+    event('LEFTMOUSE')
+    yield from panel.settle(3)
+    for i in range(1, 8):
+        yield from move(x + 8 * i, y - 4 * i, delay=2)
+    yield from panel.settle(8)
+    record('drag', owner, shot=True)
+    before = obj.matrix_world.to_quaternion()
+    assert before.angle > .001 and abs(before.axis.z) > .999, before
+    yield from tap('X')
+    record('tap', owner, shot=True)
+    switched = obj.matrix_world.to_quaternion()
+    for i in range(8, 13):
+        yield from move(x + 8 * i, y - 4 * i, delay=2)
+    yield from panel.settle(8)
+    record('locked', owner, shot=True)
+    locked = obj.matrix_world.to_quaternion()
+    event('LEFTMOUSE', 'RELEASE')
+    yield from panel.settle(12)
+    record('commit')
+    result = obj.matrix_world.to_quaternion()
+    assert all(q.angle > .001 and abs(q.axis.x) > .999 for q in (switched, locked, result))
+    assert switched.rotation_difference(locked).angle > .001
+    assert locked.rotation_difference(result).angle < .001
+
+
+def surface_input(obj):
+    assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+    C.tool_settings.mesh_select_mode = (True, False, False)
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.subdivide(number_cuts=1)
+    bpy.ops.mesh.select_all(action='DESELECT')
+    bm = bmesh.from_edit_mesh(obj.data)
+    bm.faces.layers.int.new('Artist')
+    vertex, = [v for v in bm.verts if point(v.co) == (0, 0, 1)]
+    vertex.select_set(True)
+    bm.select_history.add(vertex)
+    bmesh.update_edit_mesh(obj.data)
+    C.space_data.axismeld_move_surface_slide = True
+    yield from panel.settle(12)
+    x, y = center[0] + 130, center[1]
+    yield from move(x, y)
+    yield from tap('W')
+    assert current() == TOOLS['w'] and bpy.ops.axismeld.axis_drag.poll()
+    event('MIDDLEMOUSE')
+    yield from panel.settle(8)
+    previous = (0, 0, 1)
+    for index, stage in enumerate(('slide', 'after-x', 'after-shift-x')):
+        if index == 1:
+            yield from tap('X')
+        elif index == 2:
+            yield from tap('X', shift=True)
+        yield from move(x + 13 + 10 * index, y + 23 + 12 * index, delay=6)
+        record(stage, 'AXISMELD_OT_move_surface_slide', shot=True)
+        current_pt, = [point(v.co) for v in bmesh.from_edit_mesh(obj.data).verts if v.select]
+        assert all(current_pt[i] > previous[i] + .01 for i in (0, 1)) and current_pt[2] == 1
+        previous = current_pt
+    event('MIDDLEMOUSE', 'RELEASE')
+    yield from panel.settle(10)
+    record('commit')
+    assert [point(v.co) for v in bmesh.from_edit_mesh(obj.data).verts if v.select] == [previous]
 
 
 def suite():
@@ -295,7 +444,7 @@ def suite():
     wm = C.window_manager
     assert wm.keyconfigs.active.name == 'AxisMeld_Maya_2026'
     assert not C.preferences.view.use_axismeld_blender_ui
-    assert not (wm.axismeld_shift_duplicate or wm.axismeld_shift_extrude or wm.axismeld_tweak)
+    assert wm.axismeld_shift_duplicate and wm.axismeld_shift_extrude and not wm.axismeld_tweak
     obj, = [o for o in C.scene.objects if o.type == 'MESH']
     assert C.active_object == obj and list(C.selected_objects) == [obj] and obj.data.users == 1
     assert point(obj.location) == (0,0,0) and len(obj.data.vertices) == 8
@@ -303,21 +452,34 @@ def suite():
     ts.use_snap = ts.use_keyframe_insert_auto = ts.use_transform_data_origin = False
     ts.use_mesh_automerge = ts.use_proportional_edit_objects = ts.use_proportional_edit = False
     ts.transform_pivot_point = 'MEDIAN_POINT'
-    if case in ('extrude', 'flat'):
+    if case in ('extrude', 'flat', 'edge', 'plane', 'center'):
         prepare_face()
-        wm.axismeld_shift_extrude = True
-    elif case != 'tweak':
-        wm.axismeld_shift_duplicate = True
     panel.configure(C.area)
+    if case == 'rotate_axis':
+        # A shallow tilt separates the Z ring from X when looking nearly straight down.
+        C.preferences.view.language = 'zh_HANS'
+        C.preferences.view.use_translate_interface = True
+        C.space_data.region_3d.view_rotation = (math.cos(.22), 0, math.sin(.22), 0)
+    elif case in ('plane', 'center'):
+        C.space_data.region_3d.view_rotation = (math.cos(TILT/2), math.sin(TILT/2), 0, 0)
     C.space_data.show_gizmo = C.space_data.show_gizmo_tool = True
     yield from panel.settle(12)
     center = (C.region.x+C.region.width//2, C.region.y+C.region.height//2)
     yield from move(*center)
+    if case == 'surface_input':
+        yield from surface_input(obj)
+        return
     tool = case if case in TOOLS else 'w'
+    if case == 'rotate_axis':
+        tool = 'e'
     yield from tap(tool.upper())
     assert current() == TOOLS[tool], current()
-    if case == 'tweak':
+    if case == 'rotate_axis':
+        yield from rotate_axis(obj)
+    elif case == 'tweak':
         yield from tweak()
+    elif case == 'disabled':
+        yield from disabled()
     else:
         yield from shift(tool)
 

@@ -195,7 +195,7 @@ def suite():
 
     object_ring_labels={'N':'Target Weld Tool','NE':'Fill Holes','E':'Append to Polygon Tool',
                         'SE':'Soften/Harden Edges','S':'Extrude','SW':'Insert Edge Loop Tool',
-                        'W':'Multi-Cut','NW':'Sculpt Tool'}
+                        'W':'Multi-Cut'}
     create_ring_labels={'N':'Create Polygon Tool','NE':'Disc','E':'Sphere','SE':'Torus',
                         'S':'Cube','SW':'Cone','W':'Cylinder','NW':'Plane'}
     move_ring_labels={'N':'Symmetry','NE':'Component','E':'Snap','SE':'Keep Spacing',
@@ -505,6 +505,8 @@ def suite():
     def compare_edges(actual,reference,tag):
         observed=[]
         for left,right in (('NW','NE'),('W','E'),('SW','SE')):
+            if left not in actual or right not in actual:
+                continue
             a=actual[right][0]-actual[left][2]-1
             rl,rr=(left,right) if right in reference else ('SW','SE')
             r=reference[rr][0]-reference[rl][2]-1

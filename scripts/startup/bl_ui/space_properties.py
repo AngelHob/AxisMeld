@@ -35,12 +35,22 @@ tabs_attr_infos = (
 )
 
 
+_maya_tabs = (("show_properties_common", "Common", 'OPTIONS'), *tabs_attr_infos[1:])
+
+
+def visible_tab_items(context):
+    from .space_axismeld_layout import is_maya_panel
+    return _maya_tabs if is_maya_panel(context) and not context.screen.show_fullscreen else tabs_attr_infos
+
+
 class PROPERTIES_HT_header(Header):
     bl_space_type = 'PROPERTIES'
 
     @staticmethod
-    def _search_poll(space):
-        return any(getattr(space, tab_info[0]) for tab_info in tabs_attr_infos)
+    def _search_poll(context):
+        space = context.space_data
+        return any(getattr(space, prop) for prop, _, _ in visible_tab_items(context)
+                   if prop != 'show_properties_common' or not space.use_pin_id)
 
     def draw(self, context):
         layout = self.layout
@@ -52,7 +62,12 @@ class PROPERTIES_HT_header(Header):
 
         layout.separator_spacer()
 
-        if view.context == 'AXISMELD_CHANNEL' or self._search_poll(context.space_data):
+        search = self._search_poll(context)
+        common_search = False
+        if search and view.show_properties_common and not view.use_pin_id and view.context == 'AXISMELD_CHANNEL':
+            from .space_axismeld_channel_controls import draw_common_search
+            common_search = draw_common_search(layout, context)
+        if search and not common_search:
             # The following is an ugly attempt to make the search button center-align better visually.
             # A dummy icon is inserted that has to be scaled as the available width changes.
             content_size_est = 160 * ui_scale
@@ -69,8 +84,8 @@ class PROPERTIES_HT_header(Header):
         layout.popover(panel="PROPERTIES_PT_options", text="")
 
 
-def has_hidden_tabs(space):
-    return not all(getattr(space, tab_info[0]) for tab_info in tabs_attr_infos)
+def has_hidden_tabs(space, tabs=tabs_attr_infos):
+    return not all(getattr(space, prop) for prop, _, _ in tabs)
 
 
 class PROPERTIES_PT_navigation_bar(Panel):
@@ -106,7 +121,7 @@ class PROPERTIES_PT_navigation_bar(Panel):
         sub.scale_y = 0.8
         sub.separator(factor=0.7)
         sub.popover(panel="PROPERTIES_PT_visibility", text="", direction='HORIZONTAL')
-        sub.active = has_hidden_tabs(view)
+        sub.active = has_hidden_tabs(view, visible_tab_items(context))
 
 
 class PROPERTIES_PT_options(Panel):
@@ -190,9 +205,12 @@ class PROPERTIES_PT_visibility(Panel):
 
         col = layout.column(align=True)
         col.label(text="Visible Tabs")
-        for prop, name, icon in tabs_attr_infos:
+        for prop, name, icon in visible_tab_items(context):
             row = col.row(align=True)
-            row.label(text=iface_(name), icon=icon)
+            if prop == 'show_properties_common':
+                row.label(text=iface_(name, "AxisMeld Maya Workspace"), icon=icon, translate=False)
+            else:
+                row.label(text=iface_(name), icon=icon)
             row.prop(space, prop, text="")
 
 

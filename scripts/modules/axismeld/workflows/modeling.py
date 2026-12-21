@@ -19,7 +19,6 @@ SHELVES = {
     30: ('Poly Modeling', '多边形建模', 'sphere cube cylinder cone torus plane circle ico grid | text | '
          'extrude_region inset_faces bevel loop_cut knife poly_build edge_slide vertex_slide spin bisect | '
          'measure annotate'),
-    40: ('Sculpting', '雕刻', '@ASSETS @PROPERTIES'),
 }
 
 PRIMITIVES = {

@@ -1,5 +1,9 @@
 # 新机器接续开发
 
+## 2026-12-21 · 0.1.2 开发候选
+
+先读[复查范围及结果](compatibility/2026-12-21-0.1.2-review.md)、[变换手柄复现步骤](development/2026-12-21-transform-modal.md)和[可选曲面工具](development/2026-12-21-nurbs-proto.md)。变换中先区分手柄、键盘和专用滑移，再对照真实模态键图。手工记录和成品验收分开维护。0.1.1 至 0.1.2 的接口报告需要另对照[明确移除的雕刻入口](development/2026-12-21-retire-maya-sculpt.md)。
+
 ## 2026-12-21 · Windows RC6
 
 交付版本的[运行源码](https://github.com/AngelHob/AxisMeld/commit/41e803d8ea437aeacfad471e60fef10c05fe89a6)与测试说明分开提交。先读[整包结果、内存观察和接续命令](compatibility/2026-12-20-windows-rc.md)、[逐项来源](compatibility/2026-12-21-rc6-workflows.json)和[旧版升级说明](compatibility/2026-12-21-selection-upgrade.md)。主界面与建模的本轮可执行清单已通过。新工作按实际变化补验，图形压力串行，保留过去失败与人工记录。真实生产项目请先备份 UV 接缝。下方是各历史版本当时的状态。

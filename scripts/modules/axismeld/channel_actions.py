@@ -5,6 +5,9 @@
 from dataclasses import dataclass
 
 
+COMPONENT_MODES = frozenset({'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'})
+
+
 @dataclass
 class Result:
     changed: int = 0
@@ -225,6 +228,13 @@ def apply_selected(context, operation, channels, *, preview=None):
             return Result()
     elif context.mode == 'OBJECT':
         targets = context.selected_editable_objects
+    elif operation == 'OFFSET' and context.mode in COMPONENT_MODES:
+        # The transform rows below Component Transform belong to the active object,
+        # never to the other objects participating in a multi-object edit.
+        active = context.active_object
+        if not active or not active.is_editable or context.edit_object != active:
+            return Result()
+        targets = (active,)
     else:
         return Result()
     options = None

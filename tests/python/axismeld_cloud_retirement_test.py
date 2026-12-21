@@ -107,7 +107,7 @@ class LegacySlots(unittest.TestCase):
     def test_profile_and_single_page(self):
         allowed = self.Allowed({'move', 'rotate', '|'})
         retired = ['#' + key for key in RETIRED]
-        self.assertEqual(set(retired), shelf.RETIRED_KEYS)
+        self.assertEqual(set(retired), shelf.RETIRED_KEYS.difference(shelf._retired_sculpt_keys()))
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()
             profile, page = root / 'shelves.json', root / 'Local.axmshelf'

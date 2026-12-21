@@ -29,7 +29,7 @@ def launch():
     parser.add_argument('--blender', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--fixtures', type=Path, default=SCRIPT.parent)
-    parser.add_argument('--case', choices=('duplicate',), default='duplicate')
+    parser.add_argument('--case', choices=('duplicate', 'tool-source'), default='duplicate')
     args = parser.parse_args()
     if sys.platform != 'win32' or not __debug__:
         parser.error('Requires Windows and assertions')
@@ -92,7 +92,7 @@ def popup(before, image, stage, scale):
     base.note('POPUP', stage=stage, rows=dict(ui.rows), boxes=boxes)
     assert len(boxes) == 1 and list(ui.rows) == list(ws.PRESETS)
     last = next(reversed(ws.PRESETS))
-    assert ui.rows[last] == ws.PRESETS[last][1]
+    assert ui.rows[last] == ws._picker_title(C, last)
     above = ui.locate(image, stage + '-last', ui.rows[last], boxes)
     point = ui.locate(image, stage + '-project', PROJECT, boxes)
     assert 25 * scale < above[1] - point[1] < 90 * scale
@@ -162,7 +162,7 @@ def choose_project(source, destination):
     bar = ui.shot('bar')
     rect, label = ui.bars[source[0]]
     base.note('BAR', rect=rect, label=label, scale=scale)
-    assert label == ws.PRESETS['GENERAL'][1] and rect[1] >= C.region.y + C.region.height - 1
+    assert label == ws._picker_title(C, 'GENERAL') and rect[1] >= C.region.y + C.region.height - 1
     point = ui.locate(bar, 'title', label, [rect])
     yield from motion(point)
     again = ui.locate(ui.shot('title-hover'), 'title-check', label, [rect])
@@ -214,6 +214,14 @@ def exercise():
     C.window.workspace = source
     restored = yield from base.stable('GENERAL')
     assert restored == origin and ws._available(other, C.window)
+    if case == 'tool-source':
+        outline, = (a for a in C.screen.areas if a.type == 'OUTLINER')
+        with C.temp_override(area=outline, region=panel.region(outline)):
+            assert bpy.ops.screen.axismeld_dock(action='SELECT', index=2) == {'FINISHED'}
+        yield from panel.settle(12)
+        assert outline.type == 'VIEW_3D' and not outline.axismeld_active_view_region
+        assert len(panel.views(C.window)) == 2 and base.layout() == origin
+        base.note('TOOL_SOURCE', width=panel.region(outline).width, height=panel.region(outline).height)
     base.note('FIXTURE', origin=origin, project=destination, name=other.name)
     name = live.prepare(C.area, cut_face=True)
     yield from panel.settle(12)
@@ -388,7 +396,7 @@ elif __name__ == '__main__':
     import axismeld_knife_preset_click as ui
     for module in (panel, live, base, image_helper, ui):
         assert Path(module.__file__).resolve() == Path(fixtures) / (module.__name__ + '.py')
-    assert case == 'duplicate' and mode == 'filtered' and not bpy.app.timers.is_registered(panel.tick)
+    assert case in {'duplicate', 'tool-source'} and mode == 'filtered' and not bpy.app.timers.is_registered(panel.tick)
     C = bpy.context
     assert not C.preferences.filepaths.use_scripts_auto_execute
     assert ws._root().resolve() == panel.ROOT / 'user' / 'config' / 'axismeld'

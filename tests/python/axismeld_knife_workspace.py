@@ -29,7 +29,7 @@ def launch():
     parser.add_argument('--blender', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--fixtures', type=Path, default=SCRIPT.parent)
-    parser.add_argument('--case', required=True, choices=('preview', 'duplicate'))
+    parser.add_argument('--case', required=True, choices=('preview', 'duplicate', 'tool-page'))
     args = parser.parse_args()
     if sys.platform != 'win32' or not __debug__:
         parser.error('Requires Windows and assertions')
@@ -128,14 +128,33 @@ def check_old_view(workspace, identity):
 def suite():
     yield from panel.settle(10)
     assert bpy.utils.keyconfig_set(bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig'))
+    if CASE == 'tool-page' and not C.workspace.get('axismeld_maya_layout'):
+        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        yield from panel.settle(24)
     C.workspace['axismeld_maya_layout'] = 1
     yield from panel.settle(12)
     assert C.window_manager.keyconfigs.active.name == 'AxisMeld_Maya_2026'
     source, origin = C.workspace, layout()
     assert not C.screen.is_temporary and not C.screen.show_fullscreen
-    assert bpy.ops.workspace.duplicate('EXEC_DEFAULT', False) == {'FINISHED'}
-    yield from panel.settle(16)
+    if CASE == 'tool-page':
+        from bl_ui import space_axismeld_workspaces as ws
+        saved = ws._capture(C, C.window)
+        target = ws._restore(C, saved, 'Tool page QA')
+        yield from panel.settle(35)
+        assert C.workspace == target
+    else:
+        assert bpy.ops.workspace.duplicate('EXEC_DEFAULT', False) == {'FINISHED'}
+        yield from panel.settle(16)
     other, destination = C.workspace, layout()
+    if CASE == 'tool-page':
+        outline, = (a for a in C.screen.areas if a.type == 'OUTLINER')
+        with C.temp_override(area=outline, region=panel.region(outline)):
+            assert bpy.ops.screen.axismeld_dock(action='SELECT', index=2) == {'FINISHED'}
+        yield from panel.settle(12)
+        note('TOOL_PAGE', editor=outline.type, width=panel.region(outline).width,
+             height=panel.region(outline).height, active=bool(outline.axismeld_active_view_region))
+        assert outline.type == 'VIEW_3D' and not outline.axismeld_active_view_region
+        assert len(panel.views(C.window)) == 2 and layout() == destination
     assert other.get('axismeld_maya_layout') == 1 and all(a != b for a,b in zip(origin,destination))
     yield from switch(source, origin)
     name = live.prepare(C.area, cut_face=True)
@@ -228,11 +247,15 @@ def suite():
     yield from switch(other, destination)
     away, detached = record('away')
     status = check_boundary(away, detached)
+    if CASE == 'tool-page':
+        assert status == 'pending' and outline.type == 'VIEW_3D'
     check_old_view(source, origin)
     note('AWAY', status=status)
     yield from switch(source, origin)
     back, restored = record('returned')
     outcome = check_boundary(back, restored)
+    if CASE == 'tool-page':
+        assert outcome == 'pending'
     assert status == 'pending' or status == outcome
     if outcome == 'pending':
         assert live.validate(back, name, live=True, copies=copies) == pending

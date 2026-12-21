@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """History Operations content and event-entry boundary; no Maya code execution."""
 import ast
-import importlib
+import importlib.util
 from pathlib import Path
 import sys
 from types import SimpleNamespace as NS
 import unittest
+from unittest.mock import Mock, call, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
@@ -26,26 +27,33 @@ class HistoryHotboxTest(unittest.TestCase):
         self.assertTrue('context.history' in nodes, 'A + LMB History Operations is missing')
         return nodes['context.history']
 
-    def test_all_eight_reference_slots_and_two_independent_gray_options(self):
+    def test_all_eight_reference_slots_and_two_independent_options(self):
         root = self.root()
         self.assertEqual(root['presentation'], 'radial')
+        self.assertEqual(len(root['children']), 8)
         rows = {n['direction']: n for n in root['children']}
-        self.assertEqual({d: n['label'] for d,n in rows.items()}, {
-            'W':'Select All Inputs', 'E':'Select All Outputs', 'N':'Enable All Outputs',
-            'S':'Disable All Outputs', 'NW':'Delete History', 'NE':'Delete Non-Deformer History',
-            'SE':'Freeze Transformations', 'SW':'Reset Transformations'})
-        for direction in ('W','E','N','S'):
-            n=rows[direction]
-            self.assertEqual((n['kind'],n['command'],n['enabled']), ('disabled','',False))
-            self.assertTrue(n['reason'])
-        self.assertEqual({d:rows[d]['command'] for d in ('NW','NE','SE','SW')}, {
-            'NW':'edit.bake_selected', 'NE':'edit.bake_selected_non_deform',
-            'SE':'transform.apply_all', 'SW':'transform.reset_all'})
-        for direction in ('SE','SW'):
-            node=rows[direction];self.assertEqual(len(node['children']),1)
-            option=node['children'][0]
-            self.assertEqual((option['id'],option['kind'],option['command'],option['enabled']),
-                             (node['id']+'.options','disabled','',False))
+        self.assertEqual({d: (n['label'], n['command']) for d, n in rows.items()}, {
+            'W': ('Select Linked Inputs…', 'context.select_modifier_inputs'),
+            'E': ('Select Modifier Users…', 'context.select_modifier_outputs'),
+            'N': ('Enable Output Modifiers…', 'context.enable_modifier_outputs'),
+            'S': ('Disable Output Modifiers…', 'context.disable_modifier_outputs'),
+            'NW': ('Delete History', 'edit.bake_selected'),
+            'NE': ('Delete Non-Deformer History', 'edit.bake_selected_non_deform'),
+            'SE': ('Freeze Transformations', 'transform.apply_all'),
+            'SW': ('Reset Transformations', 'transform.reset_all'),
+        })
+        for direction, node in rows.items():
+            self.assertEqual((node['kind'], node['enabled']), ('command', True))
+            self.assertTrue(node['reason'])
+            self.assertIn(node['command'], hotbox_runtime.SUPPORTED_COMMANDS)
+            if direction not in {'SE', 'SW'}:
+                self.assertEqual(node['children'], [])
+                continue
+            option, = node['children']
+            self.assertEqual((option['id'], option['kind'], option['command'], option['enabled']),
+                             (node['id'] + '.options', 'command', node['command'] + '.options', True))
+            self.assertIn(option['command'], hotbox_runtime.SUPPORTED_COMMANDS)
+            self.assertEqual(option['children'], [])
         hotbox_runtime.serialize_snapshot(hotbox_runtime.make_snapshot(generation=1))
 
     def test_existing_frame_command_remains_single_binding_and_user_rebindable(self):
@@ -60,45 +68,49 @@ class HistoryHotboxTest(unittest.TestCase):
             self.assertEqual(rows[0][1]['type'],key)
 
     def test_keyboard_only_arms_history_and_menu_frame_all_stays_immediate(self):
-        path=ROOT/'scripts/modules/axismeld/adapter.py'
-        tree=ast.parse(path.read_text(encoding='utf-8'))
-        run=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='run')
-        file_selectors=next(n for n in tree.body if isinstance(n,ast.Assign)
-                            and any(isinstance(t,ast.Name) and t.id=='FILE_SELECTORS' for t in n.targets))
-        calls=[]
-        def call(name):
-            def op(*args,**kwargs):calls.append((name,args,kwargs));return {'RUNNING_MODAL'}
-            return op
-        from axismeld import viewport_actions, viewport_hud
-        namespace=dict(available=lambda *args:(True,''), MODELING_SPECS={},
-            viewport_actions=viewport_actions, viewport_hud=viewport_hud,
-            FILE_SELECTORS=ast.literal_eval(file_selectors.value),
-            HISTORY_ROOT='context.history', HISTORY_TRIGGER='view.frame_all',
-            CONVERSION_HOTBOX='context.convert_hotbox',CURRENT_TOOL_HOTBOX='context.tool_hotbox',
-            OBJECT_TOOLS={},OBJECT_ACTION_COMMANDS={},CREATE_OPERATORS={}, MODEL_HOTBOX='context.modeling_hotbox',
-            CREATE_HOTBOX='context.create_hotbox',TOOLS={},ORIENTATIONS={}, COMPONENT_HOTBOX='context.component_hotbox',
-            COMPONENTS={},MODE_COMMANDS={},SELECTION_ACTIONS={},VIEW_ACTIONS={},
-            VIEW_OPS={'view.frame_all':('view_all',{'center':False})},
-            bpy=NS(ops=NS(view3d=NS(axismeld_hotbox=call('history'),view_all=call('frame')))),
-            __name__='axismeld.adapter', __package__='axismeld')
-        exec(compile(ast.Module(body=[run],type_ignores=[]),str(path),'exec'),namespace)
-        from unittest.mock import patch
-        with patch.object(hotbox_runtime,'snapshot',return_value='checked_snapshot'):
-            namespace['run'](NS(), 'view.frame_all', keyboard_tool_session=True)
-        self.assertEqual([c[0] for c in calls],['history'])
-        self.assertEqual(calls[0][2]['tool_menu'],'context.history')
-        calls.clear()
-        namespace['run'](NS(), 'view.frame_all', invoke=False)
-        self.assertEqual([c[0] for c in calls],['frame'])
+        # Run the actual adapter with only Blender-dependent services replaced.
+        path = ROOT / 'scripts/modules/axismeld/adapter.py'
+        spec = importlib.util.spec_from_file_location('axismeld._history_test_adapter', path)
+        adapter = importlib.util.module_from_spec(spec)
+        history = Mock(return_value={'RUNNING_MODAL'})
+        frame = Mock(return_value={'FINISHED'})
+        bpy = NS(ops=NS(view3d=NS(axismeld_hotbox=history, view_all=frame)))
+        with patch.dict(sys.modules, {'bpy': bpy, 'axismeld.primitive_workflow': NS(),
+                                      'axismeld.modeling_adapter': NS()}):
+            spec.loader.exec_module(adapter)
+        context = NS(mode='OBJECT')
+        command = 'view.frame_all'
+        with (patch.object(adapter, 'available', autospec=True, return_value=(True, '')) as available,
+              patch.object(hotbox_runtime, 'snapshot', return_value='checked_snapshot') as snapshot):
+            self.assertEqual(adapter.run(context, command, keyboard_tool_session=True), {'RUNNING_MODAL'})
+            history.assert_called_once_with('INVOKE_DEFAULT', menu_json='checked_snapshot',
+                                            tool_menu='context.history', use_trigger_event=True)
+            frame.assert_not_called()
+            self.assertEqual(adapter.run(context, command, invoke=False), {'FINISHED'})
+            frame.assert_called_once_with('EXEC_DEFAULT', center=False)
+            history.assert_called_once()
+            snapshot.assert_called_once_with(context, include_workflows=False)
+            self.assertEqual(available.call_args_list, [call(context, command, invoke=True),
+                                                        call(context, command, invoke=False)])
 
     def test_real_command_entry_rejects_repeat_and_preserves_rebound_trigger(self):
         path=ROOT/'scripts/startup/bl_operators/axismeld.py'
         tree=ast.parse(path.read_text(encoding='utf-8'))
         cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='AXISMELD_OT_command')
         invoke=next(n for n in cls.body if isinstance(n,ast.FunctionDef) and n.name=='invoke')
-        namespace=dict(CONVERSION_HOTBOX='context.conversion_hotbox', CURRENT_TOOL_HOTBOX='context.tool_hotbox',
-                       MODEL_HOTBOX='context.modeling_hotbox', CREATE_HOTBOX='context.create_hotbox',
-                       COMPONENT_HOTBOX='context.component_hotbox', TOOL_ROOTS={}, HISTORY_TRIGGER='view.frame_all')
+        from axismeld import interaction_keys
+        from axismeld.commands import VIEW_MODE_KEYS
+        from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
+        from axismeld.context_hotbox import COMPONENT_HOTBOX
+        from axismeld.context_modeling_hotbox import MODEL_HOTBOX
+        from axismeld.creation_hotbox import CREATE_HOTBOX
+        from axismeld.history_hotbox import HISTORY_TRIGGER
+        from axismeld.modeling_mesh import SMOOTH_KEYS
+        from axismeld.tool_hotbox import CURRENT_TOOL_HOTBOX, TOOL_ROOTS
+        namespace = dict(interaction_keys=interaction_keys, SMOOTH_KEYS=SMOOTH_KEYS, VIEW_MODE_KEYS=VIEW_MODE_KEYS,
+                         CONVERSION_HOTBOX=CONVERSION_HOTBOX, CURRENT_TOOL_HOTBOX=CURRENT_TOOL_HOTBOX,
+                         MODEL_HOTBOX=MODEL_HOTBOX, CREATE_HOTBOX=CREATE_HOTBOX,
+                         COMPONENT_HOTBOX=COMPONENT_HOTBOX, TOOL_ROOTS=TOOL_ROOTS, HISTORY_TRIGGER=HISTORY_TRIGGER)
         exec(compile(ast.Module(body=[invoke],type_ignores=[]),str(path),'exec'),namespace)
         calls=[]
         owner=NS(command='view.frame_all',
@@ -111,6 +123,9 @@ class HistoryHotboxTest(unittest.TestCase):
             self.assertEqual(namespace['invoke'](owner,NS(),event),{'FINISHED'})
             self.assertTrue(calls[0][1]['keyboard_tool_session'])
             calls.clear()
+        event = NS(type='LEFTMOUSE', value='PRESS', is_repeat=False)
+        self.assertEqual(namespace['invoke'](owner, NS(), event), {'FINISHED'})
+        self.assertFalse(calls[0][1]['keyboard_tool_session'])
 
 
 if __name__=='__main__':unittest.main()

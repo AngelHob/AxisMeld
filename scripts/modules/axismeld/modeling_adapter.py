@@ -10,8 +10,7 @@ from .modeling_common import CAMERA_CLEAR, CAMERA_VISIBILITY, WORKSPACE_BARS, WI
 from .modeling_schema import NativeCall
 from . import muscle_entries
 from . import asset_control_entries
-from . import sculpt_targets
-from . import color_preview, sculpt_brushes, select_bones_entries
+from . import color_preview, select_bones_entries
 
 MODES = frozenset({'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'})
 
@@ -285,8 +284,6 @@ _SELECTION_HINTS = {
     'curve.fillet_segments': 'Select two open, two-point Poly curves with one shared endpoint',
     'curve.radius.options': 'Select visible control points on one static single-user curve.',
     'curve.weight.options': 'Select visible control points on one static single-user curve.',
-    **{key + suffix: 'Select vertices on a single static mesh with an unlocked leaf shape key and no mirror.'
-       for key in sculpt_targets.VERTEX_ROWS for suffix in ('', '.options')},
     'curve.nurbs_weight': 'Select visible controls on one static single-user NURBS curve.',
     'surface.nurbs_weight': 'Select visible controls on one static single-user NURBS patch.',
     'curve.nurbs_to_bezier': 'Select all points of one open cubic NURBS with Bézier knots and unit weights',
@@ -364,35 +361,9 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
     if command == 'color.attribute_editor':
         from . import context_colors
         return context_colors.available(context, context_colors.EDITOR)
-    if command in sculpt_targets.DELEGATES:
-        delegate = sculpt_targets.DELEGATES[command]
-        if delegate.startswith('sculpt.') and not sculpt_targets.smooth_target(context):
-            return False, 'In Sculpt Mode, isolate an unlocked relative shape key on a single-user mesh without modifiers or dependent keys'
-        return available(context, delegate, cache=cache, panel_preview=panel_preview)
-    if context.mode == 'OBJECT' and (command in sculpt_brushes.BRUSHES or command in sculpt_brushes.OPTIONS):
-        from . import sculpt_entry
-        return sculpt_entry.available(context, command, cache=cache)
-    if command in sculpt_brushes.STROKE_COMMANDS:
-        from . import sculpt_strokes
-        if sculpt_strokes.AXISMELD_OT_draw_stroke.poll(context):
-            return True, ''
-        return False, 'Activate the built-in Draw brush in Sculpt Mode first.'
-    if command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
-        from . import sculpt_detail_filter
-        if context.mode == 'SCULPT' and not sculpt_detail_filter.undo_ready(context):
-            return False, 'Re-enter Sculpt Mode from the interface to establish a sculpt undo step'
-        if sculpt_detail_filter.AXISMELD_OT_detail_filter.poll(context):
-            return True, ''
-        return False, 'Use Sculpt Mode on one local, unshared static mesh without modifiers, shape keys, dynamic topology or auto-masking'
-    if command in sculpt_brushes.OPTIONS:
-        from . import sculpt_options
-        return sculpt_options.available(context, command, cache=cache)
-    if command in sculpt_brushes.BRUSHES:
-        if not sculpt_brushes.available(context, command):
-            return False, 'Requires a sculpt mesh in Sculpt Mode'
-    elif (command in {select_bones_entries.BONES, select_bones_entries.NAMES, 'display.joint_size',
-                      'display.ik_handle_size', 'display.ik_joint_size'} and
-          context.mode in {'POSE', 'EDIT_ARMATURE'}):
+    if (command in {select_bones_entries.BONES, select_bones_entries.NAMES, 'display.joint_size',
+                    'display.ik_handle_size', 'display.ik_joint_size'} and
+            context.mode in {'POSE', 'EDIT_ARMATURE'}):
         from .adapter import bone_tool_context
         if not bone_tool_context(context):
             return False, _SELECTION_HINTS[command]
@@ -636,8 +607,6 @@ def _modules():
 
 
 def command_state(context, command):
-    if command in sculpt_brushes.BRUSHES:
-        return 'radio', sculpt_brushes.active(context, command)
     for module in _modules():
         reader = getattr(module, 'command_state', None)
         if reader is not None:
@@ -655,9 +624,6 @@ def run(context, command, *, invoke=True):
     if command == 'color.attribute_editor':
         from . import context_colors
         return context_colors.run(context, context_colors.EDITOR) if invoke else {'CANCELLED'}
-    if context.mode == 'OBJECT' and (command in sculpt_brushes.BRUSHES or command in sculpt_brushes.OPTIONS):
-        from . import sculpt_entry
-        return sculpt_entry.run(context, command) if invoke else {'CANCELLED'}
     valid, reason = available(context, command, invoke=invoke)
     if not valid:
         raise ValueError(reason)
@@ -665,8 +631,6 @@ def run(context, command, *, invoke=True):
         from . import primitive_workflow
         if primitive_workflow.uses_placement(command, context, invoke=invoke):
             return primitive_workflow.start(context, command)
-    if command in sculpt_targets.DELEGATES:
-        return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
     if not invoke and command in CAMERA_CLEAR:
         return {'CANCELLED'}
     if not invoke and (command in asset_control_entries.BACKENDS or command in muscle_entries.BACKENDS):
@@ -679,12 +643,6 @@ def run(context, command, *, invoke=True):
                                   'object.assembly_definition', 'object.assembly_reference', 'display.joint_size',
                                   'display.ik_handle_size', 'display.ik_joint_size',
                                   'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
-        return {'CANCELLED'}
-    if not invoke and command in sculpt_targets.VERTEX_ROWS:
-        return {'CANCELLED'}
-    if not invoke and command in sculpt_brushes.STROKE_COMMANDS:
-        return {'CANCELLED'}
-    if not invoke and command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         return {'CANCELLED'}
     if not invoke and (command.startswith('deform.paint_') or command in {
             'modify.paint_spheres', 'modify.paint_spheres.options',
@@ -817,7 +775,4 @@ def run(context, command, *, invoke=True):
     if vertex_paint and 'FINISHED' in result and context.mode == 'PAINT_VERTEX':
         from . import paint_return
         paint_return.remember(context)
-    if (command in sculpt_brushes.BRUSHES and 'FINISHED' in result and
-            not sculpt_brushes.active(context, command)):
-        return {'CANCELLED'}
     return result

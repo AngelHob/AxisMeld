@@ -18,7 +18,7 @@ def launch():
     p.add_argument('--blender', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--only', choices=CASES, nargs='+', default=CASES)
-    p.add_argument('--brush', nargs='+', help='Limit the brushes case to named sculpt commands')
+    p.add_argument('--brush', nargs='+', help='Limit the native brushes case to historical brush test IDs')
     opt = p.parse_args()
     if opt.brush and 'brushes' not in opt.only:
         p.error('--brush requires the brushes case')
@@ -53,7 +53,17 @@ import runpy
 import traceback
 from mathutils import Vector
 from axismeld import modeling_adapter as adapter
-from axismeld.sculpt_brushes import BRUSHES
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from axismeld_native_brush_fixture import activate, check_retirement
+
+# Keep existing --brush selectors usable without dispatching old commands.
+BRUSHES = {
+    'sculpt.sculpt': 'Draw', 'sculpt.smooth': 'Smooth', 'sculpt.relax': 'Relax Slide',
+    'sculpt.grab': 'Grab', 'sculpt.pinch': 'Pinch/Magnify', 'sculpt.flatten': 'Flatten/Contrast',
+    'sculpt.foamy': 'Clay', 'sculpt.scrape': 'Scrape/Fill', 'sculpt.wax': 'Clay Strips',
+    'sculpt.knife': 'Draw Sharp', 'sculpt.smear': 'Nudge', 'sculpt.bulge': 'Inflate/Deflate',
+    'sculpt.freeze': 'Mask', 'sculpt.fill': 'Fill/Deepen',
+}
 
 assert __debug__ and os.environ['AXISMELD_TEST_DESKTOP'].startswith('AxisMeldTest_')
 assert not bpy.app.online_access and not bpy.data.filepath
@@ -131,20 +141,18 @@ def brushes():
     ob = bpy.data.objects['Cube']
     select(ob)
     from axismeld.hotbox_runtime import snapshot
-    from axismeld.menubar_runtime import state, source_token
+    check_retirement()
     keys = os.environ.get('AXISMELD_MODEL_BRUSHES', '').split() or list(BRUSHES)
     assert keys and set(keys) <= BRUSHES.keys(), keys
-    assert all(not adapter.available(ctx, key)[0] for key in keys)
     assert '"mesh.separate_shells"' in snapshot(ctx)
     assert bpy.ops.object.mode_set(mode='SCULPT') == {'FINISHED'}
     before = [tuple(v.co) for v in ob.data.vertices]
     try:
         for key in keys:
-            run(key)
-            assert adapter.command_state(ctx, key) == ('radio', True), key
-        assert state(ctx, 'command', keys[-1], source_token(ctx)) == ('radio', True)
+            activate(ctx, BRUSHES[key])
         tree = snapshot(ctx)
-        assert all('"' + key + '"' in tree for key in keys)
+        assert 'maya.modeling.mesh_tools.sculpting_tools' not in tree
+        assert all('"' + key + '"' not in tree for key in keys)
         print('MODEL_BRUSHES', *keys, flush=True)
         assert [tuple(v.co) for v in ob.data.vertices] == before
     finally:

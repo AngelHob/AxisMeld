@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from axismeld_shelf_separator_test import Layout, load_shelf, shelf_config
+from axismeld_shelf_separator_test import Layout, load_shelf, menu_modules, shelf_config
 
 
 class DuplicateShelf(unittest.TestCase):
@@ -26,7 +26,7 @@ class DuplicateShelf(unittest.TestCase):
     def entry(self, label='Duplicate Shelf As…', enabled=True):
         layout = Layout()
         self.shelf.AXISMELD_MT_shelf_items.draw(NS(layout=layout), self.ctx)
-        entries = [e for e in layout.log if e[0] == 'operator' and e[3].action == 'duplicate']
+        entries = [e for e in layout.log if e[0] == 'operator' and getattr(e[3], 'action', None) == 'duplicate']
         self.assertEqual(len(entries), 1)
         _, op, args, props, available = entries[0]
         self.assertEqual((op, args['text'], available), ('axismeld.shelf_edit', label, enabled))
@@ -110,9 +110,10 @@ class DuplicateShelf(unittest.TestCase):
     def menu(self, menu, action, index=None):
         layout = Layout()
         stub = NS(_bar_switch=lambda *args: None)
-        with patch.dict(sys.modules, {'bl_ui.space_axismeld_layout': stub}):
+        with menu_modules(), patch.dict(sys.modules, {'bl_ui.space_axismeld_layout': stub}):
             menu.draw(NS(layout=layout), self.ctx)
-        return next(e[3] for e in layout.log if e[0] == 'operator'
+        operator = 'axismeld.shelf_drop' if action is None else 'axismeld.shelf_edit'
+        return next(e[3] for e in layout.log if e[:2] == ('operator', operator)
                     and getattr(e[3], 'action', None) == action
                     and (index is None or e[3].index == index))
 

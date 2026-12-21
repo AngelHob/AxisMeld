@@ -49,6 +49,7 @@
 
 #include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
+#include "UI_interface_c.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
 
@@ -326,6 +327,18 @@ bool ED_workspace_change(WorkSpace *workspace_new, bContext *C, wmWindowManager 
   return true;
 }
 
+static void workspace_copy_sidebar_pages(const bScreen *source, bScreen *copy)
+{
+  if (!source || !copy || source == copy || source->areabase.count() != copy->areabase.count()) {
+    return;
+  }
+  const ScrArea *src = source->areabase.first();
+  for (ScrArea &dst : copy->areabase) {
+    screen_dock_copy_sidebar_pages(*src, dst);
+    src = src->next;
+  }
+}
+
 WorkSpace *ED_workspace_duplicate(WorkSpace *workspace_old, Main *bmain, wmWindow *win)
 {
   WorkSpaceLayout *layout_active_old = BKE_workspace_active_layout_get(win->workspace_hook);
@@ -335,7 +348,12 @@ WorkSpace *ED_workspace_duplicate(WorkSpace *workspace_old, Main *bmain, wmWindo
    * the old workspace. */
   WorkSpaceLayout *layout_old = workspace_old->layouts.first();
   WorkSpaceLayout *layout_new = workspace_new->layouts.first();
+  const IDProperty *maya = IDP_GetPropertyFromGroup_null(workspace_old->id.properties,
+                                                        "axismeld_maya_layout");
   for (; layout_old && layout_new; layout_old = layout_old->next, layout_new = layout_new->next) {
+    if (maya && maya->type == IDP_INT && IDP_int_get(maya) == 1) {
+      workspace_copy_sidebar_pages(layout_old->screen, layout_new->screen);
+    }
     if (layout_old == layout_active_old) {
       win->workspace_hook->temp_layout_store = layout_new;
     }

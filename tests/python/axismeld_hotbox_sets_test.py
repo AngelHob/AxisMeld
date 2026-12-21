@@ -32,8 +32,10 @@ class Tests(unittest.TestCase):
         self.ops.axismeld.set_editor.return_value = {'FINISHED'}
         self.ops.wm.call_menu.return_value = {'INTERFACE'}
         self.ops.pose.selection_set_add_and_assign.return_value = {'FINISHED'}
-        bar = NS(_MENU_NAMES={'maya.common.select.quick_select_sets': 'AXISMELD_MT_native'})
-        modules = {'axismeld.adapter': NS(), 'bpy': NS(ops=self.ops), 'bl_ui': NS(space_axismeld_menubar=bar)}
+        bar = NS(_engine_title=lambda context: 'Renderer',
+                 _MENU_NAMES={'maya.common.select.quick_select_sets': 'AXISMELD_MT_native'})
+        modules = {'axismeld.adapter': NS(), 'bpy': NS(ops=self.ops),
+                   'bl_ui': NS(space_axismeld_menubar=bar), 'bl_ui.space_axismeld_menubar': bar}
         for change in (patch.dict(sys.modules, modules),
                        patch.object(menubar_runtime, 'source_token', return_value='source-handle'),
                        patch.object(runtime, 'recent', runtime.RecentCommands())):
@@ -75,12 +77,26 @@ class Tests(unittest.TestCase):
         adapter = NS(surface_axis=surface_axis, available=lambda *args, **kwargs: (False, 'Unavailable mode'))
         adapter.modeling_adapter = NS(available=adapter.available, command_state=lambda *args: None)
         # Keep catalog construction and resolution live, stub only host-dependent providers.
-        polygon = NS(allowed=lambda *a: False, unavailable_reason=lambda *a: 'Unavailable mode',
-                     state=lambda *a: None)
+        polygon = NS(allowed=lambda *a, cache: False, unavailable_reason=lambda *a, cache: 'Unavailable mode',
+                     state=lambda *a, cache: None)
         attach = runtime.hotbox_zones.attach
+        state = runtime.viewport_actions.command_state
+
+        def viewport_state(ctx, key):
+            view = runtime.viewport_actions
+            if key in {view.PREVIEW_MATERIAL, view.SCENE_WORLD, view.SEQUENCE_TIME}:
+                return state(ctx, key)
+            return None
+
         with (patch.object(runtime.hotbox_zones, 'attach', lambda ctx, menus, cfg: attach(None, menus, cfg)),
               patch.object(axismeld, 'adapter', adapter, create=True),
               patch.object(axismeld, 'polygon_display', polygon, create=True),
+              patch.object(axismeld, 'pick_angle', NS(available=adapter.available), create=True),
+              patch.object(runtime.hotbox_uv, 'available', adapter.available),
+              patch.object(runtime.hotbox_generate, 'available', adapter.available),
+              patch.object(runtime.pane_renderer, 'available', adapter.available),
+              patch.object(runtime.edit_by_type, 'available', adapter.available),
+              patch.object(runtime.edit_keys, 'available', adapter.available),
               patch.object(axismeld, 'svg_creation', NS(label=lambda ctx: 'Import SVG…'), create=True),
               patch.dict(sys.modules, {'bl_ui.space_axismeld_layout': NS(_t=lambda ctx, en, zh: en)}),
               patch.object(runtime, 'target_provider', return_value=adapter),
@@ -90,7 +106,7 @@ class Tests(unittest.TestCase):
               patch.object(runtime.menubar_visibility, '_query', return_value=(False, 'Source window is unavailable', False)),
               patch.object(runtime.window_preferences, 'available', adapter.available),
               patch.object(runtime.menubar_actions, 'available', adapter.available),
-              patch.multiple(runtime.viewport_actions, available=adapter.available, command_state=lambda *a: None),
+              patch.multiple(runtime.viewport_actions, available=adapter.available, command_state=viewport_state),
               patch.object(runtime.viewport_hud, 'command_state', return_value=None)):
             snapshot = json.loads(runtime.snapshot(self.context))
         launchers = [n for n in walk(snapshot['menus']) if n['command'] in sets.COMMANDS]

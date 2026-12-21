@@ -5,7 +5,7 @@ import argparse
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 import sys
-from types import SimpleNamespace as NS
+from types import ModuleType, SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
 
@@ -33,6 +33,12 @@ class Layout:
             self.ops.append(op)
         return op
 
+    def context_string_set(self, key, value):
+        setattr(self, key, value)
+
+    def menu(self, identifier, **kwargs):
+        pass
+
     def separator(self):
         pass
 
@@ -46,6 +52,9 @@ class Target:
         self.lock_location = [False] * 3
         self.location = [uid, 2, 3]
 
+    def as_pointer(self):
+        return id(self)
+
     def select_get(self, **kw):
         return True
 
@@ -58,21 +67,43 @@ class MenuTargets(unittest.TestCase):
         channels = load('channel_actions', SOURCE / 'scripts/modules/axismeld/channel_actions.py')
         helpers = NS(_GROUPS=(), is_maya_panel=lambda c: True, _t=lambda c, en, zh: en)
         bpy = NS(app=NS(handlers=NS(persistent=lambda f: f)))
-        modules = {'bpy': bpy, 'bpy.props': NS(IntProperty=lambda **kw: 0, StringProperty=lambda **kw: ''),
-                   'bpy.types': NS(Menu=object, Operator=object, Panel=object),
-                   'axismeld': NS(channel_actions=channels, menubar_runtime=None),
-                   'axismeld.translations': NS(tip=None), 'bl_ui.space_axismeld_layout': helpers,
-                   'bpy_extras.anim_utils': NS(AutoKeying=NS(autokeying_options=lambda c: None))}
+        ui = ModuleType('bl_ui')
+        ui.__path__ = [str(DOCK / 'scripts/startup/bl_ui')]
+        package = ModuleType('axismeld')
+        package.__path__ = [str(SOURCE / 'scripts/modules/axismeld')]
+        package.channel_actions = channels
+        package.transform_options = NS(channel_source=lambda ctx: '')
+        modules = {'bpy': bpy, 'bpy.props': NS(BoolProperty=lambda **kw: kw.get('default', False),
+                                              IntProperty=lambda **kw: kw.get('default', 0),
+                                              StringProperty=lambda **kw: kw.get('default', ''),
+                                              EnumProperty=dict, FloatProperty=dict, FloatVectorProperty=dict),
+                   'bpy.types': NS(Menu=object, Operator=object, Panel=object, Gizmo=object, GizmoGroup=object),
+                   'bl_ui': ui, 'axismeld': package,
+                   'bl_ui.space_axismeld_layout': helpers,
+                   'mathutils': NS(Matrix=object, Vector=object),
+                   'rna_prop_ui': NS(draw=None, rna_idprop_quote_path=None),
+                   '_bpy_internal.filesystem.locking': NS(mutex_lock_and_open=None),
+                   'axismeld.runtime': NS(profile_directory=None),
+                   'bpy_extras.anim_utils': NS(action_ensure_channelbag_for_slot=None,
+                                               action_get_channelbag_for_slot=None,
+                                               AutoKeying=NS(autokeying_options=lambda c: None))}
+        bpy.types, bpy.props = modules['bpy.types'], modules['bpy.props']
         mocks = patch.dict(sys.modules, modules)
         mocks.start()
         self.addCleanup(mocks.stop)
         self.dock = load('bl_ui.space_axismeld_dock', DOCK / 'scripts/startup/bl_ui/space_axismeld_dock.py')
+        self.enterContext(patch.object(package.connection_editor, 'draw_break',
+                                       lambda layout, context, token, view, mask: None))
+        self.enterContext(patch.object(self.dock.channel_keys, 'draw', lambda layout, ctx, mask: None))
         mesh = NS(session_uid=99, library=None, override_library=None)
         self.a, self.b, self.c = (Target(i, name, mesh) for i, name in enumerate(('A', 'B', 'C'), 1))
-        self.ctx = NS(area=NS(type='VIEW_3D', as_pointer=lambda: 42), window=NS(as_pointer=lambda: 21),
-                      screen=NS(session_uid=12), scene=NS(session_uid=4, frame_current=1, frame_subframe=0),
+        self.ctx = NS(workspace=NS(session_uid=10), window=NS(as_pointer=lambda: 21),
+                      area=NS(type='VIEW_3D', axismeld_channel_detached=True, as_pointer=lambda: 42),
+                      screen=NS(session_uid=12, is_animation_playing=False),
+                      scene=NS(session_uid=4, is_nla_tweakmode=False, is_editable=True,
+                               frame_current=1, frame_subframe=0),
                       mode='OBJECT', view_layer=NS(name='Layer'), active_object=self.a,
-                      selected_editable_objects=[self.a, self.b])
+                      selected_objects=[self.a, self.b], selected_editable_objects=[self.a, self.b])
 
     def menu(self, clicked=0):
         ui = Layout()
@@ -81,6 +112,7 @@ class MenuTargets(unittest.TestCase):
 
     def execute(self, item):
         op = self.dock.AXISMELD_OT_channel_action()
+        op.report = lambda levels, text: self.assertEqual(levels, {'WARNING'})
         for field, default in type(op).__annotations__.items():
             setattr(op, field, getattr(item, field, default))
         return op.execute(self.ctx)
@@ -108,7 +140,9 @@ class MenuTargets(unittest.TestCase):
         self.dock._channel_clipboard['location', 0] = 5
         ops = self.menu(None)
         self.ctx.selected_editable_objects = [self.a]
-        self.assertEqual(set(ops), {'LOCK', 'UNLOCK', 'KEY', 'PASTE', 'RESET'})
+        self.assertEqual(set(ops), {'LOCK', 'UNLOCK', 'KEY', 'PASTE', 'RESET', 'LOCK_HIDE',
+                                     'KEY_ALL', 'BREAKDOWN', 'BREAKDOWN_ALL',
+                                     'MUTE', 'MUTE_ALL', 'UNMUTE', 'UNMUTE_ALL'})
         with patch.object(self.dock.channel_actions, 'apply_selected',
                           return_value=self.dock.channel_actions.Result()) as apply:
             for op in ops.values():

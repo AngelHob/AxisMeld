@@ -8,8 +8,7 @@ from .polygon_display_keys import (CULLING_ACTIONS, CULLING_HINT,
                                    CUSTOM, CUSTOM_HINT, CUSTOM_OPTION, CUSTOM_OPTION_HINT, LIMIT, LIMIT_HINT,
                                    POLYGON_ACTIONS, RESET, POLYGON_HINT, RESET_HINT,
                                    ATTRIBUTE_HINT, ATTRIBUTE_SAMPLES)
-from .sculpt_brushes import ASSET_PATH, BRUSHES, BRUSH_HINTS, BRUSH_LABELS
-from . import color_preview, sculpt_brushes, sculpt_targets
+from . import color_preview
 from .modifier_options import OPTIONS as MODIFIER_OPTIONS
 
 _M = ('EDIT_MESH',)
@@ -1014,49 +1013,6 @@ _edit('mesh.flip', 'Flip Components Across Symmetry Seam', 'axismeld.flip_mesh',
       difference='Swap selected vertices and their opposite partners using one local mirror axis and topology')
 
 for _options in (False, True):
-    _add('sculpt.detail_filter' + ('.options' if _options else ''),
-         'Enhance Details (Mesh Filter)' + (' Options…' if _options else '…'),
-         'Mesh Tools', 'axismeld.detail_filter', modes=('SCULPT',), section=('Sculpting Tools',),
-         invoke=True, replayable=False, kwargs={'show_options': _options},
-         maya=(('ShowMeshAmplifyToolOptions' if _options else 'SetMeshAmplifyTool'),),
-         source='scripts/modules/axismeld/sculpt_detail_filter.py',
-         difference='Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect.')
-
-
-for _body, (_slug, _stem, _title, _hint) in sculpt_targets.VERTEX_ROWS.items():
-    for _options in (False, True):
-        _command = _body + ('.options' if _options else '')
-        _rtc = 'ShowMesh' + _stem + 'ToolOptions' if _options else 'SetMesh' + _stem + 'Tool'
-        _add(_command, _title + (' Options…' if _options else '…'), 'Mesh Tools',
-             'axismeld.target_vertices', modes=_M, requires='vertices', section=('Sculpting Tools',),
-             invoke=True, replayable=False, kwargs={'command': _command}, maya=(_rtc,),
-             source='scripts/modules/axismeld/target_vertices.py', difference=_hint)
-
-
-for _body, (_stem, _title, _hint) in sculpt_brushes.STROKES.items():
-    for _options in (False, True):
-        _command = _body + ('.options' if _options else '')
-        _rtc = 'ShowMesh' + _stem + 'ToolOptions' if _options else 'SetMesh' + _stem + 'Tool'
-        _add(_command, _title if not _options else _title[:-1] + ' Options…',
-             'Mesh Tools', 'axismeld.draw_stroke', modes=('SCULPT',), section=('Sculpting Tools',),
-             invoke=True, replayable=False, undo=False, kwargs={'command': _command},
-             maya=(_rtc,), source='scripts/modules/axismeld/sculpt_strokes.py', difference=_hint)
-
-
-for _id, (_label, _brush, _kind) in BRUSHES.items():
-    _add(_id, BRUSH_LABELS.get(_id, _label + ' Tool'), 'Mesh Tools', 'brush.asset_activate',
-         modes=('SCULPT',), section=('Sculpting Tools',), undo=False, replayable=False,
-         kwargs={'asset_library_type': 'ESSENTIALS', 'relative_asset_identifier': ASSET_PATH + _brush,
-                 'use_toggle': False}, maya=('SetMesh' + _label + 'Tool',),
-         difference=BRUSH_HINTS.get(
-             _id, 'Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.'))
-    _add(_id + '.options', _label + ' Tool Options', 'Mesh Tools', 'axismeld.sculpt_tool_settings',
-         modes=('SCULPT',), section=('Sculpting Tools',), undo=False, replayable=False,
-         kwargs={'command': _id + '.options'}, maya=('ShowMesh' + _label + 'ToolOptions',),
-         source='scripts/modules/axismeld/sculpt_options.py',
-         difference='Activate the sculpt brush and show its settings in the right sidebar')
-
-for _options in (False, True):
     _edit('mesh.wedge_face' + ('.options' if _options else ''),
           'Wedge Face Options' if _options else 'Wedge Face', 'axismeld.wedge_face',
           category='Edit Mesh', requires='faces', invoke=True, replayable=False,
@@ -1092,7 +1048,6 @@ for _options in (False, True):
          difference='Knife Project from the captured view onto an independent wire copy. '
                     'Geometry only, no detachment, tolerance or Maya history.')
 
-_specs.extend(sculpt_targets.declarations(_specs))
 SPECS = tuple(_specs)
 del _specs
 

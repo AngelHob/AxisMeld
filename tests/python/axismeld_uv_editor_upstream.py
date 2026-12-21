@@ -133,13 +133,14 @@ def native_data():
     assert sets._copy(data, 1) == original
     for e in current().bm.edges:
         e.seam = True
-    save._strip(data)
+    snapshots = []
+    save._strip(data, snapshots)
     assert not any(e.seam for e in current().bm.edges)
-    save.restore()
+    save._restore_snapshots(snapshots)
     assert all(e.seam for e in current().bm.edges)
     assert bpy.ops.object.mode_set(mode='OBJECT') == DONE
     assert data.attributes.get('uv_seam')
-    save._strip(data)
+    save._strip(data, snapshots)
     assert not data.attributes.get('uv_seam')
     return data
 

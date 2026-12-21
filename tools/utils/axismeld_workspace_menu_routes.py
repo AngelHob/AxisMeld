@@ -17,8 +17,11 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_JSON = ROOT / 'docs/compatibility/maya2026-workspace-menu-routes.json'
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
 
+from axismeld.commands import COMMANDS
+from axismeld.maya_options import OPTION_COMMANDS
 from axismeld.menubar_catalog import build_menubar
 from axismeld.menubar_reference import REFERENCE_MENUS
+from axismeld.workflows.uv import VIEWPORT_ACTIONS
 from axismeld.workspace_menu_catalog import MODELING_SOURCE_ROOTS, build_workspace_menubar, routes
 from axismeld.workspace_native_groups import GROUPS
 
@@ -30,6 +33,12 @@ GLOBAL_HOSTS = {'common.file': 'File', 'common.edit': 'Edit',
 VIEWPORT_HOSTS = {'common.display': 'View', 'common.select': 'Select',
                   'common.create': 'Add', 'common.modify': 'Object'}
 SOURCE_FILES = (
+    'scripts/modules/axismeld/maya_menu_catalog.py',
+    'scripts/modules/axismeld/maya_options.py',
+    'scripts/modules/axismeld/workflows/uv.py',
+    'scripts/modules/axismeld/uv_editor/viewport.py',
+    'scripts/modules/axismeld/uv_editor/surface.py',
+    'scripts/startup/bl_ui/space_axismeld_layout.py',
     'scripts/modules/axismeld/menubar_reference.py',
     'scripts/modules/axismeld/menubar_catalog.py',
     'scripts/modules/axismeld/workspace_menu_catalog.py',
@@ -40,6 +49,42 @@ SOURCE_FILES = (
     'scripts/startup/bl_ui/space_topbar.py',
     'scripts/startup/bl_ui/space_view3d.py',
 )
+
+# These two Maya rows now lock or unlock handle lengths. Old shelf slots retain
+# their single-use commands, so matching by the previous menu ID is incorrect.
+TANGENT_COMMANDS = {
+    'maya.modeling.curves.bezier_curves.tangent_options.even_anchor_tangents': 'curve.lock_anchor_tangents',
+    'maya.modeling.curves.bezier_curves.tangent_options.uneven_anchor_tangents': 'curve.unlock_anchor_tangents',
+}
+RETIRED_SCULPT_IDS = frozenset(
+    'maya.modeling.mesh_tools.sculpting_tools.' + slug + '_tool' + suffix
+    for slug in ('sculpt', 'smooth', 'relax', 'grab', 'pinch', 'flatten', 'foamy', 'spray', 'repeat',
+                 'imprint', 'wax', 'scrape', 'fill', 'knife', 'smear', 'bulge', 'amplify', 'freeze',
+                 'smooth_target', 'clone_target', 'mask_target', 'erase_target')
+    for suffix in ('', '.options'))
+UV_TITLES = {
+    'preview': 'Checker Preview in 3D', 'auto_seams': 'Cut UVs by Angle',
+    'unmap': 'Reset Face UVs to Zero…', 'merge': 'Merge UVs at Shared Vertices',
+}
+
+
+def maya_panel_binding(identifier, is_option, path):
+    """Mirror the active Maya panel override in _draw_item and uv_editor.viewport."""
+    suffix = identifier.removeprefix('maya.modeling.uv.').removesuffix('.options')
+    action = VIEWPORT_ACTIONS.get(suffix)
+    if not identifier.startswith('maya.modeling.uv.') or not action:
+        raise ValueError('Unexpected unbound Modeling row: ' + identifier)
+    operator = 'axismeld.uv_viewport'
+    if not is_option:
+        if action == 'preview':
+            operator = 'axismeld.uv_preview'
+        elif action in {'surface_cut', 'surface_grab'}:
+            operator = 'axismeld.uv_surface'
+    labels = list(path)
+    if action in UV_TITLES:
+        labels[-2 if is_option else -1] = UV_TITLES[action]
+    return {'route': ('Maya', 'Modeling', *labels), 'operator': operator,
+            'action': action, 'options_only': is_option}
 
 
 def walk(nodes):
@@ -181,19 +226,37 @@ def build_inventory():
             if identifier in seen:
                 raise ValueError('Duplicate Maya reference ID: ' + identifier)
             seen.add(identifier)
-            if identifier not in node_routes or identifier not in fallback_paths:
+            if identifier in RETIRED_SCULPT_IDS:
+                if (source_root['id'] != 'modeling.mesh_tools' or is_option != identifier.endswith('.options') or
+                        identifier in actual_nodes or identifier in source_nodes):
+                    raise ValueError('Unexpected retired sculpting route: ' + identifier)
+                continue
+            command = TANGENT_COMMANDS.get(identifier)
+            target = 'menubar.command.' + command if command else identifier
+            if target not in node_routes or target not in fallback_paths:
                 raise ValueError('Maya function has no actual navigation route: ' + identifier)
-            actual = actual_nodes[identifier]
-            if actual != source_nodes[identifier]:
+            actual = actual_nodes[target]
+            if command and (actual.get('command') != command or actual.get('path') != reference['path'] or
+                            actual.get('maya_command') != reference.get('maya_command')):
+                raise ValueError('Changed tangent command identity: ' + identifier)
+            if actual != source_nodes[target]:
                 raise ValueError('Projection changed a function payload: ' + identifier)
+            if actual['kind'] == 'command' and actual.get('command') not in COMMANDS:
+                raise ValueError('Unknown Modeling command: ' + identifier)
             if is_option and actual['kind'] != 'disabled':
-                raise ValueError('Options rendering needs a reviewed availability update: ' + identifier)
-            projected_root = route_roots[identifier]
-            local_path = node_routes[identifier]
+                parent = actual_nodes[identifier.removesuffix('.options')]
+                key = actual.get('command')
+                if (actual['kind'] != 'command' or key not in OPTION_COMMANDS or
+                        parent.get('options') != actual or key == parent.get('command')):
+                    raise ValueError('Unreviewed or shared option binding: ' + identifier)
+            projected_root = route_roots[target]
+            local_path = node_routes[target]
             aliases = []
             if projected_root in catalog['modeling_roots']:
                 primary = ('Modeling', '3D View') + local_path
-                condition = 'AxisMeld Maya 键位；Modeling 工作区的 3D 视窗。无需选中对象即可找到菜单。'
+                condition = 'AxisMeld Maya 键位，Modeling 工作区的 3D 视窗，显示建模菜单。'
+                if actual.get('command') == 'display.modeling_toolkit':
+                    aliases.append(primary[:-1] + ('Show Modeling Toolkit',))
             elif projected_root in GLOBAL_HOSTS:
                 primary = (GLOBAL_HOSTS[projected_root], 'Maya ' + local_path[0]) + local_path[1:]
                 condition = 'AxisMeld Maya 键位；Blender 全局菜单，任意工作区。'
@@ -204,13 +267,15 @@ def build_inventory():
                 if projected_root == 'common.modify':
                     aliases.append(('Modeling', '3D View', 'Edit Mesh', 'Maya Modify') + local_path[1:])
             else:
-                primary = fallback_paths[identifier][0]
+                primary = fallback_paths[target][0]
                 condition = 'AxisMeld Maya 键位；Window 全局导航，任意工作区。'
             kind = actual['kind']
             if kind not in {'command', 'action', 'native', 'disabled'}:
                 raise ValueError('Maya row has no supported button/placeholder kind: ' + identifier)
             entries.append({
                 'id': identifier,
+                **({'projected_id': target} if target != identifier else {}),
+                **({'maya_panel': maya_panel_binding(identifier, is_option, local_path)} if kind == 'disabled' else {}),
                 'entry_type': 'options' if is_option else 'body',
                 'label': reference['label'],
                 'maya_root_id': source_root['id'],
@@ -221,23 +286,30 @@ def build_inventory():
                 'primary_route': primary,
                 'primary_condition': condition,
                 'additional_routes': aliases,
-                'additional_route_condition': 'Edit Mesh 模式。' if aliases else '',
-                'fallback_routes': fallback_paths[identifier],
-                'fallback_condition': 'AxisMeld Maya 键位；任意工作区的 Window → Maya Menu Sets。',
+                'additional_route_condition': ('工具包关闭时显示 Show，打开时显示 Hide。'
+                                               if actual.get('command') == 'display.modeling_toolkit'
+                                               else 'Edit Mesh 模式。' if aliases else ''),
+                'fallback_routes': fallback_paths[target],
+                'fallback_condition': 'AxisMeld Maya 键位，显示 Blender 原生 Window 菜单。',
                 'presentation': 'gray_placeholder' if kind == 'disabled' else 'button',
-                'availability': 'not_adapted' if kind == 'disabled' else 'runtime_context',
+                'availability': 'maya_panel_only' if kind == 'disabled' else 'runtime_context',
                 'binding_kind': kind,
                 'binding_key': actual.get('native_key') or actual.get('command') or actual.get('action_key') or '',
-                'reason': actual.get('reason', ''),
+                'reason': ('兼容界面置灰。Maya 布局按来源视窗和操作条件启用。'
+                           if kind == 'disabled' else actual.get('reason', '')),
             })
 
     entry_counts = Counter(row['entry_type'] for row in entries)
-    if (entry_counts['body'], entry_counts['options']) != (231, 161):
+    if not RETIRED_SCULPT_IDS <= seen or (entry_counts['body'], entry_counts['options']) != (209, 139):
         raise ValueError('The retained Maya modeling scope changed; review the new counts before regenerating')
     all_maya_ids = {node['id'] for node, _ in walk(REFERENCE_MENUS) if node.get('kind') == 'item'}
-    modeling_entry_ids = set(routes(catalog, catalog['modeling_roots'])) & all_maya_ids
-    if modeling_entry_ids != seen:
+    modeling_routes = routes(catalog, catalog['modeling_roots'])
+    modeling_entry_ids = modeling_routes.keys() & all_maya_ids
+    if modeling_entry_ids != seen - RETIRED_SCULPT_IDS - TANGENT_COMMANDS.keys() or not all(
+            'menubar.command.' + cmd in modeling_routes for cmd in TANGENT_COMMANDS.values()):
         raise ValueError('Actual Modeling entrypoints differ from the independently scoped Maya function IDs')
+    if Counter(r['entry_type'] for r in entries if 'maya_panel' in r) != {'body': 18, 'options': 11}:
+        raise ValueError('Review the Maya panel UV overrides')
     presentation_counts = Counter(row['presentation'] for row in entries)
     model_rows = [row for row in entries if row['projected_root_id'] in catalog['modeling_roots']]
     model_counts = Counter(row['entry_type'] for row in model_rows)
@@ -259,9 +331,9 @@ def build_inventory():
         'schema_version': 3,
         'title': 'AxisMeld · Maya 建模菜单去向',
         'source_baseline': 'Local audited Maya 2026 menubar reference',
-        'scope': '仅列本轮七个保留建模源菜单的231个正文和161个独立Options。Deform、Generate共214个正文和76个Options移出Modeling；原始Maya参考留档。其他模块不在本轮开发范围。表格不含分隔线、目录本身和额外Blender专属功能。',
-        'availability_note': '按钮表示已绑定现有操作；是否可用取决于当前模式、选区、编辑器及操作条件。灰色占位不执行动作。Options 独立保留，当前均未适配。',
-        'route_note': '建模顶部栏为七项；Vertex、Edge、Face 已收回 Edit Mesh 子菜单，主入口按实际 UI 宿主生成。窗口导航路径始终保留；仍需启用 AxisMeld Maya 键位。当前模式可能使正文按钮灰显。路径末尾的 Options 是正文右侧的独立齿轮按钮，不是下一级子菜单。',
+        'scope': '七个建模源菜单原有 231 个正文和 161 个独立选项。退役 Maya 雕刻工具及对应选项各 22 个后，保留 209 个正文和 139 个选项。Deform、Generate 共 214 个正文和 76 个选项移出 Modeling，原始参考留档。表格不含分隔线、目录本身和额外 Blender 专属功能。',
+        'availability_note': '静态目录绑定 191 个正文和 128 个独立选项。另有 18 个 UV 正文和 11 个选项在兼容界面置灰，在 Maya 布局下由视窗工具接管。需要 Maya 键位、已注册 UV 设置和有效来源视窗，具体操作还受模式和选区限制。',
+        'route_note': 'Maya 主窗口显示主菜单并选择 Modeling 时可直接使用七个建模菜单。隐藏主菜单或切换菜单集后入口会变化。备用路径要求显示原生 Window 菜单并启用 Maya 键位。Vertex、Edge、Face 在 Edit Mesh 内。Options 是右侧独立齿轮。',
         'counts': {
             'total': len(entries), 'body': entry_counts['body'], 'options': entry_counts['options'],
             'button': presentation_counts['button'], 'gray_placeholder': presentation_counts['gray_placeholder'],
@@ -275,6 +347,7 @@ def build_inventory():
         'excluded_from_modeling': excluded,
         'native_integration': native_inventory(catalog),
         'coverage': {'missing_ids': [], 'duplicate_ids': [], 'changed_payload_ids': [],
+                     'retired_source_ids': sorted(RETIRED_SCULPT_IDS),
                      'every_entry_has_fallback': True,
                      'scope': 'Seven retained Maya modeling source roots; other modules are outside this development scope.',
                      'method': 'Independent retained-modeling reference IDs compared against projected payloads and current Modeling menu-set entrypoints.'},
@@ -300,12 +373,12 @@ h1{font-size:29px;line-height:1.25;margin:0 0 12px}p{margin:6px 0;color:var(--mu
 @media(max-width:760px){main{padding:22px 15px}header{display:block}.counts{grid-template-columns:repeat(2,1fr)}.controls{grid-template-columns:1fr 1fr}.controls label:first-child{grid-column:1/-1}.toolbar{align-items:flex-start;flex-direction:column}h1{font-size:25px}.stat strong{font-size:24px}}
 </style></head><body><main>
 <header><div><div class="eyebrow">AXISMELD / MODELING MENU DIRECTORY</div><h1>建模菜单，去哪里找？</h1><p>搜索功能名、Maya 原路径或源 ID，查看 Blender 中的实际入口。</p><p class="small">本地文件 · 无需联网 · 仅本轮建模范围；Deform、Generate 已移出 Modeling，变形使用 Modifier。</p></div><button id="download" type="button">下载本轮 JSON</button></header>
-<section class="counts" aria-label="覆盖统计"><div class="stat"><strong id="count-all"></strong><span>本轮逐项记录 · 无缺失、无重复</span></div><div class="stat"><strong id="count-body"></strong><span>保留的 Maya 建模正文功能</span></div><div class="stat"><strong id="count-options"></strong><span>独立 Options 占位</span></div><div class="stat"><strong id="count-buttons"></strong><span>已有操作绑定 · 仍需运行时上下文</span></div></section>
+<section class="counts" aria-label="覆盖统计"><div class="stat"><strong id="count-all"></strong><span>本轮逐项记录 · 无缺失、无重复</span></div><div class="stat"><strong id="count-body"></strong><span>保留的 Maya 建模正文功能</span></div><div class="stat"><strong id="count-options"></strong><span>独立 Options 入口</span></div><div class="stat"><strong id="count-buttons"></strong><span>静态目录绑定 · 仍需运行时上下文</span></div></section>
 <div class="notice" id="availability"></div>
-<section class="controls" aria-label="筛选菜单"><label>搜索<input id="search" type="search" placeholder="例如 Chamfer Vertices、Edit Mesh、Curve Projection" autocomplete="off"></label><label>Maya 原菜单<select id="root"><option value="">全部建模源菜单</option></select></label><label>入口类型<select id="kind"><option value="">正文 + Options</option><option value="body">仅正文功能</option><option value="options">仅 Options</option></select></label><label>按钮状态<select id="status"><option value="">全部状态</option><option value="button">已有操作绑定</option><option value="gray_placeholder">灰色占位</option></select></label></section>
+<section class="controls" aria-label="筛选菜单"><label>搜索<input id="search" type="search" placeholder="例如 Chamfer Vertices、Edit Mesh、Curve Projection" autocomplete="off"></label><label>Maya 原菜单<select id="root"><option value="">全部建模源菜单</option></select></label><label>入口类型<select id="kind"><option value="">正文 + Options</option><option value="body">仅正文功能</option><option value="options">仅 Options</option></select></label><label>按钮状态<select id="status"><option value="">全部状态</option><option value="button">已有操作绑定</option><option value="gray_placeholder">静态目录占位</option></select></label></section>
 <div class="toolbar"><div id="result" role="status" aria-live="polite"></div><div class="pager"><button id="prev" type="button">上一页</button><span id="page" class="small"></span><button id="next" type="button">下一页</button></div></div>
 <div class="table-wrap"><table><thead><tr><th>Maya 功能 / 原路径</th><th>Blender 实际入口</th><th>状态 / 适配说明</th></tr></thead><tbody id="rows"></tbody></table></div>
-<footer><p>建模顶部栏保留七项；Vertex、Edge、Face 已收回 Edit Mesh 子菜单。Window → Maya Menu Sets 提供所有工作区可找到的备用入口。启用 AxisMeld Maya 键位后可见。</p><p>原 Edit Mesh 的 Curve 组已放入 Mesh Tools → Curve Projection。Options 是正文右侧的独立齿轮按钮，不是下一级子菜单。</p><p>Deform、Generate 共214个正文和76个Options已移出本轮Modeling范围；原始参考仍留档。其他模块未在本轮开发；目录覆盖核验不等于所有操作的人工验收。</p><p id="coverage"></p></footer>
+<footer><p>建模顶部栏保留七项；Vertex、Edge、Face 已收回 Edit Mesh 子菜单。使用原生 Window 菜单和 AxisMeld Maya 键位时，可从 Maya Menu Sets 进入。</p><p>原 Edit Mesh 的 Curve 组已放入 Mesh Tools → Curve Projection。Options 是正文右侧的独立齿轮按钮，不是下一级子菜单。</p><p>Deform、Generate 共214个正文和76个Options已移出本轮Modeling范围；原始参考仍留档。目录覆盖核验不等于所有操作的人工验收。</p><p id="coverage"></p></footer>
 <section aria-labelledby="native-heading" style="margin-top:36px"><h2 id="native-heading">Blender 原生融合核验</h2><p id="native-counts"></p><p class="small" id="native-note"></p><div class="controls"><label>搜索原生来源或入口<input id="native-search" type="search" placeholder="例如 modifiers、mesh.mark_seam、Vertex" autocomplete="off"></label><label>处理方式<select id="native-resolution"><option value="">全部处理方式</option><option value="native_draw">原生绘制</option><option value="existing_command_alias">合并到已有按钮</option><option value="native_item_alias">合并到另一原生入口</option></select></label></div><p id="native-result" role="status" aria-live="polite"></p><div class="table-wrap"><table><thead><tr><th>原生来源声明</th><th>实际目录 / 合并后入口</th><th>参数与上下文</th></tr></thead><tbody id="native-rows"></tbody></table></div></section>
 </main><script id="inventory" type="application/json">__DATA__</script><script>
 'use strict';
@@ -315,15 +388,16 @@ const sourceRoots=new Map(data.entries.map(r=>[r.maya_root_id,r.maya_root_label]
 for(const [value,text]of sourceRoots){const o=document.createElement('option');o.value=value;o.textContent=text;$('root').append(o)}
 $('count-all').textContent=data.counts.total.toLocaleString();$('count-body').textContent=data.counts.body.toLocaleString();$('count-options').textContent=data.counts.options.toLocaleString();$('count-buttons').textContent=data.counts.button.toLocaleString();$('availability').textContent=data.availability_note;
 $('coverage').textContent=`本轮覆盖：Modeling ${data.counts.modeling_body} 个正文 + ${data.counts.modeling_options} 个 Options；其中原 Edit Mesh ${data.counts.edit_mesh_body} + ${data.counts.edit_mesh_options}。本轮源 ID 缺失 ${data.coverage.missing_ids.length}，重复 ${data.coverage.duplicate_ids.length}，绑定 payload 变化 ${data.coverage.changed_payload_ids.length}。`;
-const indexed=data.entries.map(row=>({row,search:norm([row.id,row.maya_path.join(' '),row.primary_route.join(' '),row.fallback_routes.flat().join(' '),row.additional_routes.flat().join(' '),row.maya_command,row.binding_key,row.reason].join(' '))}));
+const indexed=data.entries.map(row=>({row,search:norm([row.id,row.projected_id,row.maya_panel?.route.join(' '),row.maya_panel?.action,row.maya_path.join(' '),row.primary_route.join(' '),row.fallback_routes.flat().join(' '),row.additional_routes.flat().join(' '),row.maya_command,row.binding_key,row.reason].join(' '))}));
 let page=0,filtered=indexed;
 function el(tag,text,className){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(className)n.className=className;return n}
 function path(value){return value.join(' → ')}
 function draw(){const total=filtered.length,pages=Math.max(1,Math.ceil(total/size));page=Math.min(page,pages-1);const start=page*size,fragment=document.createDocumentFragment();
  for(const {row:r}of filtered.slice(start,start+size)){const tr=el('tr'),a=el('td'),b=el('td'),c=el('td');
   const label=el('div',r.entry_type==='options'?r.maya_path.at(-2)+' · Options':r.label,'label');if(r.entry_type==='options')label.append(el('span','Options','tag'));a.append(label,el('div',path(r.maya_path),'path source'),el('div',r.id,'id'));
-  b.append(el('div',path(r.primary_route),'path'),el('div',r.primary_condition,'small muted'));const other=el('div',undefined,'secondary');other.append(el('strong','任意工作区备用入口'));for(const route of r.fallback_routes)other.append(el('p',path(route)));for(const route of r.additional_routes){other.append(el('strong','Edit Mesh 模式附加入口'),el('p',path(route)))}b.append(other);
-  c.append(el('span',r.presentation==='button'?'已有操作绑定':'灰色占位','status'+(r.presentation==='button'?'':' gray')),el('p',r.presentation==='button'?'模式、选区与上下文决定是否可用。':'未适配；菜单中保留位置，点击不会执行动作。','small muted'));if(r.reason)c.append(el('div',r.reason,'reason muted'));if(r.binding_key)c.append(el('div',r.binding_key,'id'));tr.append(a,b,c);fragment.append(tr)}
+  b.append(el('div',path(r.primary_route),'path'),el('div',r.primary_condition,'small muted'));const other=el('div',undefined,'secondary');other.append(el('strong','备用入口'),el('p',r.fallback_condition));for(const route of r.fallback_routes)other.append(el('p',path(route)));for(const route of r.additional_routes){other.append(el('strong',r.additional_route_condition),el('p',path(route)))}b.append(other);
+  if(r.maya_panel){const m=r.maya_panel;b.append(el('strong','Maya 布局入口'),el('p',path(m.route)),el('div',m.operator+' / '+m.action+(m.options_only?' · 仅设置参数':''),'id'))}
+  c.append(el('span',r.presentation==='button'?'已有操作绑定':'静态目录占位','status'+(r.presentation==='button'?'':' gray')),el('p',r.presentation==='button'?'模式、选区与上下文决定是否可用。':'兼容界面置灰。Maya 布局按视窗和操作条件启用。','small muted'));if(r.reason&&!r.maya_panel)c.append(el('div',r.reason,'reason muted'));if(r.binding_key)c.append(el('div',r.binding_key,'id'));tr.append(a,b,c);fragment.append(tr)}
  if(!total){const tr=el('tr'),td=el('td','没有匹配项；可以缩短关键词或清除筛选。','empty');td.colSpan=3;tr.append(td);fragment.append(tr)}
  $('rows').replaceChildren(fragment);$('result').textContent=total?`共 ${total.toLocaleString()} 项 · 当前 ${start+1}–${Math.min(start+size,total)} 项`:'共 0 项';$('page').textContent=`${page+1} / ${pages}`;$('prev').disabled=page===0;$('next').disabled=page>=pages-1;
 }

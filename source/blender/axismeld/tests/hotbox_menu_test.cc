@@ -611,7 +611,7 @@ TEST(axismeld_hotbox_menu, ObjectDirectRootHasOnlyFixedToolsAndDisabledMayaDirec
   });
   ASSERT_NE(root, nullptr);
   EXPECT_EQ(root->presentation, "radial");
-  ASSERT_EQ(root->children.size(), 8);
+  ASSERT_EQ(root->children.size(), 7);
   EXPECT_EQ(modeling_root_domain(root->id), -1);
   std::set<std::string_view> actual;
   const auto check_command = [&](const MenuNode &node, const std::string_view command) {
@@ -636,7 +636,7 @@ TEST(axismeld_hotbox_menu, ObjectDirectRootHasOnlyFixedToolsAndDisabledMayaDirec
     }
   };
   const auto &rows = root->children;
-  const char *directions[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+  const char *directions[] = {"N", "NE", "E", "SE", "S", "SW", "W"};
   for (size_t i = 0; i < rows.size(); i++) {
     EXPECT_EQ(rows[i].direction, directions[i]) << rows[i].id;
   }
@@ -660,9 +660,10 @@ TEST(axismeld_hotbox_menu, ObjectDirectRootHasOnlyFixedToolsAndDisabledMayaDirec
   check_row(rows[4], root->id + ".extrude", "object.modeling_extrude");
   check_row(rows[5], root->id + ".loopcut", "tool.object_mesh_loopcut", "tool.mesh_loopcut.options");
   check_row(rows[6], root->id + ".knife", "tool.object_mesh_knife", "tool.mesh_knife.options");
-  check_row(rows[7], root->id + ".sculpt", "object.modeling_sculpt", "object.modeling_sculpt_options");
+  EXPECT_FALSE(modeling_root_allows_command(root->id, "object.modeling_sculpt"));
+  EXPECT_FALSE(modeling_root_allows_command(root->id, "object.modeling_sculpt_options"));
 
-  EXPECT_EQ(actual.size(), 17);
+  EXPECT_EQ(actual.size(), 15);
   EXPECT_EQ(actual.size(), sizeof(object_modeling_commands) / sizeof(object_modeling_commands[0]));
   for (const auto command : object_modeling_commands) {
     EXPECT_TRUE(actual.contains(command)) << command;

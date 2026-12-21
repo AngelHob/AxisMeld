@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-21 · R937 0.1.2 交互与数据边界
+
+完成[本轮复查](compatibility/2026-12-21-0.1.2-review.md)。下一步合入大纲对象层级与 Common 集合管理，复核个人布局、属性和原生输入，按合并后的提交构建与验收。沿用原编号与人工状态，保留 0.1.1 公开入口。
+
 ## 2026-12-21 · R936 发布 Windows 0.1.1
 
 - [安装包与便携版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview) · [复验与成品清单](compatibility/2026-12-21-0.1.1-windows.md) · [界面与交互](development/2026-12-20-interaction-index.md)。新问题请注明 0.1.1、工作区、布局锁状态与操作顺序。优先补实际双屏拖动、生产插件和用户工程。下次试用版提高版本号。

@@ -2558,7 +2558,8 @@ static void area_layout_regions(const wmWindow *win, ScrArea *area, rcti bounds)
   }
   /* A detached category uses its own native 3D space. Only its side panel is
    * visible. Retain the other regions for context and ordinary Blender layouts. */
-  if (area->spacetype != SPACE_VIEW3D || !screen_dock_enabled(win)) {
+  /* A maximized or fullscreen area keeps its page without exposing docking controls. */
+  if (area->spacetype != SPACE_VIEW3D || (!maya_view && !screen_dock_enabled(win))) {
     return;
   }
   ARegion *panel = BKE_area_find_region_type(area, RGN_TYPE_UI);
@@ -2913,6 +2914,32 @@ void ED_region_toggle_hidden(bContext *C, ARegion *region)
   region_toggle_hidden(C, region, true);
 }
 
+/* Region copying drops sidebar history. A detached page needs just its current
+ * category to identify the editor, including in a tab's inactive history. */
+void screen_dock_copy_sidebar_pages(const ScrArea &source, ScrArea &copy)
+{
+  if (source.spacetype != copy.spacetype || source.spacedata.count() != copy.spacedata.count()) {
+    return;
+  }
+  const SpaceLink *original = source.spacedata.first();
+  for (SpaceLink &tab : copy.spacedata) {
+    const SpaceLink *from = original;
+    original = original->next;
+    if (from->spacetype != tab.spacetype || screen_dock_rank(from) != screen_dock_rank(&tab)) {
+      break;
+    }
+    if (tab.spacetype != SPACE_VIEW3D) {
+      continue;
+    }
+    const char *page = screen_dock_page(BKE_spacedata_find_region_type(from, &source, RGN_TYPE_UI));
+    ARegion *panel = BKE_spacedata_find_region_type(&tab, &copy, RGN_TYPE_UI);
+    if (page && panel && (panel->flag & dock_page_flag) && panel->panels_category_active.is_empty())
+    {
+      ui::panel_category_active_set(panel, page);
+    }
+  }
+}
+
 void ED_area_data_copy(ScrArea *area_dst, ScrArea *area_src, const bool do_free)
 {
   if (do_free) {
@@ -2920,6 +2947,7 @@ void ED_area_data_copy(ScrArea *area_dst, ScrArea *area_src, const bool do_free)
   }
 
   BKE_area_copy(area_dst, area_src);
+  screen_dock_copy_sidebar_pages(*area_src, *area_dst);
 }
 
 void ED_area_data_swap(ScrArea *area_dst, ScrArea *area_src)
@@ -3223,7 +3251,23 @@ static void area_newspace_impl(bContext *C,
   wmWindow *win = CTX_wm_window(C);
   SpaceType *st = BKE_spacetype_from_id(type);
 
-  if (area->spacetype != type || (preferred && preferred != area->spacedata.first())) {
+  /* A Tool editor has the same underlying space type as a viewport. Preserve
+   * the original 3D space, including its camera, sidebar and plugin state. */
+  const bool choose_view = !preferred && type == SPACE_VIEW3D &&
+                           area->butspacetype_subtype != -1 && screen_dock_enabled(win);
+  const bool tool_editor = choose_view && area->butspacetype_subtype == dock_tool_settings_subtype;
+  const auto matches_view_role = [&](const SpaceLink *space) {
+    if (!choose_view || !space) {
+      return true;
+    }
+    if (tool_editor) {
+      return screen_dock_tool_region(area, space) != nullptr;
+    }
+    return !screen_dock_page(BKE_spacedata_find_region_type(space, area, RGN_TYPE_UI));
+  };
+  const bool role_change = area->spacetype == SPACE_VIEW3D &&
+                           !matches_view_role(area->spacedata.first());
+  if (area->spacetype != type || role_change || (preferred && preferred != area->spacedata.first())) {
     SpaceLink *slold = area->spacedata.first_as<SpaceLink>();
     /* store area->type->exit callback */
     void (*area_exit)(wmWindowManager *, ScrArea *) = area->type ? area->type->exit : nullptr;
@@ -3281,7 +3325,7 @@ static void area_newspace_impl(bContext *C,
         if (item != slold && screen_dock_rank(item)) {
           break;
         }
-        if (item->spacetype == type) {
+        if (item->spacetype == type && matches_view_role(item)) {
           sl = item;
           break;
         }
@@ -3324,7 +3368,7 @@ static void area_newspace_impl(bContext *C,
       if (st) {
         /* Don't get scene from context here which may depend on space-data. */
         Scene *scene = WM_window_get_active_scene(win);
-        sl = st->create(area, scene);
+        sl = tool_editor ? screen_dock_create_tool(area, scene) : st->create(area, scene);
         BLI_addhead(&area->spacedata, sl);
 
         /* swap regions */
@@ -3448,7 +3492,9 @@ void ED_area_prevspace(bContext *C, ScrArea *area)
   if (prevspace) {
     /* Specify that we want last-used if there are subtypes. */
     area->butspacetype_subtype = -1;
-    if (screen_dock_rank(prevspace)) {
+    if (screen_dock_rank(prevspace) ||
+        (prevspace->spacetype == SPACE_VIEW3D && screen_dock_enabled(CTX_wm_window(C))))
+    {
       screen_dock_activate(C, area, prevspace);
     }
     else {
@@ -3924,7 +3970,9 @@ void ED_region_panels_layout_ex(const bContext *C,
 {
 
   if (const char *page = screen_dock_page(region)) {
-    if (screen_dock_enabled(CTX_wm_window(C))) {
+    /* Do not let ordinary N-panel tab selection replace a temporarily enlarged page. */
+    const wmWindow *win = CTX_wm_window(C);
+    if (screen_dock_enabled(win) || screen_maya_view_interface(win)) {
       category_override = page;
     }
   }

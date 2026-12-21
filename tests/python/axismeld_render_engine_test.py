@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from axismeld_menubar_ui_test import Layout, load_ui
@@ -28,11 +29,16 @@ class EngineTests(unittest.TestCase):
         cls.nodes = {row['id']: row for row in _walk(cls.catalog['menus'])}
 
     def setUp(self):
-        self.ui = load_ui()
+        self.ui, lazy = load_ui()
+        self.enterContext(patch.dict(sys.modules, lazy))
         self.ui._CATALOG = self.catalog
-        self.ui._NODES = self.nodes
+        # Keep the compatibility aliases indexed by the actual UI module.
+        self.ui._NODES.update(self.nodes)
+        legacy = 'menubar.action.editor.shader'
+        self.assertEqual(self.ui._NODES[legacy]['action_key'], 'editor.shader')
+        self.ui._NODES[legacy] = dict(self.nodes['maya.common.windows.rendering_editors.hypershade'], id=legacy)
         self.ui._MENU_NAMES = {name: name for name, row in self.nodes.items() if row['kind'] == 'menu'}
-        self.ctx = SimpleNamespace(
+        self.ctx = SimpleNamespace(window=None,
             scene=SimpleNamespace(render=SimpleNamespace(engine='BLENDER_EEVEE')),
             window_manager=SimpleNamespace(keyconfigs=SimpleNamespace(active=SimpleNamespace(name='AxisMeld_Maya_2026'))))
         labels = {'BLENDER_EEVEE': 'EEVEE', 'BLENDER_WORKBENCH': 'Workbench', 'CYCLES': 'Cycles',
@@ -67,8 +73,10 @@ class EngineTests(unittest.TestCase):
         icons = [row['icon'] for row in rows if row['kind'] != 'separator']
         self.assertEqual(len(set(icons)), len(icons))
         lights = self.ui._menu_nodes(self.ctx, LIGHTS)
-        self.assertEqual([row['action_key'] for row in lights],
-                         ['create.light_sun', 'create.light_point', 'create.light_spot', 'create.light_area'])
+        self.assertEqual([row.get('action_key') or row.get('command') for row in lights], [
+            'object.create_ambient_light', 'create.light_sun', 'create.light_point', 'create.light_spot',
+            'create.light_area', 'object.create_volume_light'])
+        self.assertEqual([row['kind'] for row in lights], ['command', *(['action'] * 4), 'command'])
         tools = self.ui._menu_nodes(self.ctx, UTILITIES)
         self.assertEqual([row.get('action_key') or row.get('native_key') for row in tools],
                          ['editor.compositor', 'render.play_animation', 'render.lock_interface'])
@@ -79,7 +87,7 @@ class EngineTests(unittest.TestCase):
             self.assertIn(row['label'], translations.ZH_HANS)
             self.assertNotIn('options', row)
             if row['kind'] == 'action':
-                self.assertEqual(row['action_key'], self.nodes[row['id']]['action_key'])
+                self.assertEqual(row['action_key'], self.ui._NODES[row['id']]['action_key'])
             if row['kind'] == 'native':
                 self.assertIn(row['native_key'], menubar_native.NATIVE_KEYS)
 

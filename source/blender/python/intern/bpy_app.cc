@@ -57,6 +57,7 @@
 /* for notifiers */
 #include "WM_api.hh"
 #include "WM_types.hh"
+#include "wm_files.hh"
 
 #include "../generic/py_capi_rna.hh"
 #include "../generic/py_capi_utils.hh"
@@ -599,7 +600,21 @@ static PyObject *bpy_app_axismeld_exact_boolean_get(PyObject * /*self*/, void * 
 #endif
 }
 
+static PyObject *bpy_app_axismeld_save_as_copy_get(PyObject * /*self*/, void * /*closure*/)
+{
+  const auto copy = wm_axismeld_save_as_copy();
+  if (!copy.has_value()) {
+    Py_RETURN_NONE;
+  }
+  return PyBool_FromLong(*copy);
+}
+
 static PyGetSetDef bpy_app_getsets[] = {
+    {"_axismeld_save_as_copy",
+     bpy_app_axismeld_save_as_copy_get,
+     nullptr,
+     "Whether the current save callback writes a copy, or None outside save callbacks (read-only).",
+     nullptr},
     {"axismeld_exact_boolean",
      bpy_app_axismeld_exact_boolean_get,
      nullptr,

@@ -44,6 +44,8 @@ _NAV_BUTTONS = {_MODELING: 'EDITMODE_HLT'}
 _PAGES = {name: text for name, _, text in _BUTTONS}
 _PAGES['Item'] = 'Show the native Item sidebar'
 _PAGES['Sets'] = 'Show selection sets in the source view'
+NURBS_PAGE = 'NURBS Proto'
+_PAGES[NURBS_PAGE] = 'Show NURBS Proto in the source view'
 _pending = {}
 
 
@@ -104,8 +106,18 @@ def _show_common(props, *, show=True):
     return True
 
 
+def nurbs_available():
+    # Use the extension's live registrations. Never import or enable an add-on
+    # while generating a menu, including when a saved workspace names this tab.
+    panel = getattr(bpy.types, 'VIEW3D_PT_nproto_curves', None)
+    return (getattr(panel, 'bl_category', None) == NURBS_PAGE and
+            hasattr(bpy.types.WindowManager, 'nproto_view'))
+
+
 def _show(window, area, page, *, toggle=False):
     if area.type != 'VIEW_3D' or page not in _PAGES or not _sidebar(area):
+        return False
+    if page == NURBS_PAGE and not nurbs_available():
         return False
     space = area.spaces.active
     key = (window.as_pointer(), window.screen.as_pointer(), area.as_pointer(), space.as_pointer())
@@ -423,11 +435,13 @@ _scrub_targets = {}
 _scrub_preview = {}
 
 
-def _channel_token(context):
-    if not (channel_host.is_host(context) and context.mode in {'OBJECT', 'POSE'} and is_maya(context)):
+def _channel_token(context, *, transform=False):
+    component = transform and context.mode in channel_actions.COMPONENT_MODES
+    if not (channel_host.is_host(context) and is_maya(context) and
+            (component or context.mode in {'OBJECT', 'POSE'})):
         return ''
     obj = _target(context)
-    if not obj:
+    if not obj or (component and obj != context.edit_object):
         return ''
     if context.mode == 'POSE' and obj not in (context.selected_pose_bones_from_active_object or ()):
         return ''
@@ -818,16 +832,20 @@ class AXISMELD_OT_select_channel(Operator):
                 'Shift for fine, Ctrl for fast. Release to apply, Esc to cancel.',
                 'Shift 连选，Ctrl 增减，右键编辑。选择工具下中键横拖，调整活动骨架选中骨的位置、欧拉角或缩放。'
                 'Shift 微调，Ctrl 加速，松开应用，Esc 取消。')
-        if context.mode == 'OBJECT':
-            return prefix + _t(
-                context, 'Drag labels or Shift-click for a range, Ctrl toggles, right-click edits. With Select active, '
-                'middle-drag horizontally in this view to offset channels. Shift for fine, Ctrl for fast',
-                '拖过通道名或 Shift 连选，Ctrl 增减，右键编辑。使用选择工具时在本视区中键横拖调值，Shift 微调，Ctrl 加速')
+        if context.mode == 'OBJECT' or context.mode in channel_actions.COMPONENT_MODES:
+            prefix += _t(context, 'Drag or Shift-click labels for a range. Ctrl toggles. Type a number in a '
+                         'highlighted row or middle-drag in the viewport with Select active.',
+                         '拖过通道名或 Shift 连选，Ctrl 增减。在选中行输入数字，或使用选择工具在视区中键横拖调值。')
+            if context.mode == 'OBJECT':
+                return prefix + _t(context, ' Right-click to edit. Shift for fine, Ctrl for fast.',
+                                   '右键编辑，Shift 微调，Ctrl 加速。')
+            return prefix + _t(context, ' Only the active object changes, not its control points.',
+                               '仅调整当前物体的变换，保持局部控制点坐标。')
         return prefix + _t(context, 'Drag labels or Shift-click for a range. Ctrl toggles. Right-click to edit',
                            '拖过通道名或 Shift 连选，Ctrl 增减，右键编辑')
 
     def invoke(self, context, event):
-        if not self.token or self.token != _channel_token(context):
+        if not self.token or self.token != _channel_token(context, transform=self.row >= 0):
             return {'CANCELLED'}
         view = _channel_view(context, self.token)
         _, shown, mask, anchor = view
@@ -868,9 +886,10 @@ class AXISMELD_OT_select_channel(Operator):
             _scrub_targets.pop(old, None)
         channel_values.forget(context)
         _channel_selection[self.token] = selection
-        channel_sync.sync(context, self.token, selection[0])
+        if context.mode in {'OBJECT', 'POSE'}:
+            channel_sync.sync(context, self.token, selection[0])
         _scrub_targets.pop(self.token, None)
-        if context.mode in {'OBJECT', 'POSE'} and self.row >= 0 and selection[0]:
+        if self.row >= 0 and selection[0]:
             _scrub_targets[self.token] = _scrub_binding(context)
         context.area.tag_redraw()
         return {'FINISHED'}
@@ -1185,7 +1204,8 @@ def _scrub_binding(context):
 
 
 def _scrub_source(context):
-    if (context.mode not in {'OBJECT', 'POSE'} or not context.area or context.area.type != 'VIEW_3D' or
+    if ((context.mode not in {'OBJECT', 'POSE'} and context.mode not in channel_actions.COMPONENT_MODES) or
+            not context.area or context.area.type != 'VIEW_3D' or
             not context.region or context.region.type != 'WINDOW' or
             context.window_manager.keyconfigs.active.name != 'AxisMeld_Maya_2026' or
             not context.scene.is_editable or context.screen.is_animation_playing or
@@ -1198,7 +1218,7 @@ def _scrub_source(context):
     if not tool or tool.idname not in {'builtin.select', 'builtin.select_box',
                                       'builtin.select_circle', 'builtin.select_lasso'}:
         return ''
-    token = _channel_token(context)
+    token = _channel_token(context, transform=True)
     if token not in _scrub_targets:
         return ''
     if token in _channel_filters and _channel_selection[token][0] != _channel_view(context, token)[2]:
@@ -1850,8 +1870,10 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
         layout = self.layout
         layout.context_string_set('axismeld_sidebar', _CHANNEL)
         target = _target(context)
-        token = _channel_token(context) if target is not None else ''
-        reveal = channel_links.take_reveal(context, token)
+        token = _channel_token(context, transform=True) if target is not None else ''
+        # A component-mode label group does not grant access to object-only operations.
+        object_token = token if context.mode in {'OBJECT', 'POSE'} else ''
+        reveal = channel_links.take_reveal(context, object_token)
         if target is None:
             channel_values.forget(context)
             _channel_hint(layout, context)
@@ -1872,8 +1894,14 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
             heading.context_string_set('axismeld_channel_short_name', target.name)
         heading.prop(target, 'name', text='', icon='BONE_DATA' if target != context.active_object else 'OBJECT_DATA')
         channel_values.heading(heading, value_mask, value_stamp)
-        if context.mode in {'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'}:
-            channel_points.draw(layout, context)
+        if context.mode in channel_actions.COMPONENT_MODES:
+            # Child rows share the layout root. Point commands use EXEC, but
+            # label selection and the editor link still need the mouse event.
+            previous = layout.operator_context
+            try:
+                channel_points.draw(layout, context)
+            finally:
+                layout.operator_context = previous
             op = layout.operator('axismeld.dock_page', text='Component Transform', icon='EDITMODE_HLT')
             with channel_host.source_view(context) as source:
                 op.page, op.token = 'Item', menubar_runtime.source_token(context) if source else ''
@@ -1925,9 +1953,10 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
                     op.expected_mask = mask
                     value = split.row(align=True)
                     value.context_string_set('axismeld_channel', prop)
-                    if context.mode == 'OBJECT':
-                        channel_values.mark(value, number, value_mask, value_stamp)
-                    elif context.mode == 'POSE':
+                    if context.mode != 'POSE':
+                        channel_values.mark(value, number, value_mask, value_stamp, mask,
+                                            selectable=context.mode == 'OBJECT')
+                    else:
                         value.context_string_set('axismeld_pose_input', token)
                     preview = _scrub_preview.get(token, {}).get((prop, index))
                     if preview is None:
@@ -1946,15 +1975,15 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
                     lock.prop(target, 'lock_rotation_w', text='', emboss=False)
                 else:
                     lock.prop(target, locks, index='XYZ'.index(axis), text='', emboss=False)
-        if token:
-            channel_attributes.draw(layout, context, target, token)
+        if object_token:
+            channel_attributes.draw(layout, context, target, object_token)
         if target == context.active_object:
             if target.data is not None:
                 _channel_shape(layout, context, target)
             channel_blends.draw(layout, context, target)
             if not channel_host.is_common(context.area):
                 _channel_inputs(layout, context, target)
-            channel_links.draw(layout, context, token)
+            channel_links.draw(layout, context, object_token)
 
 
 # One open input per view, with no persistent RNA references or modifier activation.

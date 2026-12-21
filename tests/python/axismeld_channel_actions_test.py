@@ -56,6 +56,35 @@ class ChannelActions(unittest.TestCase):
         self.assertEqual(pick(*extra, 0, shift=True), (7, 2))
         self.assertEqual(pick(0, -1, 4, shift=True), (16, 4))
 
+    def test_component_offsets_are_local_to_the_edit_object(self):
+        animation = SimpleNamespace(AutoKeying=SimpleNamespace(autokeying_options=lambda context: None))
+        with patch.dict(sys.modules, {'bpy_extras.anim_utils': animation}):
+            for mode in ('EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'):
+                with self.subTest(mode=mode):
+                    active, peer = Object(), Object()
+                    active.session_uid, peer.session_uid = 1, 2
+                    active.lock_location[1] = True
+                    active.driven.add(('location', 2))
+                    context = SimpleNamespace(active_object=active, edit_object=active, mode=mode,
+                                              selected_editable_objects=(peer, active),
+                                              scene=SimpleNamespace(frame_current=7, frame_subframe=.25))
+                    offsets = {('location', axis): -.5 for axis in range(3)}
+                    preview = {}
+                    channels.apply_selected(context, 'OFFSET', offsets, preview=preview)
+                    self.assertEqual(preview, {(1, 'location', 0): 2})
+                    self.assertEqual(active.location, [2, 3, 4])
+                    self.assertEqual(channels.apply_selected(context, 'OFFSET', offsets), channels.Result(1, 2))
+                    self.assertEqual(active.location, [1.5, 3, 4])
+                    self.assertEqual(peer.location, [2, 3, 4])
+                    self.assertEqual(channels.apply_selected(context, 'PASTE', offsets), channels.Result())
+                    for target in (peer, None):
+                        context.edit_object = target
+                        self.assertEqual(channels.apply_selected(context, 'OFFSET', offsets), channels.Result())
+                    context.edit_object = active
+                    active.is_editable = False
+                    self.assertEqual(channels.apply_selected(context, 'OFFSET', offsets), channels.Result())
+                    self.assertEqual(active.location, [1.5, 3, 4])
+
     def test_mask_to_visible_components(self):
         for mode, path in (('XYZ', 'rotation_euler'), ('ZXY', 'rotation_euler'),
                            ('QUATERNION', 'rotation_quaternion'), ('AXIS_ANGLE', 'rotation_axis_angle')):

@@ -11,7 +11,7 @@ from bpy.types import Menu, Operator
 from bpy.app.handlers import persistent
 
 from axismeld import panel_icon_bar, workspace_config as config
-from axismeld.workflows.workspaces import (PRESETS, REMOVE_CURRENT, WORKSPACE_COMMANDS, WORKSPACE_FILES,
+from axismeld.workflows.workspaces import (PRESETS, REMOVE_CURRENT, RETIRED_PRESETS, WORKSPACE_COMMANDS, WORKSPACE_FILES,
                                           WORKSPACE_MENU, WORKSPACE_ROWS, _file_rows, preset, window_items)
 from . import space_axismeld_layout as general
 from . import space_axismeld_menubar as bar
@@ -92,6 +92,8 @@ def _capture_screen(context, window):
 
 def _builtin(workspace):
     key = workspace.get('axismeld_builtin')
+    if isinstance(key, str) and key in RETIRED_PRESETS:
+        return ''
     if isinstance(key, str) and key in PRESETS:
         return key
     return 'GENERAL' if workspace.name == 'Maya' else ''
@@ -172,6 +174,8 @@ def _switch_controls(context, data):
     shelf = data.get('shelf')
     if isinstance(menu, str) and (menu == 'MAYA' or menu in bar._SET_LABELS):
         manager.axismeld_viewport_menus = menu
+    if shelf == 'Sculpting' and shelf not in pages():
+        shelf = 'Poly Modeling'
     if isinstance(shelf, str) and shelf in pages():
         manager.axismeld_shelf = shelf
     _redraw(context)
@@ -498,7 +502,6 @@ def picker_units(context):
 # The picker and its button share short titles. The Window menu and tooltips
 # still describe the editors in each preset.
 _PICKER_TITLES = {
-    'POSE_SCULPTING': ('Pose Sculpting', '姿态雕刻'),
     'HAIR_CURVES': ('Hair Curves', '毛发曲线'),
     'INSTANCING': ('Instancing', '实例与分布'),
     'SIMULATION': ('Simulation', '模拟'),
@@ -534,7 +537,7 @@ def _label(context, workspace):
     return workspace.name
 
 
-_MODE_SAFE = {'SCULPTING', 'MODELING_EXPERT', 'RENDERING_EXPERT', 'POSE_SCULPTING', 'MOTION_GRAPHICS',
+_MODE_SAFE = {'MODELING_EXPERT', 'RENDERING_EXPERT', 'MOTION_GRAPHICS',
               'HAIR_CURVES', 'HAIR_GROOM', 'INSTANCING', 'SIMULATION'}
 _MODE_BLOCKED = ('This layout requires unpinned workspaces with default mode settings.',
                  '此布局要求两个工作区均未固定场景，且工作区模式设置为默认值。')
@@ -576,6 +579,8 @@ def _restore_preset(context, key, menu=''):
 def _apply(context, action, target, name):
     global _load_error
     if action == 'PRESET':
+        if target not in PRESETS:
+            raise config.WorkspaceError('Unknown workspace preset')
         existing = _instance(target, context.window)
         menu = menu_options.linked(context.window, target)
         if existing:
@@ -688,15 +693,12 @@ class AXISMELD_OT_workspace_profile(Operator):
         if properties.action == 'PRESET' and properties.target in _MODE_SAFE:
             if not _mode_safe(context, properties.target):
                 return _t(context, *_MODE_BLOCKED)
-            if properties.target == 'POSE_SCULPTING':
-                return _t(context, 'Show Shape Keys, Assets and Properties without creating keys or changing mode.',
-                          '显示形态键、资产和属性，不创建形态键或切换模式。')
             if properties.target == 'HAIR_CURVES':
                 return _t(context, 'Show shaders, properties and attributes for hair curves.',
                           '查看毛发曲线的着色器、属性和数据。')
             if properties.target == 'HAIR_GROOM':
-                return _t(context, 'Show the sculpting shelf, tool settings, assets and properties without changing mode.',
-                          '显示雕刻工具架、工具设置、资产和属性，保留当前模式。')
+                return _t(context, 'Show the Curves shelf, tool settings, assets and properties without changing mode.',
+                          '显示曲线工具架、工具设置、资产和属性，保留当前模式。')
             if properties.target == 'INSTANCING':
                 return _t(context, 'Show Geometry Nodes, Assets and the Spreadsheet without adding a modifier.',
                           '显示几何节点、资产和电子表格，不添加修改器。')
@@ -712,8 +714,6 @@ class AXISMELD_OT_workspace_profile(Operator):
             if properties.target == 'MODELING_EXPERT':
                 return _t(context, 'Focus on one 3D View. Use the workspace menu to switch back.',
                           '专注单个 3D 视图，可从工作区菜单切回原布局。')
-            return _t(context, 'Show the Sculpting shelf and tool settings without changing mode.',
-                      '显示雕刻工具架和工具设置，保留当前模式。')
         if properties.action == 'DELETE':
             return _t(context, 'Delete the personal snapshot only. Keep the project and its open editors.',
                       '仅删除个人布局副本，保留工程和打开的编辑器')
@@ -936,7 +936,7 @@ def draw_window_item(row, context, node):
     elif action == 'PRESET':
         state = row.row(align=True)
         state.label(text='', icon='RADIOBUT_ON' if _checked_preset(context) == target else 'RADIOBUT_OFF')
-        icon = {'POSE_SCULPTING': 'SHAPEKEY_DATA', 'MOTION_GRAPHICS': 'GRAPH',
+        icon = {'MOTION_GRAPHICS': 'GRAPH',
                 'HAIR_CURVES': 'CURVES_DATA', 'HAIR_GROOM': 'BRUSH_DATA',
                 'INSTANCING': 'OUTLINER_OB_POINTCLOUD', 'SIMULATION': 'MOD_FLUID'}.get(target, bar._icon(node))
         _button(row.row(align=True), context, action, target, _t(context, *PRESETS[target]), icon)

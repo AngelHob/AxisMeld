@@ -4,7 +4,7 @@
 import importlib.util
 from pathlib import Path
 import sys
-from types import SimpleNamespace as NS
+from types import ModuleType, SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
 
@@ -16,6 +16,9 @@ class Layout:
 
     def row(self):
         return Layout(self.items)
+
+    def context_string_set(self, key, value):
+        self.source = (key, value)
 
     def separator(self):
         pass
@@ -29,30 +32,49 @@ class Layout:
         getattr(space, name)
         self.operator(name, **kwargs)
 
+    prop_menu_enum = prop
+    menu = operator
+
 
 class OutlinerFlow(unittest.TestCase):
     def setUp(self):
+        path = Path(__file__).resolve().parents[2] / 'scripts/startup/bl_ui/space_outliner.py'
+        package = ModuleType('bl_ui')
+        package.__path__ = [str(path.parent)]
         modules = {
+            'bl_ui': package,
             'bpy': NS(), 'bpy.types': NS(Header=object, Operator=object, Menu=object, Panel=object),
-            'bpy.props': NS(EnumProperty=lambda **kwargs: kwargs),
+            'bpy.props': NS(EnumProperty=dict, BoolProperty=dict, StringProperty=dict, FloatVectorProperty=dict),
             'bpy.app.translations': NS(contexts=NS()),
             'bl_ui.space_axismeld_layout': NS(is_maya_panel=lambda c: c.maya, _t=lambda c, en, zh: zh if c.zh else en),
         }
         self.enterContext(patch.dict(sys.modules, modules))
-        path = Path(__file__).resolve().parents[2] / 'scripts/startup/bl_ui/space_outliner.py'
         spec = importlib.util.spec_from_file_location('bl_ui.space_outliner', path)
         self.ui = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = self.ui
         spec.loader.exec_module(self.ui)
         self.op = self.ui.OUTLINER_OT_axismeld_display()
         self.space = NS(type='OUTLINER', display_mode='VIEW_LAYER', use_filter_object=True,
                         use_filter_children=False, use_filter_collection=True, use_filter_object_content=True,
                         use_filter_object_data=False, use_filter_object_materials=True, use_filter_object_mesh=False,
                         filter_state='VISIBLE', filter_invert=True, filter_text='Rig', use_sync_select=False)
-        self.context = NS(space_data=self.space, maya=True, zh=False)
+        self.space.use_filter_object_animation = False
+        self.space.axismeld_hide_namespaces = False
+        self.space.axismeld_ignore_hidden = self.space.axismeld_ignore_colors = False
+        self.space.scroll_to_active = self.space.expand_on_focus = False
+        self.space.sort_method = 'ALPHA'
+        self.space.use_filter_complete = self.space.use_filter_case_sensitive = False
+        for prop in self.ui._tree_filters._PROPS.values():
+            if not hasattr(self.space, prop):
+                setattr(self.space, prop, True)
+        self.context = NS(mode='OBJECT', space_data=self.space, maya=True, zh=False)
 
     def draw(self):
         layout = Layout()
-        self.ui.OUTLINER_MT_context_menu_view.draw(NS(layout=layout), self.context)
+        for menu in (self.ui.OUTLINER_MT_context_menu_view, self.ui.OUTLINER_MT_axismeld_display,
+                     self.ui._tree_filters.OUTLINER_MT_axismeld_show):
+            if menu is self.ui.OUTLINER_MT_context_menu_view or menu.poll(self.context):
+                menu.draw(NS(layout=layout), self.context)
         return layout.items
 
     def apply(self, preset, **expected):
@@ -65,12 +87,25 @@ class OutlinerFlow(unittest.TestCase):
 
     def test_hierarchy_and_contents(self):
         self.space.use_filter_object = False
-        self.assertFalse(any(i.enabled for i in self.draw()[-3:]))
+        def contents():
+            return [i for i in self.draw() if i.name in {
+                'use_filter_object_content', 'use_filter_object_data', 'use_filter_object_materials',
+                'use_filter_object_animation', 'outliner.axismeld_show_content'}]
+        self.assertFalse(contents()[0].enabled)
+        self.assertEqual([i.branch for i in contents()[1:]], ['SHAPES', 'MATERIALS', 'ANIMATION'])
         self.apply('HIERARCHY', use_filter_object=True, use_filter_collection=False,
                    use_filter_children=True, use_filter_object_content=False)
-        self.assertEqual([i.enabled for i in self.draw()[-3:]], [True, False, False])
+        self.assertTrue(contents()[0].enabled)
+        self.assertEqual([i.branch for i in contents()[1:]], ['SHAPES', 'MATERIALS', 'ANIMATION'])
         self.apply('COLLECTIONS', use_filter_collection=True, use_filter_object_content=True)
-        self.assertTrue(all(i.enabled for i in self.draw()[-3:]))
+        self.assertTrue(all(i.enabled for i in contents()))
+        self.assertEqual(contents()[2].branch, 'MATERIALS')
+        op = self.ui._tree_content.OUTLINER_OT_axismeld_show_content()
+        op.branch = 'MATERIALS'
+        self.assertEqual(op.execute(self.context), {'FINISHED'})
+        self.assertTrue(self.space.use_filter_object_data)
+        self.assertTrue(self.space.use_filter_object_materials)
+        self.assertEqual(contents()[2].name, 'use_filter_object_materials')
 
     def test_selected_and_clear(self):
         self.space.use_filter_object = False
@@ -93,9 +128,12 @@ class OutlinerFlow(unittest.TestCase):
     def test_labels_and_dispatch(self):
         self.assertEqual(self.draw()[5].text, 'Object Hierarchy Only')
         self.context.zh = True
-        rows = self.draw()[5:]
+        rows = [r for r in self.draw() if r.name == 'outliner.axismeld_display']
+        rows.extend(r for r in self.draw() if r.name in {
+            'use_filter_object_content', 'use_filter_object_data', 'use_filter_object_animation',
+            'outliner.axismeld_show_content'})
         self.assertEqual([i.text for i in rows], ['仅对象层级', '集合和对象', '仅选中对象', '清除对象状态筛选',
-                                                  '对象内容', '对象数据', '已分配材质'])
+                                                  '对象内容', '形状（对象数据）', '已分配材质', '动画数据'])
         self.assertEqual([i.preset for i in rows[:4]], ['HIERARCHY', 'COLLECTIONS', 'SELECTED', 'ALL'])
         for row in rows[:4]:
             self.assertEqual(self.op.description(self.context, row), row.text)

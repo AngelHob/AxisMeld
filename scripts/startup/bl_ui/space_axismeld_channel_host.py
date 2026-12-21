@@ -24,15 +24,14 @@ def host_region(area):
     return next((region for region in area.regions if region.type == kind), None)
 
 
-def right_properties(area):
+def _has_navigation(area):
     return bool(area and area.type == 'PROPERTIES' and
-                any(r.type == 'NAVIGATION_BAR' and r.alignment == 'RIGHT' and
-                    r.width > 1 and r.height > 1 for r in area.regions))
+                any(r.type == 'NAVIGATION_BAR' and r.width > 1 and r.height > 1 for r in area.regions))
 
 
 def properties_view(context, props):
     """Resolve the unique adjacent view or the original source of a floating editor."""
-    if not context.window or not right_properties(props):
+    if not context.window or not _has_navigation(props):
         return None
     # Use the same native source as numeric edits, including detached Properties.
     return props.axismeld_tool_source()

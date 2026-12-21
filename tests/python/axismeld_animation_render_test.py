@@ -81,7 +81,11 @@ class AnimationRenderMenuTests(unittest.TestCase):
                 _, operator, _, properties, _, _ = self.draw(command)
                 bindings = [(op, dict((args or {}).get('properties', ()))) for op, event, args in items
                             if event == {'type': key, 'value': 'PRESS', 'shift': True}]
-                self.assertEqual(bindings, [(operator, vars(properties))], (mode, key))
+                expected = [(operator, vars(properties))]
+                # Only Object Mode wraps factory Shift+S; the native fallback stays second.
+                if (mode, key) == ('Object Mode', 'S'):
+                    expected.insert(0, ('axismeld.key_mark_menu', {}))
+                self.assertEqual(bindings, expected, (mode, key))
             self.assertIn(('anim.keyframe_insert_by_name', {'type': 'S', 'value': 'PRESS'},
                            {'properties': [('type', 'LocRotScale')]}), items)
 
@@ -104,7 +108,8 @@ class AnimationRenderMenuTests(unittest.TestCase):
         self.assertEqual(test['kind'], 'disabled')
 
     def test_test_resolution_uses_current_scene_without_touching_captured_rows(self):
-        ui = load_ui()
+        ui, lazy = load_ui()
+        self.enterContext(patch.dict(sys.modules, lazy))
         key = 'maya.menubar.rendering.render.test_resolution'
         ui._NODES[key] = self.nodes[key]
         original = [dict(n) for n in self.nodes[key]['children']]

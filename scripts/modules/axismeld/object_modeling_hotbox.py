@@ -30,8 +30,7 @@ OBJECT_SHADING = MappingProxyType({
 })
 EDGE_DISPLAY = 'object.modeling_edge_display'
 OBJECT_SURFACE_ACTIONS = frozenset((*OBJECT_SHADING, EDGE_DISPLAY, 'object.modeling_edge_angle_options',
-                                    'object.modeling_fill_holes', 'object.modeling_sculpt',
-                                    'object.modeling_sculpt_options', 'object.modeling_extrude',
+                                    'object.modeling_fill_holes', 'object.modeling_extrude',
                                     'object.modeling_triangulate', 'object.modeling_quadrangulate',
                                     'object.modeling_quadrangulate_options'))
 OBJECT_ACTION_COMMANDS = frozenset((*OBJECT_SURFACE_ACTIONS, *OBJECT_ACTIONS,
@@ -195,7 +194,6 @@ def object_modeling_menu(node):
         ('extrude', 'S', 'Extrude', 'object.modeling_extrude', 'Extrude a single open patch along its average normal or a local axis'),
         ('loopcut', 'SW', 'Insert Edge Loop Tool', 'tool.object_mesh_loopcut', 'Blender persistent Loop Cut tool'),
         ('knife', 'W', 'Multi-Cut', 'tool.object_mesh_knife', 'Blender persistent Knife tool; Maya Multi-Cut behavior differs'),
-        ('sculpt', 'NW', 'Sculpt Tool', 'object.modeling_sculpt', 'Enter Sculpt Mode with the current native brush'),
     )
     children = []
     for suffix, direction, label, command, reason in entries:
@@ -217,10 +215,7 @@ def object_modeling_menu(node):
                                  presentation='list', children=normals))
             continue
         options = ()
-        if suffix == 'sculpt':
-            options = (node(identifier + '.options', 'command', 'Options',
-                            command=command + '_options', reason='Enter Sculpt Mode and show Tool Settings'),)
-        elif command in BY_OBJECT:
+        if command in BY_OBJECT:
             options = (node(identifier + '.options', 'command', 'Options', command=BY_OBJECT[command],
                             reason='Activate the modeling tool and show its settings in the right sidebar'),)
         children.append(node(identifier, 'command' if command else 'disabled', label,

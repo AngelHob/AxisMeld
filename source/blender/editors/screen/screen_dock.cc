@@ -90,6 +90,12 @@ bool screen_dock_enabled(const wmWindow *win)
   return screen_maya_interface_enabled(win, true);
 }
 
+bool screen_dock_is_sidebar_page(const ScrArea *area)
+{
+  return area->spacetype == SPACE_VIEW3D &&
+         screen_dock_page(BKE_area_find_region_type(area, RGN_TYPE_UI)) != nullptr;
+}
+
 bool screen_maya_view_interface(const wmWindow *win)
 {
   return screen_maya_interface_enabled(win, false) &&
@@ -451,7 +457,12 @@ static bool dock_duplicate(bContext *C, ScrArea *area, SpaceLink *sl, Vector<Spa
     duplicate->regionbase.clear_no_delete();
     const auto &regions = item == area->spacedata.first() ? area->regionbase : item->regionbase;
     for (const ARegion &region : regions) {
-      BLI_addtail(&duplicate->regionbase, BKE_area_region_copy(type, &region));
+      ARegion *copy = BKE_area_region_copy(type, &region);
+      /* The active category identifies a detached page, even in hidden history. */
+      if (const char *page = screen_dock_page(&region)) {
+        ui::panel_category_active_set(copy, page);
+      }
+      BLI_addtail(&duplicate->regionbase, copy);
     }
     BLI_addtail(&copies, duplicate);
   }
@@ -511,18 +522,34 @@ static SpaceLink *dock_category_space(ScrArea *src, const Scene *scene, const st
   return space;
 }
 
+SpaceLink *screen_dock_create_tool(ScrArea *area, const Scene *scene)
+{
+  return dock_category_space(area, scene, "Tool");
+}
+
 void screen_dock_add_outliner_tool(ScrArea *outline, ScrArea *view, const Scene *scene)
 {
-  SpaceLink *tool = dock_category_space(view, scene, "Tool");
+  SpaceLink *tool = screen_dock_create_tool(view, scene);
   screen_dock_rank_set(outline->spacedata.first(), 1);
   screen_dock_rank_set(tool, 2);
   BLI_addtail(&outline->spacedata, tool);
 }
 
+/* A selector-created Tool editor may have history. Only merging it back into a
+ * sidebar needs dock_return_region's stricter rules for consuming the space. */
+const ARegion *screen_dock_tool_region(const ScrArea *area, const SpaceLink *tab)
+{
+  if (!tab || tab->spacetype != SPACE_VIEW3D) {
+    return nullptr;
+  }
+  const ARegion *region = BKE_spacedata_find_region_type(tab, area, RGN_TYPE_UI);
+  const char *page = screen_dock_page(region);
+  return page && STREQ(page, "Tool") ? region : nullptr;
+}
+
 static bool dock_tool_tab(const ScrArea *area, const SpaceLink *tab)
 {
-  const char *page = screen_dock_page(dock_return_region(area, tab));
-  return page && STREQ(page, "Tool");
+  return screen_dock_tool_region(area, tab) != nullptr;
 }
 
 static bool dock_tool_view(const wmWindow *win, const ScrArea *area);
@@ -573,11 +600,8 @@ static void dock_bind_region(const ARegion &panel, ARegion *source)
 
 static void dock_remember_tool_tab(const wmWindow *owner, const ScrArea *src, SpaceLink *tab)
 {
-  if (!dock_tool_tab(src, tab)) {
-    return;
-  }
-  const ARegion *panel = dock_return_region(src, tab);
-  if (!panel->runtime || panel->runtime->sidebar_origin) {
+  const ARegion *panel = screen_dock_tool_region(src, tab);
+  if (!panel || !panel->runtime || panel->runtime->sidebar_origin) {
     return;
   }
   bScreen *screen = nullptr;
@@ -1001,7 +1025,9 @@ static ScrArea *dock_properties_view(const wmWindow *win, const ScrArea *props)
   ScrArea *match = nullptr;
   int best = 0;
   for (ScrArea &view : WM_window_get_active_screen(win)->areabase) {
-    if (!view.v1 || !view.v3 || view.v3->vec.x != props->v1->vec.x || !dock_tool_view(win, &view))
+    if (!view.v1 || !view.v3 ||
+        (view.v3->vec.x != props->v1->vec.x && view.v1->vec.x != props->v3->vec.x) ||
+        !dock_tool_view(win, &view))
     {
       continue;
     }
@@ -1025,9 +1051,7 @@ static void dock_remember_properties(wmWindow *win, ScrArea *src, SpaceLink *tab
   }
   auto &regions = tab == src->spacedata.first() ? src->regionbase : tab->regionbase;
   for (ARegion &nav : regions) {
-    if (nav.regiontype != RGN_TYPE_NAV_BAR || !nav.runtime ||
-        RGN_ALIGN_ENUM_FROM_MASK(nav.alignment) != RGN_ALIGN_RIGHT)
-    {
+    if (nav.regiontype != RGN_TYPE_NAV_BAR || !nav.runtime) {
       continue;
     }
     ScrArea *view = dock_properties_view(win, src);
@@ -1135,6 +1159,19 @@ static bool dock_transfer(bContext *C,
   Vector<SpaceLink *> dest;
   if (to.action == Merge) {
     dest = screen_dock_tabs(to.area);
+    /* A group has one active Tool Settings source. Two Tool tabs in a
+     * single group would make the Outliner pairing ambiguous. */
+    const bool carries_tool = panel ? page == "Tool" :
+                              chosen ? dock_tool_tab(src, chosen) :
+                                       std::any_of(tabs.begin(), tabs.end(), [&](SpaceLink *tab) {
+                                         return dock_tool_tab(src, tab);
+                                       });
+    if (carries_tool && std::any_of(dest.begin(), dest.end(), [&](SpaceLink *tab) {
+          return dock_tool_tab(to.area, tab);
+        }))
+    {
+      return false;
+    }
     if (dest.is_empty() || dest.size() + (chosen ? 1 : tabs.size()) > dock_max_tabs) {
       return false;
     }
@@ -1472,9 +1509,7 @@ static wmOperatorStatus dock_run(bContext *C,
     return OPERATOR_CANCELLED;
   }
   SpaceLink *sl = index > 0 ? tabs[index - 1] : area->spacedata.first();
-  if (action == Duplicate && (sl->spacetype == SPACE_OUTLINER ||
-                              (dock_tool_tab(area, sl) && screen_dock_outliner_tool(win) == area)))
-  {
+  if (action == Duplicate && (sl->spacetype == SPACE_OUTLINER || dock_tool_tab(area, sl))) {
     return OPERATOR_CANCELLED;
   }
   if (action == Sidebar) {
@@ -1654,9 +1689,7 @@ static void dock_menu(bContext *C, const wmEvent *event, int hit)
     if (tabs.size() < dock_max_tabs) {
       item(AddTab, dock_text("New Editor Tab", "新建编辑器页签"), ICON_ADD);
     }
-    if (selected_tab->spacetype != SPACE_OUTLINER &&
-        !(dock_tool_tab(area, selected_tab) && screen_dock_outliner_tool(CTX_wm_window(C)) == area))
-    {
+    if (selected_tab->spacetype != SPACE_OUTLINER && !dock_tool_tab(area, selected_tab)) {
       item(Duplicate, dock_text("Duplicate", "复制"), ICON_DUPLICATE);
     }
     item(Toggle, dock_text("Collapse Tab Group", "收拢选项卡组"));
@@ -1797,7 +1830,9 @@ static bool panel_editor_category(bContext *C,
       }
       const Vector<SpaceLink *> tabs = screen_dock_tabs(&area);
       for (const int i : tabs.index_range()) {
-        const char *page = screen_dock_page(dock_return_region(&area, tabs[i]));
+        const ARegion *region = category == "Tool" ? screen_dock_tool_region(&area, tabs[i]) :
+                                                    dock_return_region(&area, tabs[i]);
+        const char *page = screen_dock_page(region);
         if (!page || category != page) {
           continue;
         }
@@ -1889,6 +1924,31 @@ void ui::axismeld_editor_type_menu(bContext *C, ui::Layout &layout, const int xy
 
 /* Only PASS_THROUGH allows the caller to create an editor. Never use a locked or
  * temporarily busy target as permission for a second window. */
+wmOperatorStatus screen_dock_focus_tool(bContext *C, ScrArea *area)
+{
+  wmWindow *win = CTX_wm_window(C);
+  if (!win || !win->runtime || !dock_valid_area(win, area) || dock_busy(win, area, nullptr)) {
+    return OPERATOR_CANCELLED;
+  }
+  /* Reuse the existing Tool tab of this group only. An independent editor
+   * in a different area must not take focus away from the user's target. */
+  const Vector<SpaceLink *> tabs = screen_dock_tabs(area);
+  int match = -1;
+  for (const int i : tabs.index_range()) {
+    if (dock_tool_tab(area, tabs[i])) {
+      if (match != -1) {
+        /* Old layouts may have more than one. Leave explicit tab selection available. */
+        return OPERATOR_CANCELLED;
+      }
+      match = i;
+    }
+  }
+  if (match == -1) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  return dock_focus_tab(C, nullptr, *win, *area, tabs[match], match + 1);
+}
+
 wmOperatorStatus screen_dock_focus_outliner(bContext *C, wmOperator *op, const bool libraries)
 {
   const wmWindow *source = CTX_wm_window(C);
@@ -1917,9 +1977,7 @@ wmOperatorStatus screen_dock_focus_outliner(bContext *C, wmOperator *op, const b
           continue;
         }
         const auto *space = reinterpret_cast<const SpaceOutliner *>(tabs[i]);
-        const bool references = space->outlinevis == SO_LIBRARIES &&
-                                (space->filter & SO_FILTER_ID_TYPE) && space->filter_id_type == ID_LI;
-        if (references != libraries) {
+        if (screen_dock_reference_editor(*space) != libraries) {
           continue;
         }
         const int score = 4 * int(screen_dock_collapsed(&candidate)) +
@@ -2376,7 +2434,7 @@ bool ED_axismeld_outliner_tool(bContext *C, const bool show_only, bool &r_succes
   int return_rank = screen_dock_rank(previous);
   int return_type = previous->spacetype;
   if (target == previous) {
-    const auto &record = dock_return_region(group, target)->runtime->sidebar_origin;
+    const auto &record = screen_dock_tool_region(group, target)->runtime->sidebar_origin;
     return_rank = record ? record->return_rank : 0;
     return_type = record ? record->return_type : SPACE_EMPTY;
   }
@@ -2436,7 +2494,7 @@ ScrArea *ED_axismeld_properties_source(const bContext *C,
     return props == CTX_wm_area(C) ? ED_axismeld_tool_source(C, r_screen) : nullptr;
   }
   const ARegion *nav = BKE_area_find_region_type(props, RGN_TYPE_NAV_BAR);
-  if (!nav || RGN_ALIGN_ENUM_FROM_MASK(nav->alignment) != RGN_ALIGN_RIGHT) {
+  if (!nav) {
     return nullptr;
   }
   ScrArea *view = dock_properties_view(win, props);
@@ -2460,7 +2518,7 @@ ScrArea *ED_axismeld_tool_source(const bContext *C, bScreen *&r_screen)
                         dock_valid_area(child, src) && !screen_dock_collapsed(src) &&
                         dock_tool_tab(src, src->spacedata.first());
   if (!child->parent && tool_tab) {
-    const ARegion *panel = dock_return_region(src, src->spacedata.first());
+    const ARegion *panel = screen_dock_tool_region(src, src->spacedata.first());
     return panel->runtime ?
                dock_tool_tab_source(child, panel->runtime->sidebar_origin.get(), r_screen) :
                nullptr;
@@ -2480,7 +2538,7 @@ ScrArea *ED_axismeld_tool_source(const bContext *C, bScreen *&r_screen)
 
   bScreen *screen = WM_window_get_active_screen(child);
   if (tool_tab) {
-    const ARegion *panel = dock_return_region(src, src->spacedata.first());
+    const ARegion *panel = screen_dock_tool_region(src, src->spacedata.first());
     if (!panel->runtime) {
       return nullptr;
     }
@@ -2495,7 +2553,7 @@ ScrArea *ED_axismeld_tool_source(const bContext *C, bScreen *&r_screen)
       dock_valid_area(child, src) && !src->butspacetype && !screen_dock_collapsed(src))
   {
     const ARegion *nav = BKE_area_find_region_type(src, RGN_TYPE_NAV_BAR);
-    if (!nav || !nav->runtime || RGN_ALIGN_ENUM_FROM_MASK(nav->alignment) != RGN_ALIGN_RIGHT) {
+    if (!nav || !nav->runtime) {
       return nullptr;
     }
     /* A restored workspace has no runtime link. As with Tool, only a single

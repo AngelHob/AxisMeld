@@ -72,9 +72,9 @@ struct WindowManagerRuntime {
   Map<unsigned int, Set<unsigned int>> axismeld_playback_hidden_layers;
   uint64_t axismeld_playback_revision = 0;
 
-  /** Session-only opt-in shared by the Maya move, rotate and scale tools. */
-  bool axismeld_shift_duplicate = false;
-  bool axismeld_shift_extrude = false;
+  /** Session defaults, honored only by the Maya transform handle path. */
+  bool axismeld_shift_duplicate = true;
+  bool axismeld_shift_extrude = true;
   /** A session preference, independent of the per-window momentary request. */
   bool axismeld_tweak = false;
   /** Suppress selection gestures only while a Maya transform tool is active. */

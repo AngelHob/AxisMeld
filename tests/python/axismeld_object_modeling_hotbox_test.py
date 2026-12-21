@@ -84,11 +84,11 @@ class ObjectModelingTest(unittest.TestCase):
         self.assertEqual(len(roots), 1, 'Object modeling root is missing')
         root = roots[0]
         self.assertEqual(root['presentation'], 'radial')
-        self.assertEqual(len(root['children']), 8)
+        self.assertEqual([n['direction'] for n in root['children']], ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W'])
         self.assertEqual({n['direction']: n['command'] for n in root['children'] if n['kind'] == 'command'}, {
             'N': 'tool.mesh_target_weld', 'NE': 'object.modeling_fill_holes',
             'E': 'tool.object_mesh_append', 'S': 'object.modeling_extrude',
-            'SW': 'tool.object_mesh_loopcut', 'W': 'tool.object_mesh_knife', 'NW': 'object.modeling_sculpt'})
+            'SW': 'tool.object_mesh_loopcut', 'W': 'tool.object_mesh_knife'})
         normals = next(n for n in root['children'] if n['direction'] == 'SE')
         self.assertEqual((normals['kind'], normals['presentation']), ('menu', 'list'))
         self.assertEqual([n['command'] for n in normals['children']], [
@@ -103,8 +103,7 @@ class ObjectModelingTest(unittest.TestCase):
             'tool.object_mesh_append': ['tool.mesh_append.options'],
             'object.modeling_edge_angle': ['object.modeling_edge_angle_options'],
             'tool.object_mesh_loopcut': ['tool.mesh_loopcut.options'],
-            'tool.object_mesh_knife': ['tool.mesh_knife.options'],
-            'object.modeling_sculpt': ['object.modeling_sculpt_options']})
+            'tool.object_mesh_knife': ['tool.mesh_knife.options']})
 
     def test_generated_context_targets(self):
         maps = generate_keymaps([(n, {}, {'items': []}) for n in ('Object Mode', 'Mesh')], baseline_bindings())

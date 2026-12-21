@@ -34,6 +34,9 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   bool enabled;
   bool mode_reset_pending;
   bool refresh_on_motion;
+  /** Only a mapped press inside this transform can become a tap on release. */
+  short tap_action;
+  int tap_xy[2];
   bool fallback_muted;
   /** A move-only target. Never add a fifth entry to the physical key stack. */
   bool projected_center;
@@ -70,6 +73,7 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   }
   void clear()
   {
+    tap_action = 0;
     size = 0;
     fallback = AxisMeldSnapKey::None;
     fallback_muted = false;
@@ -108,7 +112,10 @@ int axismeld_transform_step_mode(const TransInfo *t);
 float axismeld_transform_step_size(const TransInfo *t);
 bool axismeld_channel_increment(const TransInfo *t, const float *rotation_axis, float *values);
 void axismeld_transform_snap_init(TransInfo *t, wmOperator *op, const wmEvent *event);
-bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event);
+bool axismeld_transform_snap_event(TransInfo *t,
+                                   wmOperator *op,
+                                   const wmEvent *event,
+                                   short &r_tap_action);
 void axismeld_transform_snap_after_event(TransInfo *t);
 void axismeld_transform_snap_finish(TransInfo *t);
 

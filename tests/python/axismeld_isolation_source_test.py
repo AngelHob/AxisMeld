@@ -5,7 +5,7 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
-from types import SimpleNamespace as NS
+from types import ModuleType, SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock, patch
 
@@ -32,6 +32,9 @@ class Item(NS):
 class Operator:
     source = token = name = ''
     action = 'CREATE'
+    kind = 'ISOLATE'
+    auto_name = toggle = False
+    proof = ''
 
     def report(self, flags, message):
         self.warning = message
@@ -58,10 +61,18 @@ def load_ui():
     dock = NS(_panel_token=lambda c, a: ':'.join(str(i.as_pointer()) for i in
                                                (c.window, c.screen, a, a.spaces.active)))
     layout = NS(is_maya_panel=lambda c: True, _source=None, _t=lambda c, en, zh: en)
-    bpy = NS(types=NS(Menu=object, Operator=Operator, PropertyGroup=object, Object=object), props=Mock(),
+    package = ModuleType('bl_ui')
+    package.__path__ = [str(ROOT / 'scripts/startup/bl_ui')]
+    props = NS(BoolProperty=dict, EnumProperty=dict, FloatProperty=dict, FloatVectorProperty=dict,
+               CollectionProperty=dict, IntProperty=dict, PointerProperty=dict, StringProperty=dict)
+    bpy = NS(types=NS(Panel=object, UIList=object, Menu=object, Operator=Operator, PropertyGroup=object, Object=object),
+             props=props,
              app=NS(handlers=NS(persistent=lambda fn: fn)), ops=Mock(), data=NS())
     modules = {
-        'bl_ui': NS(), 'bl_ui.space_axismeld_layout': layout, 'bl_ui.space_axismeld_dock': dock,
+        'bl_ui': package,
+        'bl_ui.space_axismeld_menubar': NS(_shortcut_context=None),
+        'bl_ui.space_axismeld_shelf': NS(panel_row=lambda row, context, command: None),
+        'bpy.props': bpy.props, 'bl_ui.space_axismeld_layout': layout, 'bl_ui.space_axismeld_dock': dock,
         'bpy': bpy, 'bpy.types': bpy.types, 'axismeld.viewport_presets': NS(),
         'axismeld.modeling_common_ops': NS(viewport_filter_checked=None, viewport_grid_property=None),
     }
@@ -97,7 +108,10 @@ class IsolationSource(unittest.TestCase):
                       window_manager=NS(invoke_props_dialog=Mock(return_value={'RUNNING_MODAL'}), popup_menu=Mock()))
         self.layout = Layout(self.ui)
         self.ui.VIEW3D_MT_axismeld_isolation_bookmarks.draw(NS(layout=self.layout), self.c)
-        self.create, self.recall, self.edit = self.layout.buttons[:3]
+        self.auto, self.create, self.recall, self.edit = self.layout.buttons[:4]
+        self.assertTrue(self.auto.auto_name)
+        self.assertFalse(self.create.auto_name)
+        self.assertEqual(self.auto.source, self.create.source)
 
     def switch(self, key, value):
         setattr(self.c.window, key, value)
@@ -116,11 +130,12 @@ class IsolationSource(unittest.TestCase):
         self.assertEqual(before, [scene.axismeld_isolate_bookmarks for scene in self.data.scenes])
 
     def test_copy(self):
-        for op in (self.create, self.edit):
-            self.assertEqual(op.invoke(self.c, None), {'RUNNING_MODAL'})
+        with patch.object(self.iso, 'current', return_value=[Item()]):
+            for op in (self.create, self.edit):
+                self.assertEqual(op.invoke(self.c, None), {'RUNNING_MODAL'})
         self.switch('scene', self.b)
         for self.edit.action in ('RENAME', 'UPDATE', 'DELETE'):
-            self.assert_stale(self.create, self.edit, self.recall)
+            self.assert_stale(self.auto, self.create, self.edit, self.recall)
         self.assertEqual(self.edit.invoke(self.c, None), {'CANCELLED'})
 
     def test_panel(self):

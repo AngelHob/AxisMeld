@@ -41,7 +41,7 @@ RINGS = {
               'E': 'Side View', 'SW': 'Back View', 'SE': 'Bottom View', 'S': 'Front View'},
     'create': {'N': 'Create Polygon Tool', 'NW': 'Plane', 'NE': 'Disc', 'W': 'Cylinder',
                'E': 'Sphere', 'SW': 'Cone', 'SE': 'Torus', 'S': 'Cube'},
-    'object': {'N': 'Target Weld Tool', 'NW': 'Sculpt Tool', 'NE': 'Fill Holes',
+    'object': {'N': 'Target Weld Tool', 'NE': 'Fill Holes',
                'W': 'Multi-Cut', 'E': 'Append to Polygon Tool', 'SW': 'Insert Edge Loop Tool',
                'SE': 'Soften/Harden Edges', 'S': 'Extrude'},
     'move': {'N': 'Symmetry', 'NW': 'Object', 'NE': 'Component', 'W': 'World',

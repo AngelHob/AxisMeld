@@ -1135,7 +1135,15 @@ static void tool_settings_update_snap_toggle(TransInfo *t)
 
 wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *event)
 {
-  if (axismeld_transform_snap_event(t, event)) {
+  short tap_action = 0;
+  if (axismeld_transform_snap_event(t, op, event, tap_action)) {
+    /* Reuse native orientation cycling and gizmo updates without replaying a WM event. */
+    if (tap_action == TFM_MODAL_AXIS_X) {
+      transform_event_modal_constraint(t, tap_action);
+    }
+    else if (tap_action == TFM_MODAL_CONS_OFF && !(t->flag & T_NO_CONSTRAINT)) {
+      stopConstraint(t);
+    }
     WM_window_status_area_tag_redraw(CTX_wm_window(t->context));
     return wmOperatorStatus(0);
   }

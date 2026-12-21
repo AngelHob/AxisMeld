@@ -20,36 +20,53 @@ from axismeld.workspace_menu_catalog import build_workspace_menubar
 
 PREFIX = 'maya.common.display.heads_up_display.'
 IDS = ('camera_names', 'current_frame', 'evaluation', 'frame_rate', 'object_details',
-       'origin_axis', 'poly_count', 'view_axis', 'viewcube', 'in_view_editors',
-       'animation_details', 'focal_length', 'scene_timecode', 'select_details', 'symmetry', 'viewport_renderer')
+       'origin_axis', 'poly_count', 'view_axis', 'viewcube', 'in_view_editors')
+READOUTS = ('animation_details', 'focal_length', 'scene_timecode', 'select_details', 'symmetry', 'viewport_renderer',
+            'particle_count', 'caps_lock', 'current_asset', 'in_view_messages', 'cache', 'material_loading',
+            'hik_details', 'xgen_info')
+IDS += READOUTS
 
 
 def context():
     overlay = NS(show_overlays=True, show_text=True, show_performance=False, show_stats=False,
                  show_axis_x=True, show_axis_y=False, show_axis_z=True)
-    view = NS(type='VIEW_3D', overlay=overlay, show_region_hud=True, axismeld_hud_readouts=0,
+    view = NS(bl_rna=NS(properties={'axismeld_hud_readouts': NS(hard_max=(1 << len(READOUTS)) - 1)}),
+              type='VIEW_3D', overlay=overlay, show_region_hud=True, axismeld_hud_readouts=0,
               show_gizmo=True, show_gizmo_navigate=True, use_local_camera=False, camera=None,
               id_data=NS(session_uid=25), as_pointer=lambda: id(overlay))
     camera = NS(type='CAMERA', data=NS(show_name=False, is_editable=True, is_property_readonly=lambda prop: False))
     prefs = NS(show_object_info=True, show_playback_fps=True, mini_axis_type='GIZMO')
-    return NS(area=NS(type='VIEW_3D', tag_redraw=lambda: None, regions=[NS(type='HUD')]), region=NS(type='WINDOW'),
+    return NS(window=NS(parent=None), window_manager=NS(keyconfigs=NS(active=NS(name='AxisMeld_Maya_2026'))),
+              mode='OBJECT', active_object=None, selected_objects=(), region=NS(type='WINDOW'),
+              area=NS(type='VIEW_3D', tag_redraw=lambda: None, regions=[NS(type='HUD')]),
               scene=NS(camera=camera), preferences=NS(view=prefs), space_data=view)
 
 
 class HudTests(unittest.TestCase):
     def setUp(self):
         self.ctx = context()
+        self.enterContext(patch.object(sys, 'platform', 'win32'))
+
+    def test_readout_limits(self):
+        view = self.ctx.space_data
+        view.bl_rna.properties['axismeld_hud_readouts'].hard_max = 63
+        for uid in READOUTS[6:]:
+            self.assertIsNone(hud.command_state(self.ctx, 'display.hud_' + uid))
+            self.assertEqual(hud.run(self.ctx, 'display.hud_' + uid), {'CANCELLED'})
+        self.assertEqual(view.axismeld_hud_readouts, 0)
+        with patch.object(sys, 'platform', 'linux'):
+            self.assertFalse(hud.available(context(), 'display.hud_caps_lock')[0])
 
     def test_independent_readouts_and_parent_switches(self):
         other = context()
         view = self.ctx.space_data
-        for bit, suffix in enumerate(IDS[-6:]):
+        for bit, suffix in enumerate(READOUTS):
             key = 'display.hud_' + suffix
             self.assertEqual(hud.run(self.ctx, key), {'FINISHED'})
             self.assertEqual(view.axismeld_hud_readouts, (2 << bit) - 1)
             self.assertEqual(hud.command_state(other, key), ('checkbox', False))
         view.overlay.show_text = False
-        for suffix in IDS[-6:]:
+        for suffix in READOUTS:
             key = 'display.hud_' + suffix
             self.assertEqual(hud.command_state(self.ctx, key), ('checkbox', True))
             self.assertEqual(hud.run(self.ctx, key), {'FINISHED'})
@@ -67,7 +84,7 @@ class HudTests(unittest.TestCase):
         for menus in (default_catalog(), build_menubar()['menus'], build_workspace_menubar()['menus']):
             nodes = {row['id']: row for row in _walk(menus)}
             for uid in IDS:
-                row = nodes[PREFIX + uid]
+                row = nodes[PREFIX + ('material_loading_details' if uid == 'material_loading' else uid)]
                 key = 'display.hud_' + uid
                 self.assertEqual((row['kind'], row['indicator'], row['command']), ('command', 'checkbox', key))
                 self.assertIs(menubar_runtime._backend('command', key), hud)
@@ -81,18 +98,15 @@ class HudTests(unittest.TestCase):
                 if uid in ('frame_rate', 'current_frame', 'view_axis', 'viewcube'):
                     self.assertIn('Global', label)
                     self.assertIn('全局', translations.ZH_HANS[label])
-            for uid in ('hik_details', 'cache', 'particle_count'):
-                self.assertEqual(nodes[PREFIX + uid]['kind'], 'disabled')
-            if PREFIX + 'xgen_info' in nodes:
-                self.assertEqual(nodes[PREFIX + 'xgen_info']['kind'], 'disabled')
             poly = nodes[PREFIX + 'poly_count']
             option = poly.get('options') or poly['children'][0]
-            self.assertEqual(option['kind'], 'disabled')
+            self.assertEqual((option['kind'], option['command']), ('command', 'display.hud_poly_count.options'))
             self.assertEqual(option['id'], PREFIX + 'poly_count.options')
 
     def test_drawn_menubar_rows_show_scope_state_and_original_shelf_id(self):
         from axismeld_menubar_ui_test import Layout, load_ui
-        ui = load_ui()
+        ui, lazy = load_ui()
+        self.enterContext(patch.dict(sys.modules, lazy))
         ui.menubar_runtime.state = lambda ctx, kind, key, token: hud.command_state(ctx, key)
         rows = {n['command']: n for n in _walk(build_workspace_menubar()['menus'])
                 if n.get('command') in hud.COMMANDS}
@@ -109,11 +123,19 @@ class HudTests(unittest.TestCase):
 
     def test_realtime_hotbox_and_native_external_changes(self):
         tree = next(n for n in _walk(default_catalog()) if n['id'] == PREFIX[:-1])
-        with patch.object(axismeld, 'adapter', hud, create=True):
+        def options(ctx, key, *, cache):
+            self.assertEqual(key, 'display.hud_poly_count.options')
+            return True, ''
+
+        adapter = NS(available=lambda ctx, key, *, cache: hud.available(ctx, key),
+                     modeling_adapter=NS(available=options, command_state=lambda *args: None))
+        with patch.object(axismeld, 'adapter', adapter, create=True):
             for enabled in (False, True):
                 self.ctx.space_data.overlay.show_stats = enabled
                 new = hotbox_runtime._apply_runtime_capabilities(self.ctx, [deepcopy(tree)])
                 entries = {n.get('command'): n for n in _walk(new) if n.get('command')}
+                option = entries.pop('display.hud_poly_count.options')
+                self.assertTrue(option['enabled'])
                 self.assertEqual(set(entries), set(hud.COMMANDS))
                 self.assertEqual(entries['display.hud_poly_count']['checked'], enabled)
                 for key, row in entries.items():

@@ -173,8 +173,8 @@ void ED_buttons_visible_tabs_menu(bContext *C, ui::Layout *layout, void * /*arg*
       reinterpret_cast<ID *>(CTX_wm_screen(C)), RNA_SpaceProperties, CTX_wm_space_properties(C));
 
   /* These can be reordered freely. */
-  constexpr std::array<StringRefNull, BCONTEXT_TOT - 1> filter_items = {
-      "show_properties_tool",
+  const std::array<StringRefNull, BCONTEXT_TOT - 1> filter_items = {
+      buttons_maya_properties(C) ? "show_properties_common" : "show_properties_tool",
       "show_properties_render",
       "show_properties_output",
       "show_properties_scene",
@@ -226,11 +226,7 @@ Vector<eSpaceButtons_Context> ED_buttons_tabs_list(const SpaceProperties *sbuts,
     }
   };
 
-  /* The Channel Box is layout-dependent, independent of the native visibility mask. */
-  if (sbuts->pathflag & (1 << BCONTEXT_AXISMELD_CHANNEL)) {
-    tabs.append(BCONTEXT_AXISMELD_CHANNEL);
-    add_spacer();
-  }
+  add_tab(BCONTEXT_AXISMELD_CHANNEL);
   add_tab(BCONTEXT_TOOL);
 
   add_spacer();
@@ -528,11 +524,14 @@ static eSpaceButtons_Context find_new_properties_tab(const SpaceProperties *sbut
   const Vector<eSpaceButtons_Context> tabs_array_no_filter = ED_buttons_tabs_list(sbuts, false);
   const Vector<eSpaceButtons_Context> tabs_array = ED_buttons_tabs_list(sbuts);
 
-  const int old_index = tabs_array_no_filter.first_index_of(eSpaceButtons_Context(sbuts->mainb));
+  const int old_index = tabs_array_no_filter.first_index_of_try(sbuts->mainb);
+  if (old_index < 0) {
+    return tabs_array.is_empty() ? BCONTEXT_SEPARATOR : tabs_array.first();
+  }
 
   /* Try to find next tab to switch to. */
   eSpaceButtons_Context new_tab = BCONTEXT_SEPARATOR;
-  for (int i = old_index; i < tabs_array_no_filter.size(); i += iter_step) {
+  for (int i = old_index; i >= 0 && i < tabs_array_no_filter.size(); i += iter_step) {
     const eSpaceButtons_Context candidate_tab = tabs_array_no_filter[i];
 
     if (candidate_tab == BCONTEXT_SEPARATOR) {
@@ -551,12 +550,9 @@ static eSpaceButtons_Context find_new_properties_tab(const SpaceProperties *sbut
 }
 
 /* Change active tab, if it was hidden. */
-static void buttons_apply_filter(SpaceProperties *sbuts)
+void buttons_apply_filter(SpaceProperties *sbuts)
 {
-  if (sbuts->mainb == BCONTEXT_AXISMELD_CHANNEL) {
-    return;
-  }
-  const bool tab_was_hidden = ((1 << sbuts->mainb) & sbuts->visible_tabs) == 0;
+  const bool tab_was_hidden = ((1 << sbuts->mainb) & sbuts->visible_tabs & sbuts->pathflag) == 0;
   if (!tab_was_hidden) {
     return;
   }
@@ -569,8 +565,7 @@ static void buttons_apply_filter(SpaceProperties *sbuts)
   }
 
   if (int(new_tab) == -1) {
-    new_tab = eSpaceButtons_Context(1 << BCONTEXT_TOOL);
-    BLI_assert_unreachable();
+    return;
   }
 
   sbuts->mainb = new_tab;
@@ -586,6 +581,12 @@ static void buttons_main_region_layout(const bContext *C, ARegion *region)
   buttons_context_compute(C, sbuts);
 
   if (ED_buttons_tabs_list(sbuts).is_empty()) {
+    /* Retire the previous page's controls, including search results, while
+     * keeping the navigation popover available to reopen a page. */
+    ListBaseT<PanelType> empty = {};
+    ED_region_panels_layout_ex(
+        C, region, &empty, wm::OpCallContext::InvokeRegionWin, nullptr, nullptr);
+    BLI_bitmap_set_all(sbuts->runtime->tab_search_results, false, BCONTEXT_TOT * 2);
     View2D *v2d = ui::view2d_fromcontext(C);
     v2d->scroll &= ~V2D_SCROLL_VERTICAL;
     return;

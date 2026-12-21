@@ -96,8 +96,11 @@ class AXISMELD_OT_crash_reports(bpy.types.Operator):
             self.report({'ERROR'}, label('Check the GitHub token or Windows credentials.',
                                         '请检查 GitHub 令牌或 Windows 凭据管理器。'))
             return {'CANCELLED'}
-        if context.area:
-            context.area.tag_redraw()
+        finally:
+            # Another window may revoke while the prompt is open. A failed delete
+            # also changes the button to a retry action.
+            if context.area:
+                context.area.tag_redraw()
         return {'FINISHED'}
 
 
@@ -106,7 +109,7 @@ def draw(layout):
         return
     col = layout.column(align=True)
     col.use_property_split = False
-    enabled = bool(report.grant_id())
+    can_revoke = bool(report.grant_id()) or report.removal_pending()
     col.separator()
     col.label(text=label('AxisMeld Crash Reports', 'AxisMeld 崩溃报告'), icon='INFO', translate=False)
     col.label(text=label('Only version, fault and recent commands.', '仅记录版本、错误类型和最近操作。'),
@@ -127,11 +130,11 @@ def draw(layout):
     row.operator('axismeld.crash_reports', text=label('Local Reports', '打开本地报告'), translate=False,
                  icon='FILE_FOLDER').action = 'OPEN'
     button = row.row(align=True)
-    button.enabled = enabled or bpy.app.online_access
-    title = label('Stop and Remove Token', '停用并移除令牌') if enabled else label(
+    button.enabled = can_revoke or bpy.app.online_access
+    title = label('Stop and Remove Token', '停用并移除令牌') if can_revoke else label(
         'Authorize Public Reports', '授权自动公开提交')
     button.operator('axismeld.crash_reports', text=title, translate=False,
-                    icon='LOCKED' if enabled else 'URL').action = 'DISABLE' if enabled else 'ENABLE'
+                    icon='LOCKED' if can_revoke else 'URL').action = 'DISABLE' if can_revoke else 'ENABLE'
 
 
 classes = (AXISMELD_OT_crash_reports,)

@@ -164,15 +164,26 @@ def _detach():
             pass
 
 
+def _detach_after_draw():
+    # WM is iterating the paint cursors now. Unlink only after this draw completes.
+    if not _views and not bpy.app.timers.is_registered(_detach):
+        bpy.app.timers.register(_detach, first_interval=0.0)
+
+
 def _draw(xy):
     ctx = bpy.context
     if not ctx.window:
         return
     key = ctx.window.as_pointer()
+    # A closed window never draws again. Unlink the cursor only after WM finishes drawing.
+    if len(_views) > 1 or key not in _views:
+        for stale in _views.keys() - {w.as_pointer() for w in ctx.window_manager.windows}:
+            del _views[stale]
     entry = _views.get(key)
     if entry is None:
+        _detach_after_draw()
         return
-    source, data, valid, editing = entry
+    source, data, valid, editing, _owner = entry
     try:
         region = ctx.region
         if (0 <= xy[0] - region.x < region.width and 0 <= xy[1] - region.y < region.height and
@@ -185,12 +196,11 @@ def _draw(xy):
     except _ERRORS:
         pass
     _views.pop(key, None)
-    # WM is iterating the paint cursors now. Unlink only after this draw completes.
-    if not _views and not bpy.app.timers.is_registered(_detach):
-        bpy.app.timers.register(_detach, first_interval=0.0)
+    _detach_after_draw()
 
 
-def show(context, *, borders=(), path=(), triangles=(), hover=(), active=None, valid=True, editing=False):
+def show(context, *, borders=(), path=(), triangles=(), hover=(), active=None, valid=True, editing=False,
+         owner=None):
     """Replace the active region's preview with object-local geometry from this event."""
     global _handle
     try:
@@ -209,10 +219,25 @@ def show(context, *, borders=(), path=(), triangles=(), hover=(), active=None, v
         if _handle is None:
             # Observe departure into other editors and headers as well.
             _handle = bpy.types.WindowManager.draw_cursor_add(_draw, ())
-        _views[key] = source, data, bool(valid), bool(editing)
+        _views[key] = source, data, bool(valid), bool(editing), owner
         context.region.tag_redraw()
     except _ERRORS:
         clear(context)
+
+
+def clear_stroke(context, window_key, owner):
+    # Cancellation can run after the source area vanished or another stroke replaced it.
+    entry = _views.get(window_key)
+    if not entry or entry[4] != owner:
+        return
+    del _views[window_key]
+    _detach()
+    try:
+        if (context.window.as_pointer() == window_key and
+                entry[0][:2] == (context.area.as_pointer(), context.region.as_pointer())):
+            context.region.tag_redraw()
+    except _ERRORS:
+        pass
 
 
 def clear(context):

@@ -7,7 +7,7 @@ from statistics import median
 import bpy
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Quaternion, Vector
-from axismeld import menubar_runtime as menu, sculpt_brushes
+from axismeld_native_brush_fixture import activate, check_retirement
 
 
 def _state(ctx):
@@ -31,17 +31,13 @@ def _same(current, expected):
             assert delta < 0.000002, delta
 
 
-def _brush(api, command, radius):
+def _brush(api, name, radius):
     ctx = bpy.context
     with api['view']():
         before = _state(ctx)
-        token = menu.source_token(ctx)
-        ok, reason = menu.available(ctx, 'command', command, token)
-        assert ok, reason
-        assert menu.run(ctx, 'command', command, token) == {'FINISHED'}
+        activate(ctx, name)
     yield from api['wait'](9)
     with api['view']():
-        assert sculpt_brushes.active(ctx, command)
         _same(_state(ctx), before)
         settings = ctx.tool_settings.sculpt
         brush = settings.brush
@@ -49,15 +45,15 @@ def _brush(api, command, radius):
         ups.use_unified_size = True
         ups.size = radius
         ups.use_unified_strength = True
-        ups.strength = 1.0 if command == 'sculpt.freeze' else 0.45
+        ups.strength = 1.0 if name == 'Mask' else 0.45
         brush.use_pressure_strength = False
         brush.use_pressure_size = False
-        if command == 'sculpt.freeze':
+        if name == 'Mask':
             # Keep a plateau of exactly 1 and a softer outer band within one stroke.
             brush.hardness = 0.45
             brush.use_space_attenuation = False
             brush.spacing = 4
-        api['log']('RC_STROKE_BRUSH', command, brush.name, ups.size, ups.strength, brush.stroke_method)
+        api['log']('RC_STROKE_BRUSH', name, brush.name, ups.size, ups.strength, brush.stroke_method)
     yield from api['wait'](4)
 
 
@@ -81,6 +77,7 @@ def _stroke(api, origin, offset, invert=False):
 def _strokes(api, *, first_only=False):
     ctx = bpy.context
     log, wait = api['log'], api['wait']
+    check_retirement()
     center = Vector((12, 12, 0))
     with api['view']():
         ctx.preferences.view.smooth_view = 0
@@ -105,7 +102,7 @@ def _strokes(api, *, first_only=False):
         initial_index = ctx.window_manager.undo_stack.active_index
         plain = _state(ctx)
         assert not any(plain[1])
-    yield from _brush(api, 'sculpt.freeze', 48)
+    yield from _brush(api, 'Mask', 48)
     yield from _stroke(api, (x, y), -40)
     with api['view']():
         frozen = _state(ctx)
@@ -123,7 +120,7 @@ def _strokes(api, *, first_only=False):
             assert ctx.window_manager.undo_stack.active_index == initial_index
             assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
         return
-    yield from _brush(api, 'sculpt.bulge', 114)
+    yield from _brush(api, 'Inflate/Deflate', 114)
     yield from _stroke(api, (x, y), 0)
     with api['view']():
         shaped = _state(ctx)
@@ -147,7 +144,7 @@ def _strokes(api, *, first_only=False):
                     ratios.append((shaped[0][i][2] - z) / free)
         log('RC_STROKE_BULGE', len(protected_controls), len(ratios), median(ratios) if ratios else None)
         assert protected_controls and len(ratios) >= 5 and 0 < median(ratios) < 0.95
-    yield from _brush(api, 'sculpt.freeze', 48)
+    yield from _brush(api, 'Mask', 48)
     yield from _stroke(api, (x, y), -40, invert=True)
     with api['view']():
         cleared = _state(ctx)

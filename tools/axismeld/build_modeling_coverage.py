@@ -22,6 +22,27 @@ from axismeld import hotbox_sets
 
 out = ROOT / 'docs/maya-mapping/2026-09-14-m3-modeling-coverage.json'
 DEFAULT_PARAMETER = 'Edit > Adjust Last Operation / native tool or modifier properties'
+RETIRED_TOOLS = (
+    'detail_filter', 'clone_target', 'erase_target', 'spray', 'repeat', 'imprint', 'sculpt', 'smooth',
+    'relax', 'grab', 'pinch', 'flatten', 'foamy', 'scrape', 'wax', 'knife', 'smear', 'bulge', 'freeze',
+    'fill', 'smooth_target', 'mask_target',
+)
+RETIRED_IDS = {'sculpt.' + tool + suffix for tool in RETIRED_TOOLS for suffix in ('', '.options')}
+
+
+def reviewed_inventory(document):
+    # Keep the original calls, bindings and manual status as evidence, outside the live registry.
+    archive = list(document.get('retired_native_commands', ()))
+    active = []
+    for row in document['native_commands']:
+        (archive if row['id'] in RETIRED_IDS else active).append(row)
+    if ({row['id'] for row in archive} != RETIRED_IDS or not RETIRED_IDS.isdisjoint(SPECS) or
+            not RETIRED_IDS.isdisjoint(COMMANDS)):
+        raise ValueError('Unexpected retired Maya sculpting inventory')
+    data = json.dumps(archive, sort_keys=True, separators=(',', ':')).encode()
+    if hashlib.sha256(data).hexdigest() != 'c7aad6f6e7cb6c3ea780de8fc32a978459887dbc4bedb6dd77f107ef7d1352f5':
+        raise ValueError('Retired Maya sculpting records changed since 4fdefa296a7')
+    return {**native_inventory(active), 'retired_native_commands': archive}
 
 
 def native_inventory(previous=()):
@@ -71,6 +92,15 @@ def native_table(records):
         lines.append('| ' + ' | '.join(map(cell, (identifier + ' / ' + ' > '.join((spec.category, *spec.section)),
                         spec.label + ' / ' + spec.classification, calls, key + ' / ' + parameter,
                         spec.difference))) + ' |')
+    return lines + ['', *retired_table()]
+
+
+def retired_table():
+    lines = ['## 已退役的 Maya 雕刻命令', '',
+             '2026-12-21 移除以下 22 项及其独立选项，共 44 条。原声明与人工状态保留在同名 JSON 的 '
+             '`retired_native_commands` 中，不计入当前注册或验收。', '',
+             '| 原命令 | 原选项 |', '|---|---|']
+    lines.extend(f'| sculpt.{name} | sculpt.{name}.options |' for name in RETIRED_TOOLS)
     return lines
 
 
@@ -78,15 +108,16 @@ def sync_native(check):
     # Re-render only the runtime registry. Never reclassify the audited Maya inputs or generated gaps.
     original = out.read_text(encoding='utf8')
     document = json.loads(original)
-    document.update(native_inventory(document['native_commands']))
+    document.update(reviewed_inventory(document))
     markdown = out.with_suffix('.md')
     text = markdown.read_text(encoding='utf8')
     header, tail = text.split('## 已接入命令\n', 1)
     commands, audit = tail.split('\n## Maya 身份覆盖\n', 1)
-    header, replaced = re.subn(r'新增 [0-9]+ 个语义命令', f'新增 {len(SPECS)} 个语义命令', header)
+    header, replaced = re.subn(r'(?:新增|当前注册) [0-9]+ 个语义命令', f'当前注册 {len(SPECS)} 个语义命令', header)
     if replaced != 1:
         raise ValueError('Unexpected coverage heading')
     table_header, rows = commands.split('|---|---|---|---|---|\n', 1)
+    rows = rows.removesuffix('\n'.join(retired_table()) + '\n')
     if any(line and not line.startswith('| ') for line in rows.splitlines()):
         raise ValueError('Unexpected notes inside native command table')
     table = '\n'.join(native_table(document['native_commands']))
@@ -417,7 +448,7 @@ def write_reviewed(document, gaps):
     lines = [
         '# M3 建模功能逐项对照与能力计划', '',
         '日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。', '',
-        f'新增 {len(SPECS)} 个语义命令。Maya 去重动作分类：' + '；'.join(f'{key} {value}' for key, value in counts.items()) + '。', '',
+        f'当前注册 {len(SPECS)} 个语义命令。Maya 去重动作分类：' + '；'.join(f'{key} {value}' for key, value in counts.items()) + '。', '',
         'M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。', '',
         '所有本轮人工验证状态仍为待测，集中见 `../compatibility/2026-09-14-manual-test-ledger.md`。下表包含菜单路径、作用模式、原生调用、默认输入、参数与差异；完整机器记录见同名 JSON。', '',
         '## 已接入命令', '',
@@ -452,7 +483,7 @@ args = parser.parse_args()
 if args.refresh_reviewed:
     from axismeld.modeling_gaps import GAPS
     document = json.loads(out.read_text(encoding='utf8'))
-    document.update(native_inventory(document['native_commands']))
+    document.update(reviewed_inventory(document))
     write_reviewed(document, GAPS)
     raise SystemExit(0)
 if args.refresh_native or args.check_native:
@@ -587,7 +618,7 @@ document = {
     'schema_version': 1, 'date': '2026-09-14',
     'scope': 'M3 modeling menus; UV and independent animation/rigging/painting workflows deferred',
     'verification': 'Developer tests are recorded separately; every new manual scenario remains pending.',
-    'counts': dict(counts), **native_inventory(),
+    'counts': dict(counts), **reviewed_inventory(json.loads(out.read_text(encoding='utf8'))),
     'cross_category_entries': aliases,
     'maya_actions': rows,
 }

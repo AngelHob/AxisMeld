@@ -3760,7 +3760,6 @@ ZH_HANS = {
  'View Axis (Global)': '视图轴（全局）',
  'ViewCube Navigation (Global)': 'ViewCube 导航（全局）',
  'In-View Editors (Last Operation)': '视图内编辑器（上一步操作）',
- 'Maya Shelf': 'Maya 工具架',
  'Select problem components only. No geometry is removed. Use one mesh without hidden components or Local View.': '仅选择问题组件，不删除几何体。请使用单个无隐藏组件的网格并退出局部视图。',
  'Move the seam to one selected control point on a cyclic Poly or Bézier spline. Keep the direction and handles.': '将闭合多段线或贝塞尔曲线的接缝移动到选中的控制点，保留曲线方向和手柄。',
  'Show or hide the Modeling Toolkit in the viewport sidebar.': '在视口侧栏显示或隐藏建模工具包。',

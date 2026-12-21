@@ -334,7 +334,7 @@ def suite():
     check(not list(win.modal_operators),'center cancel left modal ownership')
     from axismeld import hotbox_runtime
 
-    object_labels={'N':'Target Weld Tool','NW':'Sculpt Tool','NE':'Fill Holes',
+    object_labels={'N':'Target Weld Tool','NE':'Fill Holes',
                    'W':'Multi-Cut','E':'Append to Polygon Tool',
                    'SW':'Insert Edge Loop Tool','SE':'Soften/Harden Edges','S':'Extrude'}
     views_labels={'N':'Perspective View','NW':'Left View',
@@ -385,6 +385,14 @@ def suite():
     def observe_ring(label,labels):
         pixels=capture(label)
         rectangles=radial_rectangles(pixels,labels)
+        if labels is object_labels:
+            # The removed NW slot shared NE's row and SW's inner edge. Look for
+            # any actual button there, including an unlabeled or disabled one.
+            ne,sw=rectangles['NE'],rectangles['SW']
+            boxes=observed_menu_rectangles(menu_background_mask(pixels),35*scale,13*scale)
+            check(not any(abs((r[1]+r[3]-ne[1]-ne[3])/2)<=3*scale and
+                          abs(r[2]-sw[2])<=30*scale for r in boxes),
+                  'Retired Object NW slot still has a button')
         observed={}
         compact={'Perspective View':'Persp','Right View':'Side','Front View':'Front',
                  'Top View':'Top','Left View':'Left','Back View':'Back','Bottom View':'Bottom'}
@@ -516,9 +524,6 @@ def suite():
         yield from begin(None,'RIGHTMOUSE',True)
         actual,observed=observe_ring(tag+'-object',object_labels)
         gaps(actual,reference,'Object')
-        check(observed['NW']['brightness']<observed['W']['brightness']-.08,
-              'disabled Object icon must use visibly reduced native alpha')
-
         pixels,rect,smooth=yield from find_row('Smooth',tag+'-ordinary')
         semantic_icon(pixels,rect,'Unsmooth',factor=companion_factor)
         text=smooth['text'];cy=int((text[1]+text[3])/2)

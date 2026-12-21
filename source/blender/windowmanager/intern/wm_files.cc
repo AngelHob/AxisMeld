@@ -40,6 +40,7 @@
 #include "BLI_math_base_c.hh"
 #include "BLI_math_time.hh"
 #include "BLI_memory_cache.hh"
+#include "BLI_memory_utils.hh"
 #include "BLI_string.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_system.hh"
@@ -2089,6 +2090,26 @@ static bool wm_file_write_check_with_report_on_failure(Main *bmain,
   return true;
 }
 
+static thread_local std::optional<bool> save_callback_copy_mode;
+
+std::optional<bool> wm_axismeld_save_as_copy()
+{
+  return save_callback_copy_mode;
+}
+
+static void wm_save_callback(Main *bmain,
+                             const char *filepath,
+                             const eCbEvent event,
+                             const bool use_save_as_copy)
+{
+  /* A handler may save again, even to the same path. Preserve the outer mode
+   * without adding an argument to existing handlers. */
+  const auto previous = save_callback_copy_mode;
+  save_callback_copy_mode = use_save_as_copy;
+  BLI_SCOPED_DEFER([previous]() { save_callback_copy_mode = previous; });
+  BKE_callback_exec_string(bmain, filepath, event);
+}
+
 /**
  * \see #wm_homefile_write_exec wraps #BLO_write_file in a similar way.
  */
@@ -2116,7 +2137,7 @@ static bool wm_file_write(bContext *C,
 
   /* NOTE: either #BKE_CB_EVT_SAVE_POST or #BKE_CB_EVT_SAVE_POST_FAIL must run.
    * Runs at the end of this function, don't return beforehand. */
-  BKE_callback_exec_string(bmain, filepath, BKE_CB_EVT_SAVE_PRE);
+  wm_save_callback(bmain, filepath, BKE_CB_EVT_SAVE_PRE, use_save_as_copy);
 
   /* Check if file write permission is OK. */
   if (const int st_mode = BLI_file_stat_mode(filepath)) {
@@ -2139,7 +2160,7 @@ static bool wm_file_write(bContext *C,
     }
 
     if (!ok) {
-      BKE_callback_exec_string(bmain, filepath, BKE_CB_EVT_SAVE_POST_FAIL);
+      wm_save_callback(bmain, filepath, BKE_CB_EVT_SAVE_POST_FAIL, use_save_as_copy);
       return false;
     }
   }
@@ -2245,8 +2266,10 @@ static bool wm_file_write(bContext *C,
     }
   }
 
-  BKE_callback_exec_string(
-      bmain, filepath, success ? BKE_CB_EVT_SAVE_POST : BKE_CB_EVT_SAVE_POST_FAIL);
+  wm_save_callback(bmain,
+                   filepath,
+                   success ? BKE_CB_EVT_SAVE_POST : BKE_CB_EVT_SAVE_POST_FAIL,
+                   use_save_as_copy);
 
   if (ibuf_thumb) {
     IMB_freeImBuf(ibuf_thumb);
@@ -2564,7 +2587,8 @@ static wmOperatorStatus wm_homefile_write_exec(bContext *C, wmOperator *op)
 
   /* NOTE: either #BKE_CB_EVT_SAVE_POST or #BKE_CB_EVT_SAVE_POST_FAIL must run.
    * Runs at the end of this function, don't return beforehand. */
-  BKE_callback_exec_string(bmain, "", BKE_CB_EVT_SAVE_PRE);
+  constexpr bool use_save_as_copy = true;
+  wm_save_callback(bmain, "", BKE_CB_EVT_SAVE_PRE, use_save_as_copy);
   ed::asset::pre_save_assets(bmain);
 
   /* Check current window and close it if temp. */
@@ -2590,12 +2614,13 @@ static wmOperatorStatus wm_homefile_write_exec(bContext *C, wmOperator *op)
    * won't have a base for resolving the relative paths. */
   blend_write_params.remap_mode = BLO_WRITE_PATH_REMAP_ABSOLUTE;
   /* Don't apply any path changes to the current blend file. */
-  blend_write_params.use_save_as_copy = true;
+  blend_write_params.use_save_as_copy = use_save_as_copy;
 
   const bool success = BLO_write_file(
       bmain, filepath, fileflags, &blend_write_params, op->reports);
 
-  BKE_callback_exec_string(bmain, "", success ? BKE_CB_EVT_SAVE_POST : BKE_CB_EVT_SAVE_POST_FAIL);
+  wm_save_callback(
+      bmain, "", success ? BKE_CB_EVT_SAVE_POST : BKE_CB_EVT_SAVE_POST_FAIL, use_save_as_copy);
 
   if (success) {
     BKE_report(op->reports, RPT_INFO, "Startup file saved");

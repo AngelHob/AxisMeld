@@ -49,6 +49,9 @@ def snapshot(context, token, view):
     from . import space_axismeld_dock as dock
     if not token or context.mode != 'OBJECT':
         forget(context)
+        if (token and context.mode in channel_actions.COMPONENT_MODES and
+                token not in dock._scrub_preview and view[2].bit_count() > 1):
+            return 0, -1, repr((token, view))
         return 0, -1, ''
     if token in dock._scrub_preview:
         # Suppress editing during preview. On cancel, revalidate the original pick below.
@@ -64,13 +67,19 @@ def snapshot(context, token, view):
     return current.mask, current.anchor, repr(tuple(current))
 
 
-def mark(layout, number, mask, stamp):
+def mark(layout, number, mask, stamp, labels=0, *, selectable=True):
     if not stamp:
         return
+    # A picked value group takes precedence. Keep the native value selection
+    # independent so Shift-click always starts from its own anchor.
+    if not mask and labels.bit_count() > 1:
+        layout.context_string_set('axismeld_label_mask', str(labels))
     layout.context_string_set('axismeld_value_row', str(number))
     layout.context_string_set('axismeld_value_mask', str(mask))
     layout.context_string_set('axismeld_value_stamp', stamp)
-    layout.context_string_set('axismeld_value_selected', '1' if mask & (1 << number) else '0')
+    # Only object mode supports a second, independent Shift selection of cells.
+    if selectable:
+        layout.context_string_set('axismeld_value_selected', '1' if mask & (1 << number) else '0')
 
 
 def heading(layout, mask, stamp):

@@ -102,6 +102,21 @@ class WorkspaceConfigTest(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), before)
         self.assertFalse(self.backup.exists())
 
+    def test_noop_and_same_size_edit_at_byte_limit(self):
+        self.root.mkdir(parents=True)
+        raw = b'{"version":1,"profiles":{},"last":"A","session":{"n":1e9}}'
+        self.path.write_bytes(raw)
+        with patch.object(config, 'MAX_BYTES', len(raw)):
+            state = config.load(self.root)
+            config.save(self.root, state)
+            self.assertEqual(self.path.read_bytes(), raw)
+            self.assertFalse(self.backup.exists())
+            state['session']['n'] = 123
+            config.save(self.root, state)
+            self.assertEqual(self.path.read_bytes(), raw.replace(b'1e9', b'123'))
+            self.assertEqual(config.load(self.root), state)
+            self.assertEqual(self.backup.read_bytes(), raw)
+
     def test_non_json_layout_is_never_saved(self):
         self.save()
         previous = self.path.read_bytes()

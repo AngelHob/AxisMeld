@@ -291,12 +291,26 @@ def _history_replaces_parent_key(item, keys):
             data == {'properties': [('direction', direction), ('extend', False)]})
 
 
+def _component_pivot_available(items, command, event):
+    # A rejected D press must still reach the original annotation tool.
+    matches = [item for item in items if overlaps(item[1], event)]
+    if not matches:
+        return True
+    annotate = ('wm.tool_set_by_id', {'type': 'D', 'value': 'PRESS'},
+                {'properties': [('name', 'builtin.annotate'), ('cycle', True)]})
+    return (command == 'transform.edit_pivot' and event == baseline_bindings()[command]
+            and matches == [annotate])
+
+
 def _cut_shortcuts(items):
-    # Industry uses Ctrl+arrows for range navigation. Leave both shortcuts opt-in.
+    # Industry owns Ctrl+arrows. Refresh only our exact opt-in rows, never user bindings.
     for direction, arrow in (('previous', 'LEFT_ARROW'), ('next', 'RIGHT_ARROW')):
-        items.append(('axismeld.' + direction + '_camera_cut',
-                      {'type': arrow, 'value': 'PRESS', 'ctrl': True},
-                      {'active': False}))
+        operator = 'axismeld.' + direction + '_camera_cut'
+        default = (operator, {'type': arrow, 'value': 'PRESS', 'ctrl': True}, {'active': False})
+        # Older presets could contain several copies after multiple regenerations.
+        items[:] = [row for row in items if row != default]
+        if not any(item[0] == operator for item in items):
+            items.append(default)
 
 
 def _insert_missing(items, index, rows):
@@ -453,7 +467,7 @@ def generate_keymaps(base, bindings):
         legacy_map = modeling_keymap(name, args)
         mode_map = (name in SELECTION_MAPS and not args.get('modal') and
                     args.get('space_type', 'EMPTY') == 'EMPTY' and args.get('region_type', 'WINDOW') == 'WINDOW')
-        extra_map = mode_map or (name in {'Curve', 'Lattice', 'Sculpt'} and not args.get('modal', False))
+        extra_map = mode_map or (name in {'Curve', 'Lattice'} and not args.get('modal', False))
         if not legacy_map and not extra_map:
             continue
         local_owned = list(owned) if legacy_map else []
@@ -523,8 +537,8 @@ def generate_keymaps(base, bindings):
                     if mode_map or (command in {SOFT_SELECT, interaction_keys.VIRTUAL_TIME} and name in {'Curve', 'Lattice'} and
                                     args.get('space_type', 'EMPTY') == 'EMPTY' and
                                     args.get('region_type', 'WINDOW') == 'WINDOW'):
-                        if operator == COMPONENT_PIVOT and any(
-                                overlaps(existing, event) for _, existing, _ in content['items']):
+                        if operator == COMPONENT_PIVOT and not _component_pivot_available(
+                                content['items'], command, event):
                             continue
                         args_held = ({'properties': [('toggle', True)]}
                                      if command == interaction_keys.TOGGLE_PIVOT else None)
@@ -624,8 +638,13 @@ def generate_keymaps(base, bindings):
         if (name == '3D View' and args.get('space_type') == 'VIEW_3D' and
                 args.get('region_type', 'WINDOW') == 'WINDOW'):
             gesture = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}
-            if not any(overlaps(event, gesture) for _, event, _ in content['items']):
-                content['items'].append(('axismeld.channel_scrub', gesture, None))
+            items = content['items']
+            scrub = ('axismeld.channel_scrub', gesture, None)
+            # Keep the generated tail after the per-profile commands on repeated generation.
+            if scrub in items:
+                items.remove(scrub)
+            if not any(op == scrub[0] or overlaps(event, gesture) for op, event, _ in items):
+                items.append(scrub)
             if not args.get('modal'):
                 _cut_shortcuts(content['items'])
         if name == 'Object Non-modal' and not args.get('modal'):
@@ -680,7 +699,7 @@ def generate_keymaps(base, bindings):
     elif hotbox_items:
         result.append(('AxisMeld Hotbox', {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'},
                        {'items': hotbox_items}))
-    from . import control_walk_bindings, editor_keys, paint_return_keys, sculpt_keys
+    from . import control_walk_bindings, editor_keys, paint_return_keys
     editor_keys.add_keymaps(result, bindings)
     # A click with the key held opens the marking menu. Keep the exact factory key
     # as the direct fallback in other layouts, when disabled or after a user edit.
@@ -694,7 +713,6 @@ def generate_keymaps(base, bindings):
             items.insert(items.index(original), (editor_keys.KEY_MARK, dict(chord), None))
     control_walk_bindings.install(result, bindings)
     paint_return_keys.install(result, bindings)
-    sculpt_keys.install(result)
     # Supplemental bindings never displace native controls or invalidate a mesh profile.
     for name, args, content in result:
         if ((name not in MASK_MAPS.values() and name not in BONE_MAPS) or

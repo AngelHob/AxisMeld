@@ -320,7 +320,9 @@ static bool rna_Area_axismeld_has_view3d_history_get(PointerRNA *ptr)
   for (const SpaceLink *sl = screen_dock_history_next(active); sl;
        sl = screen_dock_history_next(sl))
   {
-    if (sl->spacetype == SPACE_VIEW3D && !sl->regionbase.is_empty()) {
+    if (sl->spacetype == SPACE_VIEW3D && !sl->regionbase.is_empty() &&
+        !screen_dock_page(BKE_spacedata_find_region_type(sl, area, RGN_TYPE_UI)))
+    {
       return true;
     }
   }
@@ -376,7 +378,21 @@ static void rna_Area_type_update(bContext *C, PointerRNA *ptr)
       CTX_wm_area_set(C, area);
       CTX_wm_region_set(C, nullptr);
 
-      ED_area_newspace(C, area, area->butspacetype, false);
+      /* Resolve an existing Tool tab in the target window, including updates from
+       * another window's Python context. A pending switch would block activation. */
+      const bool tool = area->butspacetype == SPACE_VIEW3D &&
+                        area->butspacetype_subtype == dock_tool_settings_subtype;
+      if (tool) {
+        area->butspacetype = SPACE_EMPTY;
+        area->butspacetype_subtype = 0;
+        if (screen_dock_focus_tool(C, area) == OPERATOR_PASS_THROUGH) {
+          area->butspacetype = SPACE_VIEW3D;
+          area->butspacetype_subtype = dock_tool_settings_subtype;
+        }
+      }
+      if (area->butspacetype != SPACE_EMPTY) {
+        ED_area_newspace(C, area, area->butspacetype, false);
+      }
       ED_area_tag_redraw(area);
 
       /* Unset so that rna_Area_type_get uses spacetype instead. */
@@ -392,7 +408,9 @@ static void rna_Area_type_update(bContext *C, PointerRNA *ptr)
 
       CTX_wm_window_set(C, prevwin);
       CTX_wm_area_set(C, prevsa);
-      CTX_wm_region_set(C, prevar);
+      if (prevsa != area || !prevar || BLI_findindex(&area->regionbase, prevar) != -1) {
+        CTX_wm_region_set(C, prevar);
+      }
       break;
     }
   }
@@ -400,6 +418,23 @@ static void rna_Area_type_update(bContext *C, PointerRNA *ptr)
   /* The set of visible geometry nodes gizmos depends on the visible node editors. So if a node
    * editor becomes visible/invisible, the gizmos have to be updated. */
   WM_main_add_notifier(NC_NODE | ND_NODE_GIZMO, nullptr);
+}
+
+/* Resolve the owning screen even when Python inspects an area in a different window. */
+static bool rna_area_tool_editor_enabled(const PointerRNA *ptr)
+{
+  const ScrArea *area = static_cast<ScrArea *>(ptr->data);
+  const wmWindowManager *wm = G_MAIN ? G_MAIN->wm.first() : nullptr;
+  if (!wm || !area || area->global || area->spacetype == SPACE_EMPTY || !ptr->owner_id) {
+    return false;
+  }
+  for (const wmWindow &win : wm->windows) {
+    const bScreen *screen = rna_toolkit_active_screen(win);
+    if (screen && &screen->id == ptr->owner_id) {
+      return screen_dock_enabled(&win);
+    }
+  }
+  return false;
 }
 
 static const EnumPropertyItem *rna_Area_ui_type_itemf(bContext *C,
@@ -433,6 +468,16 @@ static const EnumPropertyItem *rna_Area_ui_type_itemf(bContext *C,
       RNA_enum_item_add(&item, &totitem, item_from);
       item[totitem_prev++].value = item_from->value << 16;
     }
+    if (item_from->value == SPACE_PROPERTIES && rna_area_tool_editor_enabled(ptr)) {
+      /* This lives in Data, next to Properties, rather than the General section. */
+      static const EnumPropertyItem tool = {
+          (SPACE_VIEW3D << 16) | dock_tool_settings_subtype,
+          "AXISMELD_TOOL_SETTINGS",
+          ICON_TOOL_SETTINGS,
+          N_("Tool Settings"),
+          N_("Edit the active tool and workspace settings")};
+      RNA_enum_item_add(&item, &totitem, &tool);
+    }
   }
   RNA_enum_item_end(&item, &totitem);
   *r_free = true;
@@ -450,6 +495,13 @@ static int rna_Area_ui_type_get(PointerRNA *ptr)
   const int area_type = rna_Area_type_get(ptr);
   const bool area_changing = area->butspacetype != SPACE_EMPTY;
   int value = area_type << 16;
+  if (area_type == SPACE_VIEW3D &&
+      (area_changing ? area->butspacetype_subtype == dock_tool_settings_subtype :
+                       screen_dock_tool_region(area, area->spacedata.first()) != nullptr) &&
+      rna_area_tool_editor_enabled(ptr))
+  {
+    return value | dock_tool_settings_subtype;
+  }
 
   /* Area->type can be nullptr when not yet initialized (for example when accessed
    * through the outliner or API when not visible), or it can be wrong while
@@ -483,7 +535,7 @@ static void rna_Area_ui_type_set(PointerRNA *ptr, int value)
 
   rna_Area_type_set(ptr, space_type);
 
-  if (st && st->space_subtype_item_extend != nullptr) {
+  if (st && (st->space_subtype_item_extend != nullptr || space_type == SPACE_VIEW3D)) {
     area->butspacetype_subtype = value & 0xffff;
   }
 }

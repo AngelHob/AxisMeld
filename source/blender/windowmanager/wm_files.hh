@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include "WM_types.hh"
 
 namespace blender {
@@ -25,6 +27,9 @@ struct wmWindowManager;
 /* `wm_files.cc`. */
 
 void wm_history_file_read();
+
+/** Copy mode of the innermost save callback on this thread, unset outside callbacks. */
+std::optional<bool> wm_axismeld_save_as_copy();
 
 struct wmHomeFileRead_Params {
   /** Load data, disable when only loading user preferences. */

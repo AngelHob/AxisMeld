@@ -1,0 +1,471 @@
+{
+  "base": "4fdefa296a7b61b934dde97bdb37095cb7e1cdca",
+  "rows": [
+    {
+      "parent": "modeling.mesh_tools",
+      "offset": 13,
+      "entry": {
+        "id": "maya.modeling.mesh_tools.sculpting_tools",
+        "kind": "menu",
+        "label": "Sculpting Tools",
+        "command": "",
+        "enabled": true,
+        "reason": "",
+        "children": [
+          {
+            "id": "m3.sculpt.sculpt",
+            "kind": "command",
+            "label": "Sculpt Tool",
+            "command": "sculpt.sculpt",
+            "enabled": true,
+            "reason": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
+            "children": [
+              {
+                "id": "m3.sculpt.sculpt.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.sculpt.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.smooth",
+            "kind": "command",
+            "label": "Smooth Tool",
+            "command": "sculpt.smooth",
+            "enabled": true,
+            "reason": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
+            "children": [
+              {
+                "id": "m3.sculpt.smooth.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.smooth.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.relax",
+            "kind": "command",
+            "label": "Relax Slide (Shift to Relax)",
+            "command": "sculpt.relax",
+            "enabled": true,
+            "reason": "Sculpt Mode: drag to slide. Use the Smooth gesture (Shift-drag by default) to relax.",
+            "children": [
+              {
+                "id": "m3.sculpt.relax.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.relax.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.grab",
+            "kind": "command",
+            "label": "Grab Tool",
+            "command": "sculpt.grab",
+            "enabled": true,
+            "reason": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
+            "children": [
+              {
+                "id": "m3.sculpt.grab.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.grab.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.pinch",
+            "kind": "command",
+            "label": "Pinch Tool",
+            "command": "sculpt.pinch",
+            "enabled": true,
+            "reason": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
+            "children": [
+              {
+                "id": "m3.sculpt.pinch.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.pinch.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.flatten",
+            "kind": "command",
+            "label": "Flatten Tool",
+            "command": "sculpt.flatten",
+            "enabled": true,
+            "reason": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
+            "children": [
+              {
+                "id": "m3.sculpt.flatten.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.flatten.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.foamy",
+            "kind": "command",
+            "label": "Foamy (Clay)",
+            "command": "sculpt.foamy",
+            "enabled": true,
+            "reason": "Sculpt Mode: build soft forms with Clay, which also flattens the surface slightly.",
+            "children": [
+              {
+                "id": "m3.sculpt.foamy.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.foamy.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.spray",
+            "kind": "command",
+            "label": "Draw: Spaced Dabs with Jitter…",
+            "command": "sculpt.spray",
+            "enabled": true,
+            "reason": "Confirm spaced Draw dabs scattered along the stroke. Keeps your existing tip.",
+            "children": [
+              {
+                "id": "m3.sculpt.spray.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.spray.options",
+                "enabled": true,
+                "reason": "Confirm spaced Draw dabs scattered along the stroke. Keeps your existing tip.",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.repeat",
+            "kind": "command",
+            "label": "Draw: Repeated Spaced Dabs…",
+            "command": "sculpt.repeat",
+            "enabled": true,
+            "reason": "Confirm repeated Draw dabs with no position jitter. Keeps your existing tip.",
+            "children": [
+              {
+                "id": "m3.sculpt.repeat.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.repeat.options",
+                "enabled": true,
+                "reason": "Confirm repeated Draw dabs with no position jitter. Keeps your existing tip.",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.imprint",
+            "kind": "command",
+            "label": "Draw: Anchored Stamp…",
+            "command": "sculpt.imprint",
+            "enabled": true,
+            "reason": "Confirm a single Draw dab scaled by dragging. Keeps your existing tip.",
+            "children": [
+              {
+                "id": "m3.sculpt.imprint.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.imprint.options",
+                "enabled": true,
+                "reason": "Confirm a single Draw dab scaled by dragging. Keeps your existing tip.",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.wax",
+            "kind": "command",
+            "label": "Wax (Clay Strips)",
+            "command": "sculpt.wax",
+            "enabled": true,
+            "reason": "Sculpt Mode: add or remove material with the square falloff of Clay Strips.",
+            "children": [
+              {
+                "id": "m3.sculpt.wax.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.wax.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.scrape",
+            "kind": "command",
+            "label": "Scrape Tool",
+            "command": "sculpt.scrape",
+            "enabled": true,
+            "reason": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
+            "children": [
+              {
+                "id": "m3.sculpt.scrape.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.scrape.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.fill",
+            "kind": "command",
+            "label": "Fill Tool",
+            "command": "sculpt.fill",
+            "enabled": true,
+            "reason": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
+            "children": [
+              {
+                "id": "m3.sculpt.fill.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.fill.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.knife",
+            "kind": "command",
+            "label": "Knife (Draw Sharp)",
+            "command": "sculpt.knife",
+            "enabled": true,
+            "reason": "Sculpt Mode: carve fine strokes with Draw Sharp, without a stamp or topology cuts.",
+            "children": [
+              {
+                "id": "m3.sculpt.knife.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.knife.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.smear",
+            "kind": "command",
+            "label": "Smear (Nudge)",
+            "command": "sculpt.smear",
+            "enabled": true,
+            "reason": "Sculpt Mode: Nudge moves vertices along the brush area plane in the stroke direction.",
+            "children": [
+              {
+                "id": "m3.sculpt.smear.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.smear.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.bulge",
+            "kind": "command",
+            "label": "Bulge Tool",
+            "command": "sculpt.bulge",
+            "enabled": true,
+            "reason": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
+            "children": [
+              {
+                "id": "m3.sculpt.bulge.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.bulge.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.detail_filter",
+            "kind": "command",
+            "label": "Enhance Details (Mesh Filter)…",
+            "command": "sculpt.detail_filter",
+            "enabled": true,
+            "reason": "Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect.",
+            "children": [
+              {
+                "id": "m3.sculpt.detail_filter.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.detail_filter.options",
+                "enabled": true,
+                "reason": "Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect.",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.freeze",
+            "kind": "command",
+            "label": "Freeze Tool",
+            "command": "sculpt.freeze",
+            "enabled": true,
+            "reason": "Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode.",
+            "children": [
+              {
+                "id": "m3.sculpt.freeze.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.freeze.options",
+                "enabled": true,
+                "reason": "Activate the sculpt brush and show its settings in the right sidebar",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "maya.modeling.mesh_tools.sculpting_tools.shape_authoring",
+            "kind": "separator",
+            "label": "Shape Authoring",
+            "command": "",
+            "enabled": false,
+            "reason": "",
+            "children": []
+          },
+          {
+            "id": "m3.sculpt.smooth_target",
+            "kind": "command",
+            "label": "Smooth Active Shape Key",
+            "command": "sculpt.smooth_target",
+            "enabled": true,
+            "reason": "Sculpt Mode: activate Smooth for the isolated active shape key.",
+            "children": [
+              {
+                "id": "m3.sculpt.smooth_target.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.smooth_target.options",
+                "enabled": true,
+                "reason": "Sculpt Mode: activate Smooth for the isolated active shape key. Show Tool Settings.",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.clone_target",
+            "kind": "command",
+            "label": "Copy Shape to Selected Vertices…",
+            "command": "sculpt.clone_target",
+            "enabled": true,
+            "reason": "Edit Mode: copy positions from a sibling shape key to the active target once.",
+            "children": [
+              {
+                "id": "m3.sculpt.clone_target.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.clone_target.options",
+                "enabled": true,
+                "reason": "Edit Mode: copy positions from a sibling shape key to the active target once.",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.mask_target",
+            "kind": "command",
+            "label": "Paint Active Shape Key Mask Weights",
+            "command": "sculpt.mask_target",
+            "enabled": true,
+            "reason": "Object Mode: paint the assigned vertex group. Zero hides the deformation.",
+            "children": [
+              {
+                "id": "m3.sculpt.mask_target.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.mask_target.options",
+                "enabled": true,
+                "reason": "Object Mode: paint the assigned vertex group. Zero hides the deformation. Show Tool Settings.",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "m3.sculpt.erase_target",
+            "kind": "command",
+            "label": "Restore Selected Vertices to Basis…",
+            "command": "sculpt.erase_target",
+            "enabled": true,
+            "reason": "Edit Mode: blend selected vertices of the active shape key toward Basis once.",
+            "children": [
+              {
+                "id": "m3.sculpt.erase_target.options",
+                "kind": "command",
+                "label": "Options",
+                "command": "sculpt.erase_target.options",
+                "enabled": true,
+                "reason": "Edit Mode: blend selected vertices of the active shape key toward Basis once.",
+                "children": []
+              }
+            ]
+          }
+        ],
+        "presentation": "list"
+      }
+    },
+    {
+      "parent": "context.modeling_object",
+      "offset": 7,
+      "entry": {
+        "id": "context.modeling_object.sculpt",
+        "kind": "command",
+        "label": "Sculpt Tool",
+        "command": "object.modeling_sculpt",
+        "enabled": true,
+        "reason": "Enter Sculpt Mode with the current native brush",
+        "children": [
+          {
+            "id": "context.modeling_object.sculpt.options",
+            "kind": "command",
+            "label": "Options",
+            "command": "object.modeling_sculpt_options",
+            "enabled": true,
+            "reason": "Enter Sculpt Mode and show Tool Settings",
+            "children": []
+          }
+        ],
+        "direction": "NW"
+      }
+    }
+  ]
+}

@@ -27,7 +27,7 @@ from .viewport_actions import (BOUNDS, BOUNDS_LABEL, CAMERA_ROWS, THIRDS, FRAME_
                                SELECTION_LABELS, SEQUENCE_TIME, VIEWPORT_HUD, VIEWPORT_HUD_LABEL,
                                SMOOTH_WIRE, SMOOTH_WIRE_LABEL, UNDOABLE_MOVEMENT, NO_SCENE_LIGHTS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
-from .sculpt_brushes import BRUSH_LABELS, STROKES
+from .workflows.workspaces import RETIRED_ROWS as RETIRED_WORKSPACES, WORKSPACE_MENU
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from . import window_preview
 from .menubar_actions import (ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, STEREO, STEREO_ACTIONS,
@@ -384,6 +384,10 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if reference.get('id') == 'modeling.mesh_tools':
+        return tuple(child for child in children if child['id'] != 'maya.modeling.mesh_tools.sculpting_tools')
+    if reference.get('id') == WORKSPACE_MENU:
+        return tuple(child for child in children if child['id'] not in RETIRED_WORKSPACES)
     if reference.get('id') == 'modeling.generate':
         return tuple(child for child in children if child['id'] not in {
             'maya.modeling.generate.cloud_services',
@@ -579,9 +583,7 @@ ADAPTED_LABELS = frozenset({
     'selection.fluid_domains', 'selection.particle_emitters', 'selection.rigid_bodies',
     'selection.rigid_constraints', 'selection.cloth_objects', 'selection.attached_hair',
     'display.hide_attached_hair', 'display.show_attached_hair',
-    *BRUSH_LABELS, *STROKES, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
-    'sculpt.smooth_target', 'sculpt.mask_target', 'sculpt.detail_filter',
-    'sculpt.clone_target', 'sculpt.erase_target',
+    'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
     'curve.sweep_copy',
     *FACE_MATERIAL_COMMANDS,
     'snap.live_target', 'display.surface_hulls', 'display.surface_cvs', 'display.lattice_points',

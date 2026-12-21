@@ -1,5 +1,13 @@
 # AxisMeld 修改日志
 
+## 2026-12-21 · R937 复查与 0.1.2 开发候选
+
+- 变换中轻按 X 锁轴、轻按 C 清约束，按住拖动保留临时吸附。状态栏按实际轴键、模式和当前手势更新。默认启用 Shift 拖动变换手柄的边界边、面挤出与物体复制。修正组件枢轴与工具交接。
+- Tool Settings 独立收入 Data。Maya 的 Properties 可见页签首项为 Common，顶栏与搜索并排。补齐组件编辑时的通道名称多选、统一输入和中键调值，限制 Alt 广播。区分工作区相同类型的多页状态。
+- 仅移除 Maya 专用雕刻适配。保留原生雕刻与多边形工具。清除工具说明里的通用工具架标题。增加独立可选的 NURBS Proto 准备器、曲线入口和隔离回读示例。
+- 修复保存副本与写入失败后的 UV 接缝恢复、个人配置边界、附加多边形预览、上报撤权以及安装回退。正常 Maya 保存仍清除接缝。
+- [审查、实窗、自动检查与待验项](compatibility/2026-12-21-0.1.2-review.md)。本轮初检包含 99 个脚本、变换和属性实窗、测试站浏览器 14 项。保留人工结果，未发布新下载。
+
 ## 2026-12-21 · R936 发布 0.1.1 试用版
 
 - [GitHub 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview)对应源码 `23a4503d26e` 和[成品验收](https://github.com/AngelHob/AxisMeld/blob/b4fe71b51f0f03ef73b68ec2c66d10916e0b13bd/docs/compatibility/2026-12-21-0.1.1-windows.md)。Windows x64 安装包、便携 ZIP 及两份 SHA-256 文件已公开。匿名完整回读四份附件后逐一对比哈希和本地成品。

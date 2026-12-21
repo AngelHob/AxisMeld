@@ -26,21 +26,22 @@ elif Path(sys.modules[_API].__file__).resolve() != _package_path:
 from _axismeld_input_audit_api.commands import (
     COMMANDS, MENU_SET_COMMANDS, RESERVED_KEYS, baseline_bindings, binding_events,
 )
+from _axismeld_input_audit_api import interaction_keys as keys, keymap
 from _axismeld_input_audit_api.keymap import (
-    CONTEXT_TARGETS, addon_conflicts, generate_keymaps, modeling_keymap, overlaps, validate_global_bindings,
+    CONTEXT_TARGETS, generate_keymaps, modeling_keymap, overlaps, validate_global_bindings,
 )
-from _axismeld_input_audit_api.modeling_registry import SPECS
-from _axismeld_input_audit_api.object_modeling_hotbox import OBJECT_BOUND_COMMANDS
 
 OUTPUT = ROOT / 'docs/compatibility/current-input-audit'
 REFERENCE = 'docs/maya-mapping/2026-09-14-m3-modeling-coverage.json'
 INPUT_REFERENCE = 'docs/reference/2026-10-11-input-reference.json'
-MODE_MAPS = {'OBJECT': 'Object Mode', 'EDIT_MESH': 'Mesh', 'EDIT_CURVE': 'Curve',
-             'EDIT_SURFACE': 'Curve', 'EDIT_LATTICE': 'Lattice'}
-AUDIT_MAPS = {'Object Mode', 'Mesh', 'Armature', 'Pose', 'Curve', 'Lattice', 'Object Non-modal',
+AUDIT_MAPS = {'Object Mode', 'Mesh', 'Armature', 'Pose', 'Curve', 'Lattice', 'Particle', 'Object Non-modal',
               '3D View', '3D View Generic', 'AxisMeld Hotbox', 'Window', 'Screen', 'Frames'}
 SEMANTIC_OPERATORS = {'axismeld.command', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
-                      'axismeld.select_all_bones', 'axismeld.panel_display'}
+                      'axismeld.select_all_bones', 'axismeld.panel_display', 'axismeld.bone_command',
+                      keymap.OBJECT_MESH_ENTRY, keymap.MASK_RETURN, keymap.BONE_INVERT,
+                      keymap.CONTROL_CLEAR, keymap.CONTROL_SELECT}
+PIVOT_OPERATORS = {keymap.COMPONENT_PIVOT, keymap.HELD_GESTURES['transform.edit_pivot']}
+GESTURES = {op: command for command, op in keymap.HELD_GESTURES.items() if op not in PIVOT_OPERATORS}
 PANEL_INPUTS = {'view.maximize_panel', 'view.focus_panel'}
 FOUR_MODE_INPUTS = {'view.swap_attribute_channel', 'selection.select_all'}
 KEY_LABELS = {'SPACE': 'Space', 'LEFTMOUSE': 'LMB', 'MIDDLEMOUSE': 'MMB', 'RIGHTMOUSE': 'RMB',
@@ -92,15 +93,34 @@ def load_input_reference():
     return json.loads((ROOT / INPUT_REFERENCE).read_text(encoding='utf-8'))
 
 
-# Independent specification of the public preset. Compare all inherited events,
-# properties, map metadata and ordering, including the fall-through scrub binding.
-TIMELINE_MAPS = {'Time Scrub': 'EMPTY', 'Dopesheet': 'DOPESHEET_EDITOR'}
+# Independent expectations for maps that also serve non-modeling contexts.
+# Check ordered native fallbacks, full properties and editable but inactive slots.
+TIMELINE_MAPS = {'Time Scrub', 'Dopesheet'}
+PAINT_MAPS = {'Sculpt', 'Vertex Paint', 'Weight Paint', 'Grease Pencil Draw Mode'}
+EDITOR_MAPS = {'View2D Buttons List', 'Outliner', 'Graph Editor', 'Image', 'Node Editor'}
+NEW_MAPS = {'AxisMeld Hotbox', '3D View Tool: Edit Mesh, Append to Polygon', '3D View Tool: Edit Mesh, Quad Draw'}
 
 
-def timeline_items(name, native):
-    def press(key, **modifiers):
-        return {'type': key, 'value': 'PRESS', **modifiers}
+def press(key, **modifiers):
+    return {'type': key, 'value': 'PRESS', **modifiers}
 
+
+def camera_cuts():
+    return [('axismeld.previous_camera_cut', press('LEFT_ARROW', ctrl=True), {'active': False}),
+            ('axismeld.next_camera_cut', press('RIGHT_ARROW', ctrl=True), {'active': False})]
+
+
+def inactive_commands():
+    """Entries exposed in Preferences without a default binding."""
+    for key in (*keys.TOOL_OPTION_KEYS, *keys.PERSONAL):
+        yield '3D View', key, press('NONE')
+    for key, (bracket, _, _) in keys.ARRANGEMENTS.items():
+        yield 'Object Mode', key, press(bracket, shift=True)
+    for key in keys.CAMERA_ACTIONS:
+        yield 'Object Mode', key, press('NONE')
+
+
+def timeline_items(name, native, bindings):
     def nav(command, key, **modifiers):
         return ('action.axismeld_time_navigation', press(key, **modifiers), {'properties': [('command', command)]})
 
@@ -111,8 +131,12 @@ def timeline_items(name, native):
             ('action.axismeld_select_time', press('LEFTMOUSE', shift=True), None),
             ('action.axismeld_select_time', press('LEFTMOUSE', shift=True, alt=True), None),
         ]
+    items = list(native)
+    column = ('action.select_column', press('K'), {'properties': [('mode', 'KEYS')]})
+    if column in items:
+        items.insert(items.index(column), ('axismeld.editor_scrub', bindings[keys.VIRTUAL_TIME], None))
     return [
-        *native,
+        *items,
         ('action.axismeld_reset_playback_range', press('BACK_SLASH', alt=True), None),
         nav('PREV_KEY', 'COMMA', repeat=True),
         nav('NEXT_KEY', 'PERIOD', repeat=True),
@@ -120,14 +144,92 @@ def timeline_items(name, native):
         nav('NEXT_FRAME', 'PERIOD', alt=True, repeat=True),
         nav('PLAY', 'V', alt=True),
         nav('START', 'V', alt=True, shift=True),
+        ('action.axismeld_add_bookmark', press('T', alt=True), {'properties': [('quick', False)]}),
+        ('action.axismeld_add_bookmark', press('T', alt=True, shift=True), {'properties': [('quick', True)]}),
+        ('action.axismeld_jump_bookmark', press('SEMI_COLON'), {'properties': [('direction', 'PREVIOUS')]}),
+        ('action.axismeld_jump_bookmark', press('QUOTE'), {'properties': [('direction', 'NEXT')]}),
+        ('action.axismeld_frame_bookmark', press('BACK_SLASH', shift=True), {'properties': [('relative', 'CURRENT')]}),
+        ('action.axismeld_frame_bookmark', press('SEMI_COLON', shift=True), {'properties': [('relative', 'PREVIOUS')]}),
+        ('action.axismeld_frame_bookmark', press('QUOTE', shift=True), {'properties': [('relative', 'NEXT')]}),
+        *camera_cuts(),
     ]
+
+
+def editor_items(name, native, bindings):
+    items = list(native)
+    if name in {'Outliner', 'View2D Buttons List'}:
+        items.append(('view2d.axismeld_fast_pan', press('MIDDLEMOUSE', ctrl=True, alt=True), None))
+        if name == 'Outliner':
+            reveal = ('outliner.show_active', press('F'), None)
+            if reveal in items:
+                items[items.index(reveal)] = (*reveal[:2], {'properties': [('axismeld_reveal', True)]})
+            items.append(('outliner.axismeld_hierarchy', {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}, None))
+    elif name == 'Graph Editor':
+        items.extend([('axismeld.graph_insert', press('I'), None),
+                      ('axismeld.key_mark_menu', press('S', shift=True), None),
+                      ('axismeld.editor_scrub', bindings[keys.VIRTUAL_TIME], None)])
+    elif name == 'Image':
+        items.extend([('axismeld.previous_render_slot', press('LEFT_ARROW', ctrl=True), None),
+                      ('axismeld.next_render_slot', press('RIGHT_ARROW', ctrl=True), None)])
+    elif name == 'Node Editor':
+        for operation, key in (('collapse', 'ONE'), ('connected', 'TWO'), ('all', 'THREE'),
+                               ('upstream', 'COMMA'), ('downstream', 'PERIOD'), ('both', 'SLASH'),
+                               ('zoom_in', 'EQUAL'), ('zoom_out', 'MINUS'), ('link', 'C')):
+            event = press(key, repeat=True) if operation.startswith('zoom') else press(key)
+            items.append(('axismeld.node_' + operation, event, None))
+    return items
+
+
+def paint_items(name, native, bindings):
+    items = list(native)
+    for key, command in zip('QWER', ('tool.select', 'transform.move', 'transform.rotate', 'transform.scale')):
+        # Protect brush and panel shortcuts. Only the original tool cycle or Draw's R goes second.
+        index = next((i for i, (op, event, _) in enumerate(items)
+                      if event == press(key) and (op == 'wm.tool_set_by_id' or
+                                                 (name == 'Grease Pencil Draw Mode' and op == 'transform.rotate'))),
+                     len(items))
+        items.insert(index, ('axismeld.return_tool', bindings[command], {'properties': [('command', command)]}))
+    return items
+
+
+def mode_order_matches(name, items, native, bindings):
+    """Validate the position of mode-specific handlers; their full arguments are checked separately."""
+    if name == 'Pose':
+        prefix = ['selection.select_all', 'view.swap_attribute_channel', 'time.virtual_slider',
+                  'time.start', 'time.play_pause', 'time.next_frame', 'time.prev_frame',
+                  'time.next_key', 'time.prev_key', 'view.cycle_rig_display']
+        suffix = ['selection.invert']
+    elif name == 'Armature':
+        prefix = ['time.virtual_slider']
+        native = [item for item in native if not any(overlaps(item[1], bindings[key]) for key in FOUR_MODE_INPUTS)]
+        suffix = ['view.swap_attribute_channel', 'selection.select_all', 'selection.toggle_component', 'selection.invert']
+    else:  # Particle
+        prefix, suffix = [], ['selection.toggle_component']
+    return ([command_id(item) for item in items[:len(prefix)]] == prefix and
+            items[len(prefix):-len(suffix)] == native and
+            [command_id(item) for item in items[-len(suffix):]] == suffix)
 
 
 def command_id(item):
     operator, _event, properties = item
+    values = dict((properties or {}).get('properties', ()))
     if operator in SEMANTIC_OPERATORS:
-        return dict((properties or {}).get('properties', ())).get('command')
-    return None
+        return values.get('command')
+    if operator in PIVOT_OPERATORS:
+        return keys.TOGGLE_PIVOT if values.get('toggle') else 'transform.edit_pivot'
+    return GESTURES.get(operator)
+
+
+def expected_properties(command, name):
+    if command == keys.TOGGLE_PIVOT:
+        return {'properties': [('toggle', True)]}
+    if command == keys.CAMERA_FRAME:
+        return {'properties': [('held', True)]}
+    if command == keys.VIRTUAL_TIME and name == 'Mesh':
+        return {'properties': [('fallback', 'KNIFE')]}
+    if command in keymap.HELD_GESTURES:
+        return None
+    return {'properties': [('command', command)]}
 
 
 def event_signature(event):
@@ -143,20 +245,16 @@ def input_label(event):
 
 
 def targets(command):
-    if command in PANEL_INPUTS:
-        return ['3D View Generic']
-    if command in FOUR_MODE_INPUTS:
-        return ['Armature', 'Mesh', 'Object Mode', 'Pose']
-    if command == 'hotbox.open':
-        return ['AxisMeld Hotbox']
-    if command in SPECS:
-        return sorted({MODE_MAPS[mode] for call in SPECS[command].calls
-                       for mode in call.modes if mode in MODE_MAPS})
-    if command in OBJECT_BOUND_COMMANDS:
-        return ['Object Mode']
-    if command in CONTEXT_TARGETS:
-        return sorted(CONTEXT_TARGETS[command])
-    return ['3D View'] if command.startswith('view.') else ['Mesh', 'Object Mode']
+    # The generator adds supplemental controls after the ordinary placements.
+    result = set(keymap.command_targets(command))
+    if command == keymap.MASK_TOGGLE:
+        result.update(keymap.MASK_MAPS.values())
+    if command == 'selection.invert':
+        result.update(keymap.BONE_MAPS)
+    if command == 'selection.clear':
+        result.update(keymap.CONTROL_MAPS.values())
+    result.update(name for name, commands in keymap.CONTROL_SELECTION.items() if command in commands)
+    return sorted(result)
 
 
 def references_for(command, reference, input_reference):
@@ -172,6 +270,11 @@ def references_for(command, reference, input_reference):
         if command in item['commands']:
             found.append({'document': INPUT_REFERENCE, 'identity': item['identity'],
                           'inputs': item['inputs'], 'notes': item['notes']})
+    for item in input_reference.get('conditional_actions', ()):
+        if command == item['command']:
+            found.append({'document': INPUT_REFERENCE, 'identity': 'useBrushResizeKeys',
+                          'inputs': [{'input': item['input'], 'source': item['source']}],
+                          'branches': item['branches'], 'notes': item['notes']})
     if found:
         return found
     document = ('docs/maya-mapping/2026-09-11-tool-marking-menus.md'
@@ -187,9 +290,13 @@ def interaction(command):
     if command in PANEL_INPUTS:
         return 'PRESS in the 3D View toggles the matching display mode. Plain Space still belongs to the view hotbox.'
     if command == 'view.swap_attribute_channel':
-        return 'Ctrl+A switches Properties and the Item sidebar in Object, Mesh Edit, Armature Edit and Pose.'
+        return 'Ctrl+A switches the active attribute and channel views in Object, Mesh Edit, Armature Edit and Pose.'
     if command == 'selection.select_all':
-        return 'Ctrl+Shift+A selects eligible objects, mesh components or bones. Pose retains native Weight Paint fallbacks.'
+        return 'Ctrl+Shift+A selects objects, components, controls or bones. Pose retains Weight Paint fallbacks.'
+    if command in keymap.PIVOT_KEYS:
+        return 'Hold D or toggle Insert for pivot editing. Mesh keeps annotation as the D fallback.'
+    if command == keys.VIRTUAL_TIME:
+        return 'K temporarily scrubs time. The mesh tap fallback selects Knife.'
     if command in MENU_SET_COMMANDS:
         return 'PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.'
     if command in {'tool.select', 'transform.move', 'transform.rotate', 'transform.scale'}:
@@ -223,49 +330,68 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
     input_reference = load_input_reference() if input_reference is None else input_reference
     rows, errors, inherited, removed, observed, details, auxiliary = [], [], [], [], [], [], []
     expected_contexts = {name: args for name, args, _content in base}
-    expected_contexts['AxisMeld Hotbox'] = {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'}
+    expected_contexts.update({name: {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'} for name in NEW_MAPS})
+    expected_inactive = {(name, command): event for name, command, event in inactive_commands()}
+    inactive = []
+    map_counts = Counter(name for name, _, _ in generated)
+    for name in sorted(expected_contexts):
+        if map_counts[name] != 1:
+            errors.append(f'missing or duplicated map: {name}')
     for name, args, content in generated:
+        if args != expected_contexts.get(name):
+            errors.append(f'unexpected map or context: {name}')
         for index, item in enumerate(content['items']):
             identifier = command_id(item)
             record = {'map': name, 'context': args, 'index': index, 'operator': item[0],
                       'event': item[1], 'properties': item[2]}
+            properties = item[2] or {}
+            owned = item[0].startswith('axismeld.') or '.axismeld_' in item[0]
+            if owned and properties.get('active', True) is False:
+                if not identifier and name not in {'Dopesheet', '3D View', 'Lattice'}:
+                    errors.append(f'unexpected inactive operator: {item[0]} / {name}')
+                inactive.append(record | {'status': 'inactive_template'})
+                if identifier:
+                    default = expected_inactive.pop((name, identifier), None)
+                    if (item[0] != 'axismeld.command' or item[1] != default or
+                            properties != {'active': False, 'properties': [('command', identifier)]}):
+                        errors.append(f'invalid inactive template: {identifier} / {name}')
+                continue
             if identifier:
                 observed.append((identifier, event_signature(item[1]), name))
                 details.append((identifier, event_signature(item[1]), record))
-                operator = 'axismeld.menu_set' if identifier in MENU_SET_COMMANDS else 'axismeld.command'
-                if identifier in PANEL_INPUTS:
-                    operator = 'axismeld.panel_display'
-                elif identifier == 'view.swap_attribute_channel':
-                    operator = 'axismeld.swap_attribute_channel'
-                elif identifier == 'selection.select_all' and name in {'Armature', 'Pose'}:
-                    operator = 'axismeld.select_all_bones'
-                if item[0] != operator:
+                if item[0] != keymap.command_operator(identifier, name):
                     errors.append(f'operator mismatch: {identifier} / {name} / {item[0]}')
-                if args != expected_contexts.get(name):
-                    errors.append(f'context mismatch: {identifier} / {name}')
-                if item[2] != {'properties': [('command', identifier)]}:
+                if item[2] != expected_properties(identifier, name):
                     errors.append(f'properties mismatch: {identifier} / {name}')
-            elif item[0].startswith(('axismeld.', 'action.axismeld_')):
-                if item[0].startswith('action.axismeld_') and (
-                        name not in TIMELINE_MAPS or args != expected_contexts.get(name)):
+            elif owned:
+                if item[0].startswith('action.axismeld_') and name not in TIMELINE_MAPS:
                     errors.append(f'wrong timeline context: {name}')
                 auxiliary.append(record | {'status': 'axismeld_owned_auxiliary'})
                 if item[0] in SEMANTIC_OPERATORS:
                     errors.append(f'missing command property: {name}')
+            elif any(key.startswith('axismeld_') for key, _ in properties.get('properties', ())):
+                auxiliary.append(record | {'status': 'native_with_axismeld_options'})
             elif name in AUDIT_MAPS or name.startswith('3D View Tool:'):
                 inherited.append(record | {'status': 'native_inherited_not_maya_verified'})
                 if name == '3D View' and any(overlaps(item[1], bindings[key]) for key in MENU_SET_COMMANDS):
                     errors.append(f'menu set conflict: {input_label(item[1])} / {name} / {item[0]}')
                 if name in {'Object Mode', 'Mesh'} and any(overlaps(item[1], bindings[key]) for key in FOUR_MODE_INPUTS):
                     errors.append(f'selection conflict: {input_label(item[1])} / {name} / {item[0]}')
+    for name, identifier in expected_inactive:
+        errors.append(f'missing inactive template: {identifier} / {name}')
     counts = Counter(observed)
     expected = set()
     for command, event in binding_events(bindings):
-        actual = sorted(name for owner, sig, name in observed
-                        if owner == command and sig == event_signature(event))
+        signature = event_signature(event)
+        placements = [record for owner, sig, record in details if owner == command and sig == signature]
+        actual = sorted(record['map'] for record in placements)
+        expected_event = dict(event, repeat=True) if command in keys.REPEAT else event
+        for record in placements:
+            if record['event'] != expected_event:
+                errors.append(f"event mismatch: {command} / {record['map']}")
         expected_maps = targets(command)
         for name in expected_maps:
-            key = (command, event_signature(event), name)
+            key = (command, signature, name)
             expected.add(key)
             if counts[key] == 0:
                 errors.append(f'missing: {command} / {input_label(event)} / {name}')
@@ -279,10 +405,11 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
                        else 'event_definition_difference') if reference_events else
                       'same_notation' if input_label(event) in reference_inputs else
                       'review_notation_or_difference' if reference_inputs else 'prose_reference_review')
+        if any('branches' in ref for ref in refs):
+            comparison = 'conditional_binding'
         rows.append({'command': command, 'label': COMMANDS[command].label, 'input': input_label(event),
                      'event': event, 'alias': event != bindings[command], 'expected_maps': expected_maps,
-                     'placements': actual, 'placement_details': [record for owner, sig, record in details
-                                                                 if owner == command and sig == event_signature(event)],
+                     'placements': actual, 'placement_details': placements,
                      'references': refs, 'reference_comparison': comparison,
                      'interaction': interaction(command), 'difference': COMMANDS[command].difference,
                      'manual_ledger': 'docs/compatibility/2026-09-14-manual-test-ledger.md'})
@@ -299,22 +426,28 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
             items = current['items'] if current else []
             if {command_id(item) for item in items[:2]} != PANEL_INPUTS or items[2:] != content['items']:
                 errors.append('3D View Generic must retain native shortcuts after both panel display items')
-        elif name in {'Armature', 'Pose'} and args == {'space_type': 'EMPTY', 'region_type': 'WINDOW'}:
-            items = current['items'] if current else []
-            if name == 'Pose':
-                # Poll can also enable this keymap in Weight Paint. The original fallback must come second.
-                if {command_id(item) for item in items[:2]} != FOUR_MODE_INPUTS or items[2:] != content['items']:
-                    errors.append('Pose native fallback changed or precedes a dedicated operator')
-            else:
-                native = [item for item in content['items'] if not any(
-                    overlaps(item[1], bindings[key]) for key in FOUR_MODE_INPUTS)]
-                if [item for item in items if command_id(item) not in FOUR_MODE_INPUTS] != native:
-                    errors.append('Armature map changed outside the two supported inputs')
-        elif name in TIMELINE_MAPS and args == {'space_type': TIMELINE_MAPS[name], 'region_type': 'WINDOW'}:
-            if current != dict(content, items=timeline_items(name, content['items'])):
+        elif name in {'Armature', 'Pose', 'Particle'}:
+            if current is None or not mode_order_matches(name, current['items'], content['items'], bindings):
+                errors.append(f'{name} native fallback or command order changed')
+        elif name in TIMELINE_MAPS:
+            if current != dict(content, items=timeline_items(name, content['items'], bindings)):
                 errors.append(f'timeline map changed outside the reviewed additions: {name}')
-            if sum(n == name and a == args for n, a, _ in generated) != 1:
-                errors.append(f'missing or duplicated timeline map: {name}')
+        elif name in EDITOR_MAPS:
+            if current != dict(content, items=editor_items(name, content['items'], bindings)):
+                errors.append(f'protected editor map changed: {name}')
+        elif name in PAINT_MAPS:
+            if current != dict(content, items=paint_items(name, content['items'], bindings)):
+                errors.append(f'protected paint map changed: {name}')
+        elif name == 'Lattice':
+            templates = [(f'axismeld.walk_control_{direction}', press(key, ctrl=True, repeat=True), {'active': False})
+                         for direction, key in (('in', 'PAGE_UP'), ('out', 'PAGE_DOWN'))]
+            if current is None or [item for item in current['items'] if item[0] in {
+                    'axismeld.walk_control_in', 'axismeld.walk_control_out'}] != templates:
+                errors.append('walk control templates changed: Lattice')
+        elif name == '3D View':
+            if current is None or [item for item in current['items'] if item[0] in {
+                    'axismeld.previous_camera_cut', 'axismeld.next_camera_cut'}] != camera_cuts():
+                errors.append('camera cut templates changed: 3D View')
         elif not allowed:
             protected += 1
             if current != content:
@@ -339,7 +472,8 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
             'counts': {'commands_with_default': len(bindings), 'bindings_including_aliases': len(rows),
                        'base_maps': len(base), 'generated_maps': len(generated),
                        'protected_maps_checked': protected, 'inherited_items': len(inherited),
-                       'removed_items': len(removed), 'owned_auxiliary_items': len(auxiliary)},
+                       'removed_items': len(removed), 'owned_auxiliary_items': len(auxiliary),
+                       'inactive_templates': len(inactive)},
             'bindings': rows,
             'reserved': [next((row for row in input_reference['reserved'] if row['key'] == key),
                               {'key': key, 'scope': 'unreviewed', 'reason': 'New reserved key needs reference review'}) |
@@ -349,10 +483,10 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
             'native_modal_inputs': input_reference['native_modal_inputs'],
             'reference_sources': input_reference['sources'],
             'native_boundaries': input_reference['native_boundaries'],
-            'inherited': inherited, 'owned_auxiliary': auxiliary, 'removed': removed, 'errors': errors,
+            'inherited': inherited, 'owned_auxiliary': auxiliary, 'inactive': inactive, 'removed': removed, 'errors': errors,
             'review_notes': [
                 'Shift+Space still toggles the asset shelf where the 3D View content-region poll rejects Maximize Panel.',
-                'Two Pose items take priority only in Pose mode. Keep both native selection items for Weight Paint.',
+                'Pose retains the ordered native keymap after its scoped overrides, including Weight Paint fallbacks.',
                 'Same-map RMB native fallback and Shift+RMB create/model dispatch are intentional; verify runtime predicates.',
                 'Shared Frames Space and mode/3D View overlaps need handler order and poll; equality is not proof of a bug.',
                 'Alt+LMB DOUBLE_CLICK edgering_select is removed by current PRESS ownership; requires modal event verification.',
@@ -379,8 +513,8 @@ def render_markdown(report):
                      row['command'], ', '.join(row['placements']), refs, row['reference_comparison']))) + ' |')
     lines += ['', '`same_event_definition` 仅表示与已核实的按键/修饰键/事件值相同；松键说明单独保留。'
               '`same_notation` 仅表示与已存输入文本相同；`review_notation_or_difference` 需要核对写法或差异；'
-              '`prose_reference_review` 需要读取所指文档。均不等于功能通过。', '',
-              '## 操纵器和时间轴的附加输入', '',
+              '`conditional_binding` 受 Maya 运行时选项影响。`prose_reference_review` 需要查阅对应文档。', '',
+              '## 操纵器、建模工具与其他编辑器的附加输入', '',
               '时间轴输入仅在对应区域生效。普通左键清除高亮后继续原生拖帧。键位依据见[时间滑块](../development/2026-12-17-time-slider.md)。', '',
               '| 输入 | 操作 | keymap |', '|---|---|---|']
     lines += ['| ' + ' | '.join(map(cell, (input_label(row['event']) + ' / ' + row['event']['value'],
@@ -388,6 +522,12 @@ def render_markdown(report):
                                          row['map']))) + ' |'
               for row in report['owned_auxiliary']
               for command in [dict((row['properties'] or {}).get('properties', ())).get('command')]]
+    lines += ['', '## 未启用的快捷键模板', '',
+              '这些按键只在首选项中提供配置入口。NONE 表示尚未分配按键。', '',
+              '| 建议按键 | 操作 | keymap |', '|---|---|---|']
+    for row in report['inactive']:
+        action = dict(row['properties'].get('properties', ())).get('command', row['operator'])
+        lines.append('| ' + ' | '.join(map(cell, (input_label(row['event']), action, row['map']))) + ' |')
     lines += ['', '## 原生变换中的持键输入', '',
               '这些按键没有全局 PRESS 命令；仅由原生变换会话拥有，单独按键不修改场景设置。', '',
               '| 持键 | 原生吸附 | 生效范围 |', '|---|---|---|']

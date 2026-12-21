@@ -11,7 +11,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from bpy.types import Operator
 from mathutils import Color
 from . import bridge_faces, empty_poly_build, object_cleanup, object_retopology, object_unsmooth
-from . import sculpt_detail_filter, sculpt_strokes, split_projected_copy, target_vertices
+from . import split_projected_copy
 from . import nurbs_control
 from . import subdiv_components, subdiv_smoothness, subdiv_visibility
 from . import connect_tool, create_polygon_options, transform_components, wedge_face
@@ -26,7 +26,7 @@ from .modeling_mesh import MESH_TOOL_IDS
 from .pick_walk import AXISMELD_OT_pick_walk_loop
 from .make_hole_copy import AXISMELD_OT_m3_make_hole_copy
 from . import crease_sets, crease_tool, reorder_vertices, subdiv_hole, transfer_vertex_order
-from . import mesh_conform, mesh_flip, paint_reduce_weights, paint_return, sculpt_entry, sculpt_options
+from . import mesh_conform, mesh_flip, paint_reduce_weights, paint_return
 from . import transfer_weight_paint
 from . import cleanup_selection, connect_edges, explicit_normals, polygon_filter, transfer_attributes, vertex_normal
 
@@ -1287,7 +1287,6 @@ SNAPSHOT_POLLS = (object_cleanup.can_start, object_unsmooth.can_start, object_re
 
 COMMAND_POLLS = {
     **vertex_bake_ui.COMMAND_POLLS, **vertex_keys.COMMAND_POLLS, **vertex_prelight.COMMAND_POLLS,
-    **target_vertices.COMMAND_POLLS,
     'mesh.merge_border_edges.options': mesh_parameters.border_poll,
     'mesh.create_polygon.options': create_polygon_options.AXISMELD_OT_create_polygon_options.poll,
     'tool.mesh_connect': connect_tool.can_activate,
@@ -1356,7 +1355,7 @@ COMMAND_POLLS = {
 }
 
 classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.classes,
-           *paint_return.classes, *transfer_weight_paint.classes, *sculpt_entry.classes, *sculpt_options.classes,
+           *paint_return.classes, *transfer_weight_paint.classes,
            *create_polygon_options.classes, *crease_tool.classes, *empty_poly_build.classes, *split_projected_copy.classes,
            *transform_components.classes, *object_retopology.classes, *object_unsmooth.classes,
            *bridge_faces.classes,
@@ -1382,6 +1381,6 @@ classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.clas
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_restore_vertex_lighting,
            AXISMELD_OT_m3_separate_shells,
            *_component_classes, *mesh_parameters.classes, *normal_options.classes, *vertex_normal.classes, *explicit_normals.classes,
-           *sculpt_detail_filter.classes, *sculpt_strokes.classes, *target_vertices.classes, *transfer_attributes.classes,
+           *transfer_attributes.classes,
            AXISMELD_OT_m3_modeling_toolkit, *cleanup_selection.classes, *object_cleanup.classes,
            *connect_edges.classes)

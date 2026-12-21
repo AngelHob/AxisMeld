@@ -64,7 +64,7 @@ class Workflows(unittest.TestCase):
                         <= wf.EDITORS.keys())
         self.assertTrue({'editor.' + key for key in wf.EDITORS} <= ACTIONS.keys())
         defaults = {en: keys.split() for en, _, keys in wf.SHELVES}
-        self.assertEqual(tuple(defaults), ('Curves', 'Surfaces', 'Poly Modeling', 'Sculpting', 'UV Editing',
+        self.assertEqual(tuple(defaults), ('Curves', 'Surfaces', 'Poly Modeling', 'UV Editing',
                                            'Rigging', 'Animation', 'Rendering', 'FX', 'Custom'))
         profile = {**defaults, 'Custom': ['move', 'move', '|', 'grid', 'quad', 'mode', '@OUTLINER', '@CONSOLE']}
         allowed = legacy | {'@' + key for key in editors} | {'|'}

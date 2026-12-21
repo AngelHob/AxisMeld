@@ -1338,6 +1338,11 @@ def _draw_item(layout, context, node, *, command_button=_command_button):
             caption = dict(text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
             if viewport.draw_item(layout, context, node, caption):
                 return
+    if kind == 'nurbs_panel':
+        op = layout.operator('axismeld.dock_page', text=node['label'], icon=node['icon'], translate=False)
+        op.page = node['label']
+        op.token = menubar_runtime.source_token(context)
+        return
     if kind == 'engine_selector':
         layout.prop_menu_enum(context.scene.render, 'engine', text=node['label'], icon=_icon(node))
         return
@@ -1544,6 +1549,11 @@ def _menu_nodes(context, identifier):
     # Keep old shelf IDs in _NODES. The two native history rows own the drag targets.
     nodes = [n for n in _NODES[identifier].get('children', ())
              if n['id'] not in {'menubar.command.edit.repeat_native', 'menubar.command.edit.adjust_last_operation'}]
+    if identifier == 'modeling.curves' and enabled(context):
+        from . import space_axismeld_dock as dock
+        if dock.nurbs_available():
+            nodes.append(dict(kind='nurbs_panel', id='axismeld.curves.nurbs_proto',
+                              label=dock.NURBS_PAGE, icon='CURVE_NCURVE'))
     if identifier == menubar_actions.ANIMATION_MENU:
         return menubar_actions.clip_rows(nodes)
     if identifier == WORKSPACE_MENU and enabled(context):

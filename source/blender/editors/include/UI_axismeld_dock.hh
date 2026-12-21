@@ -26,6 +26,8 @@ bool screen_maya_view_interface(const wmWindow *win);
 /** Refresh controls that captured a specific 3D pane before a quad-view change. */
 void screen_maya_view_source_changed(wmWindow *win, ScrArea *area);
 bool screen_maya_layout_locked(const wmWindow *win);
+/** A standalone sidebar retains a native 3D space solely for panel context. */
+bool screen_dock_is_sidebar_page(const ScrArea *area);
 /** An expanded strip containing multiple tabs, regardless of label compression. */
 bool screen_dock_wheel_hit(const wmWindow *win, const ScrArea *area, const int xy[2]);
 /** Empty editor header space may start a group drag, never an interactive control. */

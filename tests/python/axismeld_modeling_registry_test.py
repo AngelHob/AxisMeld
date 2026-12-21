@@ -131,6 +131,20 @@ class ModelingRegistryTest(unittest.TestCase):
         from axismeld.modeling_gaps import GAPS
         coverage = json.loads((ROOT / 'docs/maya-mapping/2026-09-14-m3-modeling-coverage.json').read_text(encoding='utf8'))
         self.assertEqual({entry['id'] for entry in coverage['native_commands']}, set(SPECS))
+        retired = coverage['retired_native_commands']
+        self.assertEqual(len(retired), 44)
+        self.assertEqual({row['id'] for row in retired},
+                         {'sculpt.' + name + suffix for suffix in ('', '.options') for name in (
+                             'sculpt', 'smooth', 'relax', 'grab', 'pinch', 'flatten', 'foamy', 'scrape',
+                             'wax', 'knife', 'smear', 'bulge', 'freeze', 'fill', 'spray', 'repeat', 'imprint',
+                             'detail_filter', 'clone_target', 'erase_target', 'smooth_target', 'mask_target')})
+        self.assertTrue(all(row['manual_status'] == '待人工测试' for row in retired))
+        self.assertFalse(any(key.startswith('sculpt.') or key in {'object.modeling_sculpt',
+                                                                  'object.modeling_sculpt_options'}
+                             for key in COMMANDS))
+        for key in ('mesh.conform', 'mesh.flip', 'deform.sculpt', 'deform.paint_blend_shape',
+                    'surface.sculpt_mesh_copy', 'tool.mesh_knife', 'tool.mesh_poly_build'):
+            self.assertIn(key, SPECS)
         rows = coverage['maya_actions']
         self.assertEqual(len({row['identity'] for row in rows}), len(rows))
         plans = set()
@@ -163,16 +177,20 @@ class ModelingRegistryTest(unittest.TestCase):
         for name, _args, content in result[:2]:
             self.assertIn(base[0][2]['items'][0], content['items'])
             tools = {'tool.select': 'Q', 'transform.move': 'W', 'transform.rotate': 'E',
-                     'transform.scale': 'R', 'tool.recent': 'Y', 'context.tool_hotbox': 'RIGHTMOUSE'}
+                     'transform.scale': 'R', 'tool.recent': 'Y', 'context.tool_hotbox': 'RIGHTMOUSE',
+                     'context.component_hotbox': 'RIGHTMOUSE'}
             if name == 'Curve':
                 tools['tool.component_mask'] = 'Q'
+                tools['context.modeling_hotbox'] = 'RIGHTMOUSE'
             seen = {}
             for operator, event, data in content['items']:
                 if operator == 'axismeld.command':
                     command = dict(data['properties'])['command']
                     if command in tools:
-                        if command == 'tool.component_mask':
-                            self.assertTrue(event.get('shift'))
+                        self.assertEqual(event['value'], 'PRESS')
+                        self.assertEqual({m for m in ('shift', 'ctrl', 'alt', 'oskey', 'hyper') if event.get(m)},
+                                         {'tool.component_mask': {'shift'}, 'context.modeling_hotbox': {'shift'},
+                                          'context.tool_hotbox': {'ctrl', 'shift'}}.get(command, set()))
                         self.assertNotIn(command, seen)
                         seen[command] = event['type']
                     else:

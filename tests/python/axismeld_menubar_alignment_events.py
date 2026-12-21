@@ -223,7 +223,8 @@ def suite():
     print('ACTUAL_DISABLED_SEMANTICS_PASS',flush=True)
     workspace_path=('Windows','Workspaces')
     tree=node_path(workspace_path)
-    placeholders=[n for n in tree['children'] if n['label'] in WORKSPACES]
+    assert not RETIRED_WORKSPACES.intersection(n['id'] for n in tree['children'])
+    placeholders=[n for n in tree['children'] if n.get('indicator')=='radio']
     assert tuple(n['label'] for n in placeholders)==WORKSPACES and all(n['kind']=='disabled' for n in placeholders)
     pixels,boxes=yield from open_path(workspace_path,'workspace-placeholders')
     positions=ordered(pixels,boxes,('Factory Workspaces',)+WORKSPACES+('Blender Workspaces','Switch Workspace'))
@@ -257,7 +258,14 @@ CHAPTERS = (
     ('Surfaces', ('Create','Construct','Edit NURBS Surfaces','Geometry','Topology','Control Points')),
     ('Deform', ('Create','Blender Deformers','Edit','Binding','Hook Transforms','Intermediate Objects','Weights','Vertex Groups','Deformer Sets (legacy)','Blender Hook Membership')),
 )
-WORKSPACES = ('General','Modeling - Standard','Modeling - Expert','Sculpting','Pose Sculpting','UV Editing','XGen','XGen - Interactive Groom','Rigging','Animation','Rendering - Standard','Rendering - Expert','MASH','Motion Graphics','Bifrost Fluids')
+from axismeld.menubar_reference import REFERENCE_MENUS
+RETIRED_WORKSPACES = {'maya.common.windows.workspaces.sculpting',
+                      'maya.common.windows.workspaces.pose_sculpting'}
+WINDOWS = next(n for n in REFERENCE_MENUS if n['id']=='common.windows')
+CAPTURE = next(n for n in WINDOWS['children'] if n['id']=='maya.common.windows.workspaces')
+WORKSPACES = tuple(n['label'] for n in CAPTURE['children']
+                   if n.get('indicator')=='radio' and n['id'] not in RETIRED_WORKSPACES)
+assert len(WORKSPACES)==13
 steps=suite()
 def tick():
     try:

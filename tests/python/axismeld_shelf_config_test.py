@@ -36,6 +36,40 @@ class ShelfConfigTest(unittest.TestCase):
         self.assertEqual(self.load()['Custom'], ['@UV'])
         self.assertFalse(self.path.parent.exists())
 
+    def test_stock_sculpting_page_only_is_retired(self):
+        self.allowed.update({'@ASSETS', '@PROPERTIES'})
+        self.path.parent.mkdir()
+        for items in (['@ASSETS', '@PROPERTIES'], [], ['knife', '|', 'move'],
+                      [config.appearance('@ASSETS', label='Browse'), '@PROPERTIES']):
+            with self.subTest(items=items):
+                pages = dict(self.defaults, Sculpting=items)
+                version = 2 if any(isinstance(item, dict) for item in items) else 1
+                raw = json.dumps(dict(schema_version=version, shelves=pages)).encode()
+                self.path.write_bytes(raw)
+                self.assertEqual(self.load(), self.defaults if items == ['@ASSETS', '@PROPERTIES'] else pages)
+                self.assertEqual(self.path.read_bytes(), raw)
+
+    def test_retired_sculpt_buttons_preserve_custom_page_and_polygon_knife(self):
+        self.path.parent.mkdir()
+        retired = sorted(config._retired_sculpt_keys())
+        self.assertEqual(len(set(retired)), 44)
+        prefix = 'maya.modeling.mesh_tools.sculpting_tools.'
+        self.assertIn('#' + prefix + 'knife_tool', retired)
+        self.assertIn('#axismeld.option:' + prefix + 'amplify_tool:command:sculpt.detail_filter.options', retired)
+        old = config.appearance(retired[0], label='Old')
+        keep = config.appearance('knife', label='Cuts')
+        pages = dict(self.defaults, Sculpting=[keep, *retired, '|', old, 'move'])
+        raw = json.dumps(dict(schema_version=2, shelves=pages)).encode()
+        self.path.write_bytes(raw)
+        self.assertEqual(self.load(), dict(self.defaults, Sculpting=[keep, '|', 'move']))
+        self.assertEqual(self.path.read_bytes(), raw)
+        with self.assertRaises(ValueError):
+            self.save(pages)
+        pages['Sculpting'].append('#' + prefix + 'unknown_tool')
+        self.path.write_text(json.dumps(dict(schema_version=2, shelves=pages)))
+        with self.assertRaises(ValueError):
+            self.load()
+
     def test_save_load_tabs_order_and_repeated_separators(self):
         shelves = self.load()
         shelves['自定义一'] = ['move', 'move', '|', '|', 'menu:edit.bevel']
@@ -74,6 +108,28 @@ class ShelfConfigTest(unittest.TestCase):
         shelves = {**self.defaults, **{str(i): ['move'] * 160 for i in range(30)}}
         self.save(shelves)
         self.assertEqual(self.load(), shelves)
+
+    def test_compact_profile_can_be_saved_and_edited_at_size_limit(self):
+        item = config.appearance('move', tip='x' * 120)
+        pages = dict(self.defaults, Custom=[item, item])
+        raw = json.dumps(dict(schema_version=2, shelves=pages), separators=(',', ':')).encode()
+        self.path.parent.mkdir()
+        self.path.write_bytes(raw)
+        with patch.object(config, 'MAX_BYTES', len(raw)):
+            loaded, revision = config.load_snapshot(self.path, self.defaults, self.allowed)
+            self.assertEqual(self.save(loaded), revision)
+            self.assertFalse(self.backup.exists())
+            loaded['Custom'].pop()
+            self.save(loaded)
+            self.assertEqual(self.load(), loaded)
+            self.assertEqual(self.backup.read_bytes(), raw)
+            saved = self.path.read_bytes()
+            with self.assertRaises(config.ShelfChangedError):
+                config.save(self.path, loaded, self.defaults, self.allowed, expected=revision)
+            with self.assertRaises(ValueError):
+                self.save(dict(pages, Custom=[item] * 3))
+            self.assertEqual(self.path.read_bytes(), saved)
+            self.assertEqual(self.backup.read_bytes(), raw)
 
     def test_invalid_config_is_never_overwritten(self):
         self.save(self.defaults)

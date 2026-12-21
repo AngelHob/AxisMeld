@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_on": "2026-12-15",
+  "reviewed_on": "2026-12-21",
   "baseline": "Maya 2026 vendor defaults; Windows; US punctuation notation",
   "scope": "Supplement the modeling reference with checked shortcuts for tools, menus and panel display. Input facts do not certify operation equivalence or human acceptance.",
   "sources": {
@@ -74,6 +74,22 @@
       "sha256": "fb0034016aad452dae3c0c612e4fea635602d6db78dafddd8d0d573117ccaac7",
       "checked": "2026-10-11",
       "redistribution": "Identity, line references and facts only; vendor source is not copied."
+    },
+    "artisan-named": {
+      "kind": "installed_vendor_default",
+      "product": "Maya 2026",
+      "relative_path": "others/artisanNamedCommandSetup.mel",
+      "sha256": "a3ef8b45a5c5eb144228c8cd1896c925756425fb8ff415201b978d1791778eea",
+      "checked": "2026-12-21",
+      "redistribution": "Identity, line references and facts only. Vendor source is not copied."
+    },
+    "modeling-brush-keys": {
+      "kind": "installed_vendor_default",
+      "product": "Maya 2026",
+      "relative_path": "others/drInit.mel",
+      "sha256": "903b45178ef175d7ded475b9069c9e8aa510c7d48ac57b7ef664db64ec86cebe",
+      "checked": "2026-12-21",
+      "redistribution": "Identity, line references and facts only. Vendor source is not copied."
     }
   },
   "maya_actions": [
@@ -721,6 +737,1592 @@
         }
       ],
       "notes": "Model panel popup modifier contract; content and context dispatch need separate verification."
+    },
+    {
+      "commands": [
+        "view.use_default_material"
+      ],
+      "identity": "ToggleUseDefaultMaterial",
+      "inputs": [
+        {
+          "input": "Ctrl+Shift+5",
+          "event": {
+            "type": "FIVE",
+            "value": "PRESS",
+            "ctrl": true,
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:379",
+            "named-commands:347",
+            "named-commands:348",
+            "runtime:19995",
+            "runtime:19983",
+            "runtime:19985",
+            "runtime:19991"
+          ]
+        }
+      ],
+      "notes": "Maya uses Ctrl+% on a US keyboard and toggles the default material of the model panel under the pointer or in focus."
+    },
+    {
+      "commands": [
+        "view.cycle_rig_display"
+      ],
+      "identity": "CycleDisplayMode",
+      "inputs": [
+        {
+          "input": "Alt+A",
+          "event": {
+            "type": "A",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:381",
+            "named-commands:387",
+            "named-commands:388",
+            "runtime:20118"
+          ]
+        }
+      ],
+      "notes": "Maya invokes CycleDisplayMode. The key alone does not specify which rig objects change."
+    },
+    {
+      "commands": [
+        "view.scene_lights"
+      ],
+      "identity": "DisplayLight",
+      "inputs": [
+        {
+          "input": "7",
+          "event": {
+            "type": "SEVEN",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:378",
+            "hotkeys:557",
+            "named-commands:352",
+            "named-commands:353",
+            "runtime:20021",
+            "runtime:20006"
+          ]
+        }
+      ],
+      "notes": "Maya enables all lights in the model panel. UV Editor assigns 7 separately."
+    },
+    {
+      "commands": [
+        "view.create_camera_from_view"
+      ],
+      "identity": "CreateCameraFromView",
+      "inputs": [
+        {
+          "input": "Ctrl+Shift+C",
+          "event": {
+            "type": "C",
+            "value": "PRESS",
+            "ctrl": true,
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:64",
+            "named-commands:1071",
+            "named-commands:1072",
+            "runtime:788"
+          ]
+        }
+      ],
+      "notes": "Uppercase C includes Shift on Windows. Maya creates a camera from the current view."
+    },
+    {
+      "commands": [
+        "view.persportho"
+      ],
+      "identity": "CameraModeToggle",
+      "inputs": [
+        {
+          "input": "Alt+P",
+          "event": {
+            "type": "P",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:275",
+            "named-commands:460",
+            "named-commands:461",
+            "runtime:813"
+          ]
+        }
+      ],
+      "notes": "The Maya command switches the camera projection."
+    },
+    {
+      "commands": [
+        "view.camera_pan_zoom"
+      ],
+      "identity": "TogglePanZoomPress",
+      "inputs": [
+        {
+          "input": "\\",
+          "event": {
+            "type": "BACK_SLASH",
+            "value": "PRESS"
+          },
+          "release": "RELEASE TogglePanZoomRelease. Deactivate camera pan/zoom.",
+          "source": [
+            "hotkeys:731",
+            "hotkeys:732",
+            "named-commands:446",
+            "named-commands:447",
+            "runtime:4302",
+            "named-commands:451",
+            "named-commands:452",
+            "runtime:4308"
+          ]
+        }
+      ],
+      "notes": "Maya registers separate press and release bindings for the backslash key."
+    },
+    {
+      "commands": [
+        "view.undo_view_change"
+      ],
+      "identity": "UndoViewChange",
+      "inputs": [
+        {
+          "input": "[",
+          "event": {
+            "type": "LEFT_BRACKET",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:268",
+            "named-commands:1075",
+            "named-commands:1076",
+            "runtime:849"
+          ]
+        },
+        {
+          "input": "Alt+Z",
+          "event": {
+            "type": "Z",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:270",
+            "named-commands:1075",
+            "named-commands:1076",
+            "runtime:849"
+          ]
+        }
+      ],
+      "notes": "Maya registers both the left bracket and Alt+Z for view undo."
+    },
+    {
+      "commands": [
+        "view.redo_view_change"
+      ],
+      "identity": "RedoViewChange",
+      "inputs": [
+        {
+          "input": "]",
+          "event": {
+            "type": "RIGHT_BRACKET",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:269",
+            "named-commands:1079",
+            "named-commands:1080",
+            "runtime:882"
+          ]
+        },
+        {
+          "input": "Alt+Y",
+          "event": {
+            "type": "Y",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:271",
+            "named-commands:1079",
+            "named-commands:1080",
+            "runtime:882"
+          ]
+        }
+      ],
+      "notes": "Maya registers both the right bracket and Alt+Y for view redo."
+    },
+    {
+      "commands": [
+        "view.default_view"
+      ],
+      "identity": "GoToDefaultView",
+      "inputs": [
+        {
+          "input": "Home",
+          "event": {
+            "type": "HOME",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:272",
+            "hotkeys:202",
+            "hotkeys:218",
+            "hotkeys:250",
+            "named-commands:1083",
+            "named-commands:1084",
+            "runtime:926"
+          ]
+        }
+      ],
+      "notes": "Home targets the default camera view on Windows. The macOS edit-mode mapping is separate."
+    },
+    {
+      "commands": [
+        "time.prev_key"
+      ],
+      "identity": "PreviousKey",
+      "inputs": [
+        {
+          "input": ",",
+          "event": {
+            "type": "COMMA",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:392",
+            "hotkeys:521",
+            "hotkeys:606",
+            "named-commands:790",
+            "named-commands:791",
+            "runtime:20966"
+          ]
+        }
+      ],
+      "notes": "Maya goes to the previous key. Node Editor and Hypershade use comma for graph traversal."
+    },
+    {
+      "commands": [
+        "time.next_key"
+      ],
+      "identity": "NextKey",
+      "inputs": [
+        {
+          "input": ".",
+          "event": {
+            "type": "PERIOD",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:394",
+            "hotkeys:524",
+            "hotkeys:607",
+            "named-commands:785",
+            "named-commands:786",
+            "runtime:20956"
+          ]
+        }
+      ],
+      "notes": "Maya goes to the next key. Node Editor and Hypershade use period for graph traversal."
+    },
+    {
+      "commands": [
+        "time.prev_frame"
+      ],
+      "identity": "PreviousFrame",
+      "inputs": [
+        {
+          "input": "Alt+,",
+          "event": {
+            "type": "COMMA",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:393",
+            "named-commands:780",
+            "named-commands:781",
+            "runtime:21000"
+          ]
+        }
+      ],
+      "notes": "Maya steps backward by frame."
+    },
+    {
+      "commands": [
+        "time.next_frame"
+      ],
+      "identity": "NextFrame",
+      "inputs": [
+        {
+          "input": "Alt+.",
+          "event": {
+            "type": "PERIOD",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:395",
+            "named-commands:775",
+            "named-commands:776",
+            "runtime:20990"
+          ]
+        }
+      ],
+      "notes": "Maya steps forward by frame."
+    },
+    {
+      "commands": [
+        "time.play_pause"
+      ],
+      "identity": "PlaybackToggle",
+      "inputs": [
+        {
+          "input": "Alt+V",
+          "event": {
+            "type": "V",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:366",
+            "named-commands:855",
+            "named-commands:856",
+            "runtime:21038"
+          ]
+        }
+      ],
+      "notes": "Maya toggles playback."
+    },
+    {
+      "commands": [
+        "time.start"
+      ],
+      "identity": "GoToMinFrame",
+      "inputs": [
+        {
+          "input": "Alt+Shift+V",
+          "event": {
+            "type": "V",
+            "value": "PRESS",
+            "alt": true,
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:367",
+            "named-commands:1304",
+            "named-commands:1305",
+            "runtime:21447"
+          ]
+        }
+      ],
+      "notes": "Uppercase V includes Shift. Maya goes to the minimum playback frame."
+    },
+    {
+      "commands": [
+        "selection.walk_up"
+      ],
+      "identity": "PickWalkUp",
+      "inputs": [
+        {
+          "input": "Up",
+          "event": {
+            "type": "UP_ARROW",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:398",
+            "hotkeys:532",
+            "named-commands:1242",
+            "named-commands:1243",
+            "runtime:21374"
+          ]
+        }
+      ],
+      "notes": "Up walks the hierarchy. Node Editor has its own graph traversal binding."
+    },
+    {
+      "commands": [
+        "selection.walk_down"
+      ],
+      "identity": "PickWalkDown",
+      "inputs": [
+        {
+          "input": "Down",
+          "event": {
+            "type": "DOWN_ARROW",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:399",
+            "hotkeys:533",
+            "named-commands:1246",
+            "named-commands:1247",
+            "runtime:21404"
+          ]
+        }
+      ],
+      "notes": "Down walks the hierarchy. Node Editor has its own graph traversal binding."
+    },
+    {
+      "commands": [
+        "selection.walk_left"
+      ],
+      "identity": "PickWalkLeft",
+      "inputs": [
+        {
+          "input": "Left",
+          "event": {
+            "type": "LEFT_ARROW",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:400",
+            "hotkeys:535",
+            "named-commands:1250",
+            "named-commands:1251",
+            "runtime:21410"
+          ]
+        }
+      ],
+      "notes": "Left walks the hierarchy. Node Editor has its own graph traversal binding."
+    },
+    {
+      "commands": [
+        "selection.walk_right"
+      ],
+      "identity": "PickWalkRight",
+      "inputs": [
+        {
+          "input": "Right",
+          "event": {
+            "type": "RIGHT_ARROW",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:401",
+            "hotkeys:534",
+            "named-commands:1254",
+            "named-commands:1255",
+            "runtime:21416"
+          ]
+        }
+      ],
+      "notes": "Right walks the hierarchy. Node Editor has its own graph traversal binding."
+    },
+    {
+      "commands": [
+        "create.repeat_under_mouse"
+      ],
+      "identity": "RepeatLastActionAtMousePosition",
+      "inputs": [
+        {
+          "input": "Shift+G",
+          "event": {
+            "type": "G",
+            "value": "PRESS",
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:397",
+            "named-commands:1300",
+            "named-commands:1301",
+            "runtime:21437"
+          ]
+        }
+      ],
+      "notes": "Maya repeats an action at the pointer. The release binding is explicitly empty."
+    },
+    {
+      "commands": [
+        "time.select_prev_key"
+      ],
+      "identity": "SelectPreviousKey",
+      "inputs": [
+        {
+          "input": "Ctrl+Alt+,",
+          "event": {
+            "type": "COMMA",
+            "value": "PRESS",
+            "ctrl": true,
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:390",
+            "named-commands:800",
+            "named-commands:801",
+            "runtime:20980"
+          ]
+        }
+      ],
+      "notes": "Maya selects the previous key. Comma alone changes time."
+    },
+    {
+      "commands": [
+        "time.select_next_key"
+      ],
+      "identity": "SelectNextKey",
+      "inputs": [
+        {
+          "input": "Ctrl+Alt+.",
+          "event": {
+            "type": "PERIOD",
+            "value": "PRESS",
+            "ctrl": true,
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:391",
+            "named-commands:795",
+            "named-commands:796",
+            "runtime:20973"
+          ]
+        }
+      ],
+      "notes": "Maya selects the next key. Period alone changes time."
+    },
+    {
+      "commands": [
+        "material.assign_new"
+      ],
+      "identity": "AssignNewMaterial",
+      "inputs": [
+        {
+          "input": "Shift+T",
+          "event": {
+            "type": "T",
+            "value": "PRESS",
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:739",
+            "named-commands:1903",
+            "named-commands:1904",
+            "runtime:18909"
+          ]
+        }
+      ],
+      "notes": "Uppercase T includes Shift. Maya opens the material assignment chooser."
+    },
+    {
+      "commands": [
+        "view.search_commands"
+      ],
+      "identity": "SearchEngine",
+      "inputs": [
+        {
+          "input": "Ctrl+F",
+          "event": {
+            "type": "F",
+            "value": "PRESS",
+            "ctrl": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:758",
+            "named-commands:2628",
+            "named-commands:2629",
+            "runtime:25424"
+          ]
+        }
+      ],
+      "notes": "Maya opens its command search."
+    },
+    {
+      "commands": [
+        "file.create_reference"
+      ],
+      "identity": "CreateReference",
+      "inputs": [
+        {
+          "input": "Ctrl+R",
+          "event": {
+            "type": "R",
+            "value": "PRESS",
+            "ctrl": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:82",
+            "hotkeys:753",
+            "named-commands:211",
+            "named-commands:262",
+            "named-commands:315",
+            "named-commands:316",
+            "runtime:681"
+          ]
+        }
+      ],
+      "notes": "The file command uses the matching entries in the paired named-command tables. Profiler uses Ctrl+R separately."
+    },
+    {
+      "commands": [
+        "window.main_menubar"
+      ],
+      "identity": "ToggleMainMenubar",
+      "inputs": [
+        {
+          "input": "Ctrl+M",
+          "event": {
+            "type": "M",
+            "value": "PRESS",
+            "ctrl": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:323",
+            "named-commands:1224",
+            "named-commands:1225",
+            "runtime:21250"
+          ]
+        }
+      ],
+      "notes": "Maya toggles the main menu bar."
+    },
+    {
+      "commands": [
+        "window.pane_menubars"
+      ],
+      "identity": "TogglePanelMenubar",
+      "inputs": [
+        {
+          "input": "Shift+M",
+          "event": {
+            "type": "M",
+            "value": "PRESS",
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:324",
+            "named-commands:1228",
+            "named-commands:1229",
+            "runtime:21259"
+          ]
+        }
+      ],
+      "notes": "Uppercase M includes Shift. Maya toggles panel menu bars."
+    },
+    {
+      "commands": [
+        "window.model_bars"
+      ],
+      "identity": "ToggleModelEditorBars",
+      "inputs": [
+        {
+          "input": "Ctrl+Shift+M",
+          "event": {
+            "type": "M",
+            "value": "PRESS",
+            "ctrl": true,
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:325",
+            "named-commands:1232",
+            "named-commands:1233",
+            "runtime:21266"
+          ]
+        }
+      ],
+      "notes": "Maya toggles the model editor bars across panels."
+    },
+    {
+      "commands": [
+        "hotbox.display_rows"
+      ],
+      "identity": "FullHotboxDisplay",
+      "inputs": [
+        {
+          "input": "Alt+M",
+          "event": {
+            "type": "M",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:322",
+            "named-commands:1236",
+            "named-commands:1237",
+            "runtime:21274"
+          ]
+        }
+      ],
+      "notes": "Maya assigns Alt+M to the hotbox display command."
+    },
+    {
+      "commands": [
+        "selection.grow_along_loop"
+      ],
+      "identity": "GrowLoopPolygonSelectionRegion",
+      "inputs": [
+        {
+          "input": "Ctrl+Shift+.",
+          "event": {
+            "type": "PERIOD",
+            "value": "PRESS",
+            "ctrl": true,
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:301",
+            "named-commands:1394",
+            "named-commands:1395",
+            "runtime:11009"
+          ]
+        }
+      ],
+      "notes": "Ctrl+> is Ctrl+Shift+Period on a US keyboard. Maya grows a polygon loop selection."
+    },
+    {
+      "commands": [
+        "selection.shrink_along_loop"
+      ],
+      "identity": "ShrinkLoopPolygonSelectionRegion",
+      "inputs": [
+        {
+          "input": "Ctrl+Shift+,",
+          "event": {
+            "type": "COMMA",
+            "value": "PRESS",
+            "ctrl": true,
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:303",
+            "named-commands:1402",
+            "named-commands:1403",
+            "runtime:11024"
+          ]
+        }
+      ],
+      "notes": "Ctrl+< is Ctrl+Shift+Comma on a US keyboard. Maya shrinks a polygon loop selection."
+    },
+    {
+      "commands": [
+        "display.wire_overlay"
+      ],
+      "identity": "ToggleWireframeOnShadedCmd",
+      "inputs": [
+        {
+          "input": "Alt+5",
+          "event": {
+            "type": "FIVE",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:772",
+            "named-commands:395",
+            "named-commands:396",
+            "runtime:20140"
+          ]
+        }
+      ],
+      "notes": "Maya toggles wireframe on shaded display."
+    },
+    {
+      "commands": [
+        "display.viewport_mesh"
+      ],
+      "identity": "TogglePolygonsOptionCmd",
+      "inputs": [
+        {
+          "input": "Alt+2",
+          "event": {
+            "type": "TWO",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:770",
+            "named-commands:399",
+            "named-commands:400",
+            "runtime:20145"
+          ]
+        }
+      ],
+      "notes": "Maya toggles the polygon visibility filter."
+    },
+    {
+      "commands": [
+        "display.viewport_curve"
+      ],
+      "identity": "ToggleNurbsCurvesOptionCmd",
+      "inputs": [
+        {
+          "input": "Alt+1",
+          "event": {
+            "type": "ONE",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:769",
+            "named-commands:407",
+            "named-commands:408",
+            "runtime:20155"
+          ]
+        }
+      ],
+      "notes": "Maya toggles NURBS curve visibility."
+    },
+    {
+      "commands": [
+        "display.viewport_image_planes"
+      ],
+      "identity": "ToggleImagePlaneOptionCmd",
+      "inputs": [
+        {
+          "input": "Alt+4",
+          "event": {
+            "type": "FOUR",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:771",
+            "named-commands:403",
+            "named-commands:404",
+            "runtime:20150"
+          ]
+        }
+      ],
+      "notes": "Maya toggles the image plane visibility filter."
+    },
+    {
+      "commands": [
+        "transform.show_manipulator"
+      ],
+      "identity": "ShowManipulators",
+      "inputs": [
+        {
+          "input": "T",
+          "event": {
+            "type": "T",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:349",
+            "hotkeys:111",
+            "hotkeys:119",
+            "hotkeys:169",
+            "hotkeys:178",
+            "named-commands:628",
+            "named-commands:629",
+            "runtime:20468"
+          ]
+        }
+      ],
+      "notes": "The general T binding selects the Show Manipulators tool. Editors can override T."
+    },
+    {
+      "commands": [
+        "transform.pixel_up"
+      ],
+      "identity": "MoveUp",
+      "inputs": [
+        {
+          "input": "Alt+Up",
+          "event": {
+            "type": "UP_ARROW",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:404",
+            "named-commands:1284",
+            "named-commands:1285",
+            "runtime:21308"
+          ]
+        }
+      ],
+      "notes": "Maya routes this upward motion through the active editor. A fixed pixel step is not established."
+    },
+    {
+      "commands": [
+        "transform.pixel_down"
+      ],
+      "identity": "MoveDown",
+      "inputs": [
+        {
+          "input": "Alt+Down",
+          "event": {
+            "type": "DOWN_ARROW",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:405",
+            "named-commands:1288",
+            "named-commands:1289",
+            "runtime:21314"
+          ]
+        }
+      ],
+      "notes": "Maya routes this downward motion through the active editor. A fixed pixel step is not established."
+    },
+    {
+      "commands": [
+        "transform.pixel_left"
+      ],
+      "identity": "MoveLeft",
+      "inputs": [
+        {
+          "input": "Alt+Left",
+          "event": {
+            "type": "LEFT_ARROW",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:406",
+            "named-commands:1292",
+            "named-commands:1293",
+            "runtime:21320"
+          ]
+        }
+      ],
+      "notes": "Maya routes this leftward motion through the active editor. A fixed pixel step is not established."
+    },
+    {
+      "commands": [
+        "transform.pixel_right"
+      ],
+      "identity": "MoveRight",
+      "inputs": [
+        {
+          "input": "Alt+Right",
+          "event": {
+            "type": "RIGHT_ARROW",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:407",
+            "named-commands:1296",
+            "named-commands:1297",
+            "runtime:21326"
+          ]
+        }
+      ],
+      "notes": "Maya routes this rightward motion through the active editor. A fixed pixel step is not established."
+    },
+    {
+      "commands": [
+        "mesh.preview_base"
+      ],
+      "identity": "LowQualityDisplay",
+      "inputs": [
+        {
+          "input": "1",
+          "event": {
+            "type": "ONE",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:371",
+            "hotkeys:179",
+            "hotkeys:507",
+            "named-commands:1344",
+            "named-commands:1345",
+            "runtime:21609"
+          ]
+        }
+      ],
+      "notes": "Maya requests display smoothness 1. Editor-specific mappings are separate."
+    },
+    {
+      "commands": [
+        "mesh.preview_both"
+      ],
+      "identity": "MediumQualityDisplay",
+      "inputs": [
+        {
+          "input": "2",
+          "event": {
+            "type": "TWO",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:372",
+            "hotkeys:180",
+            "hotkeys:508",
+            "named-commands:1348",
+            "named-commands:1349",
+            "runtime:21617"
+          ]
+        }
+      ],
+      "notes": "Maya requests display smoothness 2. Editor-specific mappings are separate."
+    },
+    {
+      "commands": [
+        "mesh.preview_smooth"
+      ],
+      "identity": "HighQualityDisplay",
+      "inputs": [
+        {
+          "input": "3",
+          "event": {
+            "type": "THREE",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:373",
+            "hotkeys:181",
+            "hotkeys:509",
+            "named-commands:1352",
+            "named-commands:1353",
+            "runtime:21625"
+          ]
+        }
+      ],
+      "notes": "Maya requests display smoothness 3. Editor-specific mappings are separate."
+    },
+    {
+      "commands": [
+        "display.preview_level_up"
+      ],
+      "identity": "SmoothingLevelIncrease",
+      "inputs": [
+        {
+          "input": "Page Up",
+          "event": {
+            "type": "PAGE_UP",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:712",
+            "named-commands:1448",
+            "named-commands:1449",
+            "runtime:5851"
+          ]
+        }
+      ],
+      "notes": "Maya increases the smoothing level."
+    },
+    {
+      "commands": [
+        "display.preview_level_down"
+      ],
+      "identity": "SmoothingLevelDecrease",
+      "inputs": [
+        {
+          "input": "Page Down",
+          "event": {
+            "type": "PAGE_DOWN",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:713",
+            "named-commands:1452",
+            "named-commands:1453",
+            "runtime:5857"
+          ]
+        }
+      ],
+      "notes": "Maya decreases the smoothing level."
+    },
+    {
+      "commands": [
+        "mesh.toggle_smooth_proxy"
+      ],
+      "identity": "SmoothingDisplayToggle",
+      "inputs": [
+        {
+          "input": "Ctrl+`",
+          "event": {
+            "type": "ACCENT_GRAVE",
+            "value": "PRESS",
+            "ctrl": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:707",
+            "named-commands:1440",
+            "named-commands:1441",
+            "runtime:5836"
+          ]
+        }
+      ],
+      "notes": "Maya toggles smooth proxy display with Ctrl and the grave accent key."
+    },
+    {
+      "commands": [
+        "mesh.show_smooth_proxy"
+      ],
+      "identity": "SmoothingDisplayShowBoth",
+      "inputs": [
+        {
+          "input": "Shift+`",
+          "event": {
+            "type": "ACCENT_GRAVE",
+            "value": "PRESS",
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:708",
+            "named-commands:1444",
+            "named-commands:1445",
+            "runtime:5845"
+          ]
+        }
+      ],
+      "notes": "Tilde is Shift+grave on a US keyboard. Maya shows both proxy displays."
+    },
+    {
+      "commands": [
+        "mesh.smooth_proxy.options"
+      ],
+      "identity": "SmoothProxy",
+      "inputs": [
+        {
+          "input": "Ctrl+Shift+`",
+          "event": {
+            "type": "ACCENT_GRAVE",
+            "value": "PRESS",
+            "ctrl": true,
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:709",
+            "named-commands:1412",
+            "named-commands:1413",
+            "runtime:10894",
+            "runtime:10893",
+            "runtime:10899",
+            "runtime:10900"
+          ]
+        }
+      ],
+      "notes": "Maya binds Ctrl+tilde to SmoothProxy. SmoothProxyOptions is a separate command. AxisMeld intentionally opens its options dialog."
+    },
+    {
+      "commands": [
+        "tool.component_mask"
+      ],
+      "identity": "SelectComponentToolMarkingMenu",
+      "inputs": [
+        {
+          "input": "Shift+Q",
+          "event": {
+            "type": "Q",
+            "value": "PRESS",
+            "shift": true
+          },
+          "release": "RELEASE SelectComponentToolMarkingMenuPopDown. Close the component marking menu.",
+          "source": [
+            "hotkeys:320",
+            "named-commands:658",
+            "named-commands:659",
+            "runtime:20604",
+            "named-commands:663",
+            "named-commands:664",
+            "runtime:20610"
+          ]
+        }
+      ],
+      "notes": "Maya opens the component selection marking menu with Shift+Q."
+    },
+    {
+      "commands": [
+        "tool.polygon_mask"
+      ],
+      "identity": "SelectPolygonToolMarkingMenu",
+      "inputs": [
+        {
+          "input": "Alt+Q",
+          "event": {
+            "type": "Q",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "RELEASE SelectPolygonToolMarkingMenuPopDown. Close the polygon marking menu.",
+          "source": [
+            "hotkeys:321",
+            "named-commands:668",
+            "named-commands:669",
+            "runtime:20618",
+            "named-commands:673",
+            "named-commands:674",
+            "runtime:20624"
+          ]
+        }
+      ],
+      "notes": "Maya opens the polygon selection marking menu with Alt+Q."
+    },
+    {
+      "commands": [
+        "display.isolate_selected"
+      ],
+      "identity": "SelectIsolate",
+      "inputs": [
+        {
+          "input": "Shift+I",
+          "event": {
+            "type": "I",
+            "value": "PRESS",
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:385",
+            "named-commands:441",
+            "named-commands:442",
+            "runtime:21672",
+            "runtime:21665",
+            "runtime:21666",
+            "runtime:21668"
+          ]
+        }
+      ],
+      "notes": "Maya enables isolate select with a nonempty selection and disables it with an empty selection in the focused model panel."
+    },
+    {
+      "commands": [
+        "display.displacement_preview"
+      ],
+      "identity": "ToggleDisplacement",
+      "inputs": [
+        {
+          "input": "Alt+3",
+          "event": {
+            "type": "THREE",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:374",
+            "named-commands:1356",
+            "named-commands:1357",
+            "runtime:21633"
+          ]
+        }
+      ],
+      "notes": "Maya toggles displacement display."
+    },
+    {
+      "commands": [
+        "view.cycle_background"
+      ],
+      "identity": "CycleBackgroundColor",
+      "inputs": [
+        {
+          "input": "Alt+B",
+          "event": {
+            "type": "B",
+            "value": "PRESS",
+            "alt": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:703",
+            "named-commands:429",
+            "named-commands:430",
+            "runtime:4282"
+          ]
+        }
+      ],
+      "notes": "Maya cycles the background color."
+    },
+    {
+      "commands": [
+        "tool.recent"
+      ],
+      "identity": "NonSacredTool",
+      "inputs": [
+        {
+          "input": "Y",
+          "event": {
+            "type": "Y",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:350",
+            "hotkeys:120",
+            "hotkeys:159",
+            "named-commands:643",
+            "named-commands:644",
+            "runtime:20498"
+          ]
+        }
+      ],
+      "notes": "Maya reactivates the stored non-sacred tool when available. Timeline editors can override Y."
+    },
+    {
+      "commands": [
+        "time.virtual_slider"
+      ],
+      "identity": "TimeDraggerToolActivate",
+      "inputs": [
+        {
+          "input": "K",
+          "event": {
+            "type": "K",
+            "value": "PRESS"
+          },
+          "release": "RELEASE TimeDraggerToolDeactivate. Restore the prior tool context.",
+          "source": [
+            "hotkeys:368",
+            "named-commands:1202",
+            "named-commands:1203",
+            "runtime:20659",
+            "named-commands:1206",
+            "named-commands:1207",
+            "runtime:20665",
+            "runtime:20657",
+            "runtime:20658",
+            "runtime:20664"
+          ]
+        }
+      ],
+      "notes": "Maya activates the time dragger while K is held."
+    },
+    {
+      "commands": [
+        "transform.toggle_pivot"
+      ],
+      "identity": "EnterEditMode",
+      "inputs": [
+        {
+          "input": "Insert",
+          "event": {
+            "type": "INSERT",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:259",
+            "hotkeys:202",
+            "hotkeys:250",
+            "named-commands:573",
+            "named-commands:574",
+            "runtime:20448"
+          ]
+        }
+      ],
+      "notes": "Insert invokes edit mode in the non-macOS branch. D uses a separate pair of bindings."
+    },
+    {
+      "commands": [
+        "view.manipulator_larger"
+      ],
+      "identity": "IncreaseManipulatorSize",
+      "inputs": [
+        {
+          "input": "=",
+          "event": {
+            "type": "EQUAL",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:419",
+            "hotkeys:514",
+            "hotkeys:603",
+            "named-commands:1123",
+            "named-commands:1124",
+            "runtime:21701"
+          ]
+        },
+        {
+          "input": "Shift+=",
+          "event": {
+            "type": "EQUAL",
+            "value": "PRESS",
+            "shift": true
+          },
+          "release": "",
+          "source": [
+            "hotkeys:420",
+            "named-commands:1123",
+            "named-commands:1124",
+            "runtime:21701"
+          ]
+        }
+      ],
+      "notes": "Maya registers both equals and plus. Plus is Shift+equals on a US keyboard."
+    },
+    {
+      "commands": [
+        "view.manipulator_smaller"
+      ],
+      "identity": "DecreaseManipulatorSize",
+      "inputs": [
+        {
+          "input": "-",
+          "event": {
+            "type": "MINUS",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:418",
+            "hotkeys:515",
+            "hotkeys:604",
+            "named-commands:1126",
+            "named-commands:1127",
+            "runtime:21709"
+          ]
+        }
+      ],
+      "notes": "Maya reduces the manipulator size. Node Editor and Hypershade use minus for zoom."
+    },
+    {
+      "commands": [
+        "transform.edit_pivot"
+      ],
+      "identity": "EnterEditModePress",
+      "inputs": [
+        {
+          "input": "D",
+          "event": {
+            "type": "D",
+            "value": "PRESS"
+          },
+          "release": "RELEASE EnterEditModeRelease. Send edit-mode button up.",
+          "source": [
+            "hotkeys:389",
+            "named-commands:578",
+            "named-commands:579",
+            "runtime:20454",
+            "named-commands:583",
+            "named-commands:584",
+            "runtime:20460",
+            "runtime:20453",
+            "runtime:20459"
+          ]
+        }
+      ],
+      "notes": "Maya binds D to the edit-mode button-down and button-up pair. Insert is a separate command."
+    },
+    {
+      "commands": [
+        "view.material_preview"
+      ],
+      "identity": "DisplayShadedAndTextured",
+      "inputs": [
+        {
+          "input": "6",
+          "event": {
+            "type": "SIX",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:377",
+            "hotkeys:560",
+            "named-commands:343",
+            "named-commands:344",
+            "runtime:19975"
+          ]
+        }
+      ],
+      "notes": "Maya selects shaded and textured display. UV Editor assigns 6 separately."
+    }
+  ],
+  "conditional_actions": [
+    {
+      "command": "selection.soft",
+      "status": "conditional",
+      "input": "B",
+      "named_commands": {
+        "PRESS": "artisanModifyUpperRadius_press",
+        "RELEASE": "artisanModifyUpperRadius_release"
+      },
+      "source": [
+        "hotkeys:468",
+        "hotkeys:469",
+        "modeling-brush-keys:3630",
+        "modeling-brush-keys:3631",
+        "modeling-brush-keys:6046"
+      ],
+      "branches": [
+        {
+          "condition": "useBrushResizeKeys enabled when the modeling callback runs",
+          "PRESS": "dR_softSelStickyPress",
+          "RELEASE": "dR_softSelStickyRelease",
+          "source": [
+            "modeling-brush-keys:3632",
+            "modeling-brush-keys:3633"
+          ]
+        },
+        {
+          "condition": "Artisan initial bindings or useBrushResizeKeys disabled when the callback runs",
+          "PRESS": "ModifyUpperRadiusPress",
+          "RELEASE": "ModifyUpperRadiusRelease",
+          "source": [
+            "artisan-named:761",
+            "artisan-named:762",
+            "artisan-named:766",
+            "artisan-named:767",
+            "modeling-brush-keys:3635",
+            "modeling-brush-keys:3636",
+            "runtime:21958",
+            "runtime:21959",
+            "runtime:21964",
+            "runtime:21965"
+          ]
+        }
+      ],
+      "notes": "The callback chooses the pair using a runtime option. Neither the effective option value nor tap and drag semantics have been verified in Maya. Other editors and tools have separate B mappings. Keep this out of unconditional event matches.",
+      "project_evidence": [
+        "docs/development/2026-12-19-soft-selection.md:7",
+        "docs/development/2026-12-19-proportional-controls.md:9"
+      ]
     }
   ],
   "reserved": [

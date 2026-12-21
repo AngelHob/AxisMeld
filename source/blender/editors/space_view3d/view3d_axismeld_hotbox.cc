@@ -988,9 +988,6 @@ static void enable_preselected_object_command(MenuNode &node)
     else if (node.command == "object.modeling_fill_holes") {
       node.reason = "Fill simple boundary holes on one editable mesh";
     }
-    else if (node.command.starts_with("object.modeling_sculpt")) {
-      node.reason = "Enter Sculpt Mode with the current native brush";
-    }
     else if (node.command.starts_with("object.modeling_edge_angle") ||
              node.command == "object.modeling_harden_edges" ||
              node.command == "object.modeling_soften_edges")

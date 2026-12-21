@@ -6320,6 +6320,11 @@ class VIEW3D_PT_active_tool(Panel, ToolActivePanelHelper):
     # See comment below.
     # bl_options = {'HIDE_HEADER'}
 
+    def draw_header(self, context):
+        # This editor's existing panel header stays visible even with the tool collapsed.
+        if context.area.ui_type == 'AXISMELD_TOOL_SETTINGS':
+            self.layout.template_header()
+
     # Don't show in properties editor.
     @classmethod
     def poll(cls, context):
