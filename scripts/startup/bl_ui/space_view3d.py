@@ -6457,7 +6457,7 @@ class VIEW3D_PT_collections(Panel):
 
     def _draw_collection(self, layout, view_layer, use_local_collections, collection, index, *,
                          draw_members=None, draw_actions=None, order_children=None, draw_name=None,
-                         stack_layer=False):
+                         stack_layer=False, row_layout=None):
         need_separator = index
         # A display-only sibling order must not renumber Blender's hide/isolate targets.
         # Count all children, including excluded ones, and recurse in native order.
@@ -6473,24 +6473,23 @@ class VIEW3D_PT_collections(Panel):
             if child.collection.hide_viewport:
                 continue
 
-            if need_separator:
+            if need_separator and row_layout is None:
                 layout.separator()
                 need_separator = False
 
             icon = 'BLANK1'
-            # has_objects = True
-            if child.has_selected_objects(view_layer):
-                icon = 'LAYER_ACTIVE'
-            elif child.has_objects():
-                icon = 'LAYER_USED'
-            else:
-                # has_objects = False
-                pass
+            if row_layout is None:
+                if child.has_selected_objects(view_layer):
+                    icon = 'LAYER_ACTIVE'
+                elif child.has_objects():
+                    icon = 'LAYER_USED'
 
             # The combined Channel Box keeps its controls together at the leading
             # edge. Only the eye is disabled by a hidden parent. Ordinary Blender
             # collections retain the original split and the trailing eye.
-            if draw_actions is not None:
+            if row_layout is not None:
+                subrow, eye = row_layout(layout, child)
+            elif draw_actions is not None:
                 group = layout.column(align=True) if stack_layer else layout
                 row = group.row(align=True)
                 row.use_property_split = False
@@ -6518,7 +6517,7 @@ class VIEW3D_PT_collections(Panel):
                     translate=draw_members is None,
                 ).collection_index = child_index
 
-            if draw_actions is None:
+            if draw_actions is None and row_layout is None:
                 sub = row.split()
                 eye = sub.row(align=True)
                 eye.alignment = 'RIGHT'

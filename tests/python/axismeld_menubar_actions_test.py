@@ -58,6 +58,7 @@ def fixture():
     bpy=NS(ops=NS(object=object_ops,wm=wm,screen=screen_ops),context=ctx,app=NS(background=False))
     sys.modules['bpy']=bpy
     sys.modules['bl_ui.space_axismeld_layout'] = NS(is_maya_panel=lambda c: c.maya and not c.screen.is_temporary)
+    sys.modules['bl_ui.space_outliner'] = NS(init_maya_outliner=lambda s: setattr(s, 'use_filter_collection', False))
     return importlib.import_module(PACKAGE+'.menubar_actions'),bpy,ctx
 
 class MenubarActionsTest(unittest.TestCase):
@@ -198,6 +199,9 @@ class MenubarActionsTest(unittest.TestCase):
         bpy.ops.wm.window_new.callback = create
         self.assertEqual(mod.run(ctx, 'editor.outliner'), {'FINISHED'})
         self.assertEqual(target.screen.areas[0].type, 'OUTLINER')
+        space = target.screen.areas[0].spaces.active
+        self.assertFalse(space.use_filter_collection)
+        space.use_filter_collection = True  # Explicit user change after creation.
         header = target.screen.areas[0].regions[0]
         self.assertEqual(header.alignment, 'TOP')
         header.alignment = 'BOTTOM'  # User flips it after creation.
@@ -205,10 +209,32 @@ class MenubarActionsTest(unittest.TestCase):
             lookup.callback = lambda: result
             self.assertEqual(mod.run(ctx, 'editor.outliner'), result)
         self.assertEqual(len(bpy.ops.wm.window_new.calls), 1)
+        self.assertTrue(space.use_filter_collection)
         self.assertEqual(header.alignment, 'BOTTOM')
         self.assertEqual(bpy.ops.wm.window_close.calls, [])
         self.assertEqual(lookup.calls, [(('EXEC_DEFAULT', False), {'libraries': False})] * 3)
         self.assertEqual(ctx.area.type, 'VIEW_3D')
+
+    def test_reference_and_compatibility_windows_keep_native_defaults(self):
+        for maya in (True, False):
+            mod, bpy, ctx = fixture()
+            ctx.maya = maya
+            target = child_window(ctx.window)
+            space = target.screen.areas[0].spaces.active
+            space.use_filter_collection = True
+
+            def create():
+                ctx.window_manager.windows.append(target)
+                return {'FINISHED'}
+
+            bpy.ops.wm.window_new.callback = create
+            if maya:
+                # The library editor calls _open_editor directly.
+                result = mod._open_editor(ctx, 'editor.outliner')
+            else:
+                result = mod.run(ctx, 'editor.outliner')
+            self.assertEqual(result, {'FINISHED'})
+            self.assertTrue(space.use_filter_collection)
 
     def test_existing_reference_outliner_does_not_retarget_or_duplicate(self):
         mod, bpy, ctx = fixture()

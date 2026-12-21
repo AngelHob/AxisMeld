@@ -60,6 +60,102 @@ def state():
                     tuple(tuple(row) for row in o.matrix_world)) for o in C.scene.objects))
 
 
+def common_rows(window):
+    from bl_ui import space_axismeld_dock as dock, space_axismeld_layer_bar as bar
+    from bl_ui.space_axismeld_layer_edit import _button_origin
+
+    area = next(a for a in window.screen.areas if a.type == 'PROPERTIES')
+    region = next(r for r in area.regions if r.type == 'WINDOW')
+    root = window.scene.collection
+    cube, light = (window.scene.objects[key] for key in ('Cube', 'Light'))
+    original = root.children['Collection']
+    extra = bpy.data.collections.new('Details')
+    excluded = bpy.data.collections.new('Excluded')
+    root.children.link(extra)
+    root.children.link(excluded)
+    original.children.link(extra)
+    other = bpy.data.scenes.new('Other')
+    for owner in (root, extra, excluded, other.collection):
+        owner.objects.link(cube)
+    layer = window.view_layer
+    layer.layer_collection.children[excluded.name].exclude = True
+    extra.hide_viewport = True
+    layer.update()
+    yield
+    assert list(dock._direct_collections(root, cube)) == [root, original, extra, excluded]
+    assert list(dock._direct_collections(other.collection, light)) == []
+    extra.hide_viewport = False
+    root.objects.unlink(cube)
+    layer.update()
+    yield
+    assert list(dock._direct_collections(root, cube)) == [original, extra, excluded]
+    with C.temp_override(window=window, area=area, region=region):
+        item = layer.layer_collection.children[extra.name]
+        origin = _button_origin(C, item)
+        token = bar._identity(item)
+        color = bpy.ops.axismeld.layer_color
+        assert color(token=token, origin=origin, tag='COLOR_04') == {'FINISHED'}
+        assert extra.color_tag == 'COLOR_04'
+        assert color(token=token, origin=origin, tag='COLOR_04') == {'CANCELLED'}
+        extra.name = 'New Details'
+        assert color(token=token, origin=origin, tag='NONE') == {'CANCELLED'}
+        assert extra.color_tag == 'COLOR_04'
+        assert color(token=token, origin=_button_origin(C, item), tag='NONE') == {'FINISHED'}
+        assert extra.color_tag == 'NONE'
+        light.select_set(True)
+        cube.select_set(False)
+        layer.objects.active = light
+        for extend in (True, False):
+            result = bpy.ops.axismeld.layer_members(
+                'INVOKE_DEFAULT', token=str(extra.session_uid), row_request=bar._request(C, item),
+                extend_selection=extend)
+            assert result == {'FINISHED'} and cube.select_get() and light.select_get() == extend
+        assert list(dock._direct_collections(root, cube)) == [original, extra, excluded]
+    print('OUTLINER_CASE direct links, color, stale popup and selection', flush=True)
+    yield from common_order(window, area, region, extra)
+
+
+def common_order(window, area, region, extra):
+    """Catch a drag handle on the first row stealing clicks from the next."""
+    from bl_ui import space_axismeld_layer_bar as bar
+
+    scale = C.preferences.system.ui_scale
+    parent = window.view_layer.layer_collection
+    # Fresh Maya layout, lower 26% dedicated to Display / Anim.
+    first = region.y + round(.26 * region.height - 83 * scale)
+    second = first - round(32 * scale)
+    grip = region.x + region.width - round(23 * scale)
+    camera = region.x + round(41 * scale)
+
+    def order():
+        with C.temp_override(window=window, area=area, region=region):
+            rows = bar._display(C).ordered(parent, enumerate(parent.children))
+            return [item.collection for _, item in rows]
+
+    def send(x, y, key='MOUSEMOVE', value='NOTHING'):
+        window.event_simulate(type=key, value=value, x=x, y=y)
+        yield
+        yield
+
+    yield
+    yield
+    start = order()
+    assert start[1] == extra
+    for hidden in (True, False):
+        yield from send(camera, second)
+        yield from send(camera, second, 'LEFTMOUSE', 'PRESS')
+        yield from send(camera, second, 'LEFTMOUSE', 'RELEASE')
+        assert extra.hide_render == hidden and not start[0].hide_render and order() == start
+    for button, source, target in (('LEFTMOUSE', second, first + 4), ('MIDDLEMOUSE', first, second - 4)):
+        yield from send(grip, source)
+        yield from send(grip, source, button, 'PRESS')
+        yield from send(grip, target)
+        yield from send(grip, target, button, 'RELEASE')
+        expected = [start[1], start[0], *start[2:]] if button == 'LEFTMOUSE' else start
+        assert order() == expected and [child.collection for child in parent.children] == start
+    print('OUTLINER_CASE second-row camera and sibling grips', flush=True)
+
+
 def suite():
     window = C.window_manager.windows[0]
     assert window.workspace.get('axismeld_maya_layout')
@@ -67,6 +163,8 @@ def suite():
     region = next(r for r in area.regions if r.type == 'WINDOW')
     space = area.spaces.active
     op = bpy.ops.outliner.axismeld_display
+    assert space.use_filter_object and space.use_filter_children
+    assert not space.use_filter_collection and not space.use_filter_object_content
 
     def override():
         return C.temp_override(window=window, area=area, region=region)
@@ -117,20 +215,21 @@ def suite():
     print('OUTLINER_CASE presets and show_active', flush=True)
 
     drawn = []
-    original = ui._draw_maya_display
+    original = ui._draw_tree_presets
 
-    def record(layout, context):
-        original(layout, context)
-        drawn.append(context.preferences.view.language)
+    def record(layout, context, presets):
+        original(layout, context, presets)
+        if presets == ('HIERARCHY', 'COLLECTIONS'):
+            drawn.append(context.preferences.view.language)
 
-    ui._draw_maya_display = record
+    ui._draw_tree_presets = record
     try:
         for lang in ('en_US', 'zh_HANS'):
             C.preferences.view.language = lang
             C.preferences.view.use_translate_interface = True
             yield
             with override():
-                assert bpy.ops.wm.call_menu(name='OUTLINER_MT_context_menu_view') in ({'INTERFACE'}, {'FINISHED'})
+                assert bpy.ops.wm.call_menu(name='OUTLINER_MT_axismeld_display') in ({'INTERFACE'}, {'FINISHED'})
             yield
             yield
             assert lang in drawn, drawn
@@ -142,8 +241,9 @@ def suite():
             yield
             print('OUTLINER_CASE menu', lang, flush=True)
     finally:
-        ui._draw_maya_display = original
+        ui._draw_tree_presets = original
     assert state() == before
+    yield from common_rows(window)
 
 
 steps = suite()

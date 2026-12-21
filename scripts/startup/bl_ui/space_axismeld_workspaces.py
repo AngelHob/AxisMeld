@@ -16,6 +16,7 @@ from axismeld.workflows.workspaces import (PRESETS, REMOVE_CURRENT, RETIRED_PRES
 from . import space_axismeld_layout as general
 from . import space_axismeld_menubar as bar
 from . import space_axismeld_workspace_options as menu_options
+from .space_outliner import workspace_outliners
 
 _t = general._t
 _state = None
@@ -85,7 +86,9 @@ def _capture_screen(context, window):
         if bpy.ops.workspace.axismeld_capture('EXEC_DEFAULT', False) != {'FINISHED'}:
             raise config.WorkspaceError('Finish the current editor operation before saving')
         try:
-            return json.loads(manager.axismeld_layout_buffer)
+            layout = json.loads(manager.axismeld_layout_buffer)
+            workspace_outliners(window.screen, layout, capture=True)
+            return layout
         finally:
             manager.axismeld_layout_buffer = ''
 
@@ -227,6 +230,7 @@ def _finish(context, parent, data, screens, incoming):
         opened = [w for w in _children(context, parent) if w.as_pointer() not in before]
         if len(opened) != 1 or len(opened[0].screen.areas) != len(saved['screen']['areas']):
             raise config.WorkspaceError('Floating editor fell back to a single view')
+        workspace_outliners(opened[0].screen, saved['screen'])
     # These are newly switched, unused duplicates of the incoming main screen.
     # Their outgoing screens are owned by the previous workspace, not discarded.
     for extra in remaining.values():
@@ -363,6 +367,11 @@ def _restore(context, data, profile=''):
     # The switch is queued. Capture the original only after native validation.
     _remember(context)
     workspace = next(ws for ws in bpy.data.workspaces if ws.session_uid not in before)
+    # Only a factory layout or an older unnamed preset needs new defaults.
+    # Old personal profiles had no Outliner flags and retain Blender's values.
+    layouts = [data['main'], *(child['screen'] for child in saved)]
+    for screen, layout in zip(workspace.screens, layouts):
+        workspace_outliners(screen, layout, default=layout is data['main'] and bool(key) and not profile)
     if key:
         workspace['axismeld_builtin'] = key
     _settings(workspace, data.get('settings', {}))
@@ -375,6 +384,22 @@ def _enabled(context):
                 context.preferences.view.use_axismeld_blender_ui)
 
 
+def _same_startup(context, session):
+    current = _capture(context, context.window)
+    if current == session:
+        return True
+    # Older snapshots did not record these flags. If everything else matches,
+    # keep the actual editors from startup.blend, including their selections.
+    from axismeld.workspace_exchange import OUTLINER_FILTERS
+    for screen in (current['main'], *(w['screen'] for w in current['windows'])):
+        for box in screen['areas']:
+            for page in box['spaces']:
+                if page['type'] == 'OUTLINER':
+                    for key in OUTLINER_FILTERS:
+                        page.pop(key, None)
+    return current == session
+
+
 def restore_startup(context):
     if not _enabled(context) or _live:
         return False
@@ -385,7 +410,7 @@ def restore_startup(context):
         if state['session']:
             # A customized startup.blend is still startup. Keep its layout if
             # unchanged and bind the personal name without adding a duplicate.
-            if general._tagged(context.workspace) and _capture(context, context.window) == state['session']:
+            if general._tagged(context.workspace) and _same_startup(context, state['session']):
                 _schedule(context.window, context.workspace, state['session'], state['last'])
             else:
                 _restore(context, state['session'], state['last'])

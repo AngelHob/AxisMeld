@@ -387,6 +387,7 @@ class AXISMELD_OT_layer_properties(Operator):
 
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     row_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    rename_only: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     collection_name: StringProperty(options={'SKIP_SAVE'})
     color_tag: EnumProperty(items=_COLOR_ITEMS, options={'SKIP_SAVE'})
     wire_mode: EnumProperty(items=_wire_modes, options={'SKIP_SAVE'})
@@ -413,6 +414,10 @@ class AXISMELD_OT_layer_properties(Operator):
         if not self._original:
             return {'CANCELLED'}
         self.collection_name, self.color_tag, saved = self._original[-3:]
+        if self.rename_only:
+            return context.window_manager.invoke_props_dialog(
+                self, width=260, title=_t(context, 'Rename Collection', '重命名集合'),
+                confirm_text=_t(context, 'Rename', '重命名'))
         self.wire_mode = 'OFF'
         self._colors = _palette(context)
         self.wire_index = self.color_tag if self.color_tag in self._colors else next(iter(self._colors), 'KEEP')
@@ -431,6 +436,10 @@ class AXISMELD_OT_layer_properties(Operator):
     def draw(self, context):
         layout = self.layout
         layout.context_string_set('axismeld_pinned_attribute', '1')
+        if self.rename_only:
+            layout.activate_init = True
+            layout.prop(self, 'collection_name', text='')
+            return
         layout.prop(self, 'collection_name', text=_t(context, 'Name', '名称'), translate=False)
         layout.label(text=_t(context, 'Collection Color Tag', '集合颜色标签'), translate=False)
         layout.row(align=True).prop(self, 'color_tag', expand=True, icon_only=True)
@@ -479,20 +488,21 @@ class AXISMELD_OT_layer_properties(Operator):
             self.report({'WARNING'}, _t(context, 'Enter a name of 1–255 UTF-8 bytes', '名称需占 1–255 个 UTF-8 字节'))
             return {'CANCELLED'}
         try:
-            desired = self._desired(context, saved)
+            desired = saved if self.rename_only else self._desired(context, saved)
         except ValueError as exc:
             self.report({'WARNING'}, str(exc))
             return {'CANCELLED'}
-        if (name, self.color_tag, desired) == (old_name, old_tag, saved):
+        tag = old_tag if self.rename_only else self.color_tag
+        if (name, tag, desired) == (old_name, old_tag, saved):
             return {'CANCELLED'}
         collection = _target(context, self.token, self.row_request)
         try:
             if name != old_name:
                 # Preserve Blender's automatic collision suffix.
                 collection.name = name
-            if self.color_tag != old_tag:
-                collection.color_tag = self.color_tag
-                if collection.color_tag != self.color_tag:
+            if tag != old_tag:
+                collection.color_tag = tag
+                if collection.color_tag != tag:
                     raise RuntimeError
             if desired != saved:
                 _write_wire(collection, desired)
@@ -570,6 +580,122 @@ def draw_edit_actions(layout, context, collection, request=''):
                  translate=False, icon='INFO')
 
 
+class AXISMELD_OT_layer_color(Operator):
+    """Edit a collection tag without changing object colors, selection or wireframe overrides."""
+    bl_idname = 'axismeld.layer_color'
+    bl_label = 'Collection Color'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    origin: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    tag: EnumProperty(items=_COLOR_ITEMS, options={'HIDDEN', 'SKIP_SAVE'})
+    _icons = None
+    _colors = {}
+
+    @classmethod
+    def unregister(cls):
+        if cls._icons is not None:
+            from bpy.utils import previews
+            previews.remove(cls._icons)
+            cls._icons = None
+            cls._colors.clear()
+
+    @classmethod
+    def swatch(cls, context, key):
+        # Reuse at most nine icons. The tag colors are user-theme data.
+        if cls._icons is None:
+            from bpy.utils import previews
+            cls._icons = previews.new()
+        rgb = ((.55, .55, .55) if key == 'NONE' else
+               tuple(context.preferences.themes[0].collection_color[int(key[-2:]) - 1].color))
+        if key not in cls._icons:
+            cls._icons.new(key)
+        icon = cls._icons[key]
+        if cls._colors.get(key) != rgb:
+            icon.icon_size = (32, 32)
+            icon.icon_pixels_float = (*rgb, 1.0) * (32 * 32)
+            cls._colors[key] = rgb
+        return icon.icon_id
+
+    def _collection(self, context):
+        from .space_axismeld_layer_bar import _row
+        if not is_common(context.area) or not _layer_host(context):
+            return None
+        _, layer = _row(context, self.token)
+        if layer and _writable(layer.collection) and self.origin == _button_origin(context, layer):
+            return layer.collection
+        return None
+
+    def invoke(self, context, event):
+        if self._collection(context) is None:
+            return {'CANCELLED'}
+        return context.window_manager.invoke_popup(self, width=214)
+
+    def draw(self, context):
+        collection = self._collection(context)
+        if collection is None:
+            return
+        self.layout.label(text=collection.name, translate=False)
+        row = self.layout.row(align=True)
+        row.operator_context = 'EXEC_DEFAULT'
+        for key, *_ in _COLOR_ITEMS:
+            icon = {'icon': 'X'} if key == 'NONE' else {'icon_value': self.swatch(context, key)}
+            op = row.operator(self.bl_idname, text='', depress=collection.color_tag == key, **icon)
+            op.token, op.origin, op.tag = self.token, self.origin, key
+
+    def execute(self, context):
+        collection = self._collection(context)
+        if not collection or not self.properties.is_property_set('tag') or collection.color_tag == self.tag:
+            return {'CANCELLED'}
+        collection.color_tag = self.tag
+        _redraw_views(context)
+        return {'FINISHED'}
+
+
+def _draw_swatch(layout, layer):
+    from .space_axismeld_layer_bar import _identity
+    button = layout.row(align=True)
+    button.enabled = _writable(layer.collection)
+    button.operator_context = 'INVOKE_DEFAULT'
+    icon = AXISMELD_OT_layer_color.swatch(bpy.context, layer.collection.color_tag)
+    op = button.operator('axismeld.layer_color', text='', icon_value=icon, emboss=False)
+    op.token, op.origin = _identity(layer), _button_origin(bpy.context, layer)
+
+
+def common_row(layout, layer, *, width, draw_grip, prepare_row):
+    # Panel and box insets consume 26 logical pixels. Keep the four display
+    # buttons together. The title moves below them only in narrow regions.
+    cell = 20
+    display_width = 4 * cell
+    tools_width = 2 * cell
+    available = max(1, width - 26)
+    narrow = width < 210
+    prepare_row(layout, layer)
+    box = layout.box().column(align=True)
+    line = box.split(factor=min(.8, display_width / available), align=True)
+    visibility = line.column(align=True).split(align=True)
+    eye = visibility.row(align=True)
+    render = visibility.row(align=True)
+    render.enabled = _writable(layer.collection)
+    render.prop(layer.collection, 'hide_render', text='', emboss=False)
+    playback.draw_button(visibility, bpy.context, layer)
+    layer_type.draw_button(visibility, bpy.context, layer)
+    right = line.column(align=True)
+    if narrow:
+        controls = right.row(align=True)
+        controls.alignment = 'RIGHT'
+        title = box
+    else:
+        rest = right.split(factor=1.0 - tools_width / (available - display_width), align=True)
+        title = rest.column(align=True)
+        controls = rest.column(align=True).split(align=True)
+    _draw_swatch(controls, layer)
+    draw_grip(controls.row(align=True))
+    name = title.row(align=True)
+    name.alignment = 'LEFT'
+    return name, eye
+
+
 def draw_actions(row, layer):
     from .space_axismeld_layer_bar import _identity
 
@@ -593,5 +719,6 @@ classes = (
     AXISMELD_OT_layer_create,
     AXISMELD_OT_layer_edit,
     AXISMELD_OT_layer_properties,
+    AXISMELD_OT_layer_color,
     VIEW3D_MT_axismeld_layer_edit,
 )

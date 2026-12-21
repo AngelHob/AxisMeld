@@ -674,14 +674,18 @@ def focus_outliner(*, libraries=False):
     return {'FINISHED'} if result == {'FINISHED'} else {'CANCELLED'}
 
 
-def align_new_editor_header(context):
+def initialize_new_editor(context, *, hierarchy=False):
     """Only for a newly created single-editor child, never a reused or detached area."""
     import bpy
     from bl_ui.space_axismeld_layout import is_maya_panel
 
     area = context.area
-    if (not area or area.type == 'VIEW_3D' or not context.window.parent or not is_maya_panel(context) or
-            not area.spaces.active.show_region_header):
+    if not area or area.type == 'VIEW_3D' or not context.window.parent or not is_maya_panel(context):
+        return
+    if hierarchy and area.type == 'OUTLINER':
+        from bl_ui.space_outliner import init_maya_outliner
+        init_maya_outliner(area.spaces.active)
+    if not area.spaces.active.show_region_header:
         return
     header = next((r for r in area.regions if r.type == 'HEADER'), None)
     if not header or header.alignment != 'BOTTOM':
@@ -694,7 +698,7 @@ def align_new_editor_header(context):
                 bpy.ops.screen.region_flip('EXEC_DEFAULT', False)
 
 
-def _open_editor(context, key, *, group=None):
+def _open_editor(context, key, *, group=None, hierarchy=False):
     import bpy
     manager = context.window_manager
     subject = None
@@ -759,7 +763,7 @@ def _open_editor(context, key, *, group=None):
                     raise RuntimeError('UV editor subtype did not change')
             if area.type != area_type:
                 raise RuntimeError('Editor type did not change')
-            align_new_editor_header(bpy.context)
+            initialize_new_editor(bpy.context, hierarchy=hierarchy)
         return {'FINISHED'}
     except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
         # Only the uniquely identified window created by this call is closed.
@@ -863,6 +867,8 @@ def run(context, key, *, hotbox=False):
         result = focus_outliner()
         if result is not None:
             return result
+        # Reference Editor also uses _open_editor, but needs native library filters.
+        return _open_editor(context, key, hierarchy=True)
     if key.startswith('editor.'):
         return _open_editor(context, 'editor.nla' if key == 'editor.trax' else key)
     _, name, props, _, _, _ = _CREATES[key[7:]]

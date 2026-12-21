@@ -467,6 +467,7 @@ struct AxisMeldRowDrag {
   std::string source;
   std::string stamp;
   int xy[2] = {};
+  bool left_grip = false;
   bool moved = false;
 };
 
@@ -6456,6 +6457,12 @@ static bool axismeld_point_context(bContext *C, const HandleButtonData &data)
 }
 
 /* Display layers and NLA tracks share the gesture, not their ordering or data model. */
+static bool axismeld_layer_order_grip(const Button *but)
+{
+  return but && but->icon == ICON_GRIP && but->optype &&
+         STREQ(but->optype->idname, "AXISMELD_OT_row_reorder");
+}
+
 static bool axismeld_order_enabled(const Button *but)
 {
   return but && but->context && !but->block->handle && !block_is_menu(but->block) &&
@@ -6473,6 +6480,14 @@ static bool axismeld_order_begin(bContext *C, Button *but, const wmEvent *event)
   if (!kind || (*kind != "TRACK" && *kind != "LAYER")) {
     return false;
   }
+  /* Layout context can also be inherited by unrelated buttons further down
+   * the list. Only the actual grip owns a left drag, never a sibling control. */
+  if (event->type == LEFTMOUSE && (*kind != "LAYER" || !axismeld_layer_order_grip(but))) {
+    return false;
+  }
+  if (*kind == "LAYER" && !axismeld_layer_order_grip(but) && !axismeld_layer_name_button(but)) {
+    return false;
+  }
   const auto key = button_context_string_get(but, "axismeld_order_key");
   const auto stamp = button_context_string_get(but, "axismeld_order_stamp");
   if (!key || key->is_empty() || !stamp || stamp->is_empty() ||
@@ -6481,6 +6496,7 @@ static bool axismeld_order_begin(bContext *C, Button *but, const wmEvent *event)
     return false;
   }
   data.axismeld_order = std::make_shared<AxisMeldRowDrag>();
+  data.axismeld_order->left_grip = event->type == LEFTMOUSE;
   data.axismeld_order->kind = kind->c_str();
   data.axismeld_order->source = key->c_str();
   data.axismeld_order->stamp = stamp->c_str();
@@ -6493,7 +6509,9 @@ static bool axismeld_order_begin(bContext *C, Button *but, const wmEvent *event)
 static std::optional<StringRefNull> axismeld_order_key(const Button *but,
                                                       const AxisMeldRowDrag &drag)
 {
-  if (!axismeld_order_enabled(but)) {
+  if (!axismeld_order_enabled(but) ||
+      (drag.kind == "LAYER" && !axismeld_layer_order_grip(but) && !axismeld_layer_name_button(but)))
+  {
     return std::nullopt;
   }
   const auto kind = button_context_string_get(but, "axismeld_order_kind");
@@ -6564,11 +6582,13 @@ static void axismeld_order_event(bContext *C, Button *but, const wmEvent *event)
 {
   HandleButtonData &data = *but->active;
   AxisMeldRowDrag &drag = *data.axismeld_order;
-  const bool release = event->type == MIDDLEMOUSE && event->val == KM_RELEASE;
+  const bool release = event->type == (drag.left_grip ? LEFTMOUSE : MIDDLEMOUSE) &&
+                       event->val == KM_RELEASE;
   const bool cancel = !axismeld_point_context(C, data) ||
                       ELEM(event->type, WINDEACTIVATE, EVT_BUT_CANCEL, EVT_ESCKEY) ||
                       (event->val == KM_PRESS &&
-                       (ISKEYBOARD(event->type) || ELEM(event->type, LEFTMOUSE, RIGHTMOUSE))) ||
+                       (ISKEYBOARD(event->type) ||
+                        ELEM(event->type, LEFTMOUSE, RIGHTMOUSE, MIDDLEMOUSE))) ||
                       ((release || event->type == MOUSEMOVE) &&
                        (event->modifier || event->keymodifier));
   if (!cancel && (release || event->type == MOUSEMOVE)) {
@@ -6593,7 +6613,7 @@ static void axismeld_order_event(bContext *C, Button *but, const wmEvent *event)
     ED_region_tag_redraw_no_rebuild(data.region);
   }
   if (cancel || release) {
-    /* The source action (including rename) must never run on middle release. */
+    /* Neither the grip's click action nor the source name's rename action should run. */
     data.cancel = true;
     button_activate_state(C, but, BUTTON_STATE_EXIT);
   }
@@ -13106,8 +13126,10 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
   int retval = WM_UI_HANDLER_CONTINUE;
 
   if (data->state == BUTTON_STATE_HIGHLIGHT) {
-    if (event->type == MIDDLEMOUSE && event->val == KM_PRESS && !event->modifier &&
-        !event->keymodifier && axismeld_order_begin(C, but, event))
+    if ((event->type == MIDDLEMOUSE ||
+         (event->type == LEFTMOUSE && axismeld_layer_order_grip(but))) &&
+        event->val == KM_PRESS && !event->modifier && !event->keymodifier &&
+        axismeld_order_begin(C, but, event))
     {
       return WM_UI_HANDLER_BREAK;
     }
