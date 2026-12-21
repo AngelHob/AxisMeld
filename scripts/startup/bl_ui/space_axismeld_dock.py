@@ -2141,16 +2141,16 @@ class AXISMELD_OT_layer_members(Operator):
             layer = context.view_layer.active_layer_collection
         else:
             layer = context.layer_collection
-        if (not layer or self.token != _layer_token(layer) or not layer.visible_get() or
-                not is_maya(context)):
+        if not layer or self.token != _layer_token(layer) or not is_maya(context):
             return {'CANCELLED'}
 
         # Only inspect membership on click. Keep the current viewport's selection restrictions,
         # including local view, hidden bases and objects with more than one collection path.
-        members = set(layer.collection.objects if self.direct_only else layer.collection.all_objects)
+        view_layer = context.view_layer
         with channel_host.source_view(context) as source:
-            if not source:
+            if not source or context.view_layer != view_layer or not layer.visible_get():
                 return {'CANCELLED'}
+            members = set(layer.collection.objects if self.direct_only else layer.collection.all_objects)
             targets = [obj for obj in context.selectable_objects if obj in members]
             selected = set(context.selected_objects)
         if not targets:
@@ -2376,7 +2376,7 @@ class VIEW3D_PT_axismeld_layers(_ChannelSidebar, Panel):
         from functools import partial
         from .space_view3d import VIEW3D_PT_collections
         from .space_axismeld_layer_edit import common_row, draw_actions
-        from .space_axismeld_layer_bar import collection_controls, name_control
+        from .space_axismeld_layer_bar import collection_controls, draw_local_eye, name_control
         context = bpy.context
         common = channel_host.is_common(context.area)
         members, order, grip, prepare_row = collection_controls(
@@ -2385,6 +2385,7 @@ class VIEW3D_PT_axismeld_layers(_ChannelSidebar, Panel):
         return VIEW3D_PT_collections._draw_collection(
             self, *args, draw_members=members, draw_actions=draw_actions, order_children=order,
             draw_name=name_control(context), stack_layer=width < 224,
+            draw_local_eye=draw_local_eye if common else None,
             row_layout=partial(common_row, width=width, draw_grip=grip, prepare_row=prepare_row) if common else None)
 
     def draw(self, context):

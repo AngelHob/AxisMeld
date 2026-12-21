@@ -339,6 +339,16 @@ def references(win, main):
     space.display_mode = 'LIBRARIES'
     space.filter_id_type = 'LIBRARY'
     space.use_filter_id_type = True
+    # Mix all three optional fields in one document. Neither the reference
+    # editor nor the Common visibility setting may inherit object filtering.
+    filters = dict(use_filter_object=True, use_filter_children=False, use_filter_collection=True,
+                   use_filter_object_content=True)
+    assert set(filters) == exchange.OUTLINER_FILTERS
+    outliner, = (a.spaces.active for a in win.screen.areas if a.type == 'OUTLINER' and a != extra)
+    for key, value in filters.items():
+        setattr(outliner, key, value)
+    props, = (a.spaces.active for a in win.screen.areas if a.type == 'PROPERTIES')
+    props.show_properties_common = False
     yield from wait()
 
     def verify(stage):
@@ -347,6 +357,20 @@ def references(win, main):
         assert sorted(s.display_mode for s in spaces) == ['LIBRARIES', 'VIEW_LAYER']
         ref, = (s for s in spaces if s.display_mode == 'LIBRARIES')
         assert ref.use_filter_id_type and ref.filter_id_type == 'LIBRARY'
+        regular, = (s for s in spaces if s.display_mode == 'VIEW_LAYER')
+        assert {k: getattr(regular, k) for k in filters} == filters
+        properties, = (a.spaces.active for a in win.screen.areas if a.type == 'PROPERTIES')
+        assert not properties.show_properties_common
+        captured = ws._capture_screen(ctx, win)
+        exchange._screen(captured)
+        pages = [p for area in captured['areas'] for p in area['spaces']]
+        ref_page, = (p for p in pages if p.get('reference_editor'))
+        ordinary, = (p for p in pages if p['type'] == 'OUTLINER' and p is not ref_page)
+        assert not exchange.OUTLINER_FILTERS.intersection(ref_page)
+        assert {k: ordinary[k] for k in filters} == filters
+        prop_page, = (p for p in pages if p['type'] == 'PROPERTIES')
+        assert prop_page['common_visible'] is False
+        log('PAGES', stage, filters, ref_page['reference_editor'], prop_page['common_visible'])
         view, = (a for a in win.screen.areas if a.type == 'VIEW_3D')
         with ctx.temp_override(window=win, area=view, region=region(view, 'WINDOW')):
             for libraries in (False, True):

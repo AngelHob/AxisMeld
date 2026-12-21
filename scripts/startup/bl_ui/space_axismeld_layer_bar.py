@@ -257,6 +257,7 @@ _ACTIONS = {
     'NAME_ISOLATE': ('Click Layer Names to Isolate (Blender)', '单击层名独显（Blender）'),
     'NEW_CURRENT': ('Offer to make new collections current when created here, for this session',
                     '本次会话从这里新建集合时，默认将其设为当前集合'),
+    'LOCAL_EYE': ('Toggle this collection in the source viewport', '仅在来源视口切换此集合的可见性'),
     'SELECT_EMPTY': ('Select listed rows with no objects or child collections. Nothing is deleted',
                      '选择没有物体和子集合的列表行，不删除任何内容'),
     **{key: labels[:2] for key, labels in _ROW_SELECTION.items()},
@@ -429,6 +430,8 @@ class AXISMELD_OT_layer_row(Operator):
             return {'FINISHED'} if _make_current(context, layer) else {'CANCELLED'}
         if self.source != repr(_source(context)):
             return {'CANCELLED'}
+        if self.action == 'LOCAL_EYE':
+            return _toggle_local_eye(context, self.token)
         state = _display(context, write=True)
         if self.action in _ROW_SELECTION:
             rows, enabled, revision = _row_selection(context, state)
@@ -476,6 +479,37 @@ def _button(row, source, action, token='', **kwargs):
     op = row.operator('axismeld.layer_row', translate=False, **kwargs)
     op.source, op.action, op.token = source, action, token
     return op
+
+
+def _toggle_local_eye(context, token):
+    # object.hide_collection falls back to global isolation outside a local
+    # View3D. Never pass a stale row index or run it in the Properties area.
+    if not is_common(context.area):
+        return {'CANCELLED'}
+    parent, child = _row(context, token)
+    if not child:
+        return {'CANCELLED'}
+    layer = context.view_layer
+    with _source_view(context) as area:
+        if (not area or context.view_layer != layer or not context.space_data.use_local_collections or
+                not parent.visible_get() or not bpy.ops.object.hide_collection.poll()):
+            return {'CANCELLED'}
+        index = _native_index(layer.layer_collection, child)
+        if index is None:
+            return {'CANCELLED'}
+        return bpy.ops.object.hide_collection('EXEC_DEFAULT', True, collection_index=index, toggle=True)
+
+
+def draw_local_eye(eye, parent, child):
+    context = bpy.context
+    layer = context.view_layer
+    with _source_view(context) as area:
+        valid = bool(area and context.view_layer == layer and context.space_data.use_local_collections)
+        enabled = valid and parent.visible_get()
+        visible = valid and child.visible_get()
+    eye.enabled = enabled
+    _button(eye, repr(_source(context)), 'LOCAL_EYE', _identity(child), text='',
+            icon='HIDE_OFF' if visible else 'HIDE_ON', emboss=False)
 
 
 def name_control(context):

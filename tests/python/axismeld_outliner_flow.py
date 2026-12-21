@@ -16,19 +16,28 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--native-double-click', action='store_true',
+                        help='Check Windows mouse dispatch in a separate private desktop')
     args = parser.parse_args()
     program = args.blender.resolve(strict=True)
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
-    cmd = [str(program), '--offline-mode', '--disable-autoexec', '--enable-event-simulate',
+    event_mode = '--debug-events' if args.native_double_click else '--enable-event-simulate'
+    cmd = [str(program), '--offline-mode', '--disable-autoexec', event_mode,
            '--window-border', '--window-geometry', '70', '70', '1440', '900',
            '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
+    if args.native_double_click:
+        cmd += ['--', '--native-double-click']
     log = root / 'events.log'
     result = run_private(cmd, isolated_environment(root), log, timeout=120)
     data = log.read_bytes()
-    result['passed'] = (not result['returncode'] and not result['foreground'] and
-                        b'AXISMELD_OUTLINER_FLOW_PASS' in data and b'Traceback' not in data and
-                        all((root / (lang + '.png')).is_file() for lang in ('en_US', 'zh_HANS')))
+    if args.native_double_click:
+        checked = (b'LEFTMOUSE' in data and b'DOUBLE_CLICK' in data and
+                   b'OUTLINER_CASE native double-click opened rename' in data and (root / 'rename.png').is_file())
+    else:
+        checked = all((root / (lang + '.png')).is_file() for lang in ('en_US', 'zh_HANS'))
+    result['passed'] = (not result['returncode'] and not result['foreground'] and result['samples'] > 0 and
+                        b'AXISMELD_OUTLINER_FLOW_PASS' in data and b'Traceback' not in data and checked)
     (root / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
     sys.stdout.buffer.write(data)
     if not result['passed']:
@@ -154,6 +163,83 @@ def common_order(window, area, region, extra):
         expected = [start[1], start[0], *start[2:]] if button == 'LEFTMOUSE' else start
         assert order() == expected and [child.collection for child in parent.children] == start
     print('OUTLINER_CASE second-row camera and sibling grips', flush=True)
+    yield from local_visibility(window, area, region, start, second, send)
+
+
+def local_visibility(window, props, region, order, second, send):
+    """An eye in Properties belongs to just the adjoining 3D view and occurrence."""
+    from bl_ui import space_axismeld_channel_host as host, space_axismeld_layer_bar as bar
+
+    def source(view):
+        body = next(r for r in view.regions if r.type == 'WINDOW')
+        return C.temp_override(window=window, area=view, region=body)
+
+    window.workspace['axismeld_layout_locked'] = 0
+    main, = (a for a in window.screen.areas if a.type == 'VIEW_3D' and a.axismeld_active_view_region)
+    with source(main):
+        assert bpy.ops.screen.area_split(direction='VERTICAL', factor=.5) == {'FINISHED'}
+    yield from range(6)
+    left, right = sorted((a for a in window.screen.areas if a.type == 'VIEW_3D' and
+                          a.axismeld_active_view_region), key=lambda a: a.x)
+    with C.temp_override(window=window, area=props, region=region):
+        assert host.source_area(C) == right
+    with source(right):
+        right.spaces.active.use_local_collections = True
+    yield from range(6)
+    root = window.view_layer.layer_collection
+    first, target = (root.children[c.name] for c in order[:2])
+    shared = first.children[target.name]
+    layers = (first, target, shared)
+
+    def visibility(view):
+        with source(view):
+            return tuple(layer.visible_get() for layer in layers)
+
+    baseline = (True, True, True)
+    assert visibility(left) == visibility(right) == baseline
+    eye = region.x + round(21 * C.preferences.system.ui_scale)
+    for visible in (False, True):
+        yield from send(eye, second)
+        yield from send(eye, second, 'LEFTMOUSE', 'PRESS')
+        yield from send(eye, second, 'LEFTMOUSE', 'RELEASE')
+        yield from range(3)
+        global_state = tuple(layer.hide_viewport for layer in layers)
+        print('LOCAL_EYE', visible, visibility(left), visibility(right), global_state, flush=True)
+        assert not any(global_state) and visibility(left) == baseline
+        assert visibility(right) == (True, visible, True)
+        if not visible:
+            # The same object is still selectable through a different, visible path.
+            # This hidden row must not select it or change the active object.
+            cube, light = (window.scene.objects[key] for key in ('Cube', 'Light'))
+            cube.select_set(False)
+            light.select_set(True)
+            window.view_layer.objects.active = light
+            with C.temp_override(window=window, area=props, region=region):
+                result = bpy.ops.axismeld.layer_members(
+                    'INVOKE_DEFAULT', token=str(target.collection.session_uid), row_request=bar._request(C, target))
+                assert result == {'CANCELLED'} and not cube.select_get() and light.select_get()
+                assert window.view_layer.objects.active == light
+    with C.temp_override(window=window, area=props, region=region):
+        action = dict(action='LOCAL_EYE', token=bar._identity(target))
+        stamp = repr(bar._source(C))
+        assert bpy.ops.axismeld.layer_row(source='stale', **action) == {'CANCELLED'}
+    with source(right):
+        right.spaces.active.use_local_collections = False
+    yield from range(4)
+    with C.temp_override(window=window, area=props, region=region):
+        assert bpy.ops.axismeld.layer_row(source=stamp, **action) == {'CANCELLED'}
+    assert visibility(left) == visibility(right) == baseline
+    for hidden in (True, False):
+        yield from send(eye, second)
+        yield from send(eye, second, 'LEFTMOUSE', 'PRESS')
+        yield from send(eye, second, 'LEFTMOUSE', 'RELEASE')
+        global_state = tuple(layer.hide_viewport for layer in layers)
+        print('GLOBAL_EYE', hidden, visibility(left), visibility(right), global_state, flush=True)
+        if global_state != (False, hidden, False):
+            with C.temp_override(window=window):
+                bpy.ops.screen.screenshot(filepath=str(ROOT / 'unexpected-eye.png'))
+        assert global_state == (False, hidden, False)
+    print('OUTLINER_CASE local visibility and shared paths', flush=True)
 
 
 def suite():
@@ -246,7 +332,12 @@ def suite():
     yield from common_rows(window)
 
 
-steps = suite()
+if sys.argv[-1] == '--native-double-click':
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_outliner_double_click import double_click
+    steps = double_click(C, ROOT)
+else:
+    steps = suite()
 
 
 def tick():

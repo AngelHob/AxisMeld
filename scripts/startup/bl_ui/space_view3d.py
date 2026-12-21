@@ -6457,7 +6457,7 @@ class VIEW3D_PT_collections(Panel):
 
     def _draw_collection(self, layout, view_layer, use_local_collections, collection, index, *,
                          draw_members=None, draw_actions=None, order_children=None, draw_name=None,
-                         stack_layer=False, row_layout=None):
+                         stack_layer=False, row_layout=None, draw_local_eye=None):
         need_separator = index
         # A display-only sibling order must not renumber Blender's hide/isolate targets.
         # Count all children, including excluded ones, and recurse in native order.
@@ -6524,6 +6524,8 @@ class VIEW3D_PT_collections(Panel):
             if not use_local_collections:
                 eye.active = collection.is_visible
                 eye.prop(child, "hide_viewport", text="", emboss=False)
+            elif draw_local_eye is not None:
+                draw_local_eye(eye, collection, child)
             else:
                 eye.active = collection.visible_get()
                 icon = 'HIDE_OFF' if child.visible_get() else 'HIDE_ON'

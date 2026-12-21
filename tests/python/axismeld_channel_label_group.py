@@ -48,7 +48,7 @@ import bmesh
 import bpy
 import numpy as np
 from bl_ui import space_axismeld_dock as dock
-from axismeld_r4_channel_cases import _divider, _panel_image
+from axismeld_r4_channel_cases import _channel_field_point, _divider, _panel_image
 
 C = bpy.context
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
@@ -133,12 +133,8 @@ def locate(mode):
         finally:
             data[index] = previous
             area.tag_redraw()
-        changed = np.max(np.abs(image - baseline), axis=2) > .05
-        changed[:, :round(region.width * .4)] = False
-        ys, xs = np.nonzero(changed)
-        assert len(ys) > 8 and np.ptp(ys) < 24 * scale, (mode, row, 'missing or ambiguous number', len(ys))
-        y = region.y + round(float(np.median(ys)))
-        values.append((region.x + round(float(np.median(xs))), y))
+        x, y = _channel_field_point(region, baseline, image, scale, (mode, row))
+        values.append((x, y))
         # Both compact and full-width labels occupy the left column.
         labels.append((region.x + round(region.width * .18), y))
     pitches = -np.diff([y for x, y in values])

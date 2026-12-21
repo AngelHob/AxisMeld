@@ -26,6 +26,15 @@ def _panel_image(api, side, name):
         bpy.data.images.remove(image)
 
 
+def _channel_field_point(region, baseline, image, scale, label):
+    """Find the one changed number to the right of the channel label."""
+    changed = np.max(np.abs(image - baseline), axis=2) > .05
+    changed[:, :round(region.width * .4)] = False
+    ys, xs = np.nonzero(changed)
+    assert len(ys) > 8 and np.ptp(ys) < 24 * scale, (label, 'missing or ambiguous number', len(ys))
+    return region.x + round(float(np.median(xs))), region.y + round(float(np.median(ys)))
+
+
 def _divider(image):
     # The factory-scale grip has a uniform dotted center. Compare all four phases
     # in the middle third so slots, text and the vertical page strip cannot match.

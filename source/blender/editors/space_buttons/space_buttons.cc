@@ -608,6 +608,21 @@ static void buttons_main_region_layout(const bContext *C, ARegion *region)
   sbuts->mainbo = sbuts->mainb;
 }
 
+static void buttons_main_region_message_subscribe(const wmRegionMessageSubscribeParams *params)
+{
+  const auto *sbuts = params->area->spacedata.first_as<SpaceProperties>();
+  if (sbuts->mainb != BCONTEXT_AXISMELD_CHANNEL) {
+    return;
+  }
+  /* Changing Local Collections switches the Common eye between an RNA button
+   * and a viewport operator, even when the mouse stays over the old button. */
+  wmMsgSubscribeValue redraw{};
+  redraw.owner = params->region;
+  redraw.user_data = params->region;
+  redraw.notify = ED_region_do_msg_notify_tag_redraw;
+  WM_msg_subscribe_rna_anon_prop(params->message_bus, SpaceView3D, use_local_collections, &redraw);
+}
+
 static void buttons_main_region_listener(const wmRegionListenerParams *params)
 {
   ARegion *region = params->region;
@@ -1162,6 +1177,7 @@ void ED_spacetype_buttons()
   art->layout = buttons_main_region_layout;
   art->draw = ED_region_panels_draw;
   art->listener = buttons_main_region_listener;
+  art->message_subscribe = buttons_main_region_message_subscribe;
   art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_FRAMES;
   art->lock = REGION_DRAW_LOCK_ALL;
   buttons_context_register(art);

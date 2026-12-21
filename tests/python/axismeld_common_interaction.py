@@ -11,7 +11,7 @@ import bpy
 from bl_ui import space_axismeld_dock as dock, space_axismeld_workspaces as ws
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from axismeld_r4_channel_cases import _changed, _divider, _panel_image
+from axismeld_r4_channel_cases import _changed, _channel_field_point, _divider, _panel_image
 
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 ART = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', ROOT)).resolve()
@@ -34,7 +34,7 @@ def wait(count=6):
         yield
 
 
-def selection_scope(ctx, win, obj, view, props, body):
+def selection_scope(ctx, win, obj, view, props, body, image):
     # One view sees both selected objects, the other only sees the active mesh.
     def region(area):
         return next(r for r in area.regions if r.type == 'WINDOW')
@@ -52,9 +52,10 @@ def selection_scope(ctx, win, obj, view, props, body):
     def values():
         return obj.location.x, peer.location.x
 
-    def type_seven():
-        point = dict(x=body.x + round(body.width * .54),
-                     y=body.y + body.height - round(98 * ctx.preferences.system.ui_scale))
+    def type_seven(before, after):
+        x, y = _channel_field_point(body, before, after, ctx.preferences.system.ui_scale, 'Translate X')
+        point = dict(x=x, y=y)
+        log('X_FIELD', point, 'from_top', body.y + body.height - y)
         win.event_simulate(type='MOUSEMOVE', value='NOTHING', **point)
         yield from wait(4)
         for kind in ('LEFTMOUSE', 'SEVEN', 'RET'):
@@ -100,9 +101,13 @@ def selection_scope(ctx, win, obj, view, props, body):
         obj.location.x, peer.location.x = 1, 4
         fresh = reset(token, dock._channel_targets(ctx))
         after_reset = values()
+    yield from wait()
+    before = image('reset')
     obj.location.x, peer.location.x = 1, 4
     yield from wait()
-    yield from type_seven()
+    unaffected = tuple(obj.location[1:]), tuple(peer.location)
+    yield from type_seven(before, image('input'))
+    assert (tuple(obj.location[1:]), tuple(peer.location)) == unaffected
     log('SCOPE', selected, editable, 'stale', stale, after_stale, 'reset', fresh, after_reset, 'input', values())
     assert selected == editable == [obj.name]
     assert stale == {'CANCELLED'} and after_stale == (1, 4)
@@ -172,10 +177,6 @@ def suite(draws):
     assert space.context == COMMON and not view.spaces.active.show_region_ui
     obj = win.view_layer.objects.active
     assert obj and obj.type == 'MESH' and obj.select_get() and not obj.modifiers and not obj.animation_data
-    if os.environ.get('AXISMELD_COMMON_CASE') == 'selection':
-        yield from selection_scope(ctx, win, obj, view, props, body)
-        return
-    original = obj.matrix_world.copy(), win.view_layer.active_layer_collection.collection
 
     def override():
         return ctx.temp_override(window=win, area=props, region=body)
@@ -186,6 +187,11 @@ def suite(draws):
 
     def image(name):
         return _panel_image(dict(root=ART, win=win, grab=grab), body, 'common-' + name)
+
+    if os.environ.get('AXISMELD_COMMON_CASE') == 'selection':
+        yield from selection_scope(ctx, win, obj, view, props, body, image)
+        return
+    original = obj.matrix_world.copy(), win.view_layer.active_layer_collection.collection
 
     def snapshot(name, expected=COMMON):
         assert space.context == expected and not view.spaces.active.show_region_ui
