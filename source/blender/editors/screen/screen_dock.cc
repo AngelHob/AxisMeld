@@ -634,11 +634,6 @@ bool screen_maya_sidebar_compact(const bContext *C, const ARegion *region)
   return false;
 }
 
-bool screen_maya_sidebar_transient(const char *category)
-{
-  return STR_ELEM(category, "Item", "Attribute Editor", "Sets", "Channel Box", "Tool");
-}
-
 bool screen_dock_hide_tool_category(const bContext *C)
 {
   const ScrArea *area = CTX_wm_area(C);
@@ -997,6 +992,29 @@ static void dock_close_empty(bContext *C, wmOperator *op, wmWindow *win, ScrArea
 
 static void dock_remember_sidebar(wmWindow *owner, ScrArea *area, wmWindow *child, ScrArea *dst);
 
+/** Common and the floating editor must agree on a single source. A tie is ambiguous. */
+static ScrArea *dock_properties_view(const wmWindow *win, const ScrArea *props)
+{
+  if (!props->v1 || !props->v3) {
+    return nullptr;
+  }
+  ScrArea *match = nullptr;
+  int best = 0;
+  for (ScrArea &view : WM_window_get_active_screen(win)->areabase) {
+    if (!view.v1 || !view.v3 || view.v3->vec.x != props->v1->vec.x || !dock_tool_view(win, &view))
+    {
+      continue;
+    }
+    const int overlap = std::min(view.v3->vec.y, props->v3->vec.y) -
+                        std::max(view.v1->vec.y, props->v1->vec.y);
+    if (overlap >= best) {
+      match = overlap > best ? &view : nullptr;
+      best = overlap;
+    }
+  }
+  return match;
+}
+
 /* Floating a native Properties editor keeps its original 3D source. Use the same
  * per-region weak identity as the Tool tab. Never pick an unrelated viewport when
  * the source was removed, hidden behind a tab, or duplicated into another area. */
@@ -1012,26 +1030,8 @@ static void dock_remember_properties(wmWindow *win, ScrArea *src, SpaceLink *tab
     {
       continue;
     }
-    ARegion *source = nullptr;
-    int best = 0;
-    for (ScrArea &view : WM_window_get_active_screen(win)->areabase) {
-      if (view.spacetype != SPACE_VIEW3D || view.v3->vec.x != src->v1->vec.x ||
-          view.butspacetype || screen_dock_collapsed(&view))
-      {
-        continue;
-      }
-      ARegion *sidebar = BKE_area_find_region_type(&view, RGN_TYPE_UI);
-      if (!sidebar || !sidebar->runtime || screen_dock_page(sidebar)) {
-        continue;
-      }
-      const int overlap = std::min(view.v3->vec.y, src->v3->vec.y) -
-                          std::max(view.v1->vec.y, src->v1->vec.y);
-      if (overlap >= best) {
-        source = overlap > best ? sidebar : nullptr;
-        best = overlap;
-      }
-    }
-    dock_bind_region(nav, source);
+    ScrArea *view = dock_properties_view(win, src);
+    dock_bind_region(nav, view ? BKE_area_find_region_type(view, RGN_TYPE_UI) : nullptr);
     return;
   }
 }
@@ -2418,6 +2418,32 @@ bool ED_axismeld_outliner_tool(bContext *C, const bool show_only, bool &r_succes
   }
   r_success = true;
   return true;
+}
+
+ScrArea *ED_axismeld_properties_source(const bContext *C,
+                                       const ScrArea *props,
+                                       bScreen *&r_screen)
+{
+  r_screen = nullptr;
+  const wmWindow *win = CTX_wm_window(C);
+  if (!win || CTX_wm_screen(C) != WM_window_get_active_screen(win) ||
+      !dock_valid_area(win, props) || props->spacetype != SPACE_PROPERTIES ||
+      props->butspacetype || screen_dock_collapsed(props))
+  {
+    return nullptr;
+  }
+  if (win->parent) {
+    return props == CTX_wm_area(C) ? ED_axismeld_tool_source(C, r_screen) : nullptr;
+  }
+  const ARegion *nav = BKE_area_find_region_type(props, RGN_TYPE_NAV_BAR);
+  if (!nav || RGN_ALIGN_ENUM_FROM_MASK(nav->alignment) != RGN_ALIGN_RIGHT) {
+    return nullptr;
+  }
+  ScrArea *view = dock_properties_view(win, props);
+  if (view) {
+    r_screen = WM_window_get_active_screen(win);
+  }
+  return view;
 }
 
 ScrArea *ED_axismeld_tool_source(const bContext *C, bScreen *&r_screen)

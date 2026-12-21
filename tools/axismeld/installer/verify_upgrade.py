@@ -148,6 +148,8 @@ def release(setup, archive, setup_sha256, zip_sha256, receipt=None):
     need(files[EXE] == manifest['binarySha256'] == data['binarySha256'], 'Program mismatch')
     evidence = dict(setup=setup_hash, zip=zip_hash, receipt=sha256(raw).hexdigest(), helper=helper,
                     program=files[EXE], manifest=files[MANIFEST], source=source, count=len(files),
+                    previousBuild=manifest.get('previousBuildId'),
+                    previousSource=manifest.get('previousSourceCommit'),
                     build=manifest['buildId'], installer=setup.name, archive=archive.name)
     return Release(setup, archive, receipt, match[1], files, evidence)
 
@@ -353,6 +355,9 @@ def run(args):
         need(old.version.casefold() != new.version.casefold(), 'Expected distinct releases')
         if re.fullmatch(preview.SEMVER, old.version):
             need(preview.version_key(new.version) > preview.version_key(old.version), 'Expected newer release')
+        # Older starting versions may skip releases. Bind an exact predecessor to its source.
+        if new.evidence['previousBuild'] == old.evidence['build']:
+            need(new.evidence['previousSource'] == old.evidence['source'], 'Previous release source mismatch')
         reserved = {name.casefold() for name in USER_FILES}
         for package in (old, new):
             need(reserved.isdisjoint(k.casefold() for k in package.files), 'User fixture conflicts with payload')

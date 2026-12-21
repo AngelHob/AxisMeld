@@ -6,6 +6,7 @@ Run with --factory-startup --window-geometry 100 100 1600 950 --enable-event-sim
 AXISMELD_EDITOR_FLOAT=only runs the header drag alone, 1 runs it after the tab cases.
 For independent tear-off cases select viewport, outliner, tool, group or timeline instead.
 Use controls with an 1840 px wide window at 100% UI scale for alignment and popovers.
+Use channel-edit for the floating Channel Box editor actions and source recovery.
 Use persist to round-trip the workspace and reopen the native project.
 """
 
@@ -24,7 +25,7 @@ ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 ART = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', ROOT)).resolve()
 FLOAT = os.environ.get('AXISMELD_EDITOR_FLOAT', '0')
 TEAR_OFF = {'outliner', 'tool', 'group', 'timeline'}
-assert FLOAT in {'0', '1', 'only', 'viewport', 'controls', 'persist'} | TEAR_OFF
+assert FLOAT in {'0', '1', 'only', 'viewport', 'controls', 'persist', 'channel-edit'} | TEAR_OFF
 assert Path(bpy.app.tempdir).resolve().is_relative_to(ROOT)
 assert Path(os.environ['BLENDER_USER_CONFIG']).resolve().is_relative_to(ROOT)
 assert not bpy.app.background and not bpy.data.filepath
@@ -452,6 +453,116 @@ def viewport(win, main):
     log('VIEW_RETURN', restored.x, restored.width, restored.height, space.lens)
 
 
+def channel_edit(win, main):
+    """Draw real Edit buttons and replay their captured properties, including stale ones."""
+    from bl_ui import space_axismeld_channel_host as host
+    from bl_ui import space_axismeld_dock as dock
+    from types import SimpleNamespace
+
+    ctx = bpy.context
+    windows = ctx.window_manager.windows
+    props, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
+    assert win.view_layer.objects.active.type == 'MESH'
+    assert sum(o.select_get() for o in win.scene.objects) == 1
+    fields = ('key', 'source', 'token', 'display', 'subject', 'page', 'reason')
+    expected = {'editor.graph', 'window.drivers', 'window.channel_control', 'window.connection_editor',
+                'properties.attribute', 'window.shading_group'}
+    snapshots = []
+
+    class AXISMELD_MT_channel_edit_probe(bpy.types.Menu):
+        bl_label = 'Edit'
+
+        def draw(self, context):
+            layout = self.layout
+            rows = []
+
+            def row():
+                native = layout.row()
+
+                def operator(*args, **kwargs):
+                    native.enabled = proxy.enabled
+                    native.operator_context = proxy.operator_context
+                    op = native.operator(*args, **kwargs)
+                    rows.append((native.enabled, op))
+                    return op
+
+                proxy = SimpleNamespace(operator=operator)
+                return proxy
+
+            token = dock._channel_token(context)
+            if token:
+                dock.channel_editors.draw(SimpleNamespace(separator=layout.separator, row=row), context,
+                                          token, dock._channel_view(context, token))
+            snapshots.append({op.key: (enabled, {k: getattr(op, k) for k in fields}) for enabled, op in rows})
+            if not rows:
+                layout.label(text='Source unavailable')
+
+    def inspect(owner, area, stage):
+        panel = region(area, 'WINDOW')
+        yield from event(owner, center(panel))
+        snapshots.clear()
+        with ctx.temp_override(window=owner, area=area, region=panel):
+            assert host.is_common(area)
+            assert host.source_area(ctx) == (None if stage == 'lost' else main), stage
+            bpy.ops.wm.call_menu('INVOKE_DEFAULT', name=AXISMELD_MT_channel_edit_probe.__name__)
+        yield from wait()
+        assert snapshots, stage
+        buttons = snapshots[-1]
+        log('CHANNEL_EDIT', stage, {k: v[0] for k, v in buttons.items()})
+        shot(owner, 'channel-edit-' + stage)
+        yield from event(owner, center(panel), 'ESC', 'PRESS')
+        yield from event(owner, center(panel), 'ESC', 'RELEASE')
+        yield from wait()
+        if stage == 'lost':
+            assert not buttons
+        else:
+            assert set(buttons) == expected, stage
+            assert {k for k, v in buttons.items() if not v[0]} == {'window.connection_editor'}, stage
+            assert buttons['properties.attribute'][1]['page'] == 'OBJECT'
+            assert buttons['window.shading_group'][1]['page'] == 'MATERIAL'
+        return buttons
+
+    bpy.utils.register_class(AXISMELD_MT_channel_edit_probe)
+    props.spaces.active.context = host.COMMON
+    yield from wait()
+    yield from inspect(win, props, 'main')
+    yield from choose(win, props, 'Float Editor', 'channel-edit-float')
+    yield from wait(12)
+    child, = (w for w in windows if w.parent == win)
+    floating, = child.screen.areas
+    stale = yield from inspect(child, floating, 'floating')
+
+    def execute(buttons, key):
+        with ctx.temp_override(window=child, area=floating, region=region(floating, 'WINDOW')):
+            return bpy.ops.axismeld.channel_editor('EXEC_DEFAULT', False, **buttons[key][1])
+
+    original = main.spaces.active.as_pointer()
+    main.type = 'TEXT_EDITOR'
+    yield from wait(12)
+    yield from inspect(child, floating, 'lost')
+    for key in stale:
+        assert execute(stale, key) == {'CANCELLED'}, key
+    assert host.is_common(floating) and len(windows) == 2
+    main.type = 'VIEW_3D'
+    yield from wait(12)
+    assert main.spaces.active.as_pointer() == original
+    for key, page in (('properties.attribute', 'OBJECT'), ('window.shading_group', 'MATERIAL')):
+        buttons = yield from inspect(child, floating, 'restored-' + page)
+        assert execute(buttons, key) == {'FINISHED'}
+        yield from wait(8)
+        assert floating.spaces.active.context == page and len(windows) == 2
+        floating.spaces.active.context = host.COMMON
+        yield from wait(8)
+    buttons = yield from inspect(child, floating, 'restored-graph')
+    bpy.utils.unregister_class(AXISMELD_MT_channel_edit_probe)
+    assert execute(buttons, 'editor.graph') == {'FINISHED'}
+    yield from wait(18)
+    graph, = (w for w in windows if w not in (win, child))
+    assert any(a.type == 'GRAPH_EDITOR' for a in graph.screen.areas)
+    assert host.is_common(floating) and main.type == 'VIEW_3D'
+    log('CHANNEL_EDIT_GRAPH', graph.width, graph.height)
+
+
 def float_properties(win, main):
     """Drag a singleton from free header space and return the same SpaceProperties to a tab."""
     windows = bpy.context.window_manager.windows
@@ -707,6 +818,11 @@ def suite():
                 [(obj.session_uid, obj.matrix_world.copy(), obj.select_get()) for obj in win.scene.objects])
 
     original = scene_state()
+    if FLOAT == 'channel-edit':
+        yield from channel_edit(win, main)
+        assert scene_state() == original
+        log('COMPLETE', FLOAT)
+        return
     if FLOAT == 'persist':
         yield from persist(win, main, outline)
         log('COMPLETE', FLOAT)

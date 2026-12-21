@@ -31,27 +31,11 @@ def right_properties(area):
 
 
 def properties_view(context, props):
-    """Only bind the viewport sharing the largest part of the left edge of this editor."""
+    """Resolve the unique adjacent view or the original source of a floating editor."""
     if not context.window or not right_properties(props):
         return None
-    if context.window.parent:
-        # The native weak link is checked against the original parent, scene and layer.
-        return props.axismeld_tool_source() if context.area == props else None
-    prefs = context.preferences
-    gap = 2 * prefs.view.border_width * prefs.system.ui_scale + 1
-    matches = []
-    for area in context.screen.areas:
-        if area.type != 'VIEW_3D' or abs(props.x - area.x - area.width) > gap:
-            continue
-        overlap = min(props.y + props.height, area.y + area.height) - max(props.y, area.y)
-        region = area.axismeld_active_view_region
-        if overlap > 1 and region and region.width > 1 and region.height > 1:
-            matches.append((overlap, area))
-    if not matches:
-        return None
-    best = max(size for size, _ in matches)
-    targets = [area for size, area in matches if size == best]
-    return targets[0] if len(targets) == 1 else None
+    # Use the same native source as numeric edits, including detached Properties.
+    return props.axismeld_tool_source()
 
 
 def properties_for(context, view):

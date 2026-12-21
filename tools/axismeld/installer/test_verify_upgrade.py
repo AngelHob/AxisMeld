@@ -36,7 +36,7 @@ class Upgrade(unittest.TestCase):
         for side in ('old', 'new'):
             self.fixture(side)
 
-    def fixture(self, side, extra=None, version=None):
+    def fixture(self, side, extra=None, version=None, source=None):
         folder = self.root/side
         folder.mkdir(exist_ok=True)
         version = version or '2026.12.18-'+side
@@ -45,7 +45,7 @@ class Upgrade(unittest.TestCase):
         archive = folder/'release.zip'
         files = {u.EXE: side.encode(), 'scripts/module.py': b'example'}
         files.update(extra or {})
-        source = hash_bytes(side.encode())[:40]
+        source = source if source is not None else hash_bytes(side.encode())[:40]
         manifest = dict(sourceCommit=source, nativeSourceCommit=source, schemaVersion=1, executable=u.EXE,
                         binarySha256=hash_bytes(files[u.EXE]), buildId=u.preview.tag_for(version),
                         build={'rehearsal': False},
@@ -131,7 +131,21 @@ class Upgrade(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == 'win32', 'Windows command shape')
     def test_transition_from_rc6(self):
-        self.fixture('old', version=u.preview.LAST_LEGACY_VERSION)
+        self.fixture('old', version=u.preview.LAST_LEGACY_VERSION, source=u.preview.LAST_LEGACY_SOURCE)
+        self.fixture('new', version='0.1.1')
+        self.assertTrue(self.execute(0)['passed'])
+
+    def test_previous_build_wrong_source(self):
+        self.fixture('old', version=u.preview.LAST_LEGACY_VERSION, source='a' * 40)
+        self.fixture('new', version='0.1.1')
+        result = self.execute(1)
+        self.assertIn('Previous release source mismatch', result['error'])
+        self.assertEqual(result['runs'], {})
+        self.process.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows command shape')
+    def test_upgrade_skipping_rc6(self):
+        self.fixture('old', version='2026.12.21-RC5')
         self.fixture('new', version='0.1.1')
         self.assertTrue(self.execute(0)['passed'])
 

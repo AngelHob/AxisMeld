@@ -74,47 +74,53 @@ class AXISMELD_OT_channel_editor(Operator):
         from . import space_axismeld_dock as dock
         if self.key not in _LABELS or not self.token or not self.source:
             return {'CANCELLED'}
-        source = menubar_runtime._from_token(context, self.source, True)
-        if (not source or source.area != source_area(context) or self.token != dock._channel_token(context) or
-                self.display != dock._channel_stamp(context, self.token) or
-                self.subject != _subject(context, self.key, self.source) or self.page != _page(context, self.key)):
+        if (self.token != dock._channel_token(context) or
+                self.display != dock._channel_stamp(context, self.token) or self.page != _page(context, self.key)):
             return {'CANCELLED'}
-        if self.page:
-            result = bpy.ops.axismeld.attribute_tab('EXEC_DEFAULT', False, page=self.page,
-                                                     token=dock._attribute_token(context), channel_source=self.token)
-        elif self.key == connection_editor.KEY:
+        if self.key == connection_editor.KEY:
             mask = dock._channel_view(context, self.token)[2]
             fields = channel_actions.fields(context.active_object, mask)
             axis = fields[0] if len(fields) == 1 and fields[0][0] in {'location', 'rotation_euler', 'scale'} else None
-            with menubar_runtime._override(source):
-                result = connection_editor.run(bpy.context, target_axis=axis)
-        else:
-            result = menubar_runtime.run(context, 'action', self.key, self.source)
+        with source_view(context) as area:
+            source = menubar_runtime._from_token(context, self.source, True) if area else None
+            if (not source or source.area != area or
+                    self.subject != _subject(context, self.key, self.source)):
+                return {'CANCELLED'}
+            if self.key == connection_editor.KEY:
+                with menubar_runtime._override(source):
+                    result = connection_editor.run(bpy.context, target_axis=axis)
+            elif not self.page:
+                result = menubar_runtime.run(context, 'action', self.key, self.source)
+        if self.page:
+            # The native Properties page belongs to the host, even in a child window.
+            result = bpy.ops.axismeld.attribute_tab('EXEC_DEFAULT', False, page=self.page,
+                                                     token=dock._attribute_token(context), channel_source=self.token)
         # The editor owns its own modal handler and data undo step.
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
 def draw(layout, context, token, view):
+    pages = {key: _page(context, key) for key in _LABELS
+             if context.mode != 'POSE' or key not in {'window.channel_control', connection_editor.KEY, _MATERIAL}}
+    # Resolve the parent window's token there, then create buttons back in the host.
+    rows = []
     with source_view(context) as area:
         source = menubar_runtime.source_token(context) if area else ''
-    if not source:
-        return
-    origin = menubar_runtime._from_token(context, source, True)
-    if not origin or origin.area != area:
-        return
+        origin = menubar_runtime._from_token(context, source, True) if source else None
+        if not origin or origin.area != area:
+            return
+        for key, page in pages.items():
+            enabled, reason = (True, '') if page else menubar_runtime.available(context, 'action', key, source)
+            rows.append((key, page, enabled, reason, _subject(context, key, source) if enabled else ''))
     layout.separator()
-    for key, labels in _LABELS.items():
-        if context.mode == 'POSE' and key in {'window.channel_control', connection_editor.KEY, _MATERIAL}:
-            continue
-        page = _page(context, key)
+    for key, page, enabled, reason, subject in rows:
         row = layout.row()
         row.operator_context = 'INVOKE_REGION_WIN'
         action = menubar_actions.ACTIONS[key]
-        enabled, reason = (True, '') if page else menubar_runtime.available(context, 'action', key, source)
         row.enabled = enabled
-        op = row.operator('axismeld.channel_editor', text=_t(context, *labels), translate=False, icon=action['icon'])
+        op = row.operator('axismeld.channel_editor', text=_t(context, *_LABELS[key]), translate=False, icon=action['icon'])
         op.key, op.source, op.token, op.display = key, source, token, repr(view)
-        op.subject = _subject(context, key, source) if enabled else ''
+        op.subject = subject
         op.page, op.reason = page, reason or action['reason']
 
 

@@ -40,6 +40,7 @@
 
 #include "ED_anim_api.hh"
 #include "ED_armature.hh"
+#include "ED_axismeld_layout.hh"
 #include "ED_clip.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_markers.hh"
@@ -132,93 +133,83 @@ static eContextResult screen_ctx_scene(const bContext *C, bContextDataResult *re
   CTX_data_id_pointer_set(result, &scene->id);
   return CTX_RESULT_OK;
 }
+
+/* Common owns both the channel fields and a real modifier stack. Constrain
+ * their object queries to the same view. Every other editor keeps its defaults. */
+static bool screen_ctx_apply_common_view(const bContext *C, const View3D *&r_view)
+{
+  const SpaceProperties *props = CTX_wm_space_properties(C);
+  if (!props || props->mainb != BCONTEXT_AXISMELD_CHANNEL) {
+    return true;
+  }
+  bScreen *owner = nullptr;
+  const ScrArea *source = ED_axismeld_properties_source(C, CTX_wm_area(C), owner);
+  if (!source) {
+    /* A missing or ambiguous view must never widen a write to the entire layer. */
+    return false;
+  }
+  r_view = source->spacedata.first_as<View3D>();
+  return true;
+}
+
+/* Common lives in Properties but edits the source view's selection. Reuse the
+ * standard Base predicates for both UI numeric edits and Python operators. */
+template<typename Predicate>
+static eContextResult screen_ctx_object_collection(const bContext *C,
+                                                   bContextDataResult *result,
+                                                   Predicate include)
+{
+  CTX_data_type_set(result, ContextDataType::Collection);
+  wmWindow *win = CTX_wm_window(C);
+  const View3D *v3d = CTX_wm_view3d(C);
+  if (!screen_ctx_apply_common_view(C, v3d)) {
+    return CTX_RESULT_OK;
+  }
+
+  const Main *bmain = CTX_data_main(C);
+  Scene *scene = WM_window_get_active_scene(win);
+  ViewLayer *view_layer = WM_window_get_active_view_layer(win);
+  BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
+
+  for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
+    if (include(v3d, &base)) {
+      CTX_data_id_list_add(result, &base.object->id);
+    }
+  }
+  return CTX_RESULT_OK;
+}
+
 static eContextResult screen_ctx_visible_objects(const bContext *C, bContextDataResult *result)
 {
-  wmWindow *win = CTX_wm_window(C);
-  View3D *v3d = CTX_wm_view3d(C); /* This may be nullptr in a lot of cases. */
-  const Main *bmain = CTX_data_main(C);
-  Scene *scene = WM_window_get_active_scene(win);
-  ViewLayer *view_layer = WM_window_get_active_view_layer(win);
-  BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
-
-  for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-    if (BASE_VISIBLE(v3d, &base)) {
-      CTX_data_id_list_add(result, &base.object->id);
-    }
-  }
-  CTX_data_type_set(result, ContextDataType::Collection);
-  return CTX_RESULT_OK;
+  return screen_ctx_object_collection(
+      C, result, [](const View3D *view, Base *base) { return BASE_VISIBLE(view, base); });
 }
+
 static eContextResult screen_ctx_selectable_objects(const bContext *C, bContextDataResult *result)
 {
-  wmWindow *win = CTX_wm_window(C);
-  View3D *v3d = CTX_wm_view3d(C); /* This may be nullptr in a lot of cases. */
-  const Main *bmain = CTX_data_main(C);
-  Scene *scene = WM_window_get_active_scene(win);
-  ViewLayer *view_layer = WM_window_get_active_view_layer(win);
-  BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
-
-  for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-    if (BASE_SELECTABLE(v3d, &base)) {
-      CTX_data_id_list_add(result, &base.object->id);
-    }
-  }
-  CTX_data_type_set(result, ContextDataType::Collection);
-  return CTX_RESULT_OK;
+  return screen_ctx_object_collection(
+      C, result, [](const View3D *view, Base *base) { return BASE_SELECTABLE(view, base); });
 }
+
 static eContextResult screen_ctx_selected_objects(const bContext *C, bContextDataResult *result)
 {
-  wmWindow *win = CTX_wm_window(C);
-  View3D *v3d = CTX_wm_view3d(C); /* This may be nullptr in a lot of cases. */
-  const Main *bmain = CTX_data_main(C);
-  Scene *scene = WM_window_get_active_scene(win);
-  ViewLayer *view_layer = WM_window_get_active_view_layer(win);
-  BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
-
-  for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-    if (BASE_SELECTED(v3d, &base)) {
-      CTX_data_id_list_add(result, &base.object->id);
-    }
-  }
-  CTX_data_type_set(result, ContextDataType::Collection);
-  return CTX_RESULT_OK;
+  return screen_ctx_object_collection(
+      C, result, [](const View3D *view, Base *base) { return BASE_SELECTED(view, base); });
 }
+
 static eContextResult screen_ctx_selected_editable_objects(const bContext *C,
                                                            bContextDataResult *result)
 {
-  wmWindow *win = CTX_wm_window(C);
-  View3D *v3d = CTX_wm_view3d(C); /* This may be nullptr in a lot of cases. */
-  const Main *bmain = CTX_data_main(C);
-  Scene *scene = WM_window_get_active_scene(win);
-  ViewLayer *view_layer = WM_window_get_active_view_layer(win);
-  BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
-
-  for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-    if (BASE_SELECTED_EDITABLE(v3d, &base)) {
-      CTX_data_id_list_add(result, &base.object->id);
-    }
-  }
-  CTX_data_type_set(result, ContextDataType::Collection);
-  return CTX_RESULT_OK;
+  return screen_ctx_object_collection(
+      C, result, [](const View3D *view, Base *base) { return BASE_SELECTED_EDITABLE(view, base); });
 }
+
 static eContextResult screen_ctx_editable_objects(const bContext *C, bContextDataResult *result)
 {
-  wmWindow *win = CTX_wm_window(C);
-  View3D *v3d = CTX_wm_view3d(C); /* This may be nullptr in a lot of cases. */
-  const Main *bmain = CTX_data_main(C);
-  Scene *scene = WM_window_get_active_scene(win);
-  ViewLayer *view_layer = WM_window_get_active_view_layer(win);
-  BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
-
-  /* Visible + Editable, but not necessarily selected */
-  for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-    if (BASE_EDITABLE(v3d, &base)) {
-      CTX_data_id_list_add(result, &base.object->id);
-    }
-  }
-  CTX_data_type_set(result, ContextDataType::Collection);
-  return CTX_RESULT_OK;
+  return screen_ctx_object_collection(
+      C, result, [](const View3D *view, Base *base) { return BASE_EDITABLE(view, base); });
 }
+
 static eContextResult screen_ctx_objects_in_mode(const bContext *C, bContextDataResult *result)
 {
   wmWindow *win = CTX_wm_window(C);
@@ -558,10 +549,10 @@ static eContextResult screen_ctx_active_object(const bContext *C, bContextDataRe
   const Scene *scene = WM_window_get_active_scene(win);
   ViewLayer *view_layer = WM_window_get_active_view_layer(win);
   BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
-  Object *obact = BKE_view_layer_active_object_get(view_layer);
-
-  if (obact) {
-    CTX_data_id_pointer_set(result, &obact->id);
+  const Base *active = BKE_view_layer_active_base_get(view_layer);
+  const View3D *view = nullptr;
+  if (active && screen_ctx_apply_common_view(C, view) && (!view || BASE_VISIBLE(view, active))) {
+    CTX_data_id_pointer_set(result, &active->object->id);
   }
 
   return CTX_RESULT_OK;
@@ -589,21 +580,6 @@ static eContextResult screen_ctx_property(const bContext *C, bContextDataResult 
   return CTX_RESULT_OK;
 }
 
-static eContextResult screen_ctx_object(const bContext *C, bContextDataResult *result)
-{
-  wmWindow *win = CTX_wm_window(C);
-  const Main *bmain = CTX_data_main(C);
-  const Scene *scene = WM_window_get_active_scene(win);
-  ViewLayer *view_layer = WM_window_get_active_view_layer(win);
-  BKE_view_layer_synced_ensure(*bmain, scene, view_layer);
-  Object *obact = BKE_view_layer_active_object_get(view_layer);
-
-  if (obact) {
-    CTX_data_id_pointer_set(result, &obact->id);
-  }
-
-  return CTX_RESULT_OK;
-}
 static eContextResult screen_ctx_edit_object(const bContext *C, bContextDataResult *result)
 {
   wmWindow *win = CTX_wm_window(C);
@@ -1248,7 +1224,7 @@ static const Map<StringRef, context_callback> &ensure_ed_screen_context_function
     map.add("active_bone", screen_ctx_active_bone);
     map.add("active_pose_bone", screen_ctx_active_pose_bone);
     map.add("active_object", screen_ctx_active_object);
-    map.add("object", screen_ctx_object);
+    map.add("object", screen_ctx_active_object);
     map.add("edit_object", screen_ctx_edit_object);
     map.add("sculpt_object", screen_ctx_sculpt_object);
     map.add("vertex_paint_object", screen_ctx_vertex_paint_object);

@@ -209,11 +209,16 @@ static bool rna_area_axismeld_page_detached(PointerRNA *ptr,
 static PointerRNA rna_Area_axismeld_tool_source(PointerRNA self, bContext *C)
 {
   const bScreen *screen = CTX_wm_screen(C);
-  if (!screen || self.owner_id != &screen->id || self.data != CTX_wm_area(C)) {
+  const ScrArea *host = static_cast<const ScrArea *>(self.data);
+  if (!screen || self.owner_id != &screen->id || !host) {
     return {};
   }
   bScreen *owner = nullptr;
-  ScrArea *area = ED_axismeld_tool_source(C, owner);
+  /* A viewport gesture can query its adjacent Properties area. Detached panels
+   * continue to require their original, active window and area. */
+  ScrArea *area = host == CTX_wm_area(C) && host->spacetype != SPACE_PROPERTIES ?
+                      ED_axismeld_tool_source(C, owner) :
+                      ED_axismeld_properties_source(C, host, owner);
   if (!area) {
     return {};
   }
@@ -712,7 +717,7 @@ static void rna_def_area_api(StructRNA *srna)
   func = RNA_def_function(srna, "axismeld_tool_source", "rna_Area_axismeld_tool_source");
   RNA_def_function_flag(func, FUNC_SELF_AS_RNA | FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(
-      func, "Return the original 3D view of the detached Tool or Modeling Toolkit page, or None");
+      func, "Return the live 3D view for Properties, Tool or Modeling Toolkit, or None");
   parm = RNA_def_pointer(func, "source", "Area", "Source", "Original 3D view");
   RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_RNAPTR);
   RNA_def_function_return(func, parm);

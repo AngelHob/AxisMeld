@@ -1601,7 +1601,7 @@ void panel_category_tabs_draw_all(const bContext *C,
     Button *button = nullptr;
     const char *category_id = pc_dyn.idname;
     /* Keep the original RNA index even when preceding tabs are hidden. */
-    if (compact_sidebar && screen_maya_sidebar_transient(category_id) &&
+    if (compact_sidebar && screen_maya_sidebar_transient(C, category_id) &&
         !STREQ(category_id, category_id_active))
     {
       continue;
@@ -2652,7 +2652,7 @@ static int handle_panel_category_cycling(const bContext *C,
                                  region->runtime->panels_category.first();
           }
         } while (pc_dyn && pc_dyn != start && compact_sidebar &&
-                 screen_maya_sidebar_transient(pc_dyn->idname));
+                 screen_maya_sidebar_transient(C, pc_dyn->idname));
 
         if (pc_dyn) {
           /* Intentionally don't reset scroll in this case,

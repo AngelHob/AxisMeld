@@ -544,6 +544,8 @@ enum {
   PANEL_TYPE_INSTANCED = (1 << 4),
   /** Don't search panels with this type during property search. */
   PANEL_TYPE_NO_SEARCH = (1 << 7),
+  /** Registered by Blender's bundled bl_ui package. Runtime only, not a bl_options value. */
+  PANEL_TYPE_BL_UI = (1 << 8),
 };
 
 struct LayoutPanelHeader {

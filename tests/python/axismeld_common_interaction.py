@@ -34,6 +34,117 @@ def wait(count=6):
         yield
 
 
+def selection_scope(ctx, win, obj, view, props, body):
+    # One view sees both selected objects, the other only sees the active mesh.
+    def region(area):
+        return next(r for r in area.regions if r.type == 'WINDOW')
+
+    def in_area(area):
+        return ctx.temp_override(window=win, area=area, region=region(area))
+
+    def names(objects):
+        return sorted(o.name for o in objects)
+
+    def reset(token, targets):
+        return bpy.ops.axismeld.channel_action('EXEC_DEFAULT', False, token=token,
+                                                operation='RESET', mask=1, targets=targets)
+
+    def values():
+        return obj.location.x, peer.location.x
+
+    def type_seven():
+        point = dict(x=body.x + round(body.width * .54),
+                     y=body.y + body.height - round(98 * ctx.preferences.system.ui_scale))
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', **point)
+        yield from wait(4)
+        for kind in ('LEFTMOUSE', 'SEVEN', 'RET'):
+            win.event_simulate(type=kind, value='PRESS', **point, **({'unicode': '7'} if kind == 'SEVEN' else {}))
+            yield from wait(2)
+            win.event_simulate(type=kind, value='RELEASE', **point)
+            yield from wait(2)
+        yield from wait()
+
+    win.workspace['axismeld_layout_locked'] = 0
+    peer = obj.copy()
+    win.view_layer.active_layer_collection.collection.objects.link(peer)
+    obj.location.x, peer.location.x = 1, 4
+    yield from wait()
+    with in_area(view):
+        assert bpy.ops.screen.area_split(direction='VERTICAL', factor=.5) == {'FINISHED'}
+    yield from wait(16)
+    left, right = sorted((a for a in win.screen.areas if a.type == 'VIEW_3D' and
+                          not a.axismeld_outliner_tool_active), key=lambda a: a.x)
+    all_names = sorted([obj.name, peer.name])
+    peer.select_set(True)
+    yield from wait()
+    with in_area(props):
+        assert dock.channel_host.source_area(ctx) == right
+        assert names(ctx.selected_editable_objects) == all_names
+        token, previous = dock._channel_token(ctx), dock._channel_targets(ctx)
+    peer.select_set(False)
+    with in_area(right):
+        assert bpy.ops.view3d.localview(frame_selected=True) == {'FINISHED'}
+    yield from wait()
+    with in_area(left):
+        peer.select_set(True)
+        assert names(ctx.selected_editable_objects) == all_names
+    yield from wait()
+    with in_area(right):
+        assert names(ctx.selected_editable_objects) == [obj.name]
+    with in_area(props):
+        selected = names(ctx.selected_objects)
+        editable = names(ctx.selected_editable_objects)
+        assert token and dock._channel_token(ctx) == token
+        stale = reset(token, previous)
+        after_stale = values()
+        obj.location.x, peer.location.x = 1, 4
+        fresh = reset(token, dock._channel_targets(ctx))
+        after_reset = values()
+    obj.location.x, peer.location.x = 1, 4
+    yield from wait()
+    yield from type_seven()
+    log('SCOPE', selected, editable, 'stale', stale, after_stale, 'reset', fresh, after_reset, 'input', values())
+    assert selected == editable == [obj.name]
+    assert stale == {'CANCELLED'} and after_stale == (1, 4)
+    assert fresh == {'FINISHED'} and after_reset == (0, 4)
+    assert values() == (7, 4)
+    win.view_layer.objects.active = peer
+    yield from wait()
+    with in_area(props):
+        assert not dock._channel_token(ctx)
+        assert ctx.active_object is None and ctx.object is None
+    assert win.view_layer.objects.active == peer
+    win.view_layer.objects.active = obj
+    props.spaces.active.context = 'OBJECT'
+    yield from wait()
+    with in_area(props):
+        assert names(ctx.selected_editable_objects) == all_names
+    props.spaces.active.context = COMMON
+    with in_area(right):
+        assert bpy.ops.view3d.localview(frame_selected=False) == {'FINISHED'}
+    yield from wait()
+    peer.select_set(True)
+    with in_area(props):
+        assert names(ctx.selected_editable_objects) == all_names
+        assert reset(dock._channel_token(ctx), dock._channel_targets(ctx)) == {'FINISHED'}
+        assert values() == (0, 0)
+    log('RESTORED', all_names, values())
+    # Removing the adjacent viewport must not redirect writes to the other split.
+    right.type = 'TEXT_EDITOR'
+    yield from wait()
+    with in_area(props):
+        assert props.spaces.active.context == COMMON and not dock.channel_host.source_area(ctx)
+        assert not ctx.selected_objects and not ctx.selected_editable_objects
+        assert ctx.active_object is None and ctx.object is None and not dock._channel_token(ctx)
+    assert win.view_layer.objects.active == obj
+    right.type = 'VIEW_3D'
+    yield from wait()
+    with in_area(props):
+        assert ctx.active_object == ctx.object == obj
+        assert names(ctx.selected_editable_objects) == all_names
+    log('REBOUND', all_names)
+
+
 def suite(draws):
     ctx = bpy.context
     win = ctx.window
@@ -61,6 +172,9 @@ def suite(draws):
     assert space.context == COMMON and not view.spaces.active.show_region_ui
     obj = win.view_layer.objects.active
     assert obj and obj.type == 'MESH' and obj.select_get() and not obj.modifiers and not obj.animation_data
+    if os.environ.get('AXISMELD_COMMON_CASE') == 'selection':
+        yield from selection_scope(ctx, win, obj, view, props, body)
+        return
     original = obj.matrix_world.copy(), win.view_layer.active_layer_collection.collection
 
     def override():

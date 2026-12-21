@@ -12,6 +12,78 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from axismeld_menu_palette_events import find, gesture, glyph, prefs, shot, wait, escape
 
 
+def extension_categories(win, view, sidebar):
+    """Console-style registration deliberately has no add-on owner ID."""
+    source = view.as_pointer()
+    enabled = {'Tool', 'Item'}
+    drawn = set()
+
+    class Probe:
+        bl_space_type = 'VIEW_3D'
+        bl_region_type = 'UI'
+
+        @classmethod
+        def poll(cls, context):
+            return context.area.as_pointer() == source and cls.bl_category in enabled
+
+        def draw(self, context):
+            drawn.add((self.bl_category, context.area.as_pointer()))
+            self.layout.label(text=self.bl_label)
+
+    class VIEW3D_PT_axismeld_probe_tool(Probe, bpy.types.Panel):
+        bl_label = 'Tool extension'
+        bl_category = 'Tool'
+
+    class VIEW3D_PT_axismeld_probe_item(Probe, bpy.types.Panel):
+        bl_label = 'Item extension'
+        bl_category = 'Item'
+
+    def cycle(extra):
+        sidebar.active_panel_category = 'Modeling Toolkit'
+        view.tag_redraw()
+        yield from wait()
+        point = (sidebar.x + sidebar.width - 10, sidebar.y + sidebar.height // 2)
+        yield from gesture(win, point, click=False)
+        seen = []
+        for _ in range(3 + len(extra)):
+            seen.append(sidebar.active_panel_category)
+            for value in ('PRESS', 'RELEASE'):
+                win.event_simulate(type='TAB', value=value, ctrl=True, x=point[0], y=point[1])
+            yield from wait()
+        assert sidebar.active_panel_category == 'Modeling Toolkit', seen
+        assert seen[:3] == ['Modeling Toolkit', 'View', 'Animation'], seen
+        assert set(seen[3:]) == extra, seen
+        print('EXTENSION_CYCLE', seen, flush=True)
+
+    yield from cycle(set())
+    registered = []
+    try:
+        for cls in (VIEW3D_PT_axismeld_probe_tool, VIEW3D_PT_axismeld_probe_item):
+            bpy.utils.register_class(cls)
+            registered.append(cls)
+        yield from cycle({'Tool', 'Item'})
+        assert drawn == {('Tool', source), ('Item', source)}, drawn
+        enabled.remove('Tool')
+        drawn.clear()
+        yield from cycle({'Item'})
+        assert drawn == {('Item', source)}, drawn
+        enabled.clear()
+        yield from cycle(set())
+        enabled.update(('Tool', 'Item'))
+        yield from cycle({'Tool', 'Item'})
+    finally:
+        for cls in reversed(registered):
+            bpy.utils.unregister_class(cls)
+    yield from cycle(set())
+    sidebar.active_panel_category = 'Item'
+    yield from wait()
+    assert sidebar.active_panel_category == 'Item'
+    sidebar.active_panel_category = 'Modeling Toolkit'
+    yield from wait()
+    assert sidebar.active_panel_category == 'Modeling Toolkit'
+    print('AXISMELD_EXTENSION_CATEGORIES_PASS', flush=True)
+
+
 def suite():
     win = bpy.context.window
     preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
@@ -69,6 +141,7 @@ def suite():
         yield from escape(win)
     yield from click_handle()
     assert sidebar.active_panel_category == 'Modeling Toolkit', sidebar.active_panel_category
+    yield from extension_categories(win, view, sidebar)
     screen = shot(win, 'sidebar-toolkit')
     top = view.y + view.height
     # The native mode selector now precedes View. Keep the glyph search above the scene.

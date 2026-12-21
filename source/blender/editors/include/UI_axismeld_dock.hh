@@ -18,7 +18,9 @@ bool screen_maya_layout(const wmWindow *win);
 /** Ordinary 3D sidebar in a main Maya layout with right-side Properties. */
 bool screen_maya_sidebar_compact(const bContext *C, const ARegion *region);
 /** Built-in categories available by explicit selection but not permanent tabs. */
-bool screen_maya_sidebar_transient(const char *category);
+bool screen_maya_sidebar_transient(const bContext *C, const char *category);
+/** Rebuilt from the eligible top-level panels of the ordinary 3D sidebar. */
+void screen_maya_sidebar_extensions_set(const bContext *C, bool tool, bool item);
 /** A Maya view, including detached views and Space-maximized editors. */
 bool screen_maya_view_interface(const wmWindow *win);
 /** Refresh controls that captured a specific 3D pane before a quad-view change. */

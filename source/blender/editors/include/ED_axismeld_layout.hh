@@ -14,6 +14,11 @@ struct wmOperatorType;
 struct wmWindow;
 struct View3D;
 
+/** Unique adjacent 3D view or validated parent of a floating Properties editor. */
+ScrArea *ED_axismeld_properties_source(const bContext *C,
+                                       const ScrArea *props,
+                                       bScreen *&r_screen);
+
 /** Exact live origin of the detached Tool or Modeling Toolkit page and its owning screen. */
 ScrArea *ED_axismeld_tool_source(const bContext *C, bScreen *&r_screen);
 

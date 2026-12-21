@@ -45,6 +45,7 @@
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_string.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_utildefines.hh"
 #include "BLI_vector.hh"
@@ -230,6 +231,8 @@ struct TransformProperties {
   int dock_attribute_width = dock_attribute_default_width;
   int dock_applied_width = 0;
   bool dock_attribute_active = false;
+  bool dock_extension_tool = false;
+  bool dock_extension_item = false;
   std::string dock_page;
   float ob_obmat_orig[4][4];
   float ob_dims_orig[3];
@@ -672,6 +675,30 @@ const char *ED_axismeld_hud_tip(View3D *view,
   }
   state->hud_tip_id = tip;
   return tip ? RPT_(tip) : nullptr;
+}
+
+void screen_maya_sidebar_extensions_set(const bContext *C, const bool tool, const bool item)
+{
+  View3D *view = CTX_wm_view3d(C);
+  if (!view || (!tool && !item && !view->runtime.properties_storage)) {
+    return;
+  }
+  TransformProperties *state = v3d_transform_props_ensure(view);
+  state->dock_extension_tool = tool;
+  state->dock_extension_item = item;
+}
+
+bool screen_maya_sidebar_transient(const bContext *C, const char *category)
+{
+  if (STR_ELEM(category, "Tool", "Item")) {
+    const View3D *view = CTX_wm_view3d(C);
+    const auto *state = view ? static_cast<const TransformProperties *>(
+                                   view->runtime.properties_storage) :
+                               nullptr;
+    return !state || !(STREQ(category, "Tool") ? state->dock_extension_tool :
+                                               state->dock_extension_item);
+  }
+  return STR_ELEM(category, "Attribute Editor", "Sets", "Channel Box");
 }
 
 void ED_axismeld_sidebar_widths(const View3D *view, int &regular, int &attribute)

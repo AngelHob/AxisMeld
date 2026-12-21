@@ -64,6 +64,7 @@
 #include "BKE_idtype.hh"
 #include "BKE_main.hh"
 #include "BKE_report.hh"
+#include "BKE_screen.hh"
 
 /* Only for types. */
 #include "BKE_node.hh"
@@ -10688,6 +10689,19 @@ static PyObject *pyrna_register_class(PyObject * /*self*/, PyObject *py_class)
    * the cause for returning nullptr will be printed as an error */
   if (srna_new == nullptr) {
     return nullptr;
+  }
+
+  /* Add-ons and console scripts can use the same categories as bundled panels and
+   * may have no owner ID. Record the origin once, without Python calls during drawing. */
+  if (srna == RNA_Panel) {
+    PyObject *module = PyDict_GetItem(reinterpret_cast<PyTypeObject *>(py_class)->tp_dict,
+                                      bpy_intern_str___module__);
+    if (module && PyUnicode_Check(module) && PyUnicode_IS_ASCII(module) &&
+        STRPREFIX(PyUnicode_AsUTF8(module), "bl_ui."))
+    {
+      PanelType *pt = static_cast<PanelType *>(RNA_struct_blender_type_get(srna_new));
+      pt->flag |= PANEL_TYPE_BL_UI;
+    }
   }
 
   /* Takes a reference to 'py_class'. */

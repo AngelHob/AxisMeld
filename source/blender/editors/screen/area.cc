@@ -3736,6 +3736,12 @@ static void ed_panel_draw(const bContext *C,
   ui::panel_end(panel, w, h);
 }
 
+/* C++ panels have no extension. An add-on can use even a built-in category. */
+static bool maya_builtin_sidebar_panel(const PanelType &pt)
+{
+  return !pt.rna_ext.srna || (pt.flag & PANEL_TYPE_BL_UI);
+}
+
 /**
  * Check whether a panel should be added to the region's panel layout.
  */
@@ -3749,9 +3755,16 @@ static bool panel_add_check(const bContext *C,
   if (panel_type->parent) {
     return false;
   }
-  if (!category_override && STREQ(panel_type->category, "Tool") && screen_dock_hide_tool_category(C))
+  if (STREQ(panel_type->category, "Tool") &&
+      (!category_override || STREQ(category_override, "Tool")) &&
+      screen_dock_hide_tool_category(C))
   {
-    return false;
+    const ARegion *sidebar = BKE_area_find_region_type(CTX_wm_area(C), RGN_TYPE_UI);
+    if (screen_maya_sidebar_compact(C, sidebar) ? maya_builtin_sidebar_panel(*panel_type) :
+                                                 !category_override)
+    {
+      return false;
+    }
   }
   /* Check the category override first. */
   if (category_override) {
@@ -3797,18 +3810,29 @@ static const char *region_panels_collect_categories(const bContext *C,
 {
   ui::panel_category_clear_all(region);
 
-  /* gather unique categories */
+  const bool compact = screen_maya_sidebar_compact(C, region);
+  bool extension_tool = false, extension_item = false;
+  /* Gather unique categories from the already polled panels. */
   for (LinkNode *pt_link = panel_types_stack; pt_link; pt_link = pt_link->next) {
     PanelType *pt = static_cast<PanelType *>(pt_link->link);
     if (pt->category[0]) {
+      if (compact && STREQ(pt->category, "Tool") && !maya_builtin_sidebar_panel(*pt)) {
+        extension_tool = true;
+      }
+      if (compact && STREQ(pt->category, "Item") && !maya_builtin_sidebar_panel(*pt)) {
+        extension_item = true;
+      }
       if (!ui::panel_category_find(region, pt->category)) {
         ui::panel_category_add(region, pt->category, pt->icon);
       }
     }
   }
 
+  if (compact) {
+    screen_maya_sidebar_extensions_set(C, extension_tool, extension_item);
+  }
   if (ui::panel_category_is_visible(region)) {
-    if (screen_maya_sidebar_compact(C, region)) {
+    if (compact) {
       /* Keep all IDs addressable via RNA and preserve the order of extension categories. */
       auto &categories = region->runtime->panels_category;
       for (const char *name : {"Animation", "View", "Modeling Toolkit"}) {
@@ -3819,7 +3843,7 @@ static const char *region_panels_collect_categories(const bContext *C,
       }
       /* A disappearing category must not revive an older temporary tab from history. */
       const char *active = ui::panel_category_active_get(region, false);
-      if (active && screen_maya_sidebar_transient(active) &&
+      if (active && screen_maya_sidebar_transient(C, active) &&
           !STREQ(region->panels_category_active.first()->idname, active))
       {
         ui::panel_category_active_set(region, categories.first()->idname);
@@ -3868,7 +3892,7 @@ static void side_region_search_move_next_category_with_result(const bContext *C,
   const bool compact_sidebar = screen_maya_sidebar_compact(C, region);
   for (PanelCategoryDyn &pc_dyn : region->runtime->panels_category) {
     found_active = found_active || STREQ(pc_dyn.idname, region->runtime->category);
-    if (compact_sidebar && screen_maya_sidebar_transient(pc_dyn.idname)) {
+    if (compact_sidebar && screen_maya_sidebar_transient(C, pc_dyn.idname)) {
       continue;
     }
     const bool has_match = region->runtime->categories_search_match.contains(pc_dyn.idname);
@@ -4524,7 +4548,7 @@ static void side_region_search_all_categories(const bContext *C, ARegion *region
   for (PanelCategoryDyn &pc_dyn : region_original->runtime->panels_category) {
     /* The normal layout handles the current tab. Don't search hidden categories. */
     if (category == pc_dyn.idname ||
-        (compact_sidebar && screen_maya_sidebar_transient(pc_dyn.idname)))
+        (compact_sidebar && screen_maya_sidebar_transient(C, pc_dyn.idname)))
     {
       continue;
     }
