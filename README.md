@@ -14,7 +14,7 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 **[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.1-preview/AxisMeld-0.1.1-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.1-preview/AxisMeld-0.1.1-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview)**
 
-[对应源码](https://github.com/AngelHob/AxisMeld/commit/23a4503d26e44685fbb7e4760dc7b70e17ea2b53) · [实际界面](https://github.com/AngelHob/AxisMeld/blob/b4fe71b51f0f03ef73b68ec2c66d10916e0b13bd/docs/compatibility/2026-12-21-0.1.1-viewport.png) · [验收与升级记录](https://github.com/AngelHob/AxisMeld/blob/b4fe71b51f0f03ef73b68ec2c66d10916e0b13bd/docs/compatibility/2026-12-21-0.1.1-windows.md) · [测试与反馈](https://angelhob.github.io/AxisMeld/)
+[对应源码](https://github.com/AngelHob/AxisMeld/commit/23a4503d26e44685fbb7e4760dc7b70e17ea2b53) · [实际界面](https://github.com/AngelHob/AxisMeld/blob/b4fe71b51f0f03ef73b68ec2c66d10916e0b13bd/docs/compatibility/2026-12-21-0.1.1-viewport.png) · [验收与升级记录](https://github.com/AngelHob/AxisMeld/blob/b4fe71b51f0f03ef73b68ec2c66d10916e0b13bd/docs/compatibility/2026-12-21-0.1.1-windows.md) · [测试与反馈](https://angelhob.github.io/AxisMeld/) · [AI 查询最新版本与下载地址](#ai-查询最新版本与下载地址)
 
 **先用工程副本试用。** 在 Maya 布局下保存会清除所有带 UV 的本地可写网格的接缝标记，包括隐藏和共享网格。要保留手工接缝，先在首选项切换至 Blender 兼容界面，用副本保存并重开确认。
 
@@ -31,6 +31,16 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 - `AxisMeld.exe`　`fe1ca26772db5543f3673fd9f1ac6afcbb6b69a694fa7c94f9ccd97be819bb87`
 
 </details>
+
+## AI 查询最新版本与下载地址
+
+通过 GitHub 连接器查询时，可将下列链接直接传给 `github_fetch`。也可用 HTTP GET 读取公开 API。
+
+1. **列出发布记录。** 从 [Releases 第 1 页](https://api.github.com/repos/AngelHob/AxisMeld/releases?per_page=10&page=1) 开始，逐页递增 `page`，直到返回不足 10 条。保留 `tag_name` 以 `axismeld-` 开头、`draft=false` 且 `published_at` 非空的记录。
+2. **确定版本号。** 包含预览版（`prerelease=true`），在所有页中选 `published_at` 最晚的一条。报告完整标签和版本号，例如 `axismeld-0.1.1-preview` 对应 **0.1.1 预览版**。仅查正式版时才用 `/releases/latest`，它会跳过预览版。
+3. **提取下载地址。** 在同一条记录的 `assets[]` 中按 `name` 找到安装包（`*-Setup.exe`）、便携包（`*-windows-x64.zip`）和各自的 `.sha256` 文件。返回每个附件的 `browser_download_url` 和发布页 `html_url`。缺少附件时注明缺项，不拼接地址或混用旧版文件。
+
+若连接器不支持 `/tags`，可用 [Git 引用查询](https://api.github.com/repos/AngelHob/AxisMeld/git/matching-refs/tags/axismeld-) 核对标签与源码。标签顺序不能确定发布时间。API 受限时，可在 [GitHub Releases](https://github.com/AngelHob/AxisMeld/releases) 核对发布时间和 **Assets**。
 
 ## 开发入口
 
@@ -252,7 +262,7 @@ AxisMeld is not affiliated with, endorsed by, sponsored by, or an official relea
 
 ## Current Windows preview · AxisMeld 0.1.1
 
-[Windows x64 installer](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.1-preview/AxisMeld-0.1.1-Setup.exe) · [Portable ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.1-preview/AxisMeld-0.1.1-preview-windows-x64.zip) · [Release notes and checksums](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview) · [Source](https://github.com/AngelHob/AxisMeld/commit/23a4503d26e44685fbb7e4760dc7b70e17ea2b53)
+[Windows x64 installer](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.1-preview/AxisMeld-0.1.1-Setup.exe) · [Portable ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.1-preview/AxisMeld-0.1.1-preview-windows-x64.zip) · [Release notes and checksums](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview) · [Source](https://github.com/AngelHob/AxisMeld/commit/23a4503d26e44685fbb7e4760dc7b70e17ea2b53) · [Find the latest version and download URLs via API](#ai-查询最新版本与下载地址)
 
 **Test a copy first.** Saving with the Maya layout clears seam flags on writable local meshes with UV maps, including hidden and shared meshes. To preserve hand-marked seams, choose the Blender-compatible interface in Preferences before saving and check a reopened copy.
 
