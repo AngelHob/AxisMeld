@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-22 · R940–R941 本机验收
+
+[0.1.2 成品记录](compatibility/2026-12-22-0.1.2-windows.md)覆盖大纲、Common、变换手势、插件、曲面示例、安装和升级。下一步优先补真实鼠标和数位板、混合 DPI 跨屏、正式插件与生产工程。继续串行使用 GPU，不把旧版长测结论移到新版本。
+
 ## 2026-12-21 · R937 0.1.2 交互与数据边界
 
 完成[本轮复查](compatibility/2026-12-21-0.1.2-review.md)。R938 与 R939 已合入大纲对象层级与 Common 集合管理，完成[个人布局、视口和原生输入复核](development/2026-12-22-common-integration.md)。按合并后的提交构建与验收，沿用原编号与人工状态，保留 0.1.1 公开入口。
