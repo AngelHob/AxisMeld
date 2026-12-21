@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-21 · R936 发布 Windows 0.1.1
+
+- [安装包与便携版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview) · [复验与成品清单](compatibility/2026-12-21-0.1.1-windows.md) · [界面与交互](development/2026-12-20-interaction-index.md)。新问题请注明 0.1.1、工作区、布局锁状态与操作顺序。优先补实际双屏拖动、生产插件和用户工程。下次试用版提高版本号。
+
 ## 2026-12-21 · R925 发布 Windows RC6
 
 - [Windows RC6 下载与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.21-rc6-preview) · [开始升级](compatibility/2026-12-21-selection-upgrade.md) · [实际运行与风险](compatibility/2026-12-20-windows-rc.md)。对新问题记录版本、布局、触发行为与输出。优先补当前用户工程和设备的差异，既有证据仍有效时不重跑。

@@ -1,5 +1,10 @@
 # AxisMeld 修改日志
 
+## 2026-12-21 · R936 发布 0.1.1 试用版
+
+- [GitHub 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.1-preview)对应源码 `23a4503d26e` 和[成品验收](https://github.com/AngelHob/AxisMeld/blob/b4fe71b51f0f03ef73b68ec2c66d10916e0b13bd/docs/compatibility/2026-12-21-0.1.1-windows.md)。Windows x64 安装包、便携 ZIP 及两份 SHA-256 文件已公开。匿名完整回读四份附件后逐一对比哈希和本地成品。
+- 更新下载、开发与测试入口。保留 572 个编号和已有的 47 条人工结果。相对 RC6，17 项调整标题、步骤或预期。实际双屏与特定插件仍待人工核实。
+
 ## 2026-12-21 · R935 通过 0.1.1 Windows 交付检查
 
 - [程序包与原生结果](compatibility/2026-12-21-0.1.1-windows.md)绑定构建提交 `23a4503d26e`。六组原生、九组解压回归、首启与迁移、十组界面专项、RC6 入口对照及 LoopTools 两种布局通过。安装和便携目录两路从 RC6 升级，核对 DisplayVersion、卸载、用户文件和测试注册表清理。

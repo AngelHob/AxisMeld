@@ -1,6 +1,6 @@
 # 在现有 AxisMeld 上继续开发
 
-当前主线先看[操作与实现索引](docs/development/2026-12-20-interaction-map.md)和[主界面与建模接手指南](docs/development/2026-12-20-workflow-guide.md)，按入口找代码、设计和[待验记录](docs/development/2026-12-19-interaction-worklist.md)。交付以 [RC6 整包结果](docs/compatibility/2026-12-20-windows-rc.md)和[逐项记录](docs/compatibility/2026-12-21-rc6-workflows.json)为准。旧版入口与界面差异见[升级说明](docs/compatibility/2026-12-21-selection-upgrade.md)。按实际改动增量检查，保留[历史预览](docs/compatibility/2026-12-20-interaction-preview.md)的原始边界。涉及菜单、热盒、旧工具架时，用 `python -B tools/axismeld/quickcheck.py --only axismeld_cloud_retirement_test` 核对五个退役入口与保留项。
+当前主线先看[操作与实现索引](docs/development/2026-12-20-interaction-map.md)和[主界面与建模接手指南](docs/development/2026-12-20-workflow-guide.md)，按入口找代码、设计和[待验记录](docs/development/2026-12-19-interaction-worklist.md)。当前公开版本见 [0.1.1 交付记录](docs/compatibility/2026-12-21-0.1.1-windows.md)。[本次界面变更](docs/development/2026-12-20-interaction-index.md)按入口检索，后续试用版遵循[版本号约束](docs/development/2026-12-21-preview-version.md)。上一版交付以 [RC6 整包结果](docs/compatibility/2026-12-20-windows-rc.md)和[逐项记录](docs/compatibility/2026-12-21-rc6-workflows.json)为准。旧版入口与界面差异见[升级说明](docs/compatibility/2026-12-21-selection-upgrade.md)。按实际改动增量检查，保留[历史预览](docs/compatibility/2026-12-20-interaction-preview.md)的原始边界。涉及菜单、热盒、旧工具架时，用 `python -B tools/axismeld/quickcheck.py --only axismeld_cloud_retirement_test` 核对五个退役入口与保留项。
 
 ## 进入验收阶段后
 
