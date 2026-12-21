@@ -41,13 +41,22 @@ namespace blender {
 
 /* ******************** default callbacks for topbar space ***************** */
 
-static SpaceLink *topbar_create(const ScrArea * /*area*/, const Scene * /*scene*/)
+static SpaceLink *topbar_create(const ScrArea *area, const Scene * /*scene*/)
 {
   ARegion *region;
   SpaceTopBar *stopbar;
 
   stopbar = MEM_new<SpaceTopBar>("init topbar");
   stopbar->spacetype = SPACE_TOPBAR;
+
+  if (area && area->global && area->global->align == GLOBAL_AREA_ALIGN_LEFT) {
+    region = BKE_area_region_new();
+    region->regiontype = RGN_TYPE_TOOLS;
+    region->alignment = RGN_ALIGN_NONE;
+    region->flag |= RGN_FLAG_INDICATE_OVERFLOW;
+    BLI_addtail(&stopbar->regionbase, region);
+    return reinterpret_cast<SpaceLink *>(stopbar);
+  }
 
   /* header */
   region = BKE_area_region_new();
@@ -361,6 +370,17 @@ void ED_spacetype_topbar()
   art->draw = ED_region_header_draw;
 
   BLI_addhead(&st->regiontypes, art);
+
+  art = MEM_new_zeroed<ARegionType>("topbar window toolbox");
+  art->regionid = RGN_TYPE_TOOLS;
+  /* ED_region_panels_init installs the scrolling keymap. The generic View2D map zooms. */
+  art->keymapflag = ED_KEYMAP_UI;
+  art->init = ED_region_panels_init;
+  art->layout = ED_region_panels_layout;
+  art->draw = ED_region_panels_draw;
+  art->listener = topbar_header_listener;
+  art->message_subscribe = ED_region_generic_tools_region_message_subscribe;
+  BLI_addtail(&st->regiontypes, art);
 
   recent_files_menu_register();
   undo_history_menu_register();

@@ -1,10 +1,12 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Check Windows installer output handoff without compiling or installing anything."""
+import json
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -15,6 +17,29 @@ def locked(code):
     error = PermissionError('in use')
     error.winerror = code
     return error
+
+
+class PreviewTests(unittest.TestCase):
+    def test_setup_name(self):
+        args = Mock(source_commit='a' * 40, sha256='bad')
+        for name in ('0.1.1', '1.0.0', '2.10.11', '2026.12.21-RC6', '00.1.1', '0.1.1-alpha', '0.1'):
+            args.name = 'AxisMeld-' + name + '-Setup'
+            reason = 'SHA-256' if name in ('0.1.1', '1.0.0', '2.10.11') else 'Invalid name'
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, reason):
+                build.build(args)
+
+    def test_mismatched_setup_and_rehearsal_rejected_before_build(self):
+        tag = 'axismeld-0.1.1-preview'
+        source = 'a' * 40
+        for rehearsal, name, reason in ((False, '0.1.2', 'version'), (True, '0.1.1', 'rehearsal')):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / 'test.zip'
+                data = dict(sourceCommit=source, nativeSourceCommit=source, buildId=tag, nativeBuildId=tag,
+                            projectVersion='0.1.1', build=dict(rehearsal=rehearsal))
+                with zipfile.ZipFile(path, 'w') as archive:
+                    archive.writestr(build.PREFIX + '/' + build.MANIFEST, json.dumps(data))
+                with self.assertRaisesRegex(ValueError, reason):
+                    build.inspect_zip(path, source, name)
 
 
 class OutputPathTests(unittest.TestCase):

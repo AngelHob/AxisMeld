@@ -112,7 +112,7 @@ for _key in menubar_actions.LEGACY_EDITORS:
 _MENU_NAMES = {key: 'AXISMELD_MT_' + sha256(key.encode()).hexdigest()[:24]
                for key, node in _NODES.items() if node['kind'] == 'menu'}
 _ACTION_HINTS = {
-    'editor.outliner': 'Open the Blender Outliner in a new window and keep the current layout',
+    'editor.outliner': menubar_actions.OUTLINER_HINT,
     'editor.shader': 'Open the Blender Shader Editor in a new window and keep the current layout',
     'editor.geometry_nodes': 'Open the Blender Geometry Node Editor in a new window and keep the current layout',
     'editor.compositor': 'Open the Blender Compositor in a new window and keep the current layout',
@@ -471,6 +471,7 @@ def draw_compact_view(layout, context):
     _view_sequence(layout, context, token)
     layout.separator()
     _view_pies(layout)
+    layout.prop(context.space_data, 'show_region_ui')
     layout.menu('AXISMELD_MT_view_more', text=iface('More View Options'), translate=False)
     return True
 
@@ -1317,7 +1318,11 @@ def _search_names(row, context, node, caption, *, options=False):
     return _search_aliases(row, names)
 
 
-def _draw_item(layout, context, node):
+def _command_button(layout, side, **kwargs):
+    return layout.operator(AXISMELD_OT_menubar_execute.bl_idname, **kwargs)
+
+
+def _draw_item(layout, context, node, *, command_button=_command_button):
     if node.get('id') == 'maya.common.edit.recent_commands_list' and enabled(context):
         layout.menu(AXISMELD_MT_recent_commands.bl_idname, text=node['label'],
                     text_ctxt=_caption_context(node), icon='TIME')
@@ -1390,6 +1395,9 @@ def _draw_item(layout, context, node):
         if node.get('label'):
             row = layout.row()
             row.enabled = False
+            from .space_axismeld_layout import is_maya
+            if is_maya(context):
+                row.context_string_set('axismeld_menu_section', '1')
             row.label(text=node['label'], text_ctxt=_caption_context(node))
         else:
             layout.separator(factor=.3)
@@ -1405,8 +1413,7 @@ def _draw_item(layout, context, node):
         # A directory containing disabled commands remains inspectable.
         if not any(child['kind'] != 'separator' for child in node.get('children', ())):
             row.enabled = False
-            op = row.operator(AXISMELD_OT_menubar_execute.bl_idname,
-                              text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
+            op = command_button(row, 'BODY', text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
             op.kind, op.key, op.token = 'disabled', '', ''
             op.reason = node.get('reason') or 'Maya dynamic menu provider is not implemented'
             return
@@ -1436,7 +1443,8 @@ def _draw_item(layout, context, node):
             state_cell.label(text='', icon=('RADIOBUT_ON' if checked else 'RADIOBUT_OFF') if indicator == 'radio' else ('CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT'))
         body = row.row(align=True)
         body.enabled = available
-        _shortcut_context(body, menubar_runtime.shortcut_source(context, kind, key, token))
+        if command_button is _command_button:
+            _shortcut_context(body, menubar_runtime.shortcut_source(context, kind, key, token))
         caption = viewport_hud.COMMANDS[key][1] if key in viewport_hud.COMMANDS else node['label']
         if key == 'display.restore_material_color' and available:
             source = menubar_runtime._from_token(context, token, True)
@@ -1447,11 +1455,10 @@ def _draw_item(layout, context, node):
         if key == 'file.import_svg':
             from axismeld import svg_creation
             caption = svg_creation.label(context)
-        if kind == 'command' and key and node.get('id') and available:
+        if command_button is _command_button and kind == 'command' and key and node.get('id') and available:
             body.context_string_set('axismeld_menu_marking', '#' + node['id'])
         with _search_names(body, context, node if key else None, caption):
-            op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=caption,
-                               text_ctxt=_caption_context(node), icon=_icon(node))
+            op = command_button(body, 'BODY', text=caption, text_ctxt=_caption_context(node), icon=_icon(node))
         op.kind, op.key, op.token, op.reason = kind, key, token, reason or node.get('reason', '')
         if available and kind == 'action' and key in menubar_actions.OBJECT_WINDOWS:
             stamp = menubar_runtime.editor_stamp(context, key, token)
@@ -1474,7 +1481,7 @@ def _draw_item(layout, context, node):
             stamp = menubar_runtime.editor_stamp(context, key, token) if available else ''
             cell.enabled = bool(stamp)
             with _search_names(cell, context, node, node['label'], options=True):
-                op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, **gear)
+                op = command_button(cell, 'OPTIONS', **gear)
             op.kind, op.key, op.token = 'action', key, token
             op.editor_subject = stamp
             op.reason = reason or option['reason']
@@ -1485,14 +1492,14 @@ def _draw_item(layout, context, node):
             token = menubar_runtime.source_token(context)
             cell.enabled, reason = menubar_runtime.available(context, 'command', option['command'], token)
             with _search_names(cell, context, node, node['label'], options=True):
-                op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, **gear)
+                op = command_button(cell, 'OPTIONS', **gear)
             op.kind, op.key, op.token = 'command', option['command'], token
             op.reason = reason or option['reason']
             if cell.enabled:
                 _option_shelf_source(context, node, op)
             return
         cell.enabled = False
-        op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, **gear)
+        op = command_button(cell, 'OPTIONS', **gear)
         op.kind, op.key, op.token = 'disabled', '', ''
         op.reason = option.get('reason') or 'Maya option parameters are not implemented'
 
@@ -1588,6 +1595,15 @@ def draw_menu(layout, context, identifier):
         return
     nodes = _menu_nodes(context, identifier)
     grip = palette.draw_grip(layout, context, identifier, nodes)
+    # Keep the single grip above built-in additions, including pane return actions.
+    if identifier == 'common.windows':
+        from .space_axismeld_dock import draw_return_menu
+        draw_return_menu(layout, context)
+    if identifier == 'common.windows' or identifier.startswith('maya.common.windows.'):
+        from .space_axismeld_layout import draw_window_entries
+        if draw_window_entries(layout, context, identifier) and nodes and (
+                nodes[0]['kind'] != 'separator' or nodes[0].get('label')):
+            layout.separator()
     columns = menu_columns(nodes, context, grip=grip)
     container = layout.row() if len(columns) > 1 else layout
     scale = max(.5, context.preferences.system.ui_scale)

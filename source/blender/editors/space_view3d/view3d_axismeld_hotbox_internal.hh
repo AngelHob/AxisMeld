@@ -78,7 +78,8 @@ std::string axismeld_hotbox_refresh(bContext *C,
                                      bool include_workflows = true,
                                      bool component_rmb = false,
                                      unsigned int control_uid = 0,
-                                     const char *personal_menu = nullptr);
+                                     const char *personal_menu = nullptr,
+                                     const char *modeling_menu = nullptr);
 /* A lookup only returns a candidate. Resolve it against the live title before dispatch. */
 bool axismeld_hotbox_history(bContext *C,
                              const char *title,

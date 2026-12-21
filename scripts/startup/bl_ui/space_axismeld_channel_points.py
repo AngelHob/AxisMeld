@@ -10,6 +10,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatVectorProperty, IntProper
 from bpy.types import Operator
 
 from axismeld import channel_point_values as cells
+from .space_axismeld_channel_host import host_region, is_host, source_area, source_view
 from .space_axismeld_layout import _t, is_maya_panel
 
 
@@ -51,26 +52,35 @@ def _backend(context):
 
 
 def _owner(context):
-    area, view, obj = context.area, context.space_data, context.edit_object
+    area, obj = context.area, context.edit_object
     if (context.mode not in _NAMES or not obj or obj != context.active_object or
-            not area or area.type != 'VIEW_3D' or area.spaces.active != view or not is_maya_panel(context)):
+            not is_host(context) or area.spaces.active != context.space_data or not is_maya_panel(context)):
         return ()
-    return (context.window.as_pointer(), area.as_pointer(), view.as_pointer(),
+    source = source_area(context)
+    if not source:
+        return ()
+    return (context.window.as_pointer(), area.as_pointer(), context.space_data.as_pointer(),
             context.screen.session_uid, context.scene.session_uid, context.view_layer.name,
-            context.mode, obj.session_uid, obj.data.session_uid)
+            context.mode, obj.session_uid, obj.data.session_uid,
+            source.as_pointer(), source.spaces.active.as_pointer())
 
 
 def _revision(context):
-    # The confirmation dialog can have a temporary region. Use the owner's sidebar.
-    region = next((r for r in context.area.regions if r.type == 'UI'), None)
-    if region is None:
+    # Confirmation dialogs can have a temporary region. Use the original host.
+    region = host_region(context.area)
+    source = source_area(context)
+    if region is None or not source:
         return ()
+    view = source.spaces.active
+    # The 3D UI listener receives edit notifiers even with its sidebar hidden.
+    sidebar = host_region(source)
     mesh = context.edit_object.data if context.mode == 'EDIT_MESH' else None
     return (region.as_pointer(), getattr(region, 'axismeld_point_revision', -1),
+            getattr(sidebar, 'axismeld_point_revision', -1),
             mesh.total_vert_sel if mesh else -1,
             tuple(context.tool_settings.mesh_select_mode) if mesh else (),
-            getattr(context.space_data, 'axismeld_isolate_session', 0),
-            bool(context.space_data.local_view), context.screen.is_animation_playing)
+            getattr(view, 'axismeld_isolate_session', 0),
+            bool(view.local_view), context.screen.is_animation_playing)
 
 
 def _small(context):
@@ -98,10 +108,13 @@ def _load(context, owner, start):
     message = ''
     try:
         backend = _backend(context)
-        rows, more = backend.page(context, start, _SIZE)
-        if start and not rows:
-            start = 0
+        with source_view(context) as area:
+            if not area:
+                raise _changed(context)
             rows, more = backend.page(context, start, _SIZE)
+            if start and not rows:
+                start = 0
+                rows, more = backend.page(context, start, _SIZE)
     except ValueError as error:
         rows, more, message = (), False, str(error)
     except (AttributeError, IndexError, ReferenceError, RuntimeError):
@@ -217,8 +230,9 @@ def _row(context, op):
             page.revision != _revision(context) or not 0 <= op.index < len(page.rows)):
         raise _changed(context)
     key, label, xyz = page.rows[op.index]
-    if tuple(_backend(context).read(context, key)) != xyz:
-        raise _changed(context)
+    with source_view(context) as area:
+        if not area or tuple(_backend(context).read(context, key)) != xyz:
+            raise _changed(context)
     return page, key, label, xyz
 
 
@@ -330,8 +344,11 @@ class AXISMELD_OT_point_coordinates(Operator):
 def commit(context, page, edits, operator):
     """Share the transaction and preserve an undo step if a native restore ever failed."""
     try:
-        if not _backend(context).apply_many(context, edits):
-            return {'CANCELLED'}
+        if page.owner != _owner(context) or page.revision != _revision(context):
+            raise _changed(context)
+        with source_view(context) as area:
+            if not area or not _backend(context).apply_many(context, edits):
+                return {'CANCELLED'}
     except ValueError as error:
         if not getattr(error, 'rollback_incomplete', False):
             raise

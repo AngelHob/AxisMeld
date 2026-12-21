@@ -139,7 +139,11 @@ static const bScreen *rna_toolkit_active_screen(const wmWindow &win)
   return screen && !screen->temp ? screen : nullptr;
 }
 
-static bool rna_area_axismeld_page_detached(PointerRNA *ptr, const char *category)
+enum class ToolGroupState { Any, Paired, Active };
+
+static bool rna_area_axismeld_page_detached(PointerRNA *ptr,
+                                             const char *category,
+                                             const ToolGroupState state = ToolGroupState::Any)
 {
   const wmWindowManager *wm = G_MAIN ? G_MAIN->wm.first() : nullptr;
   if (!wm || !ptr->owner_id || !ptr->data) {
@@ -163,6 +167,17 @@ static bool rna_area_axismeld_page_detached(PointerRNA *ptr, const char *categor
   }
   if (!root || root->parent) {
     return false;
+  }
+  if (state != ToolGroupState::Any) {
+    ScrArea *group = screen_dock_outliner_tool(root);
+    if (!group || &WM_window_get_active_screen(root)->id != ptr->owner_id) {
+      return false;
+    }
+    if (state == ToolGroupState::Paired) {
+      return true;
+    }
+    const char *page = screen_dock_page(BKE_area_find_region_type(group, RGN_TYPE_UI));
+    return !screen_dock_collapsed(group) && page && STREQ(page, category);
   }
 
   for (const wmWindow &win : wm->windows) {
@@ -264,6 +279,25 @@ static bool rna_Area_axismeld_channel_detached_get(PointerRNA *ptr)
   return rna_area_axismeld_page_detached(ptr, "Channel Box");
 }
 
+static int rna_Area_axismeld_container_get(PointerRNA *ptr)
+{
+  const auto *area = static_cast<const ScrArea *>(ptr->data);
+  if (area->global) {
+    return 0;
+  }
+  return screen_dock_tab_container(area) ? 2 : 1;
+}
+
+static bool rna_Area_axismeld_outliner_tool_get(PointerRNA *ptr)
+{
+  return rna_area_axismeld_page_detached(ptr, "Tool", ToolGroupState::Paired);
+}
+
+static bool rna_Area_axismeld_outliner_tool_active_get(PointerRNA *ptr)
+{
+  return rna_area_axismeld_page_detached(ptr, "Tool", ToolGroupState::Active);
+}
+
 static bool rna_Area_axismeld_tool_settings_detached_get(PointerRNA *ptr)
 {
   return rna_area_axismeld_page_detached(ptr, "Tool");
@@ -306,8 +340,8 @@ static void rna_Area_type_set(PointerRNA *ptr, int value)
   }
 
   ScrArea *area = static_cast<ScrArea *>(ptr->data);
-  /* Empty areas are locked. */
-  if ((value == SPACE_EMPTY) || (area->spacetype == SPACE_EMPTY)) {
+  /* Runtime-only window decorations must not be replaced by an editor. */
+  if ((value == SPACE_EMPTY) || (area->spacetype == SPACE_EMPTY) || area->global) {
     return;
   }
 
@@ -452,6 +486,20 @@ static void rna_Area_ui_type_set(PointerRNA *ptr, int value)
 static void rna_Area_ui_type_update(bContext *C, PointerRNA *ptr)
 {
   ScrArea *area = static_cast<ScrArea *>(ptr->data);
+
+  /* The header editor selector uses ui_type. Leave the separate Area.type API available
+   * to scripted layouts, including the dedicated Library References editor. */
+  if (area->butspacetype == SPACE_OUTLINER &&
+      CTX_wm_window(C) && id_cast<bScreen *>(ptr->owner_id) == CTX_wm_screen(C))
+  {
+    /* Clear the pending switch before looking up a background tab in this very area. */
+    area->butspacetype = SPACE_EMPTY;
+    if (screen_dock_focus_outliner(C, nullptr, false) != OPERATOR_PASS_THROUGH) {
+      ED_area_tag_redraw(area);
+      return;
+    }
+    area->butspacetype = SPACE_OUTLINER;
+  }
 
   rna_Area_type_update(C, ptr);
 
@@ -716,6 +764,30 @@ static void rna_def_area(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_EDITABLE);
   RNA_def_property_ui_text(
       prop, "Detached Channel Box", "This window family has a separate Channel Box tab");
+
+  static const EnumPropertyItem container_items[] = {
+      {0, "FIXED", 0, "Fixed", "Window-level controls"},
+      {1, "NATIVE", 0, "Single Editor", "One visible Blender editor"},
+      {2, "TAB", 0, "Tab", "Blender editors in a shared tab group"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_property(srna, "axismeld_container", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_items(prop, container_items);
+  RNA_def_property_enum_funcs(prop, "rna_Area_axismeld_container_get", nullptr, nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(prop, "Editor Container", "How this area presents editors in AxisMeld");
+
+  prop = RNA_def_property(srna, "axismeld_outliner_tool", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_Area_axismeld_outliner_tool_get", nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(
+      prop, "Outliner Tool Settings", "Tool Settings shares a tab group with the Outliner");
+
+  prop = RNA_def_property(srna, "axismeld_outliner_tool_active", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_Area_axismeld_outliner_tool_active_get", nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(
+      prop, "Tool Settings Visible", "The Outliner group is displaying Tool Settings");
 
   prop = RNA_def_property(srna, "axismeld_tool_settings_detached", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop, "rna_Area_axismeld_tool_settings_detached_get", nullptr);

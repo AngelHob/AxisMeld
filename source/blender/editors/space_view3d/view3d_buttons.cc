@@ -76,6 +76,7 @@
 #include "WM_toolsystem.hh"
 
 #include "RNA_access.hh"
+#include "RNA_define.hh"
 #include "RNA_prototypes.hh"
 
 #include "ED_axismeld_isolate.hh"
@@ -91,6 +92,7 @@
 
 #include "ANIM_bone_collections.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
@@ -221,7 +223,6 @@ struct AxisMeldIsolation {
 struct TransformProperties {
   /* This is per-SpaceView3D runtime storage, cleared on file load and area duplication. */
   axismeld::ToolSidebarState tool_sidebar;
-  axismeld::ViewToolbarState toolbar;
   AxisMeldIsolation isolation;
   int hud_readouts = 0;
   const char *hud_tip_id = nullptr; /* Static source literal only. */
@@ -1038,23 +1039,6 @@ void ED_axismeld_isolate_refresh(const bContext *C, View3D *view, const bool act
   }
 }
 
-void axismeld_toolbar_default(const bContext *C, ARegion *region)
-{
-  View3D *view = CTX_wm_view3d(C);
-  const wmWindow *win = CTX_wm_window(C);
-  if (!view || !win || CTX_wm_screen(C) != WM_window_get_active_screen(win)) {
-    return;
-  }
-  const bool toolbox = ED_axismeld_toolbox_visible(win);
-  if (!toolbox && !view->runtime.properties_storage) {
-    return;
-  }
-  axismeld::ViewToolbarState &state = v3d_transform_props_ensure(view)->toolbar;
-  /* area_regions_poll detects flag changes and handles region sizing and event handlers. */
-  const bool visible = state.visible(toolbox, !(region->flag & RGN_FLAG_HIDDEN));
-  SET_FLAG_FROM_TEST(region->flag, !visible, RGN_FLAG_HIDDEN);
-}
-
 void axismeld_dock_default(const bContext *C, ARegion *region)
 {
   /* Seed only new sidebars, before the native first-category fallback. Saved choices,
@@ -1062,7 +1046,8 @@ void axismeld_dock_default(const bContext *C, ARegion *region)
   if (region->panels_category_active.is_empty() &&
       STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && axismeld_dock_workspace(C))
   {
-    ui::panel_category_active_set_default(region, "Channel Box");
+    ui::panel_category_active_set_default(
+        region, screen_maya_sidebar_compact(C, region) ? "Modeling Toolkit" : "Channel Box");
   }
 }
 
@@ -1135,6 +1120,10 @@ static bool axismeld_tool_sidebar_set(bContext *C, const bool show_only)
   {
     return false;
   }
+  bool success = false;
+  if (ED_axismeld_outliner_tool(C, show_only, success)) {
+    return success;
+  }
   PointerRNA space = RNA_pointer_create_discrete(&CTX_wm_screen(C)->id, RNA_SpaceView3D, v3d);
   PropertyRNA *prop = RNA_struct_find_property(&space, "show_region_ui");
   if (!prop || !RNA_property_editable(&space, prop)) {
@@ -1194,9 +1183,19 @@ bool axismeld_tool_sidebar_toggle(bContext *C)
   return axismeld_tool_sidebar_set(C, false);
 }
 
-static wmOperatorStatus axismeld_show_tool_settings_exec(bContext *C, wmOperator * /*op*/)
+static wmOperatorStatus axismeld_show_tool_settings_exec(bContext *C, wmOperator *op)
 {
-  if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !axismeld_tool_sidebar_set(C, true)) {
+  if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+    return OPERATOR_CANCELLED;
+  }
+  if (RNA_boolean_get(op->ptr, "toggle_paired")) {
+    /* The top bar can toggle the dock for any tool, including Select. Never redirect a
+     * stale button to the sidebar if the paired tab has since moved. */
+    bool success = false;
+    const bool paired = ED_axismeld_outliner_tool(C, false, success);
+    return (paired && success) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+  }
+  if (!axismeld_tool_sidebar_set(C, true)) {
     return OPERATOR_CANCELLED;
   }
   return OPERATOR_FINISHED;
@@ -1210,6 +1209,9 @@ void VIEW3D_OT_axismeld_show_tool_settings(wmOperatorType *ot)
   ot->poll = ED_operator_view3d_active;
   ot->exec = axismeld_show_tool_settings_exec;
   ot->flag = OPTYPE_INTERNAL;
+  PropertyRNA *prop = RNA_def_boolean(
+      ot->srna, "toggle_paired", false, "Toggle Paired Tool Settings", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 /** \} */

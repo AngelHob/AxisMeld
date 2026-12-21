@@ -10,6 +10,7 @@ from bpy.props import IntProperty, StringProperty
 
 from axismeld import channel_point_values as cells
 from . import space_axismeld_channel_points as points
+from .space_axismeld_channel_host import source_view
 from .space_axismeld_layout import _t
 
 
@@ -86,12 +87,15 @@ class AXISMELD_OT_copy_point_values(bpy.types.Operator):
             page = _target(context, self)
             values = []
             backend = points._backend(context)
-            for i, (key, _, xyz) in enumerate(page.rows):
-                axes = (self.mask >> (i * 3)) & 7
-                if axes:
-                    if tuple(backend.read(context, key)) != xyz:
-                        raise points._changed(context)
-                    values.extend(v for j, v in enumerate(xyz) if axes & (1 << j))
+            with source_view(context) as area:
+                if not area:
+                    raise points._changed(context)
+                for i, (key, _, xyz) in enumerate(page.rows):
+                    axes = (self.mask >> (i * 3)) & 7
+                    if axes:
+                        if tuple(backend.read(context, key)) != xyz:
+                            raise points._changed(context)
+                        values.extend(v for j, v in enumerate(xyz) if axes & (1 << j))
             _copy = _Copy(str(next(_counter)), context.scene.session_uid, cells.unit_key(context),
                           _axes(page, self.mask), tuple(values))
         except ValueError as error:

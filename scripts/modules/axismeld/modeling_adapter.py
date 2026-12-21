@@ -259,7 +259,7 @@ _SELECTION_HINTS = {
     'display.frame_children_all': 'Select items in a free view outside a locked camera.',
     'display.cut_slider': 'Use a Maya main window with one bottom timeline and a visible header',
     'display.time_slider': 'Use an unlocked Maya main window with one standalone bottom timeline',
-    'display.toolbox': 'Use an unlocked Maya main window with one left Outliner tool box',
+    'display.toolbox': 'Use an unlocked Maya main window',
     **{key: 'Use an unlocked Maya workspace in the main window outside maximized areas'
        for key in (*WORKSPACE_BARS, *UI_GROUPS)},
     'display.restore_ui': 'Use Hide All or Show All in this unlocked workspace first',
@@ -439,7 +439,7 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
                        lambda: curve_length_lock.available(context, dict(call.kwargs)['action']))
     if call.operator == 'axismeld.object_cleanup':
         from .object_cleanup import can_start
-        if _cached(cache, ('predicate', can_start), lambda: can_start(context)):
+        if _cached(cache, ('predicate', can_start), lambda: can_start(context, cache=cache)):
             return True, ''
         return False, 'Use a single complete local mesh without hidden components'
     if call.operator == 'axismeld.object_modeling_action' and command in _OBJECT_CONVERSIONS:
@@ -612,7 +612,15 @@ def available(context, command, *, cache=None, panel_preview=False, invoke=True)
         if panel_preview and command in {'mesh.bridge', 'mesh.connect_path'}:
             break  # Count here. Check connectivity and hidden geometry when clicked.
         predicate = getattr(module, 'COMMAND_POLLS', {}).get(command)
-        if predicate is not None and not _cached(cache, ('predicate', predicate), lambda: predicate(context)):
+        if predicate is None:
+            continue
+
+        def check():
+            if predicate in getattr(module, 'SNAPSHOT_POLLS', ()):
+                return predicate(context, cache=cache)
+            return predicate(context)
+
+        if not _cached(cache, ('predicate', predicate), check):
             return False, _SELECTION_HINTS.get(command, 'Select the required editable source and target objects')
     try:
         if not operation(call).poll():

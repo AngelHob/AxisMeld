@@ -89,7 +89,10 @@ def suite():
     assert layout.is_maya(context)
     area, = (a for a in win.screen.areas if a.type == 'VIEW_3D')
     scale = prefs.system.ui_scale
-    tools, = (r for a in win.screen.areas if a.type == 'OUTLINER' for r in a.regions if r.type == 'TOOLS')
+    assert win.axismeld_toolbox_visible
+    tools, = (r for a in win.global_areas if a.type == 'TOPBAR' for r in a.regions if r.type == 'TOOLS')
+    assert tools.width > 1 and tools.height > 1
+    assert not any(r.type == 'TOOLS' and r.width > 1 and r.height > 1 for r in area.regions)
     view, = (r for r in area.regions if r.type == 'WINDOW')
     middle = (view.x + view.width // 3, view.y + view.height // 3)
 

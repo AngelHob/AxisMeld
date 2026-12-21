@@ -8,6 +8,7 @@ from bpy.types import Menu, Operator
 
 from axismeld import north_membership
 
+from .space_axismeld_channel_host import is_common, is_host, source_area, source_view as _source_view, view_space
 from . import space_axismeld_layer_playback as playback
 from . import space_axismeld_layer_display as layer_type
 from .space_axismeld_layout import _t, is_maya_panel
@@ -84,19 +85,40 @@ def _apply(changes):
         raise
 
 
-def _source(context):
+def _layer_host(context):
+    return bool(is_maya_panel(context) and is_host(context) and
+                context.area.spaces.active == context.space_data and
+                context.window.scene == context.scene and context.window.view_layer == context.view_layer and
+                view_space(context) is not None)
+
+
+def _host_key(context):
     return (context.window.as_pointer(), context.screen.session_uid, context.area.as_pointer(),
             context.space_data.as_pointer(), context.scene.session_uid, context.view_layer.as_pointer())
 
 
+def _source(context):
+    key = _host_key(context)
+    if context.area.type == 'VIEW_3D':
+        return key
+    area = source_area(context)
+    return key + ((area.as_pointer(), area.spaces.active.as_pointer()) if area else (0, 0))
+
+
+def _selected(context):
+    with _source_view(context) as area:
+        return tuple(context.selected_objects) if area else ()
+
+
 def _members(context):
-    view = context.space_data
-    if view.local_view or view.use_local_collections:
+    view = view_space(context)
+    if not view or view.local_view or view.use_local_collections:
         return ()
     layer = context.view_layer
     selected = tuple(obj for obj in layer.objects if obj.select_get(view_layer=layer))
-    if not selected or not set(selected).issubset(context.selectable_objects):
-        return ()
+    with _source_view(context) as area:
+        if not area or not selected or not set(selected).issubset(context.selectable_objects):
+            return ()
     # Reject even indirect instance chains rather than introducing another route to an ancestor.
     if any(obj.instance_collection or obj.library or obj.override_library or not obj.is_editable or
            obj.hide_select or not obj.visible_get(view_layer=layer, viewport=view) for obj in selected):
@@ -116,7 +138,7 @@ class AXISMELD_OT_layer_create(Operator):
     @classmethod
     def poll(cls, context):
         scene = context.scene
-        return (context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context) and
+        return (_layer_host(context) and
                 context.mode == 'OBJECT' and scene and scene.is_editable and not scene.library and
                 not scene.override_library and _writable(scene.collection))
 
@@ -161,7 +183,8 @@ class AXISMELD_OT_layer_create(Operator):
         if not self._members:
             layout.label(text=_t(context, 'Select visible, selectable local objects without instances',
                                  '请选择可见、未锁定选择的本地物体，不含集合实例'), translate=False, icon='INFO')
-            if context.space_data.local_view or context.space_data.use_local_collections:
+            view = view_space(context)
+            if view and (view.local_view or view.use_local_collections):
                 layout.label(text=_t(context, 'Leave local view and local collections to link objects',
                                      '链接物体需退出局部视图并关闭局部集合'), translate=False)
         elif self.include_selected:
@@ -230,8 +253,7 @@ class AXISMELD_OT_layer_edit(Operator):
 
     @classmethod
     def poll(cls, context):
-        return (context.area and context.area.type == 'VIEW_3D' and context.mode == 'OBJECT' and
-                context.scene.is_editable and is_maya_panel(context))
+        return _layer_host(context) and context.mode == 'OBJECT' and context.scene.is_editable
 
     @classmethod
     def description(cls, context, properties):
@@ -249,7 +271,7 @@ class AXISMELD_OT_layer_edit(Operator):
             return {'CANCELLED'}
         add = self.action == 'ADD'
         direct = set(collection.objects)
-        objects = [obj for obj in context.selected_objects if (obj in direct) != add]
+        objects = [obj for obj in _selected(context) if (obj in direct) != add]
         if not objects or (self.affected and self.affected != _affected(objects)):
             return {'CANCELLED'}
         changes = []
@@ -336,7 +358,7 @@ def _redraw_views(context):
     for window in context.window_manager.windows:
         if window.screen:
             for area in window.screen.areas:
-                if area.type == 'VIEW_3D':
+                if area.type == 'VIEW_3D' or is_common(area):
                     area.tag_redraw()
 
 
@@ -533,7 +555,7 @@ def draw_edit_actions(layout, context, collection, request=''):
     props.token, props.row_request = token, request
     layout.separator()
     direct = set(collection.objects)
-    selected = set(context.selected_objects)
+    selected = set(_selected(context))
     for action, label, icon, enabled in (
             ('ADD', _t(context, 'Add Selected Objects', '添加选中对象'), 'ADD', selected - direct),
             ('REMOVE', _t(context, 'Remove Selected Objects', '移除选中对象'), 'REMOVE', selected & direct)):

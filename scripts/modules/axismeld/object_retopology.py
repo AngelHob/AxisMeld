@@ -9,7 +9,7 @@ from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Operator
 
 from . import menubar_runtime, set_management
-from .object_modeling_hotbox import object_modeling_targets
+from .object_modeling_hotbox import object_modeling_targets, snapshot_targets
 
 
 def _transform_ok(matrix):
@@ -40,8 +40,8 @@ def allowed(context, obj):
                 0 < len(mesh.loops) - 2 * len(mesh.polygons) <= 80000 and _transform_ok(obj.matrix_world))
 
 
-def can_start(context):
-    targets = object_modeling_targets(context)
+def can_start(context, *, cache=None):
+    targets = snapshot_targets(context, cache)
     return len(targets) == 1 and allowed(context, targets[0])
 
 

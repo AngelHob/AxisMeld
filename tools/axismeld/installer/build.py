@@ -19,9 +19,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from windows_delivery import MANIFEST, PREFIX, PUBLIC_EXE, digest, need, runtime_binaries, safe_member
 from axismeld_native_preview_audit import file_map
+import preview_version as preview
 
 
-def inspect_zip(path, source):
+def inspect_zip(path, source, version):
     with zipfile.ZipFile(path) as archive:
         members = {}
         for entry in archive.infolist():
@@ -39,6 +40,8 @@ def inspect_zip(path, source):
         raw = archive.read(members[MANIFEST])
         manifest = json.loads(raw)
         need(manifest['sourceCommit'] == manifest['nativeSourceCommit'] == source, 'Wrong source commit')
+        need(manifest['build']['rehearsal'] is False, 'Cannot install a rehearsal package')
+        preview.check_manifest(manifest, version)
         expected = file_map(manifest['files'], 'Package')
         need('uninstall.exe' not in names, 'Reserved installer filename')
         need(MANIFEST not in expected and runtime_binaries(expected, manifest) == (PUBLIC_EXE,),
@@ -104,7 +107,7 @@ def output_path(path):
 
 
 def build(args):
-    match = re.fullmatch(r'AxisMeld-(\d{4}\.\d\d\.\d\d-[A-Za-z][A-Za-z0-9-]{0,31})-Setup', args.name)
+    match = re.fullmatch(rf'AxisMeld-({preview.SEMVER})-Setup', args.name)
     need(match and re.fullmatch('[a-f0-9]{40}', args.source_commit), 'Invalid name or commit')
     need(re.fullmatch('[a-f0-9]{64}', args.sha256), 'Expected trusted ZIP SHA-256')
     dest = output_path(args.output)
@@ -114,7 +117,7 @@ def build(args):
         payload = work / 'payload.zip'
         shutil.copyfile(args.archive, payload)
         need(digest(payload) == args.sha256, 'Unexpected ZIP SHA-256')
-        binary, lines = inspect_zip(payload, args.source_commit)
+        binary, lines = inspect_zip(payload, args.source_commit, match[1])
         (work / 'inventory.txt').write_text(match[1] + '\n' + args.sha256 + '\n' + ''.join(lines),
                                              encoding='utf-8', newline='\n')
         filename = args.name + '.exe'
@@ -123,6 +126,7 @@ def build(args):
         subprocess.run([str(exe), '--verify'], cwd=work, check=True, timeout=300)
         sha = digest(exe)
         receipt = dict(status='passed', sourceCommit=args.source_commit, archiveSha256=args.sha256,
+                       projectVersion=match[1], buildId=preview.tag_for(match[1]),
                        installerFile=filename, installerSha256=sha, installerBytes=exe.stat().st_size,
                        binarySha256=binary, fileCount=len(lines), compilerSha256=csc_sha,
                        uninstallerSha256=helper_sha)

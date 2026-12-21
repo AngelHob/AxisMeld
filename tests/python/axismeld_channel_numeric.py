@@ -86,6 +86,11 @@ def settle(n=6):
 
 
 def sidebar(window):
+    if window.workspace.get('axismeld_maya_layout'):
+        props = next((a for a in window.screen.areas if a.type == 'PROPERTIES' and
+                      a.spaces.active.context == 'AXISMELD_CHANNEL'), None)
+        if props:
+            return props, next(r for r in props.regions if r.type == 'WINDOW')
     area = next(a for a in window.screen.areas if a.type == 'VIEW_3D')
     return area, next(r for r in area.regions if r.type == 'UI')
 
@@ -196,7 +201,10 @@ def create_fixture():
 def point_for(ui, row):
     scale = C.preferences.system.ui_scale
     # The split Channel Box starts with a menu strip and the editable object name.
-    x, y = (.39, 66) if ui.active_panel_category == 'Item' else (.545, 98 + 20 * row)
+    if ui.type == 'WINDOW':
+        x, y = .54, 98 + 20 * row
+    else:
+        x, y = (.39, 66) if ui.active_panel_category == 'Item' else (.545, 98 + 20 * row)
     return ui.x + round(ui.width * x), ui.y + ui.height - round(y * scale)
 
 
@@ -286,8 +294,12 @@ def run_case(window, label, expected, *, row=0, locks=(), autokey=False, driven=
     if driven:
         expression = '1.0' if driven == 'Active' else '4.0'
         assert before['animation'][driven]['drivers'] == {'location[0]': [expression, True]}
-    _, ui = sidebar(window)
-    assert ui.active_panel_category == ('Item' if native else 'Channel Box') and ui.width > 120
+    owner, ui = sidebar(window)
+    if native:
+        assert ui.type == 'UI' and ui.active_panel_category == 'Item'
+    else:
+        assert ui.type == 'WINDOW' and owner.spaces.active.context == 'AXISMELD_CHANNEL'
+    assert ui.width > 120
     point = point_for(ui, row)
     if empty:
         # A deselected object may still be active. Its channels must no longer be drawn or editable.

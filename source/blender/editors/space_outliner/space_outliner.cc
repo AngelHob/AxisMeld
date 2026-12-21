@@ -731,15 +731,10 @@ void ED_spacetype_outliner()
   art->listener = outliner_header_region_listener;
   BLI_addhead(&st->regiontypes, art);
 
-  /* Only the dedicated Maya workspace creates this region. */
-  art = MEM_new_zeroed<ARegionType>("outliner toolbox");
+  /* Accept old files without reserving an empty column or installing handlers. */
+  art = MEM_new_zeroed<ARegionType>("legacy outliner toolbox");
   art->regionid = RGN_TYPE_TOOLS;
-  art->prefsizex = 44;
-  art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_VIEW2D;
-  art->init = ED_region_panels_init;
-  art->layout = ED_region_panels_layout;
-  art->draw = ED_region_panels_draw;
-  art->message_subscribe = ED_region_generic_tools_region_message_subscribe;
+  art->poll = [](const RegionPollParams *) { return false; };
   BLI_addhead(&st->regiontypes, art);
 
   BKE_spacetype_register(std::move(st));

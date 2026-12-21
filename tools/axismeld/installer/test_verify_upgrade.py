@@ -36,10 +36,10 @@ class Upgrade(unittest.TestCase):
         for side in ('old', 'new'):
             self.fixture(side)
 
-    def fixture(self, side, extra=None):
+    def fixture(self, side, extra=None, version=None):
         folder = self.root/side
         folder.mkdir(exist_ok=True)
-        version = '2026.12.18-'+side
+        version = version or '2026.12.18-'+side
         setup = folder/f'AxisMeld-{version}-Setup.exe'
         setup.write_bytes(b'not executable '+side.encode())
         archive = folder/'release.zip'
@@ -47,9 +47,13 @@ class Upgrade(unittest.TestCase):
         files.update(extra or {})
         source = hash_bytes(side.encode())[:40]
         manifest = dict(sourceCommit=source, nativeSourceCommit=source, schemaVersion=1, executable=u.EXE,
-                        binarySha256=hash_bytes(files[u.EXE]), buildId='axismeld-'+version+'-preview',
+                        binarySha256=hash_bytes(files[u.EXE]), buildId=u.preview.tag_for(version),
                         build={'rehearsal': False},
                         files=[dict(path=k, sha256=hash_bytes(v), size=len(v)) for k, v in files.items()])
+        if version == '0.1.1':
+            manifest.update(projectVersion=version, nativeBuildId=manifest['buildId'],
+                            previousBuildId=u.preview.tag_for(u.preview.LAST_LEGACY_VERSION),
+                            previousSourceCommit=u.preview.LAST_LEGACY_SOURCE)
         files[u.MANIFEST] = json.dumps(manifest).encode()
         with zipfile.ZipFile(archive, 'w') as z:
             for name, data in files.items():
@@ -59,6 +63,8 @@ class Upgrade(unittest.TestCase):
                        installerBytes=setup.stat().st_size, archiveSha256=u.digest(archive),
                        uninstallerSha256=hash_bytes(helper), fileCount=len(files), sourceCommit=source,
                        binarySha256=manifest['binarySha256'])
+        if version == '0.1.1':
+            receipt.update(projectVersion=version, buildId=manifest['buildId'])
         (folder/'receipt.json').write_text(json.dumps(receipt), encoding='utf8')
         self.payloads[setup] = (version, files | {u.HELPER: helper})
         for key, value in dict(setup=setup, setup_sha256=u.digest(setup), zip=archive,
@@ -122,6 +128,21 @@ class Upgrade(unittest.TestCase):
         for row in runs.values():
             self.assertTrue(row['uninstalled'] and row['registryRemoved'])
             self.assertEqual(row['afterUninstall']['files'], 4)
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows command shape')
+    def test_transition_from_rc6(self):
+        self.fixture('old', version=u.preview.LAST_LEGACY_VERSION)
+        self.fixture('new', version='0.1.1')
+        self.assertTrue(self.execute(0)['passed'])
+
+    def test_reject_relabelled_semantic_release(self):
+        self.fixture('new', version='0.1.1')
+        path = self.args.new_setup.with_name('receipt.json')
+        data = json.loads(path.read_text('utf8'))
+        data['projectVersion'] = '0.1.2'
+        path.write_text(json.dumps(data), encoding='utf8')
+        self.assertIn('identity', self.execute(1)['error'])
+        self.process.assert_not_called()
 
     def test_wrong_pin(self):
         self.args.new_zip_sha256 = '0'*64

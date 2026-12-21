@@ -10,7 +10,7 @@ from bpy.types import Operator
 
 from . import menubar_runtime, object_retopology, set_management, smooth_display
 from .cleanup_selection import _text
-from .object_modeling_hotbox import object_modeling_targets
+from .object_modeling_hotbox import object_modeling_targets, snapshot_targets
 
 
 def allowed(context, obj):
@@ -37,8 +37,8 @@ def allowed(context, obj):
             (not render.use_simplify or render.simplify_subdivision >= mod.levels))
 
 
-def can_start(context):
-    targets = object_modeling_targets(context)
+def can_start(context, *, cache=None):
+    targets = snapshot_targets(context, cache)
     return len(targets) == 1 and allowed(context, targets[0])
 
 

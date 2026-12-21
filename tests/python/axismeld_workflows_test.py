@@ -91,9 +91,14 @@ class Workflows(unittest.TestCase):
             wf._collect('TOOLS', (wf.shared, item))
 
     def test_ctrl_one_isolated_from_plain_one(self):
-        event = baseline_bindings()['display.isolate']
-        self.assertEqual((event['type'], event['ctrl'], event['shift'], event['alt']), ('ONE', True, False, False))
-        self.assertFalse(any(other['type'] == 'ONE' and not other['ctrl'] for other in baseline_bindings().values()))
+        bindings = baseline_bindings()
+        expected = {'display.isolate': (True, False), 'display.viewport_curve': (False, True),
+                    'mesh.preview_base': (False, False)}
+        self.assertEqual({key for key, event in bindings.items() if event['type'] == 'ONE'}, set(expected))
+        for key, (ctrl, alt) in expected.items():
+            with self.subTest(key=key):
+                self.assertEqual(bindings[key], dict(type='ONE', value='PRESS', ctrl=ctrl, alt=alt,
+                                                     shift=False, oskey=False))
 
 
 if __name__ == '__main__':

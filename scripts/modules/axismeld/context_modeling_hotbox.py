@@ -54,16 +54,24 @@ def modeling_root(context, *, allow_empty=False):
     if not (active and active.type == 'MESH' and active.is_editable and active.data.is_editable and
             active.visible_get(view_layer=context.view_layer)):
         return None
-    import bmesh
     domain = flags.index(True)
+    if allow_empty:
+        # The native press distinguishes a real selection from a pointer pick.
+        return MODEL_ROOTS[domain]
+    import bmesh
     for obj in context.objects_in_mode_unique_data:
         if not (obj.type == 'MESH' and obj.is_editable and obj.data.is_editable and
                 obj.visible_get(view_layer=context.view_layer)):
             continue
         bm = bmesh.from_edit_mesh(obj.data)
-        if any(item.select and not item.hide for item in getattr(bm, ('verts', 'edges', 'faces')[domain])):
+        read = getattr(bm, '_axm_selection_v1', None)
+        counts = read() if read is not None else None
+        if counts is not None:
+            if counts[domain]:
+                return MODEL_ROOTS[domain]
+        elif any(item.select and not item.hide for item in getattr(bm, ('verts', 'edges', 'faces')[domain])):
             return MODEL_ROOTS[domain]
-    return MODEL_ROOTS[domain] if allow_empty else None
+    return None
 
 
 def modeling_menus(node):

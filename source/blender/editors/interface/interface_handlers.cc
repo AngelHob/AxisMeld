@@ -2137,7 +2137,9 @@ static bool axismeld_layer_eye(const Button &but)
   {
     return false;
   }
-  return STREQ(but.block->panel->type->idname, "VIEW3D_PT_axismeld_layers") &&
+  return STR_ELEM(but.block->panel->type->idname,
+                  "VIEW3D_PT_axismeld_layers",
+                  "PROPERTIES_PT_axismeld_layers") &&
          STREQ(RNA_property_identifier(but.rnaprop), "hide_viewport");
 }
 
@@ -2204,7 +2206,8 @@ static bool drag_toggle_set_xy_xy(bContext *C,
   bool changed = false;
   EyeParents parents;
   if (drag.eye_region) {
-    if (region != drag.eye_region || CTX_data_scene(C) != drag.eye_scene ||
+    if (region != drag.eye_region || !channel_stack_host(CTX_wm_area(C), region) ||
+        CTX_data_scene(C) != drag.eye_scene ||
         CTX_data_view_layer(C) != drag.eye_view_layer)
     {
       return false;
@@ -6333,7 +6336,8 @@ static int axismeld_channel_pick(const Button *but, const HandleButtonData *data
   const bool values = data->axismeld_value_mask >= 0;
   const bool ctrl_range = data->axismeld_channel_ctrl_mask >= 0;
   const int modifiers = (ctrl_range ? KM_CTRL : 0) | (values ? KM_SHIFT : 0);
-  if (axismeld_channel_match(but, *data) != data->axismeld_channel_start ||
+  if (!channel_stack_host(data->area, data->region) ||
+      axismeld_channel_match(but, *data) != data->axismeld_channel_start ||
       data->axismeld_channel_stamp.empty() ||
       !button_contains_point_px(but, data->region, origin) ||
       (values && (event->modifier != modifiers || event->keymodifier ||
@@ -6422,8 +6426,8 @@ static bool axismeld_point_context(bContext *C, const HandleButtonData &data)
 {
   wmWindow *win = CTX_wm_window(C);
   return win && win == data.window && data.area && data.region && CTX_wm_area(C) == data.area &&
-         CTX_wm_region(C) == data.region && data.area->spacetype == SPACE_VIEW3D &&
-         data.region->regiontype == RGN_TYPE_UI && screen_maya_layout(win->parent ? win->parent : win);
+         CTX_wm_region(C) == data.region && channel_stack_host(data.area, data.region) &&
+         screen_maya_layout(win->parent ? win->parent : win);
 }
 
 /* Display layers and NLA tracks share the gesture, not their ordering or data model. */
@@ -6646,12 +6650,13 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
     data->axismeld_toolbox_double_click =
         event->type == LEFTMOUSE && event->val == KM_DBL_CLICK && !event->modifier &&
         !event->keymodifier && data->area && data->region &&
-        ((data->area->spacetype == SPACE_OUTLINER && data->region->regiontype == RGN_TYPE_TOOLS &&
+        ((data->area->spacetype == SPACE_TOPBAR && data->region->regiontype == RGN_TYPE_TOOLS &&
           axismeld_toolbox_button(but)) ||
          (data->area->spacetype == SPACE_TOPBAR && data->region->regiontype == RGN_TYPE_HEADER &&
           axismeld_shelf_tool_button(but)) ||
+         (channel_stack_host(data->area, data->region) && axismeld_layer_name_button(but)) ||
          (data->area->spacetype == SPACE_VIEW3D && data->region->regiontype == RGN_TYPE_UI &&
-          (axismeld_layer_name_button(but) || axismeld_toolkit_settings_button(but)))) &&
+          axismeld_toolkit_settings_button(but))) &&
         button_contains_point_px(but, data->region, event->prev_press_xy);
     if ((event->type == LEFTMOUSE && event->val == KM_PRESS) || data->axismeld_toolbox_double_click)
     {
@@ -6667,8 +6672,7 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
         }
       }
       else if (event->val == KM_PRESS && (!event->modifier || event->modifier == KM_CTRL) &&
-               !event->keymodifier && data->area && data->area->spacetype == SPACE_VIEW3D &&
-               data->region->regiontype == RGN_TYPE_UI)
+               !event->keymodifier && channel_stack_host(data->area, data->region))
       {
         data->axismeld_channel_start = axismeld_channel_label(but);
         data->axismeld_channel_ctrl_mask = -1;
@@ -10763,8 +10767,7 @@ static void axismeld_preview_drag(
 #ifdef USE_ALLSELECT
 static bool axismeld_value_context(bContext *C, Button *but, HandleButtonData *data)
 {
-  return data->area && data->area->spacetype == SPACE_VIEW3D &&
-         data->region->regiontype == RGN_TYPE_UI && !but->block->handle &&
+  return channel_stack_host(data->area, data->region) && !but->block->handle &&
          CTX_wm_area(C) == data->area && CTX_wm_region(C) == data->region &&
          CTX_data_mode_enum(C) == CTX_MODE_OBJECT && CTX_data_active_object(C) == but->rnapoin.data &&
          axismeld_channel_writable(but->rnapoin, but->rnaprop, but->rnaindex);
@@ -15688,10 +15691,13 @@ static bool axismeld_step_click(bContext *C, ARegion *region, const wmEvent *eve
     }
     return false;
   };
-  /* A detached sidebar's RNA belongs to the original screen, not the floating window. */
+  /* A Tool tab can be docked on the main screen or in a floating group. */
   if (!has_view(*area)) {
     area = ED_axismeld_tool_source(C, screen);
-    if (!area || !screen || !has_view(*area) || !screen_maya_view_interface(win->parent)) {
+    const wmWindow *owner = win->parent ? win->parent : win;
+    if (!area || !screen || !has_view(*area) || !screen_maya_view_interface(owner) ||
+        screen != WM_window_get_active_screen(owner))
+    {
       return false;
     }
   }

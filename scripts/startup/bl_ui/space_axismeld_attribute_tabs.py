@@ -207,5 +207,5 @@ def draw_input(layout, context, obj, modifier, *, pinned=False):
     row.prop(modifier, 'show_render', text=_t(context, 'Render', '渲染'), translate=False, toggle=True)
     col.separator()
     if not controls.draw(col, context, obj, modifier, pinned=pinned):
-        layout.label(text=_t(context, 'More in Full Properties', '更多设置见完整属性'),
+        layout.label(text=_t(context, 'More in Properties', '更多设置见属性'),
                      translate=False, icon='INFO')

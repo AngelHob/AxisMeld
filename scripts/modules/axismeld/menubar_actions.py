@@ -19,6 +19,8 @@ for _key, (_label, _type, _subtype, _icon) in _EDITORS.items():
         'label': _label + ' (New Window)', 'category': 'Windows', 'section': ('Editors',),
         'icon': _icon, 'reason': 'Open a new Blender editor window; existing layouts stay unchanged',
     }
+OUTLINER_HINT = 'Focus the existing Outliner or open one if none exists'
+ACTIONS['editor.outliner'].update(label='Outliner', reason=OUTLINER_HINT)
 for _key, _label, _icon in (
         ('object_transform', 'Object Transform Properties', 'OBJECT_DATA'),
         ('modifier', 'Modifier Properties', 'MODIFIER')):
@@ -663,6 +665,35 @@ def available(context, key, *, hotbox=False):
         return False, 'Source context or native operation is unavailable'
 
 
+def focus_outliner(*, libraries=False):
+    """Return None only when the native lookup permits the original creation path."""
+    import bpy
+    result = bpy.ops.screen.axismeld_focus_outliner('EXEC_DEFAULT', False, libraries=libraries)
+    if result == {'PASS_THROUGH'}:
+        return None
+    return {'FINISHED'} if result == {'FINISHED'} else {'CANCELLED'}
+
+
+def align_new_editor_header(context):
+    """Only for a newly created single-editor child, never a reused or detached area."""
+    import bpy
+    from bl_ui.space_axismeld_layout import is_maya_panel
+
+    area = context.area
+    if (not area or area.type == 'VIEW_3D' or not context.window.parent or not is_maya_panel(context) or
+            not area.spaces.active.show_region_header):
+        return
+    header = next((r for r in area.regions if r.type == 'HEADER'), None)
+    if not header or header.alignment != 'BOTTOM':
+        return
+    # Keep the native editor selector first and move the matching footer to the opposite edge.
+    for region in area.regions:
+        if ((region.type in {'HEADER', 'TOOL_HEADER'} and region.alignment == 'BOTTOM') or
+                (region.type == 'FOOTER' and region.alignment == 'TOP')):
+            with context.temp_override(region=region):
+                bpy.ops.screen.region_flip('EXEC_DEFAULT', False)
+
+
 def _open_editor(context, key, *, group=None):
     import bpy
     manager = context.window_manager
@@ -728,6 +759,7 @@ def _open_editor(context, key, *, group=None):
                     raise RuntimeError('UV editor subtype did not change')
             if area.type != area_type:
                 raise RuntimeError('Editor type did not change')
+            align_new_editor_header(bpy.context)
         return {'FINISHED'}
     except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
         # Only the uniquely identified window created by this call is closed.
@@ -827,6 +859,10 @@ def run(context, key, *, hotbox=False):
                   'editor.sequencer': 'SEQUENCE_EDITOR'}.get(key):
         with bpy.context.temp_override(window=context.window):
             return bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor=editor)
+    if key == 'editor.outliner':
+        result = focus_outliner()
+        if result is not None:
+            return result
     if key.startswith('editor.'):
         return _open_editor(context, 'editor.nla' if key == 'editor.trax' else key)
     _, name, props, _, _, _ = _CREATES[key[7:]]

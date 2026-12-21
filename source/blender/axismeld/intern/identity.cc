@@ -6,6 +6,9 @@
 
 namespace blender::axismeld {
 
+/* Bump before every preview release. Also read by the offline delivery checks. */
+static constexpr std::string_view preview_version = "0.1.1";
+
 std::string_view product_name()
 {
   return "AxisMeld";
@@ -13,7 +16,7 @@ std::string_view product_name()
 
 std::string_view project_version()
 {
-  return "0.1.0-dev";
+  return preview_version;
 }
 
 std::string version_line(const std::string_view blender_version)

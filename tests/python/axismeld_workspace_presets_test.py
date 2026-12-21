@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
-from axismeld import workflows
+from axismeld import workflows, workspace_exchange
 from axismeld.workflows.workspaces import PRESETS, preset
 
 
@@ -87,6 +87,9 @@ class WorkspacePresetTest(unittest.TestCase):
                             self.assertEqual([s['rank'] for s in spaces], list(range(1, len(spaces) + 1)))
                         else:
                             self.assertNotIn('rank', spaces[0])
+                    for area in areas:
+                        for space in area['spaces']:
+                            self.assertIs(space['bottom'], False)
                     if key == 'MODELING_EXPERT':
                         self.assertEqual(len(areas), 1)
                         self.assertEqual(len(areas[0]['spaces']), 1)
@@ -99,24 +102,175 @@ class WorkspacePresetTest(unittest.TestCase):
                     self.assertEqual((timeline['x'], timeline['y'], timeline['w']), (0, 0, width))
                     outliner = area_for(layout, 'OUTLINER')
                     self.assertEqual(outliner['x'], 0)
-                    self.assertEqual(outliner['spaces'][0]['tools'], key != 'RENDERING_EXPERT')
+                    self.assertNotIn('tools', outliner['spaces'][0])
+                    self.assertEqual(outliner['spaces'], [
+                        {'type': 'OUTLINER', 'header': True, 'bottom': False, 'rank': 1},
+                        {'type': 'VIEW_3D', 'sidebar': 'Tool', 'tools': False, 'detached': True, 'bottom': False, 'rank': 2},
+                    ])
+                    self.assertEqual([s for a in layout['main']['areas'] for s in a['spaces']
+                                      if s['type'] == 'VIEW_3D' and s.get('sidebar') == 'Tool'],
+                                     [outliner['spaces'][1]])
+                    self.assertEqual(layout['main'].get('toolbox', True), key != 'RENDERING_EXPERT')
                     view = area_for(layout, 'VIEW_3D')['spaces'][0]
                     self.assertEqual(view['type'], 'VIEW_3D')
                     self.assertTrue(view['header'] and view['tool_header'])
                     self.assertFalse(view['tools'])
 
+    def test_tool_tab_exchange_and_inactive_outliner(self):
+        for key in PRESETS:
+            with self.subTest(key=key):
+                layout = preset(key, 1024, 600)
+                workspace_exchange._screen(layout['main'])
+                if key == 'MODELING_EXPERT':
+                    self.assertFalse(any(s.get('detached') for a in layout['main']['areas']
+                                         for s in a['spaces']))
+                    continue
+                group = area_for(layout, 'OUTLINER')
+                # Capture writes the active page first, independently of its visual rank.
+                group['spaces'].reverse()
+                restored = json.loads(json.dumps(layout))
+                workspace_exchange._screen(restored['main'])
+                tool, outline = area_for(restored, 'OUTLINER')['spaces']
+                self.assertEqual((tool['sidebar'], tool['detached'], tool['rank']), ('Tool', True, 2))
+                self.assertEqual((outline['type'], outline['rank']), ('OUTLINER', 1))
+
     def test_scaled_general_and_specialist_sidebars(self):
-        pages = {'GENERAL': 'Channel Box', 'MODELING': 'Modeling Toolkit', 'SCULPTING': 'Tool', 'UV': '',
-                 'RIGGING': 'Channel Box', 'ANIMATION': 'Channel Box',
-                 'FX': 'Attribute Editor', 'RENDERING': 'Attribute Editor', 'RENDERING_EXPERT': 'Attribute Editor'}
-        for key, page in pages.items():
-            for scale in (1, 2):
-                layout = preset(key, 1920 * scale, 900 * scale, scale)
-                self.assertEqual(area_for(layout, 'OUTLINER')['w'], 310 * scale)
-                self.assertEqual(area_for(layout, 'TIMELINE')['h'], 94 * scale)
-                view = area_for(layout, 'VIEW_3D')['spaces'][0]
-                self.assertEqual(view['sidebar'], page)
-                self.assertEqual(view['sidebar_width'], 281)
+        side_by_side = {'UV': '', 'RENDERING_EXPERT': 'Attribute Editor',
+                        'HAIR_CURVES': 'Attribute Editor', 'INSTANCING': 'Modeling Toolkit'}
+        for key in PRESETS:
+            if key == 'MODELING_EXPERT':
+                continue
+            for scale in (1, 1.25, 2):
+                with self.subTest(key=key, scale=scale):
+                    width = round(1920 * scale)
+                    layout = preset(key, width, round(900 * scale), scale)
+                    self.assertEqual(area_for(layout, 'OUTLINER')['w'],
+                                     round((310 if key == 'RENDERING_EXPERT' else 266) * scale))
+                    self.assertEqual(area_for(layout, 'TIMELINE')['h'], round(94 * scale))
+                    view = area_for(layout, 'VIEW_3D')
+                    self.assertEqual(view['spaces'][0]['sidebar_width'], 281)
+                    self.assertEqual(view['spaces'][0]['sidebar'], side_by_side.get(key, ''))
+                    properties = [s for a in layout['main']['areas'] for s in a['spaces']
+                                  if s['type'] == 'PROPERTIES']
+                    if key in side_by_side:
+                        self.assertLess(view['x'] + view['w'], width)
+                        if key in {'RENDERING_EXPERT', 'HAIR_CURVES'}:
+                            self.assertEqual(properties, [{'type': 'PROPERTIES', 'header': True, 'bottom': False, 'rank': 2}])
+                        else:
+                            self.assertFalse(properties)
+                        continue
+                    right = area_for(layout, 'PROPERTIES')
+                    self.assertEqual(properties, [{'type': 'PROPERTIES', 'header': True,
+                                                   'navigation_right': True, 'properties_tool': False,
+                                                   'common_page': True, 'bottom': False}])
+                    self.assertEqual(right['spaces'], properties)
+                    self.assertEqual(right['x'], view['x'] + view['w'])
+                    self.assertEqual(right['x'] + right['w'], width)
+                    self.assertEqual(right['w'], round(281 * scale))
+                    self.assertEqual((right['y'], right['h']), (view['y'], view['h']))
+
+    def test_rightmost_threshold_and_companion_order(self):
+        # Widths 804 and 805 leave 579 and 580 pixels after the Outliner.
+        small = preset('GENERAL', 804, 600)
+        self.assertEqual([a['spaces'][0]['type'] for a in small['main']['areas']],
+                         ['VIEW_3D', 'OUTLINER', 'TIMELINE'])
+        edge = preset('GENERAL', 805, 600)
+        self.assertEqual(area_for(edge, 'PROPERTIES')['w'], 268)
+        self.assertEqual(area_for(edge, 'VIEW_3D')['w'], 312)
+        companions = {'RIGGING': ['DRIVERS'], 'POSE_SCULPTING': ['DOPESHEET_EDITOR', 'ASSETS'],
+                      'HAIR_GROOM': ['ASSETS'], 'SIMULATION': ['GeometryNodeTree', 'GRAPH_EDITOR'],
+                      'HAIR_CURVES': ['ShaderNodeTree', 'SPREADSHEET'],
+                      'RENDERING_EXPERT': ['IMAGE_EDITOR', 'TEXT_EDITOR']}
+        for key, expected in companions.items():
+            for height in (360, 900):
+                with self.subTest(key=key, height=height):
+                    layout = preset(key, 960, height)
+                    view = area_for(layout, 'VIEW_3D')
+                    right = area_for(layout, 'PROPERTIES')
+                    self.assertEqual(right['x'] + right['w'], 960)
+                    self.assertEqual(right['w'], 281)
+                    self.assertIs(right['spaces'][0]['navigation_right'], True)
+                    self.assertIs(right['spaces'][0]['properties_tool'], False)
+                    group = area_for(layout, expected[0])
+                    if height == 360:
+                        self.assertIs(group, view)
+                        pages = group['spaces'][1:]
+                    else:
+                        self.assertEqual(group['y'] + group['h'], view['y'])
+                        self.assertEqual(group['x'] + group['w'], 960)
+                        pages = group['spaces']
+                    self.assertEqual([s['type'] for s in pages], expected)
+                    if key == 'POSE_SCULPTING':
+                        self.assertTrue(pages[0]['shape_keys'] and pages[0]['channels'])
+
+    def test_properties_exchange_fields_are_optional_typed_and_scoped(self):
+        screen = preset('GENERAL', 1024, 600)['main']
+        page = next(a['spaces'][0] for a in screen['areas'] if a['spaces'][0]['type'] == 'PROPERTIES')
+        self.assertIs(page.pop('common_page'), True)
+        for field in ('properties_tool', 'navigation_right'):
+            del page[field]
+        workspace_exchange._screen(screen)
+        for field in ('properties_tool', 'navigation_right'):
+            for value in (True, False):
+                page[field] = value
+                workspace_exchange._screen(screen)
+            page[field] = 1
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(screen)
+            del page[field]
+            screen['areas'][0]['spaces'][0][field] = True
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(screen)
+            del screen['areas'][0]['spaces'][0][field]
+
+    def test_container_mode_is_optional_and_area_scoped(self):
+        screen = preset('GENERAL', 1024, 600)['main']
+        area = area_for({'main': screen}, 'OUTLINER')
+        for mode in (0, 1, 2):
+            area['container'] = mode
+            workspace_exchange._screen(screen)
+        for mode in (-1, 3, True, 'TAB'):
+            area['container'] = mode
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(screen)
+        area.pop('container')
+        area['spaces'][0]['container'] = 2
+        with self.assertRaises(workspace_exchange.config.WorkspaceError):
+            workspace_exchange._screen(screen)
+
+    def test_common_dividers_require_a_right_properties_area_and_valid_order(self):
+        screen = preset('GENERAL', 1024, 600)['main']
+        page = next(a['spaces'][0] for a in screen['areas'] if a['spaces'][0]['type'] == 'PROPERTIES')
+        page.update(common_layer_split=2425, common_modifier_split=5148)
+        workspace_exchange._screen(screen)
+        for updates in ({'common_layer_split': 5148}, {'common_modifier_split': 2000},
+                        {'common_layer_split': True}, {'common_modifier_split': 10000},
+                        {'common_page': 'TRUE'}, {'navigation_right': False}):
+            before = page.copy()
+            page.update(updates)
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(screen)
+            page.update(before)
+
+    def test_properties_visible_tabs_mask(self):
+        screen = preset('GENERAL', 1024, 600)['main']
+        page = next(a['spaces'][0] for a in screen['areas'] if a['spaces'][0]['type'] == 'PROPERTIES')
+        for mask, tool in ((0, False), (1, False), (16384, True), (2097151, True), (2080767, False)):
+            page.update(properties_visible_tabs=mask, properties_tool=tool)
+            workspace_exchange._screen(screen)
+            page['properties_tool'] = not tool
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(screen)
+            del page['properties_tool']
+            workspace_exchange._screen(screen)
+        for invalid in (-1, 2097152, 4294967295, 1.0, True, None):
+            page['properties_visible_tabs'] = invalid
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(screen)
+        del page['properties_visible_tabs']
+        screen['areas'][0]['spaces'][0]['properties_visible_tabs'] = 0
+        with self.assertRaises(workspace_exchange.config.WorkspaceError):
+            workspace_exchange._screen(screen)
 
     def test_render_expert_image_first(self):
         for width in (1920, 960):
@@ -162,15 +316,18 @@ class WorkspacePresetTest(unittest.TestCase):
                 large = preset(key, 1920, 900)
                 if tabs:
                     area = area_for(large, tabs[0])
-                    self.assertEqual([s['type'] for s in area['spaces']], tabs)
+                    expected = ['DRIVERS'] if key == 'RIGGING' else tabs
+                    self.assertEqual([s['type'] for s in area['spaces']], expected)
 
     def test_independent_state_and_invalid_input(self):
         layout = preset('GENERAL', 1920, 900)
         area_for(layout, 'VIEW_3D')['spaces'][0]['sidebar'] = 'Item'
+        area_for(layout, 'PROPERTIES')['spaces'][0]['navigation_right'] = False
         layout['windows'].append({})
         fresh = preset('GENERAL', 1920, 900)
-        self.assertEqual(area_for(fresh, 'VIEW_3D')['spaces'][0]['sidebar'], 'Channel Box')
+        self.assertEqual(area_for(fresh, 'VIEW_3D')['spaces'][0]['sidebar'], '')
         self.assertEqual(fresh['windows'], [])
+        self.assertIs(area_for(fresh, 'PROPERTIES')['spaces'][0]['navigation_right'], True)
         for args in (('Missing', 900, 900), ('FX', 0, 700), ('UV', 800, -1),
                      ('GENERAL', 1.5, 300), ('GENERAL', 300, 32768),
                      ('GENERAL', 800, 700, float('nan')), ('GENERAL', 800, 700, 0)):

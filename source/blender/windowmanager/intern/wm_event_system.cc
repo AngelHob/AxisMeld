@@ -3028,8 +3028,7 @@ static bool wm_tool_external_shelf(bContext *C,
   const ScrArea *area = CTX_wm_area(C);
   const ARegion *region = CTX_wm_region(C);
   if (!area || !region ||
-      !((area->spacetype == SPACE_TOPBAR && region->regiontype == RGN_TYPE_HEADER) ||
-        (area->spacetype == SPACE_OUTLINER && region->regiontype == RGN_TYPE_TOOLS)) ||
+      area->spacetype != SPACE_TOPBAR || !ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOLS) ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !wm_tool_edit(handler) ||
       handler->context.region_type != RGN_TYPE_WINDOW || CTX_data_mode_enum(C) == CTX_MODE_EDIT_TEXT)
   {
@@ -5378,16 +5377,20 @@ static eHandlerActionFlag wm_event_do_handlers_area_regions(bContext *C,
 
   /* Case 2. */
   ARegion *region_hovered = ED_area_find_region_xy_visual(area, RGN_TYPE_ANY, event->xy);
-  if (!region_hovered) {
-    /* A dock strip lives between the area edge and its editor regions. Never
-     * intercept buttons, gizmos or native keymaps inside an editor. */
+  /* Native editor headers can move the whole group. Only start on empty space;
+   * leave controls, modifier clicks, context menus and scrolling to the region. */
+  const bool header_drag = region_hovered && event->type == LEFTMOUSE && event->val == KM_PRESS &&
+                           !event->modifier && !event->keymodifier &&
+                           STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+                           screen_dock_header_hit(CTX_wm_window(C), area, region_hovered, event->xy);
+  if (!region_hovered || header_drag) {
     const bool tab_double = event->type == LEFTMOUSE && event->val == KM_DBL_CLICK &&
                             !event->modifier && !event->keymodifier && CTX_wm_window(C)->parent;
     const bool tab_wheel = ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE) &&
                            event->val == KM_PRESS && !event->modifier && !event->keymodifier;
     if (STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
         ((ELEM(event->type, LEFTMOUSE, RIGHTMOUSE) && event->val == KM_PRESS) || tab_double ||
-         (tab_wheel && screen_dock_overflow_hit(CTX_wm_window(C), area, event->xy))))
+         (tab_wheel && screen_dock_wheel_hit(CTX_wm_window(C), area, event->xy))))
     {
       wmOperatorType *ot = WM_operatortype_find("SCREEN_OT_axismeld_dock", true);
       if (ot && !(wm_operator_invoke(C, ot, event, nullptr, nullptr, false, false) &
@@ -5396,7 +5399,9 @@ static eHandlerActionFlag wm_event_do_handlers_area_regions(bContext *C,
         return WM_HANDLER_BREAK;
       }
     }
-    return WM_HANDLER_CONTINUE;
+    if (!region_hovered) {
+      return WM_HANDLER_CONTINUE;
+    }
   }
 
   return wm_event_do_region_handlers(C, event, region_hovered);

@@ -2750,7 +2750,7 @@ ZH_HANS = {
  'Use the main window after workspace restoration finishes': '请等待工作区恢复，再在主窗口中操作',
  'Select one visible camera, light or object in an unlocked single view': '在未锁定的单视图中选择一个可见摄影机、灯光或物体',
  'Select a light or object. Existing cameras use their own clipping range.': '请选择灯光或物体。已有摄影机沿用自身裁剪范围。',
- 'Linked Libraries (New Window)': '链接库（新窗口）',
+ 'Linked Libraries': '链接库',
  'Manage Workspace Layouts...': '管理工作区布局…',
  'Single Navigation Step': '单次视图导航',
  'Perform one navigation step without changing drag settings': '执行一次导航，保留拖动设置',
@@ -3689,8 +3689,8 @@ ZH_HANS = {
  'Use an unlocked Maya main window with one standalone bottom timeline': '请在未锁定的 Maya 主窗口底边保留一个独立时间轴。',
  'Toggle the timeline body and keep the playback and range controls.': '显示或隐藏时间轴主体，保留播放和范围控件。',
  'Toggle AxisMeld Tool Box': '切换 AxisMeld 工具箱',
- 'Toggle the tool box in the left Outliner of this Maya workspace.': '显示或隐藏当前 Maya 工作区最左侧大纲视图中的工具箱。',
- 'Use an unlocked Maya main window with one left Outliner tool box': '请在未锁定的 Maya 主窗口最左侧保留一个带工具箱的大纲视图。',
+ 'Toggle the independent tool box at the left edge of the Maya window.': '显示或隐藏 Maya 主窗口最左侧的独立工具箱。',
+ 'Use an unlocked Maya main window': '请在未锁定的 Maya 主窗口使用。',
  'Toggle the status line and dock buttons in this Maya workspace.': '显示或隐藏当前 Maya 工作区的状态行和停靠按钮。',
  'Toggle the range slider without hiding playback controls or changing the preview range.': '显示或隐藏范围滑块，保留播放控件及预览范围。',
  'Toggle the shelf in this Maya workspace and preserve the shelf tabs setting.': '显示或隐藏当前 Maya 工作区的工具架，保留页签显隐设置。',
@@ -3771,7 +3771,7 @@ ZH_HANS = {
  'Choose a Blender similarity criterion for selected mesh components; no object matching.': '按所选网格组件选择 Blender 相似条件，仅适用于组件。',
  'Choose a criterion for the current Mesh selection': '为当前选中的网格组件选择相似条件',
  'Use a Maya 3D view without a separate Modeling Toolkit tab': '请使用 Maya 布局的 3D 视图。已独立停靠或浮动时，请从对应页签操作',
- 'Toggle the native Blender toolbar on the left of the current 3D View.': '切换当前 3D 视图左侧的 Blender 原生工具栏。',
+ 'Toggle the window tool box in Maya layouts or the local toolbar in Blender views.': '在 Maya 布局切换窗口工具箱，在 Blender 视图切换本地工具栏。',
  'Select Problem Components': '选择问题组件',
  'Another data-block depends on this curve': '其他数据块依赖此曲线',
  'Make the selected point the start of a cyclic Poly or Bézier spline': '将选中的控制点设为闭合多段线或贝塞尔曲线的起点',
@@ -3784,6 +3784,8 @@ ZH_HANS = {
  'Blender Object Properties': 'Blender 对象属性',
  'Channel Box': '通道盒',
  'Layer Editor': '层编辑器',
+ 'Channel Box, Modifiers and Layer Editor': '通道盒、修改器和层编辑器',
+ 'Unlock the pinned Properties editor': '请先取消固定属性编辑器',
  'Edit Collection Membership': '编辑集合归属',
  'Select Objects in Collection': '选择集合成员',
  'Show Modeling Toolkit': '显示建模工具包',
@@ -3796,7 +3798,7 @@ ZH_HANS = {
  'Show or hide the Channel Box and Layer Editor': '显示或隐藏通道盒和层编辑器',
  'Show or hide the active tool settings': '显示或隐藏当前工具设置',
  'Show the native Item sidebar': '打开原生侧栏的条目页签',
- 'Open Properties in New Window': '在新窗口打开属性编辑器',
+ 'Open Properties in New Window': '在新窗口打开属性',
  'Open a separate full Properties editor without changing the current layout': '在独立窗口中显示 Blender 全部属性页，保留当前布局',
  'Select an object or bone': '请选择对象或骨骼',
  'Component Transform': '组件变换',
@@ -3821,8 +3823,8 @@ ZH_HANS = {
      '在 3D 视窗显示粒子、流体、场和解算器等菜单',
  'Show Lighting/Shading, Texturing and Render in the 3D View':
      '在 3D 视窗显示照明/着色、纹理和渲染等菜单',
- 'Open the Blender Outliner in a new window and keep the current layout':
-     '在新窗口中打开 Blender 大纲视图，保留当前布局',
+ 'Focus the existing Outliner or open one if none exists':
+     '切换到已有的大纲视图，没有时打开一个',
  'Open the Blender Shader Editor in a new window and keep the current layout':
      '在新窗口中打开 Blender 着色器编辑器，保留当前布局',
  'Open the Blender Geometry Node Editor in a new window and keep the current layout':

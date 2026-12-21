@@ -59,6 +59,7 @@
 #include "view3d_axismeld.hh"
 #include "view3d_axismeld_hotbox_internal.hh"
 #include "view3d_axismeld_hotbox_drag.hh"
+#include "view3d_axismeld_mesh_menus.hh"
 #include "view3d_navigate.hh"
 #include "wm_cursors.hh"
 #include "wm_event_system.hh"
@@ -103,6 +104,7 @@ struct HotboxPlayback {
 };
 
 struct RingMenuState {
+  mesh_menu::State mesh;
   unsigned int workspace_uid = 0, object_uid = 0, mesh_uid = 0;
   int session = 0, mode = 0, cuts = 1;
   bool flipped = false, flow = false, auto_complete = true;
@@ -2239,8 +2241,30 @@ static constexpr char crease_sets_operator[] = "AXISMELD_OT_crease_quick_set";
 static constexpr char weld_root[] = "tools.target_weld";
 static constexpr char weld_operator[] = "MESH_OT_axismeld_target_weld";
 
-static const char *ring_menu_root(const RingMenuState &state)
+static bool is_ring_menu(const std::string_view root)
 {
+  return root == loopcut_root || root == offset_root || root == edge_slide_root ||
+         root == quad_draw_root || root == connect_root || root == weld_root ||
+         root == crease_root || mesh_menu::supports(root);
+}
+
+static bool ring_can_browse(const std::string_view root, const wmEventHandler_Op &handler)
+{
+  /* Only Append can update a pending outline. Don't switch tools or change the
+   * defaults underneath a native operation while it owns the pointer. */
+  if (mesh_menu::supports(root)) {
+    return root == "tools.append" && handler.op &&
+           STREQ(handler.op->type->idname, "AXISMELD_OT_append_polygon");
+  }
+  return root != edge_slide_root && root != quad_draw_root && root != connect_root &&
+         root != weld_root && root != crease_root;
+}
+
+static std::string_view ring_menu_root(const RingMenuState &state)
+{
+  if (!state.mesh.root.empty()) {
+    return state.mesh.root;
+  }
   if (state.crease) {
     return crease_root;
   }
@@ -2385,6 +2409,9 @@ static bool ring_menu_state(bContext *C, const std::string_view root, RingMenuSt
   state.object_uid = object->id.session_uid;
   state.mesh_uid = static_cast<const ID *>(object->data)->session_uid;
   state.session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
+  if (mesh_menu::supports(root)) {
+    return mesh_menu::read(C, root, state.mesh);
+  }
   if (root == crease_root) {
     wmOperatorType *ot = WM_operatortype_find(crease_operator, true);
     if (!tool || !STREQ(tool->idname, "builtin.axismeld_crease") || !ot || G.moving ||
@@ -2618,6 +2645,10 @@ static bool ring_choice_enabled(const RingMenuState &state, const RingSetting se
 
 static void ring_menu_build(MenuSnapshot &snapshot, const RingMenuState &state)
 {
+  if (!state.mesh.root.empty()) {
+    mesh_menu::build(snapshot, state.mesh);
+    return;
+  }
   const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
   MenuNode root{};
   root.id = ring_menu_root(state);
@@ -3217,16 +3248,23 @@ static wmOperatorStatus submit(bContext *C,
       return close_guard(C, op, true);
     }
   }
-  if (data.tool_root == loopcut_root || data.tool_root == offset_root ||
-      data.tool_root == edge_slide_root || data.tool_root == quad_draw_root ||
-      data.tool_root == connect_root || data.tool_root == weld_root || data.tool_root == crease_root)
-  {
+  if (is_ring_menu(data.tool_root)) {
     if (data.tool_root == ring_menu_root(data.ring_state) &&
         data.direct_context_session && leaf.enabled && leaf.kind == MenuKind::Command &&
         leaf.command == leaf.id && source_context(C, data) &&
         CTX_data_view_layer(C) == data.component_view_layer &&
         hotbox_find_node(data.snapshot.menus, leaf.id) == &leaf)
     {
+      if (!data.ring_state.mesh.root.empty()) {
+        const RingMenuState expected = data.ring_state;
+        const std::string id = leaf.id, direction = leaf.direction;
+        cleanup(C, op);
+        RingMenuState current;
+        return ring_menu_state(C, expected.mesh.root, current) && current == expected &&
+                       mesh_menu::apply(C, current.mesh, id, direction) ?
+                   OPERATOR_FINISHED :
+                   OPERATOR_CANCELLED;
+      }
       for (const RingChoice &choice : ring_menu_choices(data.ring_state)) {
         if (leaf.id == choice.id && leaf.direction == choice.direction &&
             ring_choice_enabled(data.ring_state, choice.setting))
@@ -3988,11 +4026,9 @@ static wmOperatorStatus start_hotbox(bContext *C,
   const bool history = tool_root == history_root;
   const bool mask = mask_tool_root(tool_root);
   const bool knife = tool_root == knife_root;
-  const bool loopcut = tool_root == loopcut_root || tool_root == offset_root ||
-                       tool_root == edge_slide_root || tool_root == quad_draw_root ||
-                       tool_root == connect_root || tool_root == weld_root || tool_root == crease_root;
+  const bool ring = is_ring_menu(tool_root);
   const bool personal = personal_marking_root(tool_root);
-  const bool tool = key_mark || personal || mask || knife || loopcut ||
+  const bool tool = key_mark || personal || mask || knife || ring ||
                     tool_root == "tools.select" || tool_root == "tools.move" ||
                     tool_root == "tools.rotate" || tool_root == "tools.scale";
   const bool direct_context = !key_mark && RNA_boolean_get(op->ptr, "direct_context");
@@ -4105,9 +4141,8 @@ static wmOperatorStatus start_hotbox(bContext *C,
     if (handler.flag & WM_HANDLER_DO_FREE) {
       continue;
     }
-    if (!paint_space && tool_root != edge_slide_root && tool_root != quad_draw_root &&
-        tool_root != connect_root && tool_root != weld_root && tool_root != crease_root &&
-        handler.type == WM_HANDLER_TYPE_OP &&
+    if (!paint_space && handler.type == WM_HANDLER_TYPE_OP &&
+        ring_can_browse(tool_root, reinterpret_cast<const wmEventHandler_Op &>(handler)) &&
         (tool_root.empty() || (modeling && !object_modeling) || (direct_context && !conversion)) &&
         WM_modal_tool_browse(C, reinterpret_cast<const wmEventHandler_Op *>(&handler), event))
     {
@@ -4146,8 +4181,8 @@ static wmOperatorStatus start_hotbox(bContext *C,
    * duplicate catalog on key-down, including for a tap that never opens a menu. */
   const bool explicit_menu = !key_mark && RNA_struct_property_is_set(op->ptr, "menu_json");
   RingMenuState ring_state;
-  if (loopcut && (!direct_context || explicit_menu || from_key ||
-                  !ring_menu_state(C, tool_root, ring_state)))
+  if (ring && (!direct_context || explicit_menu || from_key ||
+               !ring_menu_state(C, tool_root, ring_state)))
   {
     return OPERATOR_PASS_THROUGH;
   }
@@ -4167,7 +4202,66 @@ static wmOperatorStatus start_hotbox(bContext *C,
   unsigned int picked_uid = 0, hover_uid = 0, hover_data_uid = 0, hover_active_uid = 0;
   std::vector<std::pair<unsigned int, unsigned int>> hover_selection;
   std::string json;
-  if (pick_first) {
+  EditPreselection edit_target;
+  uint64_t edit_selection_stamp = 0;
+  bool projection_only = false;
+  unsigned int object_target_uid = 0, object_target_data_uid = 0, object_active_uid = 0;
+  std::vector<std::pair<unsigned int, unsigned int>> object_selection;
+  const bool model_press = modeling && !explicit_menu && !from_key &&
+                           ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE);
+
+  /* Choose the target before asking Python for any menu rows. In particular, a miss
+   * must pass through to the separately remappable Create binding without resolving
+   * Object actions. Never retain a Base or a Python BMesh wrapper across refresh. */
+  const auto capture_model = [&]() -> wmOperatorStatus {
+    if ((object_modeling || !selected_modeling_context(C, tool_root, &edit_selection_stamp)) &&
+        !WM_modal_tool_dispatch(C, nullptr, nullptr))
+    {
+      return OPERATOR_CANCELLED;
+    }
+    if (object_modeling) {
+      if (!object_selection_signature(C, object_selection, object_active_uid, &projection_only)) {
+        return OPERATOR_PASS_THROUGH;
+      }
+      if (object_selection.empty()) {
+        if (!ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE)) {
+          return OPERATOR_PASS_THROUGH;
+        }
+        Base *target = pick();
+        if (!component_target_valid(C, target) || !BASE_VISIBLE(CTX_wm_view3d(C), target)) {
+          return OPERATOR_PASS_THROUGH;
+        }
+        object_target_uid = target->object->id.session_uid;
+        object_target_data_uid = static_cast<ID *>(target->object->data)->session_uid;
+      }
+    }
+    else if (!edit_selection_stamp &&
+             !selected_modeling_context(C, tool_root, &edit_selection_stamp))
+    {
+      if (!ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE) ||
+          !capture_edit_target(C, event, modeling_root_domain(tool_root), edit_target) ||
+          edit_target_call(C, edit_target, "") != OPERATOR_FINISHED)
+      {
+        return OPERATOR_PASS_THROUGH;
+      }
+      PointerRNA ptr = RNA_id_pointer_create(&CTX_wm_manager(C)->id);
+      json = RNA_string_get(&ptr, "axismeld_hotbox_snapshot");
+    }
+    return OPERATOR_FINISHED;
+  };
+  if (model_press) {
+    const auto status = capture_model();
+    if (status != OPERATOR_FINISHED) {
+      return status;
+    }
+    if (!edit_target.object_uid) {
+      json = axismeld_hotbox_refresh(C, false, false, 0, nullptr, tool_root.c_str());
+    }
+    if (json.empty() || CTX_wm_window(C) != window || !axismeld_view_context_poll(C)) {
+      return OPERATOR_PASS_THROUGH;
+    }
+  }
+  else if (pick_first) {
     if (const Base *picked = pick()) {
       picked_uid = picked->object->id.session_uid;
       if (const Object *hover = control_rmb_object(C, picked)) {
@@ -4190,12 +4284,12 @@ static wmOperatorStatus start_hotbox(bContext *C,
       return OPERATOR_PASS_THROUGH;
     }
   }
-  else if (!deferred && !knife && !loopcut) {
+  else if (!deferred && !knife && !ring) {
     json = playback_space ? axismeld_hotbox_refresh(C) : RNA_string_get(op->ptr, "menu_json");
   }
   MenuSnapshot snapshot{};
   std::string error;
-  if (loopcut) {
+  if (ring) {
     ring_menu_build(snapshot, ring_state);
   }
   else if (knife) {
@@ -4250,52 +4344,29 @@ static wmOperatorStatus start_hotbox(bContext *C,
       if (!modeling_companion_tree_allowed(*menu, tool_root)) { return OPERATOR_CANCELLED; }
     }
   }
-  EditPreselection edit_target;
-  uint64_t edit_selection_stamp = 0;
-  if (modeling &&
-      (object_modeling || !selected_modeling_context(C, tool_root, &edit_selection_stamp)) &&
-      !WM_modal_tool_dispatch(C, nullptr, nullptr))
-  {
-    return OPERATOR_CANCELLED;
-  }
-  if (modeling && !object_modeling && !edit_selection_stamp &&
-      !selected_modeling_context(C, tool_root, &edit_selection_stamp))
-  {
-    if (!ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE) ||
-        !capture_edit_target(C, event, modeling_root_domain(tool_root), edit_target) ||
-        edit_target_call(C, edit_target, "") != OPERATOR_FINISHED) {
-      return OPERATOR_PASS_THROUGH;
+  /* Keep validating externally supplied snapshots before any modal hand-off. */
+  if (modeling && !model_press) {
+    const auto status = capture_model();
+    if (status != OPERATOR_FINISHED) {
+      return status;
     }
-    PointerRNA ptr = RNA_id_pointer_create(&CTX_wm_manager(C)->id);
-    if (!parse_menu_snapshot(RNA_string_get(&ptr, "axismeld_hotbox_snapshot"), snapshot, error) ||
-        !bezier_snapshot_allowed(snapshot))
-    {
-      return OPERATOR_CANCELLED;
+    if (edit_target.object_uid) {
+      if (!parse_menu_snapshot(json, snapshot, error) || !bezier_snapshot_allowed(snapshot)) {
+        return OPERATOR_CANCELLED;
+      }
+      const MenuNode *root = radial_root(snapshot, tool_root);
+      const MenuNode *list = hotbox_find_node(snapshot.menus, companion_root(tool_root));
+      if (!root || !modeling_tree_allowed(*root, tool_root) ||
+          (list && !modeling_companion_tree_allowed(*list, tool_root)))
+      {
+        return OPERATOR_CANCELLED;
+      }
     }
   }
   unsigned int target_uid = 0;
-  bool projection_only = false;
-  unsigned int object_target_uid = 0, object_target_data_uid = 0, object_active_uid = 0;
-  std::vector<std::pair<unsigned int, unsigned int>> object_selection;
   if (object_modeling) {
     if (const auto *companion = hotbox_find_node(snapshot.menus, object_modeling_menu)) {
       if (!object_companion_tree_allowed(*companion)) { return OPERATOR_CANCELLED; }
-    }
-    if (!object_selection_signature(C, object_selection, object_active_uid, &projection_only)) {
-      return OPERATOR_PASS_THROUGH;
-    }
-    if (object_selection.empty()) {
-      if (!ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE)) {
-        return OPERATOR_PASS_THROUGH;
-      }
-      const int mval[2] = {event->xy[0] - CTX_wm_region(C)->winrct.xmin,
-                           event->xy[1] - CTX_wm_region(C)->winrct.ymin};
-      Base *target = ED_view3d_give_nearest_selectable_base_under_cursor(C, mval);
-      if (!component_target_valid(C, target) || !BASE_VISIBLE(CTX_wm_view3d(C), target)) {
-        return OPERATOR_PASS_THROUGH;
-      }
-      object_target_uid = target->object->id.session_uid;
-      object_target_data_uid = static_cast<ID *>(target->object->data)->session_uid;
     }
     /* Enable only the allowlisted actions which carry a captured mesh identity. */
     const auto enable = [&](auto &&self, std::vector<MenuNode> &nodes) -> void {

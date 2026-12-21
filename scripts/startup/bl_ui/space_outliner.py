@@ -34,11 +34,16 @@ class OUTLINER_HT_header(Header):
         scene = context.scene
         ks = context.scene.keying_sets.active
 
-        if _maya_outliner(context) and context.region.height >= 35 * context.preferences.system.ui_scale:
+        two_rows = _maya_outliner(context) and context.region.height >= 35 * context.preferences.system.ui_scale
+        if two_rows:
             # Both lines belong to the original native header and scroll together.
             lines = layout.column(align=True)
-            _tree_menus(lines.row(align=True), context)
-            layout = lines.row()
+            # Reserve the top row for the editor picker, search, filter and New Collection.
+            layout = lines.row(align=True)
+            # Use natural menu widths below the native controls, even in a wide dock.
+            menus = lines.row(align=True)
+            menus.alignment = 'LEFT'
+            _tree_menus(menus, context)
         layout.template_header()
 
         layout.prop(space, "display_mode", icon_only=True)
@@ -51,7 +56,10 @@ class OUTLINER_HT_header(Header):
         if display_mode == 'LIBRARY_OVERRIDES':
             layout.prop(space, "lib_override_view_mode", text="")
 
-        layout.separator_spacer()
+        if two_rows:
+            layout.separator(factor=0.3)
+        else:
+            layout.separator_spacer()
 
         filter_text_supported = True
         # No text filtering for library override hierarchies. The tree is lazy built to avoid
@@ -63,7 +71,10 @@ class OUTLINER_HT_header(Header):
             row = layout.row(align=True)
             row.prop(space, "filter_text", icon='VIEWZOOM', text="")
 
-        layout.separator_spacer()
+        if two_rows:
+            layout.separator(factor=0.3)
+        else:
+            layout.separator_spacer()
 
         if display_mode == 'SEQUENCE':
             row = layout.row(align=True)

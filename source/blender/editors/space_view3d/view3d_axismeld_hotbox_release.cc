@@ -237,7 +237,8 @@ std::string axismeld_hotbox_refresh(bContext *C,
                                      const bool include_workflows,
                                      const bool component_rmb,
                                      const unsigned int control_uid,
-                                     const char *personal_menu)
+                                     const char *personal_menu,
+                                     const char *modeling_menu)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
   if (!wm) {
@@ -253,6 +254,15 @@ std::string axismeld_hotbox_refresh(bContext *C,
     return {};
   }
   PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_refresh");
+  if (modeling_menu) {
+    if (personal_menu || include_workflows || component_rmb || control_uid ||
+        !RNA_struct_find_property(&props, "modeling_menu"))
+    {
+      WM_operator_properties_free(&props);
+      return {};
+    }
+    RNA_string_set(&props, "modeling_menu", modeling_menu);
+  }
   if (personal_menu) {
     if (include_workflows || component_rmb || control_uid ||
         !axismeld::personal_marking_root(personal_menu) ||

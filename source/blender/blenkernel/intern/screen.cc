@@ -1515,13 +1515,47 @@ static void write_area(BlendWriter *writer, ScrArea *area)
 
 void BKE_screen_area_map_blend_write(BlendWriter *writer, ScrAreaMap *area_map)
 {
-  writer->write_struct_list(&area_map->vertbase);
+  /* The outer tool rail is reconstructed from the screen.
+   * Trim only the saved lists. Never unlink a live area while saving. */
+  const ScrArea *first_runtime = nullptr;
+  for (const ScrArea *it = area_map->areabase.last();
+       it && it->global && it->global->align == GLOBAL_AREA_ALIGN_LEFT;
+       it = it->prev)
+  {
+    first_runtime = it;
+  }
+  if (first_runtime) {
+    for (ScrVert &vert : area_map->vertbase) {
+      if (&vert == first_runtime->v1) {
+        break;
+      }
+      if (vert.next == first_runtime->v1) {
+        writer->write_struct(&vert, [](BlendStructWriter<ScrVert> &record) {
+          record.shallow_data.next = nullptr;
+        });
+      }
+      else {
+        writer->write_struct(&vert);
+      }
+    }
+  }
+  else {
+    writer->write_struct_list(&area_map->vertbase);
+  }
   writer->write_struct_list(&area_map->edgebase);
   for (ScrArea &area : area_map->areabase) {
+    if (&area == first_runtime) {
+      break;
+    }
     area.butspacetype = area.spacetype; /* Just for compatibility, will be reset below. */
 
     writer->write_struct(&area, [](BlendStructWriter<ScrArea> &struct_writer) {
       ScrArea &shallow_area = struct_writer.shallow_data;
+      if (shallow_area.next && shallow_area.next->global &&
+          shallow_area.next->global->align == GLOBAL_AREA_ALIGN_LEFT)
+      {
+        shallow_area.next = nullptr;
+      }
       shallow_area.type = nullptr;
       shallow_area.do_refresh = 0;
       shallow_area.region_active_win = -1;

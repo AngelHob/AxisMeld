@@ -55,10 +55,16 @@ class ContextEntriesTest(unittest.TestCase):
             for native in (False, True):
                 resolve(identifier, 'EDIT_MESH', native, root)
         for identifier, root in [('builtin.knife', 'tools.knife'), ('builtin.loop_cut', 'tools.loopcut'),
-                                 ('builtin.edge_slide', 'tools.edge_slide')]:
+                                 ('builtin.edge_slide', 'tools.edge_slide'),
+                                 ('builtin.bevel', 'tools.bevel'), ('builtin.inset_faces', 'tools.inset'),
+                                 ('builtin.axismeld_append', 'tools.append'),
+                                 *[('builtin.extrude_' + variant, 'tools.extrude') for variant in
+                                   ('region', 'manifold', 'along_normals', 'individual', 'to_cursor')]]:
             resolve(identifier, 'EDIT_MESH', False, root)
             resolve(identifier, 'EDIT_MESH', True, None)
             resolve(identifier, 'OBJECT', False, None)
+            resolve(identifier, 'EDIT_CURVE', False, None)
+        resolve('builtin.poly_build', 'EDIT_MESH', False, None)
 
     def test_bindings_and_native_fallback(self):
         bindings = baseline_bindings()

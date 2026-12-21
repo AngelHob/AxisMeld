@@ -7,9 +7,10 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 from bpy.types import Menu, Operator, UIList
 
-from .space_axismeld_layer_edit import _source, _writable
+from .space_axismeld_channel_host import view_space
+from .space_axismeld_layer_edit import _host_key, _layer_host, _selected, _source, _source_view, _writable
 from . import space_axismeld_layer_membership as membership
-from .space_axismeld_layout import _t, is_maya_panel
+from .space_axismeld_layout import _t
 
 
 _revisions = count(1)
@@ -100,7 +101,7 @@ def reset():
 
 
 def _display(context, *, write=False):
-    key = _source(context)
+    key = _host_key(context)
     state = _views.get(key)
     if state is None:
         state = _Display()
@@ -109,7 +110,7 @@ def _display(context, *, write=False):
             live = {(window.as_pointer(), window.screen.session_uid, area.as_pointer(), space.as_pointer(),
                      window.scene.session_uid, window.view_layer.as_pointer())
                     for window in context.window_manager.windows for area in window.screen.areas
-                    for space in area.spaces if space.type == 'VIEW_3D'}
+                    for space in area.spaces if space.type in {'VIEW_3D', 'PROPERTIES'}}
             for stale in _views.keys() - live:
                 del _views[stale]
             _views[key] = state
@@ -191,8 +192,7 @@ def reorder(context, source, target, stamp, before):
     from .space_axismeld_dock import _anim_views, _attribute_view
 
     try:
-        if (not source or not target or source == target or not stamp or not context.area or
-                context.area.type != 'VIEW_3D' or not is_maya_panel(context) or
+        if (not source or not target or source == target or not stamp or not _layer_host(context) or
                 _attribute_view(context) in _anim_views or context.window_manager.is_interface_locked):
             return {'CANCELLED'}
         state = _display(context)
@@ -264,8 +264,8 @@ _ACTIONS = {
 
 
 def _can_choose(context):
-    scene, view = context.scene, context.space_data
-    return (context.mode == 'OBJECT' and scene.is_editable and not scene.library and
+    scene, view = context.scene, view_space(context)
+    return (view is not None and context.mode == 'OBJECT' and scene.is_editable and not scene.library and
             not scene.override_library and not context.screen.is_animation_playing and
             not context.window_manager.is_interface_locked and
             not view.local_view and not view.use_local_collections)
@@ -339,7 +339,7 @@ class AXISMELD_OT_layer_name(Operator):
 
     @classmethod
     def poll(cls, context):
-        return bool(context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context))
+        return _layer_host(context)
 
     @classmethod
     def description(cls, context, properties):
@@ -367,12 +367,14 @@ class AXISMELD_OT_layer_name(Operator):
                 'INVOKE_DEFAULT', True, token=str(layer.collection.session_uid), row_request=_request(context, layer))
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         if event.alt:
-            if event.ctrl or not bpy.ops.object.hide_collection.poll():
-                return {'CANCELLED'}
             index = _native_index(context.view_layer.layer_collection, layer)
-            if index is None:
+            if event.ctrl or index is None:
                 return {'CANCELLED'}
-            return bpy.ops.object.hide_collection('EXEC_DEFAULT', True, collection_index=index, extend=event.shift)
+            with _source_view(context) as area:
+                if not area or not bpy.ops.object.hide_collection.poll():
+                    return {'CANCELLED'}
+                return bpy.ops.object.hide_collection(
+                    'EXEC_DEFAULT', True, collection_index=index, extend=event.shift)
         if event.ctrl or event.shift:
             if not state.choose(context, self.token, span=event.shift, extend=event.ctrl and event.shift):
                 return {'CANCELLED'}
@@ -404,7 +406,7 @@ class AXISMELD_OT_layer_row(Operator):
 
     @classmethod
     def poll(cls, context):
-        return bool(context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context))
+        return _layer_host(context)
 
     def invoke(self, context, event):
         if (self.action == 'FOCUS' and not event.alt and not event.oskey and
@@ -542,6 +544,8 @@ def _menu_row(state):
 
 
 def _menu_target(context):
+    if not _layer_host(context):
+        return None
     state = _display(context)
     if (getattr(context, 'axismeld_display_source', '') != repr(_source(context)) or
             getattr(context, 'axismeld_display_row', '') != _menu_row(state)):
@@ -564,8 +568,8 @@ def _tools(layout, context, state, *, labels=False):
                                    (True, 'GROUP', 'New Layer from Selection...', '从选中物体新建层…')):
         button = layout.row(align=True)
         if include:
-            view = context.space_data
-            button.enabled = not (view.local_view or view.use_local_collections)
+            view = view_space(context)
+            button.enabled = view is not None and not (view.local_view or view.use_local_collections)
         op = button.operator('axismeld.layer_create', text=_t(context, en, zh) if labels else '',
                              translate=False, icon=icon)
         op.include_selected = include
@@ -575,13 +579,13 @@ def _request(context, layer):
     # Only built when opening or executing a context action. A layer can occur
     # in more than one branch and the circle may be on an unrelated row.
     from hashlib import sha256
-    selected = sorted(obj.session_uid for obj in context.selected_objects)
+    selected = sorted(obj.session_uid for obj in _selected(context))
     signature = repr((_source(context), context.workspace.session_uid, context.mode, layer.name, selected))
     return _identity(layer) + '|' + sha256(signature.encode()).hexdigest()
 
 
 def requested_layer(context, token, request):
-    if not context.area or context.area.type != 'VIEW_3D' or not is_maya_panel(context):
+    if not _layer_host(context):
         return None
     _, layer = _row(context, request.partition('|')[0])
     if layer and str(layer.collection.session_uid) == token and _request(context, layer) == request:
@@ -594,7 +598,8 @@ def _draw_members(layout, context, layer, request=''):
         layout.label(text=layer.name, translate=False, icon='OUTLINER_COLLECTION')
     token = str(layer.collection.session_uid)
     row = layout.row()
-    row.enabled = layer.visible_get()
+    with _source_view(context) as area:
+        row.enabled = area is not None and layer.visible_get()
     row.operator_context = 'INVOKE_DEFAULT'
     if not request:
         row.context_pointer_set('layer_collection', layer)
@@ -606,11 +611,17 @@ def _draw_members(layout, context, layer, request=''):
 
 def _member_batch(context, state):
     """Include only members reachable down a visible, selectable occurrence."""
-    from hashlib import sha256
-
-    if (context.mode != 'OBJECT' or not is_maya_panel(context) or
+    if (context.mode != 'OBJECT' or not _layer_host(context) or
             len(state.selected) < 2 or not state.revision):
         return None
+    origin = _source(context)
+    with _source_view(context) as area:
+        return _view_member_batch(context, state, origin) if area else None
+
+
+def _view_member_batch(context, state, origin):
+    from hashlib import sha256
+
     members, rows = set(), []
     pending = [(context.view_layer.layer_collection, True, False)]
     while pending:
@@ -649,7 +660,7 @@ def _member_batch(context, state):
         return None
     active = context.view_layer.objects.active
     removable = selected.intersection(candidates).difference(targets)
-    stamp = (_source(context), context.workspace.session_uid, state.revision, rows,
+    stamp = (origin, context.workspace.session_uid, state.revision, rows,
              active.session_uid if active else 0, sorted(obj.session_uid for obj in selected),
              tuple(obj.session_uid for obj in targets), sorted(obj.session_uid for obj in removable))
     return sha256(repr(stamp).encode()).hexdigest(), targets, selected, removable
@@ -669,8 +680,7 @@ class AXISMELD_OT_layer_selected_members(Operator):
 
     @classmethod
     def poll(cls, context):
-        return bool(context.area and context.area.type == 'VIEW_3D' and
-                    context.mode == 'OBJECT' and is_maya_panel(context))
+        return _layer_host(context) and context.mode == 'OBJECT'
 
     def invoke(self, context, event):
         batch = _member_batch(context, _display(context))
@@ -759,7 +769,7 @@ class AXISMELD_OT_browse_layer_members(Operator):
 
     def draw(self, context):
         layout = self.layout
-        if not context.area or context.area.type != 'VIEW_3D' or not is_maya_panel(context):
+        if not _layer_host(context):
             return
         _, layer = _row(context, self.request.partition('|')[0])
         if not layer or self._origin != (_source(context), context.workspace.session_uid, layer.name):
@@ -784,7 +794,7 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
 
     def draw(self, context):
         from .space_axismeld_layer_edit import draw_edit_actions
-        if (not is_maya_panel(context) or
+        if (not _layer_host(context) or
                 getattr(context, 'axismeld_layer_origin', '') != repr(_source(context))):
             return
         _, layer = _row(context, getattr(context, 'axismeld_layer_occurrence', ''))
@@ -957,8 +967,7 @@ class AXISMELD_OT_layer_visibility(Operator):
 
     @classmethod
     def poll(cls, context):
-        return bool(context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context)
-                    and _can_choose(context))
+        return _layer_host(context) and _can_choose(context)
 
     @classmethod
     def description(cls, context, properties):
@@ -1136,7 +1145,7 @@ class VIEW3D_MT_axismeld_layer_options(Menu):
         self.layout.label(text=_t(context, 'View Layer', '视图层'), translate=False)
         self.layout.template_search(context.window, 'view_layer', context.scene, 'view_layers',
                                     new='scene.view_layer_add', unlink='scene.view_layer_remove')
-        self.layout.prop(context.space_data, 'use_local_collections')
+        self.layout.prop(view_space(context), 'use_local_collections')
         _button(self.layout, source, 'NAME_ISOLATE', text=_t(context, *_ACTIONS['NAME_ISOLATE']),
                 icon='CHECKBOX_HLT' if state.isolate_names else 'CHECKBOX_DEHLT')
         _button(self.layout, source, 'NEW_CURRENT',

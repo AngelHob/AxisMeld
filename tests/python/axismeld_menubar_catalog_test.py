@@ -7,6 +7,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/modules'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 def walk(nodes):
@@ -65,27 +66,88 @@ class MenubarCatalogTest(unittest.TestCase):
                 self.assertFalse(node.get('action_key'))
         self.assertEqual(found, expected)
 
+    def test_set_project_is_a_session_shortcut_in_file(self):
+        row, = [item for item in self.menus['common.file']['children']
+                if item['id'] == 'maya.common.file.set_project']
+        self.assertEqual((row['kind'], row['command'], row['label'], row['icon']),
+                         ('command', 'file.set_project', 'Set Project Shortcut (This Session)...', 'FILE_FOLDER'))
+        self.assertFalse(row.get('native_key'))
+
     def test_original_maya_rows_remain_at_their_original_parent_in_order(self):
+        from axismeld import bezier_hotbox, distribution_menu, edit_by_type
+        from axismeld.menubar_actions import (ACTIONS, ACTION_OPTIONS, CACHE_ROWS, CREATE_BINDINGS,
+                                              NODE_MENU_ROWS, SNAPSHOT_ROWS, STEREO_ACTIONS,
+                                              STEREO_ROWS, WINDOW_ADAPTERS)
         from axismeld.menubar_reference import REFERENCE_MENUS
         from axismeld.maya_menu_catalog import ADAPTED_LABELS
         from axismeld.modeling_registry import SPECS
         from axismeld.maya_options import OPTION_COMMANDS
         from axismeld_expected_hotbox import CREATE_OPTIONS, FILE, FILE_OPTIONS, MENUBAR_LABELS, WINDOWS
         actual = {item['id']: item for item in self.nodes}
-        # Both Maya pivot rows share Blender's one transform center indicator.
-        merged = 'maya.common.display.transform_display.scale_pivots'
-        self.assertNotIn(merged, actual)
-        retained = actual['maya.common.display.transform_display.rotate_pivots']
-        self.assertEqual(retained['command'], 'display.transform_center')
+        captured = {item['id']: item for item in walk(REFERENCE_MENUS)}
+        labels = {**MENUBAR_LABELS, 'file.set_project': 'Set Project Shortcut (This Session)...',
+                  'edit.bake_simulation': 'Bake Selected Visual Transforms…', **edit_by_type.LABELS}
+        commands = {row: key for key, row in edit_by_type.ROWS.items() if not row.endswith('.options')}
+        commands.update({
+            'maya.common.edit.keys.bake_simulation': 'edit.bake_simulation',
+            'maya.common.display.transform_display.rotate_pivots': 'display.transform_center',
+            'maya.common.select.all_by_type.particles': 'selection.particle_emitters',
+            'maya.common.select.all_by_type.rigid_constraints': 'selection.rigid_constraints',
+            'maya.modeling.mesh_display.prelight_maya': 'color.prelight',
+        })
+        # The original shelf slots still perform one-shot matching/freeing. The two menu
+        # positions now have separate identities for persistent lock and unlock.
+        tangent = 'maya.modeling.curves.bezier_curves.tangent_options.'
+        replaced = {tangent + 'even_anchor_tangents': 'menubar.command.curve.lock_anchor_tangents',
+                    tangent + 'uneven_anchor_tangents': 'menubar.command.curve.unlock_anchor_tangents'}
+        commands.update({row: new.removeprefix('menubar.command.') for row, new in replaced.items()})
+        # Three aliases have one Blender destination each. Cloud-only services were retired.
+        removed = {
+            'maya.common.display.transform_display.scale_pivots', 'maya.common.select.all_by_type.nparticles',
+            'maya.common.select.all_by_type.dynamic_constraints', 'maya.modeling.generate.cloud_services',
+            'maya.modeling.generate.character_generator', 'maya.modeling.generate.recap',
+            'maya.menubar.help.services_and_support.autodesk_account', 'menubar.flow',
+            'maya.menubar.flow.flow_wedging', 'maya.menubar.flow.flow_wedging.create_new_job',
+            'maya.menubar.flow.flow_wedging.open_job_monitor', 'maya.menubar.flow.open_web_monitor',
+        }
+        # The Stereo plugin populated the captured menu twice. Only discard a true duplicate.
+        stereo = captured['menubar.rendering.stereo']['children']
+        self.assertEqual(len(stereo), 12)
+
+        def signature(row):
+            return ({k: v for k, v in row.items() if k not in {'id', 'children'}},
+                    [signature(c) for c in row.get('children', ())])
+
+        self.assertEqual(list(map(signature, stereo[:6])), list(map(signature, stereo[6:])))
+        removed.update(row['id'] for row in walk(stereo[6:]))
+        self.assertEqual(captured.keys() - actual.keys(), removed | replaced.keys())
+        for row, key in commands.items():
+            self.assertEqual(actual[replaced.get(row, row)]['command'], key, row)
+
+        # Expected routes come from registered row/RTC pairs, never the constructed tree.
+        actions = {**{pair: key for key, pair in WINDOW_ADAPTERS.items() if key != 'window.home'},
+                   **CACHE_ROWS, **SNAPSHOT_ROWS, **distribution_menu.ROWS,
+                   **{(row, rtc): key for (_, row, rtc), key in NODE_MENU_ROWS.items()},
+                   **{(row, ''): key for row, key in STEREO_ROWS.items()},
+                   **{pair: key for pair, key in CREATE_BINDINGS.items() if key in STEREO_ACTIONS}}
+        self.assertEqual(actual['maya.common.windows.home']['native_key'], 'help.splash')
+        option_actions = {row: key for key, row in ACTION_OPTIONS.items()}
 
         def compare(reference):
-            current = actual[reference['id']]
+            row = reference['id']
+            current = actual[replaced.get(row, row)]
             command = current.get('command') or ''
             label = SPECS[command].label if command in ADAPTED_LABELS else reference['label']
             route = command or FILE.get(reference['id']) or WINDOWS.get(reference['id'])
-            self.assertEqual(current['label'], MENUBAR_LABELS.get(route, label), reference['id'])
-            expected = [child for child in reference.get('children', ()) if child['id'] != merged]
-            expected_ids = [item['id'] for item in expected]
+            rtc = reference.get('maya_command', '')
+            if action := actions.get((row, rtc)):
+                self.assertEqual((current['kind'], current.get('action_key')), ('action', action), row)
+                self.assertFalse(command, row)
+                self.assertEqual(current['label'], ACTIONS[action]['label'], row)
+            else:
+                self.assertEqual(current['label'], bezier_hotbox.MENU_LABELS.get(rtc, labels.get(route, label)), row)
+            expected = [child for child in reference.get('children', ()) if child['id'] not in removed]
+            expected_ids = [replaced.get(item['id'], item['id']) for item in expected]
             self.assertEqual([item['id'] for item in current['children']
                               if item['id'] in expected_ids], expected_ids)
             for child in expected:
@@ -94,7 +156,10 @@ class MenubarCatalogTest(unittest.TestCase):
                 self.assertIn('options', current)
                 option_id = reference['id'] + '.options'
                 self.assertEqual(current['options']['id'], option_id)
+                self.assertEqual(current['options'].get('action_key'), option_actions.get(option_id), row)
                 known = FILE_OPTIONS.get(option_id) or CREATE_OPTIONS.get(option_id)
+                if row == 'maya.modeling.mesh_display.prelight_maya':
+                    known = 'color.prelight_options'
                 if known:
                     self.assertEqual(current['options']['command'], known, reference['id'])
                 elif (command + '.options' in OPTION_COMMANDS and
@@ -105,7 +170,8 @@ class MenubarCatalogTest(unittest.TestCase):
                 self.assertFalse(current['options'].get('native_key'))
 
         for reference in REFERENCE_MENUS:
-            compare(reference)
+            if reference['id'] != 'menubar.flow':
+                compare(reference)
 
     def test_unavailable_maya_semantics_are_not_bound_to_different_native_actions(self):
         from axismeld.maya_menu_catalog import UNAVAILABLE_BINDINGS
@@ -158,6 +224,35 @@ class MenubarCatalogTest(unittest.TestCase):
             if node.get('origin') == 'blender_section':
                 self.assertLessEqual(len(node['children']), 24, node['id'])
 
+    def test_viewport_filter_groups_retain_order_destinations_and_local_view(self):
+        from axismeld.modeling_registry import SPECS
+        viewport, = [n for n in self.menus['common.display']['children']
+                     if n['label'] == 'Viewport' and n.get('origin') == 'blender_section']
+        items = viewport['children']
+        self.assertEqual([n.get('command') or n['label'] for n in items], [
+            'Isolate Select', 'Object Types', 'Overlays', 'display.viewport_all', 'display.viewport_none',
+            'Rigging', 'Dynamics', 'display.isolate', 'display.isolate_remove'])
+        self.assertEqual([n['command'] for n in items[0]['children']],
+                         ['display.isolate_load', 'display.isolate_add', 'display.isolate_subtract'])
+        groups = {
+            'Object Types': 'mesh camera light surf curve hair empty strokes geometry fx lighting image_planes '
+                            'construction_planes subdivison_surfaces hold_outs utilities follicles texture_placements',
+            'Overlays': 'grid gizmo outline motion_trails plugins plugin_shapes annotation dimensions clip_ghosts',
+            'Rigging': 'joints lattices rigging ik_handles controllers',
+            'Dynamics': 'dynamics dynamic_constraints fluids ncloths nrigids nparticles particle_instancers',
+        }
+        for name, keys in groups.items():
+            group, = [n for n in items if n['label'] == name]
+            self.assertEqual([n['command'] for n in group['children']],
+                             ['display.viewport_' + k for k in keys.split()], name)
+        for node in walk(items):
+            key = node.get('command') or ''
+            if key.startswith('display.viewport_'):
+                self.assertEqual((node['kind'], node['id']), ('command', 'menubar.command.' + key))
+                call, = SPECS[key].calls
+                self.assertEqual((call.operator, dict(call.kwargs)),
+                                 ('axismeld.viewport_filter', {'action': key.removeprefix('display.viewport_').upper()}))
+
     def test_extensions_belong_to_their_maya_chapter_not_the_last_heading(self):
         # Independent expectations from the actual Maya chapter captions.
         expected = {
@@ -176,7 +271,8 @@ class MenubarCatalogTest(unittest.TestCase):
                                    'Face': ('Face Boolean',), 'Curve': ('Projected Cutting',)},
             'modeling.mesh_tools': {'Tools': ('Tools', 'Immediate Tools',)},
             'modeling.mesh_display': {'Normals': ('Normals', 'Average Normal Tools', 'Edit Normals', 'Face Strength', 'Shading', 'Normal Modifiers'),
-                'Vertex Colors': ('Vertex Colors',), 'Display Attributes': ('Viewport Analysis', 'Data Marks',)},
+                'Vertex Colors': ('Vertex Colors',), 'Vertex Color Sets': ('Color Attributes',),
+                'Display Attributes': ('Viewport Analysis', 'Data Marks',)},
             'modeling.curves': {'Modify': ('Geometry',), 'Edit': ('Control Points', 'Topology', 'Bezier Handles', 'Spline Type',)},
             'modeling.surfaces': {'Create': ('Construct',), 'Edit NURBS Surfaces': ('Topology', 'Control Points', 'Geometry',)},
             'modeling.deform': {'Create': ('Blender Deformers',), 'Edit': ('Binding', 'Hook Transforms',),

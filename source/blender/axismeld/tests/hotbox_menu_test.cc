@@ -767,6 +767,47 @@ TEST(axismeld_hotbox_menu, CompactOuterRowsKeepFivePixelGapsAndPreserveCenter)
   }
 }
 
+TEST(axismeld_hotbox_menu, DirectToolSnapshotUsesMeasuredViewsWithoutRequiringTheCatalog)
+{
+  /* The C++-generated tools have no main hotbox and no "views" node. */
+  for (const std::string root : {"tools.bevel", "tools.inset", "tools.extrude", "tools.append",
+                                 "tools.knife", "tools.loopcut", "tools.offset_loop",
+                                 "tools.edge_slide", "tools.quad_draw", "tools.connect",
+                                 "tools.target_weld", "tools.crease"})
+  {
+    MenuSnapshot snapshot{};
+    MenuNode tool{root, "", "", "", "", MenuKind::Menu, true, {}};
+    tool.presentation = "radial";
+    for (const std::string direction : {"N", "W", "E", "S"}) {
+      MenuNode item{root + "." + direction, direction, "action", "", "", MenuKind::Command, true, {}};
+      item.direction = direction;
+      tool.children.push_back(item);
+    }
+    snapshot.menus.push_back(tool);
+    auto widths = measured(snapshot);
+    widths.erase("views");
+    const auto layout = [&]() {
+      return layout_menu(snapshot, 1200, 800, 600, 400, {root}, {}, widths, nullptr, root);
+    };
+    EXPECT_FALSE(layout().supported);
+    widths["views"] = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_FALSE(layout().supported);
+    widths["views"] = -1;
+    EXPECT_FALSE(layout().supported);
+    widths["views"] = 84;
+    const auto menu = layout();
+    ASSERT_TRUE(menu.supported) << root;
+    ASSERT_EQ(menu.return_regions.size(), 1);
+    ASSERT_TRUE(tool_ring_marker(menu, {root}, true)) << root;
+    EXPECT_EQ(hit_menu(menu, 600, 400), "");
+    const auto *east = rect(menu, root + ".E");
+    const auto *west = rect(menu, root + ".W");
+    ASSERT_NE(east, nullptr);
+    ASSERT_NE(west, nullptr);
+    EXPECT_FLOAT_EQ(east->x - (west->x + west->width), 84 + 40 + 16);
+  }
+}
+
 TEST(axismeld_hotbox_menu, StandaloneToolDirectionsAndNativeChildOwnership)
 {
   auto snapshot = default_snapshot();

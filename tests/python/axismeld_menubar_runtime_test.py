@@ -67,7 +67,12 @@ class RuntimeTest(unittest.TestCase):
         self.screen.areas.append(other)
         self.ctx.area, self.ctx.region = other, other.regions[0]
         check = self.runtime.is_tool_target
-        with patch.object(axismeld, 'adapter', NS(is_tool_target=is_tool_target), create=True):
+        placement = NS(modal_state=lambda ctx: 'REPLACE')
+        with patch.object(axismeld, 'adapter', NS(is_tool_target=is_tool_target), create=True), \
+                patch.dict(sys.modules, {'axismeld.primitive_workflow': placement}):
+            self.assertFalse(check(self.ctx, 'command', 'mesh.test', token))
+            self.assertEqual(calls, [])
+            placement.modal_state = lambda ctx: 'READY'
             for key in ('mesh.test', 'transform.move'):
                 self.assertTrue(check(self.ctx, 'command', key, token))
                 self.assertEqual(calls[-1], (self.viewport, self.viewport.regions[0], key))
@@ -96,11 +101,21 @@ class RuntimeTest(unittest.TestCase):
     def test_current_viewport_and_exact_quad_region_take_priority(self):
         quad=[region(x=x,y=y) for x,y in [(400,300),(0,300),(400,0),(0,0)]]
         small=area(width=800,height=600,regions=quad)
+        for pane in quad:
+            pane.data = Item()
+        small.spaces = NS(active=NS(region_quadviews=tuple(p.data for p in quad), region_3d=quad[2].data))
         self.screen.areas.append(area(width=1800,height=1000))
         self.screen.areas.append(small);self.ctx.area=small;self.ctx.region=quad[0]
-        self.assertIs(self.runtime.resolve_source(self.ctx).region,quad[0])
-        self.ctx.region=region(kind='HEADER')
-        self.assertIs(self.runtime.resolve_source(self.ctx).region,quad[3])
+        small.axismeld_active_view_region = quad[1]
+        layout = NS(is_maya_panel=lambda ctx: True)
+        with patch.dict(sys.modules, {'bl_ui.space_axismeld_layout': layout}):
+            self.assertIs(self.runtime.resolve_source(self.ctx).region, quad[0])
+            self.ctx.region = region(kind='HEADER')
+            self.assertIs(self.runtime.resolve_source(self.ctx).region, quad[1])
+            small.axismeld_active_view_region = self.viewport.regions[0]
+            self.assertIs(self.runtime.resolve_source(self.ctx).region, quad[2])
+            layout.is_maya_panel = lambda ctx: False
+            self.assertIs(self.runtime.resolve_source(self.ctx).region, quad[3])
     def test_hidden_or_zero_size_regions_not_selected(self):
         self.viewport.regions=[region(width=0),region(height=1)]
         self.assertIsNone(self.runtime.resolve_source(self.ctx))

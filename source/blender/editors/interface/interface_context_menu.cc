@@ -603,6 +603,12 @@ bool popup_context_menu_for_button(bContext *C, Button *but, const wmEvent *even
   set_layout_context_from_button(C, layout, but);
   layout.operator_context_set(wm::OpCallContext::InvokeDefault);
 
+  if (but->rnapoin.type == RNA_Area && but->rnapoin.data == CTX_wm_area(C) &&
+      but->rnaprop && STREQ(RNA_property_identifier(but->rnaprop), "ui_type"))
+  {
+    axismeld_editor_type_menu(C, layout, event->xy);
+  }
+
   axismeld_inview::context_menu(C, layout, *but);
 
   /* The row under the cursor can differ from the active collection and from

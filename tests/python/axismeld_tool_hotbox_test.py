@@ -2,12 +2,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 from pathlib import Path
 import copy
+import json
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
-from axismeld import hotbox_catalog, hotbox_runtime
+from axismeld import custom_axis, hotbox_catalog, hotbox_runtime, mask_menu, tool_actions
 from axismeld.commands import COMMANDS, baseline_bindings
+from axismeld.tool_hotbox import ANGLE_OPTIONS
 
 
 def walk(nodes):
@@ -24,8 +26,9 @@ class ToolHotboxTest(unittest.TestCase):
             self.assertIn('tools.' + tool, tuple(nodes))
         self.assertEqual({n['direction']: n['label'] for n in nodes['tools.move']['children']},
                          {'W': 'World', 'NW': 'Object', 'NE': 'Component',
-                          'SE': 'Keep Spacing', 'N': 'Symmetry', 'S': 'Select',
+                          'SE': 'Keep Spacing (X Grid)', 'N': 'Symmetry', 'S': 'Select',
                           'E': 'Snap', 'SW': 'Axis'})
+        self.assertEqual(nodes['tools.move.spacing']['command'], 'transform.keep_spacing')
         self.assertLessEqual(len(nodes), hotbox_runtime.MAX_NODES)
         self.assertEqual(len(menus), 21)
         self.assertEqual(menus[4]['id'], 'context.modeling_object_menu')
@@ -39,31 +42,62 @@ class ToolHotboxTest(unittest.TestCase):
         for tool, expected in {
             'select': {'N': 'Symmetry', 'E': 'Lasso', 'S': 'Select', 'W': 'Paint Select'},
             'rotate': {'N': 'Symmetry', 'NE': 'Component', 'E': 'Gimbal',
-                       'SE': 'Discrete Rotate', 'S': 'Select', 'SW': 'Custom',
+                       'SE': 'Affect Rotate', 'S': 'Select', 'SW': 'Custom',
                        'W': 'World', 'NW': 'Object'},
-            'scale': {'N': 'Symmetry', 'NE': 'Component', 'E': 'Snap Scale',
-                      'SE': 'Relative', 'S': 'Select', 'SW': 'Axis', 'W': 'World', 'NW': 'Object'},
+            'scale': {'N': 'Symmetry', 'NE': 'Component', 'E': 'Affect Scale',
+                      'SE': 'Relative Scale Factor (This View)', 'S': 'Select', 'SW': 'Axis',
+                      'W': 'World', 'NW': 'Object'},
         }.items():
             self.assertEqual({n['direction']: n['label'] for n in nodes['tools.' + tool]['children']}, expected)
+        self.assertEqual(nodes['tools.rotate.discrete']['command'], 'tool_snap.rotate')
+        self.assertEqual(nodes['tools.scale.discrete']['command'], 'tool_snap.scale')
+        self.assertEqual(nodes['tools.scale.relative']['command'], 'tool_snap.scale_relative')
+        # Only persistent tool selections, Clear and named orientations can be replayed.
+        replayable = {'selection.clear', 'selection.marquee', 'selection.paint', 'selection.lasso',
+                      'selection.control_points',
+                      *(f'orientation.{tool}.{axis}' for tool in ('move', 'rotate', 'scale')
+                        for axis in ('world', 'object', 'normal', 'gimbal')),
+                      'orientation.move.parent', 'orientation.scale.parent'}
+        local = {*tool_actions.COMMANDS, *custom_axis.COMMANDS, *mask_menu.COMMANDS, ANGLE_OPTIONS}
+        mask_gaps = {
+            'tools.component_mask.parameters.subdiv': 'Subdivision previews have no separate component domain',
+            'tools.polygon_mask.uvs': 'UV selection is unavailable in this 3D marking menu',
+        }
+        for key in mask_gaps:
+            self.assertEqual(nodes[key]['kind'], 'disabled')
+        bindings = baseline_bindings()
+        seen = set()
         for node in nodes.values():
             if not node['id'].startswith('tools.'):
                 continue
             if node['kind'] == 'disabled':
                 self.assertFalse(node['enabled'])
                 self.assertEqual(node['command'], '')
-                self.assertRegex(node['reason'], r'^M1-P0[1-9]:')
+                if node['id'] in mask_gaps:
+                    self.assertEqual(node['reason'], mask_gaps[node['id']])
+                else:
+                    self.assertRegex(node['reason'], r'^M1-P0[1-9]:')
             elif node['kind'] == 'command':
                 command = node['command']
-                self.assertIn(command, COMMANDS)
+                seen.add(command)
+                if command in local and command != 'selection.soft':
+                    self.assertNotIn(command, bindings)
+                else:
+                    self.assertIn(command, COMMANDS)
                 self.assertIn(command, hotbox_runtime.SUPPORTED_COMMANDS)
-                self.assertEqual(hotbox_catalog.command_policy(command), (True, command != 'view.tool_settings'))
+                self.assertEqual(hotbox_catalog.command_policy(command), (True, command in replayable), command)
                 if command.startswith(('orientation.', 'selection.marquee', 'selection.paint', 'selection.lasso')):
-                    self.assertNotIn(command, baseline_bindings())
+                    self.assertNotIn(command, bindings)
                 elif command == 'selection.clear':
-                    self.assertEqual(baseline_bindings()[command]['type'], 'D')
-                    self.assertTrue(baseline_bindings()[command]['alt'])
-        self.assertNotIn('orientation.move.gimbal', COMMANDS)
-        self.assertNotIn('orientation.scale.gimbal', COMMANDS)
+                    self.assertEqual(bindings[command]['type'], 'D')
+                    self.assertTrue(bindings[command]['alt'])
+                elif command == 'selection.soft':
+                    self.assertEqual(bindings[command]['type'], 'B')
+        self.assertLessEqual(replayable, seen)
+        for tool in ('move', 'scale'):
+            for suffix, direction, mode in (('rotation', 'NE', 'gimbal'), ('parent', 'W', 'parent')):
+                item = nodes[f'tools.{tool}.axis.{suffix}']
+                self.assertEqual((item['direction'], item['command']), (direction, f'orientation.{tool}.{mode}'))
 
     def test_tool_settings_are_plain_final_rows_only_on_transform_companions(self):
         nodes = {n['id']: n for n in walk(hotbox_catalog.default_catalog())}
@@ -124,10 +158,11 @@ class ToolHotboxTest(unittest.TestCase):
             self.assertEqual(select['presentation'], 'radial')
             self.assertEqual({n['direction']: n['label'] for n in select['children']},
                              {'N': 'Preselection Highlight', 'NE': 'Highlight Nearest Component',
-                              'E': 'Highlight Backfaces', 'SE': 'Asset Centric',
+                              'E': 'Highlight Backfaces', 'SE': 'Pick Nearest Asset Object',
                               'S': 'Soft Select', 'SW': 'Clear Selection',
                               'W': 'Camera-Based Selection', 'NW': 'Marquee'})
             self.assertEqual(nodes[p + '.select.clear']['command'], 'selection.clear')
+            self.assertEqual(nodes[p + '.select.container']['command'], 'selection.pick_asset')
             self.assertEqual(nodes[p + '.select.soft']['presentation'], 'radial')
             self.assertEqual(nodes[p + '.symmetry']['presentation'], 'radial')
         for tool in ('move', 'rotate', 'scale'):
@@ -152,10 +187,41 @@ class ToolHotboxTest(unittest.TestCase):
 
     def test_legacy_snapshot_without_metadata_is_accepted(self):
         snap = hotbox_runtime.make_snapshot(generation=1)
+        # Exercise the canonical four-group form with all four tool trees and no zone references.
+        nodes = {node['id']: node for node in walk(snap['menus'])}
+        snap['settings'].pop('zone_buttons', None)
+        snap['menus'] = [nodes[key] for key in ('common', 'pane', 'center', 'modeling')]
+        nodes['common.select']['children'].append(nodes['tools.select'])
+        nodes['common.modify']['children'].extend(nodes['tools.' + tool] for tool in ('move', 'rotate', 'scale'))
         for node in walk(snap['menus']):
             node.pop('direction', None)
             node.pop('presentation', None)
-        hotbox_runtime.serialize_snapshot(snap)
+        self.assertEqual(json.loads(hotbox_runtime.serialize_snapshot(snap))['menus'], snap['menus'])
+
+    def test_complete_catalog_accepts_omitted_optional_layout_metadata(self):
+        snap = hotbox_runtime.make_snapshot(generation=1)
+        # Masks have fixed directional paths. Preserve UVs and viewport snap toggles
+        # require list parents. All other metadata remains optional in the full catalog.
+        required_lists = {'tools.move_menu', 'tools.rotate_menu', 'tools.scale_menu', 'tools.move.snap_menu'}
+        for node in walk(snap['menus']):
+            if node['id'].startswith(('tools.component_mask', 'tools.polygon_mask')):
+                continue
+            node.pop('direction', None)
+            if node['id'] not in required_lists:
+                node.pop('presentation', None)
+        self.assertEqual(json.loads(hotbox_runtime.serialize_snapshot(snap))['menus'], snap['menus'])
+
+    def test_modern_controls_require_their_authored_parent_layout(self):
+        for identifier, message in (
+                ('tools.move_menu', 'Preserve UVs'), ('tools.rotate_menu', 'Preserve UVs'),
+                ('tools.scale_menu', 'Preserve UVs'), ('tools.move.snap_menu', 'viewport snap toggle'),
+                ('tools.polygon_mask', 'selection mask row')):
+            with self.subTest(identifier=identifier):
+                snap = hotbox_runtime.make_snapshot(generation=1)
+                parent = next(n for n in walk(snap['menus']) if n['id'] == identifier)
+                del parent['presentation']
+                with self.assertRaisesRegex(ValueError, message):
+                    hotbox_runtime.serialize_snapshot(snap)
 
 
 if __name__ == '__main__':

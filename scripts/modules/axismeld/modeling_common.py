@@ -441,7 +441,7 @@ _specs.append(op('display.time_slider', 'Time Slider', 'Display', 'screen.axisme
 _specs.append(op('display.toolbox', 'Tool Box', 'Display', 'workspace.axismeld_toolbox',
                  modes=ALL, undo=False, replayable=False, section=('UI Elements',),
                  maya=('ToggleToolbox',),
-                 difference='Toggle the tool box in the left Outliner of this Maya workspace.',
+                 difference='Toggle the independent tool box at the left edge of the Maya window.',
                  source='source/blender/editors/screen/workspace_axismeld.cc: WORKSPACE_OT_axismeld_toolbox'))
 
 WORKSPACE_BARS = {

@@ -1413,6 +1413,13 @@ static void item_disabled(Layout *layout, const char *name)
   button_disable(but, "");
 }
 
+/* The detached menu lives in a scrollable Info panel, but its rows are still menu items. */
+static bool is_axismeld_menu_palette(const Block *block)
+{
+  return block->panel && block->panel->type &&
+         STREQ(block->panel->type->idname, "INFO_PT_axismeld_menu");
+}
+
 /**
  * Operator Item
  * \param r_opptr: Optional, initialize with operator properties when not nullptr.
@@ -1473,6 +1480,12 @@ static Button *uiItemFullO_ptr_ex(Layout *layout,
 
   BLI_assert(but->optype != nullptr);
 
+  if (!name->is_empty() && but->emboss == EmbossType::Pulldown &&
+      is_axismeld_menu_palette(block))
+  {
+    button_drawflag_enable(but, BUT_TEXT_LEFT);
+  }
+
   if (flag & ITEM_R_NO_BG) {
     layout->emboss_set(prev_emboss);
   }
@@ -1513,7 +1526,13 @@ static void item_menu_hold(bContext *C, ARegion *butregion, Button *but)
   block->flag |= BLOCK_POPUP_HOLD;
 
   char direction = UI_DIR_DOWN;
-  if (but->drawstr.empty()) {
+  /* The global left column fills its own area, so it has no RGN_ALIGN_LEFT. */
+  if (butregion->regiontype == RGN_TYPE_TOOLS && CTX_wm_area(C) &&
+      CTX_wm_area(C)->spacetype == SPACE_TOPBAR)
+  {
+    direction = UI_DIR_RIGHT;
+  }
+  else if (but->drawstr.empty()) {
     switch (RGN_ALIGN_ENUM_FROM_MASK(butregion->alignment)) {
       case RGN_ALIGN_LEFT:
         direction = UI_DIR_RIGHT;
@@ -3011,7 +3030,10 @@ static Button *item_menu(Layout *layout,
   const bool channel_bar = block->panel && block->panel->type &&
                            STR_ELEM(block->panel->type->idname,
                                     "VIEW3D_PT_axismeld_channel_bar",
-                                    "VIEW3D_PT_axismeld_layer_bar");
+                                    "VIEW3D_PT_axismeld_layer_bar",
+                                    "PROPERTIES_PT_axismeld_channel_bar",
+                                    "PROPERTIES_PT_axismeld_modifier_bar",
+                                    "PROPERTIES_PT_axismeld_layer_bar");
   if (layout->root()->type == LayoutType::Header || channel_bar) {
     if (icon == ICON_NONE && force_menu) {
       /* pass */
@@ -3056,9 +3078,13 @@ static Button *item_menu(Layout *layout,
     but->func_argN_copy_fn = func_argN_copy_fn;
   }
 
-  if ((!channel_bar && ELEM(layout->root()->type, LayoutType::Panel, LayoutType::Toolbar)) ||
-      /* We never want a drop-down in menu! */
-      (force_menu && layout->root()->type != LayoutType::Menu))
+  if (but->emboss == EmbossType::Pulldown && is_axismeld_menu_palette(block)) {
+    /* Keep the native submenu triangle and the same left edge as the command labels. */
+    button_drawflag_enable(but, BUT_TEXT_LEFT);
+  }
+  else if ((!channel_bar && ELEM(layout->root()->type, LayoutType::Panel, LayoutType::Toolbar)) ||
+           /* We never want a drop-down in menu! */
+           (force_menu && layout->root()->type != LayoutType::Menu))
   {
     button_type_set_menu_from_pulldown(but);
   }
@@ -3313,7 +3339,12 @@ static Button *uiItem_simple(Layout *layout,
   block_new_button_group(block, ButtonGroupFlag(0));
 
   if (layout->root()->type == LayoutType::Menu && !icon) {
-    icon = ICON_BLANK1;
+    /* Only Maya category labels start at the menu margin. Leave command cells intact. */
+    const bool section = but_type == ButtonType::Label && !name.is_empty() &&
+                         layout->context_string_get("axismeld_menu_section").has_value();
+    if (!section) {
+      icon = ICON_BLANK1;
+    }
   }
 
   /* When drawing text over an emboss background (like for a normal push button), the widget needs

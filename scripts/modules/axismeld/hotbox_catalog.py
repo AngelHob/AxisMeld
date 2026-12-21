@@ -267,6 +267,28 @@ def _catalog():
 _DEFAULT_CATALOG = _catalog()
 
 
+def direct_catalog(root, companion):
+    """Isolate a single marking menu while preserving the native group order.
+
+    Only the catalog templates are shared. Mutable choices, option cells and
+    capability state are private to one press. Bezier adds its dynamic rows later.
+    """
+    menus = []
+    for group in _DEFAULT_CATALOG:
+        children = []
+        if group['id'] == companion:
+            children = deepcopy(group['children'])
+        elif group['id'] == 'center':
+            views = next(i for i in group['children'] if i['id'] == 'views')
+            children = [dict(views, children=[])]
+        elif group['id'] == 'internal' and root is not None:
+            marking = next(i for i in group['children'] if i['id'] == 'internal.marking')
+            ring = next(i for i in marking['children'] if i['id'] == root)
+            children = [dict(marking, children=[deepcopy(ring)])]
+        menus.append(dict(group, children=children))
+    return menus
+
+
 def default_catalog(*, include_empty_rmb=False):
     """Return an independent tree, with the background ring only for RMB picking."""
     menus = deepcopy(_DEFAULT_CATALOG)

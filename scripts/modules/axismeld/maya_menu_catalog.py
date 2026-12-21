@@ -755,7 +755,7 @@ def rebuild_maya_menus(roots, node):
                         'panel.time_editor': 'Show Nonlinear Animation in this panel.',
                         'panel.trax_editor': 'Show Nonlinear Animation in this panel.',
                         'panel.uv_editor': 'Show the UV Editor in this panel.',
-                        'panel.reference_editor': 'Open linked libraries in a new Outliner window.',
+                        'panel.reference_editor': 'Show linked libraries in a dedicated Outliner.',
                         'panel.edit_layouts': 'Open the workspace menu to manage saved layouts.',
                     }[command]
                 elif command in PANEL_LAYOUTS:

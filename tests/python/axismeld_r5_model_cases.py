@@ -23,10 +23,42 @@ def _positions(obj):
     return tuple((key.name, tuple(tuple(p.co) for p in key.data)) for key in obj.data.shape_keys.key_blocks)
 
 
-def _tool(api):
-    area, _ = api['loc']()
+def _right(area):
     sidebar = next(r for r in area.regions if r.type == 'UI')
-    assert sidebar.width > 40 and sidebar.active_panel_category == 'Tool', sidebar.active_panel_category
+    visible = area.spaces.active.show_region_ui
+    props, = (a for a in bpy.context.window.screen.areas if a.type == 'PROPERTIES')
+    nav, = (r for r in props.regions if r.type == 'NAVIGATION_BAR')
+    assert nav.alignment == 'RIGHT' and nav.width > 1 and not props.spaces.active.show_properties_tool
+    return (visible, sidebar.active_panel_category if visible else None, sidebar.width,
+            props.spaces.active.as_pointer(), props.width)
+
+
+def _before_tool(api):
+    area, region = api['loc']()
+    assert area.axismeld_outliner_tool and area.axismeld_active_view_region == region
+    outline, = (a for a in api['win'].screen.areas if a.type == 'OUTLINER')
+    space = outline.spaces.active
+    old_filter = space.filter_text
+    space.filter_text = 'R5'
+    right = _right(area)
+    assert right[1] != 'Tool'
+    return outline, space.as_pointer(), old_filter, right
+
+
+def _tool(api, previous):
+    outline, original, old_filter, right = previous
+    area, region = api['loc']()
+    assert area.axismeld_active_view_region == region and _right(area) == right
+    assert outline.type == 'VIEW_3D' and not outline.axismeld_active_view_region
+    panel, = (r for r in outline.regions if r.type == 'UI' and r.width > 40 and r.height > 1)
+    with bpy.context.temp_override(window=api['win'], area=outline, region=panel):
+        assert outline.axismeld_tool_source() == area
+    with api['view']():
+        assert bpy.ops.screen.axismeld_focus_outliner('EXEC_DEFAULT', False) == {'FINISHED'}
+    yield from api['wait'](8)
+    assert outline.type == 'OUTLINER' and outline.spaces.active.as_pointer() == original
+    assert outline.spaces.active.filter_text == 'R5' and _right(area) == right
+    outline.spaces.active.filter_text = old_filter
 
 
 def _smooth(api):
@@ -53,11 +85,12 @@ def _smooth(api):
             bpy.context.view_layer.update()
             valid, reason = adapter.available(bpy.context, cmd)
             assert valid, reason
+        previous = _before_tool(api)
         result = api['dispatch'](cmd)
         assert result == {'FINISHED'}, result
         yield from api['wait'](10)
+        yield from _tool(api, previous)
         with api['view']():
-            _tool(api)
             assert sculpt_brushes.active(bpy.context, 'sculpt.smooth')
             assert obj.active_shape_key == target and _positions(obj) == before
     finally:
@@ -81,6 +114,7 @@ def _mask(api):
         group.lock_weight = False
         bpy.context.view_layer.update()
     try:
+        tabs = _before_tool(api)
         for key in ('ESC', 'RET'):
             with api['view']():
                 valid, reason = adapter.available(bpy.context, cmd)
@@ -92,7 +126,8 @@ def _mask(api):
             yield from api['tap'](key, count=10)
             if key == 'ESC':
                 assert obj.mode == 'OBJECT' and obj.vertex_groups.active == previous
-        _tool(api)
+                assert tabs[0].type == 'OUTLINER' and _right(api['loc']()[0]) == tabs[3]
+        yield from _tool(api, tabs)
         assert obj.mode == 'WEIGHT_PAINT' and obj.vertex_groups.active == group
         assert group.weight(0) == 0.5 and _positions(obj) == before
     finally:

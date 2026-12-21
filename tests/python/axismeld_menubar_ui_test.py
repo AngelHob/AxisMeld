@@ -138,6 +138,70 @@ class MenuBarUIContract(unittest.TestCase):
         self.enterContext(patch.dict(sys.modules, lazy))
         self.context=types.SimpleNamespace(window_manager=types.SimpleNamespace(keyconfigs=types.SimpleNamespace(active=types.SimpleNamespace(name='Blender')), axismeld_menubar_set='MODELING'), window=types.SimpleNamespace(height=300), preferences=types.SimpleNamespace(system=types.SimpleNamespace(ui_scale=2),ui_styles=[types.SimpleNamespace(widget=types.SimpleNamespace(points=11))]))
         self.context.window.parent = None
+    def test_only_maya_named_separators_skip_the_icon_cell(self):
+        host = sys.modules['bl_ui.space_axismeld_layout']
+        for maya in (True, False):
+            with patch.object(host, 'is_maya', return_value=maya):
+                for title in ('Objects', 'Construction Aids', 'Scene Management', '场景管理'):
+                    layout = Layout()
+                    row = layout.row()
+                    with patch.object(layout, 'row', return_value=row):
+                        self.ui._draw_item(layout, self.context, {'kind': 'separator', 'label': title})
+                    self.assertEqual(row.context_strings, {'axismeld_menu_section': '1'} if maya else {})
+                    self.assertEqual(layout.context_strings, {})
+                    self.assertEqual(layout.log, [('label', {'text': title, 'text_ctxt': '*'}, False)])
+                layout = Layout()
+                self.ui._draw_item(layout, self.context, {'kind': 'separator', 'label': ''})
+                self.assertEqual(layout.log, [('separator', {'factor': .3})])
+
+    def test_tear_off_draws_only_one_gray_line_before_button_highlight(self):
+        editors = ROOT / 'source/blender/editors'
+        widgets = (editors / 'interface/interface_widgets.cc').read_text(encoding='utf-8')
+        grip = widgets.split('void draw_maya_menu_grip(', 1)[1].split('static bool maya_workspace(', 1)[0]
+        self.assertIn('top = bottom + 1;', grip)
+        self.assertIn('immUniformColor4ub(gray, gray, gray, 255)', grip)
+        self.assertNotIn('text_sel', grip)
+        draw = widgets.split('void draw_button(', 1)[1]
+        self.assertLess(draw.index('draw_maya_menu_grip('), draw.index('wt->draw(&wt->wcol'))
+        overlay = (editors / 'space_view3d/view3d_axismeld_hotbox_draw.cc').read_text(encoding='utf-8')
+        self.assertIn('entry.selected && !r.tear_off', overlay)
+        self.assertIn('ui::draw_maya_menu_grip(', overlay)
+
+    def test_windows_grip_precedes_return_files_and_editor_additions(self):
+        ui, ctx = self.ui, self.context
+        ctx.window_manager.keyconfigs.active.name = 'AxisMeld_Maya_2026'
+        host = sys.modules['bl_ui.space_axismeld_layout']
+        host.is_maya = lambda context: True
+        dock = types.ModuleType('bl_ui.space_axismeld_dock')
+        dock.draw_return_menu = lambda layout, context: layout.menu('return')
+        self.enterContext(patch.dict(sys.modules, {dock.__name__: dock}))
+        ui.bpy.types.Region = types.SimpleNamespace(
+            bl_rna=types.SimpleNamespace(properties={'axismeld_menu_token'}))
+        self.enterContext(patch.object(ui.palette.runtime, 'resolve_source', return_value=True, create=True))
+
+        def additions(layout, context, identifier):
+            layout.menu('AXISMELD_MT_window_files' if identifier == 'common.windows' else 'editor')
+            return True
+
+        host.draw_window_entries = additions
+        identifiers = ['common.windows'] + ['maya.common.windows.' + group + '_editors'
+                                             for group in ('general', 'modeling', 'animation', 'rendering')]
+        for identifier in identifiers:
+            for existing_separator in (False, True):
+                with self.subTest(identifier=identifier, separator=existing_separator):
+                    nodes = [{'id': 'new', 'kind': 'command', 'label': 'New', 'command': 'new'}]
+                    if existing_separator:
+                        nodes.insert(0, {'id': 'sep', 'kind': 'separator', 'label': ''})
+                    layout = Layout()
+                    with patch.dict(ui._MENU_NAMES, {identifier: 'host'}), patch.object(
+                            ui, '_menu_nodes', return_value=nodes):
+                        ui.draw_menu(layout, ctx, identifier)
+                    lines = [row[1] if row[0] in {'operator', 'menu'} else row[0]
+                             for row in layout.log if row[0] != 'column']
+                    extra = ['return', 'AXISMELD_MT_window_files'] if identifier == 'common.windows' else ['editor']
+                    self.assertEqual(lines, ['axismeld.tear_off_menu', *extra, 'separator',
+                                             'axismeld.menubar_execute'])
+
     def test_opt_in_and_original_header_survives(self):
         layout=Layout(); self.assertFalse(self.ui.draw_bar(layout,self.context)); self.assertEqual(layout.log,[])
         self.context.window_manager.keyconfigs.active.name='AxisMeld_Maya_2026'
@@ -407,7 +471,7 @@ class MenuBarUIContract(unittest.TestCase):
         self.ui.register_props()
         wm = self.ui.bpy.types.WindowManager
         self.assertEqual(self.ui.bpy.app.handlers.load_pre, [
-            self.ui.surface_ink.clear, self.ui.menu_repeat.clear,
+            self.ui.surface_ink.clear, self.ui.popup_choices.clear_searches, self.ui.menu_repeat.clear,
             self.ui.palette.clear, self.ui.clear_ignored_frames])
         prop = wm.axismeld_viewport_menus
         self.assertEqual([item[0] for item in prop['items']],

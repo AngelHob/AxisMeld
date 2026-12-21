@@ -104,6 +104,16 @@ def panels(win, event, resume):
         if key == 'VIEW_3D':
             continue
         token = dock._panel_token(context, area)
+        if key == 'OUTLINER':
+            # Outliner navigation must select the existing tab, never replace this view.
+            outline, = (a for a in win.screen.areas if a.type == 'OUTLINER')
+            identity = outline.spaces.active.as_pointer()
+            assert switch(key) == {'FINISHED'}
+            yield from settle(4)
+            assert area.type == 'VIEW_3D' and layout() == geometry and state() == previous
+            assert outline.type == 'OUTLINER' and outline.spaces.active.as_pointer() == identity
+            print('PANEL_RETURN', key, flush=True)
+            continue
         assert switch(key) == {'FINISHED'}, key
         yield from settle(4)
         assert area.ui_type == subtypes.get(key, key), (key, area.ui_type)
@@ -232,10 +242,23 @@ def suite():
         assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
     yield from settle(18)
     assert win.workspace != original and win.workspace.get('axismeld_maya_layout')
-    assert not any(a.type == 'PROPERTIES' for a in win.screen.areas)
-    area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
-    region = next(r for r in area.regions if r.type == 'WINDOW')
+    props, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
+    nav, = (r for r in props.regions if r.type == 'NAVIGATION_BAR')
+    assert nav.alignment == 'RIGHT' and nav.width > 1 and not props.spaces.active.show_properties_tool
+    original_props = props.spaces.active.as_pointer()
+    area, = (a for a in win.screen.areas if a.type == 'VIEW_3D' and a.axismeld_active_view_region)
+    region = area.axismeld_active_view_region
+    assert not area.spaces.active.show_region_ui and props.x >= area.x + area.width - 2
+    headers, = ([r for r in a.regions if r.type == 'HEADER'] for a in win.global_areas
+                if a.type == 'TOPBAR' and sum(r.type == 'HEADER' for r in a.regions) >= 4)
+    status = headers[3]
     sidebar = next(r for r in area.regions if r.type == 'UI')
+    outline, = (a for a in win.screen.areas if a.type == 'OUTLINER')
+    assert area.axismeld_outliner_tool
+    initial_tab = outline.spaces.active.as_pointer()
+    old_filter = outline.spaces.active.filter_text
+    outline.spaces.active.filter_text = 'Cube'
+    tool_space, = (s.as_pointer() for s in outline.spaces if s.type == 'VIEW_3D')
     yield from settle(16)
     pos = [0, 0]
 
@@ -252,15 +275,37 @@ def suite():
 
     def check(page):
         print('DOCK', page, dock._current(area), sidebar.width, flush=True)
+        assert props.type == 'PROPERTIES' and props.spaces.active.as_pointer() == original_props
         assert dock._current(area) == page, (page, sidebar.active_panel_category)
         assert not win.modal_operators, [op.bl_idname for op in win.modal_operators]
+
+    def check_left(tool):
+        assert area.axismeld_active_view_region == region
+        if tool:
+            assert outline.type == 'VIEW_3D' and outline.spaces.active.as_pointer() == tool_space
+            assert not outline.axismeld_active_view_region
+            panel, = (r for r in outline.regions if r.type == 'UI' and r.width > 40 and r.height > 1)
+            with bpy.context.temp_override(window=win, area=outline, region=panel):
+                assert outline.axismeld_tool_source() == area
+        else:
+            assert outline.type == 'OUTLINER' and outline.spaces.active.as_pointer() == initial_tab
+            assert outline.spaces.active.filter_text == 'Cube'
+
+    def button_position(page):
+        scale = prefs.system.ui_scale
+        if page in ('Channel Box', 'Modeling Toolkit'):
+            # Properties uses 1.4-unit buttons above its native tab list.
+            offset = 18 if page == 'Channel Box' else 46
+            return nav.x + nav.width // 2, nav.y + nav.height - round(offset * scale)
+        offset = 18 if page == 'Tool' else 38
+        return status.x + status.width - round(offset * scale), status.y + status.height // 2
 
     def shot(name, expected_button=None):
         path = OUTPUT / (name + '.png')
         with override():
             assert bpy.ops.screen.screenshot(filepath=str(path)) == {'FINISHED'}
         if expected_button is not None:
-            # Check the actual top-bar paint as well as the sidebar state.
+            # Check the actual navigation and status buttons as well as the sidebar state.
             # A stale highlight can survive Ctrl+A until another mouse move.
             image = bpy.data.images.load(str(path), check_existing=False)
             try:
@@ -270,9 +315,9 @@ def suite():
                 bpy.data.images.remove(image)
             scale = prefs.system.ui_scale
             active = []
-            for index, page in enumerate(('Channel Box', 'Tool', 'Attribute Editor', 'Modeling Toolkit')):
-                x = width - round((18 + 20 * index) * scale)
-                y = height - round(39 * scale)
+            for page in ('Channel Box', 'Tool', 'Attribute Editor', 'Modeling Toolkit'):
+                x, y = button_position(page)
+                assert 0 < x < width and 0 < y < height
                 radius = round(8 * scale)
                 patch = pixels[y - radius:y + radius, x - radius:x + radius]
                 blue = patch[:, :, 2] - np.maximum(patch[:, :, 0], patch[:, :, 1])
@@ -282,11 +327,8 @@ def suite():
         return path
 
     def choose(page):
-        # The four status-line buttons sit at the right edge of the second
-        # top-bar row. Exercise real click handling and captured-source lookup.
-        order = ('Channel Box', 'Tool', 'Attribute Editor', 'Modeling Toolkit')
-        scale = prefs.system.ui_scale
-        pos = (win.width - (18 + 20 * order.index(page)) * scale, win.height - 39 * scale)
+        # Exercise real click handling and captured-source lookup on both regions.
+        pos = button_position(page)
         event('MOUSEMOVE', 'NOTHING', pos)
         yield from settle(3)
         event('LEFTMOUSE')
@@ -328,8 +370,13 @@ def suite():
         event(key, 'RELEASE')
         yield from settle(14)
 
+    check(None)
+    shot('00-default-properties')
+    assert dock._show(win, area, 'Channel Box')
+    yield from settle(15)
     check('Channel Box')
     regular_width = sidebar.width
+    assert regular_width > 40
     resume = os.environ.get('AXISMELD_INPUT_START', 'full')
     assert resume in {'full', 'options', 'uv'}
     if resume == 'uv':
@@ -359,9 +406,18 @@ def suite():
                 area.tag_redraw()
                 yield from settle()
                 check(page)
-            for page in ('Tool', 'Attribute Editor'):
-                yield from choose(page)
-                check(page)
+            check_left(False)
+            yield from choose('Tool')
+            check_left(True)
+            check('Item')
+            assert sidebar.width == regular_width
+            with override():
+                assert bpy.ops.screen.axismeld_focus_outliner('EXEC_DEFAULT', False) == {'FINISHED'}
+            yield from settle(10)
+            check_left(False)
+            check('Item')
+            yield from choose('Attribute Editor')
+            check('Attribute Editor')
         else:
             yield from choose('Attribute Editor')
         before = sidebar.width
@@ -411,10 +467,13 @@ def suite():
             check(page)
             expected_width = custom_width if page == 'Attribute Editor' else regular_width
             assert sidebar.width == expected_width
+            check_left(False)
             yield from options(key, key + '-open')
-            check('Tool')
-            assert sidebar.width == regular_width
+            check_left(True)
+            check(page)
+            assert sidebar.width == expected_width
             yield from options(key, key + '-restore')
+            check_left(False)
             check(page)
             assert sidebar.width == expected_width
         for colors, inner, selected in saved_colors:
@@ -453,6 +512,7 @@ def suite():
         check('Channel Box')
         shot('09-empty')
         print('PASS edit mesh, armature, pose and empty selection', flush=True)
+    outline.spaces.active.filter_text = old_filter
     yield from panels(win, event, resume)
     original_name = original.name
     yield from reopen_panels()

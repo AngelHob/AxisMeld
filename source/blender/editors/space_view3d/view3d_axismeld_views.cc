@@ -401,6 +401,54 @@ struct ComponentPivot {
 using LiveIdentity = std::array<unsigned int, 2>;
 static constexpr int live_history_limit = 8;
 
+struct ViewSlots {
+  std::array<ViewSlot, 4> slots;
+  int selected = 3;
+  bool initialized = false;
+};
+
+/* Local View uses a shallow RegionView3D backup. Its clipbb, render and animation
+ * pointers are not ours to inspect or copy. Keep only numeric return values. */
+struct LocalReturnPose {
+  float quat[4], ofs[3], dist, camzoom;
+  eRegionView3D_Persp persp;
+  eRegionView3D_View view;
+  eRegionView3D_ViewAxisRoll roll;
+  eRegionView3D_ViewLock lock, runtime_lock;
+
+  void capture(const RegionView3D &saved)
+  {
+    copy_qt_qt(quat, saved.viewquat);
+    copy_v3_v3(ofs, saved.ofs);
+    dist = saved.dist;
+    camzoom = saved.camzoom;
+    persp = saved.persp;
+    view = saved.view;
+    roll = saved.view_axis_roll;
+    lock = saved.viewlock;
+    runtime_lock = saved.runtime_viewlock;
+  }
+
+  void apply(RegionView3D &saved) const
+  {
+    copy_qt_qt(saved.viewquat, quat);
+    copy_v3_v3(saved.ofs, ofs);
+    saved.dist = dist;
+    saved.camzoom = camzoom;
+    saved.persp = persp;
+    saved.view = view;
+    saved.view_axis_roll = roll;
+    saved.viewlock = lock;
+    saved.runtime_viewlock = runtime_lock;
+  }
+};
+
+struct IsolatedViews {
+  ViewSlots views;
+  std::array<LocalReturnPose, 4> original{};
+  int original_count = 0;
+};
+
 struct ViewCache {
   /* A view setting, independent of scene or quad history. */
   bool preserve_uv = false;
@@ -440,10 +488,9 @@ struct ViewCache {
   /* Integer identities are compared only; no cached region or Scene is dereferenced. */
   unsigned int scene_uid = 0;
   std::vector<uintptr_t> topology;
-  std::array<ViewSlot, 4> slots;
+  ViewSlots regular;
+  std::unique_ptr<IsolatedViews> isolated;
   std::array<NavigationHistory, 4> history;
-  int selected = 3;
-  bool initialized = false;
 };
 
 static std::vector<ARegion *> window_regions(ScrArea *area)
@@ -469,7 +516,7 @@ static std::vector<uintptr_t> topology(const ScrArea *area)
   return signature;
 }
 
-static void refresh_quad_clipping(bContext *C, ViewCache &cache, const bool layout_changed)
+static void refresh_quad_clipping(bContext *C, ViewSlots &cache, const bool layout_changed)
 {
   ScrArea *area = CTX_wm_area(C);
   const auto regions = window_regions(area);
@@ -541,18 +588,31 @@ static ViewCache &cache_ensure(const bContext *C, View3D *v3d, ScrArea *area)
   return cache_ensure_for_scene(v3d, area, CTX_data_scene(C)->id.session_uid);
 }
 
-static bool supported(bContext *C, wmOperator *op)
+static bool supported(bContext *C, wmOperator *op, const HotboxAction action)
 {
   View3D *v3d = CTX_wm_view3d(C);
   RegionView3D *rv = CTX_wm_region_view3d(C);
-  if (v3d->localvd || rv->localvd || rv->persp == RV3D_CAMOB || (v3d->flag2 & V3D_LOCK_CAMERA) ||
+  if (rv->persp == RV3D_CAMOB || (v3d->flag2 & V3D_LOCK_CAMERA) ||
       (v3d->flag & (V3D_XR_SESSION_MIRROR | V3D_XR_SESSION_SURFACE)) ||
       (v3d->runtime.flag & V3D_RUNTIME_XR_SESSION_ROOT))
   {
-    BKE_report(op->reports,
-               RPT_WARNING,
-               "AxisMeld views do not support Local View, camera-locked views or XR");
+    BKE_report(op->reports, RPT_WARNING, "AxisMeld views do not support cameras, camera locks or XR");
     return false;
+  }
+  if (v3d->localvd || rv->localvd) {
+    if (!v3d->localvd || !v3d->local_view_uid || !rv->localvd) {
+      return false;
+    }
+    for (const ARegion *region : window_regions(CTX_wm_area(C))) {
+      const auto &pane = *static_cast<const RegionView3D *>(region->regiondata);
+      if (&pane != rv && action != HotboxAction::ToggleQuad) {
+        continue;
+      }
+      if (!pane.localvd || pane.persp == RV3D_CAMOB || pane.localvd->persp == RV3D_CAMOB) {
+        BKE_report(op->reports, RPT_WARNING, "Local View requires complete non-camera views");
+        return false;
+      }
+    }
   }
   return true;
 }
@@ -569,7 +629,7 @@ static void discard_stale_navigation(View3D &view, ViewCache *cache)
   }
 }
 
-static bool toggle_quad(bContext *C, ViewCache &cache)
+static bool toggle_quad(bContext *C, ViewCache &shared, ViewSlots &cache)
 {
   ScrArea *area = CTX_wm_area(C);
   View3D *v3d = CTX_wm_view3d(C);
@@ -578,15 +638,23 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
   if (regions.size() != 1 && regions.size() != 4) {
     return false;
   }
+  IsolatedViews *local = v3d->localvd ? shared.isolated.get() : nullptr;
+  if (local && !local->original_count) {
+    local->original_count = int(regions.size());
+    for (size_t i = 0; i < regions.size(); i++) {
+      const auto &rv = *static_cast<const RegionView3D *>(regions[i]->regiondata);
+      local->original[i].capture(*rv.localvd);
+    }
+  }
   for (ARegion *region : regions) {
     ED_view3d_smooth_view_force_finish(C, v3d, region);
   }
   /* Only a successful AxisMeld quad transition may transfer numeric history. Capture
    * unpainted navigation too, without branching a redo when the pose is unchanged. */
   const bool expanding = regions.size() == 1;
-  discard_stale_navigation(*v3d, &cache);
+  discard_stale_navigation(*v3d, &shared);
   const bool recording = !v3d->runtime.axismeld_history_disabled;
-  auto histories = cache.history;
+  auto histories = shared.history;
   bool found_source = false;
   for (size_t i = 0; i < regions.size(); i++) {
     const ARegion &region = *regions[i];
@@ -653,6 +721,21 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
     return false;
   }
   regions = window_regions(area);
+  if (local) {
+    /* Native expansion changes the first three return orientations. Native collapse
+     * frees the other panes. Refill the new backups when back in the original layout. */
+    for (size_t i = 0; i < regions.size(); i++) {
+      auto &rv = *static_cast<RegionView3D *>(regions[i]->regiondata);
+      if (int(regions.size()) == local->original_count) {
+        local->original[i].apply(*rv.localvd);
+      }
+      else if (expanding && i < 3) {
+        /* These three native orthographic returns were created from the single view. */
+        rv.localvd->viewlock = rv.viewlock;
+        rv.localvd->runtime_viewlock = rv.runtime_viewlock;
+      }
+    }
+  }
   if (regions.size() == 1) {
     RegionView3D &rv = *static_cast<RegionView3D *>(regions[0]->regiondata);
     cache.slots[cache.selected].pose.apply(rv);
@@ -664,10 +747,10 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
     for (int i = 0; i < 4; i++) {
       cache.slots[i].pose.apply(*static_cast<RegionView3D *>(regions[i]->regiondata));
     }
-    cache.topology = topology(area);
+    shared.topology = topology(area);
     refresh_quad_clipping(C, cache, true);
   }
-  cache.topology = topology(area);
+  shared.topology = topology(area);
   /* Single view always navigates slot zero. On collapse put its previous occupant
    * in the selected slot; expanding reverses this exchange, including slot zero's
    * own undo/redo cursor. Dormant histories do not retain region identities. */
@@ -692,10 +775,10 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
       history.region_id = uintptr_t(&region);
       history.data_id = uintptr_t(region.regiondata);
     }
-    cache.history = std::move(histories);
+    shared.history = std::move(histories);
   }
   else {
-    cache.history = {};
+    shared.history = {};
   }
   ED_area_tag_redraw(area);
   return true;
@@ -705,6 +788,28 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
 void axismeld_view_cache_free(void *cache)
 {
   delete static_cast<ViewCache *>(cache);
+}
+
+void axismeld_view_local_exit(View3D &view, ScrArea &area, const bool restore)
+{
+  auto *cache = static_cast<ViewCache *>(view.runtime.axismeld_view_cache);
+  if (!cache || !cache->isolated) {
+    return;
+  }
+  cache->isolated.reset();
+  if (!restore || cache->topology != topology(&area)) {
+    return;
+  }
+  /* Native Local View restores orientation, but not the fixed-axis lock that our
+   * view commands set. Do not touch quad linking, clipping or other lock bits. */
+  for (ARegion *region : window_regions(&area)) {
+    auto &rv = *static_cast<RegionView3D *>(region->regiondata);
+    if (const RegionView3D *saved = rv.localvd) {
+      rv.viewlock = (rv.viewlock & ~RV3D_LOCK_ROTATION) | (saved->viewlock & RV3D_LOCK_ROTATION);
+      rv.runtime_viewlock = (rv.runtime_viewlock & ~RV3D_LOCK_ROTATION) |
+                            (saved->runtime_viewlock & RV3D_LOCK_ROTATION);
+    }
+  }
 }
 
 /* ViewCache belongs to the UI thread. Draw tasks retain their own immutable snapshot. */
@@ -4187,15 +4292,19 @@ bool axismeld_view_action(bContext *C, wmOperator *op, const HotboxAction action
   if (action == HotboxAction::ToolSettings) {
     return view_operator_poll(C) && axismeld_tool_sidebar_toggle(C);
   }
-  if (!axismeld_view_context_poll(C) || !supported(C, op)) {
+  if (!axismeld_view_context_poll(C) || !supported(C, op, action)) {
     return false;
   }
   View3D *v3d = CTX_wm_view3d(C);
   ScrArea *area = CTX_wm_area(C);
   ARegion *region = CTX_wm_region(C);
-  ViewCache &cache = cache_ensure(C, v3d, area);
+  ViewCache &shared = cache_ensure(C, v3d, area);
+  if (v3d->localvd && !shared.isolated) {
+    shared.isolated = std::make_unique<IsolatedViews>();
+  }
+  ViewSlots &cache = v3d->localvd ? shared.isolated->views : shared.regular;
   if (action == HotboxAction::ToggleQuad) {
-    return toggle_quad(C, cache);
+    return toggle_quad(C, shared, cache);
   }
   ED_view3d_smooth_view_force_finish(C, v3d, region);
   RegionView3D &rv = *CTX_wm_region_view3d(C);

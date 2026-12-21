@@ -149,17 +149,21 @@ void hotbox_measure(HotboxVisual &data)
   const uiFontStyle &style = ui::style_get_dpi()->widget;
   ui::fontstyle_set(&style);
   const int font = style.uifont_id;
+  const auto measure_label = [&](const MenuNode &node, const bool state_column) {
+    const std::string label = hotbox_display_label(node);
+    const float icon_width =
+        node.kind == MenuKind::Separator ?
+            0.0f :
+            (hotbox_display_icon(node) != ICON_NONE ? 20.0f : 0.0f) +
+                (state_column || menu_radio_icon(data.snapshot, node) != ICON_NONE ? 20.0f : 0.0f);
+    data.label_widths[node.id] = BLF_width(font, label.data(), label.size()) / data.scale +
+                                 icon_width;
+    return icon_width;
+  };
   auto measure = [&](auto &&self, const std::vector<MenuNode> &nodes, const bool state_column) -> void {
     for (const MenuNode &node : nodes) {
       const bool view_label = node.id.starts_with("views.") && node.kind == MenuKind::Command;
-      const std::string label = hotbox_display_label(node);
-      const float icon_width =
-          node.kind == MenuKind::Separator ?
-              0.0f :
-              (hotbox_display_icon(node) != ICON_NONE ? 20.0f : 0.0f) +
-                  (state_column || menu_radio_icon(data.snapshot, node) != ICON_NONE ? 20.0f : 0.0f);
-      data.label_widths[node.id] = BLF_width(font, label.data(), label.size()) / data.scale +
-                                   icon_width;
+      const float icon_width = measure_label(node, state_column);
       if (view_label) {
         const std::string compact = hotbox_display_label(node, true);
         data.label_widths["@compact:" + node.id] =
@@ -169,6 +173,16 @@ void hotbox_measure(HotboxVisual &data)
     }
   };
   measure(measure, data.snapshot.menus, false);
+  /* Direct rings have no main hotbox, but use the same measured Views title for
+   * their inner gaps. Measure it without injecting a row into the live menu. */
+  if (!data.label_widths.contains("views")) {
+    MenuNode views{};
+    views.id = "views";
+    views.label = "AxisMeld";
+    views.kind = MenuKind::Menu;
+    views.enabled = true;
+    measure_label(views, false);
+  }
 }
 
 static void hotbox_layout_impl(HotboxVisual &data)
@@ -252,50 +266,6 @@ void hotbox_layout(HotboxVisual &data)
   hotbox_layout_impl(data);
   data.snapshot.rows.swap(data.popup_rows);
   data.snapshot.center_buttons[2].swap(data.center_popup);
-}
-
-static void draw_tear_off_grip(const ui::MenuOverlayItem &item,
-                               const uiWidgetColors &colors,
-                               const float scale)
-{
-  const int width = BLI_rcti_size_x(&item.rect);
-  const int height = BLI_rcti_size_y(&item.rect);
-  if (width < 3 || height < 1) {
-    return;
-  }
-
-  const int margin = std::min(width / 4, std::max(1, int(7 * scale + 0.5f)));
-  const int span = width - 2 * margin;
-  const int dash = std::min(span, std::max(1, int(5 * scale + 0.5f)));
-  const int pitch = dash + std::max(1, int(3 * scale + 0.5f));
-  const int count = 1 + (span - dash) / pitch;
-  const int left = item.rect.xmin + (width - (count - 1) * pitch - dash) / 2;
-  const int thickness = std::min(height, std::max(1, int(scale + 0.5f)));
-  const float y = float(item.rect.ymin + (height - thickness) / 2);
-
-  /* Native menu backdrops stay opaque even when the central hotbox is transparent. */
-  const bool hover = item.hovered && item.enabled;
-  const uchar *ink = hover ? colors.text_sel : colors.text;
-  const uchar alpha = hover ? 255 : uchar(ink[3] * (item.enabled ? 0.72f : 0.36f));
-  const GPUBlend blend = GPU_blend_get();
-  GPU_blend(GPU_BLEND_ALPHA);
-  const uint pos = GPU_vertformat_attr_add(
-      immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
-  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
-  immUniformColor4ub(ink[0], ink[1], ink[2], alpha);
-  immBegin(GPU_PRIM_TRIS, 6 * count);
-  for (int i = 0; i < count; i++) {
-    const float x = float(left + i * pitch);
-    immVertex2f(pos, x, y);
-    immVertex2f(pos, x + dash, y);
-    immVertex2f(pos, x + dash, y + thickness);
-    immVertex2f(pos, x, y);
-    immVertex2f(pos, x + dash, y + thickness);
-    immVertex2f(pos, x, y + thickness);
-  }
-  immEnd();
-  immUnbindProgram();
-  GPU_blend(blend);
 }
 
 void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_offset)
@@ -533,6 +503,7 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
     int column;
     std::vector<ui::MenuOverlayItem> items;
     int grip_index = -1;
+    bool grip_hovered = false;
   };
   std::map<int, std::vector<NativeBlock>> menu_levels;
   const std::string *hover_shortcut = nullptr;
@@ -558,13 +529,14 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
       }
       if (r.tear_off) {
         blocks.back().grip_index = int(blocks.back().items.size());
+        blocks.back().grip_hovered = entry.selected && !entry.disabled;
       }
       blocks.back().items.push_back({entry.text,
                                      {int(r.x * scale),
                                       int((r.x + r.width) * scale),
                                       int(r.y * scale),
                                       int((r.y + r.height) * scale)},
-                                     entry.selected,
+                                     entry.selected && !r.tear_off,
                                      !entry.disabled,
                                      submenu,
                                      icon_only,
@@ -601,7 +573,7 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
                             block.companion ? companion_menu_scale : 1.0f,
                             block.standalone || data.marking ? nullptr : &feedback);
       if (block.grip_index >= 0) {
-        draw_tear_off_grip(block.items[block.grip_index], theme.wcol_menu_item, scale);
+        ui::draw_maya_menu_grip(block.items[block.grip_index].rect, scale, block.grip_hovered);
       }
     }
   }

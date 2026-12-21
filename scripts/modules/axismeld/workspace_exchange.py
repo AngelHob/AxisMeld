@@ -26,7 +26,12 @@ _SIDEBARS = _DOCK | {'', 'Item', 'View', 'Action', 'Animation', 'Node', 'Image',
                      'Cache', 'Proxy', 'Scopes', 'Mask', 'Track', 'Solve', 'Stabilization',
                      'Options', 'Group', 'Text', 'Navigation', 'Attributes', 'Bookmarks',
                      'Filter', 'Footage', 'Shape Key', 'Variables', 'Sets', 'General'}
-_BOOL = {'show_sidebar', 'tools', 'channels', 'header', 'bottom', 'tool_header', 'detached'}
+# DNA_space_enums.h: BCONTEXT_TOOL and BCONTEXT_TOT. Higher bits stay local to Blender.
+_PROPERTIES_TOOL = 1 << 14
+_PROPERTIES_MASK = (1 << 21) - 1
+_PROPERTIES_BOOL = {'navigation_right', 'properties_tool', 'common_page'}
+_COMMON_SPLITS = {'common_layer_split', 'common_modifier_split'}
+_BOOL = {'show_sidebar', 'tools', 'channels', 'header', 'bottom', 'tool_header', 'detached'} | _PROPERTIES_BOOL
 _SIZES = {'sidebar_width', 'attribute_width', 'tools_width', 'channels_width', 'preview_height'}
 _Q = {'q0', 'q1', 'q2', 'q3'}
 
@@ -49,12 +54,14 @@ def _int(value, low=0, high=32767):
 
 
 def _screen(screen):
-    _fields(screen, {'width', 'height', 'areas'})
+    _fields(screen, {'width', 'height', 'areas'}, {'toolbox'})
+    _require(type(screen.get('toolbox', True)) is bool)
     for key in ('width', 'height'):
         _int(screen[key], 1)
     _require(type(screen['areas']) is list and 1 <= len(screen['areas']) <= 128)
     for area in screen['areas']:
-        _fields(area, {'x', 'y', 'w', 'h', 'spaces'}, {'side', 'fold', 'extent', 'quad_x', 'quad_y'})
+        _fields(area, {'x', 'y', 'w', 'h', 'spaces'}, {'side', 'fold', 'extent', 'quad_x', 'quad_y', 'container'})
+        _int(area.get('container', 0), 0, 2)
         for key in ('x', 'y', 'w', 'h', 'side', 'fold', 'extent'):
             _int(area.get(key, 0))
         for key in ('quad_x', 'quad_y'):
@@ -63,8 +70,23 @@ def _screen(screen):
         _require(type(area['spaces']) is list and 1 <= len(area['spaces']) <= 256)
         for page in area['spaces']:
             _fields(page, {'type'}, _BOOL | _SIZES | {
-                'sidebar', 'rank', 'views', 'sequencer_view', 'channel_split', 'shape_keys'})
+                'sidebar', 'rank', 'views', 'sequencer_view', 'channel_split', 'shape_keys',
+                'properties_visible_tabs'} | _COMMON_SPLITS)
             _require(page['type'] in _EDITORS and page.get('sidebar', '') in _SIDEBARS)
+            if _PROPERTIES_BOOL.intersection(page) or 'properties_visible_tabs' in page:
+                _require(page['type'] == 'PROPERTIES')
+            if 'common_page' in page or _COMMON_SPLITS.intersection(page):
+                _require(page['type'] == 'PROPERTIES' and page.get('navigation_right') is True)
+                lower = page.get('common_layer_split', 2600)
+                upper = page.get('common_modifier_split', 5300)
+                _int(lower, 1, 9998)
+                _int(upper, 2, 9999)
+                _require(lower < upper)
+            if 'properties_visible_tabs' in page:
+                mask = page['properties_visible_tabs']
+                _int(mask, 0, _PROPERTIES_MASK)
+                if 'properties_tool' in page:
+                    _require(page['properties_tool'] is bool(mask & _PROPERTIES_TOOL))
             for key in _BOOL.intersection(page):
                 _require(type(page[key]) is bool)
             for key in _SIZES.intersection(page):

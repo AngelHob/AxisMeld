@@ -135,7 +135,7 @@ def _menu_source(context, key):
     from . import space_axismeld_menubar as bar
 
     if (not key.startswith('#') or key.endswith('.options') or
-            context.area.type != 'TOPBAR' or not bar.enabled(context) or
+            context.area.type != 'TOPBAR' or ui.toolbox_region(context) or not bar.enabled(context) or
             context.window.workspace != context.workspace or
             context.window.view_layer != context.view_layer or
             ui._hidden_bars(context) & ui._BAR_BITS['MAIN_MENU']):
@@ -184,12 +184,8 @@ def _source(context, tab, index, key, *, check_disk=False):
             if saved != shelf._revision:
                 return None
     else:
-        if index != -1 or context.area.type != 'OUTLINER':
+        if index != -1 or not ui.toolbox_region(context) or not ui.toolbox_key_available(context, key):
             return None
-        if key not in ui.TOOLBOX.split():
-            recent = ui._recent_item(ui._source(context))
-            if not recent or ui._shelf_builtin_key(recent.idname) != key:
-                return None
         item, revision = key, ''
     if not panel:
         action = _action(item)

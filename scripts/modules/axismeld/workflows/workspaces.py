@@ -89,10 +89,10 @@ _LAYOUTS = {
     'GENERAL': ('MODELING', 'Poly Modeling', 'Channel Box', ()),
     'MODELING': ('MODELING', 'Poly Modeling', 'Modeling Toolkit', ()),
     'MODELING_EXPERT': ('MODELING', 'Poly Modeling', '', ()),
-    'SCULPTING': ('MODELING', 'Sculpting', 'Tool', ()),
-    'POSE_SCULPTING': ('MODELING', 'Sculpting', 'Tool', ('DOPESHEET_EDITOR', 'ASSETS', 'PROPERTIES')),
+    'SCULPTING': ('MODELING', 'Sculpting', 'Channel Box', ()),
+    'POSE_SCULPTING': ('MODELING', 'Sculpting', 'Channel Box', ('DOPESHEET_EDITOR', 'ASSETS', 'PROPERTIES')),
     'HAIR_CURVES': ('MODELING', 'FX', 'Attribute Editor', ('ShaderNodeTree', 'PROPERTIES', 'SPREADSHEET')),
-    'HAIR_GROOM': ('MODELING', 'Sculpting', 'Tool', ('ASSETS', 'PROPERTIES')),
+    'HAIR_GROOM': ('MODELING', 'Sculpting', 'Channel Box', ('ASSETS', 'PROPERTIES')),
     'INSTANCING': ('MODELING', 'Poly Modeling', 'Modeling Toolkit', ('GeometryNodeTree', 'ASSETS', 'SPREADSHEET')),
     'SIMULATION': ('FX', 'FX', 'Attribute Editor', ('GeometryNodeTree', 'GRAPH_EDITOR', 'PROPERTIES')),
     'MOTION_GRAPHICS': ('ANIMATION', 'Animation', 'Attribute Editor', ('ShaderNodeTree', 'ASSETS', 'GRAPH_EDITOR')),
@@ -110,6 +110,9 @@ _LAYOUTS = {
 def _area(x, y, width, height, *spaces):
     if width < 3 or height < 3:
         raise ValueError('Workspace area too small for the native screen')
+    # New presets share a top-left editor picker. Saved custom header positions are separate.
+    for space in spaces:
+        space.setdefault('bottom', False)
     if len(spaces) > 1:
         for rank, space in enumerate(spaces, 1):
             space['rank'] = rank
@@ -126,7 +129,8 @@ def preset(key, width, height, scale=1.0):
         raise ValueError('Invalid workspace dimensions')
 
     menu, shelf, page, editors = _LAYOUTS[key]
-    left = round(min(width * 0.28, 310 * scale))
+    # The 44-unit toolbox now lives outside the editor rectangle.
+    left = round(min(width * 0.28, (310 if key == 'RENDERING_EXPERT' else 266) * scale))
     bottom = round(min(height * 0.21, 94 * scale))
     if key == 'MODELING_EXPERT':
         left = bottom = 0
@@ -152,29 +156,46 @@ def preset(key, width, height, scale=1.0):
         view_w = round(body_w * (0.60 if key == 'RENDERING_EXPERT' else 0.55))
         companion = _area(left + view_w, bottom, body_w - view_w, body_h, *tabs)
 
+    # The native Properties editor replaces only a visible, rightmost 3D sidebar.
+    # Remove duplicate companion pages before _area assigns their dock ranks.
+    sidebar_width = max(1, int(min(281, width / (3 * scale))))
+    sidebar = page if view_w >= 580 * scale else ''
+    right = 0
+    if sidebar and left + view_w == width:
+        right = round(sidebar_width * scale)
+        view_w -= right
+        sidebar = ''
+        tabs = [tab for tab in tabs if tab['type'] != 'PROPERTIES']
+
     if tabs and companion is None and body_h >= 430 * scale:
         ratio = {'UV': 0.45, 'HAIR_GROOM': 0.24, 'INSTANCING': 0.40, 'SIMULATION': 0.40}
         lower = round(body_h * ratio.get(key, 0.32))
         view_y += lower
-        # Span the graph across the window only when enough height remains for the toolbox.
+        # Keep a usable independent Outliner above a full-width graph.
         start = left
         if key == 'ANIMATION' and height - view_y >= 424 * scale:
             start = 0
             outline_y = view_y
         companion = _area(start, bottom, width - start, lower, *tabs)
 
-    # Attribute Editor remembers the regular page width and applies its own expanded width.
     view = {'type': 'VIEW_3D', 'tools': False, 'header': True, 'tool_header': True,
-            'sidebar': page if view_w >= 580 * scale else '',
-            'sidebar_width': max(1, int(min(281, width / (3 * scale))))}
+            'sidebar': sidebar, 'sidebar_width': sidebar_width}
     # Short screens keep every companion as a tab beside the active viewport.
     view_tabs = tabs if companion is None else []
     areas = [_area(left, view_y, view_w, height - view_y, view, *view_tabs)]
     if key != 'MODELING_EXPERT':
         areas.append(_area(0, outline_y, left, height - outline_y,
-                           {'type': 'OUTLINER', 'tools': key != 'RENDERING_EXPERT', 'header': True}))
+                           {'type': 'OUTLINER', 'header': True},
+                           {'type': 'VIEW_3D', 'sidebar': 'Tool', 'detached': True, 'tools': False}))
         areas.append(_area(0, 0, width, bottom, {'type': 'TIMELINE', 'header': True}))
     if companion is not None:
         areas.append(companion)
-    return {'main': {'width': width, 'height': height, 'areas': areas},
+    if right:
+        areas.append(_area(width - right, view_y, right, height - view_y,
+                           {'type': 'PROPERTIES', 'header': True, 'navigation_right': True,
+                            'properties_tool': False, 'common_page': True}))
+    main = {'width': width, 'height': height, 'areas': areas}
+    if key in {'MODELING_EXPERT', 'RENDERING_EXPERT'}:
+        main['toolbox'] = False
+    return {'main': main,
             'windows': [], 'menu': menu, 'shelf': shelf, 'builtin': key}

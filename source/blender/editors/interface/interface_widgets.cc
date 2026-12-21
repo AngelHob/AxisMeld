@@ -40,6 +40,7 @@
 
 #include "UI_axismeld_dock.hh"
 #include "UI_interface_icons.hh"
+#include "UI_menu_overlay.hh"
 #include "UI_view2d.hh"
 
 #include "buttons/interface_label.hh"
@@ -1465,8 +1466,12 @@ static void widget_draw_icon(
       }
     }
 
-    if (but->optype && STREQ(but->optype->idname, "AXISMELD_OT_menubar_execute") &&
-        button_context_string_get(but, "axismeld_toolkit_icon"))
+    if (but->optype &&
+        ((STR_ELEM(but->optype->idname, "AXISMELD_OT_menubar_execute", "AXISMELD_OT_palette_action") &&
+          button_context_string_get(but, "axismeld_toolkit_icon")) ||
+         (STREQ(but->optype->idname, "AXISMELD_OT_shelf_action") && but->drawstr[0] &&
+          block_is_menu(but->block) && but->opptr &&
+          RNA_boolean_get(but->opptr, "axismeld_toolbox_button"))))
     {
       /* Geometry icons normally expand to a full toolbar cell. Keep them in the text gutter. */
       const int side = std::min(
@@ -5820,24 +5825,23 @@ static WidgetType *popover_widget_type(Button *but, rcti *rect)
   return widget_type(WidgetStyle::MenuRadio);
 }
 
-/* The native menu widget already painted the highlight and inset the item to its
- * column. Draw all dashes in one batch, with pixel-aligned edges even at fractional DPI. */
-static void draw_maya_menu_grip(const uiWidgetColors &colors, const rcti &rect, const float zoom)
+void draw_maya_menu_grip(const rcti &rect, const float scale, const bool hovered)
 {
   const int width = BLI_rcti_size_x(&rect);
   const int height = BLI_rcti_size_y(&rect);
-  if (width <= 0 || height <= 0) {
+  if (width < 3 || height < 1) {
     return;
   }
 
-  const float scale = UI_SCALE_FAC * zoom;
-  const int thickness = std::min(height, std::max(1, int(std::round(scale))));
+  const int margin = std::min(width / 4, std::max(1, int(std::round(7.0f * scale))));
+  const int span = width - 2 * margin;
   const int gap = std::max(1, int(std::round(3.0f * scale)));
   const int dash = std::max(1, int(std::round(5.0f * scale)));
-  const int count = std::max(1, (width + gap) / (dash + gap));
-  const int ink = width - gap * (count - 1);
-  const float bottom = rect.ymin + (height - thickness) / 2;
-  const float top = bottom + thickness;
+  const int count = std::max(1, (span + gap) / (dash + gap));
+  const int ink = span - gap * (count - 1);
+  /* Keep a single physical pixel at high DPI. Hover changes only the ink. */
+  const float bottom = rect.ymin + (height - 1) / 2;
+  const float top = bottom + 1;
 
   const GPUBlend old_blend = GPU_blend_get();
   GPU_blend(GPU_BLEND_ALPHA);
@@ -5845,10 +5849,11 @@ static void draw_maya_menu_grip(const uiWidgetColors &colors, const rcti &rect, 
   const uint pos = GPU_vertformat_attr_add(
       immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
-  immUniformColor4ubv(colors.text);
+  const uchar gray = hovered ? 166 : 120;
+  immUniformColor4ub(gray, gray, gray, 255);
   immBegin(GPU_PRIM_TRIS, 6 * count);
   for (int i = 0; i < count; i++) {
-    const int start = rect.xmin + i * gap;
+    const int start = rect.xmin + margin + i * gap;
     const float left = start + (ink * i) / count;
     const float right = start + (ink * (i + 1)) / count;
     immVertex2f(pos, left, bottom);
@@ -6285,6 +6290,17 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
   {
     maya_selector_colors(wt->wcol, state);
   }
+  if (but->emboss == EmbossType::Pulldown && but->type == ButtonType::But && but->optype &&
+      STREQ(but->optype->idname, "AXISMELD_OT_tear_off_menu") &&
+      ELEM(but->icon, ICON_NONE, ICON_BLANK1) && BLI_rctf_size_y(&but->rect) < 0.8f * UI_UNIT_Y &&
+      block_is_menu(but->block) && !block_is_popover(but->block) &&
+      !block_is_pie_menu(but->block) && maya_workspace(C))
+  {
+    /* Bypass the normal full-row highlight without changing the input button. */
+    draw_maya_menu_grip(*rect, UI_SCALE_FAC * zoom, (state.but_flag & (UI_HOVER | UI_SELECT)) != 0);
+    return;
+  }
+
   if (but->optype && STREQ(but->optype->idname, "AXISMELD_OT_shelf_tab") &&
       !block_is_menu(but->block))
   {
@@ -6313,16 +6329,6 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
   }
   else if (wt->draw) {
     wt->draw(&wt->wcol, rect, &state, roundboxalign, zoom);
-  }
-
-  if (but->emboss == EmbossType::Pulldown && but->type == ButtonType::But && but->optype &&
-      STREQ(but->optype->idname, "AXISMELD_OT_tear_off_menu") &&
-      ELEM(but->icon, ICON_NONE, ICON_BLANK1) && BLI_rctf_size_y(&but->rect) < 0.8f * UI_UNIT_Y &&
-      block_is_menu(but->block) && !block_is_popover(but->block) &&
-      !block_is_pie_menu(but->block) && maya_workspace(C))
-  {
-    draw_maya_menu_grip(wt->wcol, *rect, zoom);
-    return;
   }
 
   if (wt->text) {

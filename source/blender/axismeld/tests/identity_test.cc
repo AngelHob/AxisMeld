@@ -10,12 +10,13 @@ namespace blender::axismeld::tests {
 TEST(axismeld_identity, ProductConstants)
 {
   EXPECT_EQ(product_name(), "AxisMeld");
-  EXPECT_EQ(project_version(), "0.1.0-dev");
+  EXPECT_EQ(project_version(), "0.1.1");
 }
 
 TEST(axismeld_identity, CombinedVersionLine)
 {
-  EXPECT_EQ(version_line("5.3.0 Alpha"), "AxisMeld 0.1.0-dev (based on Blender 5.3.0 Alpha)");
+  EXPECT_EQ(version_line("5.3.0 Alpha"),
+            "AxisMeld " + std::string(project_version()) + " (based on Blender 5.3.0 Alpha)");
 }
 
 }  // namespace blender::axismeld::tests

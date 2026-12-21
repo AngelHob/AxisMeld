@@ -11,10 +11,14 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import time
 import uuid
 import winreg
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import preview_version as preview
 
 
 def digest(path):
@@ -101,6 +105,7 @@ def main():
     with zipfile.ZipFile(archive) as z:
         raw = z.read('AxisMeld-Preview/AxisMeld-build.json')
     manifest = json.loads(raw)
+    preview.check_installer_identity(version, receipt, manifest)
     files = {row['path']: row['sha256'] for row in manifest['files']}
     files['AxisMeld-build.json'] = hashlib.sha256(raw).hexdigest()
     need(len(files) == receipt['fileCount'] and 'Uninstall.exe' not in files, 'Wrong ZIP inventory')

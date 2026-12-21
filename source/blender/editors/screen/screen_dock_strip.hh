@@ -6,12 +6,18 @@
 
 namespace blender {
 
+struct ARegion;
 struct ScrArea;
 struct wmWindow;
 struct rcti;
 
+/** Self-drawn Timeline control, queried before dispatch to the target header. */
+bool timeline_range_hit(const wmWindow *win,
+                        const ScrArea *area,
+                        const ARegion *region,
+                        const int xy[2]);
+
 int screen_dock_strip_size();
-bool screen_dock_inline_grip(const wmWindow *win, const ScrArea *area);
 bool screen_dock_strip_rect(const wmWindow *win, const ScrArea *area, rcti *r_rect);
 /** Window coordinates. -2 outside, -1 group handle/background, otherwise visible tab index. */
 int screen_dock_strip_hit(const wmWindow *win,

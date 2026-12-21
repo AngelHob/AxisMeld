@@ -7,7 +7,7 @@ from hashlib import sha256
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from bpy.types import Menu, Operator
 
-from .space_axismeld_layout import _t, is_maya_panel
+from .space_axismeld_layout import _t
 
 
 _HIDDEN = {'HIDDEN', 'SKIP_SAVE'}
@@ -15,10 +15,8 @@ _METHODS = ('axismeld_playback_hidden', 'axismeld_set_playback_hidden', 'axismel
 
 
 def _supported(context):
-    return bool(context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context) and
-                context.space_data == context.area.spaces.active and
-                context.window.scene == context.scene and context.window.view_layer == context.view_layer and
-                all(callable(getattr(context.window_manager, name, None)) for name in _METHODS))
+    from .space_axismeld_layer_edit import _layer_host
+    return _layer_host(context) and all(callable(getattr(context.window_manager, name, None)) for name in _METHODS)
 
 
 def _origin(context):

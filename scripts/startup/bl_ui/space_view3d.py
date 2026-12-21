@@ -751,6 +751,25 @@ class VIEW3D_HT_header(Header):
     bl_space_type = 'VIEW_3D'
 
     @staticmethod
+    def draw_mode_switch(row, object_mode):
+        # Note: This is actually deadly in case enum_items have to be dynamically generated
+        #       (because internal RNA array iterator will free everything immediately...).
+        # XXX This is an RNA internal issue, not sure how to fix it.
+        # Note: Tried to add an accessor to get translated UI strings instead of manual call
+        #       to pgettext_iface below, but this fails because translated enum-items
+        #       are always dynamically allocated.
+        act_mode_item = bpy.types.Object.bl_rna.properties["mode"].enum_items[object_mode]
+        act_mode_i18n_context = bpy.types.Object.bl_rna.properties["mode"].translation_context
+
+        sub = row.row(align=True)
+        sub.operator_menu_enum(
+            "object.mode_set", "mode",
+            text=iface_(act_mode_item.name, act_mode_i18n_context),
+            icon=act_mode_item.icon,
+        )
+        del act_mode_item
+
+    @staticmethod
     def draw_xform_template(layout, context):
         obj = context.active_object
         object_mode = 'OBJECT' if obj is None else obj.mode
@@ -868,8 +887,6 @@ class VIEW3D_HT_header(Header):
         layout = self.layout
 
         tool_settings = context.tool_settings
-        view = context.space_data
-        shading = view.shading
 
         from bl_ui import space_axismeld_view
         if space_axismeld_view.compact(context):
@@ -879,29 +896,9 @@ class VIEW3D_HT_header(Header):
 
         row = layout.row(align=True)
         obj = context.active_object
-        mode_string = context.mode
         object_mode = 'OBJECT' if obj is None else obj.mode
-        has_pose_mode = (
-            (object_mode == 'POSE') or
-            (object_mode == 'WEIGHT_PAINT' and context.pose_object is not None)
-        )
 
-        # Note: This is actually deadly in case enum_items have to be dynamically generated
-        #       (because internal RNA array iterator will free everything immediately...).
-        # XXX This is an RNA internal issue, not sure how to fix it.
-        # Note: Tried to add an accessor to get translated UI strings instead of manual call
-        #       to pgettext_iface below, but this fails because translated enum-items
-        #       are always dynamically allocated.
-        act_mode_item = bpy.types.Object.bl_rna.properties["mode"].enum_items[object_mode]
-        act_mode_i18n_context = bpy.types.Object.bl_rna.properties["mode"].translation_context
-
-        sub = row.row(align=True)
-        sub.operator_menu_enum(
-            "object.mode_set", "mode",
-            text=iface_(act_mode_item.name, act_mode_i18n_context),
-            icon=act_mode_item.icon,
-        )
-        del act_mode_item
+        VIEW3D_HT_header.draw_mode_switch(row, object_mode)
 
         layout.template_header_3D_mode()
 
@@ -964,8 +961,6 @@ class VIEW3D_HT_header(Header):
                 row.prop(tool_settings, "use_gpencil_vertex_select_mask_point", text="")
                 row.prop(tool_settings, "use_gpencil_vertex_select_mask_stroke", text="")
                 row.prop(tool_settings, "use_gpencil_vertex_select_mask_segment", text="")
-
-        overlay = view.overlay
 
         VIEW3D_MT_editor_menus.draw_collapsible(context, layout)
 
@@ -1102,6 +1097,24 @@ class VIEW3D_HT_header(Header):
 
         layout.separator_spacer()
 
+        VIEW3D_HT_header.draw_viewport_controls(layout, context)
+
+    @staticmethod
+    def draw_viewport_controls(layout, context, *, slots=None):
+        """Native right-hand controls. The compact header can hide individual slots."""
+        obj = context.active_object
+        view = context.space_data
+        shading = view.shading
+        overlay = view.overlay
+        mode_string = context.mode
+        object_mode = 'OBJECT' if obj is None else obj.mode
+        has_pose_mode = (
+            (object_mode == 'POSE') or
+            (object_mode == 'WEIGHT_PAINT' and context.pose_object is not None)
+        )
+        if slots is not None:
+            from . import space_axismeld_view
+
         # Viewport Settings
         layout.popover(
             panel="VIEW3D_PT_object_type_visibility",
@@ -1109,73 +1122,87 @@ class VIEW3D_HT_header(Header):
             text="",
         )
 
-        # Gizmo toggle & popover.
-        row = layout.row(align=True)
-        # FIXME: place-holder icon.
-        row.prop(view, "show_gizmo", text="", toggle=True, icon='GIZMO')
-        sub = row.row(align=True)
-        sub.active = view.show_gizmo
-        sub.popover(
-            panel="VIEW3D_PT_gizmo_display",
-            text="",
-        )
+        if slots is None or 'gizmos' in slots:
+            # Gizmo toggle & popover.
+            row = layout.row(align=True)
+            # FIXME: place-holder icon.
+            row.prop(view, "show_gizmo", text="", toggle=True, icon='GIZMO')
+            sub = row.row(align=True)
+            sub.active = view.show_gizmo
+            sub.popover(
+                panel="VIEW3D_PT_gizmo_display",
+                text="",
+            )
 
-        # Overlay toggle & popover.
-        row = layout.row(align=True)
-        row.prop(overlay, "show_overlays", icon='OVERLAY', text="")
-        sub = row.row(align=True)
-        sub.active = overlay.show_overlays
-        sub.popover(panel="VIEW3D_PT_overlay", text="")
+        if slots is None or 'overlays' in slots:
+            # Overlay toggle & popover.
+            row = layout.row(align=True)
+            if slots is not None:
+                row.context_string_set('axismeld_panel_marking', 'overlays')
+            row.prop(overlay, "show_overlays", icon='OVERLAY', text="")
+            if slots is not None:
+                row.context_string_set('axismeld_panel_marking', '')
+            sub = row.row(align=True)
+            sub.active = overlay.show_overlays
+            sub.popover(panel="VIEW3D_PT_overlay", text="")
 
-        if mode_string == 'EDIT_MESH':
-            sub.popover(panel="VIEW3D_PT_overlay_edit_mesh", text="", icon='EDITMODE_HLT')
-        if mode_string == 'EDIT_CURVE':
-            sub.popover(panel="VIEW3D_PT_overlay_edit_curve", text="", icon='EDITMODE_HLT')
-        elif mode_string == 'EDIT_CURVES':
-            sub.popover(panel="VIEW3D_PT_overlay_edit_curves", text="", icon='EDITMODE_HLT')
-        elif mode_string == 'SCULPT':
-            sub.popover(panel="VIEW3D_PT_overlay_sculpt", text="", icon='SCULPTMODE_HLT')
-        elif mode_string == 'SCULPT_CURVES':
-            sub.popover(panel="VIEW3D_PT_overlay_sculpt_curves", text="", icon='SCULPTMODE_HLT')
-        elif mode_string == 'PAINT_WEIGHT':
-            sub.popover(panel="VIEW3D_PT_overlay_weight_paint", text="", icon='WPAINT_HLT')
-        elif mode_string == 'PAINT_TEXTURE':
-            sub.popover(panel="VIEW3D_PT_overlay_texture_paint", text="", icon='TPAINT_HLT')
-        elif mode_string == 'PAINT_VERTEX':
-            sub.popover(panel="VIEW3D_PT_overlay_vertex_paint", text="", icon='VPAINT_HLT')
-        elif obj is not None and obj.type == 'GREASEPENCIL':
-            sub.popover(panel="VIEW3D_PT_overlay_grease_pencil_options", text="", icon='OUTLINER_DATA_GREASEPENCIL')
+            if mode_string == 'EDIT_MESH':
+                sub.popover(panel="VIEW3D_PT_overlay_edit_mesh", text="", icon='EDITMODE_HLT')
+            if mode_string == 'EDIT_CURVE':
+                sub.popover(panel="VIEW3D_PT_overlay_edit_curve", text="", icon='EDITMODE_HLT')
+            elif mode_string == 'EDIT_CURVES':
+                sub.popover(panel="VIEW3D_PT_overlay_edit_curves", text="", icon='EDITMODE_HLT')
+            elif mode_string == 'SCULPT':
+                sub.popover(panel="VIEW3D_PT_overlay_sculpt", text="", icon='SCULPTMODE_HLT')
+            elif mode_string == 'SCULPT_CURVES':
+                sub.popover(panel="VIEW3D_PT_overlay_sculpt_curves", text="", icon='SCULPTMODE_HLT')
+            elif mode_string == 'PAINT_WEIGHT':
+                sub.popover(panel="VIEW3D_PT_overlay_weight_paint", text="", icon='WPAINT_HLT')
+            elif mode_string == 'PAINT_TEXTURE':
+                sub.popover(panel="VIEW3D_PT_overlay_texture_paint", text="", icon='TPAINT_HLT')
+            elif mode_string == 'PAINT_VERTEX':
+                sub.popover(panel="VIEW3D_PT_overlay_vertex_paint", text="", icon='VPAINT_HLT')
+            elif obj is not None and obj.type == 'GREASEPENCIL':
+                sub.popover(panel="VIEW3D_PT_overlay_grease_pencil_options", text="", icon='OUTLINER_DATA_GREASEPENCIL')
 
-        # Separate from `elif` chain because it may coexist with weight-paint.
-        if (
-            has_pose_mode or
-            (object_mode in {'EDIT_ARMATURE', 'OBJECT'} and VIEW3D_PT_overlay_bones.is_using_wireframe(context))
-        ):
-            sub.popover(panel="VIEW3D_PT_overlay_bones", text="", icon='POSE_HLT')
+            # Separate from `elif` chain because it may coexist with weight-paint.
+            if (
+                has_pose_mode or
+                (object_mode in {'EDIT_ARMATURE', 'OBJECT'} and VIEW3D_PT_overlay_bones.is_using_wireframe(context))
+            ):
+                sub.popover(panel="VIEW3D_PT_overlay_bones", text="", icon='POSE_HLT')
 
-        row = layout.row()
-        row.active = (object_mode == 'EDIT') or (shading.type in {'WIREFRAME', 'SOLID'})
+        if slots is None or 'xray' in slots:
+            row = layout.row()
+            if slots is None:
+                row.active = (object_mode == 'EDIT') or (shading.type in {'WIREFRAME', 'SOLID'})
+            else:
+                row.active, hint = space_axismeld_view._xray_button(context, shading.type)
+                row.context_string_set('axismeld_help', hint)
+            _toggle_xray_operator(row, context, text="")
 
-        _toggle_xray_operator(row, context, text="")
+        if slots is None or 'shading' in slots:
+            row = layout.row(align=True)
+            if slots is None:
+                row.prop(shading, "type", text="", expand=True)
+            else:
+                space_axismeld_view._shading_modes(row, context, icons=True)
+            sub = row.row(align=True)
+            # TODO, currently render shading type ignores mesh two-side, until it's supported
+            # show the shading popover which shows double-sided option.
 
-        row = layout.row(align=True)
-        row.prop(shading, "type", text="", expand=True)
-        sub = row.row(align=True)
-        # TODO, currently render shading type ignores mesh two-side, until it's supported
-        # show the shading popover which shows double-sided option.
+            # sub.enabled = shading.type != 'RENDERED'
+            sub.popover(panel="VIEW3D_PT_shading", text="")
 
-        # sub.enabled = shading.type != 'RENDERED'
-        sub.popover(panel="VIEW3D_PT_shading", text="")
-
-        # Pause the rendered viewport, for render engines that support it.
-        if shading.type == 'RENDERED':
-            rv3d = view.region_3d
-            if rv3d.support_pause_render:
-                layout.prop(
-                    rv3d, "pause_render",
-                    icon='PLAY' if rv3d.pause_render else 'PAUSE',
-                    text="",
-                )
+            # Pause the rendered viewport, for render engines that support it.
+            if shading.type == 'RENDERED':
+                rv3d = view.region_3d
+                if rv3d.support_pause_render:
+                    layout.prop(
+                        rv3d, "pause_render",
+                        icon='PLAY' if rv3d.pause_render else 'PAUSE',
+                        text="",
+                    )
 
     @staticmethod
     def _mesh_paint_automasking_icon(paint):
@@ -1216,12 +1243,19 @@ class VIEW3D_MT_editor_menus(Menu):
     def draw(self, context):
         from bl_ui import space_axismeld_menubar
         layout = space_axismeld_menubar.viewport_menu_layout(self.layout, context)
+        layout.menu("VIEW3D_MT_view")
+        VIEW3D_MT_editor_menus.draw_mode_menus(layout, context)
+
+        space_axismeld_menubar.draw_modeling_menus(self.layout, context)
+        space_axismeld_menubar.draw_rigging_menus(self.layout, context)
+        space_axismeld_menubar.draw_selected_menu_set(self.layout, context)
+
+    @staticmethod
+    def draw_mode_menus(layout, context):
         obj = context.active_object
         mode_string = context.mode
         edit_object = context.edit_object
         tool_settings = context.tool_settings
-
-        layout.menu("VIEW3D_MT_view")
 
         # Select Menu
         if mode_string in {'PAINT_WEIGHT', 'PAINT_VERTEX', 'PAINT_TEXTURE'}:
@@ -1310,10 +1344,6 @@ class VIEW3D_MT_editor_menus(Menu):
         else:
             layout.menu("VIEW3D_MT_object")
             layout.template_node_operator_asset_root_items()
-
-        space_axismeld_menubar.draw_modeling_menus(self.layout, context)
-        space_axismeld_menubar.draw_rigging_menus(self.layout, context)
-        space_axismeld_menubar.draw_selected_menu_set(self.layout, context)
 
 
 # ********** Menu **********
@@ -1543,8 +1573,14 @@ class VIEW3D_MT_view(Menu):
     def draw_native(layout, context, *, additional=False):
         view = context.space_data
 
-        layout.prop(view, "show_region_toolbar")
-        layout.prop(view, "show_region_ui")
+        from bl_ui.space_axismeld_layout import is_maya
+        if is_maya(context) and not context.screen.show_fullscreen:
+            layout.operator("workspace.axismeld_toolbox", text="Toolbar",
+                            icon='CHECKBOX_HLT' if context.window.axismeld_toolbox_visible else 'CHECKBOX_DEHLT')
+        else:
+            layout.prop(view, "show_region_toolbar")
+        if not additional:
+            layout.prop(view, "show_region_ui")
         layout.prop(view, "show_region_tool_header")
         layout.prop(view, "show_region_asset_shelf")
         layout.prop(view, "show_region_hud")

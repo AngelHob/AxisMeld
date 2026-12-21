@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
 
 from axismeld.commands import COMMANDS
-from axismeld_expected_hotbox import FILE, FILE_OPTIONS, WINDOWS
+from axismeld_expected_hotbox import CATALOG_WINDOWS, FILE, FILE_OPTIONS, UV, WINDOWS
 from axismeld import hotbox_catalog
 from axismeld import hotbox_runtime
 from axismeld.hotbox_catalog import default_catalog
@@ -44,6 +44,10 @@ class HotboxCatalogTest(unittest.TestCase):
         bound = {n['id']: n['command'] for n in nodes((file_menu,)) if n['command']}
         self.assertEqual(bound, FILE)
         windows = node_by_id(catalog, 'common.windows')
+        self.assertEqual({n['id']: n['command'] for n in nodes((windows,)) if n['command']}, CATALOG_WINDOWS)
+        from axismeld import menubar_actions
+        animation = node_by_id(catalog, 'maya.common.windows.animation_editors')
+        animation['children'] = menubar_actions.clip_rows(animation['children'], hotbox=True)
         self.assertEqual({n['id']: n['command'] for n in nodes((windows,)) if n['command']}, WINDOWS)
         for identifier, command in bound.items():
             if command == 'file.create_reference':
@@ -64,7 +68,8 @@ class HotboxCatalogTest(unittest.TestCase):
         expected = ('selection.select_all', 'selection.grow', 'selection.shrink')
         expected_differences = {
             'selection.select_all':
-                'Blender selects eligible objects, mesh components, edit bones or pose bones. '
+                'Blender selects eligible objects, mesh components, curve, surface or lattice points, '
+                'edit bones or pose bones. '
                 'Maya DAG/UFE rules are not reproduced.',
             'selection.grow':
                 'Uses Blender native topology traversal; Maya GrowPolygonSelectionRegion equivalence is not claimed.',
@@ -140,18 +145,27 @@ class HotboxCatalogTest(unittest.TestCase):
             'view.select_camera', 'view.lock_camera', 'view.create_camera_from_view', 'view.cycle_through_cameras',
             'view.undo_view_change', 'view.redo_view_change', 'view.default_view',
             'view.look_at_selection', 'view.center_selected', 'view.frame_all', 'view.focus_selected',
-            'view.frame_children', 'view.align_camera_to_polygon', 'view.camera_attribute_editor'])
+            'view.frame_children', 'view.align_camera_to_polygon', 'view.camera_attribute_editor', 'view.sequence_time'])
         self.assertEqual([node['command'] for node in node_by_id(catalog, 'pane.shading')['children']
                           if node['kind'] == 'command'], [
-            'view.wireframe', 'view.shaded', 'view.flat_shade_all', 'view.use_default_material', 'display.wire_overlay',
+            'view.wireframe', 'view.shaded', 'view.shaded_selected', 'view.flat_shade_all',
+            'view.flat_shade_selected', 'view.mesh_bounds', 'view.use_default_material', 'display.wire_overlay',
             'display.xray', 'view.x_ray_joints', 'view.x_ray_active_components', 'view.cycle_rig_display',
             'display.backface_culling', 'view.smooth_wireframe', 'view.hardware_texturing',
-            'view.depth_of_field', 'view.apply_shading'])
+            'view.hardware_fog', 'view.depth_of_field', 'view.apply_shading'])
         uv = node_by_id(catalog, 'modeling.uv')
         self.assertEqual(uv['kind'], 'menu')
         self.assertTrue(uv['enabled'])
         self.assertTrue(uv['children'])
-        self.assertEqual({n['command'] for n in nodes((uv,))}, {''})
+        self.assertEqual({n['id']: n['command'] for n in nodes((uv,)) if n['command']}, UV)
+        for row in nodes((uv,)):
+            if row['id'] in UV:
+                self.assertEqual((row['kind'], row['enabled']), ('command', True), row['id'])
+                if row['id'].endswith('.options'):
+                    parent = node_by_id(catalog, row['id'].removesuffix('.options'))
+                    self.assertIn(row, parent['children'])
+            elif row['kind'] not in {'menu', 'separator'}:
+                self.assertEqual((row['command'], row['enabled']), ('', False), row['id'])
         for identifier in ('views.left', 'views.back', 'views.bottom',
                            'pane.panels.left', 'pane.panels.back', 'pane.panels.bottom'):
             self.assertTrue(node_by_id(catalog, identifier)['enabled'])

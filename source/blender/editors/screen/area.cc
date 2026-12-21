@@ -60,6 +60,7 @@
 
 #include "IMB_metadata.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_axismeld_hud.hh"
 #include "UI_interface.hh"
 #include "UI_interface_c.hh"
@@ -238,7 +239,8 @@ static void area_draw_azone(ScrArea *area, ARegion *region, AZone *az)
  */
 static void draw_azone_arrow(float x1, float y1, float x2, float y2, AZEdge edge)
 {
-  const float size = 0.2f * U.widget_unit;
+  const bool large = edge == AE_LEFT_TO_TOPRIGHT && y2 - y1 > U.widget_unit;
+  const float size = (large ? 0.32f : 0.2f) * U.widget_unit;
   const float l = 1.0f;  /* arrow length */
   const float s = 0.25f; /* arrow thickness */
   const float hl = l / 2.0f;
@@ -277,7 +279,7 @@ static void draw_azone_arrow(float x1, float y1, float x2, float y2, AZEdge edge
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
   float color[4];
   ui::theme::get_color_4fv(TH_TEXT, color);
-  color[3] = 0.6f;
+  color[3] = large ? 1.0f : 0.6f;
   immUniformColor4fv(color);
 
   immBegin(GPU_PRIM_TRI_FAN, 6);
@@ -1664,7 +1666,40 @@ static void region_azones_add_edge(ScrArea *area,
   }
 }
 
-static void region_azones_add(const bScreen *screen, ScrArea *area, ARegion *region)
+/* Enlarge only an existing native reveal zone. Keep its hit area and drawing together,
+ * and use the actual window bounds even when an older layout puts the UI before its headers. */
+static void maya_sidebar_reveal_zone(const wmWindow *win, ScrArea *area, ARegion *region)
+{
+  AZone *az = area->actionzones.last();
+  if (!az || az->type != AZONE_REGION || az->region != region || az->edge != AE_LEFT_TO_TOPRIGHT ||
+      !screen_maya_layout(win) || screen_dock_collapsed(area) || screen_dock_page(region))
+  {
+    return;
+  }
+
+  for (const ARegion &window : area->regionbase) {
+    if (window.regiontype != RGN_TYPE_WINDOW ||
+        (window.flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL | RGN_FLAG_POLL_FAILED)) ||
+        (window.alignment == RGN_ALIGN_QSPLIT &&
+         window.runtime->quadview_index != bke::ARegionQuadviewIndex::TopRight) ||
+        window.winx < 3 * U.widget_unit || window.winy < 3 * U.widget_unit)
+    {
+      continue;
+    }
+    az->x2 = window.winrct.xmax;
+    az->x1 = az->x2 - int(0.9f * U.widget_unit);
+    az->y2 = std::min(window.winrct.ymax - int(0.3f * U.widget_unit),
+                      area->totrct.ymax - int(UI_AZONESPOTH) - 1);
+    az->y1 = az->y2 - int(1.4f * U.widget_unit);
+    BLI_rcti_init(&az->rect, az->x1, az->x2, az->y1, az->y2);
+    return;
+  }
+}
+
+static void region_azones_add(const wmWindow *win,
+                              const bScreen *screen,
+                              ScrArea *area,
+                              ARegion *region)
 {
   const bool is_fullscreen = screen->state == SCREENFULL;
 
@@ -1682,6 +1717,12 @@ static void region_azones_add(const bScreen *screen, ScrArea *area, ARegion *reg
   }
 
   region_azones_add_edge(area, region, RGN_ALIGN_ENUM_FROM_MASK(region->alignment), is_fullscreen);
+
+  if (area->spacetype == SPACE_VIEW3D && region->regiontype == RGN_TYPE_UI &&
+      region->alignment == RGN_ALIGN_RIGHT && (region->flag & RGN_FLAG_HIDDEN))
+  {
+    maya_sidebar_reveal_zone(win, area, region);
+  }
 
   /* For a split region also continue the azone edge from the next region if this region is aligned
    * with the next */
@@ -1894,7 +1935,7 @@ static void region_rect_recursive(ScrArea *area,
   /* set here, assuming userpref switching forces to call this again */
   region->overlap = ED_region_is_overlap(area->spacetype, region->regiontype);
   if (maya && area->spacetype == SPACE_VIEW3D &&
-      ELEM(region->regiontype, RGN_TYPE_UI, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER))
+      ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER))
   {
     region->overlap = false;
   }
@@ -2409,7 +2450,9 @@ static void ed_default_handlers(wmWindowManager *wm,
       WM_gizmomap_add_handlers(region, region->runtime->gizmo_map);
     }
   }
-  if (flag & ED_KEYMAP_VIEW2D) {
+  /* Detached menu windows draw panels in an Info region. Use the panel scrolling
+   * handler there, without the report editor's wheel-to-zoom keymap taking precedence. */
+  if ((flag & ED_KEYMAP_VIEW2D) && !(region && region->runtime->axismeld_menu)) {
     /* 2d-viewport handling+manipulation */
     wmKeyMap *keymap = WM_keymap_ensure(
         wm->runtime->defaultconf, "View2D", SPACE_EMPTY, RGN_TYPE_WINDOW);
@@ -2488,16 +2531,17 @@ static void area_layout_regions(const wmWindow *win, ScrArea *area, rcti bounds)
   screen_dock_strip_reserve(win, area, &bounds);
   rcti remainder = bounds;
   rcti overlap = bounds;
-  const bool maya_hud = area->spacetype == SPACE_VIEW3D &&
-                        STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
-                        screen_maya_view_interface(win);
+  /* A transparent overlapping header passes blank clicks to the scene. A floating
+   * viewport needs the same solid, draggable header rows as its parent. */
+  const bool maya_view = area->spacetype == SPACE_VIEW3D && screen_maya_view_interface(win);
+  const bool maya_hud = maya_view && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026");
   const bool outliner_rows = maya_outliner_view_layer(win, area) && maya_outliner_rows_fit(bounds);
   region_rect_recursive(area,
                         area->regionbase.first(),
                         &remainder,
                         &overlap,
                         0,
-                        screen_maya_layout(win),
+                        maya_view || screen_maya_layout(win),
                         maya_hud,
                         outliner_rows);
   /* Sanitizing an exhausted remainder can leave a thin interactive strip. Keep only
@@ -2516,19 +2560,6 @@ static void area_layout_regions(const wmWindow *win, ScrArea *area, rcti bounds)
    * visible. Retain the other regions for context and ordinary Blender layouts. */
   if (area->spacetype != SPACE_VIEW3D || !screen_dock_enabled(win)) {
     return;
-  }
-  if (screen_dock_inline_grip(win, area)) {
-    rcti grip;
-    if (screen_dock_strip_rect(win, area, &grip)) {
-      for (ARegion &region : area->regionbase) {
-        if (ELEM(region.regiontype, RGN_TYPE_TOOL_HEADER, RGN_TYPE_HEADER) &&
-            region.winrct.ymax == bounds.ymax && region.winrct.xmax > grip.xmax) {
-          region.winrct.xmin = grip.xmax + 1;
-          ED_region_update_rect(&region);
-          break;
-        }
-      }
-    }
   }
   ARegion *panel = BKE_area_find_region_type(area, RGN_TYPE_UI);
   if (!screen_dock_page(panel)) {
@@ -2577,7 +2608,7 @@ void ED_area_update_region_sizes(wmWindowManager *wm, wmWindow *win, ScrArea *ar
     }
 
     /* Some AZones use View2D data which is only updated in region init, so call that first! */
-    region_azones_add(screen, area, &region);
+    region_azones_add(win, screen, area, &region);
   }
   ED_area_azones_update(area, win->runtime->eventstate->xy);
 
@@ -2695,7 +2726,7 @@ void ED_area_init(bContext *C, const wmWindow *win, ScrArea *area)
     }
 
     /* Some AZones use View2D data which is only updated in region init, so call that first! */
-    region_azones_add(screen, area, &region);
+    region_azones_add(win, screen, area, &region);
   }
 
   /* Avoid re-initializing tools while resizing areas & regions. */
@@ -3718,6 +3749,10 @@ static bool panel_add_check(const bContext *C,
   if (panel_type->parent) {
     return false;
   }
+  if (!category_override && STREQ(panel_type->category, "Tool") && screen_dock_hide_tool_category(C))
+  {
+    return false;
+  }
   /* Check the category override first. */
   if (category_override) {
     if (!STREQ(panel_type->category, category_override)) {
@@ -3728,7 +3763,14 @@ static bool panel_add_check(const bContext *C,
   /* Verify context. */
   if (contexts != nullptr && panel_type->context[0]) {
     if (!streq_array_any(panel_type->context, contexts)) {
-      return false;
+      /* The Common page owns one real modifier stack. Do not pull in the standalone
+       * modifier tab, its header or unrelated plug-in panels a second time. */
+      if (!(panel_type->flag & PANEL_TYPE_INSTANCED) ||
+          !STREQ(panel_type->context, "modifier") ||
+          !streq_array_any("axismeld_channel", contexts))
+      {
+        return false;
+      }
     }
   }
 
@@ -3748,7 +3790,8 @@ static bool panel_add_check(const bContext *C,
   return true;
 }
 
-static const char *region_panels_collect_categories(ARegion *region,
+static const char *region_panels_collect_categories(const bContext *C,
+                                                    ARegion *region,
                                                     LinkNode *panel_types_stack,
                                                     bool *use_categories)
 {
@@ -3765,6 +3808,23 @@ static const char *region_panels_collect_categories(ARegion *region,
   }
 
   if (ui::panel_category_is_visible(region)) {
+    if (screen_maya_sidebar_compact(C, region)) {
+      /* Keep all IDs addressable via RNA and preserve the order of extension categories. */
+      auto &categories = region->runtime->panels_category;
+      for (const char *name : {"Animation", "View", "Modeling Toolkit"}) {
+        if (PanelCategoryDyn *tab = ui::panel_category_find(region, name)) {
+          BLI_remlink(&categories, tab);
+          BLI_addhead(&categories, tab);
+        }
+      }
+      /* A disappearing category must not revive an older temporary tab from history. */
+      const char *active = ui::panel_category_active_get(region, false);
+      if (active && screen_maya_sidebar_transient(active) &&
+          !STREQ(region->panels_category_active.first()->idname, active))
+      {
+        ui::panel_category_active_set(region, categories.first()->idname);
+      }
+    }
     return ui::panel_category_active_get(region, true);
   }
 
@@ -3805,8 +3865,12 @@ static void side_region_search_move_next_category_with_result(const bContext *C,
   const char *next_active = nullptr;
   const char *first_active = nullptr;
   bool found_active = false;
+  const bool compact_sidebar = screen_maya_sidebar_compact(C, region);
   for (PanelCategoryDyn &pc_dyn : region->runtime->panels_category) {
     found_active = found_active || STREQ(pc_dyn.idname, region->runtime->category);
+    if (compact_sidebar && screen_maya_sidebar_transient(pc_dyn.idname)) {
+      continue;
+    }
     const bool has_match = region->runtime->categories_search_match.contains(pc_dyn.idname);
     if (has_match && !first_active) {
       first_active = pc_dyn.idname;
@@ -3886,7 +3950,7 @@ void ED_region_panels_layout_ex(const bContext *C,
 
   /* collect categories */
   if (use_categories) {
-    category = region_panels_collect_categories(region, panel_types_stack, &use_categories);
+    category = region_panels_collect_categories(C, region, panel_types_stack, &use_categories);
     if (!use_categories) {
       use_category_tabs = false;
     }
@@ -4454,12 +4518,14 @@ static void side_region_search_all_categories(const bContext *C, ARegion *region
   }
   bool use_categories = true;
   StringRef category = region_panels_collect_categories(
-      region_original, panel_types_stack, &use_categories);
+      C, region_original, panel_types_stack, &use_categories);
 
+  const bool compact_sidebar = screen_maya_sidebar_compact(C, region_original);
   for (PanelCategoryDyn &pc_dyn : region_original->runtime->panels_category) {
-    /* Handle search for the current tab in the normal layout pass. */
-    /* Actually do the search and store the result in the bitmap. */
-    if (category == pc_dyn.idname) {
+    /* The normal layout handles the current tab. Don't search hidden categories. */
+    if (category == pc_dyn.idname ||
+        (compact_sidebar && screen_maya_sidebar_transient(pc_dyn.idname)))
+    {
       continue;
     }
     const bool found = side_region_search_for_context(C, region_copy, pc_dyn.idname);
@@ -4506,7 +4572,7 @@ bool ED_region_property_search(const bContext *C,
   bool use_categories = (category != nullptr) &&
                         BKE_regiontype_uses_categories(region->runtime->type);
   if (use_categories) {
-    category = region_panels_collect_categories(region, panel_types_stack, &use_categories);
+    category = region_panels_collect_categories(C, region, panel_types_stack, &use_categories);
   }
 
   /* Run property search for each panel, stopping if a result is found. */

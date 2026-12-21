@@ -55,6 +55,7 @@
 #include "GPU_matrix.hh"
 
 #include "../interface/interface_intern.hh"
+#include "../screen/screen_dock_strip.hh"
 #include "../screen/screen_maya_bar.hh"
 #include "action_intern.hh" /* own include */
 
@@ -394,18 +395,27 @@ struct TimelineRange {
   rcti track;
   int left, right, grip, travel;
   bool enabled;
+
+  bool contains(const ARegion &region, const int xy[2]) const
+  {
+    const int x = xy[0] - region.winrct.xmin;
+    const int y = xy[1] - region.winrct.ymin;
+    return x >= left && x < right && y >= track.ymin && y < track.ymax;
+  }
 };
 
-static bool timeline_range_bounds(const bContext *C, ARegion *region, TimelineRange &range)
+static bool timeline_range_bounds(const SpaceAction *space,
+                                  const WorkSpace *workspace,
+                                  const Scene *scene,
+                                  const ARegion *region,
+                                  TimelineRange &range)
 {
-  const SpaceAction *space = CTX_wm_space_action(C);
-  if (!space || space->mode != SACTCONT_TIMELINE || !region ||
+  if (!space || space->mode != SACTCONT_TIMELINE || !scene || !region ||
       region->regiontype != RGN_TYPE_HEADER)
   {
     return false;
   }
   /* Reject stale button positions too, before the first redraw after a toggle. */
-  const WorkSpace *workspace = CTX_wm_workspace(C);
   const IDProperty *hidden = workspace ?
                                  IDP_GetPropertyFromGroup_null(workspace->id.properties,
                                                                "axismeld_hidden_bars") :
@@ -438,7 +448,7 @@ static bool timeline_range_bounds(const bContext *C, ARegion *region, TimelineRa
         if (range.travel < 1) {
           return false;
         }
-        const RenderData &rd = CTX_data_scene(C)->r;
+        const RenderData &rd = scene->r;
         range.enabled = (rd.flag & SCER_PRV_RANGE) != 0;
         const auto offset = [&](const int frame) {
           return int(std::round(double(std::clamp(frame, rd.sfra, rd.efra) - rd.sfra) *
@@ -455,6 +465,27 @@ static bool timeline_range_bounds(const bContext *C, ARegion *region, TimelineRa
     }
   }
   return false;
+}
+
+static bool timeline_range_bounds(const bContext *C, const ARegion *region, TimelineRange &range)
+{
+  return timeline_range_bounds(
+      CTX_wm_space_action(C), CTX_wm_workspace(C), CTX_data_scene(C), region, range);
+}
+
+bool timeline_range_hit(const wmWindow *win,
+                        const ScrArea *area,
+                        const ARegion *region,
+                        const int xy[2])
+{
+  /* WM has not dispatched to this region yet. Its context can still refer to another editor. */
+  TimelineRange range;
+  return timeline_range_bounds(area->spacedata.first_as<SpaceAction>(),
+                               WM_window_get_active_workspace(win),
+                               WM_window_get_active_scene(win),
+                               region,
+                               range) &&
+         range.contains(*region, xy);
 }
 
 static void timeline_range_draw(const bContext *C, ARegion *region)
@@ -486,18 +517,14 @@ static int timeline_range_handler(bContext *C, const wmEvent *event, void * /*us
   }
   ARegion *region = CTX_wm_region(C);
   TimelineRange range;
-  if (!timeline_range_bounds(C, region, range)) {
-    return WM_UI_HANDLER_CONTINUE;
-  }
-  const int x = event->xy[0] - region->winrct.xmin;
-  const int y = event->xy[1] - region->winrct.ymin;
-  if (x < range.left || x >= range.right || y < range.track.ymin || y >= range.track.ymax) {
+  if (!timeline_range_bounds(C, region, range) || !range.contains(*region, event->xy)) {
     return WM_UI_HANDLER_CONTINUE;
   }
   wmOperatorType *ot = WM_operatortype_find("ACTION_OT_axismeld_preview_range", true);
   if (!ot) {
     return WM_UI_HANDLER_CONTINUE;
   }
+  const int x = event->xy[0] - region->winrct.xmin;
   const int part = x < range.left + range.grip ? -1 : (x >= range.right - range.grip ? 1 : 0);
   PointerRNA props = WM_operator_properties_create_ptr(ot);
   RNA_int_set(&props, "part", part);

@@ -30,6 +30,7 @@ set(SRC
   view3d_axismeld_hotbox_icons.cc
   view3d_axismeld_hotbox_model.cc
   view3d_axismeld_hotbox_release.cc
+  view3d_axismeld_mesh_menus.cc
   view3d_axismeld_preselection.cc
   view3d_axismeld_soft_profile.cc
   view3d_axismeld_soft_profile.hh
@@ -93,6 +94,7 @@ set(SRC
   view3d_axismeld_hotbox_drag.hh
   view3d_axismeld_hotbox_internal.hh
   view3d_axismeld_hotbox_icons.hh
+  view3d_axismeld_mesh_menus.hh
   view3d_navigate.hh
 )
 

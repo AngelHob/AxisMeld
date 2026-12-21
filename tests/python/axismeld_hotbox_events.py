@@ -724,14 +724,86 @@ def suite():
         check(bpy.ops.view3d.axismeld_view(action='TOGGLE_QUAD') == {'CANCELLED'}, 'XR mirror accepted')
     space.mirror_xr_session = False
     check(len(regions()) == 1 and win.scene.camera == scene_camera, 'XR rejection mutated scene')
-    with bpy.context.temp_override(window=win, area=area, region=regions()[0]):
-        bpy.ops.view3d.localview(frame_selected=False)
+
+    def local_view(restore):
+        with bpy.context.temp_override(window=win, area=area, region=regions()[0]):
+            check(bpy.ops.view3d.localview(frame_selected=restore, allow_empty=not restore) == {'FINISHED'},
+                  'could not switch Local View')
+
+    def members():
+        check(space.local_view is not None, 'view change ended isolation')
+        return {ob.name for ob in win.scene.objects if ob.local_view_get(space)}
+
+    # AxisMeld's Ctrl+1 keeps the framing. Both a stroke and a direct mouse-up must
+    # reach the source pane, including when none of the isolated members is selected.
+    for obj in win.scene.objects:
+        obj.select_set(obj == cube)
+    win.view_layer.objects.active = cube
+    action('PERSPECTIVE')
+    local_view(False)
     yield from settle()
-    with bpy.context.temp_override(window=win, area=area, region=regions()[0]):
-        check(bpy.ops.view3d.axismeld_view(action='TOGGLE_QUAD') == {'CANCELLED'}, 'Local View accepted')
-        bpy.ops.view3d.localview(frame_selected=False)
+    before = pose(rv(regions()[0]))
+    yield from locate()
+    yield from gesture(0, -70)
+    same(pose(rv(regions()[0])), ((.70710678, .70710678, 0, 0), *before[1:3], 'ORTHO'),
+         'isolated front stroke')
+    check(members() == {cube.name} and cube.select_get(), 'stroke changed isolation or selection')
+    cube.select_set(False)
+    yield from locate()
+    event('SPACE')
+    yield
+    event('LEFTMOUSE')
+    yield
+    event('LEFTMOUSE', 'RELEASE', x=pos[0] + 90, y=pos[1])
+    yield
+    event('SPACE', 'RELEASE')
     yield from settle()
-    check(len(regions()) == 1, 'Local View rejection changed topology')
+    same(pose(rv(regions()[0])), ((.5, .5, .5, .5), *before[1:3], 'ORTHO'), 'isolated direct release')
+    yield from locate()
+    yield from key()
+    check(len(regions()) == 4 and members() == {cube.name}, 'isolated tap did not expand')
+    target = regions()[0]
+    chosen = pose(rv(target))
+    yield from locate(target)
+    yield from key()
+    check(len(regions()) == 1 and members() == {cube.name} and not cube.select_get(),
+          'isolated maximize changed membership or selection')
+    local_view(False)
+    yield from settle()
+    same(pose(rv(regions()[0])), chosen, 'Ctrl+1 exit did not retain the chosen pane')
+
+    # Native Local View restores the original view. Round-trip both directions:
+    # native quad expansion overwrites axes and collapse releases three region backups.
+    cube.select_set(True)
+    old_smooth = bpy.context.preferences.view.smooth_view
+    bpy.context.preferences.view.smooth_view = 0
+    action('PERSPECTIVE')
+    for count in (1, 4):
+        if count == 4:
+            action('TOGGLE_QUAD')
+            yield from settle()
+            action('BACK', regions()[1])
+        saved = [(pose(rv(r)), rv(r).lock_rotation) for r in regions()]
+        local_view(True)
+        yield from settle()
+        action('TOP')
+        action('TOGGLE_QUAD')
+        yield from settle()
+        check(len(regions()) == 5 - count and members() == {cube.name}, 'native local split')
+        action('LEFT')
+        action('TOGGLE_QUAD')
+        yield from settle()
+        action('FRONT')
+        local_view(True)
+        yield from settle()
+        check(space.local_view is None and len(regions()) == count, 'native Local View exit failed')
+        for pane, (expected, locked) in zip(regions(), saved):
+            same(pose(rv(pane)), expected, 'native Local View return')
+            check(rv(pane).lock_rotation == locked, 'native Local View left a stale rotation lock')
+    bpy.context.preferences.view.smooth_view = old_smooth
+    action('TOGGLE_QUAD')
+    yield from settle()
+    check(len(regions()) == 1 and win.scene.camera == scene_camera, 'Local View changed scene camera')
     for obj in win.scene.objects:
         obj.select_set(False)
     action('TOGGLE_QUAD')

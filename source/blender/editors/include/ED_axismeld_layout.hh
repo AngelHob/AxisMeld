@@ -17,6 +17,8 @@ struct View3D;
 /** Exact live origin of the detached Tool or Modeling Toolkit page and its owning screen. */
 ScrArea *ED_axismeld_tool_source(const bContext *C, bScreen *&r_screen);
 
+/* False only when the caller should fall back to the ordinary N sidebar. */
+bool ED_axismeld_outliner_tool(bContext *C, bool show_only, bool &r_success);
 bool ED_axismeld_toolbox_visible(const wmWindow *win);
 bool ED_axismeld_time_slider_visible(const wmWindow *win);
 /* Per-viewport readouts. Keep bits in sync with axismeld.viewport_hud._READOUTS. */

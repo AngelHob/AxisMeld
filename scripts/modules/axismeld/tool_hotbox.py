@@ -45,6 +45,14 @@ DIRECT_TOOL_MENUS = {
     'builtin.axismeld_connect': 'tools.connect',
     'builtin.axismeld_target_weld': 'tools.target_weld',
     'builtin.axismeld_crease': 'tools.crease',
+    'builtin.bevel': 'tools.bevel',
+    'builtin.inset_faces': 'tools.inset',
+    'builtin.axismeld_append': 'tools.append',
+    'builtin.extrude_region': 'tools.extrude',
+    'builtin.extrude_manifold': 'tools.extrude',
+    'builtin.extrude_along_normals': 'tools.extrude',
+    'builtin.extrude_individual': 'tools.extrude',
+    'builtin.extrude_to_cursor': 'tools.extrude',
 }
 
 

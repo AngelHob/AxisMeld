@@ -70,7 +70,7 @@ static SpaceLink *buttons_create(const ScrArea * /*area*/, const Scene * /*scene
 
   sbuts->runtime = MEM_new<SpaceProperties_Runtime>(__func__);
   sbuts->runtime->search_string[0] = '\0';
-  sbuts->runtime->tab_search_results = BLI_BITMAP_NEW(BCONTEXT_TOT, __func__);
+  sbuts->runtime->tab_search_results = BLI_BITMAP_NEW(BCONTEXT_TOT * 2, __func__);
 
   sbuts->spacetype = SPACE_PROPERTIES;
   sbuts->mainb = sbuts->mainbuser = BCONTEXT_OBJECT;
@@ -142,7 +142,7 @@ static SpaceLink *buttons_duplicate(SpaceLink *sl)
   sbutsn->texuser = nullptr;
   sbutsn->runtime = MEM_new<SpaceProperties_Runtime>(__func__, *sfile_old->runtime);
   sbutsn->runtime->search_string[0] = '\0';
-  sbutsn->runtime->tab_search_results = BLI_BITMAP_NEW(BCONTEXT_TOT, __func__);
+  sbutsn->runtime->tab_search_results = BLI_BITMAP_NEW(BCONTEXT_TOT * 2, __func__);
 
   return reinterpret_cast<SpaceLink *>(sbutsn);
 }
@@ -173,7 +173,7 @@ void ED_buttons_visible_tabs_menu(bContext *C, ui::Layout *layout, void * /*arg*
       reinterpret_cast<ID *>(CTX_wm_screen(C)), RNA_SpaceProperties, CTX_wm_space_properties(C));
 
   /* These can be reordered freely. */
-  constexpr std::array<StringRefNull, BCONTEXT_TOT> filter_items = {
+  constexpr std::array<StringRefNull, BCONTEXT_TOT - 1> filter_items = {
       "show_properties_tool",
       "show_properties_render",
       "show_properties_output",
@@ -226,6 +226,11 @@ Vector<eSpaceButtons_Context> ED_buttons_tabs_list(const SpaceProperties *sbuts,
     }
   };
 
+  /* The Channel Box is layout-dependent, independent of the native visibility mask. */
+  if (sbuts->pathflag & (1 << BCONTEXT_AXISMELD_CHANNEL)) {
+    tabs.append(BCONTEXT_AXISMELD_CHANNEL);
+    add_spacer();
+  }
   add_tab(BCONTEXT_TOOL);
 
   add_spacer();
@@ -303,6 +308,8 @@ static const char *buttons_main_region_context_string(const short mainb)
       return "constraint";
     case BCONTEXT_BONE_CONSTRAINT:
       return "bone_constraint";
+    case BCONTEXT_AXISMELD_CHANNEL:
+      return "axismeld_channel";
     case BCONTEXT_TOOL:
       return "tool";
     case BCONTEXT_STRIP:
@@ -477,6 +484,8 @@ static void buttons_main_region_property_search(const bContext *C,
   /* Theoretical maximum of every context shown with a spacer between every tab. */
   const Vector<eSpaceButtons_Context> context_tabs_array = ED_buttons_tabs_list(sbuts);
 
+  /* A dynamic first tab changes which indices are spacers. Do not select a stale result. */
+  BLI_bitmap_set_all(sbuts->runtime->tab_search_results, false, BCONTEXT_TOT * 2);
   property_search_all_tabs(C, sbuts, region, context_tabs_array);
 
   /* Check whether the current tab has a search match. */
@@ -544,6 +553,9 @@ static eSpaceButtons_Context find_new_properties_tab(const SpaceProperties *sbut
 /* Change active tab, if it was hidden. */
 static void buttons_apply_filter(SpaceProperties *sbuts)
 {
+  if (sbuts->mainb == BCONTEXT_AXISMELD_CHANNEL) {
+    return;
+  }
   const bool tab_was_hidden = ((1 << sbuts->mainb) & sbuts->visible_tabs) == 0;
   if (!tab_was_hidden) {
     return;
@@ -743,6 +755,24 @@ static void buttons_area_listener(const wmSpaceTypeListenerParams *params)
   ScrArea *area = params->area;
   const wmNotifier *wmn = params->notifier;
   SpaceProperties *sbuts = area->spacedata.first_as<SpaceProperties>();
+
+  if (sbuts->mainb == BCONTEXT_AXISMELD_CHANNEL) {
+    if (ELEM(wmn->category, NC_OBJECT, NC_GROUP, NC_GEOM, NC_ANIMATION) ||
+        (wmn->category == NC_SCENE && ELEM(wmn->data, ND_MODE, ND_OB_ACTIVE, ND_OB_SELECT)) ||
+        (wmn->category == NC_WM && wmn->data == ND_UNDO))
+    {
+      ED_area_tag_redraw(area);
+    }
+    if ((wmn->category == NC_GEOM && (ELEM(wmn->data, ND_DATA, ND_SELECT) || wmn->action == NA_EDITED)) ||
+        (wmn->category == NC_OBJECT && ELEM(wmn->data, ND_TRANSFORM, ND_MODIFIER, ND_DRAW)) ||
+        (wmn->category == NC_SCENE && ELEM(wmn->data, ND_MODE, ND_OB_ACTIVE, ND_OB_SELECT)) ||
+        (wmn->category == NC_WM && wmn->data == ND_UNDO))
+    {
+      if (ARegion *body = BKE_area_find_region_type(area, RGN_TYPE_WINDOW)) {
+        ++body->runtime->axismeld_point_revision;
+      }
+    }
+  }
 
   /* context changes */
   switch (wmn->category) {

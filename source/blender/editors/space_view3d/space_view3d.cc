@@ -1920,7 +1920,13 @@ void ED_spacetype_view3d()
   art->listener = view3d_buttons_region_listener;
   art->message_subscribe = ED_region_generic_tools_region_message_subscribe;
   art->snap_size = ED_region_generic_tools_region_snap_size;
-  art->on_poll_success = axismeld_toolbar_default;
+  /* Keep the local visibility setting for native Blender and floating views.
+   * An old file, a manual toggle or an Outliner tab must not add another rail. */
+  art->poll = [](const RegionPollParams *params) {
+    const wmWindow *win = params->context ? CTX_wm_window(params->context) : nullptr;
+    return !win || !win->workspace_hook || WM_window_get_active_screen(win) != params->screen ||
+           !screen_maya_layout(win);
+  };
   art->init = view3d_tools_region_init;
   art->draw = view3d_tools_region_draw;
   BLI_addhead(&st->regiontypes, art);

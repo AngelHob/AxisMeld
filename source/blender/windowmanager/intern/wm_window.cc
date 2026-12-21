@@ -3460,6 +3460,10 @@ void WM_window_screen_rect_calc(const wmWindow *win, rcti *r_rect)
       case GLOBAL_AREA_ALIGN_BOTTOM:
         screen_rect.ymin += height;
         break;
+      case GLOBAL_AREA_ALIGN_LEFT:
+        /* Fixed rail has no draggable edge shared with the screen. */
+        screen_rect.xmin += std::min(height + 1, BLI_rcti_size_x(&window_rect) / 2);
+        break;
       default:
         BLI_assert_unreachable();
         break;

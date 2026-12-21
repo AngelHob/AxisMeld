@@ -137,9 +137,9 @@ class ModelingMenuTest(unittest.TestCase):
             ROOTS[0] + '.normals': {'S': 'display.vertex_normals', 'NE': 'normals.average_custom',
                                    'E': 'normals.rotate', 'SE': 'normals.set_from_faces'},
             ROOTS[1] + '.normals': {'NE': 'normals.soften_edges', 'E': 'normals.harden_by_angle',
-                                   'SE': 'normals.harden_edges', 'S': 'display.sharp_edges'},
+                                   'SE': 'normals.harden_edges', 'S': 'display.soft_hard_edges'},
             ROOTS[2] + '.normals': {'S': 'display.face_normals', 'E': 'normals.reverse',
-                                   'SE': 'normals.conform_outside'},
+                                   'SE': 'normals.conform_outside', 'NE': 'normals.reverse_propagate'},
         }
         for root, commands in expected.items():
             actual = {child['direction']: child['command'] for child in nodes[root]['children']
@@ -242,7 +242,13 @@ class ModelingEntryTest(unittest.TestCase):
         invoke = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == 'invoke')
         from axismeld.commands import VIEW_MODE_KEYS
         from axismeld.modeling_mesh import SMOOTH_KEYS
+        self.snapshots = []
+        def snapshot(context, **kwargs):
+            self.snapshots.append(kwargs)
+            return 'direct snapshot'
         namespace = {'CREATE_HOTBOX': CREATE, 'MODEL_HOTBOX': MODEL, 'COMPONENT_HOTBOX': COMPONENT,
+                     'bpy': self.adapter.bpy, 'hotbox_runtime': NS(snapshot=snapshot),
+                     'OBJECT_ROOT': hotbox_runtime.OBJECT_ROOT,
                      'interaction_keys': self.adapter.interaction_keys,
                      'VIEW_MODE_KEYS': VIEW_MODE_KEYS, 'SMOOTH_KEYS': SMOOTH_KEYS,
                      'CONVERSION_HOTBOX': 'context.conversion_hotbox', 'CURRENT_TOOL_HOTBOX': 'context.tool_hotbox',
@@ -254,9 +260,10 @@ class ModelingEntryTest(unittest.TestCase):
 
     def test_adapter_invokes_selected_root_and_execute_has_no_effect(self):
         for root in ROOTS:
-            with patch.object(self.adapter, 'modeling_root', return_value=root), patch.object(hotbox_runtime, 'snapshot', return_value='snapshot'):
+            with patch.object(self.adapter, 'modeling_root', return_value=root), patch.object(hotbox_runtime, 'snapshot', return_value='snapshot') as make:
                 self.assertTrue(self.adapter.available(self.context, MODEL)[0])
                 self.assertEqual(self.adapter.run(self.context, MODEL), {'RUNNING_MODAL'})
+                make.assert_called_once_with(self.context, include_workflows=False, direct_root=root)
                 self.assertEqual(self.calls[-1], (('INVOKE_DEFAULT',), {'menu_json': 'snapshot', 'tool_menu': root}))
                 count = len(self.calls)
                 with self.assertRaisesRegex(ValueError, 'invoke event'):
@@ -274,10 +281,35 @@ class ModelingEntryTest(unittest.TestCase):
                 self.assertEqual(self.invoke(self.owner, self.context, event), {'PASS_THROUGH'})
                 setattr(event, attr, old)
             self.assertEqual(self.calls, [])
+            self.assertEqual(self.snapshots, [])
             for input_type, ctrl, shift in (('RIGHTMOUSE', False, True), ('MIDDLEMOUSE', False, True),
                                             ('F13', False, False), ('F13', True, False)):
                 event.type, event.ctrl, event.shift = input_type, ctrl, shift
                 self.assertEqual(self.invoke(self.owner, self.context, event), {'FINISHED'})
+            self.assertEqual(self.snapshots, [])
+            self.assertEqual(self.calls[:2], [(('INVOKE_DEFAULT',), {'tool_menu': ROOTS[2]})] * 2)
+            self.assertEqual(len(self.calls), 4)
+
+    def test_direct_snapshot_owns_only_requested_rows_and_rejects_conflicting_modes(self):
+        def lookup(menus):
+            return {node['id']: node for node in walk(menus)}
+        original = lookup(hotbox_catalog.default_catalog())
+        for root, menu in hotbox_runtime._DIRECT_MENUS.items():
+            nodes = lookup(hotbox_catalog.direct_catalog(root, menu))
+            for identifier in (root, menu):
+                self.assertEqual(nodes[identifier], original[identifier])
+                nodes[identifier]['children'].clear()
+            for other in hotbox_runtime._DIRECT_MENUS:
+                if other != root:
+                    self.assertNotIn(other, nodes)
+        self.assertEqual(lookup(hotbox_catalog.default_catalog()), original)
+        for kwargs in ({'include_workflows': True}, {'include_empty_rmb': True}, {'component_actions': True},
+                       {'personal_menu': 'custom'}, {'preselection': {'root': ROOTS[0]}},
+                       {'direct_root': 'views'}, {'bezier_root': 'context.bezier_handle'}):
+            request = dict(include_workflows=False, direct_root=ROOTS[2])
+            request.update(kwargs)
+            with self.assertRaises(ValueError, msg=kwargs):
+                hotbox_runtime.snapshot(self.context, **request)
 
 
 

@@ -9,13 +9,18 @@
 #include "BLI_vector.hh"
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
+#include "DNA_windowmanager_enums.h"
 #include "UI_axismeld_dock.hh"
 
 namespace blender {
 
+struct Scene;
 struct wmWindow;
 struct bContext;
 struct wmOperatorType;
+struct wmOperator;
+void SCREEN_OT_axismeld_focus_outliner(wmOperatorType *ot);
+wmOperatorStatus screen_dock_focus_outliner(bContext *C, wmOperator *op, bool libraries);
 void SCREEN_OT_axismeld_dock(wmOperatorType *ot);
 void SCREEN_OT_axismeld_panel_editor(wmOperatorType *ot);
 std::string screen_dock_tab_title(const ScrArea *area, SpaceLink *sl);
@@ -47,7 +52,29 @@ inline SpaceLink *screen_dock_history_next(const SpaceLink *sl)
              nullptr;
 }
 
-/* ScrArea flags 0..9 remain owned by the core. */
+/* Bits 1 and 2 are unused in this Blender baseline. Leave both clear to infer
+ * the container from saved tab ranks in layouts predating this switch. */
+enum class DockContainer : int { Automatic = 0, Native = 1, Tab = 2 };
+constexpr int dock_container_mask = 3 << 1;
+inline DockContainer screen_dock_container_mode(const ScrArea *area)
+{
+  const int mode = (int(area->flag) & dock_container_mask) >> 1;
+  return mode <= int(DockContainer::Tab) ? DockContainer(mode) : DockContainer::Automatic;
+}
+inline void screen_dock_container_set(ScrArea *area, DockContainer mode)
+{
+  area->flag = eScrArea_Flag((int(area->flag) & ~dock_container_mask) | (int(mode) << 1));
+}
+inline bool screen_dock_tab_container(const ScrArea *area)
+{
+  if (!area || area->global || area->spacedata.is_empty()) {
+    return false;
+  }
+  const DockContainer mode = screen_dock_container_mode(area);
+  return mode == DockContainer::Tab ||
+         (mode == DockContainer::Automatic && screen_dock_rank(area->spacedata.first()) != 0);
+}
+
 constexpr int dock_side_mask = 3 << 10;
 constexpr int dock_collapse_mask = 7 << 12;
 inline DockSide screen_dock_side(const ScrArea *area)
@@ -76,6 +103,9 @@ inline const char *screen_dock_page(const ARegion *region)
   return nullptr;
 }
 bool screen_dock_enabled(const wmWindow *win);
+void screen_dock_add_outliner_tool(ScrArea *outline, ScrArea *view, const Scene *scene);
+ScrArea *screen_dock_outliner_tool(const wmWindow *win);
+bool screen_dock_hide_tool_category(const bContext *C);
 Vector<SpaceLink *> screen_dock_tabs(const ScrArea *area);
 void screen_dock_activate(bContext *C, ScrArea *area, SpaceLink *sl);
 

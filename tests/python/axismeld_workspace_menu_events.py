@@ -22,7 +22,7 @@ def launch():
                                                          'open_pref', 'open_editors', 'open_outliner', 'quick',
                                                          'quick_pick', 'arrange', 'gate', 'create_lights',
                                                          'frame_hierarchy', 'transform_options', 'vertex_dots',
-                                                         'view_step', 'view_split',
+                                                         'view_step', 'view_split', 'tool_source',
                                                          'prefix', 'vertex_size', 'vertex_apply',
                                                          'fly', 'walk', 'nav_cancel',
                                                          'camera_cycle', 'camera_from', 'camera_ortho', 'camera_duplicate',
@@ -135,8 +135,44 @@ def window_controls(win, cases):
     workspace = win.workspace
 
     def area_region(kind='VIEW_3D', region_type='WINDOW'):
-        a = next(a for a in win.screen.areas if a.type == kind)
+        a = next(a for a in win.screen.areas if a.type == kind and
+                 (kind != 'VIEW_3D' or a.axismeld_active_view_region))
         return a, next(r for r in a.regions if r.type == region_type)
+
+    def tool_tab(source):
+        assert source.axismeld_outliner_tool and source.axismeld_active_view_region
+        group, = (a for a in win.screen.areas if a.type == 'VIEW_3D' and
+                  any(s.type == 'OUTLINER' for s in a.spaces))
+        assert group != source and not group.axismeld_active_view_region
+        panel, = (r for r in group.regions if r.type == 'UI' and r.width > 1 and r.height > 1)
+        with ctx.temp_override(window=win, area=group, region=panel):
+            assert group.axismeld_tool_source() == source
+        return group.as_pointer(), group.spaces.active.as_pointer()
+
+    def fold_outliner():
+        # Start with a visible, uniquely identified dock. A missed click cannot pass
+        # merely because the original number of windows happened to stay unchanged.
+        out, = [a for a in win.screen.areas if a.type == 'OUTLINER']
+        identity = out.as_pointer(), out.spaces.active.as_pointer()
+        dimensions = out.width, out.height
+        windows = {w.as_pointer() for w in ctx.window_manager.windows}
+        search = out.spaces.active.filter_text
+        out.spaces.active.filter_text = 'Cube'
+        with ctx.temp_override(window=win, area=out):
+            assert bpy.ops.screen.axismeld_dock(action='TOGGLE') == {'FINISHED'}
+        yield from wait(10)
+        assert out.width < dimensions[0] // 2 or out.height < dimensions[1] // 2, (dimensions, out.width, out.height)
+        print('OUTLINER_FOLDED', identity, dimensions, (out.width, out.height), flush=True)
+
+        def restored():
+            assert {w.as_pointer() for w in ctx.window_manager.windows} == windows
+            current, = [a for a in win.screen.areas if a.type == 'OUTLINER']
+            assert (current.as_pointer(), current.spaces.active.as_pointer()) == identity
+            assert (current.width, current.height) == dimensions, (dimensions, current.width, current.height)
+            assert current.spaces.active.filter_text == 'Cube'
+            current.spaces.active.filter_text = search
+            print('OUTLINER_RESTORED', identity, dimensions, flush=True)
+        return restored
 
     def invoke(key, hot=False):
         area, region = area_region()
@@ -491,11 +527,17 @@ def window_controls(win, cases):
         from bl_ui import space_axismeld_dock as dock
         area, region = area_region()
 
+        props, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
+        initial_sidebar = dock._current(area)
+        outline, = (a for a in win.screen.areas if a.type == 'OUTLINER')
+        original_outline = outline.spaces.active.as_pointer()
+
         def active_tool():
             return workspace.tools.from_space_view3d_mode('OBJECT').idname
 
         assert invoke('properties.channel', hot=True) == {'FINISHED'}
         yield from wait(10)
+        assert dock._current(props) == 'Channel Box'
         with ctx.temp_override(window=win, area=area, region=region):
             menus = json.loads(runtime.snapshot(ctx))['menus']
         modify = next(n for group in menus for n in group['children'] if n['id'] == 'common.modify')
@@ -520,22 +562,79 @@ def window_controls(win, cases):
             yield from wait(5)
             if key == 'MOUSEMOVE' and pos == option:
                 bpy.ops.screen.screenshot(filepath=str(ROOT/'move-option.png'))
-        assert (active_tool(), dock._current(area)) == ('builtin.move', 'Tool'), (active_tool(), dock._current(area))
+        assert (active_tool(), dock._current(props)) == ('builtin.move', 'Channel Box')
+        settings = tool_tab(area)
+        assert settings[0] == outline.as_pointer()
         for tool, hot in (('move', True), ('rotate', False), ('scale', True)):
             assert invoke('transform.'+tool+'.options', hot=hot) == {'FINISHED'}
             yield from wait()
-            assert (active_tool(), dock._current(area)) == ('builtin.'+tool, 'Tool')
+            assert (active_tool(), dock._current(props)) == ('builtin.'+tool, 'Channel Box')
+            assert tool_tab(area) == settings
         with ctx.temp_override(window=win, area=area, region=region):
             assert bpy.ops.view3d.axismeld_view(action='TOOL_SETTINGS') == {'FINISHED'}
         yield from wait()
-        assert dock._current(area) == 'Channel Box', dock._current(area)
+        assert dock._current(props) == 'Channel Box', dock._current(props)
+        assert dock._current(area) == initial_sidebar
+        assert outline.type == 'OUTLINER' and outline.spaces.active.as_pointer() == original_outline
+        restored = yield from fold_outliner()
         area.spaces.active.show_region_ui = False
         yield from wait(10)
         workspace['axismeld_layout_locked'] = 1
         assert invoke('transform.move.options', hot=True) == {'CANCELLED'}
         assert active_tool() == 'builtin.scale' and not area.spaces.active.show_region_ui
         workspace['axismeld_layout_locked'] = 0
+        assert invoke('transform.move.options', hot=True) == {'FINISHED'}
+        yield from wait(10)
+        assert tool_tab(area) == settings and active_tool() == 'builtin.move'
+        assert not area.spaces.active.show_region_ui
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert bpy.ops.view3d.axismeld_view(action='TOOL_SETTINGS') == {'FINISHED'}
+        yield from wait()
+        restored()
         print('WINDOW_TRANSFORM_OPTIONS_OK', flush=True)
+    if 'tool_source' in cases:
+        # Run in a fresh layout. A tab click alone cannot choose between two live viewports.
+        area, region = area_region()
+        group, = (a for a in win.screen.areas if a.type == 'OUTLINER')
+        outline = group.spaces.active.as_pointer()
+        props, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
+        original = props.spaces.active.as_pointer()
+        obj = win.view_layer.objects.active
+        before = obj.matrix_world.copy(), tuple(v.co.copy() for v in obj.data.vertices)
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert bpy.ops.screen.area_split(direction='VERTICAL', factor=.5) == {'FINISHED'}
+        yield from wait(10)
+        first, second = sorted((a for a in win.screen.areas if a.type == 'VIEW_3D' and
+                                a.axismeld_active_view_region), key=lambda a: a.x)
+        with ctx.temp_override(window=win, area=group):
+            assert bpy.ops.screen.axismeld_dock(action='SELECT', index=2) == {'FINISHED'}
+        yield from wait(8)
+        panel, = (r for r in group.regions if r.type == 'UI' and r.width > 1 and r.height > 1)
+        with ctx.temp_override(window=win, area=group, region=panel):
+            assert not group.axismeld_tool_source()
+        settings = group.as_pointer(), group.spaces.active.as_pointer()
+        for source in (first, second):
+            with ctx.temp_override(window=win, area=source, region=source.axismeld_active_view_region):
+                assert bpy.ops.view3d.axismeld_show_tool_settings('EXEC_DEFAULT', False) == {'FINISHED'}
+            yield from wait(8)
+            assert tool_tab(source) == settings
+            assert not source.spaces.active.show_region_ui
+        # The second source disappears. The first must not silently take its place.
+        with ctx.temp_override(window=win, area=second):
+            second.ui_type = 'TEXT_EDITOR'
+        yield from wait(10)
+        assert second.type == 'TEXT_EDITOR' and first.axismeld_active_view_region
+        with ctx.temp_override(window=win, area=group, region=panel):
+            assert not group.axismeld_tool_source()
+        with ctx.temp_override(window=win, area=first, region=first.axismeld_active_view_region):
+            assert bpy.ops.screen.axismeld_focus_outliner('EXEC_DEFAULT', False) == {'FINISHED'}
+        yield from wait(8)
+        assert group.type == 'OUTLINER' and group.spaces.active.as_pointer() == outline
+        assert props.type == 'PROPERTIES' and props.spaces.active.as_pointer() == original
+        assert win.view_layer.objects.active == obj
+        assert (obj.matrix_world, tuple(v.co for v in obj.data.vertices)) == before
+        print('WINDOW_TOOL_SOURCE_OK', flush=True)
+
     if 'vertex_dots' in cases:
         import bmesh
         from bpy_extras.view3d_utils import location_3d_to_region_2d
@@ -1234,17 +1333,21 @@ def window_controls(win, cases):
     if 'toolbox' in cases:
         key = 'display.toolbox'
         check({key: True})
-        _area, tools = area_region('OUTLINER', 'TOOLS')
+        tools, = (r for owner in win.global_areas if owner.type == 'TOPBAR'
+                  for r in owner.regions if r.type == 'TOOLS')
         width = tools.width
         assert width > 1 and win.axismeld_toolbox_visible
+        left = min(a.x for a in win.screen.areas)
+        assert tools.x + tools.width <= left
         assert invoke(key) == {'FINISHED'}
         yield from wait()
         check({key: False})
-        assert not win.axismeld_toolbox_visible and tools.width <= 1
+        assert not win.axismeld_toolbox_visible and min(a.x for a in win.screen.areas) < left
         assert invoke(key, hot=True) == {'FINISHED'}
         yield from wait()
         check({key: True})
         assert win.axismeld_toolbox_visible and tools.width == width
+        assert min(a.x for a in win.screen.areas) == left
         bpy.ops.screen.screenshot(filepath=str(ROOT/'shown.png'))
         print('WINDOW_TOOLBOX_OK', width, flush=True)
 
@@ -1368,11 +1471,13 @@ def window_controls(win, cases):
             workspace['axismeld_layout_locked'] = 0
 
         if 'open_outliner' in cases:
+            restored = yield from fold_outliner()
+            area, region = area_region()
             with ctx.temp_override(window=win, area=area, region=region):
                 menus = json.loads(runtime.snapshot(ctx))['menus']
             windows = next(n for g in menus for n in g['children'] if n['id'] == 'common.windows')
             row = next(n for n in windows['children'] if n['command'] == 'editor.outliner')
-            assert row['enabled'] and 'New Window' in row['label'], row
+            assert row['enabled'] and 'Outliner' in row['label'] and 'New Window' not in row['label'], row
             center = region.x + region.width//2, region.y + region.height//2
             bounds = (region.x, region.y, region.width, region.height)
             native_fixture_surface((0, 0, win.width, win.height))
@@ -1386,7 +1491,60 @@ def window_controls(win, cases):
             ):
                 win.event_simulate(type=key, value=value, x=pos[0], y=pos[1])
                 yield from wait(5)
+            yield from wait(12)
+            restored()
+            assert (win.screen.as_pointer(), area.as_pointer(), area.spaces.active.as_pointer()) == original
+            assert not win.modal_operators
+            out, = [a for a in win.screen.areas if a.type == 'OUTLINER']
+            with ctx.temp_override(window=win, area=out):
+                assert bpy.ops.screen.axismeld_dock(action='DUPLICATE') == {'CANCELLED'}
+                assert not bpy.ops.screen.area_dupli.poll()
+            # Keep the original space in native history. It must not count as a live tab.
+            out.type = 'TEXT_EDITOR'
+            yield from wait(10)
+            assert not any(a.type == 'OUTLINER' for a in win.screen.areas)
+            with ctx.temp_override(window=win, area=area, region=region):
+                token = menu.source_token(ctx)
+                assert menu.run(ctx, 'action', 'editor.outliner', token) == {'FINISHED'}
+            yield from wait(12)
+            child, = [w for w in ctx.window_manager.windows if w.as_pointer() not in before]
+            assert child.parent == win and child.workspace == workspace
+            target, = child.screen.areas
+            assert target.type == 'OUTLINER'
+            target.spaces.active.filter_text = 'Camera'
+            floating = child.as_pointer(), target.as_pointer(), target.spaces.active.as_pointer()
+            print('OUTLINER_CREATED', floating, flush=True)
+            for route in ('hotbox', 'shelf', 'shortcut', 'type-menu', 'panel'):
+                with ctx.temp_override(window=win, area=area, region=region):
+                    if route == 'hotbox':
+                        result = runtime.dispatch(ctx, 'editor.outliner')
+                    elif route == 'shelf':
+                        result = bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor='OUTLINER')
+                    elif route == 'shortcut':
+                        result = bpy.ops.screen.space_type_set_or_cycle(space_type='OUTLINER')
+                    elif route == 'type-menu':
+                        # Same property the area header's editor selector changes.
+                        area.ui_type = 'OUTLINER'
+                        assert area.type == 'VIEW_3D' and area.ui_type == 'VIEW_3D'
+                        result = None
+                    else:
+                        result = runtime.dispatch(ctx, 'panel.outliner')
+                    if route != 'type-menu':
+                        assert result == {'FINISHED'}, (route, result)
+                yield from wait(8)
+                assert {w.as_pointer() for w in ctx.window_manager.windows} == before | {floating[0]}
+                current, = [(w, a) for w in ctx.window_manager.windows for a in w.screen.areas
+                            if a.type == 'OUTLINER']
+                w, a = current
+                assert (w.as_pointer(), a.as_pointer(), a.spaces.active.as_pointer()) == floating
+                assert a.spaces.active.filter_text == 'Camera' and out.type == 'TEXT_EDITOR'
+                assert (win.screen.as_pointer(), area.as_pointer(), area.spaces.active.as_pointer()) == original
+                print('OUTLINER_REUSED', route, floating, flush=True)
             yield from close_child('OUTLINER')
+            with ctx.temp_override(window=win, area=out):
+                out.ui_type = 'OUTLINER'
+            yield from wait(10)
+            assert out.type == 'OUTLINER'
             print('WINDOW_OUTLINER_OK', flush=True)
 
     if 'settings' in cases:
@@ -1486,6 +1644,14 @@ def window_controls(win, cases):
         from bl_ui import space_axismeld_dock as dock
         area, region = area_region()
         windows = len(ctx.window_manager.windows)
+        props, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
+        prop_space = props.spaces.active.as_pointer()
+        props.spaces.active.context = 'OBJECT'
+        yield from wait()
+        assert invoke('properties.channel', hot=True) == {'FINISHED'}
+        yield from wait(12)
+        assert dock._current(props) == 'Channel Box'
+        settings = None
         for action, target, hot in (('attribute', 'Attribute Editor', True), ('channel', 'Channel Box', False),
                                     ('tool_settings', 'Tool', True), ('tool_settings', 'Tool', False)):
             with ctx.temp_override(window=win, area=area, region=region):
@@ -1495,12 +1661,23 @@ def window_controls(win, cases):
                 else:
                     result = menu.run(ctx, 'action', key, menu.source_token(ctx))
             yield from wait(9)
-            assert result == {'FINISHED'} and dock._current(area) == target, (key, result, dock._current(area))
+            assert result == {'FINISHED'}, (key, result)
+            assert props.type == 'PROPERTIES' and props.spaces.active.as_pointer() == prop_space
+            if target == 'Tool':
+                current = tool_tab(area)
+                if settings is not None:
+                    assert settings == current
+                settings = current
+                assert dock._current(props) == 'Channel Box' and len(ctx.window_manager.windows) == windows
+            elif target == 'Channel Box':
+                assert dock._current(props) == target and dock._current(area) == 'Attribute Editor'
+            else:
+                assert dock._current(area) == target, (key, result, dock._current(area))
         workspace['axismeld_layout_locked'] = 1
         width = dock._sidebar(area).width
         assert invoke('properties.channel', hot=True) == {'FINISHED'}
         yield from wait()
-        assert width == dock._sidebar(area).width and dock._current(area) == 'Channel Box'
+        assert width == dock._sidebar(area).width and dock._current(props) == 'Channel Box'
         workspace['axismeld_layout_locked'] = 0
         area.spaces.active.show_region_ui = False
         yield from wait(10)
@@ -1748,6 +1925,7 @@ def window_controls(win, cases):
             print('WINDOW_PANELS_OK', flush=True)
 
         if 'panel_stroke' in cases:
+            restored = yield from fold_outliner()
             area, region = area_region()
             with ctx.temp_override(window=win, area=area, region=region):
                 menus = json.loads(runtime.snapshot(ctx))['menus']
@@ -1777,7 +1955,10 @@ def window_controls(win, cases):
                 yield from wait(18 if pos == point(parent) else 5)
                 if key == 'SPACE' and value == 'PRESS':
                     assert 'VIEW3D_OT_axismeld_hotbox' in [op.bl_idname for op in win.modal_operators]
-            yield from restore('OUTLINER')
+            yield from wait(12)
+            restored()
+            assert area.type == 'VIEW_3D' and area.spaces.active.as_pointer() == original
+            assert tuple(a.as_pointer() for a in win.screen.areas) == spaces
             assert not win.modal_operators and not dock._panel_requests
             print('WINDOW_PANEL_STROKE_OK', flush=True)
 
@@ -1849,6 +2030,11 @@ def test():
     yield from wait(12)
     assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
     yield from wait(26)
+    view, = (a for a in win.screen.areas if a.type == 'VIEW_3D' and a.axismeld_active_view_region)
+    props, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
+    nav, = (r for r in props.regions if r.type == 'NAVIGATION_BAR')
+    assert nav.alignment == 'RIGHT' and nav.width > 1 and props.x >= view.x + view.width - 2
+    assert not props.spaces.active.show_properties_tool and not view.spaces.active.show_region_ui
     if os.getenv('AXM_CONTROLS'):
         yield from window_controls(win, os.environ['AXM_CONTROLS'].split())
         return

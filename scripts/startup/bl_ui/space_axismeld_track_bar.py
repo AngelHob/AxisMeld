@@ -55,7 +55,7 @@ def _state(context, *, write=False):
             live = {(w.as_pointer(), w.screen.session_uid, area.as_pointer(), space.as_pointer(),
                      w.scene.session_uid, w.view_layer.as_pointer())
                     for w in context.window_manager.windows for area in w.screen.areas
-                    for space in area.spaces if space.type == 'VIEW_3D'}
+                    for space in area.spaces if space.type in {'VIEW_3D', 'PROPERTIES'}}
             for stale in _views.keys() - live:
                 del _views[stale]
             _views[key] = state
@@ -71,7 +71,8 @@ def _target(context):
 
 def _valid(context, source):
     from .space_axismeld_layout import is_maya
-    return bool(context.area and context.area.type == 'VIEW_3D' and is_maya(context) and
+    from .space_axismeld_channel_host import is_host
+    return bool(is_host(context) and is_maya(context) and
                 context.area.spaces.active == context.space_data and source and source == _target(context))
 
 

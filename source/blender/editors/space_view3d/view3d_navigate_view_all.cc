@@ -189,11 +189,13 @@ static void view3d_from_minmax_multi(bContext *C,
  * Move & Zoom the view to fit all of its contents.
  * \{ */
 
-std::optional<Bounds<float3>> view3d_calc_minmax_visible(Depsgraph *depsgraph,
-                                                         ScrArea *area,
-                                                         ARegion *region,
-                                                         const bool use_all_regions,
-                                                         const bool clip_bounds)
+static std::optional<Bounds<float3>> view3d_calc_minmax_visible_impl(
+    Depsgraph *depsgraph,
+    ScrArea *area,
+    ARegion *region,
+    const bool use_all_regions,
+    const bool clip_bounds,
+    const bool skip_helpers)
 {
   /* NOTE: we could support calculating this without requiring a #View3D or #RegionView3D
    * Currently this isn't needed. */
@@ -216,6 +218,10 @@ std::optional<Bounds<float3>> view3d_calc_minmax_visible(Depsgraph *depsgraph,
   BLI_assert(BKE_view_layer_is_synced(*view_layer_eval));
   for (Base &base_eval : *BKE_view_layer_object_bases_get(view_layer_eval)) {
     if (BASE_VISIBLE(v3d, &base_eval)) {
+      if (skip_helpers && ELEM(base_eval.object->type, OB_CAMERA, OB_LAMP, OB_LIGHTPROBE, OB_SPEAKER))
+      {
+        continue;
+      }
       bool only_center = false;
       Object *ob = DEG_get_original(base_eval.object);
       if (view3d_object_skip_minmax(v3d, rv3d, ob, skip_camera, &only_center)) {
@@ -237,6 +243,16 @@ std::optional<Bounds<float3>> view3d_calc_minmax_visible(Depsgraph *depsgraph,
     return std::nullopt;
   }
   return Bounds<float3>(min, max);
+}
+
+std::optional<Bounds<float3>> view3d_calc_minmax_visible(Depsgraph *depsgraph,
+                                                         ScrArea *area,
+                                                         ARegion *region,
+                                                         const bool use_all_regions,
+                                                         const bool clip_bounds)
+{
+  return view3d_calc_minmax_visible_impl(
+      depsgraph, area, region, use_all_regions, clip_bounds, false);
 }
 
 /* Resolve parent chains without changing Base selection. Cache negative results as well.
@@ -568,8 +584,11 @@ static wmOperatorStatus viewselected_exec(bContext *C, wmOperator *op)
 
   const bool include_children = RNA_boolean_get(op->ptr, "use_axismeld_children");
   const bool center_only = RNA_boolean_get(op->ptr, "use_axismeld_center");
+  const bool fit_visible = RNA_boolean_get(op->ptr, "use_axismeld_empty_selection") &&
+                           !use_all_regions && !include_children && !center_only &&
+                           ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH);
   /* The additional view commands must never keyframe or move a locked scene camera. */
-  if ((include_children || center_only) && (v3d->flag2 & V3D_LOCK_CAMERA)) {
+  if ((include_children || center_only || fit_visible) && (v3d->flag2 & V3D_LOCK_CAMERA)) {
     for (ARegion &pane : area->regionbase) {
       if (pane.regiontype == RGN_TYPE_WINDOW && (use_all_regions || &pane == region) &&
           ED_view3d_camera_lock_check(v3d, static_cast<RegionView3D *>(pane.regiondata)))
@@ -579,9 +598,14 @@ static wmOperatorStatus viewselected_exec(bContext *C, wmOperator *op)
     }
   }
   Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
-  const std::optional<Bounds<float3>> bounds = view3d_calc_minmax_selected(
+  std::optional<Bounds<float3>> bounds = view3d_calc_minmax_selected(
       depsgraph, area, region, use_all_regions, true, &do_zoom,
       include_children && CTX_data_mode_enum(C) == CTX_MODE_OBJECT);
+  /* Maya's Frame Selection fits the filtered panel when there is no selection.
+   * An active base is not necessarily selected. Keep the native component bounds first. */
+  if (!bounds && fit_visible) {
+    bounds = view3d_calc_minmax_visible_impl(depsgraph, area, region, false, true, true);
+  }
   do_zoom &= !center_only;
 
   if (!bounds.has_value()) {
@@ -624,6 +648,9 @@ void VIEW3D_OT_view_selected(wmOperatorType *ot)
       ot->srna, "use_axismeld_children", false, "Include Visible Children", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "use_axismeld_center", false, "Center Without Zoom", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(
+      ot->srna, "use_axismeld_empty_selection", false, "Frame Visible When Nothing Is Selected", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

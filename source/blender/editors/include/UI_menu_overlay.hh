@@ -9,6 +9,9 @@
 namespace blender {
 struct bContext;
 namespace ui {
+/** Draw only the dotted grip. The native row or hotbox owns the full hit rectangle. */
+void draw_maya_menu_grip(const rcti &rect, float scale, bool hovered);
+
 struct MenuOverlayItem {
   StringRef label;
   rcti rect;  // Region pixel coordinates, in the caller's pixel-space projection.

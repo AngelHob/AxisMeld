@@ -13,6 +13,7 @@ WORKSPACE_CONTEXT = 'AxisMeld Maya Workspace'
 # Maya workspace menus only. In particular Key is not a keyboard key, and
 # Stereo belongs to rendering, not audio. Native editor names stay distinct.
 WORKSPACE_LABELS = {
+    'Common': '常用',
     'Jump to Sidebar Tab…': '跳转到侧栏页签…',
     '3D Cut and Sew UV Tool': '3D 切割和缝合 UV 工具',
     '3D Grab UV Tool': '3D 抓取 UV 工具',

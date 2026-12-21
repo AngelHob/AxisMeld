@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
+from contextlib import contextmanager
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -10,9 +11,14 @@ from unittest.mock import patch
 PACKAGE_DIR=Path(__file__).resolve().parents[2]/'scripts/modules/axismeld'
 PACKAGE='_axismeld_actions_fixture'
 
-class Override:
-    def __enter__(self): return self
-    def __exit__(self,*args): pass
+def child_window(parent, alignment='TOP', *, visible=True):
+    opposite = 'BOTTOM' if alignment == 'TOP' else 'TOP'
+    regions = [NS(type='HEADER', alignment=alignment), NS(type='TOOL_HEADER', alignment=alignment),
+               NS(type='FOOTER', alignment=opposite), NS(type='NAVIGATION_BAR', alignment='RIGHT')]
+    area = NS(type='VIEW_3D', spaces=NS(active=NS(show_region_header=visible)), regions=regions)
+    return NS(screen=NS(areas=[area], is_temporary=False), parent=parent)
+
+
 class Op:
     def __init__(self,callback=None): self.calls=[]; self.callback=callback; self.allowed=True
     def poll(self): return self.allowed
@@ -23,14 +29,35 @@ class Op:
 def fixture():
     area=NS(type='VIEW_3D',regions=[],spaces=NS(active=NS()))
     region=NS(type='WINDOW');area.regions=[region]
-    screen=NS(areas=[area]);window=NS(screen=screen)
+    screen=NS(areas=[area]);window=NS(screen=screen, parent=None)
     ctx=NS(window=window,screen=screen,area=area,region=region,mode='OBJECT',scene=NS(is_editable=True),
-           window_manager=NS(windows=[window]),temp_override=lambda **kw:Override())
+           window_manager=NS(windows=[window]), maya=True)
+
+    @contextmanager
+    def override(**kwargs):
+        if 'window' in kwargs:
+            kwargs['screen'] = kwargs['window'].screen
+        original = {key: getattr(ctx, key) for key in kwargs}
+        try:
+            vars(ctx).update(kwargs)
+            yield
+        finally:
+            vars(ctx).update(original)
+
+    def flip():
+        if ctx.area not in ctx.screen.areas or ctx.region not in ctx.area.regions:
+            raise AssertionError('Header flip escaped its editor')
+        ctx.region.alignment = {'TOP': 'BOTTOM', 'BOTTOM': 'TOP'}[ctx.region.alignment]
+        return {'FINISHED'}
+
+    ctx.temp_override = override
     object_ops=NS(**{name:Op() for name in ['camera_add','light_add','armature_add','metaball_add',
                      'volume_add','grease_pencil_add','speaker_add','effector_add']})
     wm=NS(window_new=Op(),window_close=Op())
-    bpy=NS(ops=NS(object=object_ops,wm=wm),context=ctx,app=NS(background=False))
+    screen_ops = NS(axismeld_focus_outliner=Op(lambda: {'PASS_THROUGH'}), region_flip=Op(flip))
+    bpy=NS(ops=NS(object=object_ops,wm=wm,screen=screen_ops),context=ctx,app=NS(background=False))
     sys.modules['bpy']=bpy
+    sys.modules['bl_ui.space_axismeld_layout'] = NS(is_maya_panel=lambda c: c.maya and not c.screen.is_temporary)
     return importlib.import_module(PACKAGE+'.menubar_actions'),bpy,ctx
 
 class MenubarActionsTest(unittest.TestCase):
@@ -44,17 +71,39 @@ class MenubarActionsTest(unittest.TestCase):
     def test_metadata_import_does_not_require_bpy(self):
         with patch.dict(sys.modules,{'bpy':None}):
             module=importlib.import_module(PACKAGE+'.menubar_actions')
-        self.assertTrue(all(item['category'] in {'Create','Windows'} and
-                            isinstance(item['section'],tuple) for item in module.ACTIONS.values()))
+        categories = {'create': 'Create', 'animation': 'Visualize', 'cache': 'Cache', 'mash': 'MASH',
+                      'editor': 'Windows', 'window': 'Windows', 'properties': 'Windows'}
+        self.assertEqual({item['category'] for item in module.ACTIONS.values()}, set(categories.values()))
+        for key, item in module.ACTIONS.items():
+            with self.subTest(key=key):
+                self.assertEqual(item['category'], categories[key.partition('.')[0]])
+                self.assertIsInstance(item['section'], tuple)
 
     def test_closed_keys_and_semantic_rtcs(self):
         mod,bpy,ctx=fixture()
         expected = {
             'create': 'camera light_sun light_point light_spot light_area armature metaball volume '
-                      'grease_pencil speaker force_field',
-            'editor': 'outliner shader geometry_nodes compositor graph dopesheet nla text console uv',
+                      'grease_pencil speaker force_field geometry_nodes_modifier multi_stereo_rig stereo_camera',
+            'editor': 'outliner shader geometry_nodes compositor graph dopesheet nla text console uv '
+                      'geometry_groups shader_groups trax sequencer viewport shape nodes assets',
             'properties': 'object_transform modifier tool_settings attribute channel render',
-            'window': 'raise_main_window raise_application_windows',
+            'window': 'minimize_application raise_main_window raise_application_windows collection_membership '
+                      'partition_membership animation_layers field_weights deformer_links key_links pass_links '
+                      'camera_markers quick_rig ik_editor hair_curves stroke_paint create_stereo_layer '
+                      'stereo_eye_preview pose_assets ghosting_editor motion_trail channel_control light_centric '
+                      'object_centric render_flags shading_group home drivers render_layers stereo_editor '
+                      'stereo_group_editor light_editor display_layers file_paths hypergraph_hierarchy '
+                      'hypergraph_connections hypergraph_hierarchy.options hypergraph_connections.options '
+                      'asset_editor evaluation_graph modifier_profiler namespace_editor connection_editor '
+                      'component_editor attribute_spreadsheet',
+            'animation': 'create_snapshot create_snapshot.options update_snapshot',
+            'cache': 'fold_history paint_weights paint_weights.options append_pc2 append_pc2.options '
+                     'merge_pc2 merge_pc2.options trim_pc2_frames trim_pc2_frames.options replace_pc2_frames '
+                     'replace_pc2_frames.options create_pc2 create_pc2.options replace_pc2 replace_pc2.options '
+                     'refresh_archives unlink_geometry unlink_geometry.options disable_mesh_viewport enable_mesh_viewport',
+            'mash': 'connect_type_svg distribution_trails assign_solver shell_dynamics add_solver deform_points '
+                    'blend_mesh cache_network create_network create_network.options editor switch_output create_pivot '
+                    'bake_instancer mesh_from_points point_cloud_from_points distribute_on_points',
         }
         self.assertEqual(set(mod.ACTIONS),
                          {f'{prefix}.{key}' for prefix, keys in expected.items() for key in keys.split()})
@@ -79,8 +128,10 @@ class MenubarActionsTest(unittest.TestCase):
             'speaker': ('speaker_add', {}),
             'force_field': ('effector_add', {'type':'FORCE'}),
         }
+        self.assertEqual(list(mod._CREATES), list(expected))
+        additional = 'geometry_nodes_modifier multi_stereo_rig stereo_camera'.split()
         self.assertEqual([key for key in mod.ACTIONS if key.startswith('create.')],
-                         ['create.'+key for key in expected])
+                         ['create.' + key for key in (*expected, *additional)])
         for key,(name,props) in expected.items():
             with self.subTest(key=key):
                 self.assertEqual(mod.run(ctx,'create.'+key),{'FINISHED'})
@@ -102,11 +153,12 @@ class MenubarActionsTest(unittest.TestCase):
             'console': ('CONSOLE',None),
             'uv': ('IMAGE_EDITOR','UV'),
         }
+        self.assertEqual(list(mod._EDITORS), list(expected))
+        additional = 'geometry_groups shader_groups trax sequencer viewport shape nodes assets'.split()
         self.assertEqual([key for key in mod.ACTIONS if key.startswith('editor.')],
-                         ['editor.'+key for key in expected])
+                         ['editor.' + key for key in (*expected, *additional)])
         def create():
-            area=NS(type='VIEW_3D',spaces=NS(active=NS()))
-            ctx.window_manager.windows.append(NS(screen=NS(areas=[area])))
+            ctx.window_manager.windows.append(child_window(ctx.window))
             return {'FINISHED'}
         bpy.ops.wm.window_new.callback=create
         for key,(kind,subtype) in expected.items():
@@ -136,11 +188,75 @@ class MenubarActionsTest(unittest.TestCase):
         self.assertFalse(mod.available(ctx,'create.camera')[0])
         ctx.window_manager.windows=[ctx.window];bpy.ops.object.camera_add.allowed=False
         self.assertFalse(mod.available(ctx,'create.camera')[0])
+    def test_outliner_opens_once_then_reuses_or_cancels_without_retry(self):
+        mod, bpy, ctx = fixture()
+        target = child_window(ctx.window, 'BOTTOM')
+        lookup = bpy.ops.screen.axismeld_focus_outliner
+        def create():
+            ctx.window_manager.windows.append(target)
+            return {'FINISHED'}
+        bpy.ops.wm.window_new.callback = create
+        self.assertEqual(mod.run(ctx, 'editor.outliner'), {'FINISHED'})
+        self.assertEqual(target.screen.areas[0].type, 'OUTLINER')
+        header = target.screen.areas[0].regions[0]
+        self.assertEqual(header.alignment, 'TOP')
+        header.alignment = 'BOTTOM'  # User flips it after creation.
+        for result in ({'FINISHED'}, {'CANCELLED'}):
+            lookup.callback = lambda: result
+            self.assertEqual(mod.run(ctx, 'editor.outliner'), result)
+        self.assertEqual(len(bpy.ops.wm.window_new.calls), 1)
+        self.assertEqual(header.alignment, 'BOTTOM')
+        self.assertEqual(bpy.ops.wm.window_close.calls, [])
+        self.assertEqual(lookup.calls, [(('EXEC_DEFAULT', False), {'libraries': False})] * 3)
+        self.assertEqual(ctx.area.type, 'VIEW_3D')
+
+    def test_existing_reference_outliner_does_not_retarget_or_duplicate(self):
+        mod, bpy, ctx = fixture()
+        refs = importlib.import_module(PACKAGE + '.file_references')
+        lookup = bpy.ops.screen.axismeld_focus_outliner
+        for result in ({'FINISHED'}, {'CANCELLED'}):
+            lookup.callback = lambda: result
+            self.assertEqual(refs._editor(ctx), result)
+        self.assertEqual(lookup.calls, [(('EXEC_DEFAULT', False), {'libraries': True})] * 2)
+        self.assertEqual(bpy.ops.wm.window_new.calls, [])
+        self.assertEqual(bpy.ops.wm.window_close.calls, [])
+        self.assertEqual(ctx.area.type, 'VIEW_3D')
+
+    def test_new_editor_header_only_flips_visible_bottom_maya_child(self):
+        for case in ('bottom', 'top', 'hidden', 'no_header', 'blender', 'temporary', 'main'):
+            with self.subTest(case=case):
+                mod, bpy, ctx = fixture()
+                source, source_area, source_region = ctx.window, ctx.area, ctx.region
+                ctx.maya = case != 'blender'
+                window = child_window(None if case == 'main' else source,
+                                      'TOP' if case == 'top' else 'BOTTOM', visible=case != 'hidden')
+                window.screen.is_temporary = case == 'temporary'
+                area = window.screen.areas[0]
+                if case == 'no_header':
+                    area.regions.pop(0)
+                original = [r.alignment for r in area.regions]
+
+                def create():
+                    ctx.window_manager.windows.append(window)
+                    return {'FINISHED'}
+
+                bpy.ops.wm.window_new.callback = create
+                self.assertEqual(mod.run(ctx, 'editor.graph'), {'FINISHED'})
+                expected = ['TOP', 'TOP', 'BOTTOM', 'RIGHT'] if case == 'bottom' else original
+                self.assertEqual([r.alignment for r in area.regions], expected)
+                self.assertEqual(bpy.ops.screen.region_flip.calls,
+                                 [(('EXEC_DEFAULT', False), {})] * (3 if case == 'bottom' else 0))
+                self.assertEqual(area.type, 'GRAPH_EDITOR')
+                self.assertIs(ctx.window, source)
+                self.assertIs(ctx.area, source_area)
+                self.assertIs(ctx.region, source_region)
+                self.assertEqual(bpy.ops.wm.window_close.calls, [])
+
     def test_editor_changes_only_unique_new_window(self):
         mod,bpy,ctx=fixture();source=ctx.window
         extra=NS(screen=NS(areas=[NS(type='TEXT_EDITOR')]))
         ctx.window_manager.windows.append(extra)
-        target=NS(screen=NS(areas=[NS(type='VIEW_3D',spaces=NS(active=NS()))]))
+        target=child_window(ctx.window)
         def create():ctx.window_manager.windows.append(target);return {'FINISHED'}
         bpy.ops.wm.window_new.callback=create
         self.assertEqual(mod.run(ctx,'editor.geometry_nodes'),{'FINISHED'})

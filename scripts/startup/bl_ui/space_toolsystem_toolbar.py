@@ -369,8 +369,8 @@ class _defs_transform:
             if context.space_data != area.spaces.active or not active(context):
                 return
         else:
-            # Detached Tool pages have no usable WINDOW. Only the recorded origin may supply one.
-            owner = context.window.parent
+            # Dock-only pages have no usable WINDOW. The native resolver validates the source.
+            owner = context.window.parent or context.window
             resolve = getattr(area, 'axismeld_tool_source', None)
             if (not owner or not resolve or owner.workspace != context.workspace or
                     owner.scene != context.scene or owner.view_layer != context.view_layer):
@@ -394,8 +394,9 @@ class _defs_transform:
         column = layout.column(align=True)
         column.use_property_split = False
         column.use_property_decorate = False
-        narrow = context.region.width < 260 * context.preferences.system.ui_scale
-        strip = column if narrow else column.row(align=True)
+        width = context.region.width / context.preferences.system.ui_scale
+        narrow = width < 300
+        strip = column.split(factor=min(.48, 80 / max(1, width - 32)), align=True)
         help_text = _t(context, "Middle-click the mode to toggle. Status line snap targets take priority",
                        "中键单击模式开关步进吸附。状态行吸附目标优先")
         if kind == 'move':
@@ -404,8 +405,10 @@ class _defs_transform:
             detail = _t(context, "Absolute: one static object, one local axis. Otherwise relative",
                         "绝对步进仅限单个静态物体的单一本地轴，其余按相对步进")
         strip.context_string_set('axismeld_help', help_text + ' · ' + detail)
-        strip.prop(view, mode, text=_t(context, "Step Snap", "步进吸附"), translate=False)
-        value = strip.row(align=True)
+        strip.label(text=_t(context, "Step Snap", "步进吸附"), translate=False)
+        options = strip.row(align=True)
+        options.prop(view, mode, text="")
+        value = (column if narrow else options).row(align=True)
         value.enabled = selected != 'OFF'
         if kind == 'scale':
             value.context_string_set('axismeld_help', _t(

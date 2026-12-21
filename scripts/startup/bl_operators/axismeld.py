@@ -290,25 +290,17 @@ class AXISMELD_OT_command(Operator):
                 return {'PASS_THROUGH'}
             result = bpy.ops.view3d.axismeld_hotbox(
                 'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(
-                    context, include_workflows=False, bezier_root=root), tool_menu=root)
+                    context, include_workflows=False, direct_root=root), tool_menu=root)
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
-        if (self.command == MODEL_HOTBOX and context.mode == 'EDIT_MESH' and
-                event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'} and
-                not adapter.available(context, self.command)[0]):
-            if event.value != 'PRESS' or event.is_repeat or event.alt or event.oskey:
-                return {'PASS_THROUGH'}
-            root = modeling_root(context, allow_empty=True)
-            if not root:
-                return {'PASS_THROUGH'}
-            result = bpy.ops.view3d.axismeld_hotbox(
-                'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=root)
-            return {'FINISHED'} if 'RUNNING_MODAL' in result else result
-        if (self.command == MODEL_HOTBOX and context.mode == 'OBJECT' and
+        if (self.command == MODEL_HOTBOX and context.mode in {'EDIT_MESH', 'OBJECT'} and
                 event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'}):
             if event.value != 'PRESS' or event.is_repeat or event.alt or event.oskey:
                 return {'PASS_THROUGH'}
-            result = bpy.ops.view3d.axismeld_hotbox(
-                'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=OBJECT_ROOT)
+            root = OBJECT_ROOT if context.mode == 'OBJECT' else modeling_root(context, allow_empty=True)
+            if not root or not bpy.ops.view3d.axismeld_hotbox.poll():
+                return {'PASS_THROUGH'}
+            # Let the native picker decide which snapshot is actually needed.
+            result = bpy.ops.view3d.axismeld_hotbox('INVOKE_DEFAULT', tool_menu=root)
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         if self.command in {CREATE_HOTBOX, MODEL_HOTBOX} and (
                 event.value != 'PRESS' or event.is_repeat or event.alt or event.oskey or
@@ -472,12 +464,20 @@ class AXISMELD_OT_hotbox_refresh(Operator):
     component_rmb: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     control_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     personal_menu: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    modeling_menu: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
         wm = context.window_manager
         wm.axismeld_hotbox_snapshot = ''
         try:
-            if self.personal_menu:
+            if self.modeling_menu:
+                if (self.include_workflows or self.component_rmb or self.control_uid or self.personal_menu or
+                        self.modeling_menu != (OBJECT_ROOT if context.mode == 'OBJECT' else
+                                               modeling_root(context, allow_empty=True))):
+                    return {'CANCELLED'}
+                wm.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(
+                    context, include_workflows=False, direct_root=self.modeling_menu)
+            elif self.personal_menu:
                 from bl_ui.space_axismeld_layout import is_maya_panel
                 if (self.include_workflows or self.component_rmb or self.control_uid or
                         self.personal_menu not in interaction_keys.PERSONAL.values() or

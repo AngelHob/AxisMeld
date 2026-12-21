@@ -45,10 +45,13 @@ def current(context):
     return None
 
 
-def settings(tool):
-    props = tool.operator_properties('axismeld.append_polygon')
+def option_values(props):
     return Settings(props.divisions, props.planar, props.rotation if props.planar else 0.0,
                     props.corners if props.limit_points else 0, props.uv_mode)
+
+
+def settings(tool):
+    return option_values(tool.operator_properties('axismeld.append_polygon'))
 
 
 def mouse(context, event):
@@ -158,6 +161,18 @@ class Session:
             raise ValueError(_SOURCE)
         return frame
 
+    def menu_options(self, context, options):
+        # Only the marking menu writes the same choice to both the running operator
+        # and the workspace. Keep the original cage and every other source check.
+        if options == self.source[-1]:
+            return
+        frame = Frame(context)
+        if (self.drag is not None or frame.identity[:-1] != self.source[:-1] or
+                frame.options != options or (options.limit and options.limit < len(self.corners))):
+            raise ValueError(_SOURCE)
+        self.source = frame.identity
+        self._draw(context, frame)
+
     def clear(self, context):
         append_preview.clear(context)
         if self.status:
@@ -242,7 +257,9 @@ class Session:
             except ValueError as exc:
                 message = message or str(exc)
         active = self.corners[self.active] if self.active is not None else None
-        append_preview.show(context, borders=frame.borders(context), path=frame.positions(self.corners),
+        outline = frame.positions(self.corners)
+        self.can_planar = frame.options.planar or append_geometry.can_constrain(outline)
+        append_preview.show(context, borders=frame.borders(context), path=outline,
                             triangles=triangles, hover=frame.positions(added), active=active,
                             valid=not message, editing=self.editing or self.drag is not None)
         self._message(context, message)
@@ -280,6 +297,12 @@ class Session:
             return
         # Revalidate existing vertex indices before reusing any of them.
         frame = self.frame(context, final=True)
+        if frame.options.limit and len(previous[0]) > frame.options.limit:
+            self._draw(context, frame, message=_LIMIT)
+            return
+        if frame.options.planar and not append_geometry.can_constrain(frame.positions(previous[0])):
+            self._draw(context, frame, message=_PLANE)
+            return
         self._redo.pop()
         self.corners[:], self.steps[:] = previous
         self.editing = editing

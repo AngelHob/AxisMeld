@@ -7,6 +7,7 @@ from bpy.props import BoolProperty, IntProperty, StringProperty
 
 from axismeld import channel_key_clipboard as keys
 from axismeld.custom_axis import text
+from .space_axismeld_channel_host import source_view
 
 
 _ITEMS = {
@@ -29,8 +30,12 @@ def _source(context, mask):
     view = dock._channel_view(context, token)
     if mask & ~view[1]:
         return ''
-    selection = dock._all_key_targets(context, dock._channel_targets(context))
-    return repr((token, context.workspace.session_uid, view, mask, selection))
+    with source_view(context) as area:
+        if not area:
+            return ''
+        selection = dock._all_key_targets(context, dock._channel_targets(context))
+        return repr((token, context.workspace.session_uid, view, mask, selection,
+                     area.as_pointer(), area.spaces.active.as_pointer()))
 
 
 def draw(layout, context, mask):
@@ -68,7 +73,10 @@ def _get(operator, context, operation, *, connect=True):
     from . import space_axismeld_dock as dock
     try:
         if operator.source and operator.source == _source(context, operator.mask):
-            return keys.plan(context, dock._target(context), operator.mask, operation, connect=connect)
+            target = dock._target(context)
+            with source_view(context) as area:
+                if area and target and target == dock._target(context):
+                    return keys.plan(context, target, operator.mask, operation, connect=connect)
     except keys.Refused as error:
         operator.report({'WARNING'}, str(error))
         return None

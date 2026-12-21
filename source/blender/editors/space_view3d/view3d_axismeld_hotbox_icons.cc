@@ -133,6 +133,33 @@ constexpr IconMatch exact_icons[] = {
     {"selection.surface_point", ICON_SNAP_FACE_CENTER},
     {"selection.isoparm", ICON_SURFACE_NCURVE},
     {"selection.surface_hull", ICON_SURFACE_NSURFACE},
+    {"tools.bevel.segments", ICON_MOD_ARRAY},
+    {"tools.bevel.offset", ICON_MOD_OFFSET},
+    {"tools.bevel.width", ICON_ARROW_LEFTRIGHT},
+    {"tools.bevel.percent", ICON_SORTSIZE},
+    {"tools.bevel.depth", ICON_DRIVER_DISTANCE},
+    {"tools.bevel.absolute", ICON_FIXED_SIZE},
+    {"tools.bevel.clamp", ICON_CON_DISTLIMIT},
+    {"tools.bevel.miter", ICON_MOD_BEVEL},
+    {"tools.bevel.miter.sharp", ICON_SHARPCURVE},
+    {"tools.bevel.miter.patch", ICON_MESH_GRID},
+    {"tools.bevel.miter.arc", ICON_RNDCURVE},
+    {"tools.inset.outset", ICON_FULLSCREEN_ENTER},
+    {"tools.inset.even", ICON_ARROW_LEFTRIGHT},
+    {"tools.inset.individual", ICON_PIVOT_INDIVIDUAL},
+    {"tools.inset.relative", ICON_CON_SIZELIKE},
+    {"tools.extrude.region", ICON_MOD_SOLIDIFY},
+    {"tools.extrude.normals", ICON_NORMALS_FACE},
+    {"tools.extrude.individual", ICON_PIVOT_INDIVIDUAL},
+    {"tools.extrude.manifold", ICON_MOD_SKIN},
+    {"tools.extrude.cursor", ICON_CURSOR},
+    {"tools.append.uv", ICON_UV_DATA},
+    {"tools.append.uv.normalize", ICON_NORMALIZE_FCURVES},
+    {"tools.append.uv.unitize", ICON_UV_ISLANDSEL},
+    {"tools.append.uv.none", ICON_CANCEL},
+    {"tools.append.divisions", ICON_MOD_ARRAY},
+    {"tools.append.limit", ICON_LINENUMBERS_ON},
+    {"tools.append.planar", ICON_MESH_PLANE},
     {"tools.component_mask.points", ICON_SNAP_VERTEX},
     {"tools.component_mask.parameters", ICON_SNAP_MIDPOINT},
     {"tools.component_mask.lines", ICON_EDGESEL},
@@ -733,6 +760,13 @@ int hotbox_semantic_icon(const MenuNode &node)
   }
   if (node.id.starts_with("@scroll:")) {
     return node.id.ends_with(":previous") ? ICON_TRIA_UP : ICON_TRIA_DOWN;
+  }
+  /* Numeric choices use their value and radio indicator as the entire label. */
+  const auto &action = node.command.empty() ? node.id : node.command;
+  if (action.starts_with("tools.bevel.segments.") ||
+      action.starts_with("tools.append.divisions.") || action.starts_with("tools.append.limit."))
+  {
+    return ICON_NONE;
   }
   if (node.kind == MenuKind::Setting && node.command.starts_with("center.")) {
     if (const int icon = identity_icon(node.value)) {

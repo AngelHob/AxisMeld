@@ -1099,7 +1099,14 @@ class LayoutBuilder {
       // Match the actual Views center, not the width of the directory that opened
       // this ring. A 24px center with the same side padding leaves only 8px between
       // diagonal rows. Keep the gesture origin and vertical spacing unchanged.
-      const float center_width = widths.at("views") + padding;
+      const auto reference = widths.find("views");
+      if (reference == widths.end() || !std::isfinite(reference->second) ||
+          reference->second < 0.0f)
+      {
+        result.supported = false;
+        return;
+      }
+      const float center_width = reference->second + padding;
       MenuRect ring_anchor = anchor;
       ring_anchor.x += (anchor.width - center_width) / 2;
       ring_anchor.y += (anchor.height - 24) / 2;
@@ -1805,6 +1812,8 @@ std::optional<MenuBounds> tool_ring_marker(const MenuLayout &layout,
         belongs_to("tools.offset_loop") || belongs_to("tools.edge_slide") ||
         belongs_to("tools.quad_draw") || belongs_to("tools.connect") ||
         belongs_to("tools.target_weld") || belongs_to("tools.crease") ||
+        belongs_to("tools.bevel") || belongs_to("tools.inset") ||
+        belongs_to("tools.append") || belongs_to("tools.extrude") ||
         belongs_to("tools.component_mask") ||
         belongs_to("tools.polygon_mask")))
   {

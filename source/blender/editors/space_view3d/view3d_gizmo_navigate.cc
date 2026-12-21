@@ -6,6 +6,7 @@
  * \ingroup spview3d
  */
 
+#include "BLI_listbase.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_utildefines.hh"
 
@@ -277,7 +278,21 @@ static void WIDGETGROUP_navigate_draw_prepare(const bContext *C, wmGizmoGroup *g
     copy_v3_v3(navgroup->gz_array[GZ_INDEX_ROTATE]->matrix_offset[i], rv3d->viewmat[i]);
   }
 
-  const rcti *rect_visible = ED_region_visible_rect(region);
+  /* Only reserve space in the pane containing an enlarged right sidebar handle.
+   * Include the inset in the cached bounds so opening the sidebar resets it immediately. */
+  rcti bounds = *ED_region_visible_rect(region);
+  for (const AZone &az : CTX_wm_area(C)->actionzones) {
+    if (az.type == AZONE_REGION && az.edge == AE_LEFT_TO_TOPRIGHT && az.region &&
+        az.region->regiontype == RGN_TYPE_UI && (az.region->flag & RGN_FLAG_HIDDEN) &&
+        az.y2 - az.y1 > U.widget_unit && az.x2 == region->winrct.xmax &&
+        az.y1 >= region->winrct.ymin && az.y2 <= region->winrct.ymax)
+    {
+      /* The navigation buttons already leave a small margin at the right edge. */
+      bounds.xmax -= az.x2 - az.x1 - int(0.3f * U.widget_unit);
+      break;
+    }
+  }
+  const rcti *rect_visible = &bounds;
 
   /* Ensure types match so bits are never lost on assignment. */
   CHECK_TYPE_PAIR(navgroup->state.rv3d.viewlock, rv3d->viewlock);

@@ -1228,8 +1228,8 @@ ZH_HANS = {
         "在所选对边或相邻四边面上沿中点切割一次。首尾面使用对边。",
     "Only supported static modifier stacks on selected meshes. Restore only modifiers paused here during the current session. All views, render unchanged.":
         "仅适用于所选网格上受支持的静态修改器堆栈。只恢复本次会话中在此暂停的修改器。影响所有视图，不影响渲染。",
-    "Open linked libraries in a new Outliner window.":
-        "在新的大纲视图窗口中打开链接库。",
+    "Show linked libraries in a dedicated Outliner.":
+        "在专用大纲视图中显示链接库。",
     "Open the workspace menu to manage saved layouts.":
         "打开工作区菜单，管理已保存的布局。",
     "Parallel projection onto one open equal-weight patch. Only sampled points lie on the surface. Static polyline, no construction history.":

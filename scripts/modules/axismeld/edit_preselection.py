@@ -8,7 +8,7 @@ from bpy.types import Operator
 from .context_modeling_hotbox import MODEL_ROOTS, MODEL_MENU_COMMANDS, requires_explicit_selection
 
 
-def resolve_target(context, object_uid, mesh_uid, domain, index, topology):
+def resolve_target(context, object_uid, mesh_uid, domain, index, topology, *, preview_only=False):
     if (context.mode != 'EDIT_MESH' or domain not in range(3) or index < 0 or
             tuple(context.tool_settings.mesh_select_mode) != tuple(i == domain for i in range(3))):
         return None
@@ -18,7 +18,11 @@ def resolve_target(context, object_uid, mesh_uid, domain, index, topology):
             continue
         bm = bmesh.from_edit_mesh(obj.data)
         # Preselection is exclusively the empty-selection workflow, across all editing meshes.
-        if any(item.select for elements in (bm.verts, bm.edges, bm.faces) for item in elements):
+        query = getattr(bm, '_axm_menu_query_v1', None)
+        selected = query('ANY_SELECTED') if query is not None else None
+        if selected is None:
+            selected = any(item.select for elements in (bm.verts, bm.edges, bm.faces) for item in elements)
+        if selected:
             return None
         if str(obj.session_uid) != object_uid or str(obj.data.session_uid) != mesh_uid:
             continue
@@ -26,11 +30,20 @@ def resolve_target(context, object_uid, mesh_uid, domain, index, topology):
             return None
         if tuple(len(elements) for elements in (bm.verts, bm.edges, bm.faces)) != tuple(topology):
             return None
+        read = getattr(bm, '_axm_menu_preview_v1', None)
+        if preview_only and read is not None:
+            counts = read(domain, index)
+            if counts is None:
+                return None
+            target = {'root': MODEL_ROOTS[domain], 'counts': counts}
+            continue  # Other edit meshes must still be empty.
         elements = (bm.verts, bm.edges, bm.faces)[domain]
         elements.ensure_lookup_table()
         if index >= len(elements) or elements[index].hide:
             return None
         target = (obj, bm, elements[index], domain)
+        if preview_only:
+            target = preview(target)
     return target
 
 
@@ -119,11 +132,13 @@ class AXISMELD_OT_edit_preselection(Operator):
         from . import hotbox_runtime
         from .context_modeling_hotbox import modeling_menus
         from .hotbox_catalog import _node
-        target = resolve_target(context, self.object_uid, self.mesh_uid, self.domain, self.index, self.topology)
+        target = resolve_target(context, self.object_uid, self.mesh_uid, self.domain, self.index,
+                                self.topology, preview_only=not self.command)
         if target is None:
             return {'CANCELLED'}
         if not self.command:
-            context.window_manager.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(context, preselection=preview(target))
+            context.window_manager.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(
+                context, preselection=target, include_workflows=False, direct_root=MODEL_ROOTS[self.domain])
             return {'FINISHED'}
         allowed = set()
         pending = [modeling_menus(_node)[self.domain]]

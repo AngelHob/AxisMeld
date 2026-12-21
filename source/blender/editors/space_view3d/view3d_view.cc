@@ -1087,6 +1087,7 @@ static bool view3d_localview_exit(const Depsgraph *depsgraph,
   Object *camera_old = v3d->camera;
   Object *camera_new = v3d->localvd->camera;
 
+  axismeld_view_local_exit(*v3d, *area, frame_selected && depsgraph);
   v3d->local_view_uid = 0;
   v3d->camera = v3d->localvd->camera;
 

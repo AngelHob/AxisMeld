@@ -636,6 +636,11 @@ const EnumPropertyItem buttons_context_items[] = {
      ICON_SEQ_STRIP_MODIFIER,
      "Strip Modifiers",
      "Strip Modifier Properties"},
+    {BCONTEXT_AXISMELD_CHANNEL,
+     "AXISMELD_CHANNEL",
+     ICON_OPTIONS,
+     "Common",
+     "Channel Box, Modifiers and Layer Editor"},
     {0, nullptr, 0, nullptr, nullptr},
 };
 
@@ -3646,6 +3651,10 @@ static const EnumPropertyItem *rna_SpaceProperties_context_itemf(bContext * /*C*
     RNA_enum_items_add_value(&item, &totitem_added, buttons_context_items, tab);
     add_separator = true;
 
+    /* Common has a different meaning from Blender's general-purpose label. */
+    if (tab == BCONTEXT_AXISMELD_CHANNEL) {
+      item[totitem_added - 1].name = CTX_IFACE_("AxisMeld Maya Workspace", "Common");
+    }
     /* Add the object data icon dynamically for the data tab. */
     if (tab == BCONTEXT_DATA) {
       (item + totitem_added - 1)->icon = sbuts->dataicon;
@@ -8772,7 +8781,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
 static void rna_def_space_properties_filter(StructRNA *srna)
 {
   /* Order must follow `buttons_context_items`. */
-  constexpr std::array<StringRefNull, BCONTEXT_TOT> filter_items = {
+  constexpr std::array<StringRefNull, BCONTEXT_TOT - 1> filter_items = {
       "show_properties_tool",           "show_properties_render",
       "show_properties_output",         "show_properties_scene",
       "show_properties_view_layer",     "show_properties_compositor",
@@ -8786,7 +8795,7 @@ static void rna_def_space_properties_filter(StructRNA *srna)
       "show_properties_strip_modifier",
   };
 
-  for (const int i : IndexRange(BCONTEXT_TOT)) {
+  for (const int i : IndexRange(filter_items.size())) {
     EnumPropertyItem item = buttons_context_items[i];
     const int value = (1 << item.value);
     StringRefNull prop_name = filter_items[i];

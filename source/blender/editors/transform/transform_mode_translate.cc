@@ -36,6 +36,7 @@
 #include "BKE_unit.hh"
 
 #include "ED_screen.hh"
+#include "ED_view3d.hh"
 
 #include "BLT_translation.hh"
 
@@ -78,7 +79,18 @@ struct TranslateCustomData {
   float3 snap_target_grid;
   bool individual_grid_drag;
   float redo_grid[3];
+  char readout[UI_MAX_DRAW_STR];
 };
+
+const char *axismeld_translation_readout(const TransInfo *t)
+{
+  /* Snap-source editing temporarily replaces the mode data, even during a translation. */
+  if (t->mode_info != &TransMode_translate || !t->custom.mode.data) {
+    return nullptr;
+  }
+  const auto *data = static_cast<const TranslateCustomData *>(t->custom.mode.data);
+  return data->readout[0] ? data->readout : nullptr;
+}
 
 /** \} */
 
@@ -764,7 +776,8 @@ static void applyTranslation(TransInfo *t)
     }
   }
 
-  individual_grid_steps(t, *static_cast<TranslateCustomData *>(t->custom.mode.data));
+  auto &data = *static_cast<TranslateCustomData *>(t->custom.mode.data);
+  individual_grid_steps(t, data);
   applyTranslationValue(t, global_dir);
 
   /* Evil hack - redo translation if clipping needed. */
@@ -787,7 +800,20 @@ static void applyTranslation(TransInfo *t)
     t->tsnap.flag = saved_flag;
     state.live_applying = false;
   }
-  ED_area_status_text(t->area, (str[0] == '\0') ? nullptr : str);
+  if (t->spacetype == SPACE_VIEW3D && (t->flag & T_MODAL) && t->draw_handle_pixel &&
+      t->region->regiontype == RGN_TYPE_WINDOW && ED_view3d_axismeld_maya_panel(t->context))
+  {
+    if (!data.readout[0]) {
+      /* Clear a preceding rotate/scale message once. The status bar keeps its key hints. */
+      ED_area_status_text(t->area, nullptr);
+    }
+    STRNCPY_UTF8(data.readout, str);
+    ED_region_tag_redraw(t->region);
+  }
+  else {
+    data.readout[0] = '\0';
+    ED_area_status_text(t->area, (str[0] == '\0') ? nullptr : str);
+  }
 }
 
 static void applyTranslationMatrix(TransInfo *t, float mat_xform[4][4])

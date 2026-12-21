@@ -19,6 +19,9 @@ from types import SimpleNamespace
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools/axismeld'))
+import preview_version as preview
+
 sys.path.insert(0, str(ROOT / 'tools/utils'))
 sys.path.insert(0, str(ROOT / 'tests/python'))
 from axismeld_native_preview_audit import (
@@ -87,6 +90,7 @@ def check_source(args):
                      'CMakeLists.txt', 'build_files', 'source', 'intern', 'extern', 'scripts', 'release',
                      'locale', LIBRARY, 'COPYING', 'tools/utils/axismeld_native_preview_audit.py',
                      'tools/axismeld/windows_delivery.py', 'tools/axismeld/verify_windows_build.ps1',
+                     'tools/axismeld/preview_version.py',
                      'tests/python/axismeld_hotbox_ui_runner.py', 'tests/python/axismeld_test_environment.py'),
              'Uncommitted runtime, build or delivery changes')
     args.library = git(args.repo, 'rev-parse', args.source + ':' + LIBRARY).decode().strip()
@@ -270,6 +274,7 @@ def make_manifest(args, selected, stage, proof):
     url = SOURCE_URL + source
     readme = f"""AxisMeld Windows x64
 {args.tag}
+AxisMeld {args.project_version}
 Source / 源码 {url}
 Blender upstream / Blender 基线 {UPSTREAM}
 Windows libraries / Windows 依赖 {args.library}
@@ -294,6 +299,7 @@ https://angelhob.github.io/AxisMeld/
     (stage / README).write_text(readme, encoding='utf-8', newline='\n')
     manifest = {
         'schemaVersion': 1, 'buildId': args.tag, 'sourceCommit': source, 'nativeSourceCommit': source,
+        'projectVersion': args.project_version,
         'nativeSourceCommitMeaning': 'Matching native and Python source identified by the build receipt.',
         'nativeSource': url, 'nativeBuildId': args.tag, 'previousBuildId': args.previous_tag,
         'previousSourceCommit': args.previous_source, 'upstreamCommit': UPSTREAM, 'source': url,
@@ -332,6 +338,39 @@ def stage_payload(candidate, stage, cleanup):
     return sorted(excluded)
 
 
+def committed_version(repo, source, *, historical=False):
+    identity = git(repo, 'show', source + ':' + preview.IDENTITY).decode('utf-8')
+    return preview.source_version(identity, historical=historical)
+
+
+def check_package_version(args):
+    version = committed_version(args.repo, args.source)
+    need(args.tag == preview.tag_for(version), 'Expected --tag ' + preview.tag_for(version))
+    if not args.rehearsal:
+        need(args.previous_source and args.previous_tag, 'Supply the previous release source and tag')
+        previous = (preview.LAST_LEGACY_VERSION if args.previous_source == preview.LAST_LEGACY_SOURCE
+                    else committed_version(args.repo, args.previous_source))
+        need(args.previous_tag == preview.tag_for(previous), 'Previous source and tag differ')
+        tags = git(args.repo, 'tag', '--list', 'axismeld-*-preview').decode().splitlines()
+        # A source checkout may lack tags. The committed testing site still identifies its release.
+        site = json.loads(git(args.repo, 'show', args.source + ':tools/testing_site/config.json'))
+        if site.get('releaseUrl'):
+            need(site['buildId'] == preview.tag_for(preview.LAST_LEGACY_VERSION) or
+                 preview.TAG_PATTERN.fullmatch(site['buildId']), 'Unexpected published preview tag')
+            tags.append(site['buildId'])
+        preview.check_increase(version, args.previous_tag, tags)
+    return version
+
+
+def check_candidate_version(args):
+    temp = args.work / 'candidate-identity'
+    temp.mkdir()
+    command(args, 'candidate-version', [args.candidate / NATIVE_EXE, '--version'], isolated_environment(temp))
+    lines = (args.work / 'candidate-version.log').read_text(encoding='utf-8', errors='replace').splitlines()
+    need(lines and preview.line_pattern(args.project_version).fullmatch(lines[0]),
+         'Candidate --version differs from ' + args.project_version)
+
+
 def stage_package(args):
     need(re.fullmatch('axismeld-[a-z0-9][a-z0-9.-]*-preview', args.tag), 'Unexpected tag format')
     need(bool(args.previous_tag) == bool(args.previous_source), 'Supply both previous tag and source')
@@ -339,6 +378,7 @@ def stage_package(args):
         need(re.fullmatch('[a-f0-9]{40}', args.previous_source) and
              re.fullmatch('axismeld-[a-z0-9][a-z0-9.-]*-preview', args.previous_tag), 'Invalid previous release')
         git(args.repo, 'merge-base', '--is-ancestor', args.previous_source, args.source)
+    args.project_version = check_package_version(args)
     proof = evidence(args)
     build_record = read(args.build_receipt)
     build_step = next(step for step in build_record['steps'] if step['stage'] == 'build')
@@ -347,6 +387,7 @@ def stage_package(args):
     candidate = args.candidate
     need(not (candidate / MANIFEST).exists() and not (candidate / README).exists(), 'Old package in candidate')
     selected = audit_install(args, candidate, 'candidate')
+    check_candidate_version(args)
     cleanup = set(selected['staging_todo']) - {'ADD copying.txt FROM source COPYING'}
     stage = args.tools / 'stage' / PREFIX
     excluded = stage_payload(candidate, stage, cleanup)
@@ -387,7 +428,8 @@ def regression(args, extracted, executable):
     temp.mkdir()
     env = isolated_environment(temp)
     command(args, 'windows-identity', ['pwsh', '-NoProfile', '-NonInteractive', '-File',
-            args.repo / 'tools/axismeld/verify_windows_build.ps1', '-InstallDir', runtime], env)
+            ROOT / 'tools/axismeld/verify_windows_build.ps1', '-InstallDir', runtime,
+            '-SourceDir', args.repo, '-ExpectedVersion', args.project_version], env)
     expression = ("import bpy, axismeld, os; from pathlib import Path; "
                   "root=Path(bpy.app.binary_path).resolve().parent; "
                   "assert Path(axismeld.__file__).resolve().is_relative_to(root); "
@@ -417,12 +459,17 @@ def deliver(args):
     if args.action == 'package':
         staged, proof, excluded = stage_package(args)
     extracted, result, manifest = readback(args)
+    if args.action == 'verify':
+        args.project_version = committed_version(args.repo, args.source, historical=True)
+    if args.project_version != preview.LEGACY_BINARY:
+        preview.check_manifest(manifest, args.project_version)
     if args.action == 'package':
         check_source(args)
         need(staged['manifest_sha256'] == result['manifest_sha256'] and
              staged['files_count'] == result['files_count'] and manifest['buildId'] == args.tag and
              proof == evidence(args), 'Changed input during packaging')
         package = dict(status='REHEARSAL_PASS' if args.rehearsal else 'STATIC_PACKAGE_PASS', tag=args.tag,
+                       projectVersion=args.project_version,
                        sourceCommit=args.source, nativeSourceCommit=args.source, binarySha256=args.binary_sha256,
                        executable=result['executable'],
                        previousSourceCommit=args.previous_source, upstreamCommit=UPSTREAM, archive=str(args.archive),
@@ -438,6 +485,7 @@ def deliver(args):
          'Artifact changed during verification')
     return dict(status='PASS' if set(gui) == SUITES.keys() else 'PARTIAL_PASS',
                 action=args.action, rehearsal=manifest['build'].get('rehearsal', False), tag=manifest['buildId'],
+                projectVersion=args.project_version,
                 sourceCommit=args.source, binarySha256=args.binary_sha256, archiveSha256=args.sha256,
                 executable=result['executable'],
                 manifestSha256=result['manifest_sha256'], resourceFingerprint=result['resource_fingerprint'],

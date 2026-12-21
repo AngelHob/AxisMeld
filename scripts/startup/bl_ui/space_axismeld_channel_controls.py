@@ -12,6 +12,7 @@ from mathutils import Matrix, Vector
 
 from axismeld import channel_actions
 from . import space_axismeld_channel_preview as preview
+from .space_axismeld_channel_host import channel_area, is_host, source_area
 from .space_axismeld_layout import _t, is_maya_panel
 
 
@@ -38,7 +39,9 @@ def reset():
 
 
 def _key(context):
-    return context.screen.session_uid, context.space_data.as_pointer()
+    area = channel_area(context) if context.area and context.area.type == 'VIEW_3D' else None
+    space = area.spaces.active if area else context.space_data
+    return context.screen.session_uid, space.as_pointer()
 
 
 def settings(context):
@@ -59,7 +62,7 @@ def empty_display_source(context):
     """Display preferences are per view. Never pass this stamp to channel actions."""
     from .space_axismeld_dock import _CHANNEL, _current, _target
     area = context.area
-    if (not area or area.type != 'VIEW_3D' or not is_maya_panel(context) or
+    if (not is_host(context) or not is_maya_panel(context) or
             context.mode not in {'OBJECT', 'POSE'} or _target(context) is not None or
             _current(area) != _CHANNEL):
         return ''
@@ -74,11 +77,14 @@ def save(context, prefs):
     else:
         if key not in _VIEWS:
             live = {(scr.session_uid, space.as_pointer()) for scr in bpy.data.screens
-                    for area in scr.areas for space in area.spaces if space.type == 'VIEW_3D'}
+                    for area in scr.areas for space in area.spaces if space.type in {'VIEW_3D', 'PROPERTIES'}}
             for stale in _VIEWS.keys() - live:
                 del _VIEWS[stale]
         _VIEWS[key] = prefs
     context.area.tag_redraw()
+    area = source_area(context)
+    if area and area != context.area:
+        area.tag_redraw()
 
 
 _NAMES = (
@@ -117,7 +123,7 @@ class AXISMELD_OT_channel_names(Operator):
     source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
-        if (not context.area or context.area.type != 'VIEW_3D' or not is_maya_panel(context) or
+        if (not is_host(context) or not is_maya_panel(context) or
                 not self.source or (self.source != _token(context) and self.source != empty_display_source(context))):
             return {'CANCELLED'}
         prefs = settings(context)
@@ -161,7 +167,7 @@ class AXISMELD_OT_channel_controls(Operator):
 
     @classmethod
     def poll(cls, context):
-        return bool(context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context) and
+        return bool(is_host(context) and is_maya_panel(context) and
                     not context.area.axismeld_channel_detached and context.mode in {'OBJECT', 'POSE'})
 
     @classmethod

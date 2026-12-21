@@ -1,6 +1,20 @@
-# 主界面交互开发索引 · R251–R917
+# 主界面交互开发索引 · R251–R933
 
 从操作入口查源码。轮次见[修改日志](../CHANGELOG.md)。下列按键指 Maya 布局与预设的默认行为，实际绑定从[命令定义](../../scripts/modules/axismeld/commands.py)追到[键图生成与冲突处理](../../scripts/modules/axismeld/keymap.py)。用户改键、禁用和原生占用可能改变入口。
+
+## 0.1.1 更新
+
+以下改动优先于旧布局说明。见[交互验收](../compatibility/2026-12-21-interaction-acceptance.md)与[试用版版本约束](2026-12-21-preview-version.md)。
+
+| 入口 | 设计与实现边界 |
+|---|---|
+| R926–927 建模 | [按工具切换菜单](2026-12-21-mesh-current-menus.md) · [Shift+右键响应](2026-12-21-modeling-hotbox-latency.md) |
+| R928–930 工具和窗口菜单 | [固定工具栏](2026-12-21-window-toolbox.md) · [工具列表](2026-12-21-toolbox-tools.md) · [分离菜单](2026-12-21-menu-palette-parity.md) · [唯一大纲](2026-12-21-single-outliner.md) |
+| R931 3D 视区 | [标题栏](2026-12-21-editor-selector.md) · [F 聚焦](2026-12-21-frame-empty-selection.md) · [局部视图与热盒](2026-12-21-local-hotbox-views.md) · [变换读数](2026-12-21-transform-readout.md) |
+| R932 属性与侧栏 | [常用页及原生侧栏](2026-12-21-common-properties.md) · [分栏命中](2026-12-21-channel-stack-properties.md) · [大纲与工具设置](2026-12-21-outliner-tool-tab.md) |
+| R933 窗口布局 | [三种区域、浮动和回并](2026-12-21-editor-containers.md) · [原生停靠实现](../../source/blender/editors/screen/screen_dock.cc) |
+
+## 既有入口
 
 | 窗口、菜单与热盒 | 先看哪里 | 接手时保留 |
 |---|---|---|

@@ -32,5 +32,7 @@ constexpr int maya_tab_height = 21;
 constexpr int maya_shelf_height = 45;
 constexpr int maya_rail_width = 35;
 constexpr int maya_view_header = 22;
+constexpr int maya_toolbox_width = 44;
+constexpr char maya_toolbox_hidden[] = "axismeld_toolbox_hidden";
 
 }  // namespace blender

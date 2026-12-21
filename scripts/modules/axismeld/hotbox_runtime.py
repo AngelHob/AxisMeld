@@ -30,7 +30,7 @@ from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJ
 from .modeling_common import CAMERA_CLEAR
 from .modeling_registry import SPECS as MODELING_SPECS
 from .modeling_mesh import VERTEX_BAKE
-from .hotbox_catalog import default_catalog, command_policy, CONTROL_UNAVAILABLE_INDICATORS
+from .hotbox_catalog import default_catalog, direct_catalog, command_policy, CONTROL_UNAVAILABLE_INDICATORS
 from . import hotbox_tear, mask_menu
 from .maya_menu_catalog import MAYA_ROW_IDS, MAYA_ROW_INDICATORS, MAYA_ADAPTATION_REASONS
 from .maya_menu_reference import UNAVAILABLE_INDICATORS as MAYA_UNAVAILABLE_INDICATORS
@@ -380,7 +380,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row='', control_
             return viewport_actions.run(context, command)
         if viewport_actions.shading_block(context, command):
             return {'CANCELLED'}
-        if command == TOOL_SETTINGS and getattr(context.area, 'axismeld_tool_settings_detached', False):
+        if (command == TOOL_SETTINGS and getattr(context.area, 'axismeld_tool_settings_detached', False) and
+                not getattr(context.area, 'axismeld_outliner_tool', False)):
             return {'CANCELLED'} if polygon_row else _focus_detached_tool(context)
         available, _reason = adapter.available(context, command)
         if not available:
@@ -1354,15 +1355,15 @@ _CAPABILITY_REASONS = {
 }
 
 
-def _apply_runtime_capabilities(context, menus, *, preselection=None, component_actions=False):
+def _apply_runtime_capabilities(context, menus, *, preselection=None, component_actions=False, direct_root=None):
     # Importing adapter imports bpy, so keep it out of module initialization and pure tests.
     from . import adapter
 
     # One construction only: aliases share selected-domain counts. Dispatch does
     # not receive this cache and always validates the current scene/selection.
     capability_cache = {'mesh_selection': [preselection['counts']]} if preselection else {}
-    active_model_root = preselection['root'] if preselection else None
-    model_root_resolved = bool(preselection)
+    active_model_root = preselection['root'] if preselection else direct_root
+    model_root_resolved = active_model_root is not None
     mixed_projection = projection_targets(context)
     pending = list(menus)
     while pending:
@@ -1505,14 +1506,15 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             node['label'] = iface(node['label']) + (' (' + iface(target) + ')' if target else '')
         elif node['command'] in {viewport_actions.REFERENCE_PANEL, viewport_actions.EDIT_LAYOUTS}:
             from .translations import iface
-            node['label'] = iface('Linked Libraries (New Window)' if node['command'] == viewport_actions.REFERENCE_PANEL
+            node['label'] = iface('Linked Libraries' if node['command'] == viewport_actions.REFERENCE_PANEL
                                   else 'Manage Workspace Layouts...')
         scope = _polygon_scope(identifier, node['command'])
         if scope:
             from . import polygon_display
             enabled = (context.mode == 'OBJECT' and (scope != 'ALL' or not context.selected_objects) and
-                       polygon_display.allowed(context, node['command'], scope))
-            reason = '' if enabled else polygon_display.unavailable_reason(context, node['command'], scope)
+                       polygon_display.allowed(context, node['command'], scope, cache=capability_cache))
+            reason = '' if enabled else polygon_display.unavailable_reason(
+                context, node['command'], scope, cache=capability_cache)
         elif node['command'] in hotbox_generate.COMMANDS:
             enabled, reason = hotbox_generate.available(context, node['command'], cache=capability_cache)
         elif node['command'] in hotbox_uv.COMMANDS:
@@ -1524,7 +1526,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                 context, node['command'], cache=capability_cache)
         elif (node['command'] in menubar_actions.HOTBOX_WINDOWS or
               node['command'] in menubar_actions.HOTBOX_CREATES):
-            if node['command'] in menubar_actions.WINDOW_EDITOR_ROWS and node['command'].startswith('editor.'):
+            if (node['command'] in menubar_actions.WINDOW_EDITOR_ROWS and
+                    node['command'].startswith('editor.') and node['command'] != 'editor.outliner'):
                 from .translations import iface
                 node['label'] = iface(node['label']) + ' (' + iface('New Window') + ')'
             enabled, reason = menubar_actions.available(context, node['command'], hotbox=True)
@@ -1611,7 +1614,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
         if node['command'] in MODELING_SPECS:
             if enabled and node['command'] in VERTEX_BAKE:
                 node['reason'] = MODELING_SPECS[node['command']].difference
-            state = (polygon_display.state(context, node['command'], scope) if scope else
+            state = (polygon_display.state(context, node['command'], scope, cache=capability_cache) if scope else
                      adapter.modeling_adapter.command_state(context, node['command']))
             if state is not None:
                 node['indicator'], node['checked'] = state
@@ -1680,10 +1683,41 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
     return menus
 
 
+_DIRECT_MENUS = {**MODEL_COMPANION_MAP, OBJECT_ROOT: OBJECT_MENU, CREATE_ROOT: CREATE_MENU}
+
+
+def _direct_snapshot(context, root, preselection):
+    # Shift-RMB never displays Space rows, recent items, workspace lists or
+    # personal zones. Resolve only the menu that native hit-testing can reach.
+    if root in _DIRECT_MENUS:
+        menus = direct_catalog(root, _DIRECT_MENUS[root])
+        _apply_runtime_capabilities(context, menus, preselection=preselection, direct_root=root)
+    elif root in (bezier_hotbox.ANCHOR, bezier_hotbox.HANDLE):
+        menus = direct_catalog(None, None)
+        bezier_hotbox.attach(context, menus, root)
+    else:
+        raise ValueError('Unknown direct modeling menu')
+    settings = dict(_settings, center_rmb_popups=False,
+                    rows=[row for row in _settings['rows'] if row not in hotbox_workflow.EXTRA_ROWS],
+                    center_buttons=dict.fromkeys(marking_profile.BUTTONS))
+    settings.pop('zone_buttons', None)
+    # The document is already private. Serialize once through the normal, strict
+    # validator. The public make_snapshot still makes a defensive copy.
+    return serialize_snapshot({'schema_version': 1, 'generation': _next_generation(),
+                               'settings': settings, 'menus': menus})
+
+
 def snapshot(context, *, preselection=None, include_empty_rmb=False, include_workflows=True,
              component_actions=False, control_shape=None, control_target=None, bezier_root=None,
-             personal_menu=None):
+             personal_menu=None, direct_root=None):
     """Return a capability-resolved snapshot for a live Blender context."""
+    if direct_root is not None:
+        if (include_workflows or include_empty_rmb or component_actions or control_shape is not None or
+                control_target is not None or personal_menu is not None or bezier_root is not None or
+                (preselection is not None and (direct_root not in MODEL_ROOTS or
+                                               preselection.get('root') != direct_root))):
+            raise ValueError('Invalid direct modeling menu request')
+        return _direct_snapshot(context, direct_root, preselection)
     if personal_menu is not None and (
             personal_menu not in marking_profile.CUSTOM or include_workflows or
             preselection is not None or include_empty_rmb or component_actions or

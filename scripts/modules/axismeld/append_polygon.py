@@ -109,6 +109,9 @@ class AXISMELD_OT_append_polygon(bpy.types.Operator):
     bl_options = {'UNDO', 'BLOCKING'}
 
     axismeld_confirm_on_switch: BoolProperty(default=True, options={'SKIP_SAVE', 'HIDDEN'})
+    # Negative while a corner drag owns the pointer. Never persist a stroke in the tool.
+    axismeld_menu_points: IntProperty(default=-1, options={'SKIP_SAVE', 'HIDDEN'})
+    axismeld_menu_planar: BoolProperty(default=True, options={'SKIP_SAVE', 'HIDDEN'})
     divisions: IntProperty(name='Divisions per Edge', min=1, max=64, default=1)
     planar: BoolProperty(name='Keep New Faces Planar', default=True)
     rotation: FloatProperty(name='Rotation Angle', subtype='ANGLE', min=-pi, max=pi, default=0.0)
@@ -131,6 +134,10 @@ class AXISMELD_OT_append_polygon(bpy.types.Operator):
             return {'PASS_THROUGH'}
         try:
             self._stroke = append_session.Session(context, append_session.mouse(context, event))
+            tool = append_session.current(context).operator_properties(self.bl_idname)
+            for name in ('divisions', 'planar', 'rotation', 'limit_points', 'corners', 'uv_mode'):
+                setattr(self, name, getattr(tool, name))
+            self.axismeld_menu_points = len(self._stroke.corners)
             context.window_manager.modal_handler_add(self)
             return {'RUNNING_MODAL'}
         except append_session.ERRORS as error:
@@ -155,11 +162,13 @@ class AXISMELD_OT_append_polygon(bpy.types.Operator):
 
     def modal(self, context, event):
         try:
-            if event.type == 'WINDOW_DEACTIVATE' or event.type == 'ESC':
+            if event.type == 'WINDOW_DEACTIVATE' or (
+                    event.type == 'ESC' and event.value == 'PRESS' and not event.is_repeat):
                 return self._end(context)
             stroke = self._stroke
             if not append_session.current(context):
                 return self._end(context)
+            stroke.menu_options(context, append_session.option_values(self))
             if stroke.snap_event(context, event):
                 return {'RUNNING_MODAL'}
             if event.alt or event.type in {'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'TRACKPADPAN', 'TRACKPADZOOM',
@@ -202,6 +211,12 @@ class AXISMELD_OT_append_polygon(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         except append_session.ERRORS as error:
             return self._end(context, error)
+        finally:
+            points = -1 if self._stroke.drag is not None else len(self._stroke.corners)
+            if points != self.axismeld_menu_points:
+                self.axismeld_menu_points = points
+            if self._stroke.can_planar != self.axismeld_menu_planar:
+                self.axismeld_menu_planar = self._stroke.can_planar
 
 
 classes = (AXISMELD_OT_append_hover, AXISMELD_OT_append_polygon)

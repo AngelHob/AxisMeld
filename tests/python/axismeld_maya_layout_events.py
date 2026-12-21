@@ -53,6 +53,14 @@ def region(owner, kind):
     return item
 
 
+def main_toolbox(win):
+    assert win.axismeld_toolbox_visible
+    owner, = [a for a in win.global_areas if a.type == 'TOPBAR' and any(r.type == 'TOOLS' for r in a.regions)]
+    assert not any(r.type == 'TOOLS' and r.width > 1 and r.height > 1
+                   for a in win.screen.areas if a.type in {'VIEW_3D', 'OUTLINER'} for r in a.regions)
+    return region(owner, 'TOOLS')
+
+
 def signature(win):
     return sorted((a.type, a.ui_type) for a in win.screen.areas)
 
@@ -71,7 +79,7 @@ def check_layout(win, label):
     assert win.workspace.get('axismeld_maya_layout') == 1
     view, left, timeline = (area(win, kind) for kind in ('VIEW_3D', 'OUTLINER', 'DOPESHEET_EDITOR'))
     assert len(win.screen.areas) == 3 and timeline.ui_type == 'TIMELINE', signature(win)
-    toolbar = region(left, 'TOOLS')
+    toolbar = main_toolbox(win)
     outliner = region(left, 'WINDOW')
     main = region(view, 'WINDOW')
     dock = region(view, 'UI')
@@ -126,6 +134,7 @@ def editor_windows(win):
     assert layout._TARGETS.keys() == EDITORS.keys() and len(EDITORS) == 24
     assert [len(items) for _, _, items in layout._GROUPS] == [5, 4, 5, 4, 3, 3]
     source = win.screen.as_pointer()
+    outliner = area(win, 'OUTLINER').as_pointer()
     original = signature(win)
     active = bpy.context.active_object.name
     for key, expected in EDITORS.items():
@@ -133,6 +142,13 @@ def editor_windows(win):
         with bpy.context.temp_override(window=win):
             assert bpy.ops.axismeld.open_editor(editor=key) == {'FINISHED'}, key
         yield from settle(3)
+        if key == 'OUTLINER':
+            assert list(wm.windows) == [win] and win.screen.as_pointer() == source
+            current = area(win, key)
+            assert current.as_pointer() == outliner and (current.type, current.ui_type) == expected
+            assert signature(win) == original and bpy.context.active_object.name == active
+            print('PASS editor reuse', key, flush=True)
+            continue
         child, = [w for w in wm.windows if w != win]
         assert child.screen.as_pointer() != source
         assert signature(child) == [expected], (key, signature(child), expected)
@@ -297,7 +313,7 @@ def narrow_header(win):
 def viewport_events(win):
     view = area(win, 'VIEW_3D')
     content = region(view, 'WINDOW')
-    tools = region(area(win, 'OUTLINER'), 'TOOLS')
+    tools = main_toolbox(win)
     scale = bpy.context.preferences.system.ui_scale
     pointer = [content.x + content.width // 2, content.y + content.height // 2]
 
@@ -334,7 +350,7 @@ def viewport_events(win):
             x = round(56 * scale)
             y = view.y + view.height + round(24 * scale)
         else:
-            # Four contiguous buttons, with a 1.55 UI row height.
+            # Fixed buttons precede the dynamic mode tools, with a 1.55 UI row height.
             x = tools.x + tools.width // 2
             y = tools.y + tools.height - round((22 + 31 * row) * scale)
         before = (tool(), owners())

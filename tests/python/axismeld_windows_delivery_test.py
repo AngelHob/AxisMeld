@@ -133,13 +133,17 @@ class DeliveryTests(unittest.TestCase):
         stage = self.root / 'stage'
         stage.mkdir()
         (stage / 'AxisMeld.exe').write_bytes(b'MZ')
-        args = SimpleNamespace(source=self.source, tag='axismeld-test-preview', library='a' * 40,
-                               previous_tag=None, previous_source=None, binary_sha256=wd.digest(stage / 'AxisMeld.exe'),
+        args = SimpleNamespace(source=self.source, tag='axismeld-0.1.1-preview', library='a' * 40,
+                               project_version='0.1.1',
+                               previous_tag=wd.preview.tag_for(wd.preview.LAST_LEGACY_VERSION),
+                               previous_source=wd.preview.LAST_LEGACY_SOURCE, binary_sha256=wd.digest(stage / 'AxisMeld.exe'),
                                build_flags={}, rehearsal=False)
         wd.make_manifest(args, {'resources': [], 'resource_fingerprint': 'f' * 64,
                                 'startup_source_sha256': 'a' * 64}, stage, {})
         manifest = wd.read(stage / wd.MANIFEST)
         self.assertEqual(manifest['executable'], 'AxisMeld.exe')
+        self.assertEqual(manifest['projectVersion'], args.project_version)
+        wd.preview.check_manifest(manifest, args.project_version)
         readme = (stage / wd.README).read_text(encoding='utf-8')
         self.assertIn('启动 AxisMeld.exe', readme)
         self.assertIn('Run AxisMeld.exe', readme)

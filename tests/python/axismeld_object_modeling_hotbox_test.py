@@ -84,32 +84,55 @@ class ObjectModelingTest(unittest.TestCase):
         self.assertEqual(len(roots), 1, 'Object modeling root is missing')
         root = roots[0]
         self.assertEqual(root['presentation'], 'radial')
+        self.assertEqual(len(root['children']), 8)
         self.assertEqual({n['direction']: n['command'] for n in root['children'] if n['kind'] == 'command'}, {
-            'N': 'tool.mesh_target_weld', 'E': 'tool.object_mesh_poly_build',
-            'SW': 'tool.object_mesh_loopcut', 'W': 'tool.object_mesh_knife'})
-        gaps = [n for n in root['children'] if n['kind'] == 'disabled']
-        self.assertEqual({n['direction'] for n in gaps}, {'NE', 'S', 'NW'})
+            'N': 'tool.mesh_target_weld', 'NE': 'object.modeling_fill_holes',
+            'E': 'tool.object_mesh_append', 'S': 'object.modeling_extrude',
+            'SW': 'tool.object_mesh_loopcut', 'W': 'tool.object_mesh_knife', 'NW': 'object.modeling_sculpt'})
         normals = next(n for n in root['children'] if n['direction'] == 'SE')
         self.assertEqual((normals['kind'], normals['presentation']), ('menu', 'list'))
-        self.assertTrue(all(n['kind'] == 'disabled' for n in normals['children']))
-        self.assertTrue(all(not n.get('command') and not n['enabled'] and 'M2d-' in n['reason'] for n in gaps))
+        self.assertEqual([n['command'] for n in normals['children']], [
+            'object.modeling_edge_display', 'object.modeling_harden_edges',
+            'object.modeling_edge_angle', 'object.modeling_soften_edges'])
+        commands = [n for n in (*root['children'], *normals['children']) if n is not normals]
+        self.assertTrue(all(n['enabled'] for n in walk(root['children'])))
+        self.assertTrue(all(n['kind'] == 'command' for n in walk(commands)))
+        self.assertEqual({n['command']: [c['command'] for c in n['children']]
+                          for n in commands if n['children']}, {
+            'tool.mesh_target_weld': ['tool.mesh_target_weld.options'],
+            'tool.object_mesh_append': ['tool.mesh_append.options'],
+            'object.modeling_edge_angle': ['object.modeling_edge_angle_options'],
+            'tool.object_mesh_loopcut': ['tool.mesh_loopcut.options'],
+            'tool.object_mesh_knife': ['tool.mesh_knife.options'],
+            'object.modeling_sculpt': ['object.modeling_sculpt_options']})
 
     def test_generated_context_targets(self):
         maps = generate_keymaps([(n, {}, {'items': []}) for n in ('Object Mode', 'Mesh')], baseline_bindings())
-        owners = {name: {dict(item[2]['properties'])['command'] for item in data['items']}
-                  for name, _, data in maps if name in ('Object Mode', 'Mesh')}
-        self.assertIn('context.modeling_hotbox', owners['Object Mode'])
-        self.assertIn('context.modeling_hotbox', owners['Mesh'])
-        self.assertIn('context.create_hotbox', owners['Object Mode'])
-        self.assertNotIn('context.create_hotbox', owners['Mesh'])
+        modeling, creation = 'context.modeling_hotbox', 'context.create_hotbox'
+        gesture = dict(type='RIGHTMOUSE', value='PRESS', shift=True, ctrl=False, alt=False, oskey=False)
+        expected = {'Object Mode': [modeling, creation], 'Mesh': [modeling]}
+        owners = {}
+        for name, _, data in maps:
+            if name not in expected:
+                continue
+            # Direct native operators (pivot, soft selection, etc.) have no command properties.
+            items = [(dict(props['properties'])['command'], event)
+                     for op, event, props in data['items'] if op == 'axismeld.command']
+            owners[name] = [(key, event) for key, event in items if key in {modeling, creation}]
+        self.assertEqual(owners, {name: [(key, gesture) for key in keys] for name, keys in expected.items()})
 
     def test_strict_read_only_targets(self):
         module = importlib.import_module('axismeld.object_modeling_hotbox')
+        class Object:
+            # Blender objects are hashable by identity, independent of mutable selection fields.
+            pass
+
         def obj(uid, selected=True, **changes):
-            result = NS(session_uid=uid, type='MESH', mode='OBJECT', is_editable=True,
-                        override_library=None, hide_select=False,
-                        data=NS(session_uid=uid + 10, is_editable=True, override_library=None),
-                        select_get=lambda **kw: selected, visible_get=lambda **kw: True)
+            result = Object()
+            result.__dict__.update(session_uid=uid, type='MESH', mode='OBJECT', is_editable=True,
+                                   override_library=None, hide_select=False,
+                                   data=NS(session_uid=uid + 10, is_editable=True, override_library=None),
+                                   select_get=lambda **kw: selected, visible_get=lambda **kw: True)
             result.__dict__.update(changes)
             return result
         a, b = obj(1), obj(2)

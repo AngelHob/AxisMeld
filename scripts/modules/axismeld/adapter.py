@@ -269,7 +269,8 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
             return False, 'Activate Move, Rotate or Scale first'
         # Only the three validated options rows can request explicit window navigation.
         # Direct commands still cannot toggle an empty local page.
-        if getattr(context.area, 'axismeld_tool_settings_detached', False):
+        if (getattr(context.area, 'axismeld_tool_settings_detached', False) and
+                not getattr(context.area, 'axismeld_outliner_tool', False)):
             if source_id is None:
                 return False, 'This page is already in a separate dock or window'
             from . import property_navigation
@@ -489,15 +490,17 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         if not invoke:
             raise ValueError('Component modeling hotbox requires an invoke event')
         from . import hotbox_runtime
+        root = OBJECT_ROOT if context.mode == 'OBJECT' else modeling_root(context)
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False),
-            tool_menu=OBJECT_ROOT if context.mode == 'OBJECT' else modeling_root(context))
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False, direct_root=root),
+            tool_menu=root)
     if command == CREATE_HOTBOX:
         if not invoke:
             raise ValueError('Creation hotbox requires an invoke event')
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=CREATE_ROOT)
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(
+                context, include_workflows=False, direct_root=CREATE_ROOT), tool_menu=CREATE_ROOT)
     if command == mask_menu.TRIM:
         from . import trim_domain
         return trim_domain.run(context) if invoke else {'CANCELLED'}
@@ -593,6 +596,9 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         return operation('EXEC_DEFAULT', True, **properties)
     if command in VIEW_OPS:
         name, properties = VIEW_OPS[command]
+        if command == 'view.focus_selected':
+            # Keep the shared VIEW_OPS entry unchanged for Sculpt's last-stroke framing.
+            properties = dict(properties, use_axismeld_empty_selection=True)
         return getattr(bpy.ops.view3d, name)('INVOKE_DEFAULT' if invoke else 'EXEC_DEFAULT', **properties)
     if command in VIEW_ACTIONS:
         return bpy.ops.view3d.axismeld_view('EXEC_DEFAULT', action=VIEW_ACTIONS[command])

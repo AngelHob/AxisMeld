@@ -68,6 +68,12 @@ def context_menu(layout, context, group):
     _item(layout, context, index, 'GROUP', _t(context, 'Show Entire Group', '显示此组全部按钮'), 'HIDE_OFF')
     _item(layout, context, index, 'RESET_GROUP', _t(context, 'Reset Group Buttons', '恢复此组按钮'), 'LOOP_BACK')
     layout.separator()
+    if index != 0 and not config.has_camera_group(mask):
+        # An empty camera group has no handle. Keep both opt-ins reachable from other handles.
+        for name in ('camera', 'projection'):
+            _item(layout, context, 0, 'SLOT', _t(context, *config.BUTTONS[name][1:]),
+                  'CHECKBOX_DEHLT', name)
+        layout.separator()
     _item(layout, context, index, 'ALL', _t(context, 'Show All Viewport Buttons', '显示全部视窗按钮'), 'ADD')
     _item(layout, context, index, 'RESET', _t(context, 'Restore Compact Toolbar', '恢复精简按钮行'), 'FILE_REFRESH')
 
@@ -78,6 +84,7 @@ class PanelBar:
     def __init__(self, context):
         self.context = context
         self.fold, self.mask = config.state(context.workspace)
+        self.show_camera = config.has_camera_group(self.mask)
         self.token = runtime.source_token(context)
         source = runtime.shortcut_source(context, 'command', actions.PERSP_ORTHO, self.token)
         self.source = source if source and source.area == context.area else None

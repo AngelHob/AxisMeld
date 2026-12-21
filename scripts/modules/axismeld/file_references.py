@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Native Blender library links and a new, library-filtered Outliner."""
+"""Native Blender library links and a library-filtered Outliner."""
 
 CREATE = 'file.create_reference'
 EDITOR = 'file.reference_editor'
@@ -37,7 +37,11 @@ def available(context, command):
 
 def _editor(context):
     import bpy
-    from .menubar_actions import _open_editor
+    from .menubar_actions import _open_editor, focus_outliner
+
+    result = focus_outliner(libraries=True)
+    if result is not None:
+        return result
 
     manager = context.window_manager
     windows = {win.as_pointer() for win in manager.windows}

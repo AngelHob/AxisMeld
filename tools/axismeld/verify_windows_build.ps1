@@ -5,7 +5,8 @@ param(
   [Parameter(Mandatory = $true)]
   [string]$InstallDir,
 
-  [string]$SourceDir = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+  [string]$SourceDir = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
+  [string]$ExpectedVersion
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,19 +25,31 @@ $versionOutput = @(& $exe --version 2>&1)
 if ($LASTEXITCODE -ne 0) {
   throw "--version failed with exit code $LASTEXITCODE"
 }
-$versionPattern = '^AxisMeld 0\.1\.0-dev \(based on Blender (?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?: (?:Alpha|Beta|Release Candidate|LTS))?\)$'
+if (-not $ExpectedVersion) {
+  $identity = Get-Content -Raw -LiteralPath (Join-Path $SourceDir 'source/blender/axismeld/intern/identity.cc')
+  $versions = [regex]::Matches($identity, '(?m)^static constexpr std::string_view preview_version = "([^"]+)";\r?$')
+  if ($versions.Count -ne 1) {
+    throw 'Expected one native preview version'
+  }
+  $ExpectedVersion = $versions[0].Groups[1].Value
+}
+if ($ExpectedVersion -cnotmatch '\A(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}\z' -and
+    -not ($PSBoundParameters.ContainsKey('ExpectedVersion') -and $ExpectedVersion -ceq '0.1.0-dev')) {
+  throw 'Invalid AxisMeld version'
+}
+$versionPattern = '^AxisMeld ' + [regex]::Escape($ExpectedVersion) + ' \(based on Blender (?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?: (?:Alpha|Beta|Release Candidate|LTS))?\)$'
 $validVersionLines = @(
-  'AxisMeld 0.1.0-dev (based on Blender 5.3.0)',
-  'AxisMeld 0.1.0-dev (based on Blender 5.3.0 Alpha)',
-  'AxisMeld 0.1.0-dev (based on Blender 5.3.0 Beta)',
-  'AxisMeld 0.1.0-dev (based on Blender 5.3.0 Release Candidate)',
-  'AxisMeld 0.1.0-dev (based on Blender 4.5.1 LTS)'
+  "AxisMeld $ExpectedVersion (based on Blender 5.3.0)",
+  "AxisMeld $ExpectedVersion (based on Blender 5.3.0 Alpha)",
+  "AxisMeld $ExpectedVersion (based on Blender 5.3.0 Beta)",
+  "AxisMeld $ExpectedVersion (based on Blender 5.3.0 Release Candidate)",
+  "AxisMeld $ExpectedVersion (based on Blender 4.5.1 LTS)"
 )
 $invalidVersionLines = @(
-  'AxisMeld 0.1.0-dev (based on Blender 5.3)',
-  'AxisMeld 0.1.0-dev (based on Blender 5.3.0 Preview)',
-  'AxisMeld 0.1.0-dev (based on Blender 5.3.0 Release)',
-  'AxisMeld 0.1.0-dev (based on Blender 5.3.0 LTS extra)'
+  "AxisMeld $ExpectedVersion (based on Blender 5.3)",
+  "AxisMeld $ExpectedVersion (based on Blender 5.3.0 Preview)",
+  "AxisMeld $ExpectedVersion (based on Blender 5.3.0 Release)",
+  "AxisMeld $ExpectedVersion (based on Blender 5.3.0 LTS extra)"
 )
 foreach ($line in $validVersionLines) {
   if ($line -notmatch $versionPattern) {
@@ -50,7 +63,7 @@ foreach ($line in $invalidVersionLines) {
 }
 
 $firstLine = [string]$versionOutput[0]
-if ($firstLine -notmatch $versionPattern) {
+if ($firstLine -cnotmatch $versionPattern) {
   throw "Unexpected version line: $firstLine"
 }
 

@@ -104,7 +104,18 @@ def _simple(points):
                 raise ValueError(_INVALID)
 
 
-def _project(points, planar):
+def can_constrain(positions):
+    """Match the commit tolerance before enabling a planar constraint mid-stroke."""
+    if len(positions) <= 3:
+        return True
+    try:
+        _plane([Vector(point) for point in positions], True)
+        return True
+    except ValueError:
+        return False
+
+
+def _plane(points, planar):
     if not all(isfinite(c) for p in points for c in p):
         raise ValueError(_INVALID)
     offsets = [p - points[0] for p in points]
@@ -118,6 +129,11 @@ def _project(points, planar):
     axis.normalize()
     if planar and any(abs(p.dot(axis)) > 1e-5 for p in local):
         raise ValueError('Keep the corners coplanar or disable Keep New Faces Planar')
+    return axis, local, extent
+
+
+def _project(points, planar):
+    axis, local, extent = _plane(points, planar)
     y = axis.cross(local[1]).normalized()
     x = y.cross(axis)
     flat = [(p.dot(x), p.dot(y)) for p in local]

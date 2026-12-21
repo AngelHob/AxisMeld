@@ -52,7 +52,7 @@ class PROPERTIES_HT_header(Header):
 
         layout.separator_spacer()
 
-        if self._search_poll(context.space_data):
+        if view.context == 'AXISMELD_CHANNEL' or self._search_poll(context.space_data):
             # The following is an ugly attempt to make the search button center-align better visually.
             # A dummy icon is inserted that has to be scaled as the available width changes.
             content_size_est = 160 * ui_scale
@@ -93,6 +93,9 @@ class PROPERTIES_PT_navigation_bar(Panel):
             )
         else:
             layout.prop_tabs_enum(view, "context", icon_only=True)
+        if context.region.alignment == 'RIGHT':
+            from .space_axismeld_dock import draw_properties_buttons
+            draw_properties_buttons(layout, context)
 
         # Scale sub layout to make the popover button smaller and use separator to
         # offset it, such that it is centered.

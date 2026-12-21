@@ -1,0 +1,757 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Native editor selector, tabs and optional header tear-off in a disposable Maya window.
+
+Run with --factory-startup --window-geometry 100 100 1600 950 --enable-event-simulate.
+AXISMELD_EDITOR_FLOAT=only runs the header drag alone, 1 runs it after the tab cases.
+For independent tear-off cases select viewport, outliner, tool, group or timeline instead.
+Use controls with an 1840 px wide window at 100% UI scale for alignment and popovers.
+Use persist to round-trip the workspace and reopen the native project.
+"""
+
+import os
+from pathlib import Path
+import sys
+import traceback
+
+import blf
+import bpy
+import imbuf
+import numpy as np
+from bl_ui import space_axismeld_workspaces as ws
+
+ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
+ART = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', ROOT)).resolve()
+FLOAT = os.environ.get('AXISMELD_EDITOR_FLOAT', '0')
+TEAR_OFF = {'outliner', 'tool', 'group', 'timeline'}
+assert FLOAT in {'0', '1', 'only', 'viewport', 'controls', 'persist'} | TEAR_OFF
+assert Path(bpy.app.tempdir).resolve().is_relative_to(ROOT)
+assert Path(os.environ['BLENDER_USER_CONFIG']).resolve().is_relative_to(ROOT)
+assert not bpy.app.background and not bpy.data.filepath
+ART.mkdir(parents=True, exist_ok=True)
+LOG = ART / 'editor-containers.log'
+
+
+def log(*args):
+    print(*args, flush=True)
+    with LOG.open('a', encoding='utf8') as stream:
+        print(*args, file=stream)
+
+
+def wait(count=6):
+    for _ in range(count):
+        yield
+
+
+def pixels(path):
+    picture = bpy.data.images.load(str(path), check_existing=False)
+    try:
+        width, height = picture.size
+        data = np.empty(width * height * 4, dtype=np.float32)
+        picture.pixels.foreach_get(data)
+        return data.reshape(height, width, 4)
+    finally:
+        bpy.data.images.remove(picture)
+
+
+def shot(win, tag):
+    path = ART / ('containers-' + tag + '.png')
+    with bpy.context.temp_override(window=win):
+        assert bpy.ops.screen.screenshot('EXEC_DEFAULT', False, filepath=str(path)) == {'FINISHED'}
+    return pixels(path)
+
+
+def locate(before, after, title):
+    """Match complete BLF captions as in unified_ui_events, restricted to the newly opened menu."""
+    prefs = bpy.context.preferences
+    scale = prefs.system.ui_scale
+    blf.size(0, prefs.ui_styles[0].widget.points * scale)
+    blf.position(0, 4, 10 * scale, 0)
+    blf.color(0, 1, 1, 1, 1)
+    canvas = imbuf.new((int(420 * scale), int(40 * scale)))
+    with blf.bind_imbuf(0, canvas):
+        blf.draw_buffer(0, title)
+    path = ROOT / 'editor-caption.png'
+    imbuf.write(canvas, filepath=str(path))
+    canvas.free()
+    mask = pixels(path)[:, :, 3] > .35
+    ys, xs = np.nonzero(mask)
+    glyph = mask[ys.min():ys.max()+1, xs.min():xs.max()+1]
+    gh, gw = glyph.shape
+    diff = np.max(np.abs(after[:, :, :3] - before[:, :, :3]), axis=2) > .012
+    ys, xs = np.nonzero(diff)
+    assert len(xs) > 500, ('No menu opened', title, len(xs))
+    left, bottom = int(xs.min()), int(ys.min())
+    gray = after[bottom:ys.max()+1, left:xs.max()+1, :3].min(axis=2)
+    changed = diff[bottom:ys.max()+1, left:xs.max()+1]
+    h, w = gray.shape
+    assert h >= gh and w >= gw, (title, gray.shape, glyph.shape)
+    shape = h + gh - 1, w + gw - 1
+    pattern = np.fft.rfft2(glyph[::-1, ::-1], s=shape, axes=(0, 1))
+    best = (0., 0, 0)
+    for threshold in (.18, .12, .25, .08, .055):
+        ink = gray > threshold
+        hits = np.fft.irfft2(np.fft.rfft2(ink, s=shape, axes=(0, 1)) * pattern,
+                             s=shape, axes=(0, 1))[gh-1:h, gw-1:w]
+        total = np.pad(ink.astype(np.int32), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+        counts = total[gh:, gw:] - total[:-gh, gw:] - total[gh:, :-gw] + total[:-gh, :-gw]
+        scores = 2 * hits / (counts + np.count_nonzero(glyph))
+        y, x = np.unravel_index(np.argmax(scores), scores.shape)
+        if changed[y:y+gh, x:x+gw].mean() > .12:
+            best = max(best, (float(scores[y, x]), int(x), int(y)))
+        if best[0] > .75:
+            break
+    score, x, y = best
+    point = left + x + gw // 2, bottom + y + gh // 2
+    log('CAPTION', title, score, point)
+    assert score > .75, ('Missing menu item', title, score)
+    return point
+
+
+def event(win, point, kind='MOUSEMOVE', value='NOTHING', **modifiers):
+    win.event_simulate(type=kind, value=value, x=point[0], y=point[1], **modifiers)
+    yield from wait(3)
+
+
+def click(win, point, button='LEFTMOUSE'):
+    yield from event(win, point)
+    yield from event(win, point, button, 'PRESS')
+    yield from event(win, point, button, 'RELEASE')
+    yield from wait(8)
+
+
+def wheel(win, point, up=False, **modifiers):
+    yield from event(win, point)
+    yield from event(win, point, 'WHEELUPMOUSE' if up else 'WHEELDOWNMOUSE', 'PRESS', **modifiers)
+    yield from wait(8)
+
+
+def region(area, name):
+    return next(r for r in area.regions if r.type == name and r.width > 1 and r.height > 1)
+
+
+def center(r):
+    return r.x + r.width // 2, r.y + r.height // 2
+
+
+def scaled(value):
+    return round(value * bpy.context.preferences.system.ui_scale)
+
+
+def strip(area, offset=38):
+    return area.x + scaled(offset), area.y + area.height - scaled(9)
+
+
+def selector(area):
+    kind = 'TOOL_HEADER' if area.type == 'VIEW_3D' and area.spaces.active.show_region_tool_header else 'HEADER'
+    header = region(area, kind)
+    return header.x + scaled(16), center(header)[1]
+
+
+def choose(win, area, label, tag, *, native=False):
+    point = selector(area)
+    log('SELECTOR', point, area.type, area.axismeld_container, label)
+    yield from event(win, point)
+    before = shot(win, tag + '-before')
+    yield from click(win, point, 'LEFTMOUSE' if native else 'RIGHTMOUSE')
+    opened = shot(win, tag + '-popup')
+    target = locate(before, opened, label)
+    yield from click(win, target)
+    yield from wait(8)
+
+
+def capture(win, area):
+    with bpy.context.temp_override(window=win, area=area, region=region(area, 'WINDOW')):
+        screen = ws._capture_screen(bpy.context, win)
+    index = list(win.screen.areas).index(area)
+    record = screen['areas'][index]
+    assert len(screen['areas']) == len(win.screen.areas)
+    assert len(record['spaces']) == len(area.spaces)
+    order = sorted((p['rank'], p['type'], s.as_pointer()) for p, s in zip(record['spaces'], area.spaces)
+                   if p.get('rank'))
+    log('CAPTURE', area.type, area.axismeld_container, record.get('container'), order)
+    assert [t[0] for t in order] == list(range(1, len(order) + 1))
+    return record.get('container', 0), order
+
+
+def tabs(win, main, outline):
+    def gap():
+        top = max(r.y + r.height for r in main.regions
+                  if r.type in {'HEADER', 'TOOL_HEADER'} and r.height > 1)
+        return main.y + main.height - top
+
+    def active():
+        return main.spaces.active.as_pointer()
+
+    assert main.axismeld_container == 'NATIVE' and outline.axismeld_container == 'TAB'
+    assert win.global_areas and all(a.axismeld_container == 'FIXED' for a in win.global_areas)
+    first = active()
+    main.spaces.active.lens = 61.0
+    baseline = gap()
+    assert abs(baseline) <= 2, baseline
+    _, order = capture(win, main)
+    assert not order
+    # The layout lock must block creation without invalidating the underlying editor.
+    win.workspace['axismeld_layout_locked'] = 1
+    try:
+        with bpy.context.temp_override(window=win, area=main, region=region(main, 'WINDOW')):
+            op = bpy.ops.screen.axismeld_dock
+            assert not op.poll() or op(action='USE_TABS') == {'CANCELLED'}
+        yield from wait()
+        assert main.axismeld_container == 'NATIVE' and active() == first
+    finally:
+        win.workspace['axismeld_layout_locked'] = 0
+    yield from wait()
+    yield from choose(win, main, 'Use Tab Container', '01-tabs')
+    assert main.axismeld_container == 'TAB' and active() == first
+    assert gap() >= scaled(10), gap()
+    assert capture(win, main) == (2, [])
+    shot(win, '02-single-tab')
+    yield from choose(win, main, 'New Editor Tab', '03-add')
+    assert main.type == 'VIEW_3D' and main.axismeld_container == 'TAB' and active() != first
+    _, pair = capture(win, main)
+    assert len(pair) == 2 and {p[2] for p in pair} == {first, active()}
+    yield from choose(win, main, 'Text Editor', '04-editor', native=True)
+    assert main.type == 'TEXT_EDITOR' and main.axismeld_container == 'TAB'
+    text = active()
+    main.spaces.active.show_line_numbers = False
+    _, original = capture(win, main)
+    assert [(t[1], t[2]) for t in original] == [('VIEW_3D', first), ('TEXT_EDITOR', text)]
+    shot(win, '05-text')
+    yield from click(win, strip(main))
+    assert active() == first and main.spaces.active.lens == 61.0
+    yield from click(win, strip(main, 127))
+    assert active() == text and not main.spaces.active.show_line_numbers
+    yield from wheel(win, strip(main), up=True)
+    assert active() == first
+    yield from wheel(win, strip(main), shift=True)
+    assert active() == first
+    yield from wheel(win, center(region(main, 'WINDOW')))
+    assert active() == first and capture(win, main)[1] == original
+    yield from wheel(win, strip(main), up=True)
+    assert active() == text
+    yield from wheel(win, strip(main))
+    assert active() == first
+    yield from choose(win, main, 'Use Single Editor', '06-single')
+    assert main.axismeld_container == 'NATIVE' and active() == first and gap() == baseline
+    assert capture(win, main) == (1, original)
+    shot(win, '07-native-history')
+    yield from choose(win, main, 'Use Tab Container', '08-restore')
+    assert gap() >= scaled(10) and active() == first and capture(win, main) == (2, original)
+    yield from wheel(win, strip(main))
+    assert active() == text and not main.spaces.active.show_line_numbers
+    yield from wheel(win, strip(main), up=True)
+    assert active() == first and main.spaces.active.lens == 61.0
+    shot(win, '09-restored')
+    # A two-tab cycle cannot reveal a reversed wheel mapping. Insert a third editor
+    # after the first and check the complete forward and backward sequences, including wrap.
+    yield from choose(win, main, 'New Editor Tab', '09b-third')
+    third = active()
+    assert main.type == 'VIEW_3D' and third not in {first, text}
+    main.spaces.active.lens = 78.0
+    _, triple = capture(win, main)
+    assert [p[2] for p in triple] == [first, third, text], triple
+    for up, sequence in ((False, (text, first, third)), (True, (first, text, third))):
+        for expected in sequence:
+            yield from wheel(win, strip(main), up=up)
+            assert active() == expected, (up, expected, active())
+            assert main.axismeld_container == 'TAB'
+    assert main.spaces.active.lens == 78.0 and capture(win, main)[1] == triple
+    yield from click(win, strip(main))
+    assert active() == first and main.spaces.active.lens == 61.0
+    shot(win, '09c-three-tabs')
+    # Outliner and Tool Settings retain their owner, filter and source viewport.
+    outline.spaces.active.filter_text = 'Cube'
+    saved = outline.spaces.active.as_pointer()
+    yield from wait()
+    yield from wheel(win, strip(outline))
+    assert outline.type == 'VIEW_3D' and not outline.axismeld_active_view_region
+    panel = region(outline, 'UI')
+    with bpy.context.temp_override(window=win, area=outline, region=panel):
+        assert outline.axismeld_tool_source() == main
+    shot(win, '10-tool')
+    yield from wheel(win, center(panel))
+    assert outline.type == 'VIEW_3D' and outline.axismeld_container == 'TAB'
+    yield from wheel(win, strip(outline), up=True)
+    assert outline.type == 'OUTLINER' and outline.spaces.active.as_pointer() == saved
+    assert outline.spaces.active.filter_text == 'Cube' and active() == first
+    shot(win, '11-outliner')
+
+
+def persist(win, main, outline):
+    """Capture and rebuild the layout, then save and reopen with native window UI."""
+    from bl_ui import space_axismeld_channel_host as host
+    from axismeld import workspace_exchange as exchange
+    ctx = bpy.context
+    props, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
+    timeline, = (a for a in win.screen.areas if a.ui_type == 'TIMELINE')
+    with ctx.temp_override(window=win, area=timeline):
+        assert bpy.ops.screen.axismeld_dock(action='USE_TABS') == {'FINISHED'}
+    with ctx.temp_override(window=win, area=outline):
+        assert bpy.ops.screen.axismeld_dock(action='USE_NATIVE') == {'FINISHED'}
+    yield from wait()
+    yield from choose(win, props, 'Float Editor', 'save-float')
+    yield from wait(12)
+
+    def verify(owner, stage):
+        control, = (a for a in owner.screen.areas if a.ui_type == 'TIMELINE')
+        tree, = (a for a in owner.screen.areas if a.type == 'OUTLINER')
+        view, = (a for a in owner.screen.areas if a.type == 'VIEW_3D')
+        log('PERSIST', stage, [(a.type, a.axismeld_container, len(a.spaces)) for a in owner.screen.areas])
+        assert control.axismeld_container == 'TAB' and len(control.spaces) == 1
+        assert tree.axismeld_container == 'NATIVE' and len(tree.spaces) >= 2
+        assert view.axismeld_container == 'NATIVE'
+        child, = [w for w in ctx.window_manager.windows if w.parent == owner]
+        editor, = child.screen.areas
+        assert editor.type == 'PROPERTIES'
+        with ctx.temp_override(window=child, area=editor, region=region(editor, 'WINDOW')):
+            log('COMMON_SOURCE', stage, editor.spaces.active.context, host.source_area(ctx) == view)
+            assert host.is_common(editor) and host.source_area(ctx) == view, stage
+        if stage != 'original':
+            record = ws._capture_screen(ctx, child)['areas'][0]['spaces'][0]
+            sizes = record.get('common_layer_split'), record.get('common_modifier_split')
+            log('COMMON_SPLITS', stage, sizes)
+            assert sizes == (2385, 6200), stage
+        shot(child, 'save-' + stage)
+        return child
+
+    verify(win, 'original')
+    with ctx.temp_override(window=win, area=main, region=region(main, 'WINDOW')):
+        saved = ws._capture(ctx, win)
+        page = saved['windows'][0]['screen']['areas'][0]['spaces'][0]
+        assert page['common_page'] and page['properties_visible_tabs'] > 32767
+        page.update(common_layer_split=2385, common_modifier_split=6200)
+        exchange._screen(saved['main'])
+        exchange._screen(saved['windows'][0]['screen'])
+        layout = ws._restore(ctx, saved, 'Container QA')
+    yield from wait(35)
+    assert win.workspace == layout
+    verify(win, 'workspace')
+    path = ROOT / 'container.blend'
+    assert bpy.ops.wm.save_as_mainfile(filepath=str(path)) == {'FINISHED'}
+    yield from wait(4)
+    assert bpy.ops.wm.open_mainfile(filepath=str(path), load_ui=True, use_scripts=False) == {'FINISHED'}
+    yield from wait(30)
+    parent, = (w for w in ctx.window_manager.windows if not w.parent)
+    verify(parent, 'reopened')
+
+
+def viewport_controls(win, area):
+    """Wide window: check native alignment and operate the buttons at their drawn positions."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_menu_palette_events import find, escape
+    header = region(area, 'HEADER')
+    menus = region(area, 'TOOL_HEADER')
+    assert header.width >= scaled(1200), header.width
+    space = area.spaces.active
+    right, y = header.x + header.width, center(header)[1]
+    middle = header.x + header.width // 2
+    frame = shot(win, 'layout-wide')[:, :, :3].min(axis=2)
+
+    def title(reg, text):
+        crop = frame[reg.y:reg.y+reg.height, reg.x:reg.x+reg.width]
+        return find(crop, text, reg.x, reg.y)[0]
+
+    order = [title(menus, text) for text in ('Object Mode', 'View', 'Select', 'Add', 'Object', 'Shading')]
+    assert order == sorted(set(order)), order
+    label = title(header, 'Global')
+    # In the native template the label lies ~73 UI pixels left of the group center.
+    log('ALIGN', header.width, middle, label, right, order)
+    assert abs(label + scaled(73) - middle) < scaled(15)
+    for name, dx, owner, prop in (
+            ('gizmo', 209, space, 'show_gizmo'),
+            ('overlay', 165, space.overlay, 'show_overlays'),
+            ('xray', 120, space.shading, 'show_xray')):
+        initial = getattr(owner, prop)
+        point = right - scaled(dx), y
+        yield from click(win, point)
+        assert getattr(owner, prop) != initial, (name, point)
+        yield from click(win, point)
+        assert getattr(owner, prop) == initial
+        log('TOGGLE', name, point)
+    for mode, dx in (('WIREFRAME', 95), ('SOLID', 77)):
+        yield from click(win, (right - scaled(dx), y))
+        assert space.shading.type == mode
+    for name, dx in (('visibility', 242), ('gizmos', 190), ('overlays', 146), ('shading', 18)):
+        point = right - scaled(dx), y
+        yield from click(win, point)
+        popup = shot(win, 'controls-' + name)[:, :, :3].min(axis=2)
+        changed = int((np.abs(popup[y-370:y-20, right-430:right] -
+                              frame[y-370:y-20, right-430:right]) > .06).sum())
+        log('POPOVER', name, point, changed)
+        assert changed > 1800
+        yield from escape(win)
+
+
+def viewport(win, main):
+    """Mode dropdown, unadorned header, float, move in place and dock beside Outliner."""
+    ctx = bpy.context
+    windows = ctx.window_manager.windows
+    space = main.spaces.active
+    identity = space.as_pointer()
+    space.lens = 63.0
+    obj = win.view_layer.objects.active
+    assert obj.mode == 'OBJECT'
+
+    def verify(area, kind='TOOL_HEADER'):
+        head = region(area, kind)
+        assert area.axismeld_container == 'NATIVE'
+        assert abs(head.x - area.x) <= 2 and abs(head.y + head.height - area.y - area.height) <= 2
+        assert head.width >= area.width - 2
+        assert area.spaces.active.as_pointer() == identity and space.lens == 63.0
+        return head
+
+    def drag(owner, area, end):
+        head = verify(area)
+        start = head.x + head.width - scaled(60), center(head)[1]
+        log('VIEW_DRAG', start, end, owner.x, owner.y, head.width)
+        yield from event(owner, start)
+        yield from event(owner, start, 'LEFTMOUSE', 'PRESS')
+        yield from event(owner, ((start[0]+end[0])//2, (start[1]+end[1])//2))
+        assert any(op.bl_idname == 'SCREEN_OT_axismeld_dock' for op in owner.modal_operators)
+        yield from event(owner, end)
+        yield from event(owner, end, 'LEFTMOUSE', 'RELEASE')
+        yield from wait(20)
+
+    yield from wait()
+    for text, mode in (('Edit Mode', 'EDIT'), ('Object Mode', 'OBJECT')):
+        head = verify(main)
+        position = head.x + scaled(96), center(head)[1]
+        yield from event(win, position)
+        base = shot(win, 'view-' + obj.mode)
+        yield from click(win, position)
+        popup = shot(win, 'view-select-' + mode)
+        yield from click(win, locate(base, popup, text))
+        yield from wait(8)
+        assert obj.mode == mode, (text, obj.mode)
+    space.show_region_tool_header = False
+    yield from wait(10)
+    verify(main, 'HEADER')
+    shot(win, 'view-one-row')
+    space.show_region_tool_header = True
+    yield from wait(10)
+    yield from drag(win, main, (win.width + 150, win.height // 2))
+    child, = (w for w in windows if w != win)
+    area, = child.screen.areas
+    verify(area)
+    shot(child, 'view-floating')
+    before = (child.as_pointer(), area.as_pointer(), child.x, child.y)
+    yield from drag(child, area, center(region(area, 'WINDOW')))
+    after = (child.as_pointer(), area.as_pointer(), child.x, child.y)
+    log('VIEW_MOVE', before, after)
+    assert len(windows) == 2 and before[:2] == after[:2] and before[2:] != after[2:]
+    verify(area)
+    # Position the child away from the drop target if the OS clipped the move.
+    tree, = (a for a in win.screen.areas if a.type == 'OUTLINER')
+    target = tree.x + tree.width - scaled(9), tree.y + tree.height // 2
+    yield from drag(child, area, (target[0] + win.x - child.x, target[1] + win.y - child.y))
+    assert len(windows) == 1
+    restored, = (a for a in win.screen.areas if a.spaces.active.as_pointer() == identity)
+    verify(restored)
+    shot(win, 'view-return')
+    log('VIEW_RETURN', restored.x, restored.width, restored.height, space.lens)
+
+
+def float_properties(win, main):
+    """Drag a singleton from free header space and return the same SpaceProperties to a tab."""
+    windows = bpy.context.window_manager.windows
+    assert len(windows) == 1
+    area, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
+    assert area.axismeld_container == 'NATIVE' and len(area.spaces) == 1
+    slot = area.spaces.active
+    identity = slot.as_pointer()
+    slot.context = 'OBJECT'
+    yield from wait(10)
+
+    def copies():
+        return [(w.as_pointer(), a.as_pointer(), s.as_pointer())
+                for w in windows for a in w.screen.areas for s in a.spaces if s.type == 'PROPERTIES']
+
+    def free_header(owner, area, tag):
+        head = region(area, 'HEADER')
+        # Ignore both the editor selector and the options button. Find the longest flat
+        # background run so neither the search field nor an adjacent icon receives a drag.
+        screen = shot(owner, tag)
+        y = center(head)[1]
+        x0 = head.x + scaled(44)
+        x1 = head.x + head.width - scaled(34)
+        base = screen[y, head.x + 2, :3]
+        span = screen[y-3:y+4, x0:x1, :3]
+        free = np.max(np.abs(span - base), axis=(0, 2)) < .005
+        edges = np.flatnonzero(np.diff(np.pad(free.astype(np.int8), (1, 1))))
+        gaps = [(b - a, x0 + (a + b) // 2) for a, b in edges.reshape(-1, 2)]
+        length, x = max(gaps, default=(0, 0))
+        log('HEADER', tag, head.width, gaps)
+        assert length >= scaled(6), gaps
+        return int(x), y
+
+    def drag(owner, start, end):
+        log('HEADER_DRAG', start, end)
+        yield from event(owner, start)
+        yield from event(owner, start, 'LEFTMOUSE', 'PRESS')
+        yield from event(owner, ((start[0] + end[0]) // 2, (start[1] + end[1]) // 2))
+        assert any(op.bl_idname == 'SCREEN_OT_axismeld_dock' for op in owner.modal_operators)
+        yield from event(owner, end)
+        yield from event(owner, end, 'LEFTMOUSE', 'RELEASE')
+        yield from wait(18)
+
+    assert copies() == [(win.as_pointer(), area.as_pointer(), identity)]
+    start = free_header(win, area, 'float-start')
+    yield from drag(win, start, (win.width + 180, win.height // 2))
+    log('DETACHED', len(windows), copies())
+    child, = (w for w in windows if w != win)
+    floating, = child.screen.areas
+    assert floating.type == 'PROPERTIES' and floating.spaces.active.context == 'OBJECT'
+    assert copies() == [(child.as_pointer(), floating.as_pointer(), identity)]
+    shot(win, 'float-main')
+    # This is the same Properties editor, including its live Common source.
+    from bl_ui import space_axismeld_channel_host as host
+    floating.spaces.active.context = host.COMMON
+    yield from wait(10)
+    assert floating.spaces.active.context == host.COMMON
+    with bpy.context.temp_override(window=child, area=floating, region=region(floating, 'WINDOW')):
+        assert host.is_common(floating) and host.source_area(bpy.context) == main
+        with host.source_view(bpy.context) as view:
+            assert view == main and bpy.context.window == win and bpy.context.area == main
+        assert bpy.context.window == child and bpy.context.area == floating
+    shot(child, 'float-common')
+    floating.spaces.active.context = 'OBJECT'
+    yield from wait(8)
+    start = free_header(child, floating, 'float-child')
+    x, y = center(region(main, 'WINDOW'))
+    yield from drag(child, start, (x + win.x - child.x, y + win.y - child.y))
+    log('REJOINED', len(windows), copies())
+    assert len(windows) == 1 and main.type == 'PROPERTIES' and main.axismeld_container == 'TAB'
+    assert copies() == [(win.as_pointer(), main.as_pointer(), identity)]
+    assert main.spaces.active.context == 'OBJECT'
+    shot(win, 'float-rejoined')
+
+
+def tear_off(win, main, outline):
+    """One fresh layout per scenario. Track all live SpaceLinks, including inactive history."""
+    ctx = bpy.context
+    windows = ctx.window_manager.windows
+    assert len(windows) == 1
+    view_id = main.spaces.active.as_pointer()
+    outline_id = outline.spaces.active.as_pointer()
+    tool_id, = [s.as_pointer() for s in outline.spaces if s.type == 'VIEW_3D']
+    timeline, = [a for a in win.screen.areas if a.ui_type == 'TIMELINE']
+    timeline_id = timeline.spaces.active.as_pointer()
+    outline.spaces.active.filter_text = 'Cube'
+    seconds = not timeline.spaces.active.show_seconds
+    timeline.spaces.active.show_seconds = seconds
+    frames = win.scene.frame_current, win.scene.frame_start, win.scene.frame_end
+    yield from wait()
+
+    def verify_tool(owner, group, view, stage):
+        panel = region(group, 'UI')
+        with ctx.temp_override(window=owner, area=group, region=panel):
+            assert group.axismeld_tool_source() == view, (stage, 'wrong source')
+        image = shot(owner, FLOAT + '-tool-' + stage)[:, :, :3].min(axis=2)
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from axismeld_menu_palette_events import find
+        crop = image[panel.y:panel.y + panel.height, panel.x:panel.x + panel.width]
+        label = find(crop, 'Step Snap', panel.x, panel.y)
+        button = label[0] + scaled(85), label[1]
+        state = view.spaces.active.axismeld_move_step_enabled
+        for value in (not state, state):
+            yield from click(owner, button, 'MIDDLEMOUSE')
+            actual = view.spaces.active.axismeld_move_step_enabled
+            log('STEP', stage, button, actual)
+            assert actual == value, (stage, button, actual, value)
+
+    def inventory():
+        return sorted((s.type, s.as_pointer()) for w in windows for a in w.screen.areas for s in a.spaces)
+
+    def active_area(owner, identity):
+        found, = [a for a in owner.screen.areas if a.spaces.active.as_pointer() == identity]
+        return found
+
+    original = inventory()
+    assert sum(t == 'OUTLINER' for t, _ in original) == 1
+    assert len({ptr for _, ptr in original}) == len(original)
+
+    def check(stage):
+        current = inventory()
+        log('SPACES', FLOAT, stage, [(w.as_pointer(), [(a.type, a.axismeld_container,
+            [s.as_pointer() for s in a.spaces]) for a in w.screen.areas]) for w in windows])
+        assert current == original, (stage, original, current)
+        spaces = {s.as_pointer(): s for w in windows for a in w.screen.areas for s in a.spaces}
+        assert spaces[outline_id].filter_text == 'Cube'
+        assert spaces[timeline_id].show_seconds == seconds
+        assert frames == (win.scene.frame_current, win.scene.frame_start, win.scene.frame_end)
+        assert active_area(win, view_id).axismeld_active_view_region
+
+    def single_handle(owner, area):
+        # Give header-only editors a visible, unambiguous tab hit target. The drag and
+        # drop itself always uses pointer events, never the FLOAT/MERGE operator action.
+        if area.axismeld_container != 'TAB':
+            with ctx.temp_override(window=owner, area=area):
+                assert bpy.ops.screen.axismeld_dock(action='USE_TABS') == {'FINISHED'}
+            yield from wait(10)
+        assert area.axismeld_container == 'TAB' and len(area.spaces) == 1
+
+    def drag(owner, point, target):
+        log('TEAR_DRAG', FLOAT, point, target)
+        yield from event(owner, point)
+        yield from event(owner, point, 'LEFTMOUSE', 'PRESS')
+        yield from event(owner, ((point[0] + target[0]) // 2, (point[1] + target[1]) // 2))
+        assert any(op.bl_idname == 'SCREEN_OT_axismeld_dock' for op in owner.modal_operators)
+        yield from event(owner, target)
+        yield from event(owner, target, 'LEFTMOUSE', 'RELEASE')
+        yield from wait(20)
+
+    assert outline.axismeld_container == 'TAB'
+    assert [item[2] for item in capture(win, outline)[1]] == [outline_id, tool_id]
+    check('before')
+    if FLOAT in {'group', 'tool'}:
+        with ctx.temp_override(window=win, area=main, region=region(main, 'WINDOW')):
+            assert bpy.ops.wm.tool_set_by_id(name='builtin.move') == {'FINISHED'}
+        yield from wait()
+    if FLOAT == 'timeline':
+        assert timeline.axismeld_container == 'NATIVE' and len(timeline.spaces) == 1
+        yield from single_handle(win, timeline)
+        start = strip(timeline)
+    else:
+        # The first 20 scaled pixels are the whole-group handle. English Outliner and
+        # Tool Settings occupy the next two spans. Tear Tool off while it is inactive.
+        start = strip(outline, {'outliner': 38, 'tool': 113, 'group': 10}[FLOAT])
+    shot(win, FLOAT + '-before')
+    yield from drag(win, start, (win.width + 180, win.height // 2))
+    child, = (w for w in windows if w != win)
+    floating, = child.screen.areas
+    check('detached')
+    expected = {'outliner': [outline_id], 'tool': [tool_id], 'group': [outline_id, tool_id],
+                'timeline': [timeline_id]}[FLOAT]
+    assert floating.spaces.active.as_pointer() == expected[0]
+    assert sorted(s.as_pointer() for s in floating.spaces) == sorted(expected)
+    main = active_area(win, view_id)
+    if FLOAT == 'timeline':
+        assert floating.ui_type == 'TIMELINE'
+        yield from single_handle(child, floating)
+        # Bottom edge split restores a standalone timeline, not another tab on the viewport.
+        target = main.x + main.width // 2, main.y + scaled(12)
+    elif FLOAT == 'group':
+        assert floating.axismeld_container == 'TAB'
+        yield from wheel(child, strip(floating))
+        assert floating.spaces.active.as_pointer() == tool_id and not floating.axismeld_active_view_region
+        yield from verify_tool(child, floating, main, 'floating-group')
+        yield from wheel(child, strip(floating), up=True)
+        assert floating.spaces.active.as_pointer() == outline_id
+        target = main.x + scaled(12), main.y + main.height // 2
+    elif FLOAT == 'tool':
+        assert not floating.axismeld_active_view_region and region(floating, 'UI')
+        yield from verify_tool(child, floating, main, 'floating-tool')
+        # A detached category keeps a fallback strip even without an editor header.
+        target = center(active_area(win, outline_id))
+    else:
+        # The remaining Tool-only pane exposes a fallback strip. Drop before its first
+        # label rather than after it to restore the original order.
+        tool = active_area(win, tool_id)
+        assert not tool.axismeld_active_view_region and region(tool, 'UI')
+        yield from single_handle(child, floating)
+        target = strip(tool, 30)
+    shot(win, FLOAT + '-owner')
+    shot(child, FLOAT + '-floating')
+    point = strip(floating, 10 if FLOAT == 'group' else 38)
+    yield from drag(child, point, (target[0] + win.x - child.x, target[1] + win.y - child.y))
+    assert len(windows) == 1
+    check('rejoined')
+    main = active_area(win, view_id)
+    if FLOAT == 'timeline':
+        timeline = active_area(win, timeline_id)
+        assert timeline.ui_type == 'TIMELINE' and timeline.y < main.y
+        with ctx.temp_override(window=win, area=timeline):
+            assert bpy.ops.screen.axismeld_dock(action='USE_NATIVE') == {'FINISHED'}
+        yield from wait()
+        assert timeline.axismeld_container == 'NATIVE'
+    if FLOAT == 'tool':
+        group = active_area(win, tool_id)
+        assert group.axismeld_container == 'TAB'
+        yield from verify_tool(win, group, main, 'restored')
+        yield from wheel(win, strip(group), up=True)
+    outline = active_area(win, outline_id)
+    assert outline.axismeld_container == 'TAB' and main.axismeld_outliner_tool
+    assert [item[2] for item in capture(win, outline)[1]] == [outline_id, tool_id]
+    if FLOAT == 'group':
+        assert outline.x < main.x
+    check('restored')
+    shot(win, FLOAT + '-restored')
+
+
+def suite():
+    ctx = bpy.context
+    win = ctx.window
+    prefs = ctx.preferences
+    prefs.use_preferences_save = False
+    prefs.view.show_splash = prefs.view.show_tooltips = False
+    prefs.view.language = 'en_US'
+    preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
+                  if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
+    assert bpy.utils.keyconfig_set(str(preset))
+    yield from wait(12)
+    assert ctx.window_manager.keyconfigs.active.name == 'AxisMeld_Maya_2026'
+    if not win.workspace.get('axismeld_maya_layout'):
+        assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+        yield from wait(22)
+    assert win.workspace.get('axismeld_maya_layout')
+    win.workspace['axismeld_layout_locked'] = 0
+    yield from wait()
+    main, = (a for a in win.screen.areas if a.type == 'VIEW_3D' and a.axismeld_active_view_region)
+    outline, = (a for a in win.screen.areas if a.type == 'OUTLINER')
+    log('LAYOUT', FLOAT, win.width, win.height, prefs.system.ui_scale,
+        [(a.type, a.axismeld_container, a.width, a.height) for a in win.screen.areas])
+
+    def scene_state():
+        return (win.scene.session_uid, win.view_layer.objects.active.session_uid,
+                [(obj.session_uid, obj.matrix_world.copy(), obj.select_get()) for obj in win.scene.objects])
+
+    original = scene_state()
+    if FLOAT == 'persist':
+        yield from persist(win, main, outline)
+        log('COMPLETE', FLOAT)
+        return
+    if FLOAT == 'controls':
+        yield from viewport_controls(win, main)
+        assert scene_state() == original
+        log('COMPLETE', FLOAT)
+        return
+    if FLOAT in TEAR_OFF or FLOAT == 'viewport':
+        if FLOAT == 'viewport':
+            yield from viewport(win, main)
+        else:
+            yield from tear_off(win, main, outline)
+        assert scene_state() == original and len(ctx.window_manager.windows) == 1
+        log('COMPLETE', FLOAT)
+        return
+    if FLOAT != 'only':
+        yield from tabs(win, main, outline)
+        assert scene_state() == original
+    if FLOAT != '0':
+        yield from float_properties(win, main)
+        assert scene_state() == original
+    assert len(ctx.window_manager.windows) == 1
+    log('COMPLETE', FLOAT)
+
+
+steps = suite()
+
+
+def tick():
+    try:
+        next(steps)
+        return .025
+    except StopIteration:
+        print('AXISMELD_EDITOR_CONTAINERS_PASS', flush=True)
+        bpy.ops.wm.quit_blender()
+    except Exception:
+        traceback.print_exc()
+        with LOG.open('a', encoding='utf8') as stream:
+            traceback.print_exc(file=stream)
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(1)
+    return None
+
+
+bpy.app.timers.register(tick, first_interval=1, persistent=FLOAT == 'persist')

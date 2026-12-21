@@ -13,6 +13,7 @@ FILE = {
         ('archive_scene', 'archive_scene'), ('optimize_scene_size', 'cleanup'),
         ('export_selection', 'export_selection'), ('create_reference', 'create_reference'),
         ('reference_editor', 'reference_editor'), ('project_window', 'project_window'),
+        ('set_project', 'set_project'),
         ('recent_increments', 'recent_increments'), ('recent_projects', 'recent_projects'),
     )
 }
@@ -94,6 +95,31 @@ HOTBOX_LABELS = {
 
 WINDOWS = {
     'maya.common.windows.general_editors.channel_control': 'window.channel_control',
+    'maya.common.windows.general_editors.asset_editor': 'window.asset_editor',
+    'maya.common.windows.general_editors.connection_editor': 'window.connection_editor',
+    'maya.common.windows.general_editors.namespace_editor': 'window.namespace_editor',
+    'maya.common.windows.general_editors.evaluation_toolkit': 'window.evaluation_graph',
+    'maya.common.windows.general_editors.profiler': 'window.modifier_profiler',
+    'maya.common.windows.general_editors.hypergraph_hierarchy': 'window.hypergraph_hierarchy',
+    'maya.common.windows.general_editors.hypergraph_hierarchy.options': 'window.hypergraph_hierarchy.options',
+    'maya.common.windows.general_editors.hypergraph_connections': 'window.hypergraph_connections',
+    'maya.common.windows.general_editors.hypergraph_connections.options': 'window.hypergraph_connections.options',
+    'maya.common.windows.animation_editors.camera_sequencer': 'editor.sequencer',
+    'maya.common.windows.animation_editors.ghosting_editor': 'window.ghosting_editor',
+    'maya.common.windows.animation_editors.humanik': 'window.ik_editor',
+    'maya.common.windows.animation_editors.motion_trail_editor': 'window.motion_trail',
+    'maya.common.windows.animation_editors.pose_editor': 'window.pose_assets',
+    'maya.common.windows.animation_editors.quick_rig': 'window.quick_rig',
+    'maya.common.windows.modeling_editors.paint_effects': 'window.stroke_paint',
+    'maya.common.windows.rendering_editors.custom_stereo_rig_editor': 'window.stereo_editor',
+    'maya.common.windows.relationship_editors.animation_layers': 'window.animation_layers',
+    'maya.common.windows.relationship_editors.camera_sets': 'window.camera_markers',
+    'maya.common.windows.relationship_editors.character_sets': 'window.key_links',
+    'maya.common.windows.relationship_editors.deformer_sets': 'window.deformer_links',
+    'maya.common.windows.relationship_editors.display_layers': 'window.collection_membership',
+    'maya.common.windows.relationship_editors.dynamic_relationships': 'window.field_weights',
+    'maya.common.windows.relationship_editors.partitions': 'window.partition_membership',
+    'maya.common.windows.relationship_editors.render_pass_sets': 'window.pass_links',
     'maya.common.windows.rendering_editors.rendering_flags': 'window.render_flags',
     'maya.common.windows.rendering_editors.shading_group_attributes': 'window.shading_group',
     'maya.common.windows.relationship_editors.light_linking.light_centric': 'window.light_centric',
@@ -131,7 +157,7 @@ WINDOWS = {
     'maya.common.windows.raise_application_windows': 'window.raise_application_windows',
     'm3.mesh.crease_set_weight': 'mesh.crease_set_weight',
     **{'m3.display.' + key: 'display.' + key for key in (
-        'show_modeling_toolkit', 'status_line', 'shelf', 'time_slider', 'range_slider',
+        'show_modeling_toolkit', 'status_line', 'shelf', 'time_slider', 'range_slider', 'cut_slider',
         'command_line', 'help_line', 'toolbox', 'hide_ui', 'show_ui', 'restore_ui',
     )},
     **{'maya.common.windows.settings_preferences.' + key: 'preferences.' + key for key in (
@@ -139,3 +165,27 @@ WINDOWS = {
         'shelf_editor', 'panel_editor', 'plug_in_manager',
     )},
 }
+
+# The source catalog retains both Maya IDs. Runtime menus combine Time and Trax under Time.
+CATALOG_WINDOWS = {
+    **WINDOWS,
+    'maya.common.windows.animation_editors.trax_editor': 'editor.trax',
+}
+
+# Modeling > UV has nineteen destinations. Only these eleven have separate option boxes.
+UV = {
+    'maya.modeling.uv.' + row: 'hotbox_uv.' + row
+    for row in (
+        'uv_editor', 'uv_set_editor', 'assign_checker_shader', 'automatic', 'best_plane',
+        'camera_based', 'contour_stretch', 'normal_based', 'cylindrical', 'planar', 'spherical',
+        'auto_seams', 'cut_uv_edges', 'sew_uv_edges', 'split_uvs', 'delete_uvs', 'merge_uvs',
+        '3d_cut_and_sew_uv_tool', '3d_grab_uv_tool',
+    )
+}
+UV.update({
+    'maya.modeling.uv.' + row + '.options': 'hotbox_uv.' + row + '.options'
+    for row in (
+        'automatic', 'camera_based', 'contour_stretch', 'normal_based', 'cylindrical', 'planar',
+        'spherical', 'auto_seams', 'merge_uvs', '3d_cut_and_sew_uv_tool', '3d_grab_uv_tool',
+    )
+})

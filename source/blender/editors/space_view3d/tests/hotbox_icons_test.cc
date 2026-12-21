@@ -17,6 +17,36 @@ static MenuNode item(const std::string &command, const std::string &id = "test.e
   return {id, "Translated label", command, "", "", MenuKind::Command, true};
 }
 
+TEST(hotbox_icons, CurrentMeshToolChoicesHaveDistinctSiblingIconsAndPlainNumbers)
+{
+  const auto distinct = [](const std::string &root, std::initializer_list<const char *> entries) {
+    std::set<int> icons;
+    for (const char *entry : entries) {
+      const std::string id = root + "." + entry;
+      const int icon = hotbox_semantic_icon(item(id));
+      EXPECT_GT(icon, ICON_NONE) << id;
+      EXPECT_NE(icon, ICON_TOOL_SETTINGS) << id;
+      EXPECT_EQ(icon, hotbox_semantic_icon(item("", id))) << id;
+      EXPECT_TRUE(icons.insert(icon).second) << id;
+    }
+  };
+  distinct("tools.bevel",
+           {"segments", "offset", "width", "percent", "depth", "absolute", "clamp", "miter"});
+  distinct("tools.bevel.miter", {"sharp", "patch", "arc"});
+  distinct("tools.inset", {"outset", "even", "individual", "relative"});
+  distinct("tools.extrude", {"region", "normals", "individual", "manifold", "cursor"});
+  distinct("tools.append", {"uv", "divisions", "limit", "planar"});
+  distinct("tools.append.uv", {"normalize", "unitize", "none"});
+  for (const char *id : {"tools.bevel.segments.two",
+                         "tools.bevel.segments.less",
+                         "tools.append.divisions.one",
+                         "tools.append.limit.six"})
+  {
+    EXPECT_EQ(hotbox_semantic_icon(item(id)), ICON_NONE) << id;
+    EXPECT_EQ(hotbox_semantic_icon(item("", id)), ICON_NONE) << id;
+  }
+}
+
 TEST(hotbox_icons, RealCatalogHasStaticIconsWithoutChangingAliasesOrTranslatedLabels)
 {
   const auto snapshot = default_snapshot();

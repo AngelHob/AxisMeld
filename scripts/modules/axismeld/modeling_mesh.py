@@ -658,7 +658,7 @@ for name, label, identity, toggle, detail in (
          source='scripts/startup/bl_ui/space_axismeld_dock.py')
 _add('display.modeling_toolbar', 'Show Modeling Toolbar', 'Mesh Tools', 'axismeld.m3_modeling_toolbar',
      modes=('OBJECT', 'EDIT_MESH'), section=('Tools',), undo=False, replayable=False,
-     difference='Toggle the native Blender toolbar on the left of the current 3D View.')
+     difference='Toggle the window tool box in Maya layouts or the local toolbar in Blender views.')
 
 _specs.append(op(
     'normals.reverse_propagate', 'Reverse and Propagate', 'Mesh Display', 'mesh.axismeld_reverse_propagate',

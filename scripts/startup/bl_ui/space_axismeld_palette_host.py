@@ -19,11 +19,49 @@ def supports(node):
     return isinstance(node, dict) and node.get('kind') in _KINDS
 
 
+def visible(context, node):
+    if node['kind'] != 'native':
+        return True
+    key = node['native_key']
+    return (key in native.NATIVE_KEYS and
+            (key not in native._DEVELOPER or context.preferences.view.show_developer_ui) and
+            (key != 'windows.console' or sys.platform.startswith('win')) and
+            (key != 'windows.stereo' or context.scene.render.use_multiview) and
+            (key not in {'render.sequence_image', 'render.sequence_animation'} or native.sequence_available(context)))
+
+
+def enabled(context, node):
+    key = node.get('native_key')
+    if node['kind'] == 'skin_weight':
+        from axismeld.skin_weight_ops import context_error
+        return not context_error(context)
+    if key == 'file.save_incremental':
+        return context.blend_data.is_saved
+    if key == 'file.export_selection':
+        from axismeld import export_selection
+        return export_selection.available(context)
+    if key in {'animation.play', 'animation.reverse', 'animation.stop'}:
+        return native.playback_enabled(context, key)
+    if key in native._OPERATORS:
+        module, name = native._OPERATORS[key].split('.')
+        return getattr(getattr(bpy.ops, module), name).poll()
+    return True
+
+
+def submenu(node):
+    return (node['kind'] in {'menu', 'animation_native', 'rigging_native', 'engine_selector'} or
+            node.get('native_key') in native._MENUS or node.get('id') == 'maya.common.edit.recent_commands_list')
+
+
 def caption(context, node):
     from . import space_axismeld_menubar as bar
 
     if not supports(node):
         return ''
+    if node.get('native_key') == 'edit.repeat_last':
+        text = native.repeat_caption(context)
+        if text:
+            return text
     if node['kind'] == 'native_group':
         group = GROUPS.get(node.get('group_key'))
         if group:
@@ -69,7 +107,7 @@ def open_in_view(context, node):
         return {'CANCELLED'}
     try:
         row = _original(bar, context, node)
-        if row is None:
+        if row is None or not visible(context, row) or not enabled(context, row):
             return {'CANCELLED'}
         kind = row['kind']
         if kind == 'engine_selector':
@@ -83,14 +121,6 @@ def open_in_view(context, node):
                 return _menu(context, host)
         if kind == 'native':
             key = row['native_key']
-            # Mirror draw_native's hidden rows rather than displaying a title-only popup.
-            if (key not in native.NATIVE_KEYS or
-                    (key in native._DEVELOPER and not context.preferences.view.show_developer_ui) or
-                    (key == 'windows.console' and sys.platform != 'win32') or
-                    (key == 'windows.stereo' and not context.scene.render.use_multiview) or
-                    (key in {'render.sequence_image', 'render.sequence_animation'} and
-                     not native.sequence_available(context))):
-                return {'CANCELLED'}
             # File submenus and defaults inherit INVOKE_AREA and extra guards from draw_native.
             if (not row.get('options') and key in native._MENUS and
                     not key.startswith('file.') and key != 'windows.defaults'):

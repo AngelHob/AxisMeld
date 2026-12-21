@@ -15,13 +15,22 @@ struct wmEventHandler_UI;
 
 /** Main Maya workspace with the AxisMeld interface and a regular screen. */
 bool screen_maya_layout(const wmWindow *win);
+/** Ordinary 3D sidebar in a main Maya layout with right-side Properties. */
+bool screen_maya_sidebar_compact(const bContext *C, const ARegion *region);
+/** Built-in categories available by explicit selection but not permanent tabs. */
+bool screen_maya_sidebar_transient(const char *category);
 /** A Maya view, including detached views and Space-maximized editors. */
 bool screen_maya_view_interface(const wmWindow *win);
 /** Refresh controls that captured a specific 3D pane before a quad-view change. */
 void screen_maya_view_source_changed(wmWindow *win, ScrArea *area);
 bool screen_maya_layout_locked(const wmWindow *win);
-/** Only the compressed labels, never the grip or editor content. */
-bool screen_dock_overflow_hit(const wmWindow *win, const ScrArea *area, const int xy[2]);
+/** An expanded strip containing multiple tabs, regardless of label compression. */
+bool screen_dock_wheel_hit(const wmWindow *win, const ScrArea *area, const int xy[2]);
+/** Empty editor header space may start a group drag, never an interactive control. */
+bool screen_dock_header_hit(const wmWindow *win,
+                            const ScrArea *area,
+                            const ARegion *region,
+                            const int xy[2]);
 bool screen_maya_panel_ready(bContext *C, wmWindow *child);
 bool screen_maya_panel_pair(wmWindow *owner, ScrArea *area, wmWindow *child, ScrArea *floating);
 wmWindow *screen_maya_float_panel(bContext *C);
@@ -42,9 +51,17 @@ bool screen_maya_restore_panes(
 
 namespace ui {
 struct Button;
+struct Layout;
+
+/** Container and float actions for the native Area.ui_type button. */
+void axismeld_editor_type_menu(bContext *C, Layout &layout, const int xy[2]);
 
 /** Portion of the Channel Box sidebar allocated to layers, in ten-thousandths. */
 constexpr int channel_split_default = 3400;
+constexpr int channel_layer_split_default = 2600;
+constexpr int channel_modifier_split_default = 5300;
+int channel_modifier_split_get(const ARegion &region);
+void channel_modifier_split_set(ARegion &region, int split);
 int channel_split_get(const ARegion &region);
 void channel_split_set(ARegion &region, int split);
 

@@ -462,6 +462,19 @@ def _extension_path(spec):
     if spec.id in COMMAND_SECTION_PATHS:
         return COMMAND_SECTION_PATHS[spec.id]
     path = SECTION_PATHS.get((spec.category, spec.section[0]), spec.section) if spec.section else ()
+    if spec.category == 'Display' and spec.section == ('Viewport',) and spec.id.startswith('display.viewport_'):
+        key = spec.id.removeprefix('display.viewport_')
+        if key in {'all', 'none'}:
+            return path
+        if key in {'grid', 'gizmo', 'outline', 'motion_trails', 'plugins', 'plugin_shapes',
+                   'annotation', 'dimensions', 'clip_ghosts'}:
+            return ('Viewport', 'Overlays')
+        if key in {'joints', 'lattices', 'rigging', 'ik_handles', 'controllers'}:
+            return ('Viewport', 'Rigging')
+        if key in {'dynamics', 'dynamic_constraints', 'fluids', 'ncloths', 'nrigids',
+                   'nparticles', 'particle_instancers'}:
+            return ('Viewport', 'Dynamics')
+        return ('Viewport', 'Object Types')
     if spec.category == 'Display' and spec.section == ('Viewport Settings',):
         # This registry section exceeds one compact menu. These are functional
         # partitions, independent of item count, window height or source order.

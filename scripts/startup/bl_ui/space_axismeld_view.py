@@ -1494,7 +1494,16 @@ class VIEW3D_MT_axismeld_lighting(Menu):
         row.popover(panel='VIEW3D_PT_shading_lighting', text=_t(context, 'Lighting Settings', '照明设置'))
 
 
+def _draw_mode_switch(layout, context):
+    from .space_view3d import VIEW3D_HT_header
+    obj = context.active_object
+    VIEW3D_HT_header.draw_mode_switch(layout.row(align=True), obj.mode if obj else 'OBJECT')
+
+
 def draw_menus(layout, context):
+    layout.template_header()
+    _draw_mode_switch(layout, context)
+    from .space_view3d import VIEW3D_MT_editor_menus
     row = layout.row(align=True)
     source = repeat.token(context)
     for menu, en, zh in (('view', 'View', '视图'), ('axismeld_shading', 'Shading', '着色'),
@@ -1510,6 +1519,10 @@ def draw_menus(layout, context):
             title.context_string_set('axismeld_repeat_token', source)
             title.context_string_set('axismeld_repeat_name', name)
         title.menu(name, text=_t(context, en, zh), translate=False)
+        if menu == 'view':
+            # Share native Select / Add / Object and their mode-specific replacements.
+            # The Maya menu sets remain on the main menu bar.
+            VIEW3D_MT_editor_menus.draw_mode_menus(row, context)
 
 
 def _xray_button(context, shading_type):
@@ -1538,7 +1551,7 @@ def _preview_colors(layout, context, slots):
         group.context_string_set('axismeld_help', _t(context, en, zh))
         group.prop(view, 'axismeld_preview_use_' + field, text='', icon=icon, toggle=True)
         number = group.row(align=True)
-        number.ui_units_x = 3.6
+        number.ui_units_x = 2.65
         number.context_string_set('axismeld_help', _t(
             context, 'Preview only. Ctrl + drag with left, middle or right for fine, normal or coarse steps',
             '仅当前视窗预览。按 Ctrl 横拖，左键微调、中键常规、右键粗调'))
@@ -1552,21 +1565,26 @@ def _preview_colors(layout, context, slots):
     toggle.context_string_set('axismeld_help', _t(context, 'Compare with Raw', '对照原始颜色'))
     toggle.prop(view, 'axismeld_preview_managed', text='', icon='IMAGE_RGB', toggle=True)
     transform = bar.row(align=True)
-    transform.ui_units_x = 8.25
+    transform.ui_units_x = 6.0
     transform.context_string_set('axismeld_help', _t(
         context, 'Preview view transform, independent of render settings', '仅预览视图变换，渲染设置保持原样'))
     transform.prop(view, 'axismeld_preview_transform', text='')
 
 
 def draw_buttons(layout, context):
-    from .space_view3d import VIEW3D_HT_header, _toggle_xray_operator
+    from .space_view3d import VIEW3D_HT_header
+    if not context.space_data.show_region_tool_header:
+        layout.template_header()
+        _draw_mode_switch(layout, context)
+    bar = panel_bar.PanelBar(context)
+    if bar.show_camera:
+        layout.separator(type='LINE', factor=1.6)
     view = context.space_data
     overlay = view.overlay
     shading = view.shading
     row = layout.row(align=True)
     row.operator_context = 'INVOKE_REGION_WIN'
-    bar = panel_bar.PanelBar(context)
-    slots = bar.group(row, 0)
+    slots = bar.group(row, 0) if bar.show_camera else frozenset()
     if 'camera' in slots:
         from axismeld.menubar_runtime import view_pane
         pane = view_pane(context, view) or view.region_3d
@@ -1583,10 +1601,7 @@ def draw_buttons(layout, context):
     slots = bar.group(row, 1)
     if 'grid' in slots:
         bar.button(row, 'grid').prop(overlay, viewport_grid_property(view, context), text='', icon='GRID')
-    if 'overlays' in slots:
-        bar.button(row, 'overlays').prop(overlay, 'show_overlays', text='', icon='OVERLAY')
-    if 'gizmos' in slots:
-        bar.button(row, 'gizmos').prop(view, 'show_gizmo', text='', icon='GIZMO')
+    controls = set(slots)
     bar.command(row, slots, 'film', viewport_actions.FILM_GATE, 'CAMERA_STEREO')
     bar.command(row, slots, 'resolution', viewport_actions.RESOLUTION_GATE, 'RESTRICT_RENDER_OFF',
                 off=viewport_actions.NO_GATE)
@@ -1599,8 +1614,7 @@ def draw_buttons(layout, context):
     bar.command(row, slots, 'safe', viewport_actions.SAFE_AREAS, 'FULLSCREEN_EXIT')
 
     slots = bar.group(row, 2)
-    if 'shading' in slots:
-        _shading_modes(bar.button(row, 'shading'), context, icons=True)
+    controls.update(slots)
     bar.command(row, slots, 'bounds', viewport_actions.BOUNDS, 'SHADING_BBOX')
     bar.command(row, slots, 'default_material', viewport_actions.DEFAULT_MATERIAL, 'MATERIAL')
     if 'wire' in slots:
@@ -1628,28 +1642,19 @@ def draw_buttons(layout, context):
     if 'isolate' in bar.group(row, 4):
         isolate(bar.button(row, 'isolate'), context, icon_only=True)
     slots = bar.group(row, 5)
-    if 'xray' in slots:
-        xray = row.row(align=True)
-        xray.active, hint = _xray_button(context, shading.type)
-        xray.context_string_set('axismeld_help', hint)
-        _toggle_xray_operator(xray, context, text='')
+    controls.update(slots)
     bar.command(row, slots, 'components', viewport_actions.XRAY_COMPONENTS, 'RESTRICT_SELECT_OFF')
-    row.separator(type='LINE', factor=1.6)
-    obj = context.active_object
-    mode = obj.mode if obj else 'OBJECT'
-    icon = bpy.types.Object.bl_rna.properties['mode'].enum_items[mode].icon
-    row.context_string_set('axismeld_help', _t(context, 'Interaction Mode', '交互模式'))
-    row.operator_menu_enum('object.mode_set', 'mode', text='', icon=icon)
-    # The native template dispatches mesh.select_mode with Ctrl/Shift and includes paint masks.
-    row.context_string_set('axismeld_help', '')
+    # Keep component selection and paint masks in the native mode template.
     row.template_header_3D_mode()
-    # Use the header's own layout so orientation names, mixed snapping and falloff
-    # retain their native widths, popovers and mode-specific availability.
-    VIEW3D_HT_header.draw_xform_template(layout, context)
     colors = layout.row(align=True)
     _preview_colors(colors, context, bar.group(colors, 6))
-    layout.separator(type='LINE', factor=1.6)
-    layout.template_header()
+
+    # The same two flexible separators as the native header keep the transform
+    # controls centered and display controls flush right without fixed widths.
+    layout.separator_spacer()
+    VIEW3D_HT_header.draw_xform_template(layout, context)
+    layout.separator_spacer()
+    VIEW3D_HT_header.draw_viewport_controls(layout, context, slots=controls)
 
 
 class AXISMELD_OT_camera_from_view(Operator):

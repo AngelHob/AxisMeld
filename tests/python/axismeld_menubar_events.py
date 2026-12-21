@@ -6,6 +6,39 @@ import os
 from pathlib import Path
 import sys
 import traceback
+
+
+def launch_outliner():
+    """Run only Windows > Outliner on a private desktop."""
+    import argparse
+    from axismeld_monitor_runner import isolated_environment, run_private
+    parser = argparse.ArgumentParser(description=launch_outliner.__doc__)
+    parser.add_argument('--blender', required=True, type=Path)
+    parser.add_argument('--output', required=True, type=Path)
+    args = parser.parse_args()
+    root = args.output.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    env = isolated_environment(root)
+    env.update(AXISMELD_TEST_SUITE='menubar-outliner', AXISMELD_MENUBAR_PHASE='outliner',
+               AXISMELD_TEST_ARTIFACTS=str(root))
+    command = [str(args.blender.resolve(strict=True)), '--factory-startup', '--offline-mode',
+               '--disable-autoexec', '--enable-event-simulate', '--window-border', '--window-geometry',
+               '20', '20', '1920', '1017', '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
+    log = root / 'events.log'
+    result = run_private(command, env, log, timeout=100)
+    text = log.read_text('utf8', errors='replace')
+    print(text[-1250:])
+    assert result['returncode'] == result['foreground'] == 0 and result['samples'] > 0
+    assert 'MENUBAR_SINGLE_OUTLINER_PASS' in text.splitlines() and text.rstrip().endswith('Blender quit')
+    assert 'Traceback' not in text and 'BLI_assert' not in text
+
+
+assert __debug__
+if 'bpy' not in sys.modules:
+    launch_outliner()
+    raise SystemExit(0)
+
+
 import bpy
 import blf
 import imbuf
@@ -126,7 +159,7 @@ def suite():
         # tree is also reachable without a viewport from Window > Maya Menu Sets.
         roots = {'Create': ('Window', 'Maya Menu Sets', 'Modeling', 'Create'),
                  'Edit': ('Edit', 'Maya Edit'), 'File': ('File', 'Maya File'),
-                 'Windows': ('Window', 'Maya Windows')}
+                 'Windows': ('Windows',)}
         if not inspect:
             labels = roots[labels[0]] + labels[1:]
         pixels=shot(tag+'-before')
@@ -200,6 +233,46 @@ def suite():
             event('ESC')
             event('ESC', 'RELEASE')
             yield from settle(3)
+
+    def outliner_menu():
+        original_workspace = win.workspace
+        objects = tuple(sorted(o.name for o in bpy.data.objects))
+        if not original_workspace.get('axismeld_maya_layout'):
+            with bpy.context.temp_override(window=win):
+                assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+            yield from settle(26)
+        assert win.workspace.get('axismeld_maya_layout') == 1
+        original_windows = {w.as_pointer() for w in bpy.context.window_manager.windows}
+        original_areas = tuple((a.as_pointer(), a.type, a.spaces.active.as_pointer()) for a in win.screen.areas)
+        out, = [a for a in win.screen.areas if a.type == 'OUTLINER']
+        size = out.width, out.height
+        saved_search = out.spaces.active.filter_text
+        out.spaces.active.filter_text = 'Cube'
+        with bpy.context.temp_override(window=win, area=out):
+            assert bpy.ops.screen.axismeld_dock(action='TOGGLE') == {'FINISHED'}
+        yield from settle(10)
+        assert out.width < size[0] // 2 or out.height < size[1] // 2
+        for tag in ('reveal-docked-outliner', 'reuse-docked-outliner'):
+            count = len(executed)
+            yield from menu_path(('Windows', 'Outliner'), tag)
+            assert executed[count:] == [('action', 'editor.outliner')], executed[count:]
+            assert {w.as_pointer() for w in bpy.context.window_manager.windows} == original_windows
+            assert tuple((a.as_pointer(), a.type, a.spaces.active.as_pointer())
+                         for a in win.screen.areas) == original_areas
+            assert (out.width, out.height) == size and out.spaces.active.filter_text == 'Cube'
+            assert tuple(sorted(o.name for o in bpy.data.objects)) == objects
+            shot(tag + '-after')
+            print('MENUBAR_OUTLINER_REUSED', tag, out.as_pointer(), size, flush=True)
+        out.spaces.active.filter_text = saved_search
+        if win.workspace != original_workspace:
+            win.workspace = original_workspace
+            yield from settle(20)
+            assert win.workspace == original_workspace
+        print('MENUBAR_SINGLE_OUTLINER_PASS', flush=True)
+
+    if PHASE == 'outliner':
+        yield from outliner_menu()
+        return
 
     if PHASE not in {'actions','layout'}:
         raw=json.loads((Path(__file__).resolve().parents[2]/'docs/reference/maya2026-menubar-tree.json').read_text(encoding='utf-8'))
@@ -315,17 +388,7 @@ def suite():
         for source_area in views: source_area.type='VIEW_3D'
     yield from settle(8)
     print('MENUBAR_NO_3D_DISABLED_PASS',flush=True)
-    original_areas=tuple((a.as_pointer(),a.type) for a in win.screen.areas)
-    original_windows=set(w.as_pointer() for w in bpy.context.window_manager.windows)
-    yield from menu_path(('Windows','Outliner'),'new-outliner-window')
-    added=[w for w in bpy.context.window_manager.windows if w.as_pointer() not in original_windows]
-    assert len(added)==1,'Outliner did not open exactly one independent window'
-    assert any(a.type=='OUTLINER' for a in added[0].screen.areas)
-    assert tuple((a.as_pointer(),a.type) for a in win.screen.areas)==original_areas
-    assert tuple(sorted(o.name for o in bpy.data.objects))==before
-    with bpy.context.temp_override(window=added[0]): bpy.ops.wm.window_close()
-    yield from settle(12)
-    print('MENUBAR_EDITOR_INDEPENDENT_WINDOW_PASS',flush=True)
+    yield from outliner_menu()
     yield from menu_path(('File','Save Scene As...'),'native-save-as')
     browsers=[(w,a) for w in bpy.context.window_manager.windows for a in w.screen.areas if a.type=='FILE_BROWSER']
     assert len(browsers)==1,'native Save As file browser did not open'

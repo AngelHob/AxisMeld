@@ -8,6 +8,7 @@ from bpy.types import Operator
 
 from axismeld import channel_actions, connection_editor, menubar_actions, menubar_runtime
 from axismeld.translations import tip
+from .space_axismeld_channel_host import is_common, source_area, source_view
 from .space_axismeld_layout import _t
 
 
@@ -27,12 +28,14 @@ def _page(context, key):
     from . import space_axismeld_dock as dock
     if key not in {_ATTRIBUTE, _MATERIAL}:
         return ''
-    area = context.area
-    sidebar = dock._sidebar(area)
-    if (not sidebar or dock._current(area) != dock._CHANNEL or
-            sidebar.is_property_readonly('active_panel_category') or
+    area = source_area(context)
+    if (not area or dock._current(context.area) != dock._CHANNEL or
             area.axismeld_channel_detached or area.axismeld_attribute_detached):
         return ''
+    if not is_common(context.area):
+        sidebar = dock._sidebar(area)
+        if not sidebar or sidebar.is_property_readonly('active_panel_category'):
+            return ''
     pages = dock._attribute_pages(context)
     if key == _MATERIAL:
         return 'MATERIAL' if 'MATERIAL' in pages else ''
@@ -72,7 +75,7 @@ class AXISMELD_OT_channel_editor(Operator):
         if self.key not in _LABELS or not self.token or not self.source:
             return {'CANCELLED'}
         source = menubar_runtime._from_token(context, self.source, True)
-        if (not source or source.area != context.area or self.token != dock._channel_token(context) or
+        if (not source or source.area != source_area(context) or self.token != dock._channel_token(context) or
                 self.display != dock._channel_stamp(context, self.token) or
                 self.subject != _subject(context, self.key, self.source) or self.page != _page(context, self.key)):
             return {'CANCELLED'}
@@ -92,8 +95,12 @@ class AXISMELD_OT_channel_editor(Operator):
 
 
 def draw(layout, context, token, view):
-    source = menubar_runtime.source_token(context)
+    with source_view(context) as area:
+        source = menubar_runtime.source_token(context) if area else ''
     if not source:
+        return
+    origin = menubar_runtime._from_token(context, source, True)
+    if not origin or origin.area != area:
         return
     layout.separator()
     for key, labels in _LABELS.items():

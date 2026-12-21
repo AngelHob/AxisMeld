@@ -94,6 +94,7 @@ void axismeld_view_history_draw(const bContext *C, const ARegion *region);
 bool axismeld_view_context_poll(bContext *C);
 bool axismeld_view_action(bContext *C, wmOperator *op, axismeld::HotboxAction action);
 void axismeld_view_cache_free(void *cache);
+void axismeld_view_local_exit(View3D &view, ScrArea &area, bool restore);
 /* Only AxisMeld-owned topology may retain an incomplete quad's last valid clip volume. */
 bool axismeld_boxview_clip_preserve(const ScrArea *area);
 }  // namespace blender

@@ -8,6 +8,7 @@ from operator import attrgetter
 import bpy
 from axismeld import channel_actions
 from bpy_extras.anim_utils import action_get_channelbag_for_slot
+from .space_axismeld_channel_host import is_common
 
 
 _sessions = {}
@@ -95,7 +96,8 @@ def _draw():
     target = _target(context)
     if (not target or session.get('target') != _target_id(context, target) or
             (context.mode == 'POSE' and not target.select) or
-            not any(a.type == 'VIEW_3D' and _area(a) == session['source'] for a in context.screen.areas)):
+            not any((a.type == 'VIEW_3D' or is_common(a)) and _area(a) == session['source']
+                    for a in context.screen.areas)):
         return
     data = context.active_object.animation_data
     if (not data or data.use_tweak_mode or not data.action or not data.action_slot or

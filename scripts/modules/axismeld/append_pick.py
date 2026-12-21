@@ -5,6 +5,7 @@
 from math import ceil, isfinite
 
 from mathutils import Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 from mathutils.geometry import intersect_line_plane
 
 from .context_view import camera_hidden
@@ -123,7 +124,9 @@ class Picker:
     def _prepare_depth(self):
         if self._graph is None:
             self._graph = self._context.evaluated_depsgraph_get()
-            self._evaluated = self._obj.evaluated_get(self._graph)
+            # An evaluated Edit Mode wrapper can report faces without owning a
+            # polygon offset array. Pick the cage we drew, using its own face IDs.
+            self._tree = BVHTree.FromBMesh(self._bm)
             self._others = not self._obj.show_in_front and any(
                 ob != self._obj and (ob.is_instancer or ob.type in {'MESH', 'CURVE', 'SURFACE', 'FONT', 'META'})
                 and ob.display_type not in {'BOUNDS', 'WIRE'} and not camera_hidden(self._context, ob)
@@ -138,8 +141,6 @@ class Picker:
         try:
             self._prepare_depth()
             # Cast toward the eye to avoid cancellation at large orthographic clip distances.
-            if not self._evaluated.data.polygons:
-                return False
             end = self._local @ near
             if not self._clear(point, end, False):
                 return False
@@ -170,8 +171,8 @@ class Picker:
                         and not camera_hidden(self._context, ob)):
                     return False
             else:
-                hit, pos, _, index = self._evaluated.ray_cast(start, direction, distance=distance)
-                if not hit:
+                pos, _, index, _ = self._tree.ray_cast(start, direction, distance)
+                if pos is None:
                     return True
                 if not (0 <= index < len(self._bm.faces) and self._bm.faces[index].hide):
                     return False

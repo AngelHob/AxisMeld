@@ -8,7 +8,7 @@ import bpy
 from bpy.props import CollectionProperty, EnumProperty, IntProperty, StringProperty
 
 from axismeld import layer_empty
-from .space_axismeld_layout import _t, is_maya_panel
+from .space_axismeld_layout import _t
 
 _SKIP = {'HIDDEN', 'SKIP_SAVE'}
 _ACTIONS = {
@@ -21,10 +21,8 @@ _FAILURES = (AttributeError, KeyError, IndexError, ReferenceError, RuntimeError,
 
 def _allowed(context):
     from .space_axismeld_layer_bar import _can_choose
-    area = context.area
-    return bool(area and area.type == 'VIEW_3D' and area.spaces.active == context.space_data and
-                is_maya_panel(context) and context.window.scene == context.scene and
-                context.window.view_layer == context.view_layer and _can_choose(context))
+    from .space_axismeld_layer_edit import _layer_host
+    return _layer_host(context) and _can_choose(context)
 
 
 def _native():

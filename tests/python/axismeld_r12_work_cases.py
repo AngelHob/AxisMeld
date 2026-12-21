@@ -42,9 +42,61 @@ def _sculpting(api):
         assert {w.session_uid for w in bpy.data.workspaces} == original | {sculpt.session_uid}
         assert not ctx.space_data.show_region_toolbar
         screen = ws._capture_screen(ctx, win)
-        viewport = next(a for a in screen['areas'] if a['spaces'][0]['type'] == 'VIEW_3D')
-        if viewport['w'] >= 580 * ctx.preferences.system.ui_scale:
-            assert viewport['spaces'][0]['sidebar'] == 'Tool' and ctx.space_data.show_region_ui
+        viewport, = (a for a in screen['areas'] if a['spaces'][0]['type'] == 'VIEW_3D')
+        assert not viewport['spaces'][0]['show_sidebar'] and not ctx.space_data.show_region_ui
+        properties, = (a for a in screen['areas'] if a['spaces'][0]['type'] == 'PROPERTIES')
+        prop, = properties['spaces']
+        assert prop['navigation_right'] and not prop['properties_tool']
+        assert prop['properties_visible_tabs'] == (1 << 21) - 1 - (1 << 14)
+        props, = (a for a in win.screen.areas if a.type == 'PROPERTIES')
+        original_properties = props.spaces.active.as_pointer()
+        nav, = (r for r in props.regions if r.type == 'NAVIGATION_BAR')
+        assert nav.alignment == 'RIGHT' and nav.width > 1 and not props.spaces.active.show_properties_tool
+        assert props.x >= ctx.area.x + ctx.area.width - 2
+        group, = (a for a in screen['areas'] if a['spaces'][0]['type'] == 'OUTLINER')
+        outline, tool = group['spaces']
+        assert outline['rank'] == 1 and tool['rank'] == 2 and tool['type'] == 'VIEW_3D'
+        assert tool['sidebar'] == 'Tool' and tool['detached'] and tool['show_sidebar']
+        assert ctx.area.axismeld_outliner_tool
+        left, = (a for a in win.screen.areas if a.type == 'OUTLINER')
+        original_outline = left.spaces.active.as_pointer()
+        old_filter = left.spaces.active.filter_text
+        left.spaces.active.filter_text = 'Cube'
+        right = next(r for r in ctx.area.regions if r.type == 'UI')
+        before = identity()
+        properties_width = props.width
+
+    def check_right():
+        assert props.type == 'PROPERTIES' and props.spaces.active.as_pointer() == original_properties
+        assert nav.alignment == 'RIGHT' and not props.spaces.active.show_properties_tool
+        assert not ctx.space_data.show_region_ui and props.width == properties_width
+
+    with ctx.temp_override(window=win, area=left):
+        assert bpy.ops.screen.axismeld_dock('EXEC_DEFAULT', False, action='SELECT', index=2) == {'FINISHED'}
+    yield from api['wait'](8)
+    assert left.type == 'VIEW_3D' and not left.axismeld_active_view_region
+    panel, = (r for r in left.regions if r.type == 'UI' and r.width > 40 and r.height > 1)
+    with ctx.temp_override(window=win, area=left, region=panel):
+        assert left.axismeld_tool_source() == api['loc']()[0]
+    with api['view']():
+        assert identity() == before
+        check_right()
+        assert bpy.ops.screen.axismeld_focus_outliner('EXEC_DEFAULT', False) == {'FINISHED'}
+    yield from api['wait'](8)
+    assert left.type == 'OUTLINER' and left.spaces.active.as_pointer() == original_outline
+    assert left.spaces.active.filter_text == 'Cube'
+    with api['view']():
+        assert identity() == before
+        check_right()
+    assert api['dispatch']('properties.channel') == {'FINISHED'}
+    yield from api['wait'](12)
+    with api['view']():
+        assert ctx.space_data.show_region_ui and right.active_panel_category == 'Channel Box'
+        assert right.width > 40 and identity() == before
+        ctx.space_data.show_region_ui = False
+    yield from api['wait'](12)
+    with api['view']():
+        check_right()
     yield from switch('general')
     with api['view']():
         assert controls() == source
@@ -59,6 +111,9 @@ def _sculpting(api):
     yield from switch('sculpting')
     with api['view']():
         assert controls() == layout and ctx.mode == 'SCULPT'
+        assert left.type == 'OUTLINER' and left.spaces.active.as_pointer() == original_outline
+        assert left.spaces.active.filter_text == 'Cube'
+        left.spaces.active.filter_text = old_filter
         assert not ctx.space_data.show_region_toolbar
         assert {w.session_uid for w in bpy.data.workspaces} == original | {sculpt.session_uid}
     yield from switch('general')

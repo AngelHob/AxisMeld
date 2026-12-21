@@ -13,6 +13,7 @@ from axismeld import channel_actions, connection_editor
 from axismeld.native_object_selection import select_peer as _select
 from axismeld.translations import iface
 from .space_axismeld_channel_controls import row_label, settings
+from .space_axismeld_channel_host import host_region, source_area, source_view
 from .space_axismeld_layout import _t
 
 _PAGE = 4
@@ -36,7 +37,7 @@ def reset():
 
 def take_reveal(ctx, token):
     """Only the next Channel Box layout may reveal a successful jump."""
-    if not _reveal or ctx.region.type != 'UI':
+    if not _reveal or not ctx.region or ctx.region != host_region(ctx.area):
         return None
     request = _reveal.pop(_view(ctx), None)
     if not request or not token or ctx.mode != 'OBJECT':
@@ -55,7 +56,9 @@ def _view(ctx):
 
 
 def _source(ctx, token):
-    return (token, ctx.workspace.session_uid, ctx.view_layer.as_pointer(), ctx.active_object.name_full)
+    area = source_area(ctx)
+    origin = (area.as_pointer(), area.spaces.active.as_pointer()) if area else None
+    return (token, ctx.workspace.session_uid, ctx.view_layer.as_pointer(), ctx.active_object.name_full, origin)
 
 
 def _links(owner, active):
@@ -160,19 +163,22 @@ class AXISMELD_OT_follow_channel_link(bpy.types.Operator):
             return {'CANCELLED'}
         link = result[2][self.output][self.index]
         active = context.active_object
-        selectable = set(context.selectable_objects)
-        peer = next((obj for obj in selectable if obj.session_uid == link.peer), None)
-        if (not peer or peer.mode != 'OBJECT' or peer.hide_select or
-                not peer.visible_get(view_layer=context.view_layer, viewport=context.space_data)):
-            self.report({'WARNING'}, _t(context, 'Connected object is not selectable in this view',
-                                       '对端物体在当前视图不可选'))
-            return {'CANCELLED'}
-        if link not in _links(peer if self.output else active, active):
-            self.report({'WARNING'}, _t(context, 'Driver changed. Refresh links.', '驱动已变化，请刷新连接。'))
-            return {'CANCELLED'}
-        if not _select(context, active, peer, selectable):
-            self.report({'WARNING'}, _t(context, 'Selection cannot be replaced safely', '当前选择无法安全替换'))
-            return {'CANCELLED'}
+        with source_view(context) as area:
+            if not area or context.active_object != active:
+                return {'CANCELLED'}
+            selectable = set(context.selectable_objects)
+            peer = next((obj for obj in selectable if obj.session_uid == link.peer), None)
+            if (not peer or peer.mode != 'OBJECT' or peer.hide_select or
+                    not peer.visible_get(view_layer=context.view_layer, viewport=context.space_data)):
+                self.report({'WARNING'}, _t(context, 'Connected object is not selectable in this view',
+                                           '对端物体在当前视图不可选'))
+                return {'CANCELLED'}
+            if link not in _links(peer if self.output else active, active):
+                self.report({'WARNING'}, _t(context, 'Driver changed. Refresh links.', '驱动已变化，请刷新连接。'))
+                return {'CANCELLED'}
+            if not _select(context, active, peer, selectable):
+                self.report({'WARNING'}, _t(context, 'Selection cannot be replaced safely', '当前选择无法安全替换'))
+                return {'CANCELLED'}
         token = dock._channel_token(context)
         index = channel_actions.rows(peer).index(link.remote)
         bit = 1 << index

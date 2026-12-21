@@ -12,7 +12,7 @@ from bpy.types import Operator
 
 from . import menubar_runtime, set_management
 from .cleanup_selection import _CHECKS, _subject, _text
-from .object_modeling_hotbox import object_modeling_targets
+from .object_modeling_hotbox import object_modeling_targets, snapshot_targets
 
 
 _DOMAINS = ('VERT', 'EDGE', 'FACE')
@@ -64,10 +64,10 @@ def allowed(context, obj):
                 len(mesh.edges) <= 2000000 and len(mesh.polygons) <= 1000000 and len(mesh.loops) <= 4000000)
 
 
-def can_start(context):
+def can_start(context, *, cache=None):
     if context.mode == 'EDIT_MESH':
         return _subject(context) is not None
-    targets = object_modeling_targets(context)
+    targets = snapshot_targets(context, cache)
     return len(targets) == 1 and allowed(context, targets[0])
 
 

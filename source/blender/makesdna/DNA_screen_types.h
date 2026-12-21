@@ -549,6 +549,8 @@ ENUM_OPERATORS(GlobalAreaFlag)
 enum GlobalAreaAlign : short {
   GLOBAL_AREA_ALIGN_TOP = 0,
   GLOBAL_AREA_ALIGN_BOTTOM = 1,
+  /* Runtime only. Its fixed extent is measured horizontally. */
+  GLOBAL_AREA_ALIGN_LEFT = 2,
 };
 
 struct ScrGlobalAreaData {

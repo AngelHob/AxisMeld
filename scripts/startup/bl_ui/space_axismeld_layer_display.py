@@ -8,7 +8,7 @@ from bpy.props import EnumProperty, StringProperty
 from bpy.types import Menu, Operator
 
 from axismeld import layer_display
-from .space_axismeld_layout import _t, is_maya_panel
+from .space_axismeld_layout import _t
 
 
 _HIDDEN = {'HIDDEN', 'SKIP_SAVE'}
@@ -22,10 +22,8 @@ _TYPES = {
 def _allowed(context):
     from .space_axismeld_layer_bar import _can_choose
     # Do not require selectable members. A locked layer must still be restorable.
-    return bool(context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context) and
-                context.area.spaces.active == context.space_data and
-                context.window.scene == context.scene and context.window.view_layer == context.view_layer and
-                _can_choose(context))
+    from .space_axismeld_layer_edit import _layer_host
+    return _layer_host(context) and _can_choose(context)
 
 
 def _stamp(context, records, selection=None):
@@ -97,6 +95,7 @@ class AXISMELD_OT_layer_display_type(Operator):
 
     def execute(self, context):
         from .space_axismeld_layer_bar import _display, _row
+        from .space_axismeld_layer_edit import _redraw_views
 
         if self.token:
             _, layer = _row(context, self.token)
@@ -116,10 +115,7 @@ class AXISMELD_OT_layer_display_type(Operator):
             changed = layer_display.apply(context, collections, self.target)
             if changed:
                 # A T/R switch keeps hide_select set and only changes the template flag.
-                for window in context.window_manager.windows:
-                    for area in window.screen.areas:
-                        if area.type == 'VIEW_3D':
-                            area.tag_redraw()
+                _redraw_views(context)
         except ValueError as error:
             self.report({'ERROR'}, str(error))
             return {'FINISHED'} if getattr(error, 'rollback_incomplete', False) else {'CANCELLED'}

@@ -10,8 +10,10 @@
 #include <cstring>
 
 #include "BLI_array.hh"
+#include "BLI_set.hh"
 #include "BLI_string_ref.hh"
 #include "BLI_threads.hh"
+#include "BLI_vector.hh"
 
 #include "BKE_customdata.hh"
 
@@ -498,6 +500,187 @@ PyObject *bpy_bmesh_axm_selection_v1(BPy_BMesh *self, PyObject * /*args*/)
                        count(BM_EDGES_OF_MESH),
                        count(BM_FACES_OF_MESH),
                        active ? Py_True : Py_False);
+}
+
+/* These tests mirror modeling_mesh_ops on a single edit cage. They deliberately
+ * use local storage: menu polling must not change tags, indices or history. */
+namespace {
+template<typename T> bool menu_selected(const T *elem)
+{
+  return BM_elem_flag_test(elem, BM_ELEM_SELECT | BM_ELEM_HIDDEN) == BM_ELEM_SELECT;
+}
+
+bool menu_edge_groups(BMesh *bm)
+{
+  Set<BMVert *> reached;
+  Vector<BMVert *> pending;
+  BMIter all;
+  BMEdge *edge;
+  BM_ITER_MESH (edge, &all, bm, BM_EDGES_OF_MESH) {
+    if (!menu_selected(edge)) {
+      continue;
+    }
+    if (!reached.is_empty()) {
+      if (!reached.contains(edge->v1)) {
+        return true; /* A second group is sufficient. */
+      }
+      continue;
+    }
+    reached.add(edge->v1);
+    pending.append(edge->v1);
+    while (!pending.is_empty()) {
+      BMVert *vert = pending.pop_last();
+      BMIter disk;
+      BMEdge *linked;
+      BM_ITER_ELEM (linked, &disk, vert, BM_EDGES_OF_VERT) {
+        if (menu_selected(linked)) {
+          BMVert *next = BM_edge_other_vert(linked, vert);
+          if (reached.add(next)) {
+            pending.append(next);
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
+bool menu_connect_path(BMesh *bm)
+{
+  BMVert *first = nullptr, *last = nullptr, *vert;
+  BMIter all;
+  BM_ITER_MESH (vert, &all, bm, BM_VERTS_OF_MESH) {
+    if (!menu_selected(vert)) {
+      continue;
+    }
+    if (!first) {
+      first = vert;
+    }
+    else if (!last) {
+      last = vert;
+    }
+    else {
+      /* Three or more vertices require a uniform visible history of vertices
+       * or edges. Do not convert the selection to a different domain. */
+      int count = 0;
+      char type = 0;
+      for (const BMEditSelection &step : bm->selected) {
+        if (menu_selected(step.ele)) {
+          if (step.htype == BM_FACE || (type && type != step.htype)) {
+            return false;
+          }
+          type = step.htype;
+          count++;
+        }
+      }
+      return count >= 2;
+    }
+  }
+  if (!last || BM_edge_exists(first, last)) {
+    return false;
+  }
+  Set<BMVert *> reached;
+  Vector<BMVert *> pending;
+  reached.add(first);
+  pending.append(first);
+  while (!pending.is_empty()) {
+    BMVert *current = pending.pop_last();
+    BMIter disk;
+    BMEdge *edge;
+    BM_ITER_ELEM (edge, &disk, current, BM_EDGES_OF_VERT) {
+      if (!edge->l || BM_elem_flag_test(edge, BM_ELEM_HIDDEN)) {
+        continue;
+      }
+      BMVert *next = BM_edge_other_vert(edge, current);
+      if (!BM_elem_flag_test(next, BM_ELEM_HIDDEN) && reached.add(next)) {
+        if (next == last) {
+          return true;
+        }
+        pending.append(next);
+      }
+    }
+  }
+  return false;
+}
+}  // namespace
+
+/* A preview needs only the selection counts. Wrapping a single element for
+ * Python can add and release a custom-data layer on the entire domain. */
+PyObject *bpy_bmesh_axm_menu_preview_v1(BPy_BMesh *self, PyObject *args)
+{
+  int domain, index;
+  if (!PyArg_ParseTuple(args, "ii:_axm_menu_preview_v1", &domain, &index)) {
+    return nullptr;
+  }
+  if (!BLI_thread_is_main() || !(self->flag & BPY_BMFLAG_IS_WRAPPED) || index < 0) {
+    Py_RETURN_NONE;
+  }
+  BPY_BM_CHECK_OBJ(self);
+  BMesh *bm = self->bm;
+  if (domain == 0 && index < bm->totvert) {
+    BMVert *vert = BM_vert_at_index_find_or_table(bm, index);
+    if (vert && !BM_elem_flag_test(vert, BM_ELEM_HIDDEN)) {
+      return Py_BuildValue("(iii)", 1, 0, 0);
+    }
+  }
+  else if (domain == 1 && index < bm->totedge) {
+    BMEdge *edge = BM_edge_at_index_find_or_table(bm, index);
+    if (edge && !BM_elem_flag_test(edge, BM_ELEM_HIDDEN)) {
+      return Py_BuildValue("(iii)", 2, 1, 0);
+    }
+  }
+  else if (domain == 2 && index < bm->totface) {
+    BMFace *face = BM_face_at_index_find_or_table(bm, index);
+    if (face && !BM_elem_flag_test(face, BM_ELEM_HIDDEN)) {
+      return Py_BuildValue("(iii)", face->len, face->len, 1);
+    }
+  }
+  Py_RETURN_NONE;
+}
+
+PyObject *bpy_bmesh_axm_menu_query_v1(BPy_BMesh *self, PyObject *arg)
+{
+  if (!BLI_thread_is_main() || !PyUnicode_CheckExact(arg) || !PyUnicode_IS_ASCII(arg)) {
+    Py_RETURN_NONE;
+  }
+  BPY_BM_CHECK_OBJ(self);
+  if (!(self->flag & BPY_BMFLAG_IS_WRAPPED)) {
+    Py_RETURN_NONE;
+  }
+  const StringRef query(reinterpret_cast<const char *>(PyUnicode_1BYTE_DATA(arg)),
+                        PyUnicode_GET_LENGTH(arg));
+  BMesh *bm = self->bm;
+  if (query == "ANY_SELECTED") {
+    /* Unlike explicit modeling commands, a pointer preview must also reject
+     * hidden selections. Inspect the flags just as the Python fallback does. */
+    for (const char domain : {BM_VERTS_OF_MESH, BM_EDGES_OF_MESH, BM_FACES_OF_MESH}) {
+      BMIter iter;
+      BMElem *elem;
+      BM_ITER_MESH (elem, &iter, bm, domain) {
+        if (BM_elem_flag_test(elem, BM_ELEM_SELECT)) {
+          Py_RETURN_TRUE;
+        }
+      }
+    }
+    Py_RETURN_FALSE;
+  }
+  if (query == "EDGE_ROTATE") {
+    BMEdge *edge;
+    BMIter iter;
+    BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
+      if (menu_selected(edge) && BM_edge_is_manifold(edge)) {
+        Py_RETURN_TRUE;
+      }
+    }
+    Py_RETURN_FALSE;
+  }
+  if (query == "BRIDGE") {
+    return PyBool_FromLong(menu_edge_groups(bm));
+  }
+  if (query == "CONNECT_PATH") {
+    return PyBool_FromLong(menu_connect_path(bm));
+  }
+  Py_RETURN_NONE;
 }
 
 /* Transfer only reserved edge, face and witness labels, in BMesh iteration order.

@@ -1595,18 +1595,22 @@ void panel_category_tabs_draw_all(const bContext *C,
   PointerRNA ptr = RNA_pointer_create_discrete(
       reinterpret_cast<ID *>(CTX_wm_screen(C)), RNA_Region, region);
   PropertyRNA *prop = RNA_struct_find_property(&ptr, "active_panel_category");
+  const bool compact_sidebar = screen_maya_sidebar_compact(C, region);
+  bool first_tab = true;
   for (auto [i, pc_dyn] : region->runtime->panels_category.enumerate()) {
     Button *button = nullptr;
     const char *category_id = pc_dyn.idname;
-    /* The saved category and every docking command keep the stable 'Channel Box' ID. */
-    const bool channel_pair = !compact && STREQ(category_id, "Channel Box") &&
-                              region->regiontype == RGN_TYPE_UI && CTX_wm_area(C) &&
-                              CTX_wm_area(C)->spacetype == SPACE_VIEW3D &&
-                              screen_maya_layout(CTX_wm_window(C));
-    const char *category_id_draw = channel_pair ?
-                                       CTX_IFACE_("AxisMeld Maya Workspace",
-                                                  "Channel Box / Layer Editor") :
-                                       IFACE_(category_id);
+    /* Keep the original RNA index even when preceding tabs are hidden. */
+    if (compact_sidebar && screen_maya_sidebar_transient(category_id) &&
+        !STREQ(category_id, category_id_active))
+    {
+      continue;
+    }
+    if (!first_tab) {
+      uiDefBut(block, ButtonType::Sepr, "", 0, 0, w, tab_v_pad, nullptr, 0.0, 0.0, "");
+    }
+    first_tab = false;
+    const char *category_id_draw = IFACE_(category_id);
     const int category_width = round_fl_to_int(
         compact ? 0 : BLF_width(fontid, category_id_draw, BLF_DRAW_STR_DUMMY_MAX));
 
@@ -1681,10 +1685,6 @@ void panel_category_tabs_draw_all(const bContext *C,
         !region->runtime->categories_search_match.contains_as(pc_dyn.idname))
     {
       button_flag_enable(button, BUT_INACTIVE);
-    }
-
-    if (pc_dyn.next) {
-      uiDefBut(block, ButtonType::Sepr, "", 0, 0, w, tab_v_pad, nullptr, 0.0, 0.0, "");
     }
   }
   uiDefBut(block, ButtonType::Sepr, "", 0, 0, w, tab_v_pad, nullptr, 0.0, 0.0, "");
@@ -2615,7 +2615,8 @@ static bool panel_categories_tab_is_mouse_over(ARegion *region, const wmEvent *e
   return BLI_rcti_isect_pt(&rect, event->mval[0], event->mval[1]);
 }
 
-static int handle_panel_category_cycling(const wmEvent *event,
+static int handle_panel_category_cycling(const bContext *C,
+                                         const wmEvent *event,
                                          ARegion *region,
                                          const Button *active_but)
 {
@@ -2639,19 +2640,19 @@ static int handle_panel_category_cycling(const wmEvent *event,
       /* Cyclic behavior between categories
        * using Ctrl+Tab (+Shift for backwards) or Ctrl+Wheel Up/Down. */
       if (LIKELY(pc_dyn) && (event->modifier & KM_CTRL)) {
-        if (is_mousewheel) {
-          /* We can probably get rid of this and only allow Ctrl-Tabbing. */
-          pc_dyn = (event->type == WHEELDOWNMOUSE) ? pc_dyn->next : pc_dyn->prev;
-        }
-        else {
-          const bool backwards = event->modifier & KM_SHIFT;
+        const bool backwards = is_mousewheel ? event->type == WHEELUPMOUSE :
+                                               (event->modifier & KM_SHIFT) != 0;
+        const bool compact_sidebar = screen_maya_sidebar_compact(C, region);
+        const PanelCategoryDyn *start = pc_dyn;
+        do {
           pc_dyn = backwards ? pc_dyn->prev : pc_dyn->next;
-          if (!pc_dyn) {
-            /* Proper cyclic behavior, back to first/last category (only used for ctrl+tab). */
+          if (!pc_dyn && !is_mousewheel) {
+            /* Only Ctrl-Tab wraps around. */
             pc_dyn = backwards ? region->runtime->panels_category.last() :
                                  region->runtime->panels_category.first();
           }
-        }
+        } while (pc_dyn && pc_dyn != start && compact_sidebar &&
+                 screen_maya_sidebar_transient(pc_dyn->idname));
 
         if (pc_dyn) {
           /* Intentionally don't reset scroll in this case,
@@ -2787,7 +2788,7 @@ int handler_panel_region(bContext *C,
     {
       /* Cycle tabs. */
       WM_tooltip_clear(C, CTX_wm_window(C));
-      retval = handle_panel_category_cycling(event, region, active_but);
+      retval = handle_panel_category_cycling(C, event, region, active_but);
     }
     else if (event->type == EVT_PADPERIOD) {
       WM_tooltip_clear(C, CTX_wm_window(C));

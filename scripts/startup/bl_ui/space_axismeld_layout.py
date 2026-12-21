@@ -207,7 +207,7 @@ def _view(source):
 _GROUPS = (
     ('General Editors', '常规编辑器', (
         ('OUTLINER', 'Outliner', '大纲视图', 'OUTLINER'),
-        ('PROPERTIES', 'Properties', '属性编辑器', 'WINDOW'),
+        ('PROPERTIES', 'Properties', '属性', 'WINDOW'),
         ('VIEW_3D', '3D Viewport', '3D 视图', 'VIEW3D'),
         ('SPREADSHEET', 'Spreadsheet', '电子表格', 'SPREADSHEET'),
         ('PREFERENCES', 'Preferences', '偏好设置', 'OPTIONS'))),
@@ -251,13 +251,22 @@ class AXISMELD_OT_open_editor(Operator):
     @classmethod
     def description(cls, context, properties):
         en, zh, _ = _TARGETS.get(properties.editor, ('Editor', '编辑器', None))
-        original = _t(context, 'Open ' + en + ' in a separate window', '在独立窗口中打开' + zh)
+        if properties.editor == 'OUTLINER' and is_maya_panel(context):
+            from axismeld.menubar_actions import OUTLINER_HINT
+            original = _t(context, OUTLINER_HINT, '切换到已有的大纲视图，没有时打开一个')
+        else:
+            original = _t(context, 'Open ' + en + ' in a separate window', '在独立窗口中打开' + zh)
         extra = getattr(properties, 'axismeld_shelf_tip', '')
         return extra + '\n' + original if extra else original
 
     def execute(self, context):
         if self.editor not in _TARGETS:
             return {'CANCELLED'}
+        if self.editor == 'OUTLINER':
+            from axismeld.menubar_actions import focus_outliner
+            result = focus_outliner()
+            if result is not None:
+                return result
         manager = context.window_manager
         screens = {w.screen.as_pointer() for w in manager.windows}
         before = {w.as_pointer() for w in manager.windows}
@@ -287,6 +296,8 @@ class AXISMELD_OT_open_editor(Operator):
                     assert area.type == self.editor
                     if self.editor == 'SEQUENCE_EDITOR' and not context.preferences.view.use_axismeld_blender_ui:
                         area.spaces.active.view_type = 'SEQUENCER_PREVIEW'
+                from axismeld.menubar_actions import align_new_editor_header
+                align_new_editor_header(context)
             return {'FINISHED'}
         except (AssertionError, ReferenceError, RuntimeError, TypeError, ValueError) as error:
             with context.temp_override(window=win):
@@ -578,7 +589,7 @@ _toolbox_fixed = frozenset('builtin.' + key for key in TOOLBOX.split() if key in
 _recent_tools = {}
 
 
-def _recent_item(source, *, remember=False):
+def _recent_item(source, *, remember=False, items=None):
     """Session-local tool identity only. Never store the last executed operator."""
     from bl_ui.space_toolsystem_common import item_from_id
     if not source:
@@ -592,11 +603,13 @@ def _recent_item(source, *, remember=False):
             name = active.idname if active else ''
             if (name.startswith('builtin.') and name not in _toolbox_fixed and
                     not toolbox_recent.held(context, name)):
-                item = item_from_id(context, 'VIEW_3D', name)
+                item = items.get(name) if items is not None else item_from_id(context, 'VIEW_3D', name)
                 if item and item.icon:
                     _recent_tools[slot] = name
                     return item
         name = _recent_tools.get(slot)
+        if items is not None:
+            return items.get(name)
         return item_from_id(context, 'VIEW_3D', name) if name else None
 
 
@@ -623,6 +636,8 @@ def _target(key, recent='', index=-1, *, preflight=False):
 
 
 def _shelf_target(props):
+    if getattr(props, 'toolbox_id', ''):
+        return _mode_tool_valid(_source(bpy.context), props)
     if not props.axismeld_placement_source:
         return _target(props.key, props.recent, props.axismeld_shelf_index, preflight=True)
     context = bpy.context
@@ -660,6 +675,9 @@ class AXISMELD_OT_shelf_action(Operator):
     axismeld_placement_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     recent: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    toolbox_id: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    toolbox_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    toolbox_label: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_tool_target: BoolProperty(
         options={'HIDDEN', 'SKIP_SAVE'}, get=_shelf_target)
 
@@ -670,9 +688,11 @@ class AXISMELD_OT_shelf_action(Operator):
         if key == 'recent_empty':
             return _t(context, 'No recent tool', '暂无最近工具')
         if key == 'toggle' and properties.axismeld_shelf_index < 0:
-            return _t(context, 'Toggle Blender Toolbar\nRight-click to search tools in this mode',
-                      '开关 Blender 工具栏\n右键查找当前模式工具')
-        if properties.recent:
+            return _t(context, 'Search Tools in Current Mode', '查找当前模式工具')
+        mode_tool = getattr(properties, 'toolbox_id', '')
+        if mode_tool:
+            title = properties.toolbox_label or mode_tool
+        elif properties.recent:
             item = _recent_item(_source(context))
             if item and item.idname == properties.recent:
                 title = _recent_title(context, item)
@@ -687,6 +707,12 @@ class AXISMELD_OT_shelf_action(Operator):
             if key in shelf_mesh_entry.TOOLS:
                 title += _t(context, '\nActivate the tool, then pick components',
                             '\n先激活工具，再选择要编辑的组件')
+        if mode_tool or properties.recent or (properties.axismeld_shelf_index >= 0 and key in _TOOLS):
+            from .space_axismeld_toolkit_keys import mesh_menu_shortcut
+            shortcut = mesh_menu_shortcut(context, mode_tool or properties.recent or 'builtin.' + key,
+                                          enters_mesh=properties.axismeld_shelf_index >= 0)
+            if shortcut:
+                title += _t(context, '\nCurrent tool menu · ', '\n当前工具菜单 · ') + shortcut
         extra = getattr(properties, 'axismeld_shelf_tip', '')
         return extra + '\n' + title if extra else title
 
@@ -696,6 +722,25 @@ class AXISMELD_OT_shelf_action(Operator):
         if not source or not is_maya(context):
             return {'CANCELLED'}
         key = self.key
+        if self.toolbox_id:
+            if not _mode_tool_valid(source, self):
+                return {'CANCELLED'}
+            with _view(source):
+                ctx = bpy.context
+                if self.axismeld_show_settings:
+                    active = ctx.workspace.tools.from_space_view3d_mode(ctx.mode, create=False)
+                    op = bpy.ops.view3d.axismeld_show_tool_settings
+                    if active and active.idname == self.toolbox_id and op.poll():
+                        return op('EXEC_DEFAULT', False)
+                    return {'CANCELLED'}
+                return bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', False, name=self.toolbox_id,
+                                                 space_type='VIEW_3D', cycle=False)
+        if key == 'toggle':
+            _, stamp = _toolbox_origin(context)
+            if not stamp:
+                return {'CANCELLED'}
+            result = bpy.ops.axismeld.toolbox_search('INVOKE_DEFAULT', False, origin=stamp)
+            return {'FINISHED'} if 'INTERFACE' in result else result
         if self.axismeld_placement_source:
             from . import space_axismeld_shelf as shelf
             from axismeld import shelf_config
@@ -777,10 +822,6 @@ class AXISMELD_OT_shelf_action(Operator):
                 if self.recent in toolbox_recent.MODELING_TOOLS:
                     return toolbox_recent.recall_modeling(bpy.context, self.recent)
                 return bpy.ops.wm.tool_set_by_id(name=name, cycle=False)
-            if key == 'toggle':
-                space = source.area.spaces.active
-                space.show_region_toolbar = not space.show_region_toolbar
-                return {'FINISHED'}
             if key not in _PRIMITIVES:
                 return {'CANCELLED'}
             op = _op(key)
@@ -790,7 +831,7 @@ class AXISMELD_OT_shelf_action(Operator):
 
 
 def _button(layout, context, source, key, *, index=-1, appearance=None, custom_tip='',
-            shelf_view='DEFAULT', placement_feedback=('', '')):
+            shelf_view='DEFAULT', placement_feedback=('', ''), toolbox_items=None, toolbox_active=''):
     from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
     if key == '|':
         layout.separator(type='LINE')
@@ -805,7 +846,13 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     placement_token = ''
     placement_hint = ''
     if key in _TOOLS:
-        item = _tool_item(source, key, index)
+        if toolbox_items is None:
+            item = _tool_item(source, key, index)
+        else:
+            item = toolbox_items.get('builtin.' + key)
+            if key in paint_return.KEYS and source:
+                with _view(source):
+                    item = paint_return.target(bpy.context, key) or item
         cell.enabled = item is not None
         if item:
             cell.context_string_set('axismeld_handoff_button', key)
@@ -819,8 +866,11 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
             icon = {'icon_value': ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon)}
         else:
             icon = {'icon': _TOOLS[key][2]}
-        active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
-        depressed = active is not None and active.idname == 'builtin.' + key
+        if toolbox_items is None:
+            active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+            depressed = active is not None and active.idname == 'builtin.' + key
+        else:
+            depressed = toolbox_active == 'builtin.' + key
         if depressed and key in paint_return.KEYS and source:
             with _view(source):
                 depressed = not paint_return.active(bpy.context)
@@ -855,11 +905,6 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         if appearance['icon']:
             icon = {'icon': appearance['icon']}
         title = appearance['tip'] or appearance['label'] or title
-    if key == 'toggle' and context.region.type == 'TOOLS' and index < 0:
-        title += _t(context, ' · Right-click to search tools', ' · 右键查找工具')
-        if source:
-            with _view(source):
-                depressed = bpy.context.space_data.show_region_toolbar
     double_command = ''
     if index >= 0 and key in _TOOLS and appearance:
         from axismeld import shelf_config
@@ -890,21 +935,35 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         op.axismeld_shelf_tip = custom_tip
 
 
+def toolbox_region(context):
+    return (context.area and context.area.type == 'TOPBAR' and
+            context.region and context.region.type == 'TOOLS')
+
+
+def toolbox_key_available(context, key):
+    if key in TOOLBOX.split():
+        return key != '|'
+    source = _source(context)
+    recent = _recent_item(source)
+    if recent and _shelf_builtin_key(recent.idname) == key:
+        return True
+    return bool(key in _TOOLS and any(row and _shelf_builtin_key(row[0].idname) == key
+                                     for row in _mode_tools(source)[1]))
+
+
 def _shelf_builtin_key(idname):
     # Shelf tools always activate 'builtin.' + key. Never infer from an icon or label.
     key = idname.removeprefix('builtin.')
     return key if idname.startswith('builtin.') and key in _TOOLS else ''
 
 
-def _recent_button(layout, context, source):
-    from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
-    item = _recent_item(source, remember=True)
+def _recent_button(layout, context, source, items):
+    item = _recent_item(source, remember=True, items=items)
     cell = layout.column(align=True)
     if not item or not item.icon:
         cell.enabled = False
         cell.operator('axismeld.shelf_action', text='', icon='TIME').key = 'recent_empty'
         return
-    active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
     cell.context_string_set('axismeld_handoff_button', item.idname)
     cell.context_string_set('axismeld_help', _recent_title(context, item))
     shelf_key = _shelf_builtin_key(item.idname)
@@ -912,22 +971,92 @@ def _recent_button(layout, context, source):
         cell.context_string_set('axismeld_toolbox_add', shelf_key)
     from axismeld.interaction_keys import RECENT_TOOL
     with _view(source):
-        can_recall = toolbox_recent.available(bpy.context, RECENT_TOOL)[0]
+        can_recall = toolbox_recent.available(bpy.context, RECENT_TOOL, items=items)[0]
     if can_recall:
         bar._shortcut_context(cell, source)
     elif item.idname in toolbox_recent.DRAW_TOOLS:
         cell.enabled = False
-    op = cell.operator('axismeld.shelf_action', text='',
-                       icon_value=ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon),
-                       depress=cell.enabled and active is not None and active.idname == item.idname)
+    # Keep one stable recall slot; the native tool below owns its icon and pressed state.
+    op = cell.operator('axismeld.shelf_action', text='', icon='TIME')
     op.recent = item.idname
     op.axismeld_toolbox_button = True
     if shelf_key:
         op.axismeld_shelf_key = shelf_key
 
 
-class OUTLINER_PT_axismeld_toolbox(Panel):
-    bl_space_type = 'OUTLINER'
+def _mode_tools(source):
+    """Resolve only registered tool definitions in the real 3D view, never in TOPBAR."""
+    from axismeld.toolbox_tools import project
+    from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
+    cls = ToolSelectPanelHelper._tool_class_from_space_type('VIEW_3D')
+    if not cls or not source:
+        return {}, (), '', ''
+    with _view(source):
+        ctx = bpy.context
+        token = menubar_runtime.source_token(ctx)
+        if not token:
+            return {}, (), '', ''
+        stamp = str((token, ctx.workspace.session_uid, ctx.space_data.as_pointer(), ctx.mode,
+                     ctx.active_object.session_uid if ctx.active_object else 0))
+        active = ctx.workspace.tools.from_space_view3d_mode(ctx.mode, create=False)
+        name = active.idname if active else ''
+        items, rows = project(cls.tools_from_context(ctx), _toolbox_fixed, name, cls._tool_group_active)
+        return items, rows, name, stamp
+
+
+def _mode_tool_valid(source, props):
+    if (not props.axismeld_toolbox_button or props.axismeld_shelf_index != -1 or
+            props.recent or props.key or not props.toolbox_source or props.toolbox_id in _toolbox_fixed):
+        return False
+    items, _, _, stamp = _mode_tools(source)
+    return props.toolbox_source == stamp and props.toolbox_id in items
+
+
+def _mode_button(layout, item, active, stamp, *, grouped=False, menu=False):
+    from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
+    name = item.idname
+    caption = bpy.app.translations.pgettext_iface(item.label or name)
+    key = _shelf_builtin_key(name)
+    cell = layout if menu else layout.column(align=True)
+    if not menu:
+        cell.context_string_set('axismeld_toolbox_add', key)
+        cell.context_string_set('axismeld_handoff_button', name)
+        cell.context_string_set('axismeld_help', caption)
+    icon = ({'icon_value': ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon)}
+            if item.icon else {'icon': 'TOOL_SETTINGS'})
+    args = dict(text=caption if menu else '', translate=False, depress=name == active, **icon)
+    if grouped:
+        op = cell.operator_menu_hold('axismeld.shelf_action', menu='AXISMELD_MT_toolbox_group', **args)
+    else:
+        op = cell.operator('axismeld.shelf_action', **args)
+    op.toolbox_id, op.toolbox_source, op.toolbox_label = name, stamp, caption
+    op.axismeld_toolbox_button = True
+    if not menu and key:
+        op.axismeld_shelf_key = key
+
+
+class AXISMELD_MT_toolbox_group(Menu):
+    bl_label = ''
+
+    def draw(self, context):
+        button = getattr(context, 'button_operator', None)
+        if not is_maya(context) or not getattr(button, 'toolbox_id', ''):
+            return
+        _, rows, active, stamp = _mode_tools(_source(context))
+        if not stamp or stamp != button.toolbox_source:
+            return
+        for row in rows:
+            if row and row[0].idname == button.toolbox_id:
+                for item in row[1]:
+                    if item:
+                        _mode_button(self.layout, item, active, stamp, menu=True)
+                    else:
+                        self.layout.separator()
+                return
+
+
+class TOPBAR_PT_axismeld_toolbox(Panel):
+    bl_space_type = 'TOPBAR'
     bl_region_type = 'TOOLS'
     bl_label = 'Tool Box'
     bl_options = {'HIDE_HEADER'}
@@ -940,15 +1069,24 @@ class OUTLINER_PT_axismeld_toolbox(Panel):
         source = _source(context)
         column = self.layout.column(align=True)
         column.scale_y = 1.55
+        items, rows, active, stamp = _mode_tools(source)
         recent_drawn = False
         for key in TOOLBOX.split():
             if key == '|':
                 column.separator(factor=1.3)
                 if not recent_drawn:
-                    _recent_button(column, context, source)
+                    _recent_button(column, context, source, items)
                     recent_drawn = True
             else:
-                _button(column, context, source, key)
+                _button(column, context, source, key, toolbox_items=items, toolbox_active=active)
+        if rows:
+            column.separator(factor=1.3)
+        for row in rows:
+            if row:
+                item, members = row
+                _mode_button(column, item, active, stamp, grouped=bool(members))
+            else:
+                column.separator(factor=.65)
 
 
 _STATUS_GROUPS = (
@@ -1724,26 +1862,29 @@ def draw_statusbar(layout, context):
 _hooks = []
 
 
+def window_file_keys():
+    # Assets already has its own Content Browser entry.
+    return tuple(key for key, *_ in _GROUPS[4][2] if key != 'ASSETS')
+
+
 class AXISMELD_MT_window_files(Menu):
     bl_label = 'Files and Projects'
 
     def draw(self, context):
-        # Content Browser already opens Assets. The native editor picker still
-        # lists the complete group, including Assets and all developer tools.
-        for key, *_ in _GROUPS[4][2]:
-            if key != 'ASSETS':
-                _editor(self.layout, context, key)
+        for key in window_file_keys():
+            _editor(self.layout, context, key)
 
 
-def _window_groups(self, context):
-    if is_maya(context):
-        en, zh, rows = _GROUPS[4]
-        self.layout.menu('AXISMELD_MT_window_files', text=_t(context, en, zh),
-                         translate=False, icon=rows[0][3])
-        self.layout.separator()
+_WINDOW_EDITOR_GROUPS = {
+    'maya.common.windows.' + group + '_editors': index
+    for index, group in enumerate(('general', 'modeling', 'animation', 'rendering'))
+}
 
 
-def _editor_hook(index, identifier):
+def window_editor_keys(identifier):
+    index = _WINDOW_EDITOR_GROUPS.get(identifier)
+    if index is None:
+        return ()
     native = {'editor.uv': 'UV', 'editor.geometry_nodes': 'GeometryNodeTree',
               'editor.viewport': 'VIEW_3D',
               'editor.graph': 'GRAPH_EDITOR', 'editor.dopesheet': 'DOPESHEET_EDITOR',
@@ -1756,15 +1897,23 @@ def _editor_hook(index, identifier):
             'maya.common.windows.animation_editors.camera_sequencer', {}).get('action_key') == 'editor.sequencer':
         existing.add('SEQUENCE_EDITOR')  # Already available under Animation Editors.
 
-    def draw(self, context):
-        if is_maya(context):
-            for key, *_ in _GROUPS[index][2]:
-                if key not in existing:
-                    _editor(self.layout, context, key)
-            if index == 0:
-                _editor(self.layout, context, 'INFO')
-            self.layout.separator()
-    return draw
+    keys = tuple(key for key, *_ in _GROUPS[index][2] if key not in existing)
+    return keys + ('INFO',) if index == 0 else keys
+
+
+def draw_window_entries(layout, context, identifier):
+    """Draw the extra editor entries below the grip, before the catalog rows."""
+    if not is_maya(context):
+        return False
+    if identifier == 'common.windows':
+        en, zh, rows = _GROUPS[4]
+        layout.menu('AXISMELD_MT_window_files', text=_t(context, en, zh),
+                    translate=False, icon=rows[0][3])
+        return True
+    keys = window_editor_keys(identifier)
+    for key in keys:
+        _editor(layout, context, key)
+    return bool(keys)
 
 
 def _workspaces(self, context):
@@ -1875,17 +2024,9 @@ def register_props():
         _hooks.append((host, _control_context))
     bpy.types.UI_MT_button_context_menu.append(_status_context)
     _hooks.append((bpy.types.UI_MT_button_context_menu, _status_context))
-    callbacks = {'common.windows': _window_groups, 'maya.common.windows.workspaces': _workspaces}
-    for i, group in enumerate(('general', 'modeling', 'animation', 'rendering')):
-        identifier = 'maya.common.windows.' + group + '_editors'
-        callbacks[identifier] = _editor_hook(i, identifier)
-    for identifier, draw in callbacks.items():
-        host = getattr(bpy.types, bar._MENU_NAMES[identifier])
-        if draw is _workspaces:
-            host.append(draw)
-        else:
-            host.prepend(draw)
-        _hooks.append((host, draw))
+    host = getattr(bpy.types, bar._MENU_NAMES['maya.common.windows.workspaces'])
+    host.append(_workspaces)
+    _hooks.append((host, _workspaces))
 
 
 def unregister_props():
@@ -1919,5 +2060,5 @@ classes = (
     *(_group(i) for i in range(len(_GROUPS))),
     AXISMELD_MT_editors, AXISMELD_MT_ui_elements, AXISMELD_MT_native_ui, AXISMELD_MT_general_workspace, AXISMELD_MT_workspace_extras,
     AXISMELD_MT_menu_set,
-    OUTLINER_PT_axismeld_toolbox, VIEW3D_MT_axismeld_renderer,
+    AXISMELD_MT_toolbox_group, TOPBAR_PT_axismeld_toolbox, VIEW3D_MT_axismeld_renderer,
 )

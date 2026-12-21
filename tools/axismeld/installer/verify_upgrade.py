@@ -16,6 +16,9 @@ import time
 import uuid
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import preview_version as preview
+
 PREFIX = 'AxisMeld-Preview/'
 MANIFEST = 'AxisMeld-build.json'
 EXE = 'AxisMeld.exe'
@@ -107,7 +110,7 @@ def release(setup, archive, setup_sha256, zip_sha256, receipt=None):
     setup, archive = local(setup), local(archive)
     receipt = local(receipt or setup.with_name('receipt.json'))
     need(setup.is_file() and archive.is_file() and receipt.is_file(), 'Expected regular files')
-    match = re.fullmatch(r'AxisMeld-(\d{4}\.\d\d\.\d\d-[A-Za-z][A-Za-z0-9-]{0,31})-Setup\.exe', setup.name)
+    match = re.fullmatch(r'AxisMeld-([A-Za-z0-9.-]+)-Setup\.exe', setup.name)
     need(match and archive.suffix.lower() == '.zip', 'Invalid release names')
     setup_hash, zip_hash = pin(setup_sha256), pin(zip_sha256)
     need(digest(setup) == setup_hash and digest(archive) == zip_hash, 'Package pin mismatch')
@@ -132,6 +135,7 @@ def release(setup, archive, setup_sha256, zip_sha256, receipt=None):
              and source == manifest['sourceCommit'] == manifest['nativeSourceCommit']
              and manifest['executable'] == EXE and manifest['build']['rehearsal'] is False
              and manifest['buildId'] == 'axismeld-' + match[1].lower() + '-preview', 'Wrong release identity')
+        preview.check_installer_identity(match[1], data, manifest)
         rows = {row['path']: row for row in manifest['files']}
         need(len(rows) == len(manifest['files']) and set(rows) == set(entries)-{MANIFEST}
              and len(entries) == data['fileCount'], 'ZIP inventory differs')
@@ -347,6 +351,8 @@ def run(args):
         old, new = (load_release(args, side) for side in ('old', 'new'))
         result.update(old=old.evidence, new=new.evidence)
         need(old.version.casefold() != new.version.casefold(), 'Expected distinct releases')
+        if re.fullmatch(preview.SEMVER, old.version):
+            need(preview.version_key(new.version) > preview.version_key(old.version), 'Expected newer release')
         reserved = {name.casefold() for name in USER_FILES}
         for package in (old, new):
             need(reserved.isdisjoint(k.casefold() for k in package.files), 'User fixture conflicts with payload')

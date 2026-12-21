@@ -1691,7 +1691,7 @@ static void screen_global_area_refresh(wmWindow *win,
 
   ScrArea *area = nullptr;
   for (ScrArea &area_iter : win->global_areas.areabase) {
-    if (area_iter.spacetype == space_type) {
+    if (area_iter.spacetype == space_type && area_iter.global->align == align) {
       area = &area_iter;
       break;
     }
@@ -1772,7 +1772,7 @@ static void screen_global_topbar_area_refresh(wmWindow *win, bScreen *screen)
   /* Main menu + workspace, status + dock buttons, then one shelf with a
    * fixed rail beside two independently scrollable content regions. */
   for (ScrArea &area : win->global_areas.areabase) {
-    if (area.spacetype != SPACE_TOPBAR) {
+    if (area.spacetype != SPACE_TOPBAR || area.global->align != GLOBAL_AREA_ALIGN_TOP) {
       continue;
     }
     ARegion *body = BKE_area_find_region_type(&area, RGN_TYPE_WINDOW);
@@ -1830,6 +1830,70 @@ static void screen_global_statusbar_area_refresh(wmWindow *win, bScreen *screen)
       win, screen, SPACE_STATUSBAR, GLOBAL_AREA_ALIGN_BOTTOM, &rect, size, size_min, size_max);
 }
 
+/* Window decorations are always appended after the ordinary global areas.
+ * Each owns its four vertices, without edges in the editable screen topology. */
+static ScrArea *screen_runtime_area_add(wmWindow *win,
+                                        const eSpace_Type type,
+                                        const GlobalAreaAlign align)
+{
+  ScrAreaMap &map = win->global_areas;
+  ScrVert *bl = screen_geom_vertex_add_ex(&map, 0, 0);
+  ScrVert *tl = screen_geom_vertex_add_ex(&map, 0, 1);
+  ScrVert *tr = screen_geom_vertex_add_ex(&map, 1, 1);
+  ScrVert *br = screen_geom_vertex_add_ex(&map, 1, 0);
+  ScrArea *area = screen_addarea_ex(&map, bl, tl, tr, br, type);
+  area->global = MEM_new<ScrGlobalAreaData>(__func__);
+  area->global->align = align;
+  screen_area_spacelink_add(WM_window_get_active_scene(win), area, type);
+  return area;
+}
+
+static void screen_global_toolbox_refresh(wmWindow *win, bScreen *screen)
+{
+  ScrArea *rail = nullptr;
+  for (ScrArea &area : win->global_areas.areabase) {
+    if (area.global->align == GLOBAL_AREA_ALIGN_LEFT) {
+      rail = &area;
+      break;
+    }
+  }
+  const bool maya = screen_maya_layout(win);
+  if (!rail && !maya) {
+    return;
+  }
+  if (maya && !IDP_GetPropertyFromGroup_null(screen->id.properties, maya_toolbox_hidden)) {
+    /* Migrate an explicitly closed legacy toolbox once, independent of the
+     * visibility of the Outliner itself or the active tab of its dock. */
+    for (const ScrArea &area : screen->areabase) {
+      for (const SpaceLink &sl : area.spacedata) {
+        if (sl.spacetype != SPACE_OUTLINER) {
+          continue;
+        }
+        const auto &regions = (&sl == area.spacedata.first()) ? area.regionbase : sl.regionbase;
+        for (const ARegion &region : regions) {
+          if (region.regiontype == RGN_TYPE_TOOLS && (region.flag & RGN_FLAG_HIDDEN)) {
+            IDP_ReplaceInGroup(IDP_EnsureProperties(&screen->id), IDP_NewInt(1, maya_toolbox_hidden));
+          }
+        }
+      }
+    }
+  }
+  if (!rail) {
+    rail = screen_runtime_area_add(win, SPACE_TOPBAR, GLOBAL_AREA_ALIGN_LEFT);
+    rail->global->cur_fixed_height = maya_toolbox_width;
+    rail->global->size_min = rail->global->size_max = maya_toolbox_width;
+    screen->do_refresh = true;
+  }
+  const IDProperty *closed = IDP_GetPropertyFromGroup_null(screen->id.properties,
+                                                          maya_toolbox_hidden);
+  const bool hide = !maya || (closed && closed->type == IDP_INT && IDP_int_get(closed) == 1);
+  if (hide != bool(rail->global->flag & GLOBAL_AREA_IS_HIDDEN)) {
+    SET_FLAG_FROM_TEST(rail->global->flag, hide, GLOBAL_AREA_IS_HIDDEN);
+    screen->do_refresh = true;
+    ED_area_tag_redraw(rail);
+  }
+}
+
 void ED_screen_global_areas_sync(wmWindow *win)
 {
   /* Update screen flags from height in window, this is weak and perhaps
@@ -1861,6 +1925,7 @@ void ED_screen_global_areas_refresh(wmWindow *win)
 
   screen_global_topbar_area_refresh(win, screen);
   screen_global_statusbar_area_refresh(win, screen);
+  screen_global_toolbox_refresh(win, screen);
 }
 
 /* -------------------------------------------------------------------- */

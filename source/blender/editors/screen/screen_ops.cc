@@ -1860,6 +1860,20 @@ static bool area_dupli_open(bContext *C, ScrArea *area, const int2 position)
   return (newwin != nullptr);
 }
 
+/* Only an explicit copy is restricted. Breaking an area out into a new window
+ * moves it and must still reach area_dupli_open. */
+static bool area_dupli_has_outliner(const wmWindow *win, const ScrArea *area)
+{
+  if (area && screen_maya_view_interface(win)) {
+    for (const SpaceLink *tab : screen_dock_tabs(area)) {
+      if (tab->spacetype == SPACE_OUTLINER) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 static wmOperatorStatus area_dupli_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   ScrArea *area = CTX_wm_area(C);
@@ -1869,6 +1883,13 @@ static wmOperatorStatus area_dupli_invoke(bContext *C, wmOperator *op, const wmE
       return OPERATOR_PASS_THROUGH;
     }
     area = sad->sa1;
+  }
+
+  if (area_dupli_has_outliner(CTX_wm_window(C), area)) {
+    if (event && event->customdata) {
+      actionzone_exit(op);
+    }
+    return OPERATOR_CANCELLED;
   }
 
   bool newwin = area_dupli_open(C, area, int2(area->totrct.xmin, area->totrct.ymin));
@@ -1902,7 +1923,7 @@ static bool area_dupli_poll(bContext *C)
     return false;
   }
 
-  return true;
+  return !area_dupli_has_outliner(CTX_wm_window(C), CTX_wm_area(C));
 }
 
 static void SCREEN_OT_area_dupli(wmOperatorType *ot)
@@ -7964,12 +7985,19 @@ static void SCREEN_OT_region_blend(wmOperatorType *ot)
 static bool space_type_set_or_cycle_poll(bContext *C)
 {
   ScrArea *area = CTX_wm_area(C);
-  return (area && !ELEM(area->spacetype, SPACE_TOPBAR, SPACE_STATUSBAR));
+  return area && !ED_area_is_global(area) &&
+         !ELEM(area->spacetype, SPACE_TOPBAR, SPACE_STATUSBAR);
 }
 
 static wmOperatorStatus space_type_set_or_cycle_exec(bContext *C, wmOperator *op)
 {
   const int space_type = RNA_enum_get(op->ptr, "space_type");
+  if (space_type == SPACE_OUTLINER) {
+    const wmOperatorStatus result = screen_dock_focus_outliner(C, op, false);
+    if (result != OPERATOR_PASS_THROUGH) {
+      return result;
+    }
+  }
 
   ScrArea *area = CTX_wm_area(C);
   PointerRNA ptr = RNA_pointer_create_discrete(id_cast<ID *>(CTX_wm_screen(C)), RNA_Area, area);
@@ -8196,6 +8224,7 @@ void ED_operatortypes_screen()
   WM_operatortype_append(SCREEN_OT_area_split);
   WM_operatortype_append(SCREEN_OT_area_join);
   WM_operatortype_append(SCREEN_OT_axismeld_dock);
+  WM_operatortype_append(SCREEN_OT_axismeld_focus_outliner);
   WM_operatortype_append(SCREEN_OT_axismeld_outliner_split_horizontal);
   WM_operatortype_append(SCREEN_OT_axismeld_outliner_split_vertical);
   WM_operatortype_append(SCREEN_OT_axismeld_outliner_single);

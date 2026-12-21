@@ -140,6 +140,16 @@ def suite():
     ctx.scene.show_subframe = True
     yield from settle()
     left, middle, right = grips('subframe')
+    # Unlocked headers can tear off. Slider grips and the center must still own the drag.
+    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    assert not win.workspace.get('axismeld_layout_locked')
+    yield from settle()
+    for x, delta in ((left, step), (middle, step), (right, -step)):
+        yield from drag(x, delta, cancel='ESC')
+    assert len(ctx.window_manager.windows) == 1
+    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    assert win.workspace.get('axismeld_layout_locked') == 1
+    print('PASS timeline range grips with unlocked editor docking', flush=True)
     yield from drag(middle, step, cancel='RIGHTMOUSE')
     yield from drag(middle, step, cancel='WINDOW_DEACTIVATE')
     yield from drag(middle, step)

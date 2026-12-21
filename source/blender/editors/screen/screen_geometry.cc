@@ -157,7 +157,9 @@ static bool screen_geom_vertices_scale_pass(const wmWindow *win,
   int screen_size_x_prev = (max[0] - min[0]) + 1;
   int screen_size_y_prev = (max[1] - min[1]) + 1;
 
-  if (screen_size_x_prev != screen_size_x || screen_size_y_prev != screen_size_y) {
+  if (screen_size_x_prev != screen_size_x || screen_size_y_prev != screen_size_y ||
+      min[0] != screen_rect->xmin || min[1] != screen_rect->ymin)
+  {
     const float facx = (float(screen_size_x) - 1) / (float(screen_size_x_prev) - 1);
     const float facy = (float(screen_size_y) - 1) / (float(screen_size_y_prev) - 1);
 
@@ -352,6 +354,25 @@ void screen_geom_vertices_scale(const wmWindow *win, bScreen *screen)
       case GLOBAL_AREA_ALIGN_BOTTOM:
         area.v2->vec.y = area.v3->vec.y = area.v1->vec.y + height;
         break;
+      case GLOBAL_AREA_ALIGN_LEFT: {
+        /* Top and bottom have already received their DPI-correct, inclusive bounds. */
+        area.v3->vec.x = area.v4->vec.x = std::max(window_rect.xmin, screen_rect.xmin - 1);
+        int bottom = window_rect.ymin, top = window_rect.ymax - 1;
+        for (const ScrArea &bar : win->global_areas.areabase) {
+          if (bar.global->flag & GLOBAL_AREA_IS_HIDDEN) {
+            continue;
+          }
+          if (bar.global->align == GLOBAL_AREA_ALIGN_BOTTOM) {
+            bottom = bar.v2->vec.y + 1;
+          }
+          else if (bar.global->align == GLOBAL_AREA_ALIGN_TOP) {
+            top = bar.v1->vec.y - 1;
+          }
+        }
+        area.v1->vec.y = area.v4->vec.y = bottom;
+        area.v2->vec.y = area.v3->vec.y = std::max(bottom, top);
+        break;
+      }
     }
   }
 }

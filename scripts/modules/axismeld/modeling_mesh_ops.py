@@ -569,6 +569,11 @@ class AXISMELD_OT_m3_modeling_toolkit(Operator):
         return {'CANCELLED'}
 
 
+def _window_toolbox(context):
+    from bl_ui.space_axismeld_layout import is_maya
+    return is_maya(context) and not context.screen.show_fullscreen
+
+
 class AXISMELD_OT_m3_modeling_toolbar(Operator):
     bl_idname = 'axismeld.m3_modeling_toolbar'
     bl_label = 'Show Modeling Toolbar'
@@ -576,9 +581,11 @@ class AXISMELD_OT_m3_modeling_toolbar(Operator):
 
     @classmethod
     def poll(cls, context):
-        return _view(context)
+        return _view(context) and (not _window_toolbox(context) or bpy.ops.workspace.axismeld_toolbox.poll())
 
     def execute(self, context):
+        if _window_toolbox(context):
+            return bpy.ops.workspace.axismeld_toolbox('EXEC_DEFAULT', False)
         context.space_data.show_region_toolbar = not context.space_data.show_region_toolbar
         return {'FINISHED'}
 
@@ -854,6 +861,8 @@ def command_state(context, command):
         return 'checkbox', (getattr(context.area, 'axismeld_toolkit_detached', False) or
                             dock._current(context.area) == dock._MODELING)
     if command == 'display.modeling_toolbar' and _view(context):
+        if _window_toolbox(context):
+            return 'checkbox', context.window.axismeld_toolbox_visible
         return 'checkbox', context.space_data.show_region_toolbar
     if command == 'display.distortion_analysis' and _view(context):
         return 'checkbox', (context.space_data.overlay.show_statvis and
@@ -873,8 +882,19 @@ def _edit_meshes(context):
                  obj.visible_get(view_layer=context.view_layer))
 
 
+def _menu_query(bm, action):
+    """Only the wrapped edit mesh can answer these read-only native queries."""
+    query = getattr(bm, '_axm_menu_query_v1', None)
+    return query(action) if query is not None else None
+
+
 def _bridge(context):
     for bm in _edit_meshes(context):
+        result = _menu_query(bm, 'BRIDGE')
+        if result is not None:
+            if result:
+                return True
+            continue
         edges = {edge for edge in bm.edges if edge.select and not edge.hide}
         groups = 0
         while edges:
@@ -1157,12 +1177,22 @@ _component_classes = tuple(type('AXISMELD_OT_m3_' + name, (_MeshComponentAction,
 
 
 def _edge_rotate(context):
-    return any(edge.select and not edge.hide and len(edge.link_faces) == 2
-               for bm in _edit_meshes(context) for edge in bm.edges)
+    for bm in _edit_meshes(context):
+        result = _menu_query(bm, 'EDGE_ROTATE')
+        if result is None:
+            result = any(edge.select and not edge.hide and len(edge.link_faces) == 2 for edge in bm.edges)
+        if result:
+            return True
+    return False
 
 
 def _connect_path(context):
     for bm in _edit_meshes(context):
+        result = _menu_query(bm, 'CONNECT_PATH')
+        if result is not None:
+            if result:
+                return True
+            continue
         selected = [vertex for vertex in bm.verts if vertex.select and not vertex.hide]
         if len(selected) == 2:
             start, end = selected
@@ -1253,6 +1283,8 @@ def _target_weld(context):
             bpy.ops.mesh.axismeld_target_weld.poll())
 
 
+SNAPSHOT_POLLS = (object_cleanup.can_start, object_unsmooth.can_start, object_retopology.can_start)
+
 COMMAND_POLLS = {
     **vertex_bake_ui.COMMAND_POLLS, **vertex_keys.COMMAND_POLLS, **vertex_prelight.COMMAND_POLLS,
     **target_vertices.COMMAND_POLLS,
@@ -1277,7 +1309,7 @@ COMMAND_POLLS = {
     **connect_options.COMMAND_POLLS, **face_output_options.COMMAND_POLLS,
     **boolean_copy_options.COMMAND_POLLS,
     **smooth_proxy.COMMAND_POLLS, **boolean_options.COMMAND_POLLS, **modifier_options.COMMAND_POLLS,
-    **{key: (lambda context: object_retopology.can_start(context))
+    **{key: object_retopology.can_start
        for key in ('mesh.retopologize_copy', 'mesh.retopologize_copy.options')},
     **{key: (lambda context: bpy.ops.mesh.axismeld_mirror_faces.poll())
        for key in ('mesh.mirror_faces', 'mesh.mirror_faces.options')},

@@ -27,7 +27,7 @@
 
 #include "screen_dock_state.hh"
 #include "screen_dock_strip.hh"
-#include "screen_maya_bar.hh"
+#include "screen_intern.hh"
 
 namespace blender {
 
@@ -41,35 +41,15 @@ int screen_dock_strip_size()
   return scaled(19);
 }
 
-bool screen_dock_inline_grip(const wmWindow *win, const ScrArea *area)
+static bool dock_area_enabled(const wmWindow *win, const ScrArea *area)
 {
-  if (area->spacetype != SPACE_VIEW3D || screen_dock_side(area) != DockSide::Top ||
-      screen_dock_collapsed(area) || !screen_dock_enabled(win) || win->parent ||
-      area->spacedata.is_empty() || screen_dock_rank(area->spacedata.first()) ||
-      area->winx < scaled(150) || area->winy < scaled(90))
-  {
-    return false;
-  }
-  const ARegion *header = nullptr;
-  for (const ARegion &region : area->regionbase) {
-    if (screen_dock_page(&region)) {
-      return false;
-    }
-    if (!header && ELEM(region.regiontype, RGN_TYPE_TOOL_HEADER, RGN_TYPE_HEADER) &&
-        RGN_ALIGN_ENUM_FROM_MASK(region.alignment) == RGN_ALIGN_TOP &&
-        !(region.flag & (RGN_FLAG_HIDDEN | RGN_FLAG_POLL_FAILED)))
-    {
-      header = &region;
-    }
-  }
-  return header != nullptr;
+  return win && area && !area->global && screen_dock_enabled(win) && !area->spacedata.is_empty() &&
+         !(area->spacedata.first()->link_flag & SPACE_FLAG_TYPE_TEMPORARY);
 }
 
 bool screen_dock_strip_rect(const wmWindow *win, const ScrArea *area, rcti *r_rect)
 {
-  if (!win || !area || area->global || !screen_dock_enabled(win) || area->spacedata.is_empty() ||
-      (area->spacedata.first()->link_flag & SPACE_FLAG_TYPE_TEMPORARY))
-  {
+  if (!dock_area_enabled(win, area)) {
     return false;
   }
   const DockSide side = screen_dock_side(area);
@@ -78,6 +58,20 @@ bool screen_dock_strip_rect(const wmWindow *win, const ScrArea *area, rcti *r_re
   const int height = BLI_rcti_size_y(&bounds) + 1;
   if (width <= 1 || height <= 1) {
     return false;
+  }
+  /* The grip belongs to a tab strip. A standalone editor never reserves space for
+   * it, even if the header is hidden or too narrow for the editor selector. */
+  if (!screen_dock_collapsed(area) && !screen_dock_tab_container(area)) {
+    bool detached = false;
+    for (const ARegion &region : area->regionbase) {
+      if (screen_dock_page(&region)) {
+        detached = true;
+        break;
+      }
+    }
+    if (!detached) {
+      return false;
+    }
   }
 
   /* Preserve the native controls of shallow timelines and very small editors.
@@ -103,11 +97,6 @@ bool screen_dock_strip_rect(const wmWindow *win, const ScrArea *area, rcti *r_re
   }
 
   *r_rect = bounds;
-  if (screen_dock_inline_grip(win, area)) {
-    r_rect->xmax = bounds.xmin + scaled(18) - 1;
-    r_rect->ymin = bounds.ymax - scaled(maya_view_header) + 1;
-    return true;
-  }
   if (horizontal) {
     r_rect->ymin = bounds.ymax - size + 1;
   }
@@ -123,7 +112,7 @@ bool screen_dock_strip_rect(const wmWindow *win, const ScrArea *area, rcti *r_re
 void screen_dock_strip_reserve(const wmWindow *win, const ScrArea *area, rcti *rect)
 {
   rcti strip;
-  if (!screen_dock_strip_rect(win, area, &strip) || screen_dock_inline_grip(win, area)) {
+  if (!screen_dock_strip_rect(win, area, &strip)) {
     return;
   }
   /* Keep region_rect_recursive's remainder valid even when the group is collapsed. */
@@ -145,7 +134,7 @@ std::string screen_dock_tab_title(const ScrArea *area, SpaceLink *sl)
   const auto &regions = sl == area->spacedata.first() ? area->regionbase : sl->regionbase;
   for (const ARegion &region : regions) {
     if (const char *page = screen_dock_page(&region)) {
-      return IFACE_(page);
+      return STREQ(page, "Tool") ? IFACE_("Tool Settings") : IFACE_(page);
     }
   }
   /* Use Blender's editor name callbacks for inactive subtypes (Timeline, UV,
@@ -273,23 +262,38 @@ static void draw_label(const DockTab &tab, const DockSide side, const rcti &box,
 
 }  // namespace
 
-bool screen_dock_overflow_hit(const wmWindow *win, const ScrArea *area, const int xy[2])
+bool screen_dock_wheel_hit(const wmWindow *win, const ScrArea *area, const int xy[2])
 {
   rcti strip;
-  if (!screen_dock_strip_rect(win, area, &strip) || !BLI_rcti_isect_pt_v(&strip, xy) ||
-      screen_dock_collapsed(area) || screen_dock_inline_grip(win, area))
+  return screen_dock_strip_rect(win, area, &strip) && BLI_rcti_isect_pt_v(&strip, xy) &&
+         !screen_dock_collapsed(area) && screen_dock_tab_container(area) &&
+         screen_dock_tabs(area).size() > 1;
+}
+
+bool screen_dock_header_hit(const wmWindow *win,
+                            const ScrArea *area,
+                            const ARegion *region,
+                            const int xy[2])
+{
+  if (!region || !ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER) ||
+      !region->runtime || !region->runtime->visible || !BLI_rcti_isect_pt_v(&region->winrct, xy) ||
+      !dock_area_enabled(win, area) || screen_dock_collapsed(area) ||
+      screen_maya_layout_locked(win) || ui::region_active_but_get(region))
   {
     return false;
   }
-  const bool top = screen_dock_side(area) == DockSide::Top;
-  const int span = (top ? BLI_rcti_size_x(&strip) : BLI_rcti_size_y(&strip)) + 1;
-  const int offset = top ? xy[0] - strip.xmin : strip.ymax - xy[1];
-  if (offset < grip_size(span)) {
+  /* Leave the native split corners, scroll bars and resize handles alone. This
+   * query only tests the action zones, it does not update the mutable area. */
+  if (ED_area_actionzone_find_xy(const_cast<ScrArea *>(area), xy)) {
     return false;
   }
-  int total;
-  const Vector<DockTab> tabs = measure_tabs(area, total);
-  return tabs.size() > 1 && total > span - grip_size(span);
+  rcti point;
+  BLI_rcti_init_pt_radius(&point, xy, 1);
+  if (ui::region_but_find_rect_over(region, &point)) {
+    return false;
+  }
+  /* The movable range bar is drawn in a gap between ordinary buttons. */
+  return area->spacetype != SPACE_ACTION || !timeline_range_hit(win, area, region, xy);
 }
 
 int screen_dock_strip_hit(const wmWindow *win,
@@ -303,13 +307,11 @@ int screen_dock_strip_hit(const wmWindow *win,
   }
   rcti strip;
   if (!screen_dock_strip_rect(win, area, &strip) || !BLI_rcti_isect_pt_v(&strip, xy)) {
-    return -2;
+    const ARegion *region = ED_area_find_region_xy_visual(area, RGN_TYPE_ANY, xy);
+    return screen_dock_header_hit(win, area, region, xy) ? -1 : -2;
   }
   const bool top = screen_dock_side(area) == DockSide::Top;
   const int span = (top ? BLI_rcti_size_x(&strip) : BLI_rcti_size_y(&strip)) + 1;
-  if (screen_dock_inline_grip(win, area)) {
-    return -1;
-  }
   const int offset = top ? xy[0] - strip.xmin : strip.ymax - xy[1];
   int cursor = grip_size(span);
   if (offset < cursor) {
@@ -369,8 +371,7 @@ void screen_dock_strip_draw(const wmWindow *win, const ScrArea *area)
   ui::theme::get_color_4fv(TH_TAB_BACK, color);
   color[3] = 1.0f;
   fill(strip, color);
-  const bool grip_only = screen_dock_inline_grip(win, area);
-  int cursor = grip_only ? span : grip_size(span);
+  int cursor = grip_size(span);
   ui::theme::get_color_4fv(TH_TAB_TEXT, color);
   const int dot = scaled(2);
   for (int i : {-1, 1}) {
@@ -378,9 +379,6 @@ void screen_dock_strip_draw(const wmWindow *win, const ScrArea *area)
     const int x = top ? strip.xmin + offset : BLI_rcti_cent_x(&strip);
     const int y = top ? BLI_rcti_cent_y(&strip) : strip.ymax - offset;
     fill({x - dot / 2, x + (dot - 1) / 2, y - dot / 2, y + (dot - 1) / 2}, color);
-  }
-  if (grip_only) {
-    return;
   }
   for (const DockTab &tab : layout_tabs(area, span)) {
     if (tab.extent <= 0) {

@@ -139,6 +139,17 @@ static void window_manager_blend_write(BlendWriter *writer, ID *id, const void *
 
     writer->write_struct(&win, [](BlendStructWriter<wmWindow> &struct_writer) {
       wmWindow &shallow_win = struct_writer.shallow_data;
+      /* Keep window-global state readable by versions with only horizontal bars.
+       * Each runtime-only area owns four private vertices and no edges. */
+      ScrAreaMap &map = shallow_win.global_areas;
+      while (const ScrArea *tail = map.areabase.last()) {
+        if (!tail->global || tail->global->align != GLOBAL_AREA_ALIGN_LEFT) {
+          break;
+        }
+        BLI_assert(tail->prev && tail->v1->prev && tail->v4 == map.vertbase.last());
+        map.areabase.last_ = tail->prev;
+        map.vertbase.last_ = tail->v1->prev;
+      }
       shallow_win.active = 0;
       shallow_win.grabcursor = 0;
       shallow_win.addmousemove = 0;

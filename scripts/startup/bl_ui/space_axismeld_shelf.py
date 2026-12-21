@@ -1389,15 +1389,15 @@ def _binding_source(context, key, command):
     """Resolve a marked non-shelf button again after its context menu closes."""
     if not context.area or not context.window or not is_maya(context):
         return ''
-    if context.area.type == 'TOPBAR':
+    from .space_axismeld_layout import toolbox_key_available, toolbox_region
+    if context.area.type == 'TOPBAR' and not toolbox_region(context):
         source = shelf_marking._menu_source(context, key)
         return repr(source) if source and source[-1] == command else ''
     if context.area.type == 'VIEW_3D' and _PANEL_KEYS.get(command) == key:
         from axismeld import panel_repeat
         token = panel_repeat.token(context)
-    elif context.area.type == 'OUTLINER':
-        from .space_axismeld_layout import TOOLBOX
-        if key not in TOOLBOX.split():
+    elif toolbox_region(context):
+        if not toolbox_key_available(context, key):
             return ''
         token = menubar_runtime.source_token(context)
     else:
@@ -1414,8 +1414,9 @@ def draw_source_bindings(layout, context):
     """Only direct AxisMeld buttons, never native shortcut entries or a secondary action."""
     if not context.area or getattr(context, 'is_menu_search', False):
         return
-    marker = {'TOPBAR': 'axismeld_menu_marking', 'VIEW_3D': 'axismeld_panel_shelf_key',
-              'OUTLINER': 'axismeld_toolbox_add'}.get(context.area.type)
+    from .space_axismeld_layout import toolbox_region
+    marker = 'axismeld_toolbox_add' if toolbox_region(context) else {
+        'TOPBAR': 'axismeld_menu_marking', 'VIEW_3D': 'axismeld_panel_shelf_key'}.get(context.area.type)
     key = getattr(context, marker, '') if marker else ''
     button = getattr(context, 'button_operator', None)
     if not key or not button:
@@ -1424,9 +1425,10 @@ def draw_source_bindings(layout, context):
     if not command or command.endswith('.options'):
         return
     identifier = button.bl_rna.identifier
-    if context.area.type == 'OUTLINER':
-        if (identifier != 'AXISMELD_OT_shelf_action' or button.recent or button.key != key or
-                button.axismeld_shelf_index != -1 or button.axismeld_shelf_key != key):
+    if toolbox_region(context):
+        if (identifier != 'AXISMELD_OT_shelf_action' or button.recent or
+                button.axismeld_shelf_index != -1 or button.axismeld_shelf_key != key or
+                (button.toolbox_id != 'builtin.' + key if button.toolbox_id else button.key != key)):
             return
     elif context.area.type == 'VIEW_3D' and identifier == 'AXISMELD_OT_m3_setting':
         if button.action != command:

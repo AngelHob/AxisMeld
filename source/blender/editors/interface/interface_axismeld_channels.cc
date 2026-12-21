@@ -5,8 +5,8 @@
 /** \file
  * \ingroup edinterface
  *
- * Keep both Channel Box sections visible inside one regular sidebar. The sidebar owns the
- * tabs, docking and zoom. Only the two body clips can scroll. No additional saved regions.
+ * Channel Box in Properties and the fallback sidebar. Each body scrolls independently
+ * in the original region, keeping the host's zoom and native panel controls.
  */
 
 #include <algorithm>
@@ -52,48 +52,151 @@
 
 namespace blender::ui {
 
-enum Section { ChannelBar, Channels, LayerBar, Layers, SectionCount };
+enum Section { ChannelBar, Channels, LayerBar, Layers, ModifierBar, Modifiers, SectionCount };
+static constexpr std::array<Section, 3> bodies = {Channels, Layers, Modifiers};
+static constexpr std::array<Section, 3> bars = {ChannelBar, LayerBar, ModifierBar};
 
-static constexpr float default_layer_fraction = channel_split_default / 10000.0f;
+enum class ChannelHover { None, Divider, ModifierDivider, UpperThumb, LowerThumb, ModifierThumb };
 
-enum class ChannelHover { None, Divider, UpperThumb, LowerThumb };
+struct Divider {
+  rcti grip{};
+  int minimum = 0;
+  int maximum = 0;
+  float fraction = 0.0f;
+};
 
 struct ChannelStack {
   /* Region-local pixels, upper edges exclusive. No cached Panel, Button or RNA pointers. */
   std::array<rcti, SectionCount> bounds{};
-  std::array<int, 2> scroll{};
+  std::array<int, 3> scroll{};
   int other_layer_scroll = 0;
   bool animation_page = false;
   bool reveal_input = false;
-  std::array<int, 2> limit{};
+  std::array<int, 3> limit{};
   /* Compact headers share the body clip, but are not pan handles. */
-  std::array<int, 2> inline_header{};
-  rcti grip{};
-  int split_min = 0;
-  int split_max = 0;
-  float layer_fraction = default_layer_fraction;
+  std::array<int, 3> inline_header{};
+  Divider layer;
+  Divider modifier;
+  bool three_panes = false;
   ChannelHover hover = ChannelHover::None;
   float scale = 1.0f;
   bool active = false;
 };
 
+static int layer_default(const ARegion &region)
+{
+  return region.regiontype == RGN_TYPE_WINDOW ? channel_layer_split_default : channel_split_default;
+}
+
+/* Store committed sizes with the native per-region view state. Heights are
+ * fractions in ten-thousandths, so the split survives a DPI or size change. */
+static constexpr char layer_view[] = "AxisMeld.Common.Layers";
+static constexpr char modifier_view[] = "AxisMeld.Common.Modifiers";
+
+static std::pair<int, int> saved_splits(const ARegion &region)
+{
+  const std::pair<int, int> defaults{layer_default(region), channel_modifier_split_default};
+  if (region.regiontype != RGN_TYPE_WINDOW) {
+    return defaults;
+  }
+  auto result = defaults;
+  for (const uiViewStateLink &item : region.view_states) {
+    if (STREQ(item.idname, layer_view)) {
+      result.first = item.state.custom_height;
+    }
+    else if (STREQ(item.idname, modifier_view)) {
+      result.second = item.state.custom_height;
+    }
+  }
+  return (result.first > 0 && result.first < result.second && result.second < 10000) ?
+             result :
+             defaults;
+}
+
+static void store_split(ARegion &region, const bool upper, const int value)
+{
+  if (region.regiontype != RGN_TYPE_WINDOW) {
+    return;
+  }
+  const char *name = upper ? modifier_view : layer_view;
+  for (uiViewStateLink &item : region.view_states) {
+    if (STREQ(item.idname, name)) {
+      item.state.custom_height = value;
+      return;
+    }
+  }
+  if (value != (upper ? channel_modifier_split_default : channel_layer_split_default)) {
+    uiViewStateLink *item = MEM_new<uiViewStateLink>(__func__);
+    STRNCPY(item->idname, name);
+    item->state.custom_height = value;
+    BLI_addhead(&region.view_states, item);
+  }
+}
+
+static ChannelStack &ensure_stack(ARegion &region)
+{
+  auto &stack = region.runtime->channel_stack;
+  if (!stack || stack.use_count() > 1) {
+    auto fresh = std::make_shared<ChannelStack>();
+    const auto [lower, upper] = saved_splits(region);
+    fresh->layer.fraction = stack ? stack->layer.fraction : lower / 10000.0f;
+    fresh->modifier.fraction = stack ? stack->modifier.fraction : upper / 10000.0f;
+    stack = std::move(fresh);
+  }
+  return *stack;
+}
+
+static int split_value(const Divider &divider)
+{
+  return std::clamp(int(std::round(divider.fraction * 10000.0f)), 1, 9999);
+}
+
 int channel_split_get(const ARegion &region)
 {
   const auto &stack = region.runtime->channel_stack;
-  return stack ? std::clamp(int(std::round(stack->layer_fraction * 10000.0f)), 1, 9999) :
-                 channel_split_default;
+  return stack ? split_value(stack->layer) : saved_splits(region).first;
 }
 
 void channel_split_set(ARegion &region, const int split)
 {
-  auto &stack = region.runtime->channel_stack;
-  if (!stack && split == channel_split_default) {
-    return;
+  if (region.runtime->channel_stack || split != layer_default(region)) {
+    ensure_stack(region).layer.fraction = std::clamp(split, 1, 9999) / 10000.0f;
+    store_split(region, false, std::clamp(split, 1, 9999));
   }
-  if (!stack || stack.use_count() > 1) {
-    stack = std::make_shared<ChannelStack>();
+}
+
+int channel_modifier_split_get(const ARegion &region)
+{
+  const auto &stack = region.runtime->channel_stack;
+  return stack ? split_value(stack->modifier) : saved_splits(region).second;
+}
+
+void channel_modifier_split_set(ARegion &region, const int split)
+{
+  if (region.runtime->channel_stack || split != channel_modifier_split_default) {
+    ensure_stack(region).modifier.fraction = std::clamp(split, 1, 9999) / 10000.0f;
+    store_split(region, true, std::clamp(split, 1, 9999));
   }
-  stack->layer_fraction = std::clamp(split, 1, 9999) / 10000.0f;
+}
+
+bool channel_stack_host(const ScrArea *area, const ARegion *region)
+{
+  if (!area || !region) {
+    return false;
+  }
+  if (area->spacetype == SPACE_VIEW3D) {
+    return region->regiontype == RGN_TYPE_UI;
+  }
+  if (area->spacetype == SPACE_PROPERTIES && region->regiontype == RGN_TYPE_WINDOW) {
+    const auto *space = area->spacedata.first_as<SpaceProperties>();
+    return space && space->mainb == BCONTEXT_AXISMELD_CHANNEL;
+  }
+  return false;
+}
+
+static bool modifier_instance(const PanelType *type)
+{
+  return (type->flag & PANEL_TYPE_INSTANCED) && STREQ(type->context, "modifier");
 }
 
 static int section_for(const Panel *panel)
@@ -107,16 +210,22 @@ static int section_for(const Panel *panel)
     type = type->parent;
   }
   const char *id = type->idname;
-  if (STREQ(id, "VIEW3D_PT_axismeld_channels")) {
+  if (STREQ(id, "PROPERTIES_PT_axismeld_modifier_bar")) {
+    return ModifierBar;
+  }
+  if (STREQ(id, "PROPERTIES_PT_axismeld_modifiers") || modifier_instance(type)) {
+    return Modifiers;
+  }
+  if (STR_ELEM(id, "VIEW3D_PT_axismeld_channels", "PROPERTIES_PT_axismeld_channels")) {
     return Channels;
   }
-  if (STREQ(id, "VIEW3D_PT_axismeld_layers")) {
+  if (STR_ELEM(id, "VIEW3D_PT_axismeld_layers", "PROPERTIES_PT_axismeld_layers")) {
     return Layers;
   }
-  if (STREQ(id, "VIEW3D_PT_axismeld_channel_bar")) {
+  if (STR_ELEM(id, "VIEW3D_PT_axismeld_channel_bar", "PROPERTIES_PT_axismeld_channel_bar")) {
     return ChannelBar;
   }
-  if (STREQ(id, "VIEW3D_PT_axismeld_layer_bar")) {
+  if (STR_ELEM(id, "VIEW3D_PT_axismeld_layer_bar", "PROPERTIES_PT_axismeld_layer_bar")) {
     return LayerBar;
   }
   return -1;
@@ -198,13 +307,25 @@ static int reveal_channel_scroll(Panel &panel,
 bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x, int *x, int *y)
 {
   auto &storage = region->runtime->channel_stack;
-  const bool was_active = storage && storage->active;
-  const bool reveal_input = storage && std::exchange(storage->reveal_input, false);
-  if (storage) {
-    storage->active = false;
+  if (storage && storage.use_count() > 1) {
+    ensure_stack(*region);
   }
-  if (region->regiontype != RGN_TYPE_UI || region->winy < 4 || !CTX_wm_area(C) ||
-      CTX_wm_area(C)->spacetype != SPACE_VIEW3D ||
+  const bool was_active = storage && std::exchange(storage->active, false);
+  const bool reveal_input = storage && std::exchange(storage->reveal_input, false);
+  if (!channel_stack_host(CTX_wm_area(C), region)) {
+    if (storage && (was_active || storage->three_panes)) {
+      /* Invalidate modal weak references without losing either saved divider. */
+      const int layer = channel_split_get(*region);
+      const int modifier = channel_modifier_split_get(*region);
+      storage.reset();
+      channel_split_set(*region, layer);
+      channel_modifier_split_set(*region, modifier);
+    }
+    return false;
+  }
+  const bool three = region->regiontype == RGN_TYPE_WINDOW;
+  const int count = three ? 3 : 2;
+  if (region->winy < count + 2 * (count - 1) ||
       BKE_region_panel_categories_search_filter_visible(region) ||
       (region->flag & RGN_FLAG_SEARCH_FILTER_ACTIVE))
   {
@@ -212,12 +333,17 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
   }
   std::array<Panel *, SectionCount> parts{};
   Vector<Panel *, 4> extras;
+  Vector<Panel *, 4> modifiers;
   for (Panel &panel : region->panels) {
     if (!panel_is_active(&panel)) {
       continue;
     }
     if (!panel.type || panel_is_dragging(&panel)) {
       return false;
+    }
+    if (three && modifier_instance(panel.type) && !panel.type->parent) {
+      modifiers.append(&panel);
+      continue;
     }
     const int i = section_for(&panel);
     if (i == -1) {
@@ -234,13 +360,17 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
     }
     parts[i] = &panel;
   }
-  if (std::find(parts.begin(), parts.end(), nullptr) != parts.end()) {
-    return false;
+  for (int pane = 0; pane < count; pane++) {
+    if (!parts[bars[pane]] || !parts[bodies[pane]]) {
+      return false;
+    }
   }
-  if (extras.size() > 1) {
-    std::stable_sort(extras.begin(), extras.end(), [](const Panel *a, const Panel *b) {
-      return a->sortorder < b->sortorder;
-    });
+  for (auto *list : {&extras, &modifiers}) {
+    if (list->size() > 1) {
+      std::stable_sort(list->begin(), list->end(), [](const Panel *a, const Panel *b) {
+        return a->sortorder < b->sortorder;
+      });
+    }
   }
   /* panel_size_y includes the header and open descendants. A closed root retains its
    * expanded sizey, but only its header counts towards the scrollable extent. */
@@ -262,12 +392,13 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
     const bool background = panel_should_show_background(region, panel->type);
     extra_height += (background ? gap : 0) + panel_size_y(panel);
   }
-  if (!storage || storage.use_count() > 1) {
-    const float fraction = storage ? storage->layer_fraction : default_layer_fraction;
-    storage = std::make_shared<ChannelStack>();
-    storage->layer_fraction = fraction;
+  int modifier_height = modifiers.is_empty() ? 0 : gap;
+  for (const Panel *panel : modifiers) {
+    const bool background = panel_should_show_background(region, panel->type);
+    modifier_height += (background ? gap : 0) + panel_size_y(panel);
   }
-  ChannelStack &s = *storage;
+  ChannelStack &s = ensure_stack(*region);
+  s.three_panes = three;
   /* Switch before clamping to the new content height. An empty NLA page must not
    * reset the collection list. The marker also works with icon-only tabs. */
   for (const Button &button : parts[LayerBar]->runtime->block->buttons()) {
@@ -289,91 +420,98 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
   const float units = std::max(1.0f, BLI_rctf_size_y(&v2d.cur));
   s.scale = float(height) / units;
   const float unit = UI_UNIT_Y * s.scale;
-  const int half = std::clamp(int(std::round(unit * 0.22f)), 1, height / 4);
+  const int half = std::clamp(
+      int(std::round(unit * 0.22f)), 1, (height - count) / (2 * (count - 1)));
   auto pixels = [&](const int index) { return int(std::ceil(parts[index]->sizey * s.scale)); };
   const int row = std::max(1, int(std::ceil(unit)));
-  const int free_height = height - 2 * half - pixels(ChannelBar) - pixels(LayerBar);
-  /* In a very short sidebar, let the two headers scroll with their respective bodies.
-   * Otherwise reserve both measured bars (Layers may wrap) plus one or two rows each. */
-  const bool compact = free_height < 2 * row;
-  const int body_min = compact ? std::min(row, height / 2 - half) :
-                                 std::min(2 * row, free_height / 2);
+  const int available = height - 2 * half * (count - 1);
+  const int free_height = available - pixels(ChannelBar) - pixels(LayerBar) -
+                          (three ? pixels(ModifierBar) : 0);
+  /* Very short windows scroll the headers with their own bodies. Never persist a clamp. */
+  const bool compact = free_height < count * row;
+  const int body_min = compact ? std::min(row, available / count) :
+                                 std::min(2 * row, free_height / count);
   const int min_upper = half + body_min + (compact ? 0 : pixels(ChannelBar));
   const int min_lower = half + body_min + (compact ? 0 : pixels(LayerBar));
-  const int split = std::clamp(
-      int(std::round(s.layer_fraction * height)), min_lower, height - min_upper);
-  const int upper = split + half;
-  const int lower = split - half;
+  const int middle = three ? 2 * half + body_min + (compact ? 0 : pixels(ModifierBar)) : 0;
+  const int lower = std::clamp(
+      int(std::round(s.layer.fraction * height)), min_lower, height - min_upper - middle);
+  const int upper = three ? std::clamp(int(std::round(s.modifier.fraction * height)),
+                                       lower + middle,
+                                       height - min_upper) :
+                            lower;
   const int left = int(std::round(offset_x * s.scale));
   const int right = std::min<int>(region->winx,
                                   left + int(std::round(parts[ChannelBar]->sizex * s.scale)));
-  const int top_bar_bottom = compact ? height : height - pixels(ChannelBar);
-  const int layer_bar_bottom = compact ? lower : lower - pixels(LayerBar);
-
-  s.split_min = min_lower;
-  s.split_max = height - min_upper;
-  s.grip = {left, right, lower, upper};
-  s.bounds[ChannelBar] = {left, right, top_bar_bottom, height};
-  s.bounds[Channels] = {left, right, upper, top_bar_bottom};
-  s.bounds[LayerBar] = {left, right, layer_bar_bottom, lower};
-  s.bounds[Layers] = {left, right, 0, layer_bar_bottom};
-  s.inline_header = {compact ? pixels(ChannelBar) : 0, compact ? pixels(LayerBar) : 0};
-  if (compact) {
-    s.bounds[ChannelBar] = s.bounds[Channels];
-    s.bounds[LayerBar] = s.bounds[Layers];
+  s.layer.minimum = min_lower;
+  s.layer.maximum = three ? upper - middle : height - min_upper;
+  s.layer.grip = {left, right, lower - half, lower + half};
+  if (three) {
+    s.modifier.minimum = lower + middle;
+    s.modifier.maximum = height - min_upper;
+    s.modifier.grip = {left, right, upper - half, upper + half};
   }
 
+  const int tops[] = {height, lower - half, upper - half};
+  const int bottoms[] = {upper + half, 0, lower + half};
+  const int added[] = {extra_height, 0, modifier_height};
   *x = 0;
-  for (int i = 0; i < SectionCount; i++) {
-    Panel &panel = *parts[i];
-    const rcti &box = s.bounds[i];
-    int offset = 0;
-    if (compact || i == Channels || i == Layers) {
-      const int pane = i < LayerBar ? 0 : 1;
-      const int bar = pane ? LayerBar : ChannelBar;
-      const int body = pane ? Layers : Channels;
-      const int units_y = parts[body]->sizey + (pane ? 0 : extra_height) +
-                          (compact ? parts[bar]->sizey : 0);
-      const int content = int(std::ceil(units_y * s.scale));
-      s.limit[pane] = std::max(0, content - BLI_rcti_size_y(&box));
-      /* Compact mode positions the scrolling header first. Resolve the offset before
-       * either panel is positioned so the two cannot separate for a frame. */
-      if (i == (compact ? ChannelBar : Channels) && s.limit[0] > 0) {
-        s.scroll[0] = reveal_channel_scroll(*parts[Channels],
-                                            reveal_input,
-                                            compact ? parts[ChannelBar]->sizey : 0,
-                                            s.scale,
-                                            BLI_rcti_size_y(&box),
-                                            s.scroll[0]);
-      }
-      offset = s.scroll[pane] = std::clamp(s.scroll[pane], 0, s.limit[pane]);
+  for (int pane = 0; pane < count; pane++) {
+    const int bar = bars[pane], body = bodies[pane];
+    const int top = tops[pane], bottom = bottoms[pane];
+    const int bar_bottom = top - (compact ? 0 : pixels(bar));
+    s.bounds[body] = {left, right, bottom, bar_bottom};
+    const rcti &box = s.bounds[body];
+    s.bounds[bar] = compact ? box : rcti{left, right, bar_bottom, top};
+    s.inline_header[pane] = compact ? pixels(bar) : 0;
+    const int inline_units = compact ? parts[bar]->sizey : 0;
+    const int units_y = parts[body]->sizey + added[pane] + inline_units;
+    const int content = int(std::ceil(units_y * s.scale));
+    s.limit[pane] = std::max(0, content - BLI_rcti_size_y(&box));
+    if (body == Channels && s.limit[pane] > 0) {
+      s.scroll[pane] = reveal_channel_scroll(*parts[Channels],
+                                             reveal_input,
+                                             inline_units,
+                                             s.scale,
+                                             BLI_rcti_size_y(&box),
+                                             s.scroll[pane]);
     }
-    if (i == Channels && !compact && extras.is_empty() && panel.sizey == panel.blocksizey &&
-        !s.limit[0])
+    s.scroll[pane] = std::clamp(s.scroll[pane], 0, s.limit[pane]);
+    int offset = s.scroll[pane];
+    auto position = [&](Panel &panel, const int edge, const int scroll, const int preceding) {
+      panel.ofsx = panel.runtime->region_ofsx = offset_x;
+      panel.ofsy = int(std::round((edge - height + scroll) / s.scale)) - panel.sizey - preceding;
+      *x = std::max(*x, offset_x + panel.sizex);
+    };
+    position(*parts[bar], top, compact ? offset : 0, 0);
+    Panel &panel = *parts[body];
+    if (body == Channels && !compact && extras.is_empty() && panel.sizey == panel.blocksizey &&
+        !s.limit[pane])
     {
-      /* Center only the empty selection hint, following the divider without a redraw timer. */
       const Button *first = panel.runtime->block->first_but();
       if (first && button_context_string_get(first, "axismeld_empty_channels")) {
         offset -= (BLI_rcti_size_y(&box) - pixels(Channels)) / 2;
       }
     }
-    panel.ofsx = panel.runtime->region_ofsx = offset_x;
-    panel.ofsy = int(std::round((box.ymax - height + offset) / s.scale)) - panel.sizey;
-    if (compact && (i == Channels || i == Layers)) {
-      panel.ofsy -= parts[i == Channels ? ChannelBar : LayerBar]->sizey;
+    position(panel, bar_bottom, offset, inline_units);
+  }
+
+  auto append_panels = [&](Panel &root, const Vector<Panel *, 4> &list) {
+    int bottom = root.ofsy;
+    for (Panel *panel : list) {
+      const bool background = panel_should_show_background(region, panel->type);
+      panel->runtime->region_ofsx = offset_x;
+      panel->ofsx = offset_x + (background ? int(UI_PANEL_MARGIN_X) : 0);
+      bottom -= (background ? gap : 0) + panel_size_y(panel);
+      panel->ofsy = bottom - (panel_is_closed(panel) ? panel->sizey : 0);
+      *x = std::max(*x, panel->ofsx + panel->sizex);
     }
-    *x = std::max(*x, offset_x + panel.sizex);
+  };
+  append_panels(*parts[Channels], extras);
+  if (three) {
+    append_panels(*parts[Modifiers], modifiers);
   }
-  int bottom = parts[Channels]->ofsy;
-  for (Panel *panel : extras) {
-    const bool background = panel_should_show_background(region, panel->type);
-    panel->runtime->region_ofsx = offset_x;
-    panel->ofsx = offset_x + (background ? int(UI_PANEL_MARGIN_X) : 0);
-    bottom -= (background ? gap : 0) + panel_size_y(panel);
-    panel->ofsy = bottom - (panel_is_closed(panel) ? panel->sizey : 0);
-    *x = std::max(*x, panel->ofsx + panel->sizex);
-  }
-  /* Use the sidebar's zoom, but don't pan both panes when scrolling one. */
+  /* Use the host's zoom without panning the other panes. */
   if (!was_active || v2d.cur.ymax != 0.0f) {
     v2d.cur.ymax = 0.0f;
     v2d.cur.ymin = -units;
@@ -402,7 +540,7 @@ void channel_stack_draw_block(const bContext *C, ARegion *region, Block *block)
 
 static rcti thumb(const ChannelStack &s, const int pane)
 {
-  const rcti &body = s.bounds[pane ? Layers : Channels];
+  const rcti &body = s.bounds[bodies[pane]];
   const float h = BLI_rcti_size_y(&body);
   if (h < 2 || !s.limit[pane]) {
     return {};
@@ -428,7 +566,8 @@ void channel_stack_clear_hover(ARegion *region)
 
 static ChannelHover thumb_hover(const int pane)
 {
-  return pane ? ChannelHover::LowerThumb : ChannelHover::UpperThumb;
+  return pane == 2 ? ChannelHover::ModifierThumb :
+                     (pane == 1 ? ChannelHover::LowerThumb : ChannelHover::UpperThumb);
 }
 
 void channel_stack_draw_background(ARegion *region)
@@ -469,11 +608,7 @@ void channel_stack_draw_grip(ARegion *region)
     return;
   }
   const ChannelStack &s = *stack;
-  const rcti &grip = s.grip;
-  const int mid = BLI_rcti_cent_y(&grip);
   const int step = std::max(1, int(UI_SCALE_FAC));
-  const int center = BLI_rcti_cent_x(&grip);
-  const int extent = std::min(int(2 * UI_UNIT_X * s.scale), BLI_rcti_size_x(&grip) / 3);
   const uint pos = GPU_vertformat_attr_add(
       immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
@@ -484,26 +619,35 @@ void channel_stack_draw_grip(ARegion *region)
     immRectf(pos, xmin, ymin, xmax, ymax);
   };
   float color[4];
-  const bool hot = s.hover == ChannelHover::Divider;
-  theme::get_color_4fv(hot ? TH_TEXT_HI : TH_TEXT, color);
   GPU_blend(GPU_BLEND_ALPHA);
-  if (hot) {
-    immUniformColor4f(color[0], color[1], color[2], 0.13f);
-    rect(grip.xmin, grip.ymin, grip.xmax, grip.ymax);
+  auto draw_divider = [&](const rcti &grip, const ChannelHover highlight) {
+    const int mid = BLI_rcti_cent_y(&grip);
+    const int center = BLI_rcti_cent_x(&grip);
+    const int extent = std::min(int(2 * UI_UNIT_X * s.scale), BLI_rcti_size_x(&grip) / 3);
+    const bool hot = s.hover == highlight;
+    theme::get_color_4fv(hot ? TH_TEXT_HI : TH_TEXT, color);
+    if (hot) {
+      immUniformColor4f(color[0], color[1], color[2], 0.13f);
+      rect(grip.xmin, grip.ymin, grip.xmax, grip.ymax);
+    }
+    immUniformColor4f(color[0], color[1], color[2], hot ? 0.38f : 0.09f);
+    rect(grip.xmin, mid, grip.xmax, mid + step);
+    immUniformColor4f(color[0], color[1], color[2], hot ? 0.90f : 0.48f);
+    for (int x = center - extent; x < center + extent; x += 4 * step) {
+      rect(x, mid - step, x + step, mid + step);
+    }
+  };
+  draw_divider(s.layer.grip, ChannelHover::Divider);
+  if (s.three_panes) {
+    draw_divider(s.modifier.grip, ChannelHover::ModifierDivider);
   }
-  immUniformColor4f(color[0], color[1], color[2], hot ? 0.38f : 0.09f);
-  rect(grip.xmin, mid, grip.xmax, mid + step);
-  immUniformColor4f(color[0], color[1], color[2], hot ? 0.90f : 0.48f);
-  for (int x = center - extent; x < center + extent; x += 4 * step) {
-    rect(x, mid - step, x + step, mid + step);
-  }
-  for (int pane = 0; pane < 2; pane++) {
+  for (int pane = 0; pane < (s.three_panes ? 3 : 2); pane++) {
     if (s.limit[pane]) {
       const rcti knob = thumb(s, pane);
       if (!BLI_rcti_size_y(&knob)) {
         continue;
       }
-      const rcti &body = s.bounds[pane ? Layers : Channels];
+      const rcti &body = s.bounds[bodies[pane]];
       theme::get_color_4fv(TH_TEXT, color);
       immUniformColor4f(color[0], color[1], color[2], 0.07f);
       rect(knob.xmin, body.ymin, knob.xmax, body.ymax);
@@ -518,10 +662,11 @@ void channel_stack_draw_grip(ARegion *region)
 struct ChannelDrag {
   std::weak_ptr<ChannelStack> stack;
   int pane;
+  bool upper_divider;
   int start_y;
   int start_offset;
   float initial_fraction;
-  std::array<int, 2> scroll_origin;
+  std::array<int, 3> scroll_origin;
   bool animation_page;
   int pan_rate = 0; /* Zero keeps the original left-button divider/scrollbar behavior. */
 };
@@ -569,7 +714,8 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
   ARegion *region = CTX_wm_region(C);
   ChannelDrag &drag = *static_cast<ChannelDrag *>(userdata);
   const auto stack = drag.stack.lock();
-  const bool valid = region && stack && stack->active && region->runtime->channel_stack == stack &&
+  const bool valid = channel_stack_host(CTX_wm_area(C), region) && stack && stack->active &&
+                     region->runtime->channel_stack == stack &&
                      (!drag.pan_rate || screen_maya_view_interface(win)) &&
                      (drag.pane != 1 || drag.animation_page == stack->animation_page);
   const bool cancel = ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE, WINDEACTIVATE);
@@ -593,10 +739,15 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
       else {
         stack->other_layer_scroll = drag.scroll_origin[1];
       }
-      const int split = std::clamp(drag.start_offset + dy, stack->split_min, stack->split_max);
+      stack->scroll[2] = drag.scroll_origin[2];
+      Divider &divider = drag.upper_divider ? stack->modifier : stack->layer;
+      const int split = std::clamp(drag.start_offset + dy, divider.minimum, divider.maximum);
       /* A click must not commit a temporary height constraint from a very short window. */
-      stack->layer_fraction = (cancel || dy == 0) ? drag.initial_fraction :
-                                                   float(split) / std::max(1, int(region->winy));
+      divider.fraction = (cancel || dy == 0) ? drag.initial_fraction :
+                                               float(split) / std::max(1, int(region->winy));
+      if (finish && dy != 0 && !cancel) {
+        store_split(*region, drag.upper_divider, split_value(divider));
+      }
     }
     else if (drag.pan_rate) {
       /* Content follows the pointer. Both coordinates and limits are in window pixels. */
@@ -606,7 +757,7 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
     else {
       const int pane = drag.pane;
       const rcti knob = thumb(*stack, pane);
-      const int travel = BLI_rcti_size_y(&stack->bounds[pane ? Layers : Channels]) -
+      const int travel = BLI_rcti_size_y(&stack->bounds[bodies[pane]]) -
                          BLI_rcti_size_y(&knob);
       const int delta = int(
           std::round(float(dy) * stack->limit[pane] / float(std::max(1, travel))));
@@ -648,7 +799,8 @@ static ARegion *channel_divider_tip(
   const wmEvent *event = CTX_wm_window(C)->runtime->eventstate;
   const auto &stack = region->runtime->channel_stack;
   if (!(U.flag & USER_TOOLTIPS) || !stack || !stack->active ||
-      stack->hover != ChannelHover::Divider || !event || event->modifier ||
+      !ELEM(stack->hover, ChannelHover::Divider, ChannelHover::ModifierDivider) ||
+      !channel_stack_host(CTX_wm_area(C), region) || !event || event->modifier ||
       CTX_wm_manager(C)->runtime->drags.first_)
   {
     return nullptr;
@@ -656,7 +808,8 @@ static ARegion *channel_divider_tip(
   /* The divider may have moved in a resize while the tooltip was pending. */
   const int x = event->xy[0] - region->winrct.xmin;
   const int y = event->xy[1] - region->winrct.ymin;
-  const rcti &grip = stack->grip;
+  const rcti &grip = stack->hover == ChannelHover::ModifierDivider ? stack->modifier.grip :
+                                                                    stack->layer.grip;
   if (x < grip.xmin || x >= grip.xmax || y < grip.ymin || y >= grip.ymax) {
     return nullptr;
   }
@@ -676,21 +829,29 @@ static ARegion *channel_divider_tip(
 int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
 {
   const auto &stack = region->runtime->channel_stack;
-  if (!stack || !stack->active) {
+  if (!stack || !stack->active || !channel_stack_host(CTX_wm_area(C), region)) {
     return WM_UI_HANDLER_CONTINUE;
   }
   const int x = event->xy[0] - region->winrct.xmin;
   const int y = event->xy[1] - region->winrct.ymin;
-  const rcti &grip = stack->grip;
+  const bool upper = stack->three_panes && y >= stack->modifier.grip.ymin;
+  Divider &divider = upper ? stack->modifier : stack->layer;
+  const rcti &grip = divider.grip;
   const bool inside = !event->modifier && x >= grip.xmin && x < grip.xmax && y >= 0 &&
                       y < region->winy;
-  const int pane = y < grip.ymin ? 1 : (y >= grip.ymax ? 0 : -1);
+  int pane = -1;
+  if (y < grip.ymin) {
+    pane = 1;
+  }
+  else if (y >= grip.ymax) {
+    pane = stack->three_panes && !upper ? 2 : 0;
+  }
   const rcti knob = pane >= 0 ? thumb(*stack, pane) : rcti{};
   const bool on_thumb = x >= knob.xmin && x < knob.xmax && y >= knob.ymin && y < knob.ymax;
   if (event->type == MOUSEMOVE) {
     ChannelHover hover = ChannelHover::None;
     if (inside && pane < 0) {
-      hover = ChannelHover::Divider;
+      hover = upper ? ChannelHover::ModifierDivider : ChannelHover::Divider;
     }
     else if (inside && on_thumb) {
       hover = thumb_hover(pane);
@@ -705,7 +866,8 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
       }
     }
     const wmTooltipState *tip = CTX_wm_screen(C)->tool_tip;
-    if (hover == ChannelHover::Divider && (U.flag & USER_TOOLTIPS) &&
+    if (ELEM(hover, ChannelHover::Divider, ChannelHover::ModifierDivider) &&
+        (U.flag & USER_TOOLTIPS) &&
         !CTX_wm_manager(C)->runtime->drags.first_)
     {
       if (!tip) {
@@ -729,7 +891,7 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
     {
       return WM_UI_HANDLER_CONTINUE;
     }
-    const rcti &body = stack->bounds[pane ? Layers : Channels];
+    const rcti &body = stack->bounds[bodies[pane]];
     const int header = std::max(0, stack->inline_header[pane] - stack->scroll[pane]);
     const Button *active = region_find_active_but(region);
     if (x < body.xmin || x >= body.xmax || y < body.ymin || y >= body.ymax - header ||
@@ -742,7 +904,16 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
     return WM_UI_HANDLER_CONTINUE;
   }
   if (pane < 0 && event->type == LEFTMOUSE && event->val == KM_DBL_CLICK) {
-    stack->layer_fraction = default_layer_fraction;
+    const int target = upper ? channel_modifier_split_default : layer_default(*region);
+    divider.fraction = target / 10000.0f;
+    if (stack->three_panes) {
+      /* Resetting a single divider must never displace the neighboring one. */
+      const int desired = int(std::round(divider.fraction * region->winy));
+      if ((upper && desired < divider.minimum) || (!upper && desired > divider.maximum)) {
+        divider.fraction = float(upper ? divider.minimum : divider.maximum) / region->winy;
+      }
+    }
+    store_split(*region, upper, split_value(divider));
     WM_tooltip_clear(C, CTX_wm_window(C));
     ED_region_tag_redraw(region);
     WM_event_add_mousemove(CTX_wm_window(C));
@@ -750,7 +921,7 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
   }
   if (ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE, MOUSEPAN)) {
     if (pane >= 0 && stack->limit[pane]) {
-      const int height = BLI_rcti_size_y(&stack->bounds[pane ? Layers : Channels]);
+      const int height = BLI_rcti_size_y(&stack->bounds[bodies[pane]]);
       const int two_rows = std::max(1, int(std::round(2.0f * UI_UNIT_Y * stack->scale)));
       const int step = height < two_rows ? std::max(1, height / 2) : two_rows;
       const int delta = event->type == MOUSEPAN ? event->xy[1] - event->prev_xy[1] :
@@ -765,7 +936,7 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
   if (pan || (event->type == LEFTMOUSE && event->val == KM_PRESS)) {
     wmWindow *win = CTX_wm_window(C);
     if (!pan && pane >= 0 && !on_thumb) {
-      const rcti &body = stack->bounds[pane ? Layers : Channels];
+      const rcti &body = stack->bounds[bodies[pane]];
       if (x < knob.xmin || x >= knob.xmax || y < body.ymin || y >= body.ymax) {
         return WM_UI_HANDLER_CONTINUE;
       }
@@ -785,7 +956,8 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
     drag->pan_rate = pan ? ((event->modifier & KM_CTRL) ? 3 : 1) : 0;
     drag->animation_page = stack->animation_page;
     drag->start_y = event->xy[1];
-    drag->initial_fraction = stack->layer_fraction;
+    drag->upper_divider = upper;
+    drag->initial_fraction = divider.fraction;
     drag->scroll_origin = stack->scroll;
     drag->start_offset = pane == -1 ? BLI_rcti_cent_y(&grip) : stack->scroll[pane];
     WM_tooltip_clear(C, win);

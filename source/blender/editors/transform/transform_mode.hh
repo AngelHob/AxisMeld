@@ -231,6 +231,7 @@ extern TransModeInfo TransMode_trackball;
 /* `transform_mode_translate.cc` */
 
 extern TransModeInfo TransMode_translate;
+const char *axismeld_translation_readout(const TransInfo *t);
 
 /* `transform_mode_vert_slide.cc` */
 

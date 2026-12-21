@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Small, native data fields below the Channel Box shape title."""
 
+from .space_axismeld_channel_host import source_view
 from .space_axismeld_layout import _t
 
 
@@ -61,13 +62,18 @@ def _fields(context, obj):
         yield 'resolution', 'View Size', '视口尺寸'
 
 
+def single_selected(context, obj):
+    with source_view(context) as area:
+        return bool(area and context.active_object == obj and tuple(context.selected_objects) == (obj,))
+
+
 def _editable(context, obj):
     # Metaball updates also copy settings to other members of the family.
     return (obj.type not in {'META', 'SURFACE'} and context.mode == 'OBJECT' and obj.mode == 'OBJECT' and
             context.screen and not context.screen.is_animation_playing and
             not context.window_manager.is_interface_locked and obj.data.users == 1 and
             all(item.is_editable and not item.library and not item.override_library and not item.is_evaluated
-                for item in (obj, obj.data)) and tuple(context.selected_objects) == (obj,) and
+                for item in (obj, obj.data)) and single_selected(context, obj) and
             not getattr(obj.data.animation_data, 'use_tweak_mode', False))
 
 

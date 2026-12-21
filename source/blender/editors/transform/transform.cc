@@ -6,6 +6,9 @@
  * \ingroup edtransform
  */
 
+#include <algorithm>
+#include <string_view>
+
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
@@ -1830,9 +1833,70 @@ static void drawAutoKeyWarning(TransInfo *t, ARegion *region)
   GPU_blend(GPU_BLEND_NONE);
 }
 
-static void drawTransformPixel(const bContext * /*C*/, ARegion *region, void *arg)
+static void draw_axismeld_translation(ARegion *region, std::string_view text)
+{
+  const rcti &rect = *ED_region_visible_rect(region);
+  const float pad = 6.0f * U.scale_factor;
+  const float width = BLI_rcti_size_x(&rect) - 2 * pad;
+  const float height = BLI_rcti_size_y(&rect) - 2 * pad;
+  const float line_height = U.widget_unit;
+  if (width < line_height || height < line_height) {
+    return;
+  }
+
+  const int font = BLF_set_default();
+  std::string_view lines[3];
+  int count = 0;
+  while (!text.empty() && count < 3 && (count + 1) * line_height <= height) {
+    const size_t fit = BLF_width_to_strlen(font, text.data(), text.size(), width, nullptr);
+    if (!fit) {
+      break;
+    }
+    size_t end = fit;
+    if (fit < text.size()) {
+      const size_t space = text.rfind(' ', fit);
+      if (space != std::string_view::npos && space > 0) {
+        end = space;
+      }
+    }
+    lines[count++] = text.substr(0, end);
+    text.remove_prefix(end);
+    while (text.starts_with(' ')) {
+      text.remove_prefix(1);
+    }
+  }
+
+  const float half = count * line_height * 0.5f;
+  const float center = std::clamp(
+      58.0f * U.scale_factor, pad + half, BLI_rcti_size_y(&rect) - pad - half);
+  const float shadow[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  BLF_color4ub(font, 255, 255, 255, 255);
+  BLF_enable(font, BLF_SHADOW);
+  BLF_shadow_offset(font, 0, 0);
+  BLF_shadow(font, FontShadowType::Outline, shadow);
+  for (int i = 0; i < count; i++) {
+    const std::string_view line = lines[i];
+    rcti box;
+    BLF_boundbox(font, line.data(), line.size(), &box);
+    const float x = (rect.xmin + rect.xmax - box.xmin - box.xmax) * 0.5f;
+    const float y = rect.ymin + center + half - (i + 0.5f) * line_height -
+                    (box.ymin + box.ymax) * 0.5f;
+    BLF_position(font, x, y, 0.0f);
+    BLF_draw(font, line.data(), line.size());
+  }
+  BLF_disable(font, BLF_SHADOW);
+}
+
+static void drawTransformPixel(const bContext *C, ARegion *region, void *arg)
 {
   TransInfo *t = static_cast<TransInfo *>(arg);
+
+  /* Modal numeric input stays readable even when drawing scene overlays is disabled. */
+  if (region == t->region && t->area == CTX_wm_area(C)) {
+    if (const char *text = axismeld_translation_readout(t)) {
+      draw_axismeld_translation(region, text);
+    }
+  }
 
   if (!transinfo_show_overlay(t, region)) {
     return;

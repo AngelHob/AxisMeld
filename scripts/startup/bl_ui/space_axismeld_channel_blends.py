@@ -4,6 +4,7 @@
 
 from itertools import islice
 
+from .space_axismeld_channel_shape import single_selected
 from .space_axismeld_layout import _t
 
 
@@ -15,7 +16,7 @@ def _editable(context, obj, keys):
             not context.screen.is_animation_playing and not context.window_manager.is_interface_locked and
             obj.data.users == 1 and keys.users <= 1 and
             all(item.is_editable and not item.library and not item.override_library and not item.is_evaluated
-                for item in (obj, obj.data, keys)) and tuple(context.selected_objects) == (obj,))
+                for item in (obj, obj.data, keys)) and single_selected(context, obj))
 
 
 def _field(layout, target, prop, label, editable, *, muted=False):

@@ -32,6 +32,14 @@ _QUAD = {
 }
 _CONNECT = 'builtin.axismeld_connect'
 _QUAD_DRAW = 'builtin.axismeld_quad_draw'
+_MESH_DRAGS = {
+    'builtin.bevel': 'mesh.bevel',
+    'builtin.inset_faces': 'mesh.inset',
+    'builtin.extrude_region': 'mesh.extrude_context_move',
+    'builtin.extrude_manifold': 'mesh.extrude_manifold',
+    'builtin.extrude_along_normals': 'mesh.extrude_region_shrink_fatten',
+    'builtin.extrude_individual': 'mesh.extrude_faces_move',
+}
 
 
 def _key(context, item):
@@ -49,6 +57,20 @@ def _items(config, name):
         for item in km.keymap_items:
             if item.active and item.type != 'NONE' and item.value in {'PRESS', 'CLICK', 'CLICK_DRAG', 'ANY'}:
                 yield km, item
+
+
+def mesh_menu_shortcut(context, identifier, *, enters_mesh=False):
+    """Shelf and recent tools use the same active Edit Mesh binding as the toolkit."""
+    if (identifier not in tool_hotbox.DIRECT_TOOL_MENUS or context.preferences.view.use_axismeld_blender_ui or
+            not (context.mode == 'EDIT_MESH' or (enters_mesh and context.mode == 'OBJECT'))):
+        return ''
+    configs = context.window_manager.keyconfigs
+    if configs.user and getattr(configs.active, 'name', '') == keymap.PRESET_NAME:
+        for km, item in _items(configs.user, 'Mesh'):
+            command = binding_command(km, item)
+            if command and command.id == tool_hotbox.CURRENT_TOOL_HOTBOX and item.value == 'PRESS':
+                return _key(context, item)
+    return ''
 
 
 def _view_snap(context, command):
@@ -357,6 +379,11 @@ def _tool_rows(context, tool, items, configs):
                 yield key, t('Slice from face', '从面拖出切片')
             elif not props.wait_for_input:
                 yield key, t('Start cut', '开始切割')
+        elif plain and mouse == 'MIDDLEMOUSE' and item.value == 'PRESS' and op == _MESH_DRAGS.get(name):
+            yield key, t('Drag to edit', '拖动编辑')
+        elif (plain and mouse == 'MIDDLEMOUSE' and item.value == 'PRESS' and
+              name == 'builtin.extrude_to_cursor' and op == 'mesh.dupli_extrude_cursor'):
+            yield key, t('Extrude to cursor', '挤出到游标')
         elif op == 'axismeld.append_polygon' and plain and mouse == 'LEFTMOUSE' and item.value == 'PRESS':
             yield key, t('Start at boundary', '从边界起笔')
             yield 'Insert', t('Edit points', '编辑点')

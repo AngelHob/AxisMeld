@@ -4,11 +4,12 @@
 
 from dataclasses import dataclass
 from itertools import count
+from types import SimpleNamespace
 
 import blf
 import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
-from bpy.types import Operator, Panel
+from bpy.types import Menu, Operator, Panel
 
 from axismeld import hotbox_tear, menu_repeat, menubar_runtime as runtime
 from axismeld.translations import iface, tip
@@ -16,6 +17,7 @@ from . import space_axismeld_palette_host as host
 
 _serial = count(1)
 _windows = {}
+_FILES = 'palette.window_files'
 _ERRORS = (AttributeError, IndexError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError)
 
 
@@ -88,6 +90,8 @@ def _source(context, palette):
 
 
 def _menu_in_tree(bar, root, identifier):
+    if identifier == _FILES:
+        return root == 'common.windows'
     if root == identifier:
         return True
     children = bar._NODES[root].get('children', ())
@@ -120,15 +124,51 @@ def _title(bar, context, identifier):
     return iface(node['label'], bar._workspace_context(node) or bar._caption_context(node))
 
 
+def _window_entries(context, identifier):
+    """Project the same editor and dock providers into source-checked palette rows."""
+    if identifier not in {'common.windows', _FILES} and not identifier.startswith('maya.common.windows.'):
+        return []
+    from . import space_axismeld_layout as layout
+    if identifier == 'common.windows':
+        from . import space_axismeld_dock as dock
+        rows = [dict(kind='return_view', label=text, icon='SCREEN_BACK', enabled=dock._panel_enabled(context),
+                     token=dock._panel_token(context, area)) for area, text in dock.return_menu_rows(context)]
+        if rows:
+            rows.append(dict(kind='separator', label=''))
+        en, zh, editors = layout._GROUPS[4]
+        return [*rows, dict(kind='window_files', label=layout._t(context, en, zh), icon=editors[0][3])]
+    keys = layout.window_file_keys() if identifier == _FILES else layout.window_editor_keys(identifier)
+    return [dict(kind='window_editor', editor=key, label=layout._t(context, *layout._TARGETS[key][:2]),
+                 icon=layout._TARGETS[key][2]) for key in keys]
+
+
+def _contents(bar, context, identifier):
+    # Catalog indices remain stable when a dynamic panel return entry appears or disappears.
+    nodes = [] if identifier == _FILES else bar._menu_nodes(context, identifier)
+    extra = _window_entries(context, identifier)
+    if extra and nodes and (nodes[0]['kind'] != 'separator' or nodes[0].get('label')):
+        extra.append(dict(kind='separator', label=''))
+    return nodes, extra
+
+
 def _size(bar, context, identifier):
-    nodes = bar._menu_nodes(context, identifier)
+    nodes, extra = _contents(bar, context, identifier)
+    columns = bar.menu_columns(nodes, context, grip=True)
     scale = max(.5, context.preferences.system.ui_scale)
     blf.size(0, context.preferences.ui_styles[0].widget.points * scale)
-    label_width = max((blf.dimensions(0, iface(n.get('label', ''), bar._caption_context(n)))[0]
-                       for n in nodes), default=0) / scale
-    rows = sum(.36 if n['kind'] == 'separator' and not n.get('label') else 1 for n in nodes)
-    height = min(int(rows * 22 + 42), max(150, int(context.window.height * .8 / scale)))
-    return min(504, max(246, int(label_width + 98))), max(150, height)
+
+    def width(group):
+        return max((blf.dimensions(0, iface(n.get('label', ''), bar._caption_context(n)))[0] / scale +
+                    (24 if n.get('options') else 0) + (20 if n.get('indicator') else 0)
+                    for n in group), default=0) + 72
+
+    def rows(group):
+        return sum(.3 if n['kind'] == 'separator' and not n.get('label') else 1 for n in group)
+
+    total = max(width(extra), sum(max(210, width(group)) for group in columns))
+    height = (rows(extra) + max(map(rows, columns), default=0)) * 22 + 32
+    limit = max(150, int(context.window.height / scale - 48))
+    return min(2048, max(246, int(total))), min(2048, max(150, int(height)), limit)
 
 
 def draw_grip(layout, context, identifier, nodes):
@@ -324,19 +364,37 @@ class AXISMELD_OT_palette_action(Operator):
                 if view.window.modal_operators:
                     self.report({'INFO'}, iface('Finish the current action in the source view first.'))
                     return {'CANCELLED'}
-                nodes = bar._menu_nodes(view, self.identifier)
+                nodes, extra = _contents(bar, view, self.identifier)
+                nodes = [*nodes, *extra]
                 if not (0 <= self.index < len(nodes)):
                     return {'CANCELLED'}
                 node = nodes[self.index]
                 if self.stamp != _stamp(node, view.mode):
                     return {'CANCELLED'}
-                if self.add_to_shelf:
+                if node['kind'] in {'window_editor', 'return_view'}:
+                    if self.side != 'WINDOW' or self.add_to_shelf or not node.get('enabled', True):
+                        return {'CANCELLED'}
+                    if node['kind'] == 'window_editor':
+                        result = bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor=node['editor'])
+                    else:
+                        result = bpy.ops.axismeld.change_panel(
+                            'EXEC_DEFAULT', False, editor='VIEW_3D', token=node['token'])
+                elif self.add_to_shelf:
                     if self.side not in {'BODY', 'OPTIONS'} or _in_view(bar, view, node):
                         self.report({'INFO'}, iface('This menu item cannot be added to the shelf.'))
                         return {'CANCELLED'}
                     return _add_to_shelf(self, view, palette, node)
-                if _in_view(bar, view, node):
-                    if self.side != 'HOST':
+                elif self.side == 'SKIN_OPTIONS' and node['kind'] == 'skin_weight':
+                    if not host.enabled(view, node):
+                        return {'CANCELLED'}
+                    if node['skin_operation'] == 'NORMALIZE':
+                        result = bpy.ops.axismeld.skin_normalize_weights(
+                            'INVOKE_REGION_WIN', True, show_options=True, lock_active=False)
+                    else:
+                        result = bpy.ops.axismeld.skin_prune_weights(
+                            'INVOKE_REGION_WIN', True, show_options=True, threshold=.01, keep_strongest=True)
+                elif _in_view(bar, view, node) and not (self.side == 'OPTIONS' and node['kind'] == 'native'):
+                    if self.side != 'HOST' or not host.visible(view, node) or not host.enabled(view, node):
                         return {'CANCELLED'}
                     menu_repeat.reset_group(view, self.identifier, palette.source)
                     result = _open_original(bar, view, node)
@@ -344,7 +402,7 @@ class AXISMELD_OT_palette_action(Operator):
                     if self.side not in {'BODY', 'OPTIONS'}:
                         return {'CANCELLED'}
                     route = _route(bar, view, node, self.side == 'OPTIONS')
-                    if not route:
+                    if not route or not host.visible(view, node):
                         return {'CANCELLED'}
                     kind, key = route
                     if not runtime.available(view, kind, key, palette.source)[0]:
@@ -366,75 +424,78 @@ class AXISMELD_OT_palette_action(Operator):
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
-def _button(layout, palette, identifier, index, stamp, side, caption, icon, reason='', subject=''):
-    layout.operator_context = 'EXEC_DEFAULT'
-    op = layout.operator('axismeld.palette_action', text=caption, translate=False, icon=icon)
-    op.identifier, op.index, op.side = identifier, index, side
-    op.stamp, op.revision = stamp, palette.revision
-    op.hint, op.subject = reason, subject
-
-
-def _row(layout, bar, context, palette, identifier, index, node):
-    if node['kind'] == 'separator':
+def _row(layout, bar, context, palette, identifier, index, node, *, popup=True):
+    kind = node['kind']
+    if kind == 'separator':
         if node.get('label'):
-            layout.label(text=iface(node['label'], bar._caption_context(node)), translate=False)
+            bar._draw_item(layout, context, node)
         else:
-            layout.separator(factor=.34, type='LINE')
+            # AUTO draws a line in a popup, but only blank space in a Panel.
+            # Aligned panels don't add the padding a popup supplies on both sides.
+            layout.separator(factor=.3 if popup else .8, type='LINE')
         return
-    caption = iface(node.get('label', ''), bar._caption_context(node))
-    row = layout.row(align=True)
-    if _in_view(bar, context, node):
-        caption = host.caption(context, node) or caption
-        _button(row, palette, identifier, index, _stamp(node, context.mode), 'HOST', caption,
-                bar._icon(node), 'Open the original controls in the source viewport')
-        row.label(text='', icon='WINDOW')
+    if kind == 'window_files':
+        layout.menu(AXISMELD_MT_palette_files.bl_idname, text=node['label'], translate=False, icon=node['icon'])
         return
-    if node['kind'] == 'menu':
-        name = bar._MENU_NAMES.get(node.get('id'))
-        if name and any(child['kind'] != 'separator' for child in node.get('children', ())):
-            row.menu(name, text=caption, translate=False, icon=bar._icon(node))
-        else:
-            row.enabled = False
-            row.label(text=caption, translate=False, icon=bar._icon(node))
-        return
-    stamp = _stamp(node, context.mode)
-    for options in (False, True):
-        if options and not node.get('options'):
-            continue
-        cell = row.row(align=True)
-        if options:
+
+    def button(cell, side, **kwargs):
+        cell.operator_context = 'EXEC_DEFAULT'
+        if side == 'OPTIONS':
             cell.ui_units_x = 1.25
-        route = _route(bar, context, node, options)
-        target = node.get('options') if options else node
-        hint = target.get('reason', '')
-        icon = 'PREFERENCES' if options else bar._icon(node)
-        title = '' if options else caption
-        subject = ''
-        if route:
-            kind, key = route
-            ok, reason = runtime.available(context, kind, key, palette.source)
-            cell.enabled = ok
-            hint = reason or hint
-            if kind == 'action' and key in bar.menubar_actions.OBJECT_WINDOWS:
-                subject = runtime.editor_stamp(context, key, palette.source) if ok else ''
-                cell.enabled = bool(subject)
-            if not options:
-                if key in bar.viewport_hud.COMMANDS:
-                    title = iface(bar.viewport_hud.COMMANDS[key][1])
-                if key == 'file.import_svg':
-                    from axismeld import svg_creation
-                    title = svg_creation.label(context)
-                state = runtime.state(context, kind, key, palette.source)
-                if state:
-                    indicator, checked = state
-                    icon = (('RADIOBUT_ON' if checked else 'RADIOBUT_OFF') if indicator == 'radio' else
-                            ('CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT'))
-                    if key == 'display.modeling_toolkit':
-                        title = iface('Hide Modeling Toolkit' if checked else 'Show Modeling Toolkit')
-        else:
-            cell.enabled = False
-        _button(cell, palette, identifier, index, stamp, 'OPTIONS' if options else 'BODY',
-                title, icon, hint, subject)
+        op = cell.operator('axismeld.palette_action', **kwargs)
+        op.identifier, op.index, op.side = identifier, index, side
+        op.stamp, op.revision = _stamp(node, context.mode), palette.revision
+        return op
+
+    if kind in {'window_editor', 'return_view'}:
+        row = layout.row(align=True)
+        row.enabled = node.get('enabled', True)
+        button(row, 'WINDOW', text=node['label'], translate=False, icon=node['icon'])
+        return
+    if _in_view(bar, context, node):
+        if not host.visible(context, node):
+            return
+        row = layout.row(align=True)
+        body = row.row(align=True)
+        body.enabled = host.enabled(context, node)
+        caption = host.caption(context, node) or iface(node['label'], bar._caption_context(node))
+        icon = 'TIME' if node.get('id') == 'maya.common.edit.recent_commands_list' else bar._icon(node)
+        if node.get('native_key') == 'render.lock_interface':
+            body.label(text='', icon='CHECKBOX_HLT' if context.scene.render.use_lock_interface else 'CHECKBOX_DEHLT')
+        op = button(body, 'HOST', text=caption, translate=False, icon=icon)
+        op.hint = 'Open the original controls in the source viewport'
+        if host.submenu(node):
+            row.label(text='', icon='TRIA_RIGHT')
+        if (kind == 'native' and node.get('options')) or kind == 'skin_weight':
+            cell = row.row(align=True)
+            cell.ui_units_x = 1.25
+            if kind == 'skin_weight':
+                cell.enabled = body.enabled
+                side = 'SKIN_OPTIONS'
+            else:
+                side = 'OPTIONS'
+                route = _route(bar, context, node, True)
+                cell.enabled = bool(route and runtime.available(context, *route, palette.source)[0])
+            button(cell, side, **bar.gear_button(context, node['label'], bar._caption_context(node)))
+        return
+    if kind == 'menu' and any(child['kind'] != 'separator' for child in node.get('children', ())):
+        # Do not attach a source window's repeat or component header handlers to a child window.
+        layout.menu(bar._MENU_NAMES[node['id']], text=node['label'], text_ctxt=bar._caption_context(node),
+                    icon=bar._icon(node))
+        return
+
+    # All regular rows use the original menu renderer. Copy only the hint and editor guard
+    # from its transient settings. Execution always resolves the live catalog entry again.
+    buttons = []
+
+    def command_button(cell, side, **kwargs):
+        properties = SimpleNamespace(reason='', editor_subject='')
+        buttons.append((button(cell, side, **kwargs), properties))
+        return properties
+
+    bar._draw_item(layout, context, node, command_button=command_button)
+    for op, properties in buttons:
+        op.hint, op.subject = properties.reason, properties.editor_subject
 
 
 def _draw(layout, context, identifier, palette, *, popup):
@@ -448,23 +509,30 @@ def _draw(layout, context, identifier, palette, *, popup):
         return
     with runtime._override(source):
         view = bpy.context
-        nodes = bar._menu_nodes(view, identifier)
+        nodes, extra = _contents(bar, view, identifier)
         if not popup:
             layout.emboss = 'PULLDOWN_MENU'
-            body = layout.column(align=True)
-            for index, node in enumerate(nodes):
-                _row(body, bar, view, palette, identifier, index, node)
-            return
-        # Submenus are transient overlays. Do not reflow large menus into a dozen
-        # columns just because their persistent parent contains only a few rows.
-        columns = bar.menu_columns(nodes, view)
+            layout = layout.column(align=True)
+            # Match the dropdown's 20-unit button plus its two-unit row spacing.
+            layout.scale_y = 1.1
+        for index, node in enumerate(extra, len(nodes)):
+            _row(layout, bar, view, palette, identifier, index, node, popup=popup)
+        columns = bar.menu_columns(nodes, view, grip=True)
         container = layout.row() if len(columns) > 1 else layout
         offset = 0
         for chunk in columns:
-            body = container.column()
+            body = container.column(align=not popup)
             for index, node in enumerate(chunk, offset):
-                _row(body, bar, view, palette, identifier, index, node)
+                _row(body, bar, view, palette, identifier, index, node, popup=popup)
             offset += len(chunk)
+
+
+class AXISMELD_MT_palette_files(Menu):
+    bl_idname = 'AXISMELD_MT_palette_files'
+    bl_label = 'Files and Projects'
+
+    def draw(self, context):
+        _draw(self.layout, context, _FILES, _windows.get(_token(context.window)), popup=True)
 
 
 def draw_submenu(layout, context, identifier):
@@ -494,4 +562,4 @@ class INFO_PT_axismeld_menu(Panel):
 
 
 classes = (AXISMELD_OT_tear_off_menu, AXISMELD_OT_tear_hotbox, AXISMELD_OT_relink_menu, AXISMELD_OT_palette_action,
-           INFO_PT_axismeld_menu)
+           AXISMELD_MT_palette_files, INFO_PT_axismeld_menu)

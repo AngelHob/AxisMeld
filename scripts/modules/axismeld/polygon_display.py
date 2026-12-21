@@ -87,7 +87,12 @@ def limited(context):
     return view is None or view.limit
 
 
-def _targets(context, scope='AUTO'):
+def _targets(context, scope='AUTO', cache=None):
+    if cache is not None:
+        key = ('polygon_display_targets', scope)
+        if key not in cache:
+            cache[key] = _targets(context, scope)
+        return cache[key]
     if context.mode == 'EDIT_MESH':
         return tuple(o.session_uid for o in context.objects_in_mode if o.type == 'MESH') or None
     if scope == 'ALL' or (scope == 'AUTO' and not limited(context)):
@@ -228,13 +233,13 @@ def _hole_triangles(mesh, name):
     return np.frombuffer(values, dtype=np.float32).reshape((-1, 3))
 
 
-def allowed(context, command, scope='AUTO'):
+def allowed(context, command, scope='AUTO', *, cache=None):
     if not applies(context, command) or not in_maya(context):
         return False
     if command == ATTRIBUTE_SAMPLES:
         view = _views.get(_key(context))
         return bool((view and view.attribute_owner) or attributes.owner(context))
-    targets = _targets(context, scope)
+    targets = _targets(context, scope, cache)
     if targets is None:
         return False
     if command in CULLING_ACTIONS:
@@ -252,7 +257,7 @@ def allowed(context, command, scope='AUTO'):
     return can_draw(context)
 
 
-def unavailable_reason(context, command, scope='AUTO'):
+def unavailable_reason(context, command, scope='AUTO', *, cache=None):
     if command == ATTRIBUTE_SAMPLES:
         return ('Choose a public point, edge or face float, integer or boolean on a selected unmodified '
                 'solid mesh with overlays on and X-Ray, clipping and Local View off.')
@@ -260,7 +265,7 @@ def unavailable_reason(context, command, scope='AUTO'):
         return 'Edit one subdivision hole copy with overlays visible outside Local View and clipping regions.'
     if command == 'display.tangents' and in_maya(context):
         return _tangent_problem(context) or 'Tangent guides are unavailable here.'
-    if in_maya(context) and _targets(context, scope) is None:
+    if in_maya(context) and _targets(context, scope, cache) is None:
         return 'Select a mesh or turn off Limit to Selected.'
     if command in CULLING_ACTIONS:
         return 'Use Solid Object Mode with overlays and back-face culling, without X-Ray, Local View or clipping.'
@@ -269,14 +274,14 @@ def unavailable_reason(context, command, scope='AUTO'):
     return 'Polygon guides require visible meshes and overlays outside Local View.'
 
 
-def state(context, command, scope='AUTO'):
+def state(context, command, scope='AUTO', *, cache=None):
     if command == ATTRIBUTE_SAMPLES and in_maya(context):
         view = _views.get(_key(context))
         return 'checkbox', bool(view and view.attribute_owner)
     if command == LIMIT and context.mode == 'OBJECT' and in_maya(context):
         return 'checkbox', limited(context)
     if command != RESET and applies(context, command) and in_maya(context):
-        return 'checkbox', _checked(_views.get(_key(context)), command[8:], _targets(context, scope))
+        return 'checkbox', _checked(_views.get(_key(context)), command[8:], _targets(context, scope, cache))
     return None
 
 

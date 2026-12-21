@@ -11,7 +11,7 @@ SHELVES = {
 PRIMITIVES = {
     'fit': ('Frame Selected', '框显所选对象', 'ZOOM_SELECTED', 'view3d.view_selected'),
     'quad': ('Four View', '四视图', 'AREA_DOCK', 'screen.region_quadview'),
-    'toggle': ('Blender Toolbar', 'Blender 工具栏', 'MENU_PANEL', None),
+    'toggle': ('Search Tools in Current Mode', '查找当前模式工具', 'VIEW_ZOOM', None),
     'focus': ('Maximize Area', '最大化区域', 'FULLSCREEN_ENTER', 'screen.screen_full_area'),
     'mode': ('Object / Component', '对象 / 组件', 'EDITMODE_HLT', 'object.editmode_toggle'),
 }

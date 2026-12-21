@@ -62,7 +62,11 @@ CUSTOM = 'axismeld_panel_buttons'
 EXTRA = 'axismeld_panel_buttons_extra'
 _SPLIT = 31
 _ALL = (1 << len(BUTTONS)) - 1
-MASKS = {COLLAPSED: (1 << len(GROUPS)) - 1, CUSTOM: (1 << _SPLIT) - 1, EXTRA: _ALL >> _SPLIT}
+# Reserve the highest positive EXTRA bit for explicit opt-in. Button IDs grow from bit 0.
+_CAMERA_OVERRIDE = 1 << 30
+_EXTRA_SLOTS = _ALL >> _SPLIT
+MASKS = {COLLAPSED: (1 << len(GROUPS)) - 1, CUSTOM: (1 << _SPLIT) - 1,
+         EXTRA: _EXTRA_SLOTS | _CAMERA_OVERRIDE}
 _DEFAULT_CLOSED = 1 << 3
 
 
@@ -70,9 +74,15 @@ def bit(slot):
     return 1 << BUTTONS[slot][0]
 
 
+_CAMERA_GROUP = sum(map(bit, GROUPS[0][2]))
+_CAMERA_VIEWS = bit('camera') | bit('projection')
 _DEFAULT = sum(bit(name) for name in (
-    'camera', 'projection', 'grid', 'overlays', 'gizmos', 'shading', 'wire', 'cavity', 'dof',
+    'grid', 'overlays', 'gizmos', 'shading', 'wire', 'cavity', 'dof',
     'isolate', 'xray', 'exposure', 'gamma', 'transform'))
+
+
+def has_camera_group(mask):
+    return bool(mask & _CAMERA_GROUP)
 
 
 def _value(values, key):
@@ -94,7 +104,11 @@ def restore(workspace, settings):
 
 
 def state(workspace):
-    changes = _value(workspace, CUSTOM) | (_value(workspace, EXTRA) << _SPLIT)
+    extra = _value(workspace, EXTRA)
+    changes = _value(workspace, CUSTOM) | ((extra & _EXTRA_SLOTS) << _SPLIT)
+    # Former XOR bits meant "hide". Do not reinterpret them as an explicit opt-in.
+    if not (extra & _CAMERA_OVERRIDE):
+        changes &= ~_CAMERA_VIEWS
     return _DEFAULT_CLOSED ^ _value(workspace, COLLAPSED), _DEFAULT ^ changes
 
 
@@ -129,6 +143,9 @@ def change(workspace, action, index, slot=''):
     else:
         return False
     changes = visible ^ _DEFAULT
+    extra = changes >> _SPLIT
+    if visible & _CAMERA_VIEWS:
+        extra |= _CAMERA_OVERRIDE
     restore(workspace, {COLLAPSED: fold ^ _DEFAULT_CLOSED,
-                        CUSTOM: changes & MASKS[CUSTOM], EXTRA: changes >> _SPLIT})
+                        CUSTOM: changes & MASKS[CUSTOM], EXTRA: extra})
     return True

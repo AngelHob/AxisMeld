@@ -152,7 +152,6 @@ void VIEW3D_OT_object_mode_pie_or_toggle(wmOperatorType *ot);
 void view3d_buttons_register(ARegionType *art);
 void VIEW3D_OT_axismeld_show_tool_settings(wmOperatorType *ot);
 bool axismeld_tool_sidebar_toggle(bContext *C);
-void axismeld_toolbar_default(const bContext *C, ARegion *region);
 void axismeld_dock_default(const bContext *C, ARegion *region);
 void axismeld_dock_width_update(const bContext *C, ARegion *region);
 void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region, wmWindow *window);

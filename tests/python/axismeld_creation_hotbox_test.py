@@ -59,7 +59,11 @@ class CreationHotboxTest(unittest.TestCase):
         self.assertEqual(set(children), {'N', *EXPECTED})
         self.assertTrue(children['N']['enabled'])
         self.assertEqual(children['N']['command'], 'mesh.create_polygon')
-        self.assertFalse(children['N']['children'][0]['enabled'])
+        for child in children.values():
+            option, = child['children']
+            self.assertEqual((option['kind'], option['command'], option['enabled']),
+                             ('command', child['command'] + '.options', True))
+        self.assertEqual(hotbox_catalog.command_policy('mesh.create_polygon.options'), (True, False))
         self.assertFalse(hotbox_catalog.command_policy('mesh.create_polygon')[1])
         for direction, (name, _operator) in EXPECTED.items():
             self.assertEqual(children[direction]['command'], 'mesh.create_' + name)
@@ -151,7 +155,9 @@ class CreationAdapterTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location(
             'axismeld._creation_test_adapter', root / 'scripts/modules/axismeld/adapter.py')
         self.adapter = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, {'bpy': host}):
+        with patch.dict(sys.modules, {'bpy': host,
+                                      'bpy.props': SimpleNamespace(EnumProperty=lambda **kw: None),
+                                      'bpy.types': SimpleNamespace(Operator=object)}):
             spec.loader.exec_module(self.adapter)
         self.context = SimpleNamespace(
             area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='WINDOW'),
@@ -186,6 +192,20 @@ class CreationAdapterTest(unittest.TestCase):
                 self.adapter.run(self.context, command)
         self.assertEqual(self.calls, [])
 
+    def test_torus_placement_respects_native_enter_edit_mode_preference(self):
+        props = SimpleNamespace(axismeld_shape='TORUS', axismeld_nurbs='NONE', wait_for_input=True)
+        placement = SimpleNamespace(bl_idname='VIEW3D_OT_interactive_add', properties=props)
+        self.context.window = SimpleNamespace(modal_operators=[placement])
+        edit = SimpleNamespace(use_enter_edit_mode=False)
+        self.context.preferences = SimpleNamespace(edit=edit)
+        state = self.adapter.primitive_workflow.modal_state
+        self.assertEqual(state(self.context), 'REPLACE')
+        edit.use_enter_edit_mode = True
+        self.assertEqual(state(self.context), 'BLOCKED')
+        props.axismeld_shape = 'PLANE'
+        self.assertEqual(state(self.context), 'REPLACE')
+        self.assertEqual(self.calls, [])
+
     def test_all_primitives_use_exec_native_undo_and_live_cursor(self):
         self.assertIn('mesh.create_cube', COMMANDS)
         for index, (name, native) in enumerate(EXPECTED.values()):
@@ -202,7 +222,9 @@ class CreationAdapterTest(unittest.TestCase):
                 # AddTorus has no enter_editmode RNA property; its native preference
                 # behavior (Object or Edit Mesh) and undo are tested in the GUI host.
                 self.assertNotIn('enter_editmode', properties)
-                self.assertIn('Enter Edit Mode preference', COMMANDS['mesh.create_torus'].difference)
+                self.assertEqual(COMMANDS['mesh.create_torus'].difference,
+                                 'Drag to place supported polygon primitives. '
+                                 'Options and unsupported shapes still use the 3D Cursor.')
             else:
                 self.assertIs(properties['enter_editmode'], False)
             if name == 'disc':

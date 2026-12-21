@@ -3,6 +3,7 @@
 """Cross-boundary contracts: new application menus cannot widen the old hotbox."""
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -66,6 +67,7 @@ class MenubarIsolationTests(unittest.TestCase):
             'window.pane_menubars': ('M', False, False, True),
             'window.model_bars': ('M', True, False, True),
             'hotbox.display_rows': ('M', False, True, False),
+            'mesh.smooth_proxy.options': ('ACCENT_GRAVE', True, False, True),  # R277
         })
 
         def digest(value):
@@ -228,6 +230,63 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertEqual(len(before) - len(previous), count)
         self.assertFalse(set(previous) - set(before))
 
+    def _restore_rc6_catalog(self, tree, command_ids, added_commands):
+        """Reverse only reviewed ID/field changes from the two committed catalogs."""
+        from axismeld.commands import COMMANDS
+
+        def digest(data):
+            return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+        rows = list(walk(tree))
+        index = {n['id']: n for n in rows}
+        self.assertEqual(len(rows), len(index))
+        # Independent toolbox and Outliner reuse change these four help strings only.
+        reasons = {
+            'm3.display.toolbox': (
+                'Toggle the tool box in the left Outliner of this Maya workspace.',
+                'Toggle the independent tool box at the left edge of the Maya window.'),
+            'm3.display.modeling_toolbar': (
+                'Toggle the native Blender toolbar on the left of the current 3D View.',
+                'Toggle the window tool box in Maya layouts or the local toolbar in Blender views.'),
+            'maya.common.windows.outliner': (
+                'Open a new Blender editor window; existing layouts stay unchanged',
+                'Focus the existing Outliner or open one if none exists'),
+            'maya.pane.panels.panel.reference_editor': (
+                'Open linked libraries in a new Outliner window.',
+                'Show linked libraries in a dedicated Outliner.'),
+        }
+        for key, (old, live) in reasons.items():
+            self.assertEqual(index[key]['reason'], live, key)
+            index[key]['reason'] = old
+
+        delta = json.loads(Path(__file__).with_name('axismeld_hotbox_rc6_delta.json').read_text('utf-8'))
+        self.assertEqual(delta['versions'], ['d133e7ae7b0', 'a5ce5c3671b'])
+        additions = set(delta['new_commands'])
+        self.assertEqual((len(additions), len(set(delta['new_rows'])), len(delta['previous_rows']),
+                          len(delta['moves']), len(delta['roots'])), (355, 291, 179, 5, 17))
+        self.assertTrue(additions <= command_ids)
+        added_commands.update(additions)
+        self.assertEqual({k: (COMMANDS[k].key, COMMANDS[k].ctrl, COMMANDS[k].alt, COMMANDS[k].shift)
+                          for k in additions if COMMANDS[k].key}, {
+            'create.repeat_under_mouse': ('G', False, False, True),
+            'time.select_prev_key': ('COMMA', True, True, False),
+            'time.select_next_key': ('PERIOD', True, True, False),
+            'material.assign_new': ('T', False, False, True),
+            'display.viewport_image_planes': ('FOUR', False, True, False),
+            'display.preview_level_up': ('PAGE_UP', False, False, False),
+            'display.preview_level_down': ('PAGE_DOWN', False, False, False),
+            'display.displacement_preview': ('THREE', False, True, False),
+        })
+        for key, expected in delta['roots']:
+            self.assertEqual(digest(index[key]), expected, key)
+        enabled = [n['command'] for n in rows if n['enabled'] and n['kind'] == 'command']
+        self._reverse_rows(delta, index, rows)
+        self.assertEqual(digest(tree), delta['prior_tree'])
+        prior = [n['command'] for n in walk(tree) if n['enabled'] and n['kind'] == 'command']
+        self.assertEqual((len(prior), len(enabled)), (2089, 2572))
+        self.assertFalse(set(prior) - set(enabled))
+        return command_ids - additions
+
     def _restore_december_catalog(self, tree, command_ids, added_commands):
         """Check live routes before reversing the reviewed changes on a fresh tree."""
         from axismeld.commands import COMMANDS
@@ -235,6 +294,7 @@ class MenubarIsolationTests(unittest.TestCase):
         def digest(data):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
+        command_ids = self._restore_rc6_catalog(tree, command_ids, added_commands)
         command_ids = self._restore_command_delta(
             tree, command_ids, added_commands, 'axismeld_hotbox_paste_single_channel.json',
             ['d68c934200e', 'd133e7ae7b0'], 1)
@@ -285,6 +345,9 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertEqual({key: (COMMANDS[key].key, COMMANDS[key].ctrl, COMMANDS[key].shift, COMMANDS[key].alt)
                           for key in new_commands if COMMANDS[key].key}, {
             'view.default_view': ('HOME', False, False, False),
+            'view.camera_pan_zoom': ('BACK_SLASH', False, False, False),  # R273
+            'mesh.toggle_smooth_proxy': ('ACCENT_GRAVE', True, False, False),  # R277
+            'mesh.show_smooth_proxy': ('ACCENT_GRAVE', False, True, False),
             'display.viewport_curve': ('ONE', False, False, True),
             'mesh.preview_base': ('ONE', False, False, False),
             'mesh.preview_both': ('TWO', False, False, False),
@@ -612,8 +675,20 @@ class MenubarIsolationTests(unittest.TestCase):
                        command='', reason='Maya command adapter not implemented')
 
     def test_fixed_viewport_actions_reject_non_viewports_and_dynamic_names(self):
-        from types import SimpleNamespace
-        from axismeld import hotbox_runtime, viewport_actions
+        from unittest.mock import patch
+        import axismeld
+        from axismeld import hotbox_runtime, viewport_actions, playblast_display
+        # Allow the Maya layout so the region check itself must reject HEADER.
+        layout = SimpleNamespace(is_maya=lambda context: True, is_maya_panel=lambda context: True)
+        # Camera cuts and fog define operators on import. Keep their actual guards and
+        # dispatch, providing only registration types without an executable bpy.ops.
+        props = SimpleNamespace(**{kind + 'Property': lambda **kwargs: None for kind in
+                                   ('Bool', 'Enum', 'Int', 'String', 'Float', 'FloatVector')})
+        bpy = SimpleNamespace(types=SimpleNamespace(Operator=object), props=props)
+        # Restore package attributes as well as sys.modules after lazy imports.
+        self.enterContext(patch.dict(vars(axismeld)))
+        self.enterContext(patch.dict(sys.modules, {'bl_ui.space_axismeld_layout': layout,
+                                                   'bpy': bpy, 'bpy.props': props}))
         from axismeld.commands import COMMANDS
         source = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_hotbox_model.cc').read_text()
         commands = {*PANEL_ACTIONS.values(), 'view.scene_lights', 'view.no_scene_lights', 'view.default_lighting',
@@ -628,22 +703,44 @@ class MenubarIsolationTests(unittest.TestCase):
                     'view.camera_pan_zoom_values', 'view.clip_range', 'view.find_orthographic_camera',
                     'view.find_perspective_camera', 'view.lock_camera', 'view.x_ray_active_components',
                     'view.flat_shade_all', 'view.smooth_wireframe', 'view.cycle_rig_display',
-                    'view.undoable_movement'}
+                    'view.undoable_movement', 'display.isolation_previous', 'view.selected_lights',
+                    'view.resolution_gate', 'view.field_chart', 'view.preview_material',
+                    'view.flat_shade_selected', 'view.camera_thirds', 'view.find_camera_cut',
+                    'view.film_fit_horizontal', 'view.hardware_fog', 'view.no_gate', 'view.viewport_hud',
+                    'view.two_sided_lighting', 'view.film_origin', 'view.film_fit_overscan',
+                    'view.film_pivot', 'view.hardware_fog.options', 'view.previous_camera_cut',
+                    'view.film_fit_fill', 'view.film_fit_vertical', 'view.next_camera_cut',
+                    'view.sequence_time', 'view.scene_world', 'view.camera_frame_center',
+                    'view.mesh_bounds', 'view.shaded_selected'}
+        # R669/R895: Playblast has a separate table with an exact command-to-row binding.
+        playblast = {'playblast.' + key for key in (
+            'all armature blue_pencil camera clip_ghosts construction_planes controllers curve curves '
+            'dimensions dynamic_constraints dynamics effects empty fluids follicles font geometry '
+            'grease_pencil grid handles hold_outs hud ik_handles image_planes lattice light light_probe '
+            'lighting mesh meta motion_trails ncloths none nparticles nrigids nurbs_cvs nurbs_hulls '
+            'override particle_instancers pivots plugin_shapes plugins pointcloud rigging '
+            'selection_highlighting speaker subdiv_surfaces surf texture_placements utilities volume'
+        ).split()}
+        self.assertEqual(set(playblast_display.ROWS), playblast)
+        bindings = source.split('playblast_rows[] = {', 1)[1].split('};', 1)[0]
+        self.assertCountEqual(re.findall(r'\{"([^"]+)", "([^"]+)"\}', bindings),
+                              [(key, row[0]) for key, row in playblast_display.ROWS.items()])
+        commands.update(playblast)
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
         # Count the declaration, not the later row and parent checks.
         source = source[:source.index('};', source.index('std::unordered_set<std::string> commands ='))]
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
                                   space_data=SimpleNamespace(type='VIEW_3D'))
-        defaults = {'view.default_view': 'HOME', 'view.scene_lights': 'SEVEN',
+        defaults = {'view.camera_pan_zoom': 'BACK_SLASH', 'view.default_view': 'HOME', 'view.scene_lights': 'SEVEN',
                     'view.persportho': 'P', 'view.cycle_rig_display': 'A',
                     'view.create_camera_from_view': 'C', 'view.use_default_material': 'FIVE',
                     'view.undo_view_change': 'LEFT_BRACKET', 'view.redo_view_change': 'RIGHT_BRACKET'}
-        for key in commands:
-            self.assertEqual(COMMANDS[key].key, defaults.get(key))
+        for key in sorted(commands):
+            self.assertEqual(COMMANDS[key].key, defaults.get(key), key)
             self.assertEqual(COMMANDS[key].alt, key in {'view.persportho', 'view.cycle_rig_display'})
             chord = key in {'view.create_camera_from_view', 'view.use_default_material'}
             self.assertEqual((COMMANDS[key].ctrl, COMMANDS[key].shift), (chord, chord))
-            self.assertEqual(source.count('"' + key + '"'), 1)
+            self.assertEqual(source.count('"' + key + '"'), 0 if key in playblast else 1, key)
             self.assertIn(key, hotbox_runtime.SUPPORTED_COMMANDS)
             self.assertFalse(viewport_actions.available(context, key)[0])
             self.assertEqual(viewport_actions.run(context, key), {'CANCELLED'})
@@ -965,8 +1062,14 @@ class MenubarIsolationTests(unittest.TestCase):
                 collect(node.get('children', ()), path)
         collect(build_menubar()['menus'])
         # These are user-facing purposes, not registry section names or hashes.
+        # R727 reuses the captured Windows entry. Keep the original shelf ID and
+        # reject the old duplicate under Modeling Editors.
+        self.assertEqual(paths['editor.geometry_nodes'],
+                         [('Windows', 'Geometry Node Editor (New Window)')])
+        geometry_row, = (node for node in walk(build_menubar()['menus'])
+                         if node.get('action_key') == 'editor.geometry_nodes')
+        self.assertEqual(geometry_row['id'], 'maya.common.windows.bifrost_graph_editor')
         expected = {
-            'editor.geometry_nodes': ('Windows', 'Modeling Editors'),
             'editor.shader': ('Windows', 'Rendering Editors'),
             'editor.compositor': ('Windows', 'Rendering Editors'),
             'editor.nla': ('Windows', 'Animation Editors'),
@@ -983,9 +1086,25 @@ class MenubarIsolationTests(unittest.TestCase):
     def test_plugin_trees_and_unadapted_dynamic_directories_are_retained(self):
         from axismeld.menubar_catalog import build_menubar
         from axismeld.menubar_reference import REFERENCE_MENUS, PLUGIN_DEPENDENCIES
-        actual = {node['id']: node for node in walk(build_menubar()['menus'])}
+        catalog = build_menubar()
+        actual = {node['id']: node for node in walk(catalog['menus'])}
         reference = {node['id']: node for node in walk(REFERENCE_MENUS)}
-        for identifier in PLUGIN_DEPENDENCIES:
+        # R861/R890: the archival Maya capture retains the retired cloud services.
+        flow = {'menubar.flow', 'maya.menubar.flow.flow_wedging',
+                'maya.menubar.flow.flow_wedging.create_new_job',
+                'maya.menubar.flow.flow_wedging.open_job_monitor', 'maya.menubar.flow.open_web_monitor'}
+        self.assertIn('menubar.flow', PLUGIN_DEPENDENCIES)
+        self.assertEqual({n['id'] for n in walk((reference['menubar.flow'],))}, flow)
+        retired = flow | {'maya.modeling.generate.' + key for key in
+                          ('cloud_services', 'character_generator', 'recap')}
+        self.assertTrue(retired <= reference.keys())
+        self.assertFalse(retired & actual.keys())
+        self.assertEqual(len(catalog['sets']), 5)
+        for group in catalog['sets'].values():
+            self.assertNotIn('menubar.flow', group)
+            # The native renderer projection still uses the original Arnold source IDs.
+            self.assertEqual(group.count('menubar.arnold'), 1)
+        for identifier in PLUGIN_DEPENDENCIES.keys() - {'menubar.flow'}:
             with self.subTest(plugin_node=identifier):
                 self.assertIn(identifier, actual)
                 expected_descendants = {node['id'] for node in walk((reference[identifier],))}

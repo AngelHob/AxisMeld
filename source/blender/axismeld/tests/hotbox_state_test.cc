@@ -9,29 +9,6 @@
 
 namespace blender::axismeld::tests {
 
-TEST(axismeld_hotbox_state, ViewToolbarDefaultPerArea)
-{
-  ViewToolbarState left, right;
-  EXPECT_TRUE(left.visible(false, true));
-  EXPECT_FALSE(left.visible(true, true));   /* Loaded a previously open toolbar. */
-  EXPECT_FALSE(right.visible(true, false)); /* Another view already had it closed. */
-  EXPECT_FALSE(left.visible(true, false));
-  EXPECT_TRUE(left.visible(false, false)); /* Only the automatically hidden one returns. */
-  EXPECT_FALSE(right.visible(false, false));
-  EXPECT_FALSE(left.visible(true, true)); /* Left toolbox is available again. */
-}
-
-TEST(axismeld_hotbox_state, ViewToolbarKeepsExplicitChoices)
-{
-  ViewToolbarState view;
-  EXPECT_FALSE(view.visible(true, true));
-  EXPECT_TRUE(view.visible(true, true)); /* The user opened Blender's toolbar. */
-  EXPECT_TRUE(view.visible(true, true));
-  EXPECT_FALSE(view.visible(true, false)); /* And then closed it. */
-  EXPECT_FALSE(view.visible(false, false));
-  EXPECT_TRUE(view.visible(false, true));
-}
-
 TEST(axismeld_hotbox_state, ToolSidebarRestoresVisibilityAndCategoryPerArea)
 {
   ToolSidebarState left, right;

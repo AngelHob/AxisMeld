@@ -39,6 +39,7 @@
 #include "WM_types.hh"
 #include "screen_dock_state.hh"
 #include "screen_intern.hh"
+#include "screen_maya_bar.hh"
 
 namespace blender {
 namespace {
@@ -186,7 +187,9 @@ static bool parse_layout(const char *layout, Plan &plan)
   plan.root = JsonFormatter().deserialize(stream);
   const Dict *root = plan.root ? plan.root->as_dictionary_value() : nullptr;
   const ArrayValue *areas = root ? root->lookup_array("areas") : nullptr;
-  if (!areas || areas->elements().size() > 128) {
+  if (!areas || areas->elements().size() > 128 ||
+      (root->lookup("toolbox") && !root->lookup_bool("toolbox").has_value()))
+  {
     return false;
   }
   plan.width = number(*root, "width");
@@ -206,6 +209,7 @@ static bool parse_layout(const char *layout, Plan &plan)
     const int w = number(*area, "w"), h = number(*area, "h");
     if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > plan.width || y + h > plan.height ||
         number(*area, "side") < 0 || number(*area, "side") > 2 ||
+        (area->lookup("container") && !IN_RANGE_INCL(number(*area, "container", -1), 0, 2)) ||
         !ELEM(number(*area, "fold"), 0, 1, 2, 5, 6))
     {
       return false;
@@ -232,6 +236,37 @@ static bool parse_layout(const char *layout, Plan &plan)
            !page->lookup_bool("shape_keys").has_value()))
       {
         return false;
+      }
+      for (const char *key : {"navigation_right", "properties_tool", "common_page"}) {
+        if (page->lookup(key) && (editor->type != SPACE_PROPERTIES ||
+                                  !page->lookup_bool(key).has_value()))
+        {
+          return false;
+        }
+      }
+      if (page->lookup("common_page") || page->lookup("common_layer_split") ||
+          page->lookup("common_modifier_split"))
+      {
+        const int layer = number(*page, "common_layer_split", ui::channel_layer_split_default);
+        const int modifier = number(*page, "common_modifier_split", ui::channel_modifier_split_default);
+        if (editor->type != SPACE_PROPERTIES || !page->lookup_bool("navigation_right").value_or(false) ||
+            (page->lookup("common_layer_split") && !page->lookup_int("common_layer_split")) ||
+            (page->lookup("common_modifier_split") && !page->lookup_int("common_modifier_split")) ||
+            !(0 < layer && layer < modifier && modifier < 10000))
+        {
+          return false;
+        }
+      }
+      if (page->lookup("properties_visible_tabs")) {
+        /* A tab mask can use all 21 native bits, beyond the layout coordinate limit. */
+        const int64_t mask = page->lookup_int("properties_visible_tabs").value_or(-1);
+        const bool tool = (mask & (1 << BCONTEXT_TOOL)) != 0;
+        if (editor->type != SPACE_PROPERTIES || mask < 0 ||
+            mask >= (1 << BCONTEXT_AXISMELD_CHANNEL) ||
+            page->lookup_bool("properties_tool").value_or(tool) != tool)
+        {
+          return false;
+        }
       }
       if (page->lookup("channel_split") &&
           (editor->type != SPACE_VIEW3D || !IN_RANGE_INCL(number(*page, "channel_split"), 1, 9999)))
@@ -277,6 +312,9 @@ static std::string extent_key(int index)
 static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &sl, Dict &page)
 {
   auto views = sl.spacetype == SPACE_VIEW3D ? page.append_array("views") : nullptr;
+  const ARegion *nav = sl.spacetype == SPACE_PROPERTIES ?
+                           BKE_region_find_in_listbase_by_type(&regions, RGN_TYPE_NAV_BAR) :
+                           nullptr;
   if (sl.spacetype == SPACE_ACTION &&
       reinterpret_cast<const SpaceAction &>(sl).mode == SACTCONT_SHAPEKEY)
   {
@@ -317,6 +355,31 @@ static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &
     }
     const bool show = !(region.flag & RGN_FLAG_HIDDEN);
     switch (region.regiontype) {
+      case RGN_TYPE_NAV_BAR:
+        if (sl.spacetype == SPACE_PROPERTIES) {
+          const uint32_t tabs = reinterpret_cast<const SpaceProperties &>(sl).visible_tabs;
+          const bool right = region.alignment == RGN_ALIGN_RIGHT;
+          page.append_bool("navigation_right", right);
+          if (right) {
+            page.append_bool("common_page", reinterpret_cast<const SpaceProperties &>(sl).mainbuser ==
+                                                BCONTEXT_AXISMELD_CHANNEL);
+          }
+          page.append_bool("properties_tool", (tabs & (1u << BCONTEXT_TOOL)) != 0);
+          page.append_int("properties_visible_tabs", tabs & ((1u << BCONTEXT_AXISMELD_CHANNEL) - 1));
+        }
+        break;
+      case RGN_TYPE_WINDOW:
+        if (nav && nav->alignment == RGN_ALIGN_RIGHT && region.runtime) {
+          const int layer = ui::channel_split_get(region);
+          const int modifier = ui::channel_modifier_split_get(region);
+          if (layer < modifier && (layer != ui::channel_layer_split_default ||
+                                   modifier != ui::channel_modifier_split_default))
+          {
+            page.append_int("common_layer_split", layer);
+            page.append_int("common_modifier_split", modifier);
+          }
+        }
+        break;
       case RGN_TYPE_UI:
         page.append_bool("show_sidebar", show);
         if (sl.spacetype == SPACE_VIEW3D) {
@@ -338,8 +401,10 @@ static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &
         page.append_bool("detached", screen_dock_page(&region) != nullptr);
         break;
       case RGN_TYPE_TOOLS:
-        page.append_bool("tools", show);
-        page.append_int("tools_width", region.sizex);
+        if (sl.spacetype != SPACE_OUTLINER) {
+          page.append_bool("tools", show);
+          page.append_int("tools_width", region.sizex);
+        }
         break;
       case RGN_TYPE_CHANNELS:
         page.append_bool("channels", show);
@@ -374,6 +439,11 @@ static wmOperatorStatus capture_exec(bContext *C, wmOperator * /*op*/)
   Dict root;
   root.append_int("width", x1 - x0);
   root.append_int("height", y1 - y0);
+  const IDProperty *closed = IDP_GetPropertyFromGroup_null(screen->id.properties,
+                                                          maya_toolbox_hidden);
+  if (closed && closed->type == IDP_INT && IDP_int_get(closed) == 1) {
+    root.append_bool("toolbox", false);
+  }
   auto areas = root.append_array("areas");
   int index = 0;
   for (const ScrArea &area : screen->areabase) {
@@ -383,6 +453,9 @@ static wmOperatorStatus capture_exec(bContext *C, wmOperator * /*op*/)
     data->append_int("w", area.v3->vec.x - area.v1->vec.x);
     data->append_int("h", area.v3->vec.y - area.v1->vec.y);
     data->append_int("side", (int(area.flag) & dock_side_mask) >> 10);
+    if (screen_dock_container_mode(&area) != DockContainer::Automatic) {
+      data->append_int("container", int(screen_dock_container_mode(&area)));
+    }
     data->append_double("quad_x", area.quadview_ratio[0]);
     data->append_double("quad_y", area.quadview_ratio[1]);
     data->append_int("fold", (int(area.flag) & dock_collapse_mask) >> 12);
@@ -479,21 +552,35 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
     }
   }
 
-  /* Capture records tools_width even for a hidden toolbox. Preserve that region on restore. */
-  if (item.type == SPACE_OUTLINER &&
-      (page.lookup_bool("tools").value_or(false) ||
-       (page.lookup_bool("tools").has_value() && page.lookup_int("tools_width").has_value())) &&
-      !BKE_area_find_region_type(area, RGN_TYPE_TOOLS))
-  {
-    ARegion *tools = BKE_area_region_new();
-    tools->regiontype = RGN_TYPE_TOOLS;
-    tools->alignment = RGN_ALIGN_LEFT;
-    BLI_addhead(&area->regionbase, tools);
-  }
   const bool timeline = item.type == SPACE_ACTION && item.subtype == SACTCONT_TIMELINE;
   for (ARegion &region : area->regionbase) {
     const bool show = !(region.flag & RGN_FLAG_HIDDEN);
     switch (region.regiontype) {
+      case RGN_TYPE_NAV_BAR:
+        if (item.type == SPACE_PROPERTIES) {
+          if (const auto right = page.lookup_bool("navigation_right")) {
+            region.alignment = *right ? RGN_ALIGN_RIGHT : RGN_ALIGN_LEFT;
+          }
+          SpaceProperties &space = *area->spacedata.first_as<SpaceProperties>();
+          if (page.lookup_bool("common_page").value_or(false)) {
+            space.mainb = space.mainbuser = BCONTEXT_AXISMELD_CHANNEL;
+          }
+          if (const auto visible = page.lookup_int("properties_visible_tabs")) {
+            constexpr uint32_t mask = (1u << BCONTEXT_AXISMELD_CHANNEL) - 1;
+            space.visible_tabs = (space.visible_tabs & ~mask) | (uint32_t(*visible) & mask);
+          }
+          if (const auto tool = page.lookup_bool("properties_tool")) {
+            SET_FLAG_FROM_TEST(space.visible_tabs, *tool, 1u << BCONTEXT_TOOL);
+          }
+        }
+        break;
+      case RGN_TYPE_WINDOW:
+        if (item.type == SPACE_PROPERTIES && page.lookup_bool("navigation_right").value_or(false)) {
+          ui::channel_split_set(region, number(page, "common_layer_split", ui::channel_layer_split_default));
+          ui::channel_modifier_split_set(
+              region, number(page, "common_modifier_split", ui::channel_modifier_split_default));
+        }
+        break;
       case RGN_TYPE_UI: {
         const auto category = page.lookup_str("sidebar");
         if (category && !category->is_empty()) {
@@ -518,8 +605,7 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
         break;
       }
       case RGN_TYPE_TOOLS:
-        region.sizex = std::clamp(number(page, "tools_width",
-                                          item.type == SPACE_OUTLINER ? 44 : region.sizex), 0, 8192);
+        region.sizex = std::clamp(number(page, "tools_width", region.sizex), 0, 8192);
         set_visible(region, page.lookup_bool("tools").value_or(show));
         break;
       case RGN_TYPE_CHANNELS:
@@ -541,8 +627,25 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
         break;
     }
   }
+  if (const auto bottom = page.lookup_bool("bottom")) {
+    for (ARegion &region : area->regionbase) {
+      if (!ELEM(region.alignment, RGN_ALIGN_BOTTOM, RGN_ALIGN_TOP)) {
+        continue;
+      }
+      if (region.regiontype == RGN_TYPE_TOOL_HEADER) {
+        region.alignment = *bottom ? RGN_ALIGN_BOTTOM : RGN_ALIGN_TOP;
+      }
+      else if (region.regiontype == RGN_TYPE_FOOTER) {
+        region.alignment = *bottom ? RGN_ALIGN_TOP : RGN_ALIGN_BOTTOM;
+      }
+    }
+  }
   if (item.type == SPACE_VIEW3D) {
+    const bool separate = page.lookup_bool("detached").value_or(false);
     for (const int type : {RGN_TYPE_TOOL_HEADER, RGN_TYPE_UI}) {
+      if (type == RGN_TYPE_UI && !separate && !page.lookup_bool("show_sidebar").value_or(false)) {
+        continue;
+      }
       if (ARegion *region = BKE_area_find_region_type(area, type)) {
         BLI_remlink(&area->regionbase, region);
         BLI_addhead(&area->regionbase, region);
@@ -603,6 +706,8 @@ static bool materialize(bScreen *screen, const Scene *scene, const Plan &plan)
       return false;
     }
   }
+  const auto requested = plan.root->as_dictionary_value()->lookup_bool("toolbox");
+  bool toolbox = requested.value_or(true);
   int index = 0;
   for (const Box &box : plan.boxes) {
     ScrArea *area = first;
@@ -620,6 +725,7 @@ static bool materialize(bScreen *screen, const Scene *scene, const Plan &plan)
     screen_geom_edge_add(screen, area->v4, area->v1);
     const Dict &data = *box.data;
     area->flag = eScrArea_Flag((number(data, "side") << 10) | (number(data, "fold") << 12));
+    screen_dock_container_set(area, DockContainer(number(data, "container")));
     const double qx = data.lookup_double("quad_x").value_or(0.0);
     const double qy = data.lookup_double("quad_y").value_or(0.0);
     if (qx > 0 && qy > 0) {
@@ -633,9 +739,18 @@ static bool materialize(bScreen *screen, const Scene *scene, const Plan &plan)
     }
     const auto pages = data.lookup_array("spaces")->elements();
     for (int i = int(pages.size()) - 1; i >= 0; --i) {
-      build_page(area, scene, *pages[i]->as_dictionary_value());
+      const Dict &page = *pages[i]->as_dictionary_value();
+      if (!requested.has_value() && editor_for(page)->type == SPACE_OUTLINER &&
+          page.lookup_int("tools_width").has_value() && !page.lookup_bool("tools").value_or(true))
+      {
+        toolbox = false;
+      }
+      build_page(area, scene, page);
     }
     index++;
+  }
+  if (!toolbox) {
+    IDP_ReplaceInGroup(IDP_EnsureProperties(&screen->id), IDP_NewInt(1, maya_toolbox_hidden));
   }
   BKE_screen_remove_double_scrverts(screen);
   BKE_screen_remove_double_scredges(screen);
@@ -718,91 +833,47 @@ static wmOperatorStatus layout_exec(bContext *C, wmOperator *op)
 }
 }  // namespace
 
-static ARegion *left_toolbox_region(const ScrArea &area, const int left)
+static const ScrArea *window_toolbox(const wmWindow *win)
 {
-  /* Only the active editor owns area.regionbase. Other dock tabs are not visible. */
-  if (area.spacetype != SPACE_OUTLINER || area.v1->vec.x != left || screen_dock_collapsed(&area)) {
+  if (!win || !win->workspace_hook || !screen_maya_layout(win)) {
     return nullptr;
   }
-  ARegion *tools = BKE_area_find_region_type(&area, RGN_TYPE_TOOLS);
-  return tools && RGN_ALIGN_ENUM_FROM_MASK(tools->alignment) == RGN_ALIGN_LEFT ? tools : nullptr;
-}
-
-static bool toolbox_drawn(const ARegion &tools)
-{
-  return !(tools.flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL | RGN_FLAG_POLL_FAILED)) &&
-         tools.runtime->visible && tools.winx > 1 && tools.winy > 1;
+  for (const ScrArea &area : win->global_areas.areabase) {
+    if (area.global && area.global->align == GLOBAL_AREA_ALIGN_LEFT) {
+      return &area;
+    }
+  }
+  return nullptr;
 }
 
 bool ED_axismeld_toolbox_visible(const wmWindow *win)
 {
-  if (!win || !screen_maya_layout(win)) {
-    return false;
-  }
-  const bScreen *screen = WM_window_get_active_screen(win);
-  rcti bounds;
-  WM_window_screen_rect_calc(win, &bounds);
-  for (const ScrArea &area : screen->areabase) {
-    const ARegion *tools = left_toolbox_region(area, bounds.xmin);
-    if (tools && toolbox_drawn(*tools)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-static ScrArea *toolbox_target(bContext *C)
-{
-  wmWindow *win = CTX_wm_window(C);
-  if (!win || !screen_maya_layout(win) || screen_maya_layout_locked(win) ||
-      CTX_wm_screen(C) != WM_window_get_active_screen(win))
-  {
-    return nullptr;
-  }
-  rcti bounds;
-  WM_window_screen_rect_calc(win, &bounds);
-  ScrArea *target = nullptr;
-  for (ScrArea &area : CTX_wm_screen(C)->areabase) {
-    const ARegion *tools = left_toolbox_region(area, bounds.xmin);
-    if (!tools) {
-      continue;
-    }
-    if (target || (!(tools->flag & RGN_FLAG_HIDDEN) && !toolbox_drawn(*tools))) {
-      return nullptr;
-    }
-    target = &area;
-  }
-  return target;
+  const ScrArea *area = window_toolbox(win);
+  return area && !(area->global->flag & GLOBAL_AREA_IS_HIDDEN);
 }
 
 static bool toolbox_poll(bContext *C)
 {
-  return toolbox_target(C) != nullptr;
+  wmWindow *win = CTX_wm_window(C);
+  return window_toolbox(win) && CTX_wm_screen(C) == WM_window_get_active_screen(win) &&
+         !screen_maya_layout_locked(win);
 }
 
 static wmOperatorStatus toolbox_exec(bContext *C, wmOperator * /*op*/)
 {
-  ScrArea *area = toolbox_target(C);
-  if (!area) {
+  if (!toolbox_poll(C)) {
     return OPERATOR_CANCELLED;
   }
-  ARegion *tools = BKE_area_find_region_type(area, RGN_TYPE_TOOLS);
-  const bool show = (tools->flag & RGN_FLAG_HIDDEN) != 0;
-  const short previous_width = tools->sizex;
-  set_visible(*tools, show);
-  /* The dispatch context is a View3D. Initialize the owning Outliner explicitly. */
-  ED_region_visibility_change_update(C, area, tools);
-  if (show && !toolbox_drawn(*tools)) {
-    set_visible(*tools, false);
-    tools->sizex = previous_width;
-    ED_region_visibility_change_update(C, area, tools);
-    return OPERATOR_CANCELLED;
-  }
+  wmWindow *win = CTX_wm_window(C);
+  bScreen *screen = CTX_wm_screen(C);
+  const int hide = int(ED_axismeld_toolbox_visible(win));
+  IDP_ReplaceInGroup(IDP_EnsureProperties(&screen->id), IDP_NewInt(hide, maya_toolbox_hidden));
+  screen->do_refresh = true;
+  ED_screen_global_areas_refresh(win);
   WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
-  WM_event_add_mousemove(CTX_wm_window(C));
+  WM_event_add_mousemove(win);
   return OPERATOR_FINISHED;
 }
-
 void WORKSPACE_OT_axismeld_toolbox(wmOperatorType *ot)
 {
   ot->name = "Toggle AxisMeld Tool Box";

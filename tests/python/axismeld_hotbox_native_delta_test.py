@@ -96,10 +96,12 @@ class Delta(unittest.TestCase):
                     with patch.dict(row, command='edit.undo'):
                         with self.assertRaises(ValueError):
                             rt.validate_snapshot(doc)
-        for name in ('import', 'export_all', 'export_selection'):
+        for name, command in (('import', 'file.import.options'),
+                              ('export_all', 'file.export.options'),
+                              ('export_selection', 'file.export_selection.options')):
             key = 'maya.common.file.' + name
             self.assertEqual([(c['id'], c['kind'], c['command']) for c in nodes[key][0]['children']],
-                             [(key + '.options', 'disabled', '')])
+                             [(key + '.options', 'command', command)])
         pan = nodes['maya.pane.view.camera_tools.2d_pan_zoom_tool'][0]
         self.assertEqual([(n['id'], n['command']) for n in pan['children']],
                          [(pan['id'] + '.options', 'view.camera_pan_zoom_values')])

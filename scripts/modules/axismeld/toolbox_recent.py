@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Keep the toolbox slot current while the Outliner tools region is hidden."""
+"""Keep the toolbox slot current while the main window toolbox is hidden."""
 
 import bpy
 from .modeling_tool_entries import ENTRIES
@@ -24,12 +24,12 @@ def held(context, name):
     return False
 
 
-def modeling_available(context, name, *, validate=False):
+def modeling_available(context, name, *, validate=False, panel_preview=False):
     from . import modeling_adapter
     command = MODELING_TOOLS.get(name)
     if not command or context.mode != 'EDIT_MESH':
         return False, 'No recent tool available in this viewport and mode'
-    status = modeling_adapter.available(context, command)
+    status = modeling_adapter.available(context, command, cache={}, panel_preview=panel_preview)
     if not status[0] or name not in DRAW_TOOLS:
         return status
     if command == 'tool.mesh_append':
@@ -74,14 +74,14 @@ def recall_modeling(context, name):
         return {'CANCELLED'}
 
 
-def _candidate(context):
+def _candidate(context, *, items=None):
     from bl_ui import space_axismeld_layout as layout
     if not layout.is_maya_panel(context):
         return None
     source = layout._source(context)
     if not source or source.area != context.area or source.region != context.region:
         return None
-    item = layout._recent_item(source)
+    item = layout._recent_item(source, items=items)
     # A file or workspace change can remove the old tool from this mode.
     if (not item or not item.idname.startswith('builtin.') or item.idname in layout._toolbox_fixed or
             held(context, item.idname)):
@@ -89,11 +89,11 @@ def _candidate(context):
     return item.idname if bpy.ops.wm.tool_set_by_id.poll() else None
 
 
-def available(context, key):
+def available(context, key, *, items=None):
     from .interaction_keys import RECENT_TOOL
-    name = _candidate(context) if key == RECENT_TOOL else None
+    name = _candidate(context, items=items) if key == RECENT_TOOL else None
     if name in MODELING_TOOLS:
-        return modeling_available(context, name)
+        return modeling_available(context, name, panel_preview=items is not None)
     if name:
         return True, ''
     return False, 'No recent tool available in this viewport and mode'

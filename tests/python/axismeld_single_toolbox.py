@@ -27,28 +27,29 @@ def launch():
     root.mkdir(parents=True, exist_ok=False)
     current = args.blender.resolve(strict=True)
     previous = (args.legacy_blender or current).resolve(strict=True)
-    startup = None
-    if sys.platform == 'win32':
-        startup = subprocess.STARTUPINFO()
-        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = subprocess.SW_HIDE
     source = root / 'legacy.blend'
-    for stage in ('save', 'raw', 'reopen'):
+    for stage in ('save', 'raw', 'reopen', 'readback'):
         profile = root / stage
         profile.mkdir()
         env = isolated_environment(profile)
         env['AXISMELD_TOOLBOX_STEP'] = stage
-        exe = previous if stage == 'save' else current
+        exe = previous if stage in {'save', 'readback'} else current
         flags = ['--factory-startup'] if stage == 'raw' else []
         if stage != 'save':
-            flags.append(str(source))
-        proc = subprocess.run([str(exe), '--disable-autoexec', '--offline-mode',
-                               '--window-geometry', '30', '30', '1540', '940', *flags,
-                               '--python-exit-code', '1', '--python', str(Path(__file__).resolve())],
-                              env=env, cwd=root, startupinfo=startup, capture_output=True, timeout=120)
-        log = proc.stdout + proc.stderr
-        (root / (stage + '.log')).write_bytes(log)
-        if proc.returncode or b'Traceback' in log or ('TOOLBOX_PASS ' + stage).encode() not in log:
+            flags.append(str(root / 'new.blend' if stage == 'readback' else source))
+        cmd = [str(exe), '--disable-autoexec', '--offline-mode',
+               '--window-geometry', '30', '30', '1540', '940', *flags,
+               '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
+        logfile = root / (stage + '.log')
+        if sys.platform == 'win32':
+            from axismeld_monitor_runner import run_private
+            status = run_private(cmd, env, logfile, 120)['returncode']
+        else:
+            with logfile.open('wb') as out:
+                status = subprocess.run(cmd, env=env, cwd=root, stdout=out,
+                                        stderr=subprocess.STDOUT, timeout=120).returncode
+        log = logfile.read_bytes()
+        if status or b'Traceback' in log or ('TOOLBOX_PASS ' + stage).encode() not in log:
             sys.stdout.buffer.write(log[-3000:])
             raise SystemExit('Failed: ' + stage)
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -104,11 +105,23 @@ def check(window, label, expected, *, toolbox=True):
     states = [a.spaces.active.show_region_toolbar for a in items]
     widths = [region(a, 'TOOLS').width for a in items]
     print('TOOLBOX_STATE', label, window.workspace.name, states, widths, flush=True)
-    assert states == expected and [w > 1 for w in widths] == expected
+    rails = [r for a in window.global_areas if a.type == 'TOPBAR'
+             for r in a.regions if r.type == 'TOOLS']
+    assert states == expected
+    visible = [False] * len(items) if toolbox and rails else expected
+    assert [w > 1 for w in widths] == visible, (widths, visible)
     if toolbox:
-        outline = next(a for a in window.screen.areas if a.type == 'OUTLINER')
-        left = region(outline, 'TOOLS')
-        assert left.width > 1 and left.x < region(outline, 'WINDOW').x < items[0].x
+        if not rails and STAGE == 'save':
+            # Actual earlier build creates a tools region inside the Outliner.
+            outline = next(a for a in window.screen.areas if a.type == 'OUTLINER')
+            assert region(outline, 'TOOLS').width > 1
+        else:
+            left, = rails
+            assert window.axismeld_toolbox_visible and left.width > 1
+            assert left.x + left.width <= min(a.x for a in window.screen.areas)
+            assert all(r.width <= 1 for a in window.screen.areas if a.type == 'OUTLINER'
+                       for r in a.regions if r.type == 'TOOLS')
+            assert left.y < items[0].y and left.height > items[0].height
         assert all(a.spaces.active.show_region_tool_header for a in items)
     with C.temp_override(window=window):
         assert bpy.ops.screen.screenshot(filepath=str(ROOT / (label + '.png'))) == {'FINISHED'}
@@ -147,6 +160,17 @@ def suite():
             assert bpy.ops.wm.save_as_mainfile(filepath=str(source)) == {'FINISHED'}
         return
 
+    if STAGE == 'readback':
+        assert Path(bpy.data.filepath).resolve() == ROOT / 'new.blend'
+        assert window.workspace.name == 'RestoredTwoViews'
+        assert not any(r.type == 'TOOLS' for a in window.global_areas for r in a.regions) or (
+            hasattr(ui, 'TOPBAR_PT_axismeld_toolbox') and window.axismeld_toolbox_visible)
+        assert len(views(window)) == 2 and sum(a.type == 'OUTLINER' for a in window.screen.areas) == 1
+        assert sum(a.type == 'TOPBAR' and any(r.type == 'HEADER' for r in a.regions)
+                   for a in window.global_areas) == 1
+        with C.temp_override(window=window):
+            assert bpy.ops.screen.screenshot(filepath=str(ROOT / 'readback.png')) == {'FINISHED'}
+        return
     assert Path(bpy.data.filepath).resolve() == source
     assert window.workspace.name == 'LegacyTwoViews'
     if STAGE == 'raw':
@@ -158,25 +182,42 @@ def suite():
     assert not bpy.app.factory_startup
     with C.temp_override(window=window):
         assert ui.is_maya(C)
-    check(window, 'reopened', [False, False])
+    check(window, 'reopened', [True, True])
     plan = json.loads((ROOT / 'layout.json').read_text(encoding='utf8'))
     yield from apply(window, plan, 'RestoredTwoViews')
-    check(window, 'restored', [False, False])
+    check(window, 'restored', [True, True])
     left, right = views(window)
-    with C.temp_override(window=window, area=left, region=region(left, 'WINDOW')):
-        assert bpy.ops.axismeld.shelf_action('EXEC_DEFAULT', False, key='toggle') == {'FINISHED'}
+    right.spaces.active.show_region_toolbar = False
     yield from settle()
     check(window, 'manual', [True, False])
     left.spaces.active.show_region_toolbar = False
     yield from settle()
-    # Removing the visible toolbox restores only the view that was auto-hidden.
+    # Switching editors does not remove or relocate the window's tool box.
     outline = next(a for a in window.screen.areas if a.type == 'OUTLINER')
     outline.type = 'PROPERTIES'
     yield from settle()
-    check(window, 'without-left', [False, True], toolbox=False)
+    check(window, 'without-left', [False, False])
+    with C.temp_override(window=window, area=left, region=region(left, 'WINDOW')):
+        assert bpy.ops.axismeld.m3_modeling_toolbar('EXEC_DEFAULT', False) == {'FINISHED'}
+    yield from settle()
+    assert not window.axismeld_toolbox_visible
+    hidden = workspaces._capture_screen(C, window)
+    assert hidden['toolbox'] is False
+    assert not any(s['type'] == 'OUTLINER' and 'tools' in s for a in hidden['areas'] for s in a['spaces'])
+    with C.temp_override(window=window):
+        assert bpy.ops.workspace.axismeld_toolbox('EXEC_DEFAULT', False) == {'FINISHED'}
+    yield from settle()
     outline.type = 'OUTLINER'
     yield from settle()
     check(window, 'returned', [False, False])
+    with C.temp_override(window=window):
+        assert bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'new.blend'), copy=True) == {'FINISHED'}
+    yield from apply(window, hidden, 'HiddenWithoutOutliner')
+    assert not window.axismeld_toolbox_visible
+    with C.temp_override(window=window):
+        assert bpy.ops.workspace.axismeld_toolbox('EXEC_DEFAULT', False) == {'FINISHED'}
+    yield from settle()
+    check(window, 'restored-no-outliner', [False, False])
     with C.temp_override(window=window):
         assert bpy.ops.screen.userpref_show(section='INTERFACE') == {'FINISHED'}
     yield from settle()

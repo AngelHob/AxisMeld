@@ -58,6 +58,7 @@
 #include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
+#include "screen_dock_state.hh"
 #include "screen_intern.hh"
 
 namespace blender {
@@ -434,8 +435,19 @@ static wmOperatorStatus workspace_maya_exec(bContext *C, wmOperator * /*op*/)
   ScrArea *time = area_split(win, screen, view, SCREEN_AXIS_H,
                              std::min(0.21f, 94.0f * UI_SCALE_FAC / height));
   ScrArea *outline = area_split(win, screen, view, SCREEN_AXIS_V,
-                                std::min(0.28f, 310.0f * UI_SCALE_FAC / width));
-  if (!time || !outline) {
+                                std::min(0.28f, 266.0f * UI_SCALE_FAC / width));
+  /* Keep a real, independently discoverable Properties area. Region layout and
+   * panel registration stay entirely in Blender's Properties space. */
+  const int body_width = view->v4->vec.x - view->v1->vec.x;
+  const float properties_width = std::min(281.0f * UI_SCALE_FAC, width / 3.0f);
+  ScrArea *properties = time && outline && body_width > 0 ?
+                            area_split(win,
+                                       screen,
+                                       view,
+                                       SCREEN_AXIS_V,
+                                       std::max(0.54f, 1.0f - properties_width / body_width)) :
+                            nullptr;
+  if (!properties) {
     ED_workspace_delete(workspace, bmain, C, CTX_wm_manager(C));
     return OPERATOR_CANCELLED;
   }
@@ -446,6 +458,16 @@ static wmOperatorStatus workspace_maya_exec(bContext *C, wmOperator * /*op*/)
   };
   setup(view, SPACE_VIEW3D);
   setup(outline, SPACE_OUTLINER);
+  screen_dock_add_outliner_tool(outline, view, WM_window_get_active_scene(win));
+  setup(properties, SPACE_PROPERTIES);
+  BKE_area_find_region_type(properties, RGN_TYPE_NAV_BAR)->alignment = RGN_ALIGN_RIGHT;
+  /* Only the initial filter changes. The native Visible Tabs popup can restore Tool. */
+  auto &props = *properties->spacedata.first_as<SpaceProperties>();
+  props.visible_tabs &= ~(1u << BCONTEXT_TOOL);
+  props.mainb = props.mainbuser = BCONTEXT_AXISMELD_CHANNEL;
+  ARegion &body = *BKE_area_find_region_type(properties, RGN_TYPE_WINDOW);
+  ui::channel_split_set(body, ui::channel_layer_split_default);
+  ui::channel_modifier_split_set(body, ui::channel_modifier_split_default);
   setup(time, SPACE_ACTION);
   time->type->space_subtype_set(time, SACTCONT_TIMELINE);
   for (ARegion &region : time->regionbase) {
@@ -453,35 +475,31 @@ static wmOperatorStatus workspace_maya_exec(bContext *C, wmOperator * /*op*/)
       region.flag |= RGN_FLAG_HIDDEN;
     }
     if (region.regiontype == RGN_TYPE_HEADER) {
-      region.alignment = RGN_ALIGN_BOTTOM;
+      region.alignment = RGN_ALIGN_TOP;
     }
   }
   for (ARegion &region : view->regionbase) {
     if (region.regiontype == RGN_TYPE_UI) {
-      region.sizex = std::min(281, int(width / UI_SCALE_FAC / 3));
-      region.flag &= ~RGN_FLAG_HIDDEN;
+      region.sizex = std::min(UI_SIDEBAR_PANEL_WIDTH, int(width / UI_SCALE_FAC / 3));
+      region.flag |= RGN_FLAG_HIDDEN;
+      auto *tab = MEM_new<PanelCategoryStack>(__func__);
+      STRNCPY_UTF8(tab->idname, "Modeling Toolkit");
+      BLI_addhead(&region.panels_category_active, tab);
     }
     if (region.regiontype == RGN_TYPE_TOOL_HEADER) {
       region.flag &= ~(RGN_FLAG_HIDDEN | RGN_FLAG_HIDDEN_BY_USER);
     }
   }
-  /* Give the side dock the full height of the viewport, including its two menu rows. */
-  for (const int type : {RGN_TYPE_TOOL_HEADER, RGN_TYPE_UI}) {
-    ARegion *region = BKE_area_find_region_type(view, type);
-    BLI_remlink(&view->regionbase, region);
-    BLI_addhead(&view->regionbase, region);
-  }
+  /* The collapsed sidebar's native toggle belongs below both header rows. */
+  ARegion *tools = BKE_area_find_region_type(view, RGN_TYPE_TOOL_HEADER);
+  BLI_remlink(&view->regionbase, tools);
+  BLI_addhead(&view->regionbase, tools);
   auto *rv3d = static_cast<RegionView3D *>(
       BKE_area_find_region_type(view, RGN_TYPE_WINDOW)->regiondata);
   /* An elevated, three-quarter perspective into the Z-up scene. */
   const float orbit[4] = {0.800103f, -0.461940f, 0.191342f, 0.331414f};
   std::copy_n(orbit, 4, rv3d->viewquat);
   rv3d->dist = 18.0f;
-  ARegion *tools = BKE_area_region_new();
-  tools->regiontype = RGN_TYPE_TOOLS;
-  tools->alignment = RGN_ALIGN_LEFT;
-  tools->sizex = 44;
-  BLI_addhead(&outline->regionbase, tools);
   IDP_AddToGroup(IDP_EnsureProperties(&workspace->id), IDP_NewInt(1, "axismeld_maya_layout"));
   WM_event_add_notifier(C, NC_SCREEN | ND_WORKSPACE_SET, workspace);
   return OPERATOR_FINISHED;

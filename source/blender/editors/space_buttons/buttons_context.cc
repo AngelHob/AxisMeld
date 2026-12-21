@@ -50,6 +50,7 @@
 #include "ED_physics.hh"
 #include "ED_screen.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
@@ -643,6 +644,21 @@ static bool buttons_context_path(
   *path = {};
   path->flag = flag;
 
+  /* This page follows the live selection, including an empty selection. Never expose
+   * a pinned data-block as an alternative target, including during off-screen search. */
+  if (mainb == BCONTEXT_AXISMELD_CHANNEL) {
+    const ScrArea *area = CTX_wm_area(C);
+    if (!area || area->spacetype != SPACE_PROPERTIES || sbuts->pinid ||
+        (sbuts->flag & SB_PIN_CONTEXT) || !screen_maya_view_interface(window))
+    {
+      return false;
+    }
+    const ARegion *nav = BKE_area_find_region_type(area, RGN_TYPE_NAV_BAR);
+    /* Runtime links are created lazily after workspaces and .blend screens load. */
+    return nav && RGN_ALIGN_ENUM_FROM_MASK(nav->alignment) == RGN_ALIGN_RIGHT &&
+           (window->parent || screen_maya_layout(window));
+  }
+
   /* If some ID datablock is pinned, set the root pointer. */
   if (sbuts->pinid) {
     ID *id = sbuts->pinid;
@@ -979,7 +995,7 @@ int /*eContextResult*/ buttons_context(const bContext *C,
     return CTX_RESULT_MEMBER_NOT_FOUND;
   }
 
-  if (sbuts->mainb == BCONTEXT_TOOL) {
+  if (ELEM(sbuts->mainb, BCONTEXT_TOOL, BCONTEXT_AXISMELD_CHANNEL)) {
     return CTX_RESULT_MEMBER_NOT_FOUND;
   }
 
@@ -1299,7 +1315,7 @@ int /*eContextResult*/ buttons_context(const bContext *C,
 static bool buttons_panel_context_poll(const bContext *C, PanelType * /*pt*/)
 {
   SpaceProperties *sbuts = CTX_wm_space_properties(C);
-  return sbuts->mainb != BCONTEXT_TOOL;
+  return !ELEM(sbuts->mainb, BCONTEXT_TOOL, BCONTEXT_AXISMELD_CHANNEL);
 }
 
 static void buttons_panel_context_draw(const bContext *C, Panel *panel)

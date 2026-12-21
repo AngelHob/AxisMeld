@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Windows-only floating viewport checks. Never switch the interactive desktop."""
+"""Windows viewport checks. Never switch the interactive desktop."""
 import argparse
 import ctypes as C
 from ctypes import wintypes as W
@@ -123,28 +123,60 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', required=True, type=Path)
     parser.add_argument('--artifacts', required=True, type=Path)
-    parser.add_argument('--window-only', action='store_true', help='Only test an existing native window')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--window-only', action='store_true', help='Only test an existing native window')
+    mode.add_argument('--mesh-menu', choices=('entry', 'options', 'outline', 'constraints', 'geometry', 'chinese'),
+                      help='Run only the specified Ctrl+Shift+RMB scenario')
+    mode.add_argument('--shift-menu', action='store_true',
+                      help='Check Shift+RMB snapshot counts, targeting, selection and first-draw time')
+    mode.add_argument('--viewport-check', choices=('properties', 'sidebar', 'frame', 'local-views'),
+                      help='Test native editors and sidebar access, F, or Space in an isolated view')
     args = parser.parse_args()
     if sys.platform != 'win32':
         raise SystemExit('This suite needs Windows')
     binary = args.blender.resolve(strict=True)
     output = args.artifacts.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    script = Path(__file__).with_name('axismeld_monitor_events.py')
+    script = Path(__file__).with_name('axismeld_modeling_hotbox_latency.py' if args.shift_menu else
+                                     'axismeld_mesh_current_menus.py' if args.mesh_menu else
+                                     'axismeld_monitor_events.py')
+    marker = 'AXISMELD_MONITORS_PASS'
+    geometry = ['80', '80', '1350', '860']
     log = output / 'events.log'
     with tempfile.TemporaryDirectory(prefix='geometry-', dir=output) as temp:
         env = isolated_environment(temp)
         env['AXISMELD_TEST_ARTIFACTS'] = str(output)
         env['AXISMELD_WINDOW_ONLY'] = str(int(args.window_only))
+        if args.viewport_check:
+            script_name, marker = {
+                'properties': ('properties_sidebar', 'AXISMELD_PROPERTIES_SIDEBAR_PASS'),
+                'sidebar': ('native_sidebar_events', 'AXISMELD_NATIVE_SIDEBAR_PASS'),
+                'frame': ('viewport_input', 'AXISMELD_VIEWPORT_INPUT_PASS frame'),
+                'local-views': ('viewport_input', 'AXISMELD_VIEWPORT_INPUT_PASS local-views'),
+            }[args.viewport_check]
+            script = Path(__file__).with_name('axismeld_' + script_name + '.py')
+            env['AXISMELD_VIEWPORT_CHECK'] = args.viewport_check
+            geometry = ['55', '50', '1600', '950']
+        elif args.shift_menu:
+            marker = 'AXISMELD_SHIFT_MENU_PASS'
+            geometry = ['55', '50', '1600', '950']
+        elif args.mesh_menu:
+            env['AXISMELD_MESH_MENU_CASE'] = args.mesh_menu
+            marker = 'AXISMELD_MESH_CURRENT_MENUS_PASS ' + args.mesh_menu
+            geometry = ['55', '50', '1600', '950']
         cmd = [str(binary), '--factory-startup', '--disable-autoexec', '--enable-event-simulate',
-               '--window-border', '--window-geometry', '80', '80', '1350', '860',
+               '--window-border', '--window-geometry', *geometry,
                '--python-exit-code', '1', '--python', str(script)]
         result = run_private(cmd, env, log)
     with binary.open('rb') as f:
         result['binarySha256'] = hashlib.file_digest(f, 'sha256').hexdigest()
     text = log.read_text(encoding='utf8', errors='replace')
     print(text, flush=True)
-    passed = not result['returncode'] and 'AXISMELD_MONITORS_PASS' in text and 'Traceback' not in text
+    passed = not result['returncode'] and marker in text and 'Traceback' not in text
+    if args.mesh_menu:
+        result['meshMenu'] = args.mesh_menu
+    if args.viewport_check:
+        result['viewportCheck'] = args.viewport_check
     result['passed'] = passed
     (output / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
     print(result)
