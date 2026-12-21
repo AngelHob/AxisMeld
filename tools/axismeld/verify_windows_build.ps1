@@ -9,6 +9,7 @@ param(
   [string]$ExpectedVersion
 )
 
+Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $rootFiles = @(Get-ChildItem -LiteralPath $InstallDir -File -Force)
 $applications = @($rootFiles | Where-Object { $_.Name -in 'AxisMeld.exe', 'blender.exe' })
@@ -83,19 +84,22 @@ foreach ($field in $expectedVersionInfo.Keys) {
   }
 }
 
-$expectedVersion = [Version]::new(
+# PowerShell variable names ignore case. Keep the CLI product string separate
+# from the kernel Version used by Windows resources and the taskbar.
+$kernelVersion = [Version]::new(
   [int]$Matches.major,
   [int]$Matches.minor,
   [int]$Matches.patch,
   0
 )
-$appUserModelId = "axismeld.$($expectedVersion.Major).$($expectedVersion.Minor)"
-if ($versionInfo.FileVersionRaw -ne $expectedVersion) {
+if ($versionInfo.FileVersionRaw -ne $kernelVersion) {
   throw "Unexpected FileVersion: $($versionInfo.FileVersionRaw)"
 }
-if ($versionInfo.ProductVersionRaw -ne $expectedVersion) {
+if ($versionInfo.ProductVersionRaw -ne $kernelVersion) {
   throw "Unexpected ProductVersion: $($versionInfo.ProductVersionRaw)"
 }
+
+$appUserModelId = "axismeld.$($kernelVersion.Major).$($kernelVersion.Minor)"
 
 $cmakeSource = Get-Content -Raw -LiteralPath (Join-Path $SourceDir 'CMakeLists.txt')
 $expectedAppId = '-DBLENDER_WIN_APPID="axismeld.${BLENDER_VERSION_MAJOR}.${BLENDER_VERSION_MINOR}"'

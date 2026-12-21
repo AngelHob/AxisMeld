@@ -1,0 +1,218 @@
+{
+  "state": "PASS",
+  "projectVersion": "0.1.1",
+  "tag": "axismeld-0.1.1-preview",
+  "sourceCommit": "23a4503d26e44685fbb7e4760dc7b70e17ea2b53",
+  "previousBuildId": "axismeld-2026.12.21-rc6-preview",
+  "previousSourceCommit": "41e803d8ea437aeacfad471e60fef10c05fe89a6",
+  "executable": "AxisMeld.exe",
+  "binarySha256": "fe1ca26772db5543f3673fd9f1ac6afcbb6b69a694fa7c94f9ccd97be819bb87",
+  "manifestSha256": "b9fd4d98031f01f27270daf236df5456fae489ebd8a8dae8bc9c3b53a6571ddd",
+  "assets": {
+    "AxisMeld-0.1.1-preview-windows-x64.zip": {
+      "bytes": 277920141,
+      "sha256": "544e9279be509f440b3012eb227ac08c3016e3ac6dc9124e2ba7c1d96dd221b7"
+    },
+    "AxisMeld-0.1.1-preview-windows-x64.zip.sha256": {
+      "bytes": 105,
+      "sha256": "2cf90b4e041e5ab6442d7adbde5b1d93be1eadb531ddaa3e0770ead5bdc08ba5"
+    },
+    "AxisMeld-0.1.1-Setup.exe": {
+      "bytes": 278915584,
+      "sha256": "add79688c9fbd0cab49a3489362ad4d6d5b6bfbff9b1b66620489f01d04fe5c7"
+    },
+    "AxisMeld-0.1.1-Setup.exe.sha256": {
+      "bytes": 91,
+      "sha256": "62c94ae45501b938a4c0deb1af72d58bd0f02851c0d99899def61603723db941"
+    }
+  },
+  "files": 7286,
+  "resources": 934,
+  "licenses": 30,
+  "pythonScripts": 1638,
+  "build": {
+    "generator": "Visual Studio 18 2026",
+    "cmake": "cmake version 4.3.1-msvc1",
+    "windowsLibraryCommit": "aa0c5db72fa9488bb685bdddbede780d19f483f5",
+    "optix": false,
+    "assertRelease": false,
+    "cyclesNativeOnly": false,
+    "nativeTests": [
+      "editor_hotbox_icons_hotbox_icons",
+      "editor_hotbox_hotbox_model",
+      "axismeld_hotbox_menu",
+      "axismeld_hotbox_state",
+      "editor_isolate_axismeld_isolate",
+      "editor_masked_copy_axismeld_masked_copy"
+    ]
+  },
+  "testHelpers": {
+    "tests/python/axismeld_native_sidebar_events.py": [
+      "aa8e3d502afbbd870494b32d2a431db40439d599",
+      "288b121872c4673e94fcfc579f8695d8f46ea8aa06c9a72ade0948e46f60c0a2"
+    ],
+    "tools/axismeld/verify_windows_build.ps1": [
+      "2e533461ee941b8b5e88969989c81a89c387dee5",
+      "cb65807feeda84b54277d4d34f6ec1c3b3f52bc7394e8274f2ac9fe950625605"
+    ]
+  },
+  "windowsAppId": "axismeld.5.4",
+  "identityTests": [
+    "auto",
+    "explicit",
+    "different",
+    "bad"
+  ],
+  "factory": "PASS",
+  "windowsIdentity": "PASS",
+  "guiLogSha256": {
+    "tool-handoff": "c45167d170c7f9d7bda007a04bae9f1c8d29e19dcb048800e7a1eb18050e00d2",
+    "knife-return": "602661760ca089d8df84e9d1085f6e11591c4f55de6042fa53d24fb07b4b8cf0",
+    "tool-switch": "870fbfadef126b89807e7dbb147edd543ffc697e3f5eee08b23bd1029dd729d9",
+    "tools-modifiers": "9d519e95886f228b565d63e39fa81785ab6307085aa710d31228a9020018e883",
+    "gesture-handoff": "df88cebc1e0b618a6908b2129cd51203d24d77b0d4d79972f9db59483fb4e6d4",
+    "tool-entry": "e82c454f3e2d6f18c8c8e672677c92ba98ea3d786002681ee50179c153a8c8de",
+    "tool-chain": "ed91cf8ef7c23cf7c2b67e06167128a9eac79c972607b6bf6d75b0b2a1be4715",
+    "unified-input": "e8aa6db4c14cc695119c4f41b15aa94f4fe2e7ef14cf55647e05ed4ff3e77e51",
+    "unified-ui": "2636d1964ed8e2c4c002d947bf9619806da0ab95ebc4430a61e4994aa6af60c1"
+  },
+  "additionalLogSha256": {
+    "package": "36aa4bed76f5687e5aa48a04f474880c49cbb719c734622a73ede90313b24912",
+    "installer": "65f6e035a56fa7246b62e0410335e9b5ed3b8e4a928101bf511d8c3fea6920df",
+    "install": "482ce344b6269a6b08e8c86611149df938bd11787dcba09e7f43e902df31f66d",
+    "upgrade": "669608ad67b8cdaf896b2161da69dd350aeb4ec8decd41bdf3542e97f6c29ff8",
+    "startup": "c774bf189613af2ada791f8e6e9fe51da4bcd74cad227fd2d444913ff46ca699",
+    "profile": "9c24aa9f5948767e10a45c53879631781f878082c9ed3c7b7a47675fb73c0168",
+    "inventory": "e6a97757e7823aa9dad85101d970da107eb94f1be08d0c6ad46876b9b593c5cb",
+    "plugin": "1c779946d3b5734aaa440afe8eef0a105cbc43c56095d9816d6a62c7c4d02962",
+    "controls": "4335c52922ada7502950441059ddb80424c57d3e21959b79adaf8c5119cce515",
+    "float": "db0db272e2cf8c316b7f782e47c8114928d0993879da5b80bbcba488670916b1",
+    "persist": "0b6678792b63537a2e7e65a925e162e86dbe039f5b2e9b92e2f3110cd48d39d1",
+    "common": "74efa06785c2f1724a2bed470c905ebdf350262d7ed7bacd73a25b20dd030274",
+    "selection": "444d712ebe952c4bcfb6ca709ae18b2cd2be41dfa88bfbad2ab890f352bb1d8c",
+    "channel-edit": "4d08ee9293b1ec1bec71ca6d928074458aa42e91a623a1e6ac076dad333bf4c1",
+    "sidebar": "ab87db45194f1f629a809124790740c6c027f2b6e8778932120c579268cadb02",
+    "toolmenu": "56be76377c102e920c18d0934b84f2b923972e63f631155a315a5e9a5f612e20",
+    "frame": "d5f0af69caf900e73a44f05580bf4cdbae9ecba2a32518ed22520dbdbd2b7d17",
+    "local": "db3f169a7102934e6367b65d6be3eea524ff78c434cf8941205ed3d3057c06df"
+  },
+  "uiRunnerSha256": "db8d221cdeb293cc0876c7d2a41e070e15d63a9dd1fc1f721db9cee878d6f0a8",
+  "inventory": {
+    "commands": {
+      "current": 1776,
+      "previous": 1776,
+      "missing": 0,
+      "added": 0
+    },
+    "menu_actions": {
+      "current": 122,
+      "previous": 122,
+      "missing": 0,
+      "added": 0
+    },
+    "panels": {
+      "current": 24,
+      "previous": 24,
+      "missing": 0,
+      "added": 0
+    },
+    "tools": {
+      "current": 46,
+      "previous": 46,
+      "missing": 0,
+      "added": 0
+    },
+    "shelf": {
+      "current": 1943,
+      "previous": 1943,
+      "missing": 0,
+      "added": 0
+    },
+    "hotbox_commands": {
+      "current": 2112,
+      "previous": 2112,
+      "missing": 0,
+      "added": 0
+    },
+    "menu_ids": {
+      "current": 3179,
+      "previous": 3175,
+      "missing": 0,
+      "added": 4
+    },
+    "menu_entries": {
+      "current": 1499,
+      "previous": 1499,
+      "missing": 0,
+      "added": 0
+    },
+    "shortcuts": {
+      "current": 130,
+      "previous": 130,
+      "missing": 0,
+      "added": 0
+    }
+  },
+  "plugin": {
+    "name": "LoopTools",
+    "version": "4.7.7",
+    "sha256": "ff1ca3b3fff73094379da8b1fa2c1acbc9d88d26b7dfc73bb9de5941a6b50108",
+    "undo": [
+      "Maya",
+      "Blender"
+    ]
+  },
+  "startup": [
+    "legacy",
+    "clean",
+    "compat",
+    "return",
+    "migrate",
+    "open"
+  ],
+  "profileUpgrade": {
+    "presets": [
+      "Maya",
+      "Industry Compatible"
+    ],
+    "steps": [
+      "seed",
+      "upgrade",
+      "restart"
+    ]
+  },
+  "installer": [
+    "protected",
+    "corruptionRejected",
+    "legacyUpgrade",
+    "repeatedUpgrade",
+    "untrustedObsoleteRejected",
+    "legacyNotesPreserved",
+    "uninstall",
+    "lockedFileRejected",
+    "registryRemoved",
+    "customShortcutPreserved"
+  ],
+  "upgrade": {
+    "tracks": [
+      "portable",
+      "registered"
+    ],
+    "displayVersion": "0.1.1",
+    "uninstalled": true,
+    "testRegistrationRemoved": true,
+    "removed": 0,
+    "added": 2,
+    "changed": 65
+  },
+  "driverMonitor": {
+    "sampleCount": 114,
+    "matchedEvents": 0
+  },
+  "newEnduranceRun": false,
+  "pending": [
+    "physical multi-monitor DPI and tablet input",
+    "third-party production plugins and projects",
+    "GPU rendering"
+  ]
+}

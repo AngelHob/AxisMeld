@@ -2,13 +2,17 @@
 
 本轮先完成[主界面与建模功能](development/2026-12-20-interaction-map.md)，开发阶段仅记录待验路径。功能完成后再按改动范围逐项验证。[整包长测清单](compatibility/2026-12-18-deferred-package.md)留到首个可用版本集中执行，以下发布步骤不随日常开发触发。
 
-## 当前入口 · 2026-12-16
+## 0.1.1 起的试用版交付
+
+先读[三段版本号](development/2026-12-21-preview-version.md)和[构建命令](development/2026-12-15-reproducible-windows.md)。公开包、清单和卸载项共用 AxisMeld 版本号，保留 Blender 接口版本。0.1.1 的上一版是 2026.12.21-RC6。后续每次发行都提高版本号，公开回读后再更新测试站。
+
+## 开发构建与启动
 
 开发构建使用 `blender.exe`。发行 ZIP 根目录唯一的启动程序为 `AxisMeld.exe`。两者 SHA-256 一致，发布工具同时检查 DLL、脚本、许可证和入口数量。普通首次启动必须直达 Maya，另跑 `tests/python/axismeld_interface_startup.py` 观察第一帧、偏好切换与工程重开。命令行 `--factory-startup` 仅供上游基线对照，无法代替这一检查。
 
 1. 第一次参与请先读[贡献者指南](../CONTRIBUTING.md)。纯 Python 检查无需 CMake 和预编译库。
 2. 需要编译时使用完整历史和完整工作树。跳到[依赖与拉取命令](#dependencies)，准备 Windows x64 库与 LFS，再按[独立构建与验证](development/2026-12-15-reproducible-windows.md)执行。已有完整克隆的开发者直接从依赖步骤开始。
-3. 要验证已发布安装包或 ZIP，请使用 [本轮验收页](compatibility/2026-12-16-redock-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
+3. 要验证已发布安装包或 ZIP，请使用 [0.1.1 验收页](compatibility/2026-12-21-0.1.1-windows.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
 
 ### 崩溃报告、拖选、侧栏与工作区回归
 

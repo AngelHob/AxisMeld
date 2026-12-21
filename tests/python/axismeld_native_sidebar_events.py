@@ -44,12 +44,18 @@ def extension_categories(win, view, sidebar):
         yield from wait()
         point = (sidebar.x + sidebar.width - 10, sidebar.y + sidebar.height // 2)
         yield from gesture(win, point, click=False)
+        # Send the modifier itself as well as the flag on Tab. Leaving out the
+        # release can affect the next mouse action after changing the UI scale.
+        win.event_simulate(type='LEFT_CTRL', value='PRESS', ctrl=True, x=point[0], y=point[1])
+        yield from wait(2)
         seen = []
         for _ in range(3 + len(extra)):
             seen.append(sidebar.active_panel_category)
             for value in ('PRESS', 'RELEASE'):
                 win.event_simulate(type='TAB', value=value, ctrl=True, x=point[0], y=point[1])
             yield from wait()
+        win.event_simulate(type='LEFT_CTRL', value='RELEASE', x=point[0], y=point[1])
+        yield from wait(2)
         assert sidebar.active_panel_category == 'Modeling Toolkit', seen
         assert seen[:3] == ['Modeling Toolkit', 'View', 'Animation'], seen
         assert set(seen[3:]) == extra, seen

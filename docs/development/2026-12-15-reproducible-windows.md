@@ -1,6 +1,6 @@
 # Windows x64 独立构建与交付
 
-最初以 UnifiedTools 为基线。当前公开包和校验值见 [Controls 记录](../compatibility/2026-12-15-controls-acceptance.md)。解决在新机器上缺少历次发布目录、工作树和本地脚本时无法重新完成交付的问题。复现目标是同一提交、依赖、配置与检查步骤。编译器和系统可能改变二进制字节。
+最初以 UnifiedTools 为基线。0.1.1 实例及校验值见[Windows 交付记录](../compatibility/2026-12-21-0.1.1-windows.md)。解决在新机器上缺少历次发布目录、工作树和本地脚本时无法重新完成交付的问题。复现目标是同一提交、依赖、配置与检查步骤。编译器和系统可能改变二进制字节。
 
 ## 设计
 
@@ -31,19 +31,31 @@ $sha = (git rev-parse HEAD).Trim()
 $root = Join-Path (Split-Path -Parent (Get-Location).Path) ('delivery-' + $sha.Substring(0, 12))
 $build = Join-Path $root 'native'
 $delivery = Join-Path $root 'package'
-$localTag = 'axismeld-local-' + $sha.Substring(0, 12) + '-preview'
+$tag = python -B -X utf8 -c "from pathlib import Path; from tools.axismeld import preview_version as v; print(v.tag_for(v.source_version(Path(v.IDENTITY).read_text(encoding='utf8'))))"
 
-python -B $tool build --source $sha --work $build
+python -B $tool build --source $sha --work $build --delivery-targets
 $receipt = Join-Path $build 'build-receipt.json'
 $binary = (Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json).binarySha256
 python -B $tool package --source $sha --work $delivery --binary-sha256 $binary `
   --candidate (Join-Path $build 'candidate') --build-receipt $receipt `
-  --tag $localTag
+  --tag $tag --rehearsal
 ```
 
-- 使用 `build --stop-after preflight` 或 `build --stop-after configure` 可单独检查依赖或生成工程。每次另选新目录。四个热盒原生测试和九个 GUI 回归无需下载 `tests/files` 的整套上游渲染样本。其他测试按其真实依赖准备。
+上例是本地演练，不能制作公开安装器或发行。发行前先按[版本约束](2026-12-21-preview-version.md)提升 `source/blender/axismeld/intern/identity.cc` 中的版本，更新断言，并在已提交的干净源码上构建。核实最新公开版的标签与来源，获取对应标签及历史。新的发行候选必须使用全新打包目录。用下列命令代替演练的 package 步骤。
+
+```powershell
+$previousTag = (Get-Content -Raw tools/testing_site/config.json | ConvertFrom-Json).buildId
+$previousSource = (git rev-parse ($previousTag + '^{commit}')).Trim()
+python -B $tool package --source $sha --work $delivery --binary-sha256 $binary `
+  --candidate (Join-Path $build 'candidate') --build-receipt $receipt `
+  --tag $tag --previous-tag $previousTag --previous-source $previousSource
+```
+
+从 0.1.1 起安装器使用 `AxisMeld-<版本>-Setup.exe`。发布前检查界面、命令行、清单、安装目录升级与卸载信息。成功后再把测试站的版本和下载地址指向新包。验证已发行的同版 ZIP 用下文的 verify，保留原有标签和附件。
+
+- 使用 `build --stop-after preflight` 或 `build --stop-after configure` 可单独检查依赖或生成工程。每次另选新目录。六组原生测试和九个 GUI 回归无需下载 `tests/files` 的整套上游渲染样本。其他测试按其真实依赖准备。
 - full 与 developer 预设之后显式开启 Windows CRT 打包、关闭仅适用于当前 CPU 的 Cycles 内核优化，验证 Release 配置及各项缓存。旧版开发缓存可能启用本机优化，需单独核对。完整默认构建包含独立启动器和翻译目录。
-- 从本批其他流程接入时，使用 `--build-receipt` 记录的候选路径、编译安装日志、退出码和 EXE 散列。可传入 `--gui-receipt` 增补安装侧的完整回归凭据。来源不一致、缺失或多装文件都会停止。可同时传 `--previous-source` 与 `--previous-tag` 记录前一版的来源。
+- 从本批其他流程接入时，使用 `--build-receipt` 记录的候选路径、编译安装日志、退出码和 EXE 散列。可传入 `--gui-receipt` 增补安装侧的完整回归凭据。来源不一致、缺失或多装文件都会停止。正式打包须同时传 `--previous-source` 与 `--previous-tag` 记录前一版的来源。
 - 为核查已被后续编译替换的历史构建目录，`--rehearsal` 仅跳过原构建目录 EXE 的再次读取。保留历史候选、来源、日志、GUI 和归档检查。其清单与回执明确标记演练，不能发布。
 - 交付文件位于 `release` 子目录。公开前须同时检查 `package-tools/package-receipt.json` 的 `STATIC_PACKAGE_PASS` 和 `summary.json` 的 `PASS`、`rehearsal=false`、对应 SHA-256 与全部 GUI 结果。只运行 `--suite` 指定的部分测试时结果为 `PARTIAL_PASS`。本地日志和回执可能含本机路径，只分发经审计的 ZIP 和校验文件。
 
@@ -61,7 +73,7 @@ python -B tools/axismeld/windows_delivery.py verify --work $freshDirectory `
 
 ### Controls 后续开发者检查
 
-2026-12-15 以 Controls 文档提交 `d03a0feecd194fa154911e4f01d30f98e725040e` 的完整工作目录及已有依赖，使用全新构建目录运行 `build --stop-after configure`。核对 361 份源码 LFS 和 1,260 份依赖 LFS，Visual Studio 18 2026、CMake 4.3.1-msvc1 生成工程通过。本次未触发完整编译。上方 `$localTag` 仅给本地包命名，不创建远端标签。
+2026-12-15 以 Controls 文档提交 `d03a0feecd194fa154911e4f01d30f98e725040e` 的完整工作目录及已有依赖，使用全新构建目录运行 `build --stop-after configure`。核对 361 份源码 LFS 和 1,260 份依赖 LFS，Visual Studio 18 2026、CMake 4.3.1-msvc1 生成工程通过。本次未触发完整编译。当时采用的临时标签规则已由 0.1.1 的版本约束替代。
 
 ### 早期 UnifiedTools 本机实测边界
 
