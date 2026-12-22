@@ -2,18 +2,19 @@
 
 基于 Blender 的 Maya 风格建模工作流，免费、非盈利、自由开源。
 
-## 0.1.2 · Windows x64 试用版
+## 0.1.3 · Windows x64 试用版
 
-**[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.2-preview/AxisMeld-0.1.2-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.2-preview/AxisMeld-0.1.2-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.2-preview)**
+**[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.3-preview/AxisMeld-0.1.3-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.3-preview/AxisMeld-0.1.3-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.3-preview)**
 
-[测试清单与反馈](https://angelhob.github.io/AxisMeld/) · [版本与升级记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-22-0.1.2-windows.md) · [完整说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/README.md)
+[测试清单与反馈](https://angelhob.github.io/AxisMeld/) · [版本与升级记录](https://github.com/AngelHob/AxisMeld/blob/11a6be3e19a967cfef427a304f9915bb4af11f56/docs/compatibility/2026-12-22-0.1.3-windows.md) · [完整说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/README.md)
 
-**先备份工程和配置，用副本试用。** 在 Maya 布局下正常保存会清除带 UV 的本地可写网格的接缝标记，包括隐藏、共享和其他场景中的网格。要保留手工接缝，请先在首选项切换至 Blender 兼容界面并用副本验证。UV 坐标保留。
+**请先备份工程和配置，用副本试用。** 在 Maya 布局下保存时，所有带 UV 的本地可写网格都会清除接缝标记，包括隐藏、共享和其他场景的网格。UV 坐标保留。若要保留手工标注的接缝，请先在首选项切换到 Blender 兼容界面，用副本保存并重开确认。
 
-- **安装或升级**　关闭旧版，运行 `AxisMeld-0.1.2-Setup.exe`。可选择原目录升级 0.1.1 安装版或便携版。
-- **单独使用便携版**　将 ZIP 完整解压至空目录，运行 `AxisMeld.exe`。
+- **安装或升级**　关闭旧版，运行 `AxisMeld-0.1.3-Setup.exe`。可选择原目录升级 0.1.2 安装版或便携版。
+- **单独使用便携版**　完整解压 Windows x64 ZIP 到新目录，运行 `AxisMeld.exe`。
+- **内置 CAD**　3D 视图左上角的模式菜单 → CAD Mode → CAD Tools。可离线使用曲线、曲面、STEP 和 IGES 工具。无需安装插件。[对应源码](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.3-preview/AxisMeld-0.1.3-CAD-Sources.zip) 仅供查看或重建。
 
-试用版基于 Blender 5.4 Alpha，未签名，未启用 OptiX。测试页的 572 项记录保留原编号，已测标记沿用历史结果。
+试用版基于 Blender 5.4 Alpha，未签名，未启用 OptiX。测试页有 577 项，沿用原编号和历史人工结果。
 
 ## 项目入口
 
