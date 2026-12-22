@@ -110,6 +110,12 @@ class MenubarCatalogTest(unittest.TestCase):
             'maya.menubar.flow.flow_wedging', 'maya.menubar.flow.flow_wedging.create_new_job',
             'maya.menubar.flow.flow_wedging.open_job_monitor', 'maya.menubar.flow.open_web_monitor',
         }
+        # Retire only the captured Maya sculpt subtree and workspace entries.
+        # The polygon knife and the native Blender workspace are distinct.
+        sculpt = captured['maya.modeling.mesh_tools.sculpting_tools']
+        self.assertEqual(len(sculpt['children']), 23)
+        removed.update(row['id'] for row in walk((sculpt,)))
+        removed.update({'maya.common.windows.workspaces.pose_sculpting', 'maya.common.windows.workspaces.sculpting'})
         # The Stereo plugin populated the captured menu twice. Only discard a true duplicate.
         stereo = captured['menubar.rendering.stereo']['children']
         self.assertEqual(len(stereo), 12)

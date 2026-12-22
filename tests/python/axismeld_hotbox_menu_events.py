@@ -7,6 +7,9 @@ import sys
 import traceback
 import json
 import bpy
+
+sys.path.insert(0, str(Path(__file__).parent))
+from axismeld_hotbox_geometry_fixture import wait_for_root
 import blf
 
 root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
@@ -92,7 +95,7 @@ def suite():
     yield from settle()
     before_path = screenshot('menus-before.png')
     event('SPACE')
-    yield from settle(8)
+    yield from wait_for_root(bpy.context)
     path = screenshot('menus-main.png')
     # Common row is at center + 76 logical pixels. A broad strip must visibly change;
     # the old fixed four labels never draw there. Compare real rendered pixels.
@@ -101,13 +104,17 @@ def suite():
     scale = bpy.context.preferences.system.ui_scale
     a, b = list(before.pixels), list(after.pixels)
     width = after.size[0]
-    sys.path.insert(0, str(Path(__file__).parent))
-    from axismeld.hotbox_catalog import default_catalog
+    from axismeld import hotbox_runtime
     from axismeld_hotbox_geometry_fixture import primary_titles
 
+    def live_menus():
+        with bpy.context.temp_override(window=win, area=area, region=region):
+            return json.loads(hotbox_runtime.snapshot(bpy.context))['menus']
+
     def input_titles():
+        catalog = live_menus()
         blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
-        return primary_titles(default_catalog(), (cx, cy), scale,
+        return primary_titles(catalog, (cx, cy), scale,
                               lambda label: blf.dimensions(0, label)[0] / scale + 20)
 
     if primary_text_probe:
@@ -140,7 +147,7 @@ def suite():
         from axismeld_hotbox_geometry_fixture import primary_placeholder
         with primary_placeholder(hotbox_runtime):
             event('SPACE')
-            yield from settle(8)
+            yield from wait_for_root(bpy.context)
             picture = bpy.data.images.load(str(screenshot('menus-disabled.png')), check_existing=False)
             try:
                 b = list(picture.pixels)
@@ -226,7 +233,7 @@ def suite():
             event('MOUSEMOVE', 'NOTHING', cx, cy)
             yield from settle()
             event('SPACE')
-            yield from settle(8)
+            yield from wait_for_root(bpy.context)
             main = screenshot(f'overlay-{requested_scale}-main.png')
             titles = input_titles()
             def difference(first, second, bounds):
@@ -396,8 +403,8 @@ def suite():
             bpy.context, session={'schema_version': 1, 'settings': {}})
     observed = []
     real_dispatch = hotbox_runtime.dispatch
-    def observed_dispatch(context, command, *, file_release_token=0):
-        result = real_dispatch(context, command, file_release_token=file_release_token)
+    def observed_dispatch(context, command, **kwargs):
+        result = real_dispatch(context, command, **kwargs)
         observed.append((command, result))
         return result
     hotbox_runtime.dispatch = observed_dispatch
@@ -573,11 +580,16 @@ def suite():
 
     def state_label_width(label):
         return label_width(label) + 20
-    control_labels = ['Show Modeling', 'Show Rigging', 'Show Animation', 'Show FX',
-                      'Show All', 'Hide All', 'Show Rendering', 'Show Common Menus',
-                      'Show Pane Specific Menus', 'Show Custom Menu Set Menus',
-                      'Set Transparency', 'Hotbox Style', '', 'Window Options']
-    control_submenus = (0, 1, 2, 3, 6, 10, 11, 13)
+    # Controls includes Restore Previous Menu Set Rows and extension-specific
+    # entries. Use their real order only for input, retaining literal effects.
+    root_menu = next(node for node in live_menus() if node['id'] == 'center')
+    controls_menu = next(node for node in root_menu['children'] if node['id'] == 'center.controls')
+    control_rows = controls_menu['children']
+    control_labels = [node['label'] for node in control_rows]
+    control_indices = {node['id']: i for i, node in enumerate(control_rows)}
+    control_submenus = [i for i, node in enumerate(control_rows) if node['kind'] == 'menu']
+    style_index = control_indices['center.controls.style']
+    transparency_index = control_indices['center.controls.transparency']
     control_style_labels = ['Zones and Menu Rows', 'Zones Only', 'Center Zone Only',
                             '', 'Center Zone RMB Popups']
     modeling_control_labels = ['Modeling Only', 'Show/Hide Modeling']
@@ -588,7 +600,7 @@ def suite():
     def catalog_page(anchor, identifier):
         # Public authored labels/state/Options determine input positions only.
         # Dispatch, mode, cancellation and pixel expectations remain independent below.
-        pending = list(json.loads(hotbox_runtime.snapshot(bpy.context))['menus'])
+        pending = live_menus()
         while pending:
             node = pending.pop()
             if node['id'] == identifier:
@@ -675,6 +687,7 @@ def suite():
                                           'view.front', 'view.back', 'view.top', 'view.left')):
             yield from open_box()
             if index == 0:
+                yield from wait_for_root(bpy.context)
                 screenshot('menus-quad-2x-compact-main.png')
             event('RIGHTMOUSE')
             yield
@@ -705,8 +718,8 @@ def suite():
             yield from close_box()
         print('PASS compact hidden Camera and its outer row remain empty', flush=True)
         original_snapshot = hotbox_runtime.snapshot
-        def quad_snapshot(context):
-            value = json.loads(original_snapshot(context))
+        def quad_snapshot(context, **kwargs):
+            value = json.loads(original_snapshot(context, **kwargs))
             value['settings']['center_buttons']['RIGHTMOUSE'] = 'common.select'
             value['menus'][0]['children'][3].pop('presentation', None)
             value['menus'][0]['children'][3]['children'] = [
@@ -783,8 +796,8 @@ def suite():
         return
     if os.environ.get('AXISMELD_TEST_NAVIGATION_PROBE'):
         original_snapshot = hotbox_runtime.snapshot
-        def navigation_snapshot(context):
-            value = json.loads(original_snapshot(context))
+        def navigation_snapshot(context, **kwargs):
+            value = json.loads(original_snapshot(context, **kwargs))
             value['settings']['center_buttons']['RIGHTMOUSE'] = 'common.select'
             value['menus'][0]['children'][3].pop('presentation', None)
             if os.environ.get('AXISMELD_TEST_NAVIGATION_PROBE') == 'title':
@@ -807,8 +820,8 @@ def suite():
         yield from settle()
         if os.environ.get('AXISMELD_TEST_NAVIGATION_PROBE') == 'title':
             controls = popup(anchor, control_labels)
-            yield from click(midpoint(controls[11]))
-            choices = popup(controls[11], control_style_labels)
+            yield from click(midpoint(controls[style_index]))
+            choices = popup(controls[style_index], control_style_labels)
             yield from click(midpoint(choices[2]))
             check(hotbox_runtime.current_settings()['style'] == 'center',
                   'latched child-directory click bounced immediately through its rebuilt child list')
@@ -921,12 +934,12 @@ def suite():
     check([node['label'] for node in common] == common_labels and
           common[0]['id'] == 'common.file' and common[0]['kind'] == 'menu' and common[0]['enabled'],
           'cancellation fixture must address the actual seven-item public Common row')
-    shading_nodes = next(node for node in json.loads(hotbox_runtime.snapshot(bpy.context))['menus'][1]['children']
+    shading_nodes = next(node for node in live_menus()[1]['children']
                          if node['id'] == 'pane.shading')['children']
-    disabled_id = 'maya.pane.shading.smooth_shade_selected_items'
+    disabled_id = 'maya.pane.shading.cycle_rig_display_mode'
     disabled_node = next(node for node in shading_nodes if node['id'] == disabled_id)
-    check(disabled_node['kind'] == 'disabled' and not disabled_node['enabled'] and
-          disabled_node['command'] == '', 'cancellation requires an actual unavailable Maya Shading leaf')
+    check(disabled_node['kind'] == 'command' and not disabled_node['enabled'] and
+          disabled_node['command'] == 'view.cycle_rig_display' and disabled_node['reason'], 'cancellation requires an actual unavailable Maya Shading leaf')
     disabled_rect = catalog_page(shading, 'pane.shading')[disabled_id]
     for target, point in (('blank', (cx-300*scale, cy-180*scale)),
                           ('disabled', midpoint(disabled_rect))):
@@ -966,13 +979,18 @@ def suite():
     yield from close_box()
     print('PASS B4 click browse and held drag dispatch actual shading commands', flush=True)
 
-    # The genuine File directory retains a disabled New Scene placeholder.
+    # In the disposable unsaved scene Increment and Save cannot run.
+    file_id = 'maya.common.file.increment_and_save'
+    file_menu = next(node for node in live_menus()[0]['children'] if node['id'] == 'common.file')
+    unsaved = next(node for node in file_menu['children'] if node['id'] == file_id)
+    check(not bpy.data.is_saved and unsaved['command'] == 'file.save_incremental' and
+          not unsaved['enabled'] and unsaved['reason'], 'expected unavailable incremental save')
     yield from open_box()
     count = len(observed)
     file_title = titles['File']
     yield from click(midpoint(file_title))
     file_rows = catalog_page(file_title, 'common.file')
-    yield from click(midpoint(file_rows['maya.common.file.new_scene']))
+    yield from click(midpoint(file_rows[file_id]))
     screenshot('menus-disabled-file-reason.png')
     yield from close_box()
     check(len(observed) == count and len([r for r in area.regions if r.type == 'WINDOW']) == 1,
@@ -1125,9 +1143,14 @@ def suite():
     yield from close_box()
     check(len(observed) == count+1 and observed[-1][0] == 'view.front',
           'center blank independent LMB views mapping failed')
+    # This point lies west of the center. Explicitly leave the outer RMB
+    # unbound so that only a regression to center fallback can dispatch Views.
     for style in ('rows', 'zones'):
         hotbox_runtime.reload_settings(bpy.context, session={
-            'schema_version': 1, 'settings': {'style': style}})
+            'schema_version': 1, 'settings': {'style': style, 'zone_buttons': {'west.RIGHTMOUSE': None}}})
+        current = hotbox_runtime.current_settings()
+        check(current['center_buttons']['RIGHTMOUSE'] == 'views' and
+              current['zone_buttons']['west.RIGHTMOUSE'] is None, 'outer isolation fixture is invalid')
         yield from open_box()
         yield from move(blank)
         count = len(observed)
@@ -1234,8 +1257,10 @@ def suite():
     control_items = popup(controls, control_labels)
     yield from open_box()
     yield from click(midpoint(controls))
-    yield from click(midpoint(control_items[11]))
-    style_items = popup(control_items[11], control_style_labels)
+    screenshot('menus-controls-live.png')
+    yield from click(midpoint(control_items[style_index]))
+    screenshot('menus-controls-style-open.png')
+    style_items = popup(control_items[style_index], control_style_labels)
     yield from click(midpoint(style_items[2]))
     with bpy.context.temp_override(window=win, area=area, region=region):
         check(json.loads(hotbox_runtime.snapshot(bpy.context))['settings']['style'] == 'center',
@@ -1250,8 +1275,8 @@ def suite():
     # The two other short settings lists use their actual Controls parents and setting leaves.
     yield from open_box()
     yield from click(midpoint(controls))
-    yield from click(midpoint(control_items[0]))
-    row_items = popup(control_items[0], modeling_control_labels)
+    yield from click(midpoint(control_items[control_indices['center.controls.modeling']]))
+    row_items = popup(control_items[control_indices['center.controls.modeling']], modeling_control_labels)
     screenshot('menus-rows-open.png')
     yield from click(midpoint(row_items[1]))
     with bpy.context.temp_override(window=win, area=area, region=region):
@@ -1264,8 +1289,8 @@ def suite():
 
     yield from open_box()
     yield from click(midpoint(controls))
-    yield from click(midpoint(control_items[10]))
-    transparency_items = popup(control_items[10], ['0%', '25%', '50%', '75%', '100%'])
+    yield from click(midpoint(control_items[transparency_index]))
+    transparency_items = popup(control_items[transparency_index], ['0%', '25%', '50%', '75%', '100%'])
     screenshot('menus-transparency-open.png')
     yield from click(midpoint(transparency_items[3]))
     with bpy.context.temp_override(window=win, area=area, region=region):
@@ -1437,6 +1462,7 @@ def suite():
             yield from settle()
             check(not win.screen.is_animation_playing, 'actual WINDOW content Space started playback')
             if corner == 'sw':
+                yield from wait_for_root(bpy.context)
                 screenshot(f'menus-scale-{requested_scale}-corner-main.png')
             event('RIGHTMOUSE')
             yield
@@ -1509,8 +1535,8 @@ def suite():
     # A bounded native-parser fixture provides real overflow at two independent popup owners.
     # No replacement key binding: actual Space still invokes the installed adapter and parser.
     real_snapshot = hotbox_runtime.snapshot
-    def long_snapshot(context):
-        value = json.loads(real_snapshot(context))
+    def long_snapshot(context, **kwargs):
+        value = json.loads(real_snapshot(context, **kwargs))
         value['settings']['center_buttons']['RIGHTMOUSE'] = 'common.select'
         parent = value['menus'][0]['children'][3]
         parent.pop('presentation', None)

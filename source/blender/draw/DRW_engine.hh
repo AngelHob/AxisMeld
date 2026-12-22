@@ -104,7 +104,8 @@ void DRW_draw_select_loop(Depsgraph *depsgraph,
                           void *select_pass_user_data,
                           DRW_ObjectFilterFn object_filter_fn,
                           void *object_filter_user_data,
-                          bool sample_masked_copies);
+                          bool sample_masked_copies,
+                          bool include_non_selectable);
 /**
  * Used by auto-depth and other depth queries feature.
  */

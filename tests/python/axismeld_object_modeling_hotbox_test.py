@@ -90,7 +90,8 @@ class ObjectModelingTest(unittest.TestCase):
             'E': 'tool.object_mesh_append', 'S': 'object.modeling_extrude',
             'SW': 'tool.object_mesh_loopcut', 'W': 'tool.object_mesh_knife'})
         normals = next(n for n in root['children'] if n['direction'] == 'SE')
-        self.assertEqual((normals['kind'], normals['presentation']), ('menu', 'list'))
+        self.assertEqual((normals['kind'], normals['presentation']), ('menu', 'radial'))
+        self.assertEqual([n['direction'] for n in normals['children']], ['S', 'SE', 'E', 'NE'])
         self.assertEqual([n['command'] for n in normals['children']], [
             'object.modeling_edge_display', 'object.modeling_harden_edges',
             'object.modeling_edge_angle', 'object.modeling_soften_edges'])

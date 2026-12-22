@@ -1,5 +1,13 @@
 # AxisMeld 修改日志
 
+## 2026-12-22 · R943 试用反馈与内置 CAD，0.1.3 候选
+
+- [反馈记录](development/2026-12-22-github-feedback.md)与[编号对照](compatibility/2026-12-22-feedback.json)。处理 AngelHob 提交的 #1–#31。时间轴缩小后可再拉高。左侧保留通用工具，模式工具移至空格热盒，连续 Q 循环框选、套索、圈选。Alt＋V 播放和暂停。视图标题栏调整预览、线框和 UV 入口。
+- [常用页](development/2026-12-22-feedback-common.md)恢复完整通道名，补直接集合、动画轨和变形器名称，改进集合删除和同级排序。精简建模工具包与选择遮罩，保留选择锁、物体类型过滤和原生编辑入口。
+- [建模](development/2026-12-22-feedback-modeling.md)修复手调细分级别后的 1/2/3 和逐面局部 Z，更新面角拾取、悬停、吸附光标、软硬边子环与线型。[四视图耗时](development/2026-12-22-feedback-latency.md)区分按键排队和绘制。实测首次四视图明显缩短，平滑预览复用、W 峰值仍有波动。
+- [CAD Mode](development/2026-12-22-feedback-cad.md)通过安装包与便携版[内置交付](development/2026-12-22-cad-delivery.md)，不要求安装或启用插件。STEP 和 IGES 整批成功后替换文件。隔离实窗、故障注入、独立内核重建和几何回读通过，保留旧扩展兼容和原生界面。
+- [测试页目录](compatibility/2026-10-12-tests-by-entry.md)新增 RET-26 至 RET-30，共 577 项。原 572 项的编号及人工状态不变。以上为开发版定点验证，发行成品及部署另记。
+
 ## 2026-12-22 · R942 公开 0.1.2 安装包与便携版
 
 - [GitHub 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.2-preview)沿用 R941 [验收成品](compatibility/2026-12-22-0.1.2-windows.md)。标签对应程序 `1c3639f2b3e`，安装器含 `105a23c1013` 的升级修复。安装包、便携版和两份校验文件已匿名下载，与本地逐字节及 SHA-256 比对一致。

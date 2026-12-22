@@ -73,6 +73,7 @@ class Wireframe : Overlay {
 
   /* Force display of wireframe on surface objects, regardless of the object display settings. */
   bool show_wire_ = false;
+  bool edge_styles_ = false;
 
  public:
   void begin_sync(Resources &res, const State &state) final
@@ -83,6 +84,7 @@ class Wireframe : Overlay {
     }
 
     show_wire_ = state.is_wireframe_mode || state.show_wireframes();
+    edge_styles_ = axismeld_edge_styles_enabled(res, state);
 
     const bool is_selection = res.is_selection();
     const bool do_smooth_lines = (U.gpu_flag & USER_GPU_FLAG_OVERLAY_SMOOTH_WIRE) != 0;
@@ -224,7 +226,13 @@ class Wireframe : Overlay {
           return (all ? layer_all_edges_ : layer_mesh_).get(rgb);
         };
 
-        if (show_surface_wire) {
+        /* The polygon guide pass supplies the visible face edges for styled object meshes.
+         * Keep loose geometry, selection passes, layer colors and instances on native paths. */
+        const bool styled = edge_styles_ && show_surface_wire && rgb < 0 && !selection_wire &&
+                            !in_edit_mode && !ob_ref.is_dupli() &&
+                            ED_view3d_axismeld_edge_style(
+                                state.v3d, DRW_context_get()->depsgraph, ob_ref.object);
+        if (show_surface_wire && !styled) {
           if (BKE_sculptsession_use_pbvh_draw(ob_ref.object, state.rv3d)) {
             ResourceHandleRange handle = manager.unique_handle(ob_ref);
 

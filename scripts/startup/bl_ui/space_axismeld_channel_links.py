@@ -215,16 +215,18 @@ def _name(field, mode):
 def draw(layout, context, token):
     if context.mode != 'OBJECT' or not token:
         return
+    header, body = layout.panel('AXISMELD_PT_channel_drivers', default_closed=True)
+    header.label(text=_t(context, 'Transform Drivers', '变换驱动'), icon='DRIVER', translate=False)
+    if body is not None:
+        _draw_links(body.column(align=True), context, token)
+
+
+def _draw_links(col, context, token):
     key = _view(context)
     result = _results.get(key)
     if result and result[0] != _source(context, token):
         _results.pop(key)
         result = None
-    header, body = layout.panel('AXISMELD_PT_channel_drivers', default_closed=True)
-    header.label(text=_t(context, 'Transform Drivers', '变换驱动'), icon='DRIVER', translate=False)
-    if body is None:
-        return
-    col = body.column(align=True)
     col.operator_context = 'EXEC_REGION_WIN'
     label = (_t(context, 'Refresh Links', '刷新连接') if result else
              _t(context, 'Find Inputs / Outputs', '查找输入与输出'))
@@ -259,4 +261,15 @@ def draw(layout, context, token):
                        f'\n{context.active_object.name_full} · {local} {arrow} {link.name} · {remote}')
 
 
-classes = (AXISMELD_OT_find_channel_links, AXISMELD_OT_follow_channel_link)
+class VIEW3D_MT_axismeld_transform_drivers(bpy.types.Menu):
+    bl_label = 'Transform Drivers'
+
+    def draw(self, context):
+        from . import space_axismeld_dock as dock
+        token = dock._channel_token(context)
+        if _current(context, token):
+            _draw_links(self.layout, context, token)
+
+
+classes = (AXISMELD_OT_find_channel_links, AXISMELD_OT_follow_channel_link,
+           VIEW3D_MT_axismeld_transform_drivers)

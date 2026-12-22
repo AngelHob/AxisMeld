@@ -2,6 +2,10 @@
 
 本轮先完成[主界面与建模功能](development/2026-12-20-interaction-map.md)，开发阶段仅记录待验路径。功能完成后再按改动范围逐项验证。[整包长测清单](compatibility/2026-12-18-deferred-package.md)留到首个可用版本集中执行，以下发布步骤不随日常开发触发。
 
+## 内置 CAD 交付
+
+自 0.1.3 起，安装包与便携版包含离线 CAD。先按[五份固定输入与源码重建](development/2026-12-22-cad-delivery.md)准备 `AXISMELD_CAD_INPUTS`，打包命令加 `--cad-inputs $env:AXISMELD_CAD_INPUTS`。核对同版本独立 CAD 源码归档与摘要，并随两种应用包一同发布。分发版不需要用户自行安装扩展。只运行 CMake 生成的未打包目录，尚未包含这些外部文件。
+
 ## 0.1.1 起的试用版交付
 
 先读[三段版本号](development/2026-12-21-preview-version.md)和[构建命令](development/2026-12-15-reproducible-windows.md)。公开包、清单和卸载项共用 AxisMeld 版本号，保留 Blender 接口版本。0.1.1 的上一版是 2026.12.21-RC6。后续每次发行都提高版本号，公开回读后再更新测试站。

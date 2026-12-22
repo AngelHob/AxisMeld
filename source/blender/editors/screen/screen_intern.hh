@@ -199,6 +199,8 @@ bool area_regions_poll(bContext *C, const bScreen *screen, ScrArea *area);
 
 /* `screen_geometry.cc` */
 
+inline constexpr char timeline_fraction_key[] = "axismeld_timeline_fraction";
+int screen_geom_timeline_min_height(const ScrArea &area, const rcti &rect);
 int screen_geom_area_height(const ScrArea *area);
 int screen_geom_area_width(const ScrArea *area);
 ScrVert *screen_geom_vertex_add_ex(ScrAreaMap *area_map, short x, short y);

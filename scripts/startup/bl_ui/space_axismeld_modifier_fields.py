@@ -2,6 +2,33 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Shared Channel Box fields and native RNA controls for one modifier input tab."""
 
+from functools import cache
+
+
+@cache
+def _deform_types():
+    """Read the static, untranslated RNA headings once. Never retain scene data."""
+    import bpy
+
+    deform = False
+    identifiers = set()
+    for item in bpy.types.Modifier.bl_rna.properties['type'].enum_items_static_ui:
+        if not item.identifier:
+            if item.name:
+                deform = item.name == 'Deform'
+        elif deform:
+            identifiers.add(item.identifier)
+    return frozenset(identifiers)
+
+
+def deformers(obj):
+    # A Key is one input node, regardless of the number of blend targets.
+    keys = getattr(obj.data, 'shape_keys', None)
+    if keys and len(keys.key_blocks) > 1:
+        yield keys
+    types = _deform_types()
+    yield from (modifier for modifier in obj.modifiers if modifier.type in types)
+
 
 _SHORT = {
     'SUBSURF': ('levels', 'render_levels'),

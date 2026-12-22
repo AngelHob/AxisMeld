@@ -405,6 +405,7 @@ struct EditEdge {
     float4 color;
     float4 color_outer;
     float edge_coord;
+    float dash_coord;
   };
 
   void strip_EmitVertex(const uint strip_index,
@@ -439,6 +440,7 @@ struct EditEdge {
     /* Flat color, set once for the whole edge by `geometry_main()`. */
     geom_out.color_outer = out_geom.color_outer;
     geom_out.edge_coord = coord;
+    geom_out.dash_coord = (strip_index < 2u) ? 0.0f : out_geom.dash_coord;
     geom_out.hs_P = hs_P;
     /* Multiply offset by 2 because gl_Position range is [-1..1]. */
     geom_out.hs_P.xy += offset * 2.0f * hs_P.w;
@@ -480,6 +482,9 @@ struct EditEdge {
     line = abs(line) * res.uni.uniform_buf.size_viewport;
 
     out_geom.color_outer = geom_in[0].color_outer;
+    if ((res.data_mask.y & 0x100) != 0) {
+      out_geom.dash_coord = length(line) * 0.5f / max(theme.sizes.pixel, 1.0f);
+    }
     float half_size = theme.sizes.edge;
     /* Enlarge edge for flag display. */
     half_size += (out_geom.color_outer.a > 0.0f) ? max(theme.sizes.edge, 1.0f) : 0.0f;
@@ -530,6 +535,7 @@ struct VertOut {
   [[smooth]] float4 color;
   [[flat]] float4 color_outer;
   [[no_perspective]] float edge_coord;
+  [[no_perspective]] float dash_coord;
 };
 
 [[vertex]]
@@ -580,6 +586,10 @@ void vert_main([[resource_table]] const EditEdge &srt,
   v_out.color = geom.color;
   v_out.color_outer = geom.color_outer;
   v_out.edge_coord = geom.edge_coord;
+  /* Other edge marks and selection feedback take precedence over the dash pattern. */
+  bool dashed = (srt.res.data_mask.y & 0x100) != 0 && geom.color_outer.a == 0.0f &&
+                !flag_test(vert_in[0].data.y, EDGE_SHARP | EDGE_SELECTED | EDGE_ACTIVE);
+  v_out.dash_coord = dashed ? geom.dash_coord : 0.0f;
   out_pos = geom.hs_P;
 
   if (srt.res.clip.constants.use_clipping) [[static_branch]] {
@@ -609,6 +619,9 @@ void frag_main([[resource_table]] const EditEdge &srt,
   frag_out.color = mix(v_out.color_outer, v_out.color, 1.0f - mix_w * v_out.color_outer.a);
   /* Line edges shape. */
   frag_out.color.a *= 1.0f - (v_out.color_outer.a > 0.0f ? mix_w_outer : mix_w);
+  if (v_out.dash_coord > 0.0f && fract(v_out.dash_coord * 0.1f) > 0.6f) {
+    frag_out.color.a = 0.0f;
+  }
 
   frag_out.color.a *= (srt.res.selected_only || srt.res.test_fragment_occlusion(frag_co)) ?
                           srt.res.alpha :

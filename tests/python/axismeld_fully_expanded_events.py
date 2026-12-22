@@ -10,7 +10,7 @@ import imbuf
 import blf
 import bpy
 sys.path.insert(0,str(Path(__file__).parent))
-from axismeld_hotbox_geometry_fixture import label_prefix_starts
+from axismeld_hotbox_geometry_fixture import label_prefix_starts, wait_for_root
 
 root=Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 assert Path(bpy.app.tempdir).resolve().is_relative_to(root)
@@ -454,7 +454,7 @@ def suite():
         hotbox_runtime.reload_settings(bpy.context,session={'schema_version':1,'settings':{
             'style':'rows','rows':['common'],'transparency':0}})
     origin[:]=[region.x+region.width/2,region.y+region.height/2]
-    event('MOUSEMOVE','NOTHING',origin);event('SPACE');yield from settle(12)
+    event('MOUSEMOVE','NOTHING',origin);event('SPACE');yield from wait_for_root(bpy.context)
     primary=capture('fully-expanded-synthetic-pressure-parent')
     label=locate(primary,(region.x,region.y,region.x+region.width,region.y+region.height),'Layout Pressure')[0]
     event('MOUSEMOVE','NOTHING',((label[0]+label[2])/2,(label[1]+label[3])/2));event('LEFTMOUSE')

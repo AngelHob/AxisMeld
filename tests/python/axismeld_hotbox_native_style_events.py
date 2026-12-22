@@ -14,6 +14,7 @@ root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 if not Path(bpy.app.tempdir).resolve().is_relative_to(root):
     raise RuntimeError('Only the isolated GUI runner may run this test')
 sys.path.insert(0, str(Path(__file__).parent))
+from axismeld_hotbox_geometry_fixture import wait_for_root
 from axismeld_hotbox_geometry_fixture import ellipse_page, native_list, native_page, native_fixture_surface, visible_bounds
 from axismeld import hotbox_runtime, runtime
 
@@ -614,7 +615,7 @@ def mapping_suite():
             bpy.ops.screen.screenshot(filepath=str(baseline_path))
         print('SCREENSHOT', baseline_path, flush=True)
         event('SPACE')
-        yield from settle(8)
+        yield from wait_for_root(bpy.context)
         modal_ids = [op.bl_idname for op in win.modal_operators]
         check('VIEW3D_OT_axismeld_hotbox' in modal_ids,
               f'2x upper-left safe area rejected its hotbox: {modal_ids!r}')
@@ -732,7 +733,7 @@ def mapping_suite():
                 'schema_version': 1, 'settings': {'transparency': 0}})
             event('MOUSEMOVE', 'NOTHING', (cx, cy))
             event('SPACE')
-            yield from settle(8)
+            yield from wait_for_root(bpy.context)
             primary_path = screenshot('feedback-primary.png')
             event('RIGHTMOUSE')
             yield from settle(8)
@@ -772,7 +773,7 @@ def mapping_suite():
                     'schema_version': 1, 'settings': {'transparency': transparency}})
                 event('MOUSEMOVE', 'NOTHING', (cx, cy))
                 event('SPACE')
-                yield from settle(8)
+                yield from wait_for_root(bpy.context)
                 primary_path = screenshot(f'opacity-primary-{transparency}.png')
                 check_labels(primary_path, {'items': [control]}, ['Hotbox Controls'],
                              f'root transparency {transparency}')

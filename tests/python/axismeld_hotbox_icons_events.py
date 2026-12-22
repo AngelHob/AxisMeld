@@ -10,6 +10,7 @@ import imbuf
 import blf
 import bpy
 sys.path.insert(0,str(Path(__file__).parent))
+from axismeld_hotbox_geometry_fixture import wait_for_root
 from axismeld_hotbox_image_fixture import observed_radial_rectangles, observed_menu_rectangles, menu_background_mask
 
 root=Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
@@ -463,7 +464,7 @@ def suite():
         origin[:]=[region.x+region.width/2,region.y+region.height/2]
         event('MOUSEMOVE','NOTHING',origin)
         event('SPACE')
-        yield from settle(14)
+        yield from wait_for_root(bpy.context)
         pixels=capture(tag+'-space-primary')
         central=(region.x+2,int(origin[1]-180*scale),region.x+region.width-2,int(origin[1]+180*scale))
         for label in ('File','Edit','Create','Select','Modify','Display','Windows'):

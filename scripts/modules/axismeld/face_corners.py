@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Temporary face-vertex domain. Store only corner keys and copied geometry across events."""
-from math import isfinite
+from math import cos, floor, hypot, isfinite, sin, tau
 
 import bmesh
 import bpy
@@ -92,6 +92,15 @@ def _geometry(context, bm):
     if not all(isfinite(a) for v in vertices for a in v):
         raise ValueError(_t(context, 'Invalid mesh coordinates', '网格坐标无效'))
     ranks, markers, triangles = {}, {}, []
+    # A triangulation diagonal must not bias the four corners of a planar quad.
+    diagonals = {}
+    for face in bm.faces:
+        if len(face.verts) == 4 and all(loop.is_convex for loop in face.loops):
+            a, b, c, d = (vertices[v.index] for v in face.verts)
+            normal = (b - a).cross(c - a)
+            if abs(normal.dot(d - a)) <= 1e-6 * normal.length * (d - a).length:
+                for loop in face.loops:
+                    diagonals[face.index, loop.vert.index] = vertices[loop.link_loop_next.link_loop_next.vert.index]
     for tri in bm.calc_loop_triangles():
         indexes = tuple(loop.vert.index for loop in tri)
         p, q, r = (vertices[i] for i in indexes)
@@ -106,11 +115,13 @@ def _geometry(context, bm):
             key = (loop.face.index, v)
             if area > ranks.get(key, 0.0):
                 ranks[key] = area
-                markers[key] = (vertices[v].lerp(center, 0.33), cross)
+                origin = vertices[v]
+                guide = origin.lerp(diagonals[key], .16) if key in diagonals else origin.lerp(center, .33)
+                markers[key] = (guide, cross, origin)
     if len(markers) != sum(len(face.verts) for face in bm.faces):
         raise ValueError(_t(context, 'Degenerate corners cannot be picked', '退化面角无法可靠拾取'))
-    lo = Vector(tuple(min(p[i] for p, _ in markers.values()) for i in range(3)))
-    hi = Vector(tuple(max(p[i] for p, _ in markers.values()) for i in range(3)))
+    lo = Vector(tuple(min(p[i] for p, _, _ in markers.values()) for i in range(3)))
+    hi = Vector(tuple(max(p[i] for p, _, _ in markers.values()) for i in range(3)))
     return markers, BVHTree.FromPolygons(vertices, triangles, all_triangles=True), max((hi - lo).length * 1e-6, 1e-9)
 
 
@@ -130,12 +141,25 @@ def _project(context, session):
     proj = context.region_data.perspective_matrix.copy()
     inv = proj.inverted()
     _, w, h, xray, cull, scale = view
-    visible = {}
+    visible, tails, grid = {}, {}, {}
+    radius = max(6.0, 9.0 * scale)
     scene = context.scene
     other = not xray and any(ob != context.edit_object and ob.type in {
         'MESH', 'CURVE', 'SURFACE', 'FONT', 'META'} for ob in context.visible_objects)
     depsgraph = context.evaluated_depsgraph_get() if other else None
-    for key, (point, normal) in session.markers.items():
+    for key, (guide, normal, origin) in session.markers.items():
+        base, co = proj @ origin.to_4d(), proj @ guide.to_4d()
+        if co.w <= 0.0 or base.w <= 0.0:
+            continue
+        dx = (base.x / base.w - co.x / co.w) * w * .5
+        dy = (base.y / base.w - co.y / co.w) * h * .5
+        distance_px = hypot(dx, dy)
+        if distance_px < .5:
+            continue
+        ratio = min(1.0, 18.0 * scale / distance_px)
+        # Interpolate in homogeneous coordinates so the ray hits the painted pixel.
+        weight = ratio * base.w / ((1.0 - ratio) * co.w + ratio * base.w)
+        point = origin.lerp(guide, weight)
         co = proj @ point.to_4d()
         if co.w <= 0.0 or max(abs(co.x), abs(co.y), abs(co.z)) > co.w:
             continue
@@ -157,9 +181,13 @@ def _project(context, session):
                 hit, _co, _no, _index, obj, _matrix = scene.ray_cast(depsgraph, start, ray, distance=length)
                 if hit and obj and obj != context.edit_object:
                     continue
-        visible[key] = ((x + 1) * 0.5 * w, (y + 1) * 0.5 * h, co.z / co.w)
+        px, py = (x + 1) * 0.5 * w, (y + 1) * 0.5 * h
+        visible[key] = (px, py, co.z / co.w)
+        tail = min(.8 * ratio, 11 * scale / distance_px)
+        tails[key] = (dx * tail, dy * tail)
+        grid.setdefault((floor(px / radius), floor(py / radius)), []).append(key)
     session.view, session.visible = view, visible
-    session.radius = max(6.0, 9.0 * scale)
+    session.radius, session.tails, session.grid = radius, tails, grid
     session.hover = None
     session.batches = None
     context.area.tag_redraw()
@@ -167,10 +195,17 @@ def _project(context, session):
 
 def _point(session, pos):
     x, y = pos
-    radius2 = session.radius ** 2
-    return min((((px - x) ** 2 + (py - y) ** 2, z, key)
-                for key, (px, py, z) in session.visible.items()
-                if (px - x) ** 2 + (py - y) ** 2 <= radius2), default=(0, 0, None))[2]
+    radius = session.radius
+    col, row = floor(x / radius), floor(y / radius)
+    best = None
+    for i in range(col - 1, col + 2):
+        for j in range(row - 1, row + 2):
+            for key in session.grid.get((i, j), ()):
+                px, py, z = session.visible[key]
+                d = (px - x) ** 2 + (py - y) ** 2
+                if d <= radius * radius and (best is None or (d, z, key) < best):
+                    best = d, z, key
+    return best[2] if best else None
 
 
 def _pick(session, pos):
@@ -197,16 +232,52 @@ def _combine(session, picks):
     session.batches = None
 
 
-def _batches(session):
+_RING = tuple((cos(i * tau / 12), sin(i * tau / 12)) for i in range(12))
+
+
+def _glyphs(session, keys, radius, outline):
+    """Short pointer towards the owning vertex, with a circular pick center."""
+    points, faces = [], []
+    scale = session.view[-1]
+    size = radius * scale
+    for key in keys:
+        x, y, _ = session.visible[key]
+        dx, dy = session.tails[key]
+        length = hypot(dx, dy)
+        if length > 6 * scale:
+            # Keep the pointer strictly between marker and vertex, even on small faces.
+            width = (2.9 if outline else 1.7) * scale / length
+            extent = 1.0 if outline else .78
+            i = len(points)
+            points.extend(((x + dx * extent, y + dy * extent, 0.0),
+                           (x - dy * width, y + dx * width, 0.0),
+                           (x + dy * width, y - dx * width, 0.0)))
+            faces.append((i, i + 1, i + 2))
+        i = len(points)
+        points.extend((x + cx * size, y + cy * size, 0.0) for cx, cy in _RING)
+        faces.extend((i, i + j, i + j + 1) for j in range(1, len(_RING) - 1))
+    return points, faces
+
+
+def _batches(session, hover=None):
     import gpu
     from gpu_extras.batch import batch_for_shader
-    shader = gpu.shader.from_builtin('POINT_UNIFORM_COLOR')
+    shader = gpu.shader.from_builtin('UNIFORM_COLOR')
     normal, selected = [], []
-    for key, (x, y, _) in session.visible.items():
-        (selected if key in session.selected else normal).append((x, y, 0.0))
-    return [(shader, batch_for_shader(shader, 'POINTS', {'pos': points}), color, size)
-            for points, color, size in ((normal, (0.15, 0.82, 0.98, 1.0), 5.0),
-                                        (selected, (1.0, 0.57, 0.04, 1.0), 7.0)) if points]
+    for key in (hover,) if hover else session.visible:
+        (selected if key in session.selected else normal).append(key)
+    draws = []
+    for keys, color, size in ((normal, (1.0, .18, .72, 1.0), 3.0),
+                              (selected, (1.0, .92, .08, 1.0), 4.3)):
+        if not keys:
+            continue
+        layers = [(size + 1.25, (.07, .035, .08, 1.0)), (size, color)]
+        if hover:
+            layers.insert(0, (size + 2.8, (1.0, 1.0, 1.0, 1.0)))
+        for radius, tint in layers:
+            points, faces = _glyphs(session, keys, radius, radius > size)
+            draws.append((shader, batch_for_shader(shader, 'TRIS', {'pos': points}, indices=faces), tint))
+    return draws
 
 
 def _draw(session):
@@ -226,20 +297,11 @@ def _draw(session):
             session.batches = _batches(session)
         draws = list(session.batches)
         if session.hover in session.visible and session.anchor is None:
-            x, y, _ = session.visible[session.hover]
-            shader = gpu.shader.from_builtin('POINT_UNIFORM_COLOR')
-            draws.append((shader, batch_for_shader(shader, 'POINTS', {'pos': [(x, y, 0.0)]}),
-                          (1.0, 1.0, 1.0, 1.0), 8.0))
-        gpu.state.program_point_size_set(True)
-        try:
-            for shader, batch, color, size in draws:
-                shader.bind()
-                for extra, tint in ((2.0, (0.025, 0.03, 0.05, 1.0)), (0.0, color)):
-                    shader.uniform_float('size', session.view[-1] * (size + extra))
-                    shader.uniform_float('color', tint)
-                    batch.draw(shader)
-        finally:
-            gpu.state.program_point_size_set(False)
+            draws.extend(_batches(session, session.hover))
+        for shader, batch, color in draws:
+            shader.bind()
+            shader.uniform_float('color', color)
+            batch.draw(shader)
         if session.anchor is not None:
             x, y = session.anchor
             u, v = session.pos
@@ -276,9 +338,9 @@ class _Session:
         _project(context, self)
 
     def prompt(self, context):
-        line = _t(context, 'Face corners', '顶点面') + '  ' + str(len(self.selected))
-        line += _t(context, '   LMB box   Shift toggle   Ctrl remove   1/2/3 V/E/F   Enter confirm   Esc cancel',
-                           '   左键框选   Shift 切换   Ctrl 移除   1/2/3 转点/边/面   Enter 确认   Esc 取消')
+        line = _t(context, 'Vertex Face', '顶点面') + '  ' + str(len(self.selected))
+        line += _t(context, '   Click / drag   1/2/3 V/E/F   Enter apply   Esc cancel',
+                           '   点选 / 框选   1/2/3 点/边/面   Enter 确认   Esc 取消')
         if self.token[-1]:
             line += _t(context, '   I sample', '   I 取色')
             if self.sample is not None:
@@ -356,8 +418,8 @@ def _handoff(context, event):
 
 class AXISMELD_OT_face_corners(bpy.types.Operator):
     bl_idname = 'axismeld.face_corners'
-    bl_label = 'Pick Face Corners'
-    bl_description = 'Choose independent face corners and return native components or copy corner colors'
+    bl_label = 'Vertex Face'
+    bl_description = 'Pick corners per face. Shift toggles, Ctrl removes'
     bl_options = {'UNDO', 'BLOCKING'}
 
     convert: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})

@@ -777,6 +777,7 @@ static void applyTranslation(TransInfo *t)
   }
 
   auto &data = *static_cast<TranslateCustomData *>(t->custom.mode.data);
+  axismeld_translate_cursor_update(t);
   individual_grid_steps(t, data);
   applyTranslationValue(t, global_dir);
 

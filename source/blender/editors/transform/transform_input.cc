@@ -443,7 +443,9 @@ void initMouseInputMode(TransInfo *t, MouseInput *mi, MouseInputMode mode)
       /* INPUT_VECTOR, INPUT_CUSTOM_RATIO, INPUT_CUSTOM_RATIO_FLIP. */
       if (t->flag & T_MODAL) {
         t->flag |= T_MODAL_CURSOR_SET;
-        WM_cursor_modal_set(win, WM_CURSOR_NSEW_SCROLL);
+        const bool mesh_move = mode == INPUT_VECTOR && t->mode == TFM_TRANSLATION &&
+                               t->axismeld_snap.mesh_translate_cursor;
+        WM_cursor_modal_set(win, mesh_move ? WM_CURSOR_DEFAULT : WM_CURSOR_NSEW_SCROLL);
       }
       /* Only use special cursor, when tweaking strips with mouse. */
       if (t->mode == TFM_SEQ_SLIDE) {

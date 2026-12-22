@@ -88,7 +88,6 @@ def _create(operator, context, obj):
         try:
             if uid is not None:
                 smooth_display._owned.pop(uid, None)
-                smooth_display._issued.pop(uid, None)
             if result is not None:
                 bpy.data.objects.remove(result, do_unlink=True)
             if mesh is not None and not mesh.users:

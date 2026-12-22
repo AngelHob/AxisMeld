@@ -118,7 +118,10 @@ def _show(window, area, page, *, toggle=False):
     if area.type != 'VIEW_3D' or page not in _PAGES or not _sidebar(area):
         return False
     if page == NURBS_PAGE and not nurbs_available():
-        return False
+        # A restored workspace can request its saved tab before the first CAD mode entry.
+        from axismeld import cad_runtime
+        if not cad_runtime.ensure() or not nurbs_available():
+            return False
     space = area.spaces.active
     key = (window.as_pointer(), window.screen.as_pointer(), area.as_pointer(), space.as_pointer())
     _pending.pop(key, None)
@@ -1621,6 +1624,10 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
         layout.prop(target, 'lock_rotations_4d', translate=False, text=label)
     if section == 'OBJECT':
         _channel_lead_menu(layout, context)
+        if context.mode == 'OBJECT' and channel_host.is_common(context.area):
+            layout.separator()
+            layout.menu('VIEW3D_MT_axismeld_transform_drivers', icon='DRIVER',
+                        text=_t(context, 'Transform Drivers', '变换驱动'), translate=False)
         return
     layout.separator()
     if section == 'ALL':
@@ -1897,11 +1904,12 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
         if context.mode in channel_actions.COMPONENT_MODES:
             # Child rows share the layout root. Point commands use EXEC, but
             # label selection and the editor link still need the mouse event.
-            previous = layout.operator_context
-            try:
-                channel_points.draw(layout, context)
-            finally:
-                layout.operator_context = previous
+            if context.mode != 'EDIT_MESH' or not channel_host.is_common(context.area):
+                previous = layout.operator_context
+                try:
+                    channel_points.draw(layout, context)
+                finally:
+                    layout.operator_context = previous
             op = layout.operator('axismeld.dock_page', text='Component Transform', icon='EDITMODE_HLT')
             with channel_host.source_view(context) as source:
                 op.page, op.token = 'Item', menubar_runtime.source_token(context) if source else ''
@@ -1919,13 +1927,15 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
                     context, 'No Matches · Show All Channels', '无匹配项 · 显示全部通道'), 'FILTER')
         prefs = context.preferences.view
         chinese = prefs.use_translate_interface and prefs.language.startswith('zh')
-        compact = context.region.width / context.preferences.system.ui_scale < (208 if chinese else 268)
+        common = channel_host.is_common(context.area)
+        width = context.region.width / context.preferences.system.ui_scale
+        compact = not common and width < (208 if chinese else 268)
         from .space_axismeld_channel_controls import row_label, settings
         names = settings(context).names if token else 'AUTO'
         number = 0
         col = layout.column(align=True)
         col.use_property_split = True
-        if channel_host.is_common(context.area):
+        if common:
             # Leave a line under Shape without moving the user's panel split.
             col.scale_y = .85
         for name, prop, locks in (('Translate', 'location', 'lock_location'),
@@ -1941,7 +1951,11 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
                     row.use_property_split = False
                     row.use_property_decorate = False
                     short = names == 'SHORT' or (names == 'AUTO' and compact)
-                    split = row.split(factor=.34 if short else .40, align=True)
+                    factor = .34 if short else .40
+                    if common and names == 'AUTO' and not chinese:
+                        # Reserve room for Translate X after panel padding and the lock.
+                        factor = min(.54, max(.40, 92 / max(1, width - 34)))
+                    split = row.split(factor=factor, align=True)
                     label = split.row(align=True)
                     label.context_string_set('axismeld_channel_row', str(number))
                     label.context_string_set('axismeld_channel_view', repr(view))
@@ -1981,14 +1995,16 @@ class VIEW3D_PT_axismeld_channels(_ChannelSidebar, Panel):
         if object_token:
             channel_attributes.draw(layout, context, target, object_token)
         if target == context.active_object:
+            common = channel_host.is_common(context.area)
             if target.data is not None:
-                _channel_shape(layout, context, target)
-            if channel_host.is_common(context.area) and target.select_get(view_layer=context.view_layer):
-                _channel_collections(layout, context, target)
-            channel_blends.draw(layout, context, target)
-            if not channel_host.is_common(context.area):
+                _channel_shape(layout, context, target, include_blends=common)
+            if common:
+                if target.select_get(view_layer=context.view_layer):
+                    _channel_membership(layout, context, target)
+            else:
+                channel_blends.draw(layout, context, target)
                 _channel_inputs(layout, context, target)
-            channel_links.draw(layout, context, object_token)
+                channel_links.draw(layout, context, object_token)
 
 
 # One open input per view, with no persistent RNA references or modifier activation.
@@ -2532,29 +2548,36 @@ def _direct_collections(root, obj):
         pending.extend(reversed(collection.children[:]))
 
 
-def _channel_collections(layout, context, obj):
+def _channel_input_groups(root, obj):
+    yield 'OUTLINER_COLLECTION', _direct_collections(root, obj)
+    animation = obj.animation_data
+    yield 'NLA', animation.nla_tracks if animation else ()
+    yield 'MODIFIER', modifier_fields.deformers(obj)
+
+
+def _channel_membership(layout, context, obj):
     import blf
 
-    # Leave room for the margins and icon. Break at names whenever possible.
+    # Share the text budget, but keep the names grouped by their source icon.
     scale = context.preferences.system.ui_scale
-    # Font zero is shared with the last editor drawn, including the viewport HUD.
     blf.size(0, context.preferences.ui_styles[0].widget.points * scale)
     budget = max(context.region.width - 50 * scale, 1)
     column = layout.column(align=True)
-    line = ''
-    for collection in _direct_collections(context.scene.collection, obj):
-        name = collection.name
-        joined = f'{line}  ·  {name}' if line else name
-        if line and blf.dimensions(0, joined)[0] > budget:
-            column.label(text=line, icon='OUTLINER_COLLECTION', translate=False)
-            line = name
-        else:
-            line = joined
-    if line:
-        column.label(text=line, icon='OUTLINER_COLLECTION', translate=False)
+    for icon, owners in _channel_input_groups(context.scene.collection, obj):
+        line = ''
+        for owner in owners:
+            name = owner.name
+            joined = f'{line}  ·  {name}' if line else name
+            if line and blf.dimensions(0, joined)[0] > budget:
+                column.label(text=line, icon=icon, translate=False)
+                line = name
+            else:
+                line = joined
+        if line:
+            column.label(text=line, icon=icon, translate=False)
 
 
-def _channel_shape(layout, context, obj):
+def _channel_shape(layout, context, obj, *, include_blends=False):
     from .space_axismeld_layout import _t
     data = obj.data
     icon = bpy.types.Object.bl_rna.properties['type'].enum_items[obj.type].icon
@@ -2565,7 +2588,9 @@ def _channel_shape(layout, context, obj):
         title += _t(context, f' ({users} users)', f'（{users} 用户）')
     label = f'{title}  {data.name}'
     source = _shape_source(context)
-    if channel_shape.available(context, obj):
+    fields = channel_shape.available(context, obj)
+    blends = include_blends and getattr(data, 'shape_keys', None) is not None
+    if fields or blends:
         row, body = layout.panel('AXISMELD_PT_channel_data_' + obj.type, default_closed=True)
     else:
         row, body = layout.row(), None
@@ -2576,7 +2601,10 @@ def _channel_shape(layout, context, obj):
     else:
         row.label(text=label, icon=icon, translate=False)
     if body is not None:
-        channel_shape.draw(body, context, obj)
+        if fields:
+            channel_shape.draw(body, context, obj)
+        if blends:
+            channel_blends.draw(body, context, obj)
 
 
 def _attribute_page(context, pages):

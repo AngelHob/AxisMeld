@@ -1470,6 +1470,15 @@ static void rna_SpaceView3D_axismeld_isolate_counts(View3D *view,
   }
 }
 
+static void rna_SpaceView3D_axismeld_edge_style(View3D *view,
+                                               Scene *scene,
+                                               ViewLayer *layer,
+                                               const int *edge_targets,
+                                               const int edge_targets_num)
+{
+  ED_view3d_axismeld_edge_style_set(view, scene, layer, edge_targets, edge_targets_num);
+}
+
 static bool rna_SpaceView3D_axismeld_restore_faces(View3D *view,
                                                   bContext *C,
                                                   const int *faces,
@@ -7439,6 +7448,16 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   prop = RNA_def_int_array(func, "counts", 1, nullptr, 0, INT_MAX, "", "Scope counts", 0, INT_MAX);
   RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
+
+  func = RNA_def_function(srna, "axismeld_edge_style", "rna_SpaceView3D_axismeld_edge_style");
+  RNA_def_function_ui_description(func, "Set viewport soft/hard wire styles without editing meshes");
+  prop = RNA_def_pointer(func, "scene", "Scene", "", "Original scene, or None to clear");
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_pointer(func, "layer", "ViewLayer", "", "Original view layer, or None to clear");
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_int_array(
+      func, "edge_targets", 1, nullptr, INT_MIN, INT_MAX, "", "Default and object exceptions", 0, INT_MAX);
+  RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_REQUIRED);
 
   func = RNA_def_function(srna, "axismeld_restore_faces", "rna_SpaceView3D_axismeld_restore_faces");
   RNA_def_function_ui_description(func, "Isolate all listed faces without changing mesh selection");

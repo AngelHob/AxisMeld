@@ -320,9 +320,15 @@ def draw_common_search(layout, context):
     line = layout.row(align=True)
     search = line.row(align=True)
     # Reserve the editor selector, options popover and padding around the group.
-    search.ui_units_x = min(8.0, max(2.0, width / 20 - 4.5 - _button_width(narrow)))
+    gap = 2 if narrow else 12
+    search.ui_units_x = min(12.0, max(2.0, width / 20 - 4.5 - _button_width(narrow) - gap / 10))
     search.prop(context.space_data, 'search_filter', icon='VIEWZOOM', text='')
+    # Keep the two outer gaps equal to the half-width padding around 1×.
+    # The flexible header spacer stays outside this group, even in wide panels.
+    line.separator(factor=gap / 6)
     _draw_buttons(line.row(align=True), context, narrow)
+    line.separator(factor=gap / 6)
+    line.popover(panel='PROPERTIES_PT_options', text='')
     return True
 
 

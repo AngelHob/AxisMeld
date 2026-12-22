@@ -1502,15 +1502,14 @@ for _key, _label, _rtc, _domain in (
                      difference='Transient parameters on one open static NURBS object. '
                                 'Preview points and distances while editing. Create independent results in Object Mode.'))
 for _key, _label, _rtc, _convert in (
-        ('selection.vertex_face_pick', 'Pick Face Corners…', 'SelectVertexFaceMask', False),
+        ('selection.vertex_face_pick', 'Vertex Face', 'SelectVertexFaceMask', False),
         ('selection.vertex_face_convert', 'Convert to Face Corners…', 'ConvertSelectionToVertexFaces', True)):
     _specs.append(op(_key, _label, 'Select', 'axismeld.face_corners', modes=M,
                      requires='selection' if _convert else 'mesh', invoke=True, replayable=False,
                      kwargs={'convert': _convert}, maya=(_rtc,), key=None if _convert else 'F9', alt=not _convert,
                      section=('Convert Selection',) if _convert else ('Mesh Components',),
                      source='scripts/modules/axismeld/face_corners.py',
-                     difference='Temporary corner selection on one visible edit mesh. Return vertices, edges or faces '
-                                'with 1/2/3 or copy colors on an existing corner layer.'))
+                     difference='Pick corners per face. Shift toggles, Ctrl removes'))
 
 _specs.append(_entry('selection.multi_component', 'Multi-Component', 'Select', 'axismeld.m3_selection_convert',
                     modes=O + M, kwargs={'action': 'MULTI'}, requires='mesh', maya=('SelectMultiComponentMask',),

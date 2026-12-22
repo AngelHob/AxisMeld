@@ -111,8 +111,16 @@ def _read(context, collections, empty_only):
         if not allowed.get(item) or item.children or (empty_only and item.objects):
             if empty_only:
                 continue
-            raise ValueError(_t(context, 'Choose unshared local leaf collections without protected uses',
-                                '请选择独享且无受保护引用的本地末级集合'))
+            if item.children:
+                reason = _t(context, 'Contains child collections', '包含子集合')
+            elif not rows.get(item) or item.users > 1:
+                reason = _t(context, 'Shared or referenced by another data-block', '集合被共享或被其它数据块引用')
+            elif not _editable(item):
+                reason = _t(context, 'Linked, overridden or read-only collection', '链接、库覆盖或只读集合')
+            else:
+                reason = _t(context, 'Protected collection or ancestor (check references, assets and visibility)',
+                            '集合或上级受保护，请检查引用、资产及可见性')
+            raise ValueError(f'{item.name} — {reason}')
         parent = rows[item][0]
         names.append(item.name)
         pairs.append(f'{item.session_uid}:{0 if parent == root else parent.session_uid}')

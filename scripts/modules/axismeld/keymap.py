@@ -48,6 +48,18 @@ CONTROL_SELECTION = {
 CONTROL_DESELECT = {'Curve': 'curve.select_all', 'Lattice': 'lattice.select_all'}
 MASK_MAPS = {'EDIT_ARMATURE': 'Armature', 'PARTICLE': 'Particle', **CONTROL_MAPS}
 BONE_MAPS = ('Armature', 'Pose')
+PLAYBACK = 'time.play_pause'
+PLAYBACK_FALLBACK = 'axismeld.playback_fallback'
+# Only primary content-region modes outside the modeling and Pose operators.
+PLAYBACK_MAPS = {
+    'EDIT_ARMATURE': 'Armature', 'EDIT_CURVES': 'Curves', 'EDIT_METABALL': 'Metaball',
+    'EDIT_POINTCLOUD': 'Point Cloud', 'PARTICLE': 'Particle', 'SCULPT': 'Sculpt',
+    'SCULPT_CURVES': 'Sculpt Curves', 'PAINT_WEIGHT': 'Weight Paint',
+    'PAINT_VERTEX': 'Vertex Paint', 'PAINT_TEXTURE': 'Image Paint',
+    'EDIT_GREASE_PENCIL': 'Grease Pencil Edit Mode', 'PAINT_GREASE_PENCIL': 'Grease Pencil Draw Mode',
+    'SCULPT_GREASE_PENCIL': 'Grease Pencil Sculpt Mode', 'WEIGHT_GREASE_PENCIL': 'Grease Pencil Weight Paint',
+    'VERTEX_GREASE_PENCIL': 'Grease Pencil Vertex Paint',
+}
 SELECTION_MAPS = ('Object Mode', 'Mesh', *BONE_MAPS)
 RING_FALLBACKS = {'UP_ARROW': 'mesh.select_more', 'DOWN_ARROW': 'mesh.select_less'}
 SELECTION_COMMANDS = frozenset({'view.swap_attribute_channel', 'selection.select_all'})
@@ -147,13 +159,10 @@ def command_targets(command):
     return ('3D View',) if command.startswith('view.') else ('Object Mode', 'Mesh')
 
 
-def _original_frames_space_play(name, args, operator, event, data, command, owned):
-    return (command == 'hotbox.open' and name == 'Frames' and
-            args == {'space_type': 'EMPTY', 'region_type': 'WINDOW'} and
+def _original_frames_space_play(name, args, operator, event, data):
+    return (name == 'Frames' and args == {'space_type': 'EMPTY', 'region_type': 'WINDOW'} and
             operator == 'screen.animation_play' and
-            event == {'type': 'SPACE', 'value': 'PRESS'} and data is None and
-            owned == {'type': 'SPACE', 'value': 'PRESS', 'alt': False,
-                      'ctrl': False, 'shift': False, 'oskey': False})
+            event == {'type': 'SPACE', 'value': 'PRESS'} and data is None)
 
 
 def validate_global_bindings(base, bindings):
@@ -172,8 +181,8 @@ def validate_global_bindings(base, bindings):
                             event == {'type': 'RIGHTMOUSE', 'value': 'PRESS'} and
                             owned == baseline_bindings()[COMPONENT_HOTBOX]):
                         continue
-                    if _original_frames_space_play(
-                            name, args, operator, event, data, command, owned):
+                    if (command == 'hotbox.open' and owned == baseline_bindings()[command] and
+                            _original_frames_space_play(name, args, operator, event, data)):
                         continue
                     raise ValueError(f'global input conflict: {command} with {name}/{operator}')
 
@@ -246,7 +255,7 @@ def _bookmark_bindings(items, keymaps):
             items.append(('action.axismeld_' + operator + '_bookmark', gesture, {'properties': properties}))
 
 
-def _timeline_bindings(name, args, items):
+def _timeline_bindings(name, args, items, bindings):
     if args.get('modal') or args.get('region_type') != 'WINDOW':
         return
     if name == 'Time Scrub' and args.get('space_type') == 'EMPTY':
@@ -276,6 +285,10 @@ def _timeline_bindings(name, args, items):
                 ('PLAY', 'V', {'alt': True}),
                 ('START', 'V', {'alt': True, 'shift': True})):
             gesture = {'type': key, 'value': 'PRESS', **modifiers}
+            if command == 'PLAY' and PLAYBACK in bindings:
+                if not bindings[PLAYBACK]:
+                    continue
+                gesture = {key: value for key, value in bindings[PLAYBACK].items() if value is not False}
             if not any(overlaps(event, gesture) for _, event, _ in items):
                 items.append(('action.axismeld_time_navigation', gesture, {'properties': [('command', command)]}))
 
@@ -332,8 +345,14 @@ def generate_keymaps(base, bindings):
     # for this mode (notably Object Mode TWO would otherwise enter Edge mode).
     owned.extend({'type': key} for key in (*RESERVED_KEYS, *SMOOTH_KEYS.values()))
     for name, args, content in result:
+        if name == 'Frames':
+            # Keep the original row and ID so Blender can apply saved user edits over this preset.
+            for i, (operator, event, data) in enumerate(content['items']):
+                if _original_frames_space_play(name, args, operator, event, data):
+                    content['items'][i] = (operator, event, {'active': False})
+                    break
         if name in {'Time Scrub', 'Dopesheet'}:
-            _timeline_bindings(name, args, content['items'])
+            _timeline_bindings(name, args, content['items'], bindings)
         if (name in {'Outliner', 'View2D Buttons List'} and args.get('region_type') == 'WINDOW'
                 and not args.get('modal')):
             pan = {'type': 'MIDDLEMOUSE', 'value': 'PRESS', 'ctrl': True, 'alt': True}
@@ -647,6 +666,10 @@ def generate_keymaps(base, bindings):
                 items.append(scrub)
             if not args.get('modal'):
                 _cut_shortcuts(content['items'])
+                # The primary mapping remains authoritative. Keep the fallback behind native actions.
+                items[:] = [item for item in items if item[0] != PLAYBACK_FALLBACK]
+                if bindings.get(PLAYBACK):
+                    items.append((PLAYBACK_FALLBACK, dict(bindings[PLAYBACK]), None))
         if name == 'Object Non-modal' and not args.get('modal'):
             # Keep Transfer Mode intact over another object. Only extend its default key.
             grave = {'type': 'ACCENT_GRAVE', 'value': 'PRESS'}
@@ -837,6 +860,32 @@ def smooth_key_free(keyconfigs, mode, command):
     return True
 
 
+def playback_key_free(context, event):
+    """Use only a live primary chord. A disabled or rebound primary must release its old key."""
+    scope = PLAYBACK_MAPS.get(context.mode)
+    configs = context.window_manager.keyconfigs
+    if not scope or getattr(configs.active, 'name', '') != PRESET_NAME or not configs.user:
+        return False
+    primary = False
+    # The merged map includes add-ons and their per-user disabled overrides.
+    for km in configs.user.keymaps:
+        if scope not in _map_modes(km):
+            continue
+        for item in km.keymap_items:
+            if (not item.active or item.type != event.type or item.key_modifier != 'NONE' or
+                    item.idname == PLAYBACK_FALLBACK):
+                continue
+            if not item.any and not all(getattr(item, key) in {-1, int(getattr(event, key))}
+                                        for key in (*MODIFIERS, 'hyper')):
+                continue
+            if (km.name == '3D View' and item.idname == 'axismeld.command' and
+                    getattr(item.properties, 'command', '') == PLAYBACK):
+                primary |= item.value in {'ANY', 'PRESS'}
+            elif item.is_user_defined or item.is_user_modified or item.id <= 0 or km.name == scope:
+                return False
+    return primary
+
+
 def interaction_key_free(context, command, event):
     """Keep an effective custom binding ahead of an implicit Maya chord."""
     if (command in interaction_keys.OPTIONAL_OBJECT_KEYS or command in interaction_keys.OBJECT_CHORDS or
@@ -880,6 +929,8 @@ def interaction_key_free(context, command, event):
 def _command_modes(command, *, pose_space=False):
     if command in interaction_keys.VIEW_FALLBACKS:
         return frozenset({'Object Mode', 'Mesh'})
+    if command == PLAYBACK:
+        return _MODEL_MODES.union({'Pose'}, PLAYBACK_MAPS.values())
     if command in interaction_keys.VIEW_TIME:
         return _MODEL_MODES.union({'Pose'})
     if command in interaction_keys.VIEW:
@@ -928,16 +979,16 @@ def addon_conflicts(keyconfig, bindings):
 
 
 def _pose_space_owner(keyconfigs):
-    """Mirror the shared gate in wm_axismeld_playback_space, without polling."""
+    """Mirror the shared gate in wm_axismeld_extended_hotbox, without polling."""
     def mapping(config, name):
         return next((km for km in config.keymaps if km.name == name and _map_modes(km)), None)
 
-    def bare(item):
-        return (item.active and item.type == 'SPACE' and item.value == 'PRESS' and not item.any
+    def bare(item, enabled):
+        return (item.active == enabled and item.type == 'SPACE' and item.value == 'PRESS' and not item.any
                 and item.key_modifier == 'NONE' and not item.hyper
                 and not any(getattr(item, mod) for mod in MODIFIERS))
 
-    def original(name, operator, properties):
+    def original(name, operator, properties, *, enabled=True):
         base = mapping(keyconfigs.active, name)
         live = mapping(keyconfigs.user, name)
         if not base or not live:
@@ -950,9 +1001,9 @@ def _pose_space_owner(keyconfigs):
                         or not (item.any or all(getattr(item, mod) != 1 for mod in MODIFIERS))):
                     continue
             if (item.id > 0 and not item.is_user_defined and not item.is_user_modified
-                    and item.idname == operator and bare(item) and dict(item.properties.items()) == properties):
+                    and item.idname == operator and bare(item, enabled) and dict(item.properties.items()) == properties):
                 preset = next((k for k in base.keymap_items if k.id == item.id), None)
-                if (preset and preset.idname == operator and bare(preset)
+                if (preset and preset.idname == operator and bare(preset, enabled)
                         and item.map_type == preset.map_type and item.repeat == preset.repeat
                         and dict(preset.properties.items()) == properties):
                     return item.id
@@ -960,7 +1011,7 @@ def _pose_space_owner(keyconfigs):
                 break
         return None
 
-    if original('Frames', 'screen.animation_play', {}) is not None:
+    if original('Frames', 'screen.animation_play', {}, enabled=False) is not None:
         return original('AxisMeld Hotbox', 'axismeld.command', {'command': 'hotbox.open'})
     return None
 

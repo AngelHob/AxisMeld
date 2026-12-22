@@ -256,6 +256,43 @@ def suite():
                 yield from settle(1)
         return point
 
+    if os.environ.get('AM_NORMALS_RING'):
+        name = seed()
+        ortho()
+        yield from settle(8)
+        before = state()
+        for direction, expected in (('SE', True), ('NE', False)):
+            yield from begin()
+            anchor = yield from move_to(OBJECT, 'SE')
+            yield from settle(8)
+            from axismeld_hotbox_image_fixture import menu_background_mask, observed_menu_rectangles
+            # The companion can shift the child ring vertically to fit the viewport.
+            path = artifacts / ('normals-' + direction + '.png')
+            with override():
+                assert bpy.ops.screen.screenshot(filepath=str(path)) == {'FINISHED'}
+            image = bpy.data.images.load(str(path), check_existing=False)
+            try:
+                width, height = image.size
+                pixels = np.asarray(image.pixels[:], dtype=np.float32).reshape(height, width, 4)
+                boxes = observed_menu_rectangles(menu_background_mask(pixels), 35 * scale, 13 * scale)
+            finally:
+                bpy.data.images.remove(image)
+            east = [r for r in boxes if r[3] - r[1] < 27 * scale and r[0] > anchor[0] and
+                    abs((r[1] + r[3]) / 2 - anchor[1]) < 112 * scale]
+            check(len(east) == 3, ('expected hard, angle and soft rows', east))
+            x, y, right, top = sorted(east, key=lambda r: r[1])[0 if direction == 'SE' else 2]
+            event('MOUSEMOVE', 'NOTHING', ((x + right) / 2, (y + top) / 2), shift=True)
+            yield from settle()
+            yield from release()
+            idle('Object edge radial')
+            mesh = bpy.data.objects[name].data
+            sharp = mesh.attributes.get('sharp_edge')
+            flags = [v.value for v in sharp.data] if sharp else [False] * len(mesh.edges)
+            check(flags and all(flag == expected for flag in flags), (direction, flags))
+            check(state() == before, 'edge shading altered topology or selection')
+        print('AXISMELD_OBJECT_NORMALS_RING_PASS', flush=True)
+        return
+
     def baseline(label):
         with override():
             bpy.ops.ed.undo_push(message=label)

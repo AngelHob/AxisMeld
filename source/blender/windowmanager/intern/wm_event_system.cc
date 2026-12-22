@@ -4140,12 +4140,12 @@ static PointerRNA wm_axismeld_bone_tool_properties(const bContext *C,
   return props;
 }
 
-/* The native playback shortcut follows mode and third-party handlers and precedes the
- * general 3D View map. Only defer this particular hit, never replay the event. */
-static bool wm_axismeld_playback_space(bContext *C, const wmKeyMapItem &item, const wmEvent &event)
+/* Pose, Sculpt and Grease Pencil don't use the modeling command adapter. Accept the
+ * preset's own hotbox key only while the original Space playback entry stays disabled. */
+static bool wm_axismeld_extended_hotbox(bContext *C, const wmKeyMapItem &item, const wmEvent &event)
 {
   if (event.type != EVT_SPACEKEY || event.val != KM_PRESS || event.modifier || event.keymodifier ||
-      (event.flag & WM_EVENT_IS_REPEAT) || !STREQ(item.idname, "SCREEN_OT_animation_play") ||
+      (event.flag & WM_EVENT_IS_REPEAT) || !STREQ(item.idname, "AXISMELD_OT_command") ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
       (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)) ||
       !ELEM(CTX_data_mode_enum(C),
@@ -4177,8 +4177,8 @@ static bool wm_axismeld_playback_space(bContext *C, const wmKeyMapItem &item, co
    * too. Nested property changes (e.g. reverse playback) need not set USER_MODIFIED. */
   wmKeyMap *frames = WM_keymap_find_all(wm, "Frames", SPACE_EMPTY, RGN_TYPE_WINDOW);
   wmKeyMap *hotbox = WM_keymap_find_all(wm, "AxisMeld Hotbox", SPACE_VIEW3D, RGN_TYPE_WINDOW);
-  if (!frames || !hotbox || WM_keymap_item_find_id(frames, item.id) != &item ||
-      !WM_keymap_poll(C, hotbox))
+  if (!frames || !hotbox || WM_keymap_item_find_id(hotbox, item.id) != &item ||
+      !WM_keymap_poll(C, frames))
   {
     return false;
   }
@@ -4186,13 +4186,13 @@ static bool wm_axismeld_playback_space(bContext *C, const wmKeyMapItem &item, co
     if (!STREQ(preset.idname, U.keyconfigstr)) {
       continue;
     }
-    auto unchanged = [&](const wmKeyMap &km, const wmKeyMapItem &live) {
+    auto unchanged = [&](const wmKeyMap &km, const wmKeyMapItem &live, const bool inactive) {
       wmKeyMap *base = WM_keymap_list_find(
           &preset.keymaps, km.idname, km.spaceid, km.regionid);
       const wmKeyMapItem *original = base ? WM_keymap_item_find_id(base, live.id) : nullptr;
-      auto bare = [](const wmKeyMapItem &k) {
+      auto bare = [inactive](const wmKeyMapItem &k) {
         return k.type == EVT_SPACEKEY && k.val == KM_PRESS && !k.keymodifier && !k.shift &&
-               !k.ctrl && !k.alt && !k.oskey && !k.hyper && !(k.flag & KMI_INACTIVE);
+               !k.ctrl && !k.alt && !k.oskey && !k.hyper && bool(k.flag & KMI_INACTIVE) == inactive;
       };
       return original && live.id > 0 && !(live.flag & KMI_USER_MODIFIED) && live.ptr &&
              original->ptr && STREQ(live.idname, original->idname) && bare(live) &&
@@ -4200,20 +4200,24 @@ static bool wm_axismeld_playback_space(bContext *C, const wmKeyMapItem &item, co
              (live.flag & KMI_REPEAT_IGNORE) == (original->flag & KMI_REPEAT_IGNORE) &&
              IDP_EqualsProperties_ex(live.properties, original->properties, true);
     };
-    if (!unchanged(*frames, item) || RNA_struct_property_is_set(item.ptr, "reverse") ||
-        RNA_struct_property_is_set(item.ptr, "sync"))
-    {
+    if (!unchanged(*hotbox, item, false) || RNA_string_get(item.ptr, "command") != "hotbox.open") {
       return false;
     }
-    for (wmKeyMapItem &key : hotbox->items) {
-      if (wm_eventmatch(&event, &key)) {
-        return STREQ(key.idname, "AXISMELD_OT_command") && unchanged(*hotbox, key) &&
-               RNA_string_get(key.ptr, "command") == "hotbox.open" &&
-               WM_operator_name_poll(C, "SCREEN_OT_animation_play") &&
-               WM_operator_name_poll(C, "VIEW3D_OT_axismeld_hotbox");
+    bool original_disabled = false;
+    for (wmKeyMapItem &key : frames->items) {
+      /* Frames also contains the UV editor's Space menu. A matching key whose
+       * operator cannot run here must not suppress the 3D hotbox. */
+      if (wm_eventmatch(&event, &key) && WM_operator_name_poll(C, key.idname)) {
+        return false;
+      }
+      if (STREQ(key.idname, "SCREEN_OT_animation_play") && unchanged(*frames, key, true) &&
+          !RNA_struct_property_is_set(key.ptr, "reverse") &&
+          !RNA_struct_property_is_set(key.ptr, "sync"))
+      {
+        original_disabled = true;
       }
     }
-    break;
+    return original_disabled && WM_operator_name_poll(C, "VIEW3D_OT_axismeld_hotbox");
   }
   return false;
 }
@@ -4292,8 +4296,8 @@ static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
           wmEventHandler_KeymapPost keymap_post = handler->post;
 
           eHandlerActionFlag deferred = WM_HANDLER_CONTINUE;
-          if (event->type == EVT_SPACEKEY && STREQ(keymap->idname, "Frames") &&
-              wm_axismeld_playback_space(C, kmi, *event))
+          if (event->type == EVT_SPACEKEY && STREQ(keymap->idname, "AxisMeld Hotbox") &&
+              wm_axismeld_extended_hotbox(C, kmi, *event))
           {
             const char *idname = "VIEW3D_OT_axismeld_hotbox";
             PointerRNA props = WM_operator_properties_create(idname);

@@ -65,6 +65,9 @@ class ComponentHotboxTest(unittest.TestCase):
         self.assertTrue(all(not n['enabled'] and n['kind'] == 'disabled' and not n['command'] and n['reason']
                             for n in ring['E']['children']))
         self.assertEqual(len(nodes['context.components']['children']), 7)
+        self.assertEqual(ring['SW']['label'], 'Vertex Face')
+        from axismeld.translations import ZH_HANS
+        self.assertEqual(ZH_HANS[ring['SW']['label']], '顶点面')
         for direction, suffix, command in (('SW', 'vertex_face', 'selection.vertex_face_pick'),
                                             ('SE', 'multi', 'selection.multi_component')):
             row = ring[direction]

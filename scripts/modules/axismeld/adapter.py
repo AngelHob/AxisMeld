@@ -341,6 +341,10 @@ def available(context, command, *, source_id=None, cache=None, invoke=True):
 
 def is_tool_target(context, command, *, menu=False):
     """Preflight the same mode-specific destinations used by run(), without activating them."""
+    if menu and command.startswith('mode_tools.'):
+        from .toolbox_tools import resolve_mode_tool
+        target = resolve_mode_tool(context, command)
+        return bool(target and target[1])
     if primitive_workflow.handoff_target(context, command):
         return available(context, command)[0]
     if command == interaction_keys.RECENT_TOOL:
@@ -402,7 +406,7 @@ def _activate_with_settings(context, body):
     return {'CANCELLED'}
 
 
-def run(context, command, *, invoke=True, keyboard_tool_session=False, file_release_token=0):
+def run(context, command, *, invoke=True, keyboard_tool_session=False, file_release_token=0, select_event=None):
     if command == 'file.import_svg':
         from . import svg_creation
         return svg_creation.run(context) if invoke else {'CANCELLED'}
@@ -543,7 +547,11 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
     if command in TOOLS or command in mask_menu.TOOLS:
         # Explicit selection is idempotent; repeated W must not cycle tools.
         root = mask_menu.TOOLS.get(command) or TOOL_ROOTS.get(command)
-        result = _set_tool(TOOLS['tool.select' if command in mask_menu.TOOLS else command])
+        if command == 'tool.select' and select_event is not None:
+            from .toolbox_tools import select_press
+            result = select_press(context, select_event, _set_tool)
+        else:
+            result = _set_tool(TOOLS['tool.select' if command in mask_menu.TOOLS else command])
         if (result == {'FINISHED'} and command == 'selection.marquee' and
                 hasattr(context.space_data, 'axismeld_drag_selection')):
             # Explicit Marquee restores box selection. Q/W/E/R keep the chosen style.
@@ -606,12 +614,16 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         if not invoke:
             raise ValueError('hotbox.open requires a keyboard invoke event')
         preferences = context.window_manager.keyconfigs.active.preferences
-        from . import hotbox_runtime
+        # The native modal builds the catalog only if a keyboard gesture opens a menu.
+        # Non-keyboard invocations still validate their initial snapshot before taking input.
+        options = {}
+        if not keyboard_tool_session:
+            from . import hotbox_runtime
+            options['menu_json'] = hotbox_runtime.snapshot(context)
         return bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', tap_seconds=preferences.hotbox_tap_seconds,
             tap_quad=getattr(preferences, 'hotbox_tap_quad', True),
-            use_trigger_event=keyboard_tool_session,
-            menu_json=hotbox_runtime.snapshot(context))
+            use_trigger_event=keyboard_tool_session, **options)
     if command in {'view.wireframe', 'view.shaded'}:
         from . import flat_viewport
         if command == 'view.shaded':

@@ -19,6 +19,7 @@ from axismeld.translations_maya import MENU_CONTEXT
 from axismeld.modeling_common_ops import viewport_filter_checked, viewport_grid_property
 from .space_axismeld_layout import is_maya_panel, _source, _t
 from . import space_axismeld_panel_bar as panel_bar
+from . import space_axismeld_cad as cad
 
 
 def compact(context):
@@ -1497,7 +1498,9 @@ class VIEW3D_MT_axismeld_lighting(Menu):
 def _draw_mode_switch(layout, context):
     from .space_view3d import VIEW3D_HT_header
     obj = context.active_object
-    VIEW3D_HT_header.draw_mode_switch(layout.row(align=True), obj.mode if obj else 'OBJECT')
+    mode = obj.mode if obj else 'OBJECT'
+    if not cad.draw_switch(layout, context, mode):
+        VIEW3D_HT_header.draw_mode_switch(layout.row(align=True), mode)
 
 
 def draw_menus(layout, context):
@@ -1522,7 +1525,8 @@ def draw_menus(layout, context):
         if menu == 'view':
             # Share native Select / Add / Object and their mode-specific replacements.
             # The Maya menu sets remain on the main menu bar.
-            VIEW3D_MT_editor_menus.draw_mode_menus(row, context)
+            VIEW3D_MT_editor_menus.draw_mode_menus(row, context,
+                                                  show_uv=context.workspace.get('axismeld_builtin') == 'UV')
 
 
 def _xray_button(context, shading_type):
@@ -1551,7 +1555,7 @@ def _preview_colors(layout, context, slots):
         group.context_string_set('axismeld_help', _t(context, en, zh))
         group.prop(view, 'axismeld_preview_use_' + field, text='', icon=icon, toggle=True)
         number = group.row(align=True)
-        number.ui_units_x = 2.65
+        number.ui_units_x = 2.35
         number.context_string_set('axismeld_help', _t(
             context, 'Preview only. Ctrl + drag with left, middle or right for fine, normal or coarse steps',
             '仅当前视窗预览。按 Ctrl 横拖，左键微调、中键常规、右键粗调'))
@@ -1565,7 +1569,7 @@ def _preview_colors(layout, context, slots):
     toggle.context_string_set('axismeld_help', _t(context, 'Compare with Raw', '对照原始颜色'))
     toggle.prop(view, 'axismeld_preview_managed', text='', icon='IMAGE_RGB', toggle=True)
     transform = bar.row(align=True)
-    transform.ui_units_x = 6.0
+    transform.ui_units_x = 5.6
     transform.context_string_set('axismeld_help', _t(
         context, 'Preview view transform, independent of render settings', '仅预览视图变换，渲染设置保持原样'))
     transform.prop(view, 'axismeld_preview_transform', text='')
@@ -1617,14 +1621,6 @@ def draw_buttons(layout, context):
     controls.update(slots)
     bar.command(row, slots, 'bounds', viewport_actions.BOUNDS, 'SHADING_BBOX')
     bar.command(row, slots, 'default_material', viewport_actions.DEFAULT_MATERIAL, 'MATERIAL')
-    if 'wire' in slots:
-        wire = bar.button(row, 'wire')
-        blocked = viewport_actions.shading_block(context, 'display.wire_overlay')
-        wire.enabled = not blocked
-        if blocked:
-            from axismeld.translations import iface
-            wire.context_string_set('axismeld_help', iface(blocked))
-        wire.prop(overlay, 'show_wireframes', text='', icon='MOD_WIREFRAME')
     bar.command(row, slots, 'textures', viewport_actions.TEXTURES, 'TEXTURE')
     bar.command(row, slots, 'lights', viewport_actions.SCENE_LIGHTS, 'LIGHT_DATA',
                 off=viewport_actions.NO_SCENE_LIGHTS)
@@ -1646,15 +1642,14 @@ def draw_buttons(layout, context):
     bar.command(row, slots, 'components', viewport_actions.XRAY_COMPONENTS, 'RESTRICT_SELECT_OFF')
     # Keep component selection and paint masks in the native mode template.
     row.template_header_3D_mode()
-    colors = layout.row(align=True)
-    _preview_colors(colors, context, bar.group(colors, 6))
 
-    # The same two flexible separators as the native header keep the transform
-    # controls centered and display controls flush right without fixed widths.
+    # Keep only the native transform controls between the two flexible separators.
     layout.separator_spacer()
     VIEW3D_HT_header.draw_xform_template(layout, context)
     layout.separator_spacer()
-    VIEW3D_HT_header.draw_viewport_controls(layout, context, slots=controls)
+    colors = layout.row(align=True)
+    _preview_colors(colors, context, bar.group(colors, 6))
+    VIEW3D_HT_header.draw_viewport_controls(layout, context, slots=controls, panel_bar=bar)
 
 
 class AXISMELD_OT_camera_from_view(Operator):
@@ -1702,7 +1697,7 @@ class VIEW3D_PT_axismeld_mesh_mirror(bpy.types.Panel):
         symmetry.draw_options(context, self.layout)
 
 
-classes = (*panel_bar.classes, *viewport_fog.classes, VIEW3D_PT_axismeld_smooth_wire, VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
+classes = (*cad.classes, *panel_bar.classes, *viewport_fog.classes, VIEW3D_PT_axismeld_smooth_wire, VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
            AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_find_view_bookmark,
            AXISMELD_UL_view_bookmark_order, AXISMELD_OT_order_view_bookmarks,
            AXISMELD_OT_view_bookmark,

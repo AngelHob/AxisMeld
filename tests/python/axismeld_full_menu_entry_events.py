@@ -10,6 +10,9 @@ import imbuf
 import blf
 import bpy
 
+sys.path.insert(0, str(Path(__file__).parent))
+from axismeld_hotbox_geometry_fixture import wait_for_root
+
 root=Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 assert Path(bpy.app.tempdir).resolve().is_relative_to(root)
 artifacts=Path(os.environ.get('AXISMELD_TEST_ARTIFACTS',root))
@@ -122,8 +125,8 @@ def suite():
             'style':'rows','rows':['common'],'transparency':0}})
     import json
     original_snapshot=hotbox_runtime.snapshot
-    def enabled_display_snapshot(context):
-        value=json.loads(original_snapshot(context))
+    def enabled_display_snapshot(context, **kwargs):
+        value=json.loads(original_snapshot(context, **kwargs))
         pending=list(value['menus'])
         while pending:
             node=pending.pop()
@@ -137,7 +140,7 @@ def suite():
         return json.dumps(value)
     hotbox_runtime.snapshot=enabled_display_snapshot
     origin[:]=[region.x+region.width/2,region.y+region.height/2]
-    event('MOUSEMOVE','NOTHING',origin);event('SPACE');yield from settle(12)
+    event('MOUSEMOVE','NOTHING',origin);event('SPACE');yield from wait_for_root(bpy.context)
     def probe_state():
         return (bpy.context.mode,tuple((o.name,o.select_get(),tuple(o.location)) for o in bpy.context.scene.objects),str(hotbox_runtime.recent.items()),area.spaces.active.shading.type,area.spaces.active.overlay.show_overlays,tuple(region.data.view_rotation),region.data.view_distance)
     initial=probe_state()

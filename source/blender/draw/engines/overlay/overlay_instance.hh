@@ -71,6 +71,7 @@ class Instance : public DrawEngine {
   ImagePrepass image_prepass;
   Origins origins = {selection_type_};
   Outline outline;
+  unsigned int hover_object_uid = 0;
   MotionPath motion_paths;
   Cursor cursor;
 

@@ -2763,7 +2763,8 @@ void DRW_draw_select_loop(Depsgraph *depsgraph,
                           void *select_pass_user_data,
                           DRW_ObjectFilterFn object_filter_fn,
                           void *object_filter_user_data,
-                          const bool sample_masked_copies)
+                          const bool sample_masked_copies,
+                          const bool include_non_selectable)
 {
   using namespace blender::draw;
   const int viewport_size[2] = {BLI_rcti_size_x(rect), BLI_rcti_size_y(rect)};
@@ -2779,6 +2780,10 @@ void DRW_draw_select_loop(Depsgraph *depsgraph,
   draw_ctx.engines_data_validate();
   draw_ctx.engines_init_and_sync([&](DupliCacheManager &duplis, ExtractionGraph &extraction) {
     auto should_draw_object = [&](Object &ob, const bool has_duplis) -> DrawFilter {
+      if (include_non_selectable) {
+        BLI_assert(!sample_masked_copies && !object_filter_fn);
+        return draw_filter_from_viewport_object_for_draw(draw_ctx, ob, has_duplis);
+      }
       return draw_filter_from_viewport_object_for_select(
           draw_ctx, ob, has_duplis, object_filter_fn, object_filter_user_data, sample_masked_copies);
     };

@@ -110,6 +110,15 @@ class PanelBar:
             item.context_string_set('axismeld_panel_marking', name)
         return item
 
+    def wire_overlay(self, layout):
+        wire = self.button(layout, 'wire')
+        blocked = actions.shading_block(self.context, 'display.wire_overlay')
+        wire.enabled = not blocked
+        if blocked:
+            from axismeld.translations import iface
+            wire.context_string_set('axismeld_help', iface(blocked))
+        wire.prop(self.context.space_data.overlay, 'show_wireframes', text='', icon='MOD_WIREFRAME')
+
     def command(self, row, slots, name, command, icon, *, off=None):
         if name not in slots:
             return

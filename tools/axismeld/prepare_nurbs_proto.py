@@ -73,7 +73,7 @@ _STEP_BOUNDARY = """    if not np.isfinite(dist):
     return Eb, dist
 """
 
-_STEP_WRITE = """    import tempfile
+_EXPORT_START = """    import tempfile
     destination = os.path.abspath(path)
     with tempfile.TemporaryDirectory(prefix=".nproto-", dir=os.path.dirname(destination)) as folder:
         staged = os.path.join(folder, os.path.basename(destination))
@@ -83,12 +83,24 @@ _STEP_WRITE = """    import tempfile
             raise ValueError(f"{len(stats['failed'])} object(s) failed: {details}")
         if not (stats["bodies"] or stats["wires"]):
             raise ValueError("No bodies or wires exported")
-        with open(staged, encoding="utf-8") as fh:
+"""
+
+_EXPORT_FINISH = """        os.replace(staged, destination)
+    return stats
+"""
+
+_STEP_WRITE = _EXPORT_START + """        with open(staged, encoding="utf-8") as fh:
             stats["open_loops"] = loop_problems(fh.read())
         if stats["open_loops"]:
             raise ValueError(f"{len(stats['open_loops'])} open edge loop(s)")
-        os.replace(staged, destination)
-    return stats
+""" + _EXPORT_FINISH
+
+_IGES_CALL = """        try:
+            stats = export_iges(self.filepath, objs, unit=self.unit, scale=self.global_scale * sc, mode=self.mode,
+                                uv_curves=self.uv_curves, curves=self.curves, offsets=self.offsets)
+        except (ValueError, OSError) as error:
+            self.report({'ERROR'}, f"IGES export failed: {error}")
+            return {'CANCELLED'}
 """
 
 _STEP_CALL = """        try:
@@ -103,7 +115,7 @@ _STEP_CALL = """        try:
 def _replace_block(text, first, after, replacement):
     """Replace one complete block without embedding the upstream implementation."""
     if text.count(first) != 1 or text.count(after) != 1:
-        raise ValueError(f'Unexpected STEP exporter block: {first}')
+        raise ValueError(f'Unexpected exporter block: {first}')
     return text[:text.index(first)] + replacement + text[text.index(after, text.index(first)):]
 
 
@@ -117,6 +129,10 @@ def _step_exporter(text):
 # Keep command implementations, menus and the native library intact. Move
 # opt-in selection to the extension panel instead of patching the host header.
 _CHANGES = {
+    'iges_export.py': (
+        ('    return ex.write(path, [o for o in objects if exportable(o, curves)])\n',
+         _EXPORT_START + _EXPORT_FINISH),
+    ),
     'step_export.py': (
         ('def _offset_basis(obj, surf, tol, depth=0):', 'def _offset_basis(obj, surf, tol, depth=0, face=None):'),
         ('off = _offset_basis(obj, surf, tol / float(np.linalg.norm(A, 2)))',
@@ -199,6 +215,8 @@ def _adapt(name, data):
     text = data.decode('utf-8')
     if name == 'step_export.py':
         text = _step_exporter(text)
+    elif name == 'iges_export.py':
+        text = _replace_block(text, '        stats = export_iges(self.filepath,', '        msg = f"IGES:', _IGES_CALL)
     changes = _CHANGES.get(name, ())
     if name in KEYMAP_FILES:
         changes += (('kc = bpy.context.window_manager.keyconfigs.addon',
@@ -209,7 +227,8 @@ def _adapt(name, data):
         text = text.replace(old, new)
     if name.endswith('.py'):
         ast.parse(text, filename=name)
-        text = '# Modified for AxisMeld on 2026-12-21. See AXISMELD.txt.\n' + text
+        changed = '2026-12-22' if name == 'iges_export.py' else '2026-12-21'
+        text = f'# Modified for AxisMeld on {changed}. See AXISMELD.txt.\n' + text
     return text.encode('utf-8')
 
 
@@ -221,30 +240,39 @@ def _write(archive, name, content):
     archive.writestr(entry, content, compress_type=ZIP_DEFLATED, compresslevel=9)
 
 
-def prepare(source, destination):
-    if destination.suffix.lower() != '.zip':
-        raise ValueError('Choose a new .zip file for the local extension')
-    if destination.exists() or destination.is_symlink():
-        raise FileExistsError(destination)
+def adapted_files(source):
+    """Yield only verified upstream files using one adaptation for both package formats."""
     with source.open('rb') as handle:
         raw = handle.read(SOURCE_SIZE + 1)
     if len(raw) != SOURCE_SIZE or hashlib.sha256(raw).hexdigest() != SOURCE_SHA256:
         raise ValueError(f'Expected the unmodified 0.20.1 Windows x64 ZIP from {SOURCE}')
 
     modified = KEYMAP_FILES.union(_CHANGES)
-    with ZipFile(io.BytesIO(raw)) as original, tempfile.TemporaryDirectory(dir=destination.parent) as work:
+    with ZipFile(io.BytesIO(raw)) as original:
         missing = modified.difference(original.namelist())
         if missing:
             raise ValueError(f'Missing extension files: {sorted(missing)}')
+        for name in original.namelist():
+            data = original.read(name)
+            yield name, _adapt(name, data) if name in modified else data
+
+
+def prepare(source, destination):
+    if destination.suffix.lower() != '.zip':
+        raise ValueError('Choose a new .zip file for the local extension')
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(destination)
+    files = dict(adapted_files(source))
+    modified = KEYMAP_FILES.union(_CHANGES)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as work:
         result = Path(work) / 'local.zip'
         with ZipFile(result, 'x') as output:
-            for name in original.namelist():
-                data = original.read(name)
-                _write(output, name, _adapt(name, data) if name in modified else data)
+            for name, data in files.items():
+                _write(output, name, data)
             notice = (
-                f'Local integration, 2026-12-21. Upstream {SOURCE}\nOriginal SHA256 {SOURCE_SHA256}\n'
+                f'Local integration, 2026-12-22. Upstream {SOURCE}\nOriginal SHA256 {SOURCE_SHA256}\n'
                 'Keep Blender selection, grid and hotkeys. Use the NURBS Proto sidebar for enhanced picking, '
-                'Edit CVs and Delete Faces. Validate offset faces from Thicken and stage STEP writes. '
+                'Edit CVs and Delete Faces. Validate offset faces from Thicken and stage STEP/IGES writes. '
                 'Original extension ID, license and binary are unchanged.\n'
                 'Integration script: tools/axismeld/prepare_nurbs_proto.py\nModified files:\n' +
                 '\n'.join(sorted(modified)) + '\n')

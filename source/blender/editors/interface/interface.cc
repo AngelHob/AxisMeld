@@ -2736,7 +2736,7 @@ void block_draw(const bContext *C, Block *block)
     /* XXX: figure out why invalid coordinates happen when closing render window */
     /* and material preview is redrawn in main window (temp fix for bug #23848) */
     if (rect.xmin < rect.xmax && rect.ymin < rect.ymax) {
-      if (but.active && region->regiontype == RGN_TYPE_UI) {
+      if (but.active && (region->regiontype == RGN_TYPE_UI || region->runtime->channel_stack)) {
         order_origin = &but;
       }
       draw_button(C, region, &style, &but, &rect);

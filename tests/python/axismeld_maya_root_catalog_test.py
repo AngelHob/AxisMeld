@@ -92,13 +92,11 @@ class MayaRootCatalogTest(unittest.TestCase):
             '12-e-first-lmb': {'SE': ('Discrete Rotate', 'Affect Rotate')},
             '12-r-first-lmb': {'E': ('Snap Scale', 'Affect Scale'),
                                'SE': ('Relative', 'Relative Scale Factor (This View)')},
-            **{key: {'SW': ('Vertex Face', 'Pick Face Corners…')} for key in MESH_RMB},
         }
         for direction, (original, adapted) in radial.get(case, {}).items():
             self.assertEqual(ring[direction], Item(original))
             ring[direction] = Item(adapted)
         labels = {
-            **{key: {'Make Live': 'Set Snap Target (Move)'} for key in MESH_RMB},
             '12-e-first-lmb': {
                 'Rotate Center': 'Rotate Center (Shared Tool Settings)',
                 'Relative': 'Relative Angle (This View)',
@@ -129,7 +127,16 @@ class MayaRootCatalogTest(unittest.TestCase):
         for original, adapted in labels.get(case, {}).items():
             index, = (i for i, item in enumerate(rows) if item and item.label == original)
             rows[index] = rows[index]._replace(label=adapted)
+        if case in TOOLS:
+            tool = root.removeprefix('tools.')
+            self.assertEqual(rows[-1], Item(tool.title() + ' Options'))
+            rows.insert(-1, Item(tool.title() + ' Step Snap (This View)'))
+            step = self.nodes[companion + '.step']
+            self.assertEqual((step['command'], step['indicator']), (f'tool_snap.{tool}_step', 'checkbox'))
+        if case == '19-object-shift-rmb':
+            self.assertEqual(ring.pop('NW'), Item('Sculpt Tool', options=True))
         if case in MESH_RMB:
+            self.assertEqual(self.nodes['context.component_menu.make_live']['command'], 'snap.live_target')
             # Only the captured name is redacted. The native operator replaces
             # this exact placeholder with the target's name before drawing.
             self.assertEqual(rows[0], Item('<object>...'))

@@ -2678,6 +2678,28 @@ static Base *ed_view3d_give_base_under_cursor_ex(bContext *C,
   return basact;
 }
 
+/* Hover is a direct depth hit. Do not use the 14px click radius, cycle
+ * candidates or look through a visible but non-selectable foreground object. */
+Base *axismeld_hover_base_under_cursor(bContext *C, const int mval[2])
+{
+  Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
+  view3d_operator_needs_gpu(C);
+  BKE_object_update_select_id(CTX_data_main(C));
+  const ViewContext vc = ED_view3d_viewcontext_init(C, depsgraph);
+  GPUSelectBuffer buffer;
+  rcti rect;
+  BLI_rcti_init_pt_radius(&rect, mval, 1);
+  const int hits = view3d_gpu_select(&vc,
+                                     &buffer,
+                                     &rect,
+                                     VIEW3D_SELECT_PICK_NEAREST,
+                                     VIEW3D_SELECT_FILTER_HOVER,
+                                     eV3DSelectShape::BOX);
+  return hits > 0 ?
+             mouse_select_eval_buffer(&vc, buffer, hits, true, false, false, nullptr) :
+             nullptr;
+}
+
 Base *ED_view3d_sample_base_under_cursor(bContext *C, const int mval[2], int *r_material_slot)
 {
   return ed_view3d_give_base_under_cursor_ex(C, mval, r_material_slot, false, true);

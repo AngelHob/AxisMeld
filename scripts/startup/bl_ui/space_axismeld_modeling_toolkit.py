@@ -6,7 +6,7 @@ from functools import cache
 import bpy
 from axismeld import adapter, menubar_runtime, modeling_adapter, selection_constraints as constraints
 from axismeld import modeling_tool_entries, pick_angle, preselection, property_navigation, selection_depth
-from . import space_axismeld_toolkit_falloff, space_axismeld_toolkit_keys
+from . import space_axismeld_toolkit_falloff
 from axismeld.maya_options import OPTION_COMMANDS
 from axismeld.translations import tip
 from .space_axismeld_layout import _t, is_maya_panel
@@ -285,8 +285,6 @@ def _availability(context, token, groups):
     cache, results = {}, {}
     with menubar_runtime._override(source):
         active_tool = _active_tool(bpy.context)
-        for key, *_ in _DOMAINS:
-            results[key] = adapter.available(bpy.context, key)[0]
         if active_tool and any(_SETTINGS.get(item[0]) == active_tool for item in _FOLLOW):
             groups = (*groups, _FOLLOW)
         for group in groups:
@@ -300,28 +298,7 @@ def _availability(context, token, groups):
     return results
 
 
-def _selection(layout, context, status, edit, token):
-    narrow = context.region.width < 220 * context.preferences.system.ui_scale
-    modes = layout.column(align=True) if narrow else layout.split(factor=.73, align=True)
-    row = modes.split(align=True)
-    row.scale_y = 1.18
-    row.operator_context = 'INVOKE_DEFAULT'
-    domains = tuple(context.tool_settings.mesh_select_mode)
-    selection = (context.mode == 'OBJECT', *domains, all(domains))
-    for (key, icon, en, zh), active in zip(_DOMAINS, selection):
-        cell = row.column(align=True)
-        cell.enabled = status.get(key, False)
-        op = cell.operator('axismeld.toolkit_mode', icon=icon, text='',
-                           depress=active and (edit or key == 'mode.object'))
-        op.command, op.token = key, token
-        hint = _t(context, en, zh)
-        if edit and key in _CONVERT:
-            hint += _t(context, '  ·  Ctrl-click to convert selection', '  ·  Ctrl 单击转换选区')
-        op.hint = hint
-    modes.operator_context = 'EXEC_REGION_WIN'
-    modes.operator_menu_enum('object.mode_set', 'mode', text=_t(context, 'Mode', '模式'), translate=False)
-    if not edit:
-        return
+def _selection(layout, context, token):
     header, body = layout.panel('AXISMELD_PT_toolkit_selection', default_closed=True)
     header.label(text=_t(context, 'Selection Options', '选择选项'), translate=False)
     if not body:
@@ -478,7 +455,8 @@ def draw(layout, context):
     token = menubar_runtime.source_token(context)
     mesh_mode = edit or context.mode == 'OBJECT'
     status = _availability(context, token, (_MESH, components, _TOOLS) if mesh_mode else ())
-    _selection(layout, context, status, edit, token)
+    if edit:
+        _selection(layout, context, token)
     if mesh_mode:
         columns = 2 if context.region.width >= 242 * context.preferences.system.ui_scale else 1
         space_axismeld_toolkit_falloff.draw(layout, context, token, edit)
@@ -507,5 +485,3 @@ def draw(layout, context):
         col = body.column(align=True)
         for identifier in menus._CATALOG['modeling_roots']:
             menus._root_menu(col, identifier, icon='FILE_FOLDER')
-    if mesh_mode:
-        space_axismeld_toolkit_keys.draw(layout, context)

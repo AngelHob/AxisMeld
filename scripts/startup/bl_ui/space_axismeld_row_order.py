@@ -76,6 +76,7 @@ class AXISMELD_OT_row_reorder(Operator):
     bl_options = {'INTERNAL'}
 
     kind: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    hint: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     target: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     stamp: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -86,7 +87,13 @@ class AXISMELD_OT_row_reorder(Operator):
         if properties.kind == 'TRACK':
             return _t(context, 'Change NLA blending order. Middle-drag a track name to reorder',
                       '改变 NLA 混合顺序。也可以中键拖动轨道名称')
-        return _t(context, 'Change display order in this view', '仅更改本视图的显示顺序')
+        if properties.hint == 'ALPHA':
+            return _t(context, 'Alphabetical sorting is on. Choose Options → Manual Order to drag',
+                      '当前按名称排序。请选择选项 → 手动顺序后拖动')
+        if properties.hint == 'SINGLE':
+            return _t(context, 'Drag requires two visible sibling rows', '至少需要两个可见的同级集合行才能拖动')
+        return _t(context, 'Left- or middle-drag onto a sibling row to change display order in this view',
+                  '用左键或中键拖到同级集合行，仅更改本视图的显示顺序')
 
     @classmethod
     def poll(cls, context):

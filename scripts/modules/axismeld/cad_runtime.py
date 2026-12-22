@@ -1,0 +1,184 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Session-owned NURBS services. UI drawing only queries registration state."""
+
+from contextlib import ExitStack
+import importlib.util
+from pathlib import Path
+import sys
+import traceback
+
+import bpy
+from bpy.app.handlers import persistent
+
+_PACKAGE = 'axismeld_nurbs'
+_ROOT = Path(sys.prefix).resolve() / 'lib' / 'site-packages' / _PACKAGE
+_owned = None
+_loading = False
+_error = ''
+
+
+class _Unavailable(RuntimeError):
+    pass
+
+
+def available():
+    panel = getattr(bpy.types, 'VIEW3D_PT_nproto_curves', None)
+    return (getattr(panel, 'bl_category', None) == 'NURBS Proto' and
+            hasattr(bpy.types, 'VIEW3D_MT_nproto_tools') and hasattr(bpy.types, 'NPROTO_OT_loft') and
+            hasattr(bpy.types.Scene, 'nproto_settings') and hasattr(bpy.types.WindowManager, 'nproto_view'))
+
+
+def error():
+    return _error
+
+
+def _package():
+    # Resolve only the distribution package, even when a user script has the same name.
+    path = _ROOT / '__init__.py'
+    if not path.is_file():
+        raise _Unavailable('Built-in CAD files are missing')
+    for name in tuple(sys.modules):
+        if name.rsplit('.', 1)[-1] == '_nproto_kernel' and name != _PACKAGE + '.kernel._nproto_kernel':
+            raise _Unavailable('A different NURBS kernel is loaded. Restart AxisMeld')
+    pkg = sys.modules.get(_PACKAGE)
+    if pkg is None:
+        if any(name.startswith(_PACKAGE + '.') for name in sys.modules):
+            raise _Unavailable('Partial CAD import. Restart AxisMeld')
+        spec = importlib.util.spec_from_file_location(_PACKAGE, path)
+        pkg = importlib.util.module_from_spec(spec)
+        sys.modules[_PACKAGE] = pkg
+        try:
+            spec.loader.exec_module(pkg)
+        except Exception:
+            del sys.modules[_PACKAGE]
+            raise
+    elif Path(pkg.__file__).resolve() != path:
+        raise _Unavailable('A different CAD package is loaded')
+    if not pkg.kernel.available():
+        raise _Unavailable('CAD kernel unavailable: ' + str(pkg.kernel.error))
+    return pkg
+
+
+def _maya(context):
+    from bl_ui.space_axismeld_layout import is_maya_panel
+    return context.window is not None and is_maya_panel(context)
+
+
+def _panel_scope(cls, stack):
+    original = getattr(cls, 'poll', None)
+
+    def poll(_cls, context):
+        return _maya(context) and (original is None or original(context))
+
+    if 'poll' in vars(cls):
+        stack.callback(setattr, cls, 'poll', vars(cls)['poll'])
+    else:
+        stack.callback(delattr, cls, 'poll')
+    cls.poll = classmethod(poll)
+
+
+def _draw_in_maya(fn):
+    if _maya(bpy.context):
+        fn()
+
+
+def _register(pkg, stack):
+    # Keep the upstream operators and panels, but not AddonPreferences, toolbar tools,
+    # global file/transform menus, button context overrides or add-on keymaps.
+    for cls in pkg._classes:
+        if issubclass(cls, bpy.types.AddonPreferences):
+            continue
+        if hasattr(bpy.types, cls.__name__):
+            raise _Unavailable('Existing NURBS registration: ' + cls.__name__)
+        if issubclass(cls, bpy.types.Panel):
+            _panel_scope(cls, stack)
+        bpy.utils.register_class(cls)
+        stack.callback(bpy.utils.unregister_class, cls)
+
+    # The upstream cvs hook registers its own nested classes outside _classes.
+    for cls in importlib.import_module('.facecvs', pkg.__name__).classes:
+        if hasattr(bpy.types, cls.__name__):
+            raise _Unavailable('Existing NURBS registration: ' + cls.__name__)
+    sources = pkg.store.MESH_SOURCES
+    if pkg.subd_brep.display_mesh not in sources:
+        sources.append(pkg.subd_brep.display_mesh)
+        stack.callback(sources.remove, pkg.subd_brep.display_mesh)
+    stack.callback(pkg.jobs.shutdown)
+    modules = [pkg.sections, pkg.measurepin, pkg.measureinfo, pkg.workplanes,
+               pkg.feature_ui, pkg.history_ui, pkg.ui, pkg.history, pkg.pivot, pkg.cvs,
+               pkg.blendedit, pkg.symmetry, pkg.contcheck, pkg.snapping, pkg.fileload]
+    if not bpy.app.background:
+        modules.extend((pkg.subsel, pkg.curvesel))
+    for module in modules:
+        stack.callback(module.unregister)
+        if module is pkg.subsel:
+            stack.callback(_cancel_timer, pkg.subsel._sync_modes)
+        module.register()
+    pkg.cvnudge.cvtweak.register()
+    if not bpy.app.background:
+        view = bpy.types.SpaceView3D
+        for fn, stage in ((pkg.draw._draw, 'POST_VIEW'), (pkg.draw._draw_px, 'POST_PIXEL'),
+                          (pkg.cvnudge._draw_view, 'POST_VIEW'), (pkg.cvnudge._draw_px, 'POST_PIXEL')):
+            handle = view.draw_handler_add(_draw_in_maya, (fn,), 'WINDOW', stage)
+            stack.callback(view.draw_handler_remove, handle, 'WINDOW')
+
+
+def _cancel_timer(fn):
+    if bpy.app.timers.is_registered(fn):
+        bpy.app.timers.unregister(fn)
+
+
+def ensure():
+    """Load once, or share the existing registration without assuming its ownership."""
+    global _owned, _loading, _error
+    if _loading:
+        return False
+    if available():
+        _error = ''
+        return True
+    _loading = True
+    try:
+        if (_owned or hasattr(bpy.types, 'VIEW3D_MT_nproto_tools') or
+                any(name.startswith('nproto_') for owner in (bpy.types.WindowManager, bpy.types.Scene, bpy.types.Object)
+                    for name in dir(owner)) or
+                any(a.module.rsplit('.', 1)[-1] == 'nurbs_modeling' for a in bpy.context.preferences.addons)):
+            raise _Unavailable('Incomplete NURBS registration. Check the existing extension and restart')
+        with ExitStack() as stack:
+            _register(_package(), stack)
+            if not available():
+                raise _Unavailable('CAD tools did not register')
+            _owned = stack.pop_all()
+        _error = ''
+        return True
+    except _Unavailable as exc:
+        _error = str(exc)
+        print('AxisMeld CAD:', _error)
+        return False
+    except Exception as exc:
+        _error = str(exc) or type(exc).__name__
+        traceback.print_exc()
+        return False
+    finally:
+        _loading = False
+
+
+@persistent
+def restore_file(_unused):
+    if not available() and any((obj.type == 'MESH' and 'nproto_brep' in obj) or 'nproto_hist' in obj
+                               for obj in bpy.data.objects):
+        ensure()
+
+
+def register():
+    if restore_file not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(restore_file)
+
+
+def unregister():
+    global _owned, _error
+    if restore_file in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(restore_file)
+    owned, _owned, _error = _owned, None, ''
+    if owned:
+        owned.close()

@@ -125,6 +125,17 @@ void Instance::init()
   state.ctx_mode = CTX_data_mode_enum_ex(ctx->object_edit, ctx->obact, ctx->object_mode);
   state.space_data = ctx->space_data;
   state.space_type = state.v3d != nullptr ? SPACE_VIEW3D : eSpace_Type(ctx->space_data->spacetype);
+  /* Only the regular interactive draw may consume passive preselection.
+   * Never feed the object back into a selection or depth query. */
+  hover_object_uid = 0;
+  if (ctx->mode == DRWContext::VIEWPORT && state.ctx_mode == CTX_MODE_OBJECT &&
+      state.v3d && (state.v3d->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT) &&
+      !resources.is_selection() && !state.is_material_select && !state.is_depth_only_drawing &&
+      !state.is_image_render && !state.is_viewport_image_render &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    hover_object_uid = ED_view3d_axismeld_hover_object(ctx->evil_C, state.region);
+  }
   if (state.v3d != nullptr) {
     state.clear_in_front = (state.v3d->shading.type != OB_SOLID);
     /* TODO(pragma37): Check with @fclem if this was intentional. */
@@ -786,7 +797,10 @@ void Instance::object_sync(ObjectRef &ob_ref, Manager &manager)
     motion_paths.object_sync(manager, ob_ref, resources, state);
     origins.object_sync(manager, ob_ref, resources, state);
 
-    if (object_is_selected(ob_ref) && !in_edit_paint_mode) {
+    const bool hover = hover_object_uid && in_object_mode && !ob_ref.is_dupli() &&
+                       !ob_ref.is_range() &&
+                       DEG_get_original(ob_ref.object)->id.session_uid == hover_object_uid;
+    if ((object_is_selected(ob_ref) || hover) && !in_edit_paint_mode) {
       outline.object_sync(manager, ob_ref, resources, state);
     }
   }

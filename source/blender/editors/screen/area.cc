@@ -2275,6 +2275,22 @@ static void region_rect_recursive(ScrArea *area,
     region_overlap_fix(area, region);
   }
 
+  /* Leave breathing room around the Maya viewport sidebar, including plugin tabs.
+   * Apply after storing the preferred size so repeated layout cannot shrink it.
+   * Preserve the native resize edge and avoid clipping a tabs-only region. */
+  if (maya_hud && region->regiontype == RGN_TYPE_UI && alignment == RGN_ALIGN_RIGHT &&
+      region->overlap && !is_hidden && !(region->flag & RGN_FLAG_TOO_SMALL) &&
+      !screen_dock_page(region))
+  {
+    const int gap = std::max(1, int(roundf(5.0f * UI_SCALE_FAC)));
+    const int min_width = int(ceilf(UI_PANEL_CATEGORY_MIN_WIDTH * UI_SCALE_FAC));
+    const int inset = std::max(0, std::min({gap, region->winx - min_width, region->winy / 4}));
+    region->winrct.xmax -= inset;
+    region->winrct.ymax -= inset;
+    region->winx -= inset;
+    region->winy -= inset;
+  }
+
   /* Set `region->winrct` for action-zones. */
   if (is_hidden || (region->flag & RGN_FLAG_TOO_SMALL)) {
     region->winrct = (region->overlap) ? *overlap_remainder : *remainder;

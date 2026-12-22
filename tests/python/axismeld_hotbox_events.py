@@ -89,9 +89,13 @@ def suite():
         while pending:
             node = pending.pop()
             pending.extend(node['children'])
+            # The same view commands also appear in the later bookmark and axis menus.
+            # Those rows can carry an explanatory hint even while the action is enabled.
             if node['command'] in {'view.left', 'view.back', 'view.bottom'}:
-                check(node['enabled'] and not node['reason'], 'installed new view capability disabled')
-                found.add(node['id'])
+                check(node['enabled'], f"disabled view capability {node['id']}: {node['reason']}")
+                if node['id'].startswith(('views.', 'pane.panels.')):
+                    check(not node['reason'], 'installed direction has an unexpected availability hint')
+                    found.add(node['id'])
         check(found == {'views.left', 'views.back', 'views.bottom',
                         'pane.panels.left', 'pane.panels.back', 'pane.panels.bottom'},
               'installed new direction entries missing')
@@ -502,7 +506,7 @@ def suite():
     yield from locate()
     yield from key()
     check(len(regions()) == 4 and not win.screen.is_animation_playing,
-          'viewport Space must toggle once before Frames playback')
+          'viewport Space must toggle views without playback')
     target = sorted(regions(), key=lambda r: (-r.y, r.x))[0]
     before = pose(rv(target))
     yield from locate(target)
@@ -956,16 +960,34 @@ def suite():
     with bpy.context.temp_override(window=second_window):
         bpy.ops.wm.window_close()
     yield from settle()
-    # Timeline Space retains native playback, and a disabled profile restores viewport playback.
-    timeline = next(a for a in win.screen.areas if a.type == 'DOPESHEET_EDITOR')
+    # Disabling a hotbox binding does not opt into native Space playback.
+    def playback_key():
+        event('V', alt=True)
+        yield
+        event('V', 'RELEASE', alt=True)
+        yield from settle()
+
+    # The factory harness starts in Blender's untagged Layout. Playback navigation
+    # belongs to the Maya timeline, so switch to it just as a user would.
+    original_workspace = win.workspace
+    if not original_workspace.get('axismeld_maya_layout'):
+        check(bpy.ops.axismeld.maya_layout() == {'FINISHED'}, 'cannot open the Maya timeline')
+        yield from settle(12)
+        area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
+    check(win.workspace.get('axismeld_maya_layout'), 'playback requires a Maya layout')
+    timeline = next(a for a in win.screen.areas if a.type == 'DOPESHEET_EDITOR' and a.ui_type == 'TIMELINE')
     timeline_region = next(r for r in timeline.regions if r.type == 'WINDOW')
     event('MOUSEMOVE', 'NOTHING', x=timeline_region.x + timeline_region.width // 2,
           y=timeline_region.y + timeline_region.height // 2)
     yield from settle()
     yield from key()
-    check(win.screen.is_animation_playing, 'timeline Space was stolen')
+    check(not win.screen.is_animation_playing, 'timeline Space started playback')
+    yield from playback_key()
+    check(win.screen.is_animation_playing, 'timeline Alt+V did not start playback')
     yield from key()
-    check(not win.screen.is_animation_playing, 'timeline did not stop')
+    check(win.screen.is_animation_playing, 'timeline Space stopped playback')
+    yield from playback_key()
+    check(not win.screen.is_animation_playing, 'timeline Alt+V did not stop playback')
     runtime.load(session={'schema_version': 1, 'bindings': {'hotbox.open': None}})
     bpy.context.window_manager.keyconfigs.update()
     check('AxisMeld Hotbox' not in bpy.context.window_manager.keyconfigs.active.keymaps,
@@ -973,9 +995,17 @@ def suite():
     yield from settle()
     yield from locate()
     yield from key()
-    check(win.screen.is_animation_playing, 'disabled viewport binding did not fall through')
+    check(not win.screen.is_animation_playing, 'disabled viewport binding started playback')
+    yield from playback_key()
+    check(win.screen.is_animation_playing, 'viewport Alt+V did not start playback')
     yield from key()
-    check(not win.screen.is_animation_playing, 'viewport playback did not stop')
+    check(win.screen.is_animation_playing, 'disabled viewport binding stopped playback')
+    yield from playback_key()
+    check(not win.screen.is_animation_playing, 'viewport Alt+V did not stop playback')
+    if win.workspace != original_workspace:
+        win.workspace = original_workspace
+        yield from settle(12)
+        area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     yield from locate()
     # Context guard, including a real preset change while the operator is pending.
     runtime.load()

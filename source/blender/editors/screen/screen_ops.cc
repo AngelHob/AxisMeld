@@ -2062,6 +2062,8 @@ enum AreaMoveSnapType {
 
 struct sAreaMoveData {
   int bigger, smaller, origval, step;
+  int timeline_fraction; /* Pending DPI restoration, kept while a resize can still be cancelled. */
+  bool timeline_resize;
   eScreenAxis dir_axis;
   AreaMoveSnapType snap_type;
   bool can_extend; /* There are other aligned edges. */
@@ -2081,8 +2083,10 @@ static void area_move_set_limits(wmWindow *win,
                                  const eScreenAxis dir_axis,
                                  int *bigger,
                                  int *smaller,
-                                 bool *use_bigger_smaller_snap)
+                                 bool *use_bigger_smaller_snap,
+                                 bool &r_timeline_resize)
 {
+  r_timeline_resize = false;
   /* we check all areas and test for free space with MINSIZE */
   *bigger = *smaller = 100000;
 
@@ -2127,8 +2131,8 @@ static void area_move_set_limits(wmWindow *win,
     }
   }
 
-  rcti window_rect;
-  WM_window_rect_calc(win, &window_rect);
+  rcti screen_rect;
+  WM_window_screen_rect_calc(win, &screen_rect);
 
   for (ScrArea &area : screen->areabase) {
     if (dir_axis == SCREEN_AXIS_H) {
@@ -2139,6 +2143,11 @@ static void area_move_set_limits(wmWindow *win,
       }
       else if (area.v2->editflag && area.v3->editflag) {
         *smaller = min_ii(*smaller, y1);
+        const int minimum = screen_geom_timeline_min_height(area, screen_rect);
+        if (minimum && screen_maya_layout(win)) {
+          r_timeline_resize = true;
+          *smaller = std::min(*smaller, std::max(0, screen_geom_area_height(&area) - minimum));
+        }
       }
     }
     else {
@@ -2230,8 +2239,13 @@ static bool area_move_reinit(bContext *C, wmOperator *op, bool extend, const int
   }
 
   bool use_bigger_smaller_snap = false;
-  area_move_set_limits(
-      win, screen, md->dir_axis, &md->bigger, &md->smaller, &use_bigger_smaller_snap);
+  area_move_set_limits(win,
+                       screen,
+                       md->dir_axis,
+                       &md->bigger,
+                       &md->smaller,
+                       &use_bigger_smaller_snap,
+                       md->timeline_resize);
 
   md->start_time = BLI_time_now_seconds();
   md->end_time = md->start_time + AREA_MOVE_LINE_FADEIN;
@@ -2298,8 +2312,13 @@ static bool area_move_init(bContext *C, wmOperator *op, bool extend)
   }
 
   bool use_bigger_smaller_snap = false;
-  area_move_set_limits(
-      win, screen, md->dir_axis, &md->bigger, &md->smaller, &use_bigger_smaller_snap);
+  area_move_set_limits(win,
+                       screen,
+                       md->dir_axis,
+                       &md->bigger,
+                       &md->smaller,
+                       &use_bigger_smaller_snap,
+                       md->timeline_resize);
 
   if (snap_prop) {
     md->snap_type = SNAP_FRACTION_AND_ADJACENT;
@@ -2563,6 +2582,16 @@ static void area_move_apply_do(bContext *C, int delta, sAreaMoveData *md)
 
   /* only redraw if we actually moved a screen vert, for AREAGRID */
   if (doredraw) {
+    /* A manual edge move supersedes the size remembered for a smaller window. Otherwise the
+     * next layout refresh immediately moves the edge back under the pointer. */
+    if (md->timeline_resize && !md->timeline_fraction) {
+      IDProperty *saved = IDP_GetPropertyFromGroup_null(md->screen->id.properties,
+                                                        timeline_fraction_key);
+      if (saved && saved->type == IDP_INT && IDP_int_get(saved) > 0 && IDP_int_get(saved) <= 5000) {
+        md->timeline_fraction = IDP_int_get(saved);
+        IDP_FreeFromGroup(md->screen->id.properties, saved);
+      }
+    }
     bool redraw_all = false;
     ED_screen_areas_iter (md->win, md->screen, area) {
       if (area->v1->editflag || area->v2->editflag || area->v3->editflag || area->v4->editflag) {
@@ -2665,9 +2694,13 @@ static wmOperatorStatus area_move_invoke(bContext *C, wmOperator *op, const wmEv
 
 static void area_move_cancel(bContext *C, wmOperator *op)
 {
-
+  sAreaMoveData *md = static_cast<sAreaMoveData *>(op->customdata);
   RNA_int_set(op->ptr, "delta", 0);
   area_move_apply(C, op);
+  if (md->timeline_fraction) {
+    IDP_ReplaceInGroup(IDP_EnsureProperties(&md->screen->id),
+                       IDP_NewInt(md->timeline_fraction, timeline_fraction_key));
+  }
   area_move_exit(C, op);
 }
 

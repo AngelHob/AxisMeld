@@ -289,9 +289,15 @@ def direct_catalog(root, companion):
     return menus
 
 
+def _copy_template(node):
+    # Static catalog fields are strings and booleans except for children.
+    # Only use this on the template, never on user-supplied or runtime nodes.
+    return dict(node, children=[_copy_template(child) for child in node['children']])
+
+
 def default_catalog(*, include_empty_rmb=False):
     """Return an independent tree, with the background ring only for RMB picking."""
-    menus = deepcopy(_DEFAULT_CATALOG)
+    menus = tuple(_copy_template(group) for group in _DEFAULT_CATALOG)
     if include_empty_rmb:
         # Preferences and custom center mappings may expose internal.marking.
         # Keep the pointer-only ring out of their shared catalog altogether.

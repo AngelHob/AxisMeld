@@ -28,6 +28,8 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   float individual_grid[3];
   unsigned int live_target;
   bool live_applying;
+  /** The standard edit-mesh translation owns the modal pointer for this gesture. */
+  bool mesh_translate_cursor;
   bool absolute_rotate;
   bool absolute_scale;
   bool absolute_angle_applied;
@@ -117,6 +119,7 @@ bool axismeld_transform_snap_event(TransInfo *t,
                                    const wmEvent *event,
                                    short &r_tap_action);
 void axismeld_transform_snap_after_event(TransInfo *t);
+void axismeld_translate_cursor_update(const TransInfo *t);
 void axismeld_transform_snap_finish(TransInfo *t);
 
 }  // namespace blender::ed::transform

@@ -356,7 +356,7 @@ def suite():
     # Real Space -> Create -> Polygon Primitives -> native Cube leaf. Retain an existing
     # selected object to prove this explicit entry has a different scope to RMB.
     sys.path.insert(0, str(Path(__file__).parent))
-    from axismeld_hotbox_geometry_fixture import native_page, native_fixture_surface
+    from axismeld_hotbox_geometry_fixture import native_page, native_fixture_surface, wait_for_root
     native_fixture_surface((0, 0, win.width, win.height))
     blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
     # Native Polygon Primitives entries include a semantic icon.
@@ -373,7 +373,7 @@ def suite():
     event('MOUSEMOVE', 'NOTHING', (0, 0))
     yield from settle()
     event('SPACE')
-    yield from settle()
+    yield from wait_for_root(bpy.context)
     screenshot('create-space-open.png')
     check('VIEW3D_OT_axismeld_hotbox' in modals(), 'Space press did not open its hotbox: ' + str(modals()))
     path = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', root)) / 'create-space-open.png'

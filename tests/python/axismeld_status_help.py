@@ -128,9 +128,9 @@ def suite():
             bpy.data.images.remove(image)
 
     before = signature()
-    move = yield from sample('01-move', toolbox(3))
-    rotate = yield from sample('02-rotate', toolbox(4))
-    again = yield from sample('03-back', toolbox(3))
+    move = yield from sample('01-move', toolbox(1))
+    rotate = yield from sample('02-rotate', toolbox(2))
+    again = yield from sample('03-back', toolbox(1))
     assert move != rotate and move == again, 'Moving across adjacent tool buttons must update the help line'
     assert before == signature() and not win.modal_operators
     # Cross adjacent shelf and viewport controls, including the separator after camera/ortho.
@@ -153,8 +153,8 @@ def suite():
     assert before == signature() and not win.modal_operators
     win.workspace.status_text_set('Explicit workspace status takes priority')
     try:
-        locked = yield from sample('04-locked', toolbox(4))
-        assert locked != rotate and locked == (yield from sample('05-locked', toolbox(3)))
+        locked = yield from sample('04-locked', toolbox(2))
+        assert locked != rotate and locked == (yield from sample('05-locked', toolbox(1)))
     finally:
         win.workspace.status_text_set(None)
     assert before == signature()
@@ -187,7 +187,7 @@ def suite():
     prefs.view.language = 'zh_HANS'
     prefs.view.use_translate_interface = True
     yield from wait(10)
-    assert (yield from sample('08-zh', toolbox(3))) != move
+    assert (yield from sample('08-zh', toolbox(1))) != move
     win.workspace = original
     yield from wait(12)
     assert not layout.is_maya(context)

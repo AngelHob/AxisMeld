@@ -6,7 +6,7 @@ TOGGLE = 'selection.preselection'
 CLOSEST = 'selection.preselection_closest'
 BACKFACES = 'selection.preselection_backfaces'
 COMMANDS = {
-    TOGGLE: ('Preselection Highlight', 'Preview a mesh vertex, edge or face in Solid, Wireframe or Material Preview.'),
+    TOGGLE: ('Preselection Highlight', 'Preview an object or mesh component under the pointer.'),
     CLOSEST: ('Highlight Nearest Component', 'Use the viewport pick radius instead of requiring a direct hit.'),
     BACKFACES: ('Highlight Backfaces', 'Allow back-facing components in the hover preview without changing selection.'),
 }
@@ -20,11 +20,14 @@ _FIELDS = {
 
 def available(context, command):
     view = context.space_data
-    if (command not in COMMANDS or context.mode != 'EDIT_MESH' or
+    object_toggle = context.mode == 'OBJECT' and command == TOGGLE
+    if (command not in COMMANDS or (context.mode != 'EDIT_MESH' and not object_toggle) or
             getattr(view, 'type', '') != 'VIEW_3D' or getattr(context.region, 'type', '') != 'WINDOW' or
             not hasattr(view, _FIELDS[command])):
         return False, 'Requires a 3D view in Mesh Edit Mode.'
     if command == TOGGLE and view.axismeld_preselection:
+        return True, ''
+    if object_toggle:
         return True, ''
     shading = view.shading
     if (shading.type not in {'SOLID', 'WIREFRAME', 'MATERIAL'} or not view.overlay.show_overlays or

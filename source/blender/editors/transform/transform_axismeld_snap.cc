@@ -20,6 +20,7 @@
 #include "RNA_access.hh"
 #include "WM_api.hh"
 #include "WM_keymap.hh"
+#include "WM_types.hh"
 
 #include "transform.hh"
 #include "transform_snap.hh"
@@ -386,6 +387,16 @@ void axismeld_transform_snap_init(TransInfo *t, wmOperator *op, const wmEvent *e
                             (object->mode == OB_MODE_OBJECT ||
                              (object->type == OB_MESH && object->mode == OB_MODE_EDIT)) &&
                             !(t->options & (CTX_CAMERA | CTX_CURSOR | CTX_TEXTURE_SPACE));
+  /* Decide before initMouseInputMode. Only the ordinary modal operator owns
+   * this cursor, never a macro, a custom operator or a numeric execution. */
+  t->axismeld_snap.mesh_translate_cursor =
+      t->axismeld_snap.enabled && t->mode == TFM_TRANSLATION &&
+      t->data_type == &TransConvertType_Mesh && (t->flag & T_MODAL) &&
+      !(t->flag & (T_INPUT_IS_VALUES_FINAL | T_ORIGIN)) && !(t->options & CTX_AUTOCONFIRM) &&
+      !(t->modifiers & (MOD_SNAP_FORCED | MOD_EDIT_SNAP_SOURCE)) && op && !op->opm &&
+      STR_ELEM(op->idname, "TRANSFORM_OT_translate", "TRANSFORM_OT_transform") &&
+      !RNA_struct_property_is_set(op->ptr, "value") && ED_view3d_axismeld_maya_panel(t->context) &&
+      !CTX_wm_window(t->context)->modalcursor;
   if (!t->axismeld_snap.enabled || event->modifier & (KM_ALT | KM_OSKEY)) {
     return;
   }
@@ -412,6 +423,29 @@ void axismeld_transform_snap_init(TransInfo *t, wmOperator *op, const wmEvent *e
     const auto redraw = t->redraw;
     apply_temporary(t);
     t->redraw = redraw;
+  }
+}
+
+void axismeld_translate_cursor_update(const TransInfo *t)
+{
+  if (!t->axismeld_snap.mesh_translate_cursor || t->mode != TFM_TRANSLATION ||
+      !(t->flag & T_MODAL_CURSOR_SET) || t->helpline != HLP_NONE)
+  {
+    return;
+  }
+  wmWindow *win = CTX_wm_window(t->context);
+  if (!win || !ELEM(win->modalcursor, WM_CURSOR_DEFAULT, WM_CURSOR_EDIT)) {
+    return;
+  }
+  /* Unlike validSnap alone, a live target excludes stored multi-snap points.
+   * Reuse the translation solver, including its native sampling interval. */
+  const bool hit = !(t->flag & T_INPUT_IS_VALUES_FINAL) && !hasNumInput(&t->num) &&
+                   !(t->modifiers & (MOD_EDIT_SNAP_SOURCE | MOD_SNAP_FORCED)) &&
+                   transform_snap_is_active(t) && (t->tsnap.status & SNAP_TARGET_FOUND) &&
+                   (t->tsnap.target_type & SCE_SNAP_TO_GEOM) && validSnap(t);
+  const int cursor = hit ? WM_CURSOR_EDIT : WM_CURSOR_DEFAULT;
+  if (win->modalcursor != cursor) {
+    WM_cursor_modal_set(win, cursor);
   }
 }
 

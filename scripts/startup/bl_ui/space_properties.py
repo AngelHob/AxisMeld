@@ -79,9 +79,9 @@ class PROPERTIES_HT_header(Header):
 
             layout.prop(view, "search_filter", icon='VIEWZOOM', text="")
 
-        layout.separator_spacer()
-
-        layout.popover(panel="PROPERTIES_PT_options", text="")
+        if not common_search:
+            layout.separator_spacer()
+            layout.popover(panel="PROPERTIES_PT_options", text="")
 
 
 def has_hidden_tabs(space, tabs=tabs_attr_infos):

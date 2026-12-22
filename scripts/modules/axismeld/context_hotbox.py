@@ -24,7 +24,7 @@ def component_menu(node):
                     ('vertex', 'Vertex', 'selection.vertex_mode', 'W'),
                     ('face', 'Face', 'selection.face_mode', 'S'),
                     ('object', 'Object Mode', 'mode.object', 'NE'))]
-    children.append(node(COMPONENT_ROOT + '.vertex_face', 'command', 'Pick Face Corners…',
+    children.append(node(COMPONENT_ROOT + '.vertex_face', 'command', 'Vertex Face',
                          command='selection.vertex_face_pick', direction='SW'))
     children.append(node(COMPONENT_ROOT + '.multi', 'command', 'Multi',
                          command='selection.multi_component', direction='SE'))

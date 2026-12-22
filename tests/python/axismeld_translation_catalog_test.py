@@ -48,13 +48,26 @@ class TranslationCatalogTests(unittest.TestCase):
         self.assertIn('重新', zh['*', 'Isolated geometry changed, restart the cut'])
         self.assertIn('选择集', zh['*', 'Objects duplicated, but set identities could not be updated'])
 
-    def test_maya_context_overrides_are_in_the_public_menus_only(self):
+    def test_maya_context_overrides_cover_known_current_and_legacy_labels(self):
         from axismeld import translations_maya
         nodes = list(walk(default_catalog()))
-        for prefixes, overrides in ((('tools.',), translations_maya.TOOL_LABELS),
-                                    (('context.', 'maya.', 'm3.'), translations_maya.MENU_LABELS)):
+        # Keep the old labels translatable for saved menus. A further disappearance
+        # or a return to an old caption must still be reviewed explicitly.
+        legacy_tools = {
+            'Along Normals', 'Discrete Move', 'Discrete Rotate', 'Edge Slide', 'Live Object Axis',
+            'Normal', 'Prevent Negative Scale', 'Selection', 'Set To Edge', 'Set To Face',
+            'Set To Object', 'Set To Point', 'Set to Component', 'Snap Scale',
+        }
+        legacy_menus = {
+            'Even Anchor Tangents', 'Lighting', 'Lock Normals', 'Project Curve on mesh',
+            'Retopologize', 'Shading', 'Spherical Harmonics', 'Split Mesh with Projected Curve',
+            'Split mesh with projected curve', 'Subdiv Proxy', 'Unlock Normals', 'Zero Pivot',
+        }
+        for prefixes, overrides, legacy in (
+                (('tools.',), translations_maya.TOOL_LABELS, legacy_tools),
+                (('context.', 'maya.', 'm3.'), translations_maya.MENU_LABELS, legacy_menus)):
             actual = {node['label'] for node in nodes if node['id'].startswith(prefixes)}
-            self.assertEqual(sorted(overrides.keys() - actual), [])
+            self.assertEqual(overrides.keys() - actual, legacy)
         extensions = next(n for n in nodes if n['id'] == 'internal.blender')
         blender_labels = {n['label'] for n in walk(extensions['children']) if n['id'].startswith('m3.')}
         self.assertFalse(blender_labels & translations_maya.MENU_LABELS.keys())

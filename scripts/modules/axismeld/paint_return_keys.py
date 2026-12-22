@@ -30,6 +30,15 @@ def install(maps, bindings):
                 args.get('region_type', 'WINDOW') != 'WINDOW'):
             continue
         items = content['items']
+        # The inherited Draw brush popup runs before the viewport hotbox. Keep the
+        # native row and picker available without overriding a remap or other shelf.
+        hotbox = bindings.get('hotbox.open')
+        if (name == _DRAW and hotbox and hotbox.get('type') == 'SPACE' and
+                hotbox.get('value') == 'PRESS' and not any(hotbox.get(mod) for mod in _MODS)):
+            popup = ('wm.call_asset_shelf_popover', {'type': 'SPACE', 'value': 'PRESS'},
+                     {'properties': [('name', 'VIEW3D_AST_brush_gpencil_paint')]})
+            if popup in items:
+                items[items.index(popup)] = (*popup[:2], dict(popup[2], active=False))
         items[:] = [row for row in items if row[0] != _OP]
         for command in TOOL_ROOTS:
             event = bindings.get(command)

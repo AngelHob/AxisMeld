@@ -69,6 +69,67 @@ def state():
                     tuple(tuple(row) for row in o.matrix_world)) for o in C.scene.objects))
 
 
+def common_delete_key(window):
+    from bl_ui import space_axismeld_layer_bar as bar, space_axismeld_layer_membership as membership
+
+    props = next(a for a in window.screen.areas if a.type == 'PROPERTIES')
+    region = next(r for r in props.regions if r.type == 'WINDOW')
+    scale = C.preferences.system.ui_scale
+    x = region.x + round(126 * scale)
+    y = region.y + round(.26 * region.height - 83 * scale)
+
+    def send(button, shift=False):
+        window.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+        yield from range(2)
+        for value in ('PRESS', 'RELEASE'):
+            window.event_simulate(type=button, value=value, x=x, y=y, shift=shift)
+            yield
+        yield from range(3)
+
+    seen = []
+    operator = membership.AXISMELD_OT_review_layers
+    original = operator.draw
+
+    def draw(self, context):
+        seen.append((self.action, tuple(item.name for item in self.layers)))
+        original(self, context)
+
+    before = state()
+    operator.draw = draw
+    try:
+        yield from send('DEL')
+        assert not seen
+        yield from send('LEFTMOUSE')
+        with C.temp_override(window=window, area=props, region=region):
+            selected = bar._identity(window.view_layer.layer_collection.children['Collection'])
+            assert bar._display(C).selected == {selected}
+        yield from send('DEL', shift=True)
+        assert not seen
+        # A temporary add-on owns the same key only inside this isolated test.
+        maps = C.window_manager.keyconfigs
+        addon = maps.addon.keymaps.new(name='Property Editor', space_type='PROPERTIES')
+        binding = addon.keymap_items.new('screen.frame_offset', 'DEL', 'PRESS', head=True)
+        binding.properties.delta = 3
+        frame = window.scene.frame_current
+        try:
+            maps.update()
+            yield from range(3)
+            yield from send('DEL')
+            assert not seen and window.scene.frame_current == frame + 3
+        finally:
+            addon.keymap_items.remove(binding)
+            maps.update()
+            window.scene.frame_set(frame)
+        yield from range(3)
+        yield from send('DEL')
+        assert seen and set(seen) == {('DELETE', ('Collection',))}, seen
+        yield from send('ESC')
+        assert state() == before
+    finally:
+        operator.draw = original
+    print('OUTLINER_CASE Delete requires hover and selection, opens review, Escape retains objects', flush=True)
+
+
 def common_rows(window):
     from bl_ui import space_axismeld_dock as dock, space_axismeld_layer_bar as bar
     from bl_ui.space_axismeld_layer_edit import _button_origin
@@ -122,6 +183,79 @@ def common_rows(window):
         assert list(dock._direct_collections(root, cube)) == [original, extra, excluded]
     print('OUTLINER_CASE direct links, color, stale popup and selection', flush=True)
     yield from common_order(window, area, region, extra)
+    yield from common_delete(window, area, region)
+
+
+def common_delete(window, area, region):
+    from bl_ui import space_axismeld_layer_membership as membership, space_axismeld_layer_bar as bar
+    from types import SimpleNamespace
+
+    def override():
+        return C.temp_override(window=window, area=area, region=region)
+
+    def key(code):
+        for value in ('PRESS', 'RELEASE'):
+            window.event_simulate(type=code, value=value, x=region.x + 35, y=region.y + 60)
+            yield
+        yield from range(4)
+
+    root = window.scene.collection
+    layer = window.view_layer
+    # The original Collection has a child. Its child also occurs under the root.
+    # Another collection is shared between two scenes, with one path per view.
+    shared = bpy.data.collections.new('Shared across scenes')
+    other = bpy.data.scenes['Other'].collection
+    root.children.link(shared)
+    other.children.link(shared)
+    layer.update()
+    yield from range(3)
+    with override():
+        assert area.type == 'PROPERTIES' and membership._allowed(C)
+        for protected in ('Collection', 'New Details', shared.name):
+            item = layer.layer_collection.children[protected]
+            token = bar._identity(item)
+            op = SimpleNamespace(action='DELETE', token=token, request=bar._request(C, item),
+                                 source=membership._source(C, 'DELETE', token))
+            try:
+                membership._plan(C, op)
+            except ValueError as error:
+                assert protected in str(error), error
+            else:
+                raise AssertionError(protected)
+    for populated in (False, True):
+        collection = bpy.data.collections.new('Delete Test')
+        root.children.link(collection)
+        if populated:
+            member = bpy.data.objects.new('Preserved', None)
+            collection.objects.link(member)
+        layer.update()
+        yield from range(3)
+        with override():
+            item = layer.layer_collection.children[collection.name]
+            state = bar._display(C, write=True)
+            state.row = bar._identity(item)
+            token = '' if populated else state.row
+            kwargs = dict(action='DELETE', token=token, request=bar._request(C, item) if token else '',
+                          source=membership._source(C, 'DELETE', token))
+            review = bpy.ops.axismeld.review_layers
+            assert review('INVOKE_DEFAULT', **kwargs) == {'RUNNING_MODAL'}
+        yield from range(3)
+        if populated:
+            collection.name = 'Changed after review'
+            collection.objects.link(window.scene.objects['Cube'])
+            yield from key('RET')
+            assert collection.name in root.children and member.name in collection.objects
+            collection.objects.unlink(window.scene.objects['Cube'])
+            with override():
+                assert review('INVOKE_DEFAULT', **kwargs) == {'RUNNING_MODAL'}
+            yield from range(3)
+        name = collection.name
+        yield from key('RET')
+        assert name not in bpy.data.collections and name not in root.children
+        if populated:
+            assert member.name in root.objects and member.users_collection == (root,)
+    assert shared.name in root.children and shared.name in other.children
+    print('OUTLINER_CASE Common deletion, protected paths, stale confirmation and retained objects', flush=True)
 
 
 def common_order(window, area, region, extra):
@@ -162,7 +296,21 @@ def common_order(window, area, region, extra):
         yield from send(grip, target, button, 'RELEASE')
         expected = [start[1], start[0], *start[2:]] if button == 'LEFTMOUSE' else start
         assert order() == expected and [child.collection for child in parent.children] == start
-    print('OUTLINER_CASE second-row camera and sibling grips', flush=True)
+    # Release over a different control in the target card, never a grip/name.
+    for button, source, target in (('LEFTMOUSE', first, second - 3), ('MIDDLEMOUSE', second, first + 3)):
+        # No preceding hover on the grip. A queued press can arrive while
+        # the previous camera button still owns the highlight.
+        yield from send(camera, source)
+        yield from send(grip, source, button, 'PRESS')
+        yield from send(camera, target)
+        if button == 'LEFTMOUSE':
+            with C.temp_override(window=window):
+                bpy.ops.screen.screenshot(filepath=str(ROOT / 'common-drop.png'))
+        yield from send(camera, target, button, 'RELEASE')
+        expected = [start[1], start[0], *start[2:]] if button == 'LEFTMOUSE' else start
+        assert order() == expected and [child.collection for child in parent.children] == start
+        assert not start[0].hide_render and not extra.hide_render
+    print('OUTLINER_CASE second-row camera, sibling grips and full-row targets', flush=True)
     yield from local_visibility(window, area, region, start, second, send)
 
 
@@ -329,6 +477,39 @@ def suite():
     finally:
         ui._draw_tree_presets = original
     assert state() == before
+    from bl_ui import space_axismeld_channel_points as points, space_axismeld_channel_controls as controls
+    calls = []
+    labels = set()
+    draw, label = points.draw, controls.row_label
+
+    def draw_points(layout, context):
+        if context.area.type == 'PROPERTIES' and context.mode == 'EDIT_MESH':
+            calls.append('vertex data')
+        draw(layout, context)
+
+    def title(mode, name, axis, compact):
+        result = label(mode, name, axis, compact)
+        if C.area.type == 'PROPERTIES':
+            labels.add(result)
+        return result
+
+    view = next(a for a in window.screen.areas if a.type == 'VIEW_3D' and a.axismeld_active_view_region)
+    points.draw, controls.row_label = draw_points, title
+    try:
+        with C.temp_override(window=window, area=view, region=view.axismeld_active_view_region):
+            assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+        yield from range(5)
+        with C.temp_override(window=window):
+            bpy.ops.screen.screenshot(filepath=str(ROOT / 'common-vertices.png'))
+        with C.temp_override(window=window, area=view, region=view.axismeld_active_view_region):
+            assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+        yield from range(4)
+        assert not calls and {(f'{name} {axis}', True)
+                              for name in ('Translate', 'Rotate', 'Scale') for axis in 'XYZ'} <= labels
+    finally:
+        points.draw, controls.row_label = draw, label
+    print('OUTLINER_CASE full transform labels and no mesh data foldout', flush=True)
+    yield from common_delete_key(window)
     yield from common_rows(window)
 
 

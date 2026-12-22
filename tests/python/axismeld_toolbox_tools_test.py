@@ -57,13 +57,67 @@ class Grouping(unittest.TestCase):
         self.assertEqual(project([None, (), (None,), None], FIXED, '', {}), ({}, []))
 
 
+class Feedback(unittest.TestCase):
+    def test_no_slot_and_live_selection(self):
+        from axismeld.toolbox_tools import fixed_buttons
+        for key in ('select_box', 'select_lasso', 'select_circle', 'move'):
+            keys = fixed_buttons(TOOLBOX, 'builtin.' + key)
+            self.assertEqual(keys[0], 'select_box' if key == 'move' else key)
+            self.assertEqual(keys[1:], 'move rotate scale | transform toggle | quad focus | fit'.split())
+
+    def test_q_cycle_and_interruptions(self):
+        from axismeld.toolbox_tools import select_step
+        box, lasso, circle = ('builtin.select_box', 'builtin.select_lasso', 'builtin.select_circle')
+        prev = None
+        active = box
+        for n, expected in enumerate((box, lasso, circle, box)):
+            prev = select_step(prev, 1, active, n * .1, .4, True)
+            self.assertEqual(prev[1], expected)
+            active = expected
+        for args in ((2, box, .4, .4, True), (1, circle, .4, .4, True),
+                     (1, box, .4, .4, False), (1, box, 1.2, .4, True)):
+            self.assertEqual(select_step(prev, *args)[1], box)
+
+    def test_q_previous_event_trigger_failure_and_hotbox(self):
+        from axismeld.toolbox_tools import end_select_sequence, select_press
+        end_select_sequence()
+        self.addCleanup(end_select_sequence)
+        active = NS(idname='builtin.select_lasso')
+        identity = NS(as_pointer=lambda: 42)
+        context = NS(window=identity, area=identity, region=identity, mode='OBJECT', active_object=None,
+                     workspace=NS(session_uid=1, tools=NS(from_space_view3d_mode=lambda *a, **k: active)),
+                     preferences=NS(inputs=NS(mouse_double_click_time=500)))
+        q = NS(type_prev='Q', value_prev='RELEASE')
+
+        def activate(name):
+            active.idname = name
+            return {'FINISHED'}
+
+        with patch('time.monotonic', return_value=11.0):
+            select_press(context, q, activate)
+            self.assertEqual(active.idname, 'builtin.select_box')
+            select_press(context, q, activate)
+            self.assertEqual(active.idname, 'builtin.select_lasso')
+            select_press(context, NS(type_prev='LEFTMOUSE', value_prev='RELEASE'), activate)
+            self.assertEqual(active.idname, 'builtin.select_box')
+            select_press(context, q, lambda name: {'CANCELLED'})
+            select_press(context, q, activate)
+            self.assertEqual(active.idname, 'builtin.select_box')
+            end_select_sequence()
+            select_press(context, q, activate)
+            self.assertEqual(active.idname, 'builtin.select_box')
+            context.mode = 'EDIT_MESH'
+            select_press(context, q, activate)
+            self.assertEqual(active.idname, 'builtin.select_box')
+
+
 class Adapter(unittest.TestCase):
     def setUp(self):
         # Load only the real toolbar functions; unrelated Blender operators need a host.
         path = ROOT / 'scripts/startup/bl_ui/space_axismeld_layout.py'
         tree = ast.parse(path.read_text(encoding='utf8'))
-        wanted = {'_mode_tools', '_mode_button', '_mode_tool_valid', 'toolbox_region',
-                  '_shelf_builtin_key', 'AXISMELD_MT_toolbox_group', 'TOPBAR_PT_axismeld_toolbox'}
+        wanted = {'toolbox_key_available', '_mode_tools', '_mode_button', '_mode_tool_valid', 'toolbox_region',
+                  '_shelf_builtin_key', '_selection_menu', 'AXISMELD_MT_toolbox_group', 'TOPBAR_PT_axismeld_toolbox'}
         action = next(node for node in tree.body if getattr(node, 'name', '') == 'AXISMELD_OT_shelf_action')
         execute = next(method for method in action.body if getattr(method, 'name', '') == 'execute')
         wanted.add('_double_click_hint')
@@ -125,7 +179,14 @@ class Adapter(unittest.TestCase):
         self.tools.clear()
         self.assertFalse(valid(self.source, props))
 
-    def test_single_column_and_long_press(self):
+    def test_hidden_tool_is_no_longer_a_toolbar_drag_source(self):
+        self.ui['_recent_item'] = lambda *args, **kw: tool('builtin.measure')
+        available = self.ui['toolbox_key_available']
+        self.assertFalse(available(self.ctx, 'measure'))
+        self.assertTrue(available(self.ctx, 'select_lasso'))
+        self.assertFalse(self.calls)
+
+    def test_single_column_has_only_general_buttons(self):
         calls = []
         def op(name, **kw):
             props = NS()
@@ -133,22 +194,39 @@ class Adapter(unittest.TestCase):
             return props
         layout = NS(column=lambda **kw: layout, context_string_set=lambda *a: None,
                     operator_menu_hold=op, operator=op, separator=lambda **kw: None)
-        self.ui.update(_button=lambda *a, **kw: None, _recent_button=lambda *a: None)
+        keys = []
+        self.ui.update(_button=lambda *a, **kw: keys.append(a[3]), _recent_item=lambda *a, **kw: None)
         panel = self.ui['TOPBAR_PT_axismeld_toolbox']
         self.assertEqual((panel.bl_space_type, panel.bl_region_type), ('TOPBAR', 'TOOLS'))
         panel.draw(NS(layout=layout), self.ctx)
         self.assertEqual(len(self.calls), 1)
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(calls[0][1]['menu'], 'AXISMELD_MT_toolbox_group')
-        self.assertTrue(calls[0][1]['depress'])
-        self.assertEqual(calls[0][1]['icon'], 'TOOL_SETTINGS')
-        self.assertFalse(hasattr(calls[0][2], 'axismeld_shelf_key'))
-        self.ctx.button_operator = calls[0][2]
-        self.ui['AXISMELD_MT_toolbox_group'].draw(NS(layout=layout), self.ctx)
-        self.assertEqual([op.toolbox_id for _, _, op in calls[2:]], ['builtin.bevel', 'addon.test'])
+        self.assertFalse(self.ui['_mode_tools'](self.source, groups=False)[1])
+        self.assertEqual(calls, [])
+        self.assertEqual(keys, 'select_box move rotate scale transform toggle quad focus fit'.split())
+
+    def test_selection_menu_order_and_stale_source(self):
+        self.tools = [tuple(map(tool, ('builtin.select_circle', 'builtin.select_box', 'builtin.select_lasso')))]
+        _, rows, _, stamp = self.ui['_mode_tools'](self.source)
+        self.assertFalse(rows)
+        ops = []
+
+        def op(name, **kw):
+            item = NS(key='', recent='', axismeld_shelf_index=-1)
+            ops.append(item)
+            return item
+
+        layout = NS(operator=op)
+        self.ctx.button_operator = NS(key='select_box', toolbox_source=stamp, axismeld_toolbox_button=True)
+        menu = self.ui['AXISMELD_MT_toolbox_group']
+        menu.draw(NS(layout=layout), self.ctx)
+        self.assertEqual([op.toolbox_id for op in ops],
+                         ['builtin.select_box', 'builtin.select_lasso', 'builtin.select_circle'])
+        for item in ops:
+            self.assertTrue(self.ui['_mode_tool_valid'](self.source, item))
         self.ctx.mode = 'OBJECT'
-        self.ui['AXISMELD_MT_toolbox_group'].draw(NS(layout=layout), self.ctx)
-        self.assertEqual(len(calls), 4)
+        menu.draw(NS(layout=layout), self.ctx)
+        self.assertEqual(len(ops), 3)
+        self.assertFalse(self.ui['_mode_tool_valid'](self.source, ops[0]))
 
     def test_activate_and_double_click_in_current_mode_only(self):
         _, _, active, stamp = self.ui['_mode_tools'](self.source)

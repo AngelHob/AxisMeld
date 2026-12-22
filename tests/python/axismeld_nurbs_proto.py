@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Run in an isolated factory process with the optional extension already enabled.
+"""Run in an isolated factory process with the bundled or optional CAD runtime active.
 
 Use --background --offline-mode --python-exit-code 1 --python <this file>
 -- --output <directory> [--module bl_ext.<repo>.nurbs_modeling], or call run()
@@ -23,9 +23,15 @@ def _package(bpy, module):
         module = names[0]
     pkg = sys.modules[module]
     manifest = Path(pkg.__file__).with_name('blender_manifest.toml')
-    with manifest.open('rb') as stream:
-        info = tomllib.load(stream)
-    assert info['version'] == '0.20.1', info['version']
+    if module == 'axismeld_nurbs':
+        expected = Path(sys.prefix).resolve() / 'lib' / 'site-packages' / module
+        assert manifest.parent.resolve() == expected and not manifest.exists()
+        assert 'NURBS Proto 0.20.1' in (expected / 'AXISMELD.txt').read_text(encoding='utf-8')
+        assert not pkg.hints.NPROTO_AP_preferences.is_registered
+    else:
+        with manifest.open('rb') as stream:
+            info = tomllib.load(stream)
+        assert info['version'] == '0.20.1', info['version']
     assert hasattr(bpy.context.scene, 'nproto_settings')
     assert pkg.toolgroups.VIEW3D_MT_nproto_tools.is_registered
     assert pkg.toolgroups.VIEW3D_PT_nproto_surfaces.is_registered
@@ -142,6 +148,52 @@ def _partial_failure(bpy, solid, target):
         layer.update()
 
 
+def _iges_roundtrip(bpy, pkg, solid, target, result):
+    """Check actual IGES geometry and a partial write against the last valid file."""
+    from unittest.mock import patch
+
+    if target.exists() or target.is_symlink():
+        raise FileExistsError(target)
+    options = dict(filepath=str(target), unit='MM', use_selection=True, curves=False,
+                   mode='SOLIDS', check_existing=False)
+    assert bpy.ops.nproto.export_iges(**options) == {'FINISHED'}
+    baseline = target.read_bytes()
+    assert baseline.splitlines()[-1][72:73] == b'T'
+    result['iges_sha256'] = sha256(baseline).hexdigest()
+    layer = bpy.context.view_layer
+    existing = set(bpy.data.objects.keys())
+    assert bpy.ops.nproto.import_iges(filepath=str(target), join=True, curves=False) == {'FINISHED'}
+    layer.update()
+    imported, = bpy.context.selected_objects
+    assert set(bpy.data.objects.keys()) - existing == {imported.name} and imported.data != solid.data
+    result['iges'] = _geometry(pkg, imported, 3, True)
+    solid.select_set(True)
+    assert set(bpy.context.selected_objects) == {solid, imported}
+    assert bpy.ops.nproto.export_iges(**options) == {'FINISHED'}
+    # A one-body rewrite can be byte-identical to the first round-trip file.
+    both_bodies = target.read_bytes()
+    assert len(both_bodies) > len(baseline)
+    files = set(target.parent.iterdir())
+    exporter = pkg.iges_export.IgesExporter
+    body = exporter.body
+
+    def fail_one(self, obj):
+        if obj == imported:
+            raise ValueError('Injected IGES body failure')
+        return body(self, obj)
+
+    with patch.object(exporter, 'body', fail_one):
+        try:
+            bpy.ops.nproto.export_iges(**options)
+        except RuntimeError as exc:
+            assert imported.name in str(exc) and 'Injected IGES body failure' in str(exc), exc
+        else:
+            raise AssertionError(f'Partial export succeeded, overwritten={target.read_bytes() != both_bodies}')
+    assert target.read_bytes() == both_bodies
+    assert set(target.parent.iterdir()) == files
+    result['iges_partial_failure_preserved'] = True
+
+
 def _workflow(bpy, pkg, step, blend, result):
     ctx = bpy.context
     assert not bpy.data.filepath and ctx.mode == 'OBJECT' and set(ctx.scene.objects.keys()) == {
@@ -188,6 +240,8 @@ def _workflow(bpy, pkg, step, blend, result):
     imported, = ctx.selected_objects
     assert set(bpy.data.objects.keys()) - existing == {imported.name} and imported.data != solid.data
     result['imported'] = _geometry(pkg, imported, 3, True)
+    if pkg.__name__ == 'axismeld_nurbs':
+        _iges_roundtrip(bpy, pkg, imported, step.with_suffix('.igs'), result)
     assert _cube(bpy) == cube
     assert bpy.ops.wm.save_as_mainfile(filepath=str(blend), check_existing=False) == {'FINISHED'}
     assert bpy.ops.wm.open_mainfile(filepath=str(blend), load_ui=False, use_scripts=False) == {'FINISHED'}

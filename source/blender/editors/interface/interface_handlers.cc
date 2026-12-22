@@ -101,6 +101,7 @@
 #include "CLG_log.h"
 
 #include "WM_api.hh"
+#include "WM_keymap.hh"
 #include "WM_tool_handoff.hh"
 #include "WM_toolsystem.hh"
 #include "WM_types.hh"
@@ -6470,6 +6471,89 @@ static bool axismeld_order_enabled(const Button *but)
            (BUT_DISABLED | BUT_INACTIVE | UI_HIDDEN | UI_SCROLLED | UI_SEARCH_FILTER_NO_MATCH));
 }
 
+static bool axismeld_layer_delete_bound(bContext *C,
+                                         const HandleButtonData &data,
+                                         const wmEvent *event)
+{
+  wmWindow *win = data.window;
+  for (auto *handlers :
+       {&data.region->runtime->handlers, &data.area->handlers, &win->runtime->handlers})
+  {
+    for (wmEventHandler &handler : *handlers) {
+      if (handler.type != WM_HANDLER_TYPE_KEYMAP || (handler.flag & WM_HANDLER_DO_FREE) ||
+          (handler.poll && !handler.poll(win, data.area, data.region, event)))
+      {
+        continue;
+      }
+      wmEventHandler_KeymapResult maps;
+      WM_event_get_keymaps_from_handler(
+          data.wm, win, reinterpret_cast<wmEventHandler_Keymap *>(&handler), &maps);
+      for (int i = 0; i < maps.keymaps_len; i++) {
+        wmKeyMap *map = maps.keymaps[i];
+        if (!WM_keymap_poll(C, map)) {
+          continue;
+        }
+        for (const wmKeyMapItem &item : map->items) {
+          if (item.type != EVT_DELKEY || (item.flag & KMI_INACTIVE)) {
+            continue;
+          }
+          /* Stock panel actions poll for an object and check the hovered
+           * modifier, constraint or list only on invoke. None owns this name. */
+          if (item.id > 0 && !(item.flag & KMI_USER_MODIFIED) &&
+              STR_ELEM(item.idname,
+                       "UI_OT_view_item_delete",
+                       "OBJECT_OT_modifier_remove",
+                       "OBJECT_OT_shaderfx_remove",
+                       "CONSTRAINT_OT_delete",
+                       "SCENE_OT_remove_compositor_effect"))
+          {
+            continue;
+          }
+          wmEvent match = *event;
+          match.val = item.val;
+          if (WM_event_match(&match, &item)) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
+static bool axismeld_layer_delete_review(bContext *C, Button *but, const wmEvent *event)
+{
+  if (event->type != EVT_DELKEY || event->val != KM_PRESS || event->modifier ||
+      event->keymodifier || (event->flag & WM_EVENT_IS_REPEAT) ||
+      !axismeld_layer_name_button(but) || !axismeld_order_enabled(but))
+  {
+    return false;
+  }
+  const HandleButtonData &data = *but->active;
+  if (!axismeld_point_context(C, data) || data.region->regiontype != RGN_TYPE_WINDOW ||
+      button_find_mouse_over_ex(data.region, event->xy, false, false, nullptr, nullptr) != but)
+  {
+    return false;
+  }
+  const auto source = button_context_string_get(but, "axismeld_delete_selection");
+  if (!source || source->is_empty()) {
+    return false;
+  }
+  /* Never shadow an applicable shortcut in this editor, including add-ons. */
+  if (axismeld_layer_delete_bound(C, data, event)) {
+    return false;
+  }
+  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_review_layers", true);
+  if (!ot || !WM_operator_poll_context(C, ot, wm::OpCallContext::InvokeDefault)) {
+    return false;
+  }
+  PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
+  RNA_enum_set_identifier(C, props, "action", "DELETE");
+  RNA_string_set(props, "source", source->c_str());
+  handle_afterfunc_add_operator_ex(ot, &props, wm::OpCallContext::InvokeDefault, nullptr);
+  return true;
+}
+
 static bool axismeld_order_begin(bContext *C, Button *but, const wmEvent *event)
 {
   HandleButtonData &data = *but->active;
@@ -6538,7 +6622,49 @@ static std::optional<StringRefNull> axismeld_order_target(const Button *but,
   }
   const Button *hit = button_find_mouse_over_ex(
       data.region, drag.xy, false, false, nullptr, nullptr);
-  if (!hit || hit->block != but->block) {
+  if (hit && hit->block != but->block) {
+    return std::nullopt;
+  }
+  const int y = drag.xy[1] - data.region->winrct.ymin;
+  if (drag.kind == "LAYER" && data.region->regiontype == RGN_TYPE_WINDOW) {
+    /* Only a grip or a name can start a drag. Once captured, the entire
+     * Common card is a drop zone, including blank space and child controls.
+     * Its own context identifies the sibling group even after a redraw. */
+    const int x = drag.xy[0] - data.region->winrct.xmin;
+    if (!channel_stack_hit(data.region, but->block, drag.xy)) {
+      return std::nullopt;
+    }
+    for (const Button &card : but->block->buttons()) {
+      if (card.type != ButtonType::Roundbox ||
+          !button_context_string_get(&card, "axismeld_collection_row"))
+      {
+        continue;
+      }
+      button_to_pixelrect(&rect, data.region, but->block, &card);
+      if (x < rect.xmin || x >= rect.xmax || y < rect.ymin || y >= rect.ymax) {
+        continue;
+      }
+      const auto stamp = button_context_string_get(&card, "axismeld_order_stamp");
+      const auto key = button_context_string_get(&card, "axismeld_order_key");
+      if (!stamp || drag.stamp != stamp->c_str() || !key || key->is_empty() ||
+          drag.source == key->c_str())
+      {
+        return std::nullopt;
+      }
+      /* Dropping on the center of the next row should move past it. */
+      const int offset = y - BLI_rcti_cent_y(&rect);
+      before = std::abs(offset) <= std::max(1, int(UI_SCALE_FAC)) ?
+                   drag.xy[1] > data.dragstarty :
+                   offset > 0;
+      const int edge[2] = {drag.xy[0],
+                           data.region->winrct.ymin + (before ? rect.ymax - 1 : rect.ymin)};
+      if (region_contains_point_px(data.region, edge) &&
+          channel_stack_hit(data.region, but->block, edge))
+      {
+        return key;
+      }
+      return std::nullopt;
+    }
     return std::nullopt;
   }
   const auto target = axismeld_order_key(hit, drag);
@@ -6546,7 +6672,6 @@ static std::optional<StringRefNull> axismeld_order_target(const Button *but,
     return std::nullopt;
   }
   button_to_pixelrect(&rect, data.region, hit->block, hit);
-  const int y = drag.xy[1] - data.region->winrct.ymin;
   before = y * 2 >= rect.ymin + rect.ymax;
   /* Do not accept an insertion edge clipped by the pane boundary. */
   const int edge[2] = {drag.xy[0],
@@ -13133,7 +13258,8 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
     {
       return WM_UI_HANDLER_BREAK;
     }
-    if (!block_is_menu(block) && (shelf_button_event(C, event, but) ||
+    if (!block_is_menu(block) && (axismeld_layer_delete_review(C, but, event) ||
+                                  shelf_button_event(C, event, but) ||
                                   dock_category_event(C, event, but, region))) {
       data->cancel = true;
       button_activate_exit(C, but, data, false, false);
@@ -15894,6 +16020,21 @@ static int region_handler(bContext *C, const wmEvent *event, void * /*userdata*/
   }
 
   if (retval == WM_UI_HANDLER_CONTINUE) {
+    /* A fast press can precede the next hover update. Only acquire an enabled
+     * Common grip here, never interrupt a text field or another modal control. */
+    if (ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE) && event->val == KM_PRESS && !event->modifier &&
+        !event->keymodifier && region->regiontype == RGN_TYPE_WINDOW &&
+        channel_stack_host(CTX_wm_area(C), region) && !CTX_wm_region_popup(C) &&
+        (!but || (but->active && but->active->state == BUTTON_STATE_HIGHLIGHT)))
+    {
+      Button *hit = button_find_mouse_over_ex(region, event->xy, false, false, nullptr, nullptr);
+      if (hit != but && axismeld_layer_order_grip(hit) && !hit->active &&
+          axismeld_order_enabled(hit))
+      {
+        handle_button_activate(C, region, hit, BUTTON_ACTIVATE_OVER);
+        but = region_find_active_but(region);
+      }
+    }
     /* On fast motion the previous row's hover may have just ended, with a press
      * already queued before the next hover update. Hit-test the actual press,
      * then let the normal handler take care of release, cancellation and undo. */

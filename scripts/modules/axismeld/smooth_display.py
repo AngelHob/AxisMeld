@@ -13,13 +13,11 @@ from bpy.types import Operator
 from .modeling_mesh import SMOOTH_DISPLAY
 
 _owned = {}
-_issued = {}
 
 
 @persistent
 def _clear(_unused):
     _owned.clear()
-    _issued.clear()
 
 
 def _signature(obj, mod, *, level=None):
@@ -27,7 +25,14 @@ def _signature(obj, mod, *, level=None):
     return (obj.data.session_uid, mod.name, mod.persistent_uid, mod.subdivision_type,
             mod.levels if level is None else level, mod.render_levels, mod.quality, mod.show_render, mod.show_in_editmode,
             mod.show_only_control_edges, mod.use_creases, mod.use_limit_surface,
-            mod.use_custom_normals, mod.use_adaptive_subdivision, mod.boundary_smooth)
+            mod.use_custom_normals, mod.use_adaptive_subdivision, mod.boundary_smooth,
+            getattr(mod, 'axismeld_preview', False))
+
+
+def _owns(obj, mod):
+    # Levels Viewport is user-editable. Snapshot consumers still use the full signature.
+    return (mod.type == 'SUBSURF' and obj.session_uid in _owned and
+            _signature(obj, mod, level=0) == _owned[obj.session_uid])
 
 
 def _member(context, obj):
@@ -47,10 +52,8 @@ def _member(context, obj):
         return obj, None
     if len(obj.modifiers) == 1:
         mod = obj.modifiers[0]
-        if mod.type == 'SUBSURF' and obj.session_uid in _owned:
-            signature = _signature(obj, mod)
-            if signature == _owned[obj.session_uid] or signature in _issued.get(obj.session_uid, ()):
-                return obj, mod
+        if _owns(obj, mod):
+            return obj, mod
     return None
 
 
@@ -90,7 +93,7 @@ def _can_show_cage(context, obj):
             obj.display_type != 'BOUNDS' and not obj.data.shape_keys)
 
 
-def _allowed(context, mode, target):
+def _allowed(context, mode, target, *, check_size=True):
     if target is None:
         return False
     obj, mod = target
@@ -101,14 +104,14 @@ def _allowed(context, mode, target):
     render = context.scene.render
     if render.use_simplify and render.simplify_subdivision == 0:
         return False
-    if context.mode == 'OBJECT' and not _fits(obj.data, mod.levels if mod else 2):
+    if check_size and context.mode == 'OBJECT' and not _fits(obj.data, mod.levels if mod else 2):
         return False
     return not mod or not mod.show_viewport or mod.show_on_cage != (mode == 'SMOOTH')
 
 
 def _limit(level):
     # Four quads per input corner at level two, sixteen at level three.
-    return 62_500 if level == 3 else 250_000
+    return 250_000 // (4 ** max(0, level - 2)) if level > 0 else 0
 
 
 def _fits(mesh, level=2):
@@ -142,7 +145,7 @@ def _fits_batch(targets, *, edit):
             size = len(mesh.loops)
         if not 0 < size <= _limit(level):
             return False
-        corners += size * (4 if level == 3 else 1)
+        corners += size * (4 ** max(0, level - 2))
         if vertices > 250_000 or edges > 300_000 or corners > 250_000:
             return False
     return True
@@ -167,11 +170,12 @@ def _changes(context, mode):
             return ()
         if mod and mod.show_viewport and mod.show_on_cage == (mode == 'SMOOTH'):
             continue
-        if not _allowed(context, mode, (obj, mod)):
+        if not _allowed(context, mode, (obj, mod), check_size=False):
             return ()
         changes.append((obj, mod))
-    if (mode != 'BASE' and context.mode == 'OBJECT' and
-            not _fits_batch(((obj, mod.levels if mod else 2) for obj, mod in changes), edit=False)):
+    # Let existing previews reach execute for an explicit budget diagnostic after manual edits.
+    if (mode != 'BASE' and context.mode == 'OBJECT' and not any(mod for _, mod in changes) and
+            not _fits_batch(((obj, 2) for obj, _ in changes), edit=False)):
         return ()
     return tuple(changes)
 
@@ -188,6 +192,8 @@ def _switch(obj, mod, mode):
         mod = obj.modifiers.new('AxisMeld Preview ' + token_hex(6), 'SUBSURF')
         try:
             mod.show_render = False
+            if hasattr(mod, 'axismeld_preview'):
+                mod.axismeld_preview = True
             mod.levels = 2
             mod.show_in_editmode = True
             mod.show_on_cage = mode == 'SMOOTH'
@@ -195,8 +201,7 @@ def _switch(obj, mod, mode):
             if (mod.show_render or mod.levels != 2 or not mod.show_in_editmode or
                     not mod.show_viewport or mod.show_on_cage != (mode == 'SMOOTH')):
                 raise ValueError
-            _owned[obj.session_uid] = _signature(obj, mod)
-            _issued.pop(obj.session_uid, None)
+            _owned[obj.session_uid] = _signature(obj, mod, level=0)
         except Exception:
             obj.modifiers.remove(mod)
             raise
@@ -224,11 +229,10 @@ def _restore_batch(touched):
             if previous is None:
                 # This exact RNA handle was created in the current operation.
                 obj.modifiers.remove(mod)
-                for table, old in zip((_owned, _issued), registration):
-                    if old is None:
-                        table.pop(obj.session_uid, None)
-                    else:
-                        table[obj.session_uid] = old
+                if registration is None:
+                    _owned.pop(obj.session_uid, None)
+                else:
+                    _owned[obj.session_uid] = registration
             else:
                 mod.show_viewport, mod.show_on_cage = previous
                 restored &= (mod.show_viewport, mod.show_on_cage) == previous
@@ -244,16 +248,19 @@ def _apply_batch(operator, context, changes):
         operator.report({'WARNING'}, 'Use a preview in a single scene')
         return {'CANCELLED'}
     mode = operator.mode
-    if mode != 'BASE' and context.mode == 'EDIT_MESH':
+    if mode != 'BASE':
         levels = [(obj, mod.levels if mod else 2) for obj, mod in changes]
-        if not _fits_batch(levels, edit=True):
-            operator.report({'WARNING'}, 'Selection exceeds the viewport subdivision preview limit or has no faces')
+        if any(level == 0 for _, level in levels):
+            operator.report({'WARNING'}, 'Set Levels Viewport to at least 1 to show subdivision')
+            return {'CANCELLED'}
+        if not _fits_batch(levels, edit=context.mode == 'EDIT_MESH'):
+            operator.report({'WARNING'}, 'Preview exceeds the mesh budget or has no faces. Lower Levels Viewport')
             return {'CANCELLED'}
     touched = []
     try:
         for obj, mod in changes:
             previous = (mod.show_viewport, mod.show_on_cage) if mod else None
-            registration = _owned.get(obj.session_uid), _issued.get(obj.session_uid)
+            registration = _owned.get(obj.session_uid)
             actual = _switch(obj, mod, mode)
             touched.append((obj, actual, previous, registration))
         if mode == 'BOTH':

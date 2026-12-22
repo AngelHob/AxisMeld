@@ -138,6 +138,28 @@ class AXISMELD_OT_select_all_bones(Operator):
         return adapter.run(context, self.command, invoke=False)
 
 
+class AXISMELD_OT_playback_fallback(Operator):
+    bl_idname = 'axismeld.playback_fallback'
+    bl_label = 'Play or Pause in Other 3D Modes'
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        from axismeld.keymap import PLAYBACK_MAPS
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        return (getattr(context.area, 'type', '') == 'VIEW_3D' and
+                getattr(context.region, 'type', '') == 'WINDOW' and
+                context.mode in PLAYBACK_MAPS and is_maya_panel(context))
+
+    def invoke(self, context, event):
+        from axismeld import viewport_time
+        from axismeld.keymap import PLAYBACK, playback_key_free
+        if (event.value != 'PRESS' or event.is_repeat or context.window.modal_operators or
+                not playback_key_free(context, event) or not viewport_time.available(context, PLAYBACK)[0]):
+            return {'PASS_THROUGH'}
+        return viewport_time.run(context, PLAYBACK)
+
+
 class AXISMELD_OT_bone_command(Operator):
     """Restrict Pose shortcuts to bone commands, timeline navigation and native pies."""
     bl_idname = 'axismeld.bone_command'
@@ -186,10 +208,10 @@ class AXISMELD_OT_command(Operator):
     def poll(cls, context):
         return adapter.modeling_adapter.menu_context(context)
 
-    def _run(self, context, invoke, keyboard_tool_session=False):
+    def _run(self, context, invoke, keyboard_tool_session=False, select_event=None):
         try:
             result = adapter.run(context, self.command, invoke=invoke,
-                                 keyboard_tool_session=keyboard_tool_session)
+                                 keyboard_tool_session=keyboard_tool_session, select_event=select_event)
         except (ValueError, RuntimeError) as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
@@ -322,6 +344,12 @@ class AXISMELD_OT_command(Operator):
             return {'CANCELLED'}
         if keyboard and self.command == 'display.wire_overlay' and viewport_actions.shading_block(context, self.command):
             return {'PASS_THROUGH'}
+        if (self.command == 'tool.select' and keyboard and event.type == 'Q' and
+                not (event.ctrl or event.shift or event.alt or event.oskey or event.hyper) and
+                context.mode in {'OBJECT', 'EDIT_MESH'} and context.window_manager.keyconfigs.active.name == PRESET_NAME):
+            from bl_ui.space_axismeld_layout import is_maya_panel
+            if is_maya_panel(context):
+                return self._run(context, True, keyboard_tool_session=True, select_event=event)
         return self._run(context, True, keyboard_tool_session=keyboard)
 
 
@@ -468,6 +496,9 @@ class AXISMELD_OT_hotbox_refresh(Operator):
 
     def execute(self, context):
         wm = context.window_manager
+        # A chord can end with Q release too. Opening its popup breaks the tap sequence.
+        from axismeld.toolbox_tools import end_select_sequence
+        end_select_sequence()
         wm.axismeld_hotbox_snapshot = ''
         try:
             if self.modeling_menu:
@@ -587,7 +618,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
 
     hotbox_tap_seconds: FloatProperty(
         name='Hotbox Tap Threshold', default=0.4, min=0.1, max=1.0,
-        description='Maximum tap duration for view switching or playback in Pose, Sculpt and Grease Pencil modes')
+        description='Maximum tap duration for switching views')
 
     hotbox_style: EnumProperty(
         name='Hotbox Style', items=(('rows', 'Zones and Menu Rows', ''),
@@ -714,7 +745,7 @@ classes = (*append_polygon.classes, *quad_draw.classes, *tab_stroke.classes, *ed
            *interaction_keys.displacement_preview.classes,
            *interaction_keys.step_selected_key.classes, *control_target.classes, *pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
            AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
-           AXISMELD_OT_select_all_bones, AXISMELD_OT_bone_command, AXISMELD_OT_command,
+           AXISMELD_OT_select_all_bones, AXISMELD_OT_bone_command, AXISMELD_OT_playback_fallback, AXISMELD_OT_command,
            AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch, AXISMELD_OT_hotbox_history,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
            *hotkey_keyboard.classes, *hotkey_assign.classes, *marking_files.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,

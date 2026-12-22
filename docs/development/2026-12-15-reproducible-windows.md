@@ -21,7 +21,7 @@
 
 ## 使用流程
 
-在可信的完整 AxisMeld Git 源码根目录运行 PowerShell 7。先按[依赖及工具链步骤](../BUILD_AND_DELIVERY.md)获取固定提交、Git LFS 内容和匹配的 `lib/windows_x64`。把支持所选生成器的 CMake 和 CTest 放入当前进程的 PATH，也可给 `build` 传入 `--cmake` 的完整路径。默认使用 Visual Studio 18 2026，Visual Studio 17 2022 通过 `--generator` 显式指定。工作目录选短路径，位于源码外且尚不存在。
+在可信的完整 AxisMeld Git 源码根目录运行 PowerShell 7。先按[依赖及工具链步骤](../BUILD_AND_DELIVERY.md)获取固定提交、Git LFS 内容和匹配的 `lib/windows_x64`。把支持所选生成器的 CMake 和 CTest 放入当前进程的 PATH，也可给 `build` 传入 `--cmake` 的完整路径。默认使用 Visual Studio 18 2026，Visual Studio 17 2022 通过 `--generator` 显式指定。工作目录选短路径，位于源码外且尚不存在。 0.1.3 起还需按[内置 CAD 交付](2026-12-22-cad-delivery.md)设置 `$env:AXISMELD_CAD_INPUTS`，下面两条打包命令使用该目录。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -38,6 +38,7 @@ $receipt = Join-Path $build 'build-receipt.json'
 $binary = (Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json).binarySha256
 python -B $tool package --source $sha --work $delivery --binary-sha256 $binary `
   --candidate (Join-Path $build 'candidate') --build-receipt $receipt `
+  --cad-inputs $env:AXISMELD_CAD_INPUTS `
   --tag $tag --rehearsal
 ```
 
@@ -48,6 +49,7 @@ $previousTag = (Get-Content -Raw tools/testing_site/config.json | ConvertFrom-Js
 $previousSource = (git rev-parse ($previousTag + '^{commit}')).Trim()
 python -B $tool package --source $sha --work $delivery --binary-sha256 $binary `
   --candidate (Join-Path $build 'candidate') --build-receipt $receipt `
+  --cad-inputs $env:AXISMELD_CAD_INPUTS `
   --tag $tag --previous-tag $previousTag --previous-source $previousSource
 ```
 

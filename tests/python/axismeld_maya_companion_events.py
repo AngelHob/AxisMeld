@@ -708,25 +708,20 @@ def suite():
         check(state()[:3]==before[:3],label+' single Undo did not restore empty Object scene')
         print('PASS actual Maya creation main action and single Undo',label,flush=True)
 
-    # All four Maya Soft/Hard entries stay in their real ordinary submenu.
+    # All four Maya Soft/Hard entries appear in the secondary marking ring.
     before=seed('object');yield from settle(5);yield from start(point=midpoint)
     picture=capture('maya-normals-parent')
     text,_=locate(picture,(0,0,picture.shape[1],picture.shape[0]),'Soften/Harden Edges')
     event('MOUSEMOVE','NOTHING',((text[0]+text[2])/2,(text[1]+text[3])/2),shift=True)
     yield from settle(8)
     picture=capture('maya-normals-child')
-    parent=companion_rect(picture)
-    child=companion_rect(picture,exclude=parent)
-    # The first child row touches its radial parent. Its background can merge
-    # at that y, so identify all four texts within the independently observed
-    # child x-column rather than dropping the touching first row.
-    child=(child[0],0,child[2],picture.shape[0])
+    child=(0,0,picture.shape[1],picture.shape[0])
     for label in ('Toggle Soft Edge Display','Harden Edge','Soften/Harden Edges','Soften Edge'):
         locate(picture,child,label)
     event('ESC',shift=True);event('ESC','RELEASE',shift=True)
     event('RIGHTMOUSE','RELEASE',shift=True);event('LEFT_SHIFT','RELEASE')
     yield from settle(7)
-    check(state()==before and not list(win.modal_operators),'Soften/Harden grey directory cancelled with mutation')
+    check(state()==before and not list(win.modal_operators),'Soften/Harden ring cancelled with mutation')
 
     # Workflow placeholder release is never a global-preference toggle.
     for label in ('Interactive Creation','Exit On Completion'):

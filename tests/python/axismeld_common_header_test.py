@@ -15,6 +15,14 @@ class Layout:
         self.calls = parent.calls if parent else []
         self.context = {}
         self.rows = []
+        self.gaps = []
+        self.options = []
+
+    def separator(self, *, factor):
+        self.gaps.append(factor)
+
+    def popover(self, *, panel, text):
+        self.options.append((panel, text))
 
     def row(self, **kwargs):
         child = Layout(self)
@@ -77,6 +85,21 @@ class CommonHeaderTest(unittest.TestCase):
             invoke = self.controls.AXISMELD_OT_channel_controls.invoke
             self.assertEqual(invoke(speed, self.context, NS(shift=True)), {'FINISHED'})
             save.assert_called_once_with(self.context, self.controls.Settings(speed=0.1))
+
+    def test_outer_gaps_and_options_stay_in_the_same_header_group(self):
+        for width in (200, 279, 450, 720):
+            with self.subTest(width=width):
+                self.context.region.width = width
+                header = Layout()
+                self.assertTrue(self.controls.draw_common_search(header, self.context))
+                line, = header.rows
+                self.assertEqual(line.options, [('PROPERTIES_PT_options', '')])
+                left, right = line.gaps
+                self.assertGreater(left, 0)
+                self.assertEqual(left, right)
+                search, mode, speed, curve = header.calls
+                self.assertGreaterEqual(search.row.ui_units_x, 2)
+                self.assertEqual((mode.row.ui_units_x, curve.row.ui_units_x), (1.0, 1.0))
 
     def test_scaled_narrow_header_with_manipulators_off(self):
         self.context.preferences.system.ui_scale = 2.0

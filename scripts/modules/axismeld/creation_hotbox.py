@@ -31,9 +31,12 @@ PLACEMENT = {
 }
 PLACEMENT_HINT = 'Drag to place supported polygon primitives. Options and unsupported shapes still use the 3D Cursor.'
 EXIT_HINT = 'End placement after one primitive. Otherwise continue placing primitives until you exit or switch tools.'
-CREATE_MENU_COMMANDS = {
+CREATE_WORKFLOW_ROWS = {
     CREATE_MENU + '.interactive_creation': INTERACTIVE,
     CREATE_MENU + '.exit_on_completion': EXIT_AFTER,
+}
+CREATE_MENU_COMMANDS = {
+    **CREATE_WORKFLOW_ROWS,
     CREATE_MENU + '.platonic': 'mesh.create_platonic',
     CREATE_MENU + '.pyramid': 'mesh.create_pyramid',
     CREATE_MENU + '.prism': 'mesh.create_prism',
@@ -46,8 +49,7 @@ CREATE_MENU_COMMANDS = {
     CREATE_MENU + '.polygon_display_all.backface_culling_on': 'display.backface_culling_on',
     CREATE_MENU + '.polygon_display_all.backface_culling_off': 'display.backface_culling_off',
 }
-CREATE_WORKFLOW_INDICATORS = frozenset({CREATE_MENU + '.interactive_creation',
-                                       CREATE_MENU + '.exit_on_completion'})
+CREATE_WORKFLOW_INDICATORS = frozenset(CREATE_WORKFLOW_ROWS)
 
 # Keep native dimensions and tessellation; only Disc needs an explicit filled topology.
 # Torus has no enter_editmode RNA property and retains Blender's preference behavior.

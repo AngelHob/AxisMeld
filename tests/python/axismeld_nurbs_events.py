@@ -15,6 +15,7 @@ import traceback
 import bpy
 
 from axismeld import menubar_runtime
+from bl_ui import space_axismeld_cad as cad
 from bl_ui import space_axismeld_dock as dock
 from bl_ui import space_axismeld_menubar as bar
 
@@ -65,7 +66,12 @@ def _suite(enable):
     tests = runpy.run_path(str(Path(__file__).with_name('axismeld_nurbs_proto.py')))
     cube = tests['_cube'](bpy)
     original = C.window_manager.keyconfigs.active.name
-    mod = enable()
+    addons = tuple(a.module for a in C.preferences.addons)
+    mod = enable() if enable else 'axismeld_nurbs'
+    if not enable:
+        assert mod not in sys.modules
+    assert bpy.ops.axismeld.cad_mode(enable=True, source=cad._source(C)) == {'FINISHED'}
+    assert cad.active(C)
     yield from _wait(18)
     pkg = tests['_package'](bpy, mod)
     assert tests['_inputs'](bpy, pkg)['addon_available']
@@ -74,10 +80,22 @@ def _suite(enable):
     page = item['label']
     token = menubar_runtime.source_token(C)
     assert token and page == 'NURBS Proto'
+    assert hasattr(bpy.types, 'VIEW3D_MT_nproto_tools')
+    assert ('axismeld_nurbs' not in sys.modules) == bool(enable)
+    for name, label in (('VIEW3D_MT_axismeld_cad', 'cad'), ('VIEW3D_MT_nproto_tools', 'proto')):
+        _event('MOUSEMOVE', 'NOTHING')
+        yield from _wait(3)
+        assert bpy.ops.wm.call_menu(name=name) in ({'FINISHED'}, {'INTERFACE'})
+        yield from _wait()
+        _grab(label)
+        yield from _tap('ESC')
     assert bpy.ops.axismeld.dock_page(page=page, token=token) == {'FINISHED'}
     yield from _wait(20)
     assert dock._current(C.area) == page, dock._current(C.area)
     _grab('surfaces')
+    assert cad.active(C)
+    assert bpy.ops.axismeld.cad_mode(enable=False, source=cad._source(C)) == {'FINISHED'}
+    assert not cad.active(C)
 
     rv = C.space_data.region_3d
     rv.view_location = (30, 15, 5)
@@ -112,13 +130,18 @@ def _suite(enable):
     tests['_inputs'](bpy, pkg)
     assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
     yield from _wait()
-    assert bpy.ops.preferences.addon_disable(module=mod) == {'FINISHED'}
-    yield from _wait()
-    assert not _entries() and not dock.nurbs_available()
-    assert bpy.ops.axismeld.dock_page(page=page, token=token) == {'CANCELLED'}
+    if enable:
+        assert bpy.ops.preferences.addon_disable(module=mod) == {'FINISHED'}
+        yield from _wait()
+        assert not _entries() and not dock.nurbs_available()
+        assert not hasattr(bpy.types, 'VIEW3D_MT_nproto_tools')
+        assert bpy.ops.axismeld.dock_page(page=page, token=token) == {'CANCELLED'}
+    else:
+        assert dock.nurbs_available() and not cad.active(C)
+        assert tuple(a.module for a in C.preferences.addons) == addons
     assert C.window_manager.keyconfigs.active.name == original
     assert tests['_cube'](bpy) == cube
-    _grab('disabled')
+    _grab('disabled' if enable else 'after-exit')
 
 
 def start(enable):

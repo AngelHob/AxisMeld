@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Run one NURBS Proto case with an isolated local extension on Windows x64."""
+"""Exercise the bundled CAD runtime or a legacy extension in an isolated Windows x64 profile."""
 
 import argparse
 import hashlib
@@ -49,10 +49,17 @@ def _inside(bpy):
             or not Path(bpy.app.tempdir).resolve().is_relative_to(root)
             or bpy.app.background != (case != 'events')):
         raise RuntimeError('Run the standalone NURBS integration test in a fresh profile')
+    builtin = os.environ['AXISMELD_NURBS_BUILTIN'] == '1'
     if case == 'events':
-        runpy.run_path(str(TESTS / 'axismeld_nurbs_events.py'))['start'](lambda: _enable(bpy, root))
+        enable = None if builtin else lambda: _enable(bpy, root)
+        runpy.run_path(str(TESTS / 'axismeld_nurbs_events.py'))['start'](enable)
         return
-    module = _enable(bpy, root)
+    if builtin:
+        from axismeld import cad_runtime
+        assert cad_runtime.ensure(), cad_runtime.error()
+        module = 'axismeld_nurbs'
+    else:
+        module = _enable(bpy, root)
     if case == 'workflow':
         runpy.run_path(str(TESTS / 'axismeld_nurbs_proto.py'))['run'](root / 'run', module=module)
     else:
@@ -66,22 +73,26 @@ def _inside(bpy):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', type=Path, required=True, help='AxisMeld.exe')
-    parser.add_argument('--archive', type=Path, required=True, help='Original Windows x64 release ZIP')
+    provider = parser.add_mutually_exclusive_group(required=True)
+    provider.add_argument('--archive', type=Path, help='Original Windows x64 release ZIP')
+    provider.add_argument('--builtin', action='store_true', help='Test the shipped CAD files without installation')
     parser.add_argument('--output', type=Path, required=True, help='New test directory')
     parser.add_argument('--case', choices=MARKERS, required=True)
     args = parser.parse_args()
     program = args.blender.resolve(strict=True)
-    source = args.archive.resolve(strict=True)
     root = args.output.absolute()
     root.mkdir(parents=True, exist_ok=False)
     root = root.resolve(strict=True)
-    prepare = runpy.run_path(str(TESTS.parents[1] / 'tools/axismeld/prepare_nurbs_proto.py'))['prepare']
-    digest = prepare(source, root / ARCHIVE)
+    digest = ''
+    if not args.builtin:
+        prepare = runpy.run_path(str(TESTS.parents[1] / 'tools/axismeld/prepare_nurbs_proto.py'))['prepare']
+        digest = prepare(args.archive.resolve(strict=True), root / ARCHIVE)
     sys.path.insert(0, str(TESTS))
     from axismeld_test_environment import isolated_environment
 
     env = isolated_environment(root)
     env.update(AXISMELD_NURBS_CASE=args.case, AXISMELD_NURBS_DIGEST=digest,
+               AXISMELD_NURBS_BUILTIN=str(int(args.builtin)),
                LOCALAPPDATA=str(root), PYTHONUTF8='1')
     log = root / 'events.log'
     command = [str(program), '--factory-startup', '--offline-mode', '--disable-autoexec']

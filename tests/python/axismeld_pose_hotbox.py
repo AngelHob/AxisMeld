@@ -118,8 +118,8 @@ def shot(label):
         assert bpy.ops.screen.screenshot(filepath=str(path)) == {'FINISHED'} and path.stat().st_size
 
 
-def event(kind, value='PRESS'):
-    win.event_simulate(type=kind, value=value, x=position[0], y=position[1])
+def event(kind, value='PRESS', **mods):
+    win.event_simulate(type=kind, value=value, x=position[0], y=position[1], **mods)
 
 
 def move(rect=None):
@@ -177,19 +177,33 @@ def snapshot():
 
 def playback_pair(label, *, native=False, key='SPACE', reverse=False):
     assert not win.screen.is_animation_playing
+    if not native:
+        yield from move()
+        for playing in (False, True):
+            marker = len(playback)
+            event('SPACE')
+            yield from settle(1)
+            assert active() and win.screen.is_animation_playing == playing
+            event('SPACE', 'RELEASE')
+            yield from settle()
+            assert not active() and win.screen.is_animation_playing == playing and len(playback) == marker
+            event('V', alt=True)
+            event('V', 'RELEASE', alt=True)
+            yield from settle()
+            assert playback[marker:] == (['stop'] if playing else ['start'])
+            assert win.screen.is_animation_playing != playing
+        passed(label)
+        return
     yield from move()
     marker = len(playback)
     if reverse:
         C.scene.frame_set(150)
     for step in (1, 2):
         event(key)
-        yield from settle(20 if native else 1)
-        if native:
-            assert win.screen.is_animation_playing == (step == 1) and not active(), (label, playback, modal())
-            if step == 1 and reverse:
-                assert 0 < C.scene.frame_current < 150, (label, C.scene.frame_current)
-        elif step == 1:
-            assert active() and not win.screen.is_animation_playing and len(playback) == marker
+        yield from settle(20)
+        assert win.screen.is_animation_playing == (step == 1) and not active(), (label, playback, modal())
+        if step == 1 and reverse:
+            assert 0 < C.scene.frame_current < 150, (label, C.scene.frame_current)
         event(key, 'RELEASE')
         yield from settle(12)
         assert win.screen.is_animation_playing == (step == 1), (label, step, playback, modal())
@@ -322,9 +336,20 @@ def restore(name):
     configs.update()
     yield from settle(12)
     item = binding(name)
-    assert item.active and item.type == 'SPACE' and not item.is_user_modified
+    assert item.active == (BASELINE or name != 'Frames') and item.type == 'SPACE' and not item.is_user_modified
     if name == 'Frames':
         assert not item.properties.reverse and not item.properties.is_property_set('reverse')
+
+
+def no_space_without_pose(label):
+    yield from move()
+    marker = len(playback)
+    event('SPACE')
+    yield from settle(1)
+    event('SPACE', 'RELEASE')
+    yield from settle()
+    assert len(playback) == marker and not win.screen.is_animation_playing and not modal()
+    passed(label)
 
 
 def no_space(label):
@@ -341,6 +366,26 @@ def no_space(label):
 
 
 def overrides():
+    if not BASELINE:
+        assert not binding('Frames').active
+        yield from change('Frames', 'active', True)
+        yield from playback_pair('Frames explicitly enabled', native=True)
+        yield from change('Frames', 'type', 'F20')
+        yield from playback_pair('Frames new key', native=True, key='F20')
+        yield from restore('Frames')
+        yield from change('Frames', 'active', True)
+        try:
+            yield from change('Frames', 'reverse', True)
+            yield from playback_pair('Frames reversed', native=True, reverse=True)
+        finally:
+            binding('Frames').properties.property_unset('reverse')
+        yield from restore('Frames')
+        for prop, value in (('active', False), ('type', 'F20')):
+            yield from change('AxisMeld Hotbox', prop, value)
+            yield from no_space('hotbox override ' + prop)
+            yield from restore('AxisMeld Hotbox')
+        yield from escape('default Frames disabled')
+        return
     yield from change('Frames', 'active', False)
     yield from no_space('Frames disabled')
     yield from restore('Frames')
@@ -421,7 +466,7 @@ def conflict(addon, name='Pose'):
                 yield from settle()
                 event('SPACE', 'RELEASE')
             else:
-                assert win.screen.is_animation_playing
+                assert BASELINE and win.screen.is_animation_playing
                 event('SPACE', 'RELEASE')
                 yield from settle()
                 event('SPACE')
@@ -429,10 +474,11 @@ def conflict(addon, name='Pose'):
                 event('SPACE', 'RELEASE')
             yield from settle(15)
             assert marker == len(received) and not active() and not win.screen.is_animation_playing
-            passed('Frames precedes 3D View')
-            yield from change('Frames', 'active', False)
-            yield from probe('3D View after disabled Frames')
-            yield from restore('Frames')
+            owner = 'Frames' if BASELINE else 'AxisMeld Hotbox'
+            passed(owner + ' precedes 3D View')
+            yield from change(owner, 'active', False)
+            yield from probe('3D View after disabled ' + owner)
+            yield from restore(owner)
         else:
             yield from probe('addon Pose' if addon else 'user Pose')
     finally:
@@ -473,7 +519,7 @@ def playback_interleaving():
 
 
 def playback_boundaries():
-    """One input stream, with real playback callbacks on every accepted tap."""
+    """Tap, hold and cancellation must never create playback callbacks."""
     yield from move()
     initial = snapshot()
     marker = len(playback)
@@ -497,7 +543,7 @@ def playback_boundaries():
     assert workspace.get(key) == 1
     workspace[key] = 0
     try:
-        yield from playback_pair('untagged layout', native=True)
+        yield from no_space('untagged layout')
     finally:
         workspace[key] = 1
     yield from settle()
@@ -506,16 +552,19 @@ def playback_boundaries():
     old_threshold = prefs.hotbox_tap_seconds
     marker = len(playback)
     try:
-        for threshold, expected in ((.1, False), (1., True)):
+        for threshold in (.1, 1.):
             prefs.hotbox_tap_seconds = threshold
             event('SPACE')
             yield from settle(8)
             assert active() and not win.screen.is_animation_playing and len(playback) == marker
             event('SPACE', 'RELEASE')
             yield from settle(8)
-            assert not active() and win.screen.is_animation_playing == expected, (threshold, playback)
-            assert playback[marker:] == (['start'] if expected else [])
+            assert not active() and not win.screen.is_animation_playing and len(playback) == marker
         passed('custom threshold on both sides of default')
+        event('V', alt=True)
+        event('V', 'RELEASE', alt=True)
+        yield from settle()
+        assert win.screen.is_animation_playing and playback[marker:] == ['start']
         event('SPACE')
         yield from settle(4)
         assert active() and win.screen.is_animation_playing
@@ -524,9 +573,8 @@ def playback_boundaries():
         event('SPACE', 'RELEASE')
         yield from settle(10)
         assert not modal() and win.screen.is_animation_playing and playback[marker:] == ['start']
-        event('SPACE')
-        yield from settle(1)
-        event('SPACE', 'RELEASE')
+        event('V', alt=True)
+        event('V', 'RELEASE', alt=True)
         yield from settle()
         assert not modal() and not win.screen.is_animation_playing and playback[marker:] == ['start', 'stop']
         passed('playback survives cancelled hold')
@@ -590,7 +638,7 @@ def suite():
         with override():
             assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'} and C.mode == 'EDIT_ARMATURE'
         yield from settle(28)
-        yield from playback_pair('edit armature', native=True)
+        yield from no_space_without_pose('edit armature')
         with override():
             assert bpy.ops.object.mode_set(mode='POSE') == {'FINISHED'} and C.mode == 'POSE'
         yield from preset('Blender')

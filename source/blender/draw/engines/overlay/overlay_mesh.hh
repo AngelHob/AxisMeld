@@ -40,6 +40,17 @@
 
 namespace blender::draw::overlay {
 
+inline bool axismeld_edge_styles_enabled(const Resources &res, const State &state)
+{
+  const DRWContext *ctx = DRW_context_get();
+  return ctx->mode == DRWContext::VIEWPORT && ctx->evil_C && !state.hide_overlays &&
+         !state.v3d->localvd && !state.clipping_plane_count && !res.is_selection() &&
+         !state.is_depth_only_drawing && !state.is_material_select && !state.is_image_render &&
+         !state.is_viewport_image_render && ELEM(state.ctx_mode, CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) &&
+         ED_view3d_axismeld_edge_style(state.v3d, ctx->depsgraph, nullptr) &&
+         ED_view3d_axismeld_maya_panel(ctx->evil_C);
+}
+
 constexpr int overlay_edit_text = V3D_OVERLAY_EDIT_EDGE_LEN | V3D_OVERLAY_EDIT_FACE_AREA |
                                   V3D_OVERLAY_EDIT_FACE_ANG | V3D_OVERLAY_EDIT_EDGE_ANG |
                                   V3D_OVERLAY_EDIT_INDICES;
@@ -61,6 +72,8 @@ class Meshes : Overlay {
   PassSimple edit_mesh_weight_ps_ = {"Edit Weight"};
 
   PassSimple edit_mesh_edges_ps_ = {"Edges"};
+  bool edge_styles_ = false;
+  int4 edge_mask_ = int4(0);
   PassSimple edit_mesh_faces_ps_ = {"Faces"};
   PassSimple edit_mesh_cages_ps_ = {"Cages"}; /* Same as faces but with a different offset. */
   PassSimple edit_mesh_verts_ps_ = {"Verts"};
@@ -134,6 +147,8 @@ class Meshes : Overlay {
     const bool is_wire_shading_mode = (state.v3d->shading.type == OB_WIRE);
 
     uint4 data_mask = data_mask_get(edit_flag);
+    edge_styles_ = axismeld_edge_styles_enabled(res, state);
+    edge_mask_ = int4(data_mask);
 
     float backwire_opacity = (state.xray_flag_enabled) ? 0.5f : 1.0f;
     float face_alpha = (show_face_overlay_) ? 1.0f : 0.0f;
@@ -411,7 +426,19 @@ class Meshes : Overlay {
 
     {
       gpu::Batch *geom = DRW_mesh_batch_cache_get_edit_edges(mesh);
+      const bool styled = edge_styles_ && !ob_ref.is_dupli() &&
+                          ED_view3d_axismeld_edge_style(state.v3d, DRW_context_get()->depsgraph, ob);
+      if (styled) {
+        /* Input flags occupy one byte. The ninth mask bit requests screen-space dashes;
+         * keep raw sharp flags for classification but suppress the cyan outer stripe. */
+        int4 mask = edge_mask_;
+        mask.y = (mask.y & ~VFLAG_EDGE_SHARP) | 0x100;
+        edit_mesh_edges_ps_.push_constant("data_mask", mask);
+      }
       edit_mesh_edges_ps_.draw_expand(geom, GPU_PRIM_TRIS, 2, 1, res_handle);
+      if (styled) {
+        edit_mesh_edges_ps_.push_constant("data_mask", edge_mask_);
+      }
       if (selected && select_edge_ && selected->totedgesel) {
         selected_occluded_ps_.draw_expand(geom, GPU_PRIM_TRIS, 2, 1, res_handle);
         has_occluded_batch_ = true;

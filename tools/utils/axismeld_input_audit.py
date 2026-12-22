@@ -182,6 +182,11 @@ def editor_items(name, native, bindings):
 
 def paint_items(name, native, bindings):
     items = list(native)
+    if name == 'Grease Pencil Draw Mode':
+        popup = ('wm.call_asset_shelf_popover', press('SPACE'),
+                 {'properties': [('name', 'VIEW3D_AST_brush_gpencil_paint')]})
+        if popup in items:
+            items[items.index(popup)] = (*popup[:2], dict(popup[2], active=False))
     for key, command in zip('QWER', ('tool.select', 'transform.move', 'transform.rotate', 'transform.scale')):
         # Protect brush and panel shortcuts. Only the original tool cycle or Draw's R goes second.
         index = next((i for i, (op, event, _) in enumerate(items)
@@ -429,6 +434,16 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
         elif name in {'Armature', 'Pose', 'Particle'}:
             if current is None or not mode_order_matches(name, current['items'], content['items'], bindings):
                 errors.append(f'{name} native fallback or command order changed')
+        elif name == 'Frames':
+            # Keep an independent expectation: no other keys, properties or row order may change.
+            original = ('screen.animation_play', press('SPACE'), None)
+            expected = list(content['items'])
+            if expected.count(original) != 1:
+                errors.append('expected one unmodified Frames Space playback key')
+            else:
+                expected[expected.index(original)] = (*original[:2], {'active': False})
+                if current != dict(content, items=expected):
+                    errors.append('only the original Frames Space playback row should be inactive')
         elif name in TIMELINE_MAPS:
             if current != dict(content, items=timeline_items(name, content['items'], bindings)):
                 errors.append(f'timeline map changed outside the reviewed additions: {name}')
@@ -488,7 +503,7 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
                 'Shift+Space still toggles the asset shelf where the 3D View content-region poll rejects Maximize Panel.',
                 'Pose retains the ordered native keymap after its scoped overrides, including Weight Paint fallbacks.',
                 'Same-map RMB native fallback and Shift+RMB create/model dispatch are intentional; verify runtime predicates.',
-                'Shared Frames Space and mode/3D View overlaps need handler order and poll; equality is not proof of a bug.',
+                'Frames Space playback stays inactive. Mode/3D View overlaps need handler order and poll.',
                 'Alt+LMB DOUBLE_CLICK edgering_select is removed by current PRESS ownership; requires modal event verification.',
                 'Measure X ruler_remove is removed by reserved-X ownership; DEL remains. Classify before changing.',
                 'Reference same_notation/event_definition compares inputs only, not operation equivalence or release behavior.',

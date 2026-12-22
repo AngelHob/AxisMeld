@@ -12,10 +12,10 @@
     "bindings_including_aliases": 134,
     "base_maps": 283,
     "generated_maps": 286,
-    "protected_maps_checked": 173,
+    "protected_maps_checked": 172,
     "inherited_items": 582,
-    "removed_items": 63,
-    "owned_auxiliary_items": 121,
+    "removed_items": 64,
+    "owned_auxiliary_items": 122,
     "inactive_templates": 17
   },
   "bindings": [
@@ -6286,7 +6286,7 @@
     },
     {
       "command": "selection.vertex_face_pick",
-      "label": "Pick Face Corners…",
+      "label": "Vertex Face",
       "input": "Alt+F9",
       "event": {
         "type": "F9",
@@ -6345,7 +6345,7 @@
       ],
       "reference_comparison": "same_notation",
       "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
-      "difference": "Temporary corner selection on one visible edit mesh. Return vertices, edges or faces with 1/2/3 or copy colors on an existing corner layer.",
+      "difference": "Pick corners per face. Shift toggles, Ctrl removes",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {
@@ -13039,7 +13039,7 @@
       ],
       "reference_comparison": "same_event_definition",
       "interaction": "Tap toggles quad; hold opens main menu; center mouse dispatches Views; Space/owned release/cancel: G/MT groups.",
-      "difference": "Hold for the hotbox and configurable center menus (Views by default). Tap to switch views unless disabled in Keymap preferences. In Pose, Sculpt, Grease Pencil Draw and Grease Pencil Edit modes, tap the default Space key to play or stop animation.",
+      "difference": "Hold for the hotbox and configurable center menus (Views by default). Tap to switch views in modeling modes unless disabled in Keymap preferences. Use Alt+V for playback.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {
@@ -15397,7 +15397,9 @@
         "type": "SPACE",
         "value": "PRESS"
       },
-      "properties": null,
+      "properties": {
+        "active": false
+      },
       "status": "native_inherited_not_maya_verified"
     },
     {
@@ -26045,6 +26047,25 @@
       "status": "axismeld_owned_auxiliary"
     },
     {
+      "map": "3D View",
+      "context": {
+        "space_type": "VIEW_3D",
+        "region_type": "WINDOW"
+      },
+      "index": 105,
+      "operator": "axismeld.playback_fallback",
+      "event": {
+        "type": "V",
+        "value": "PRESS",
+        "alt": true,
+        "ctrl": false,
+        "shift": false,
+        "oskey": false
+      },
+      "properties": null,
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
       "map": "Graph Editor",
       "context": {
         "space_type": "GRAPH_EDITOR",
@@ -28887,6 +28908,27 @@
       "status": "removed_by_current_preset_review_if_needed"
     },
     {
+      "map": "Frames",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "operator": "screen.animation_play",
+      "event": {
+        "type": "SPACE",
+        "value": "PRESS"
+      },
+      "properties": null,
+      "ownership": {
+        "commands": [
+          "hotbox.open"
+        ],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
       "map": "Object Mode",
       "context": {
         "space_type": "EMPTY",
@@ -30380,7 +30422,7 @@
     "Shift+Space still toggles the asset shelf where the 3D View content-region poll rejects Maximize Panel.",
     "Pose retains the ordered native keymap after its scoped overrides, including Weight Paint fallbacks.",
     "Same-map RMB native fallback and Shift+RMB create/model dispatch are intentional; verify runtime predicates.",
-    "Shared Frames Space and mode/3D View overlaps need handler order and poll; equality is not proof of a bug.",
+    "Frames Space playback stays inactive. Mode/3D View overlaps need handler order and poll.",
     "Alt+LMB DOUBLE_CLICK edgering_select is removed by current PRESS ownership; requires modal event verification.",
     "Measure X ruler_remove is removed by reserved-X ownership; DEL remains. Classify before changing.",
     "Reference same_notation/event_definition compares inputs only, not operation equivalence or release behavior."

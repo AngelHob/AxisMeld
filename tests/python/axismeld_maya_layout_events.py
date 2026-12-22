@@ -384,7 +384,7 @@ def viewport_events(win):
                 sorted((sorted(map(co, f.verts)), f.select) for f in mesh.faces))
 
     yield from point(*pointer)
-    yield from toolbar(3, 'move')
+    yield from toolbar(1, 'move')
     yield from toolbar(0, 'select_box')
     with bpy.context.temp_override(window=win, area=view, region=content):
         obj = bpy.context.active_object
@@ -405,7 +405,7 @@ def viewport_events(win):
         bpy.ops.ed.undo_push(message='Maya workspace selected quad')
     assert bpy.ops.axismeld.shelf_drop(key='rotate', index=0) == {'FINISHED'}
     yield from settle()
-    for row, target in ((3, 'move'), (None, 'rotate')):
+    for row, target in ((1, 'move'), (None, 'rotate')):
         yield from at(0, 0)
         yield from tap('X', ctrl=True, shift=True)
         assert tool() == 'builtin.knife'

@@ -20,6 +20,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/axismeld'))
+import builtin_cad as cad
 import preview_version as preview
 
 sys.path.insert(0, str(ROOT / 'tools/utils'))
@@ -90,13 +91,19 @@ def check_source(args):
                      'CMakeLists.txt', 'build_files', 'source', 'intern', 'extern', 'scripts', 'release',
                      'locale', LIBRARY, 'COPYING', 'tools/utils/axismeld_native_preview_audit.py',
                      'tools/axismeld/windows_delivery.py', 'tools/axismeld/verify_windows_build.ps1',
-                     'tools/axismeld/preview_version.py',
+                     'tools/axismeld/preview_version.py', 'tools/axismeld/builtin_cad.py',
+                     'tools/axismeld/prepare_nurbs_proto.py', cad.LOCK,
                      'tests/python/axismeld_hotbox_ui_runner.py', 'tests/python/axismeld_test_environment.py'),
              'Uncommitted runtime, build or delivery changes')
     args.library = git(args.repo, 'rev-parse', args.source + ':' + LIBRARY).decode().strip()
     changes = git_paths(args, 'diff', '--no-renames', '--name-only', '-z', UPSTREAM, args.source, '--', 'scripts')
     tracked = git_paths(args, 'ls-tree', '-rz', '--name-only', args.source, '--', 'scripts',
                         'intern/cycles/blender/addon')
+    # Older releases predate bundled CAD. Always verify against the selected revision.
+    lock = git_paths(args, 'ls-tree', '-rz', '--name-only', args.source, '--', cad.LOCK)
+    args.cad_digest = git(args.repo, 'show', args.source + ':' + cad.LOCK).decode().strip() if lock else None
+    if 'scripts/modules/axismeld/cad_runtime.py' in tracked:
+        need(args.cad_digest and re.fullmatch('[a-f0-9]{64}', args.cad_digest), 'Missing CAD runtime digest')
     args.changed = sorted(changes & tracked)
     args.removed = changes - tracked
     # The installed Cycles Python module has its own source directory.
@@ -108,8 +115,15 @@ def check_source(args):
     args.script_blobs = blobs(args.repo, args.source, args.scripts.values())
 
 
-def verify_scripts(args, runtime):
+def version_directory(runtime):
     version, = (p for p in runtime.iterdir() if (p / 'scripts/modules').is_dir())
+    return version
+
+
+def verify_scripts(args, runtime, *, packaged=False, after_run=False):
+    version = version_directory(runtime)
+    if packaged and args.cad_digest:
+        cad.verify(version / cad.PACKAGE, args.cad_digest, after_run=after_run)
     installed = {p.relative_to(version).as_posix() for p in (version / 'scripts').rglob('*.py')}
     need(installed == args.scripts.keys(), 'Installed Python file set differs: ' +
          ', '.join(sorted(installed ^ args.scripts.keys())[:6]))
@@ -134,7 +148,7 @@ def audit_install(args, root, phase, archive=None):
         need(result['source_commit'] == args.source, 'Manifest source differs')
         if args.action == 'package':
             need(result['executable'] == PUBLIC_EXE, 'Expected a single public executable')
-    verify_scripts(args, root)
+    verify_scripts(args, root, packaged=phase != 'candidate')
     save(report, result)
     return result
 
@@ -269,7 +283,7 @@ def evidence(args):
     return result
 
 
-def make_manifest(args, selected, stage, proof):
+def make_manifest(args, selected, stage, proof, *, cad_bundle=None):
     source = args.source
     url = SOURCE_URL + source
     readme = f"""AxisMeld Windows x64
@@ -296,6 +310,12 @@ Preferences use portable unless BLENDER_USER_* overrides apply.
 This preview is based on a Blender development build. See copying.txt and license for terms.
 https://angelhob.github.io/AxisMeld/
 """
+    if cad_bundle:
+        readme += (
+            '\nCAD Mode is built in. No extension installation is required.\n'
+            'CAD 模式已内置，无需安装插件。对应源码和第三方许可 / Sources and terms\n'
+            f'https://github.com/AngelHob/AxisMeld/releases/download/{args.tag}/{cad_bundle["sourceFile"]}\n'
+            f'<version>/{cad.PACKAGE}/AXISMELD.txt\n')
     (stage / README).write_text(readme, encoding='utf-8', newline='\n')
     manifest = {
         'schemaVersion': 1, 'buildId': args.tag, 'sourceCommit': source, 'nativeSourceCommit': source,
@@ -315,6 +335,8 @@ https://angelhob.github.io/AxisMeld/
         'files': [{'path': p.relative_to(stage).as_posix(), 'sha256': digest(p), 'size': p.stat().st_size}
                   for p in sorted(stage.rglob('*')) if p.is_file()],
     }
+    if cad_bundle:
+        manifest['cad'] = cad_bundle
     save(stage / MANIFEST, manifest)
 
 
@@ -371,6 +393,19 @@ def check_candidate_version(args):
          'Candidate --version differs from ' + args.project_version)
 
 
+def stage_cad(args, stage, release):
+    if not args.cad_digest:
+        return None
+    need(args.cad_inputs, 'Supply --cad-inputs with the pinned offline CAD archives')
+    sources = release / f'AxisMeld-{args.project_version}-CAD-Sources.zip'
+    runtime = version_directory(stage) / cad.PACKAGE
+    cad.stage(args.cad_inputs, runtime, sources)
+    cad.verify(runtime, args.cad_digest)
+    checksum = digest(sources)
+    sources.with_suffix('.zip.sha256').write_text(f'{checksum}  {sources.name}\n', encoding='ascii', newline='\n')
+    return dict(runtimeSha256=args.cad_digest, sourceFile=sources.name, sourceSha256=checksum)
+
+
 def stage_package(args):
     need(re.fullmatch('axismeld-[a-z0-9][a-z0-9.-]*-preview', args.tag), 'Unexpected tag format')
     need(bool(args.previous_tag) == bool(args.previous_source), 'Supply both previous tag and source')
@@ -392,10 +427,11 @@ def stage_package(args):
     stage = args.tools / 'stage' / PREFIX
     excluded = stage_payload(candidate, stage, cleanup)
     shutil.copy2(args.repo / 'COPYING', stage / 'copying.txt')
-    make_manifest(args, selected, stage, proof)
-    staged = audit_install(args, stage, 'staging')
     release = args.work / 'release'
     release.mkdir()
+    cad_bundle = stage_cad(args, stage, release)
+    make_manifest(args, selected, stage, proof, cad_bundle=cad_bundle)
+    staged = audit_install(args, stage, 'staging')
     archive = release / ('AxisMeld-' + args.tag.removeprefix('axismeld-') + '-windows-x64.zip')
     print('Writing', archive.name, flush=True)
     with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
@@ -412,6 +448,13 @@ def readback(args):
     extracted = extract(args.archive, args.tools / 'extracted', args.sha256, args.source, args.binary_sha256)
     result = audit_install(args, extracted, 'extract', args.archive)
     manifest = read(extracted / MANIFEST)
+    if args.cad_digest:
+        info = manifest.get('cad', {})
+        need(info.get('runtimeSha256') == args.cad_digest and
+             info.get('sourceFile') == 'AxisMeld-' + manifest['projectVersion'] + '-CAD-Sources.zip' and
+             re.fullmatch('[a-f0-9]{64}', info.get('sourceSha256', '')), 'Invalid CAD release record')
+        if args.action == 'package':
+            need(digest(args.archive.parent / info['sourceFile']) == info['sourceSha256'], 'CAD sources changed')
     need(result['archive']['sha256'] == args.sha256 and manifest['upstreamCommit'] == UPSTREAM
          and manifest['build']['windowsLibraryCommit'] == args.library and (extracted / README).is_file(),
          'Archive, dependency pin or README differs')
@@ -423,7 +466,7 @@ def regression(args, extracted, executable):
     shutil.copytree(extracted, runtime)
     binary = runtime / executable
     need(digest(binary) == args.binary_sha256, 'Changed disposable binary')
-    verify_scripts(args, runtime)
+    verify_scripts(args, runtime, packaged=True)
     temp = args.work / 'isolated'
     temp.mkdir()
     env = isolated_environment(temp)
@@ -448,7 +491,7 @@ def regression(args, extracted, executable):
                                     '--blender', binary, '--suite', suite], env)
         validate_gui_log(args.work / (label + '.log'), suite, runtime, args.binary_sha256, executable)
         results[suite] = info['logSha256']
-    verify_scripts(args, runtime)
+    verify_scripts(args, runtime, packaged=True, after_run=True)
     need(digest(binary) == args.binary_sha256, 'Executable changed during regression')
     return results
 
@@ -713,6 +756,7 @@ def configure_parser():
         p.add_argument('--suite', action='append', choices=SUITES, help='Subset for diagnostics only')
         if mode == 'package':
             p.add_argument('--candidate', type=Path, required=True)
+            p.add_argument('--cad-inputs', type=Path, help='Local pinned CAD archives for this source revision')
             p.add_argument('--build-receipt', type=Path, required=True)
             p.add_argument('--gui-receipt', type=Path)
             p.add_argument('--tag', required=True)

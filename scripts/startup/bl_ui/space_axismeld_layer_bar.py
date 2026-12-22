@@ -518,9 +518,18 @@ def name_control(context):
     if state.isolate_names:
         return None
     source = repr((_source(context), context.workspace.session_uid))
+    delete_source = None
 
     def draw(row, child, icon):
+        nonlocal delete_source
         token = _identity(child)
+        if common:
+            # A context string survives into later buttons. Explicitly clear
+            # it on unselected names, including the active collection.
+            selected_row = token in state.selected
+            if selected_row and delete_source is None:
+                delete_source = membership._source(context, 'DELETE') if _can_choose(context) else ''
+            row.context_string_set('axismeld_delete_selection', delete_source if selected_row else '')
         if not common and not state.alphabetical:
             row.context_string_set('axismeld_order_kind', 'LAYER')
             row.context_string_set('axismeld_order_key', token)
@@ -548,7 +557,7 @@ def collection_controls(context, draw_members):
         # The dock builds a fresh pair of callbacks for every parent, including leaves.
         # Snapshot only this group, once, in the exact display order used for the names.
         ordered = list(ordered)
-        if len(ordered) > 1:
+        if sum(not child.exclude and not child.collection.hide_viewport for _, child in ordered) > 1:
             stamp = _order_stamp(context, state, parent, (child for _, child in ordered))
         return ordered
 
@@ -593,8 +602,10 @@ def collection_controls(context, draw_members):
 
     def grip(row):
         row.enabled = bool(stamp)
-        op = row.operator('axismeld.row_reorder', text='', icon='GRIP', emboss=False)
+        icon = 'SORTALPHA' if state.alphabetical else 'GRIP'
+        op = row.operator('axismeld.row_reorder', text='', icon=icon, emboss=False)
         op.kind = 'LAYER'
+        op.hint = 'ALPHA' if state.alphabetical else ('' if stamp else 'SINGLE')
 
     return members, order, grip, prepare_row
 
@@ -884,6 +895,11 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
         if _writable(layer.collection) and bpy.ops.axismeld.layer_edit.poll():
             draw_edit_actions(layout, context, layer.collection, request)
             membership.draw(layout, context, layer=layer, request=request)
+        elif is_common(context.area):
+            if not _writable(layer.collection):
+                layout.label(text=_t(context, 'Read-only collection', '集合只读'), icon='INFO', translate=False)
+            else:
+                membership.draw(layout, context, layer=layer, request=request)
         layout.separator()
 
 
@@ -1226,6 +1242,9 @@ class VIEW3D_MT_axismeld_layer_help(Menu):
 
     def draw(self, context):
         common = is_common(context.area)
+        if common:
+            self.layout.label(text=_t(context, 'Delete over a selected name opens a review before deleting layers.',
+                                      '在已选名称上按 Delete，确认后删除所选层'), translate=False, icon='TRASH')
         name_help = (
             (('HIDE_OFF', 'Click a name to isolate. Shift-click to extend.', '单击层名独显，Shift 单击扩展独显'),)
             if _display(context).isolate_names else (

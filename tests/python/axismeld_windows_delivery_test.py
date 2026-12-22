@@ -34,6 +34,24 @@ class DeliveryTests(unittest.TestCase):
                 z.writestr(extra, '')
         return wd.digest(self.archive)
 
+    def test_builtin_cad_is_checked_outside_host_scripts(self):
+        version = self.root / '5.4'
+        (version / 'scripts/modules').mkdir(parents=True)
+        args = SimpleNamespace(scripts={}, script_blobs={}, removed=set(), cad_digest=None)
+        wd.verify_scripts(args, self.root, packaged=True)  # Historical source.
+        args.cad_digest = '0' * 64
+        with self.assertRaises(ValueError):
+            wd.verify_scripts(args, self.root, packaged=True)
+        folder = version / wd.cad.PACKAGE
+        folder.mkdir(parents=True)
+        module = folder / '__init__.py'
+        module.write_text('ok', encoding='utf-8')
+        args.cad_digest = wd.cad.fingerprint(folder)
+        wd.verify_scripts(args, self.root, packaged=True)
+        module.write_text('changed', encoding='utf-8')
+        with self.assertRaises(ValueError):
+            wd.verify_scripts(args, self.root, packaged=True, after_run=True)
+
     def test_safe_archive(self):
         root = wd.extract(self.archive, self.dest, self.make_zip(), self.source, self.binary)
         self.assertEqual((root / 'blender.exe').read_bytes(), b'MZ')

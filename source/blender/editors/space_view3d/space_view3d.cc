@@ -209,6 +209,7 @@ void ED_view3d_shade_update(Main *bmain, View3D *v3d, ScrArea *area)
 static SpaceLink *view3d_create(const ScrArea * /*area*/, const Scene *scene)
 {
   View3D *v3d = MEM_new<View3D>(__func__);
+  v3d->runtime.flag |= V3D_RUNTIME_AXIS_PRESELECT;
 
   if (scene) {
     v3d->camera = scene->camera;
@@ -322,6 +323,9 @@ static SpaceLink *view3d_duplicate(SpaceLink *sl)
   View3D *v3dn = MEM_dupalloc(v3do);
 
   v3dn->runtime = View3D_Runtime{};
+  v3dn->runtime.flag |= v3do->runtime.flag & (V3D_RUNTIME_AXIS_PRESELECT |
+                                              V3D_RUNTIME_AXIS_PRESELECT_DIRECT |
+                                              V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY);
 
   /* clear or remove stuff from old */
 
@@ -665,7 +669,7 @@ static void view3d_main_region_listener(const wmRegionListenerParams *params)
        (ELEM(wmn->category, NC_GEOM, NC_OBJECT, NC_SCENE, NC_SCREEN) ||
         (wmn->category == NC_WM && wmn->data == ND_UNDO))))
   {
-    axismeld_preselection_clear(region);
+    axismeld_preselection_clear(window, region);
   }
   if (v3d->runtime.axismeld_view_cache) {
     if (ED_view3d_axismeld_bounds_requested(v3d) &&
@@ -1128,7 +1132,11 @@ static void view3d_main_region_message_subscribe(const wmRegionMessageSubscribeP
 /** Concept is to retrieve cursor type contextless. */
 static void view3d_main_region_cursor(wmWindow *win, ScrArea *area, ARegion *region)
 {
-  if (WM_cursor_set_from_tool(win, area, region)) {
+  const bToolRef *tool = area->runtime.tool;
+  const bool maya_pointer = tool && axismeld_hover_tool(tool->idname) &&
+                            STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+                            screen_maya_layout(win) && WM_cursor_modal_is_set_ok(win);
+  if (!maya_pointer && WM_cursor_set_from_tool(win, area, region)) {
     return;
   }
 
@@ -1138,6 +1146,13 @@ static void view3d_main_region_cursor(wmWindow *win, ScrArea *area, ARegion *reg
    * fine here.*/
   BKE_view_layer_synced_ensure(*G_MAIN, scene, view_layer);
   Object *obedit = BKE_view_layer_edit_object_get(view_layer);
+  if (maya_pointer && obedit && obedit->type == OB_MESH) {
+    WM_cursor_set(win, WM_CURSOR_DEFAULT);
+    return;
+  }
+  if (maya_pointer && WM_cursor_set_from_tool(win, area, region)) {
+    return;
+  }
   if (obedit) {
     WM_cursor_set(win, WM_CURSOR_EDIT);
   }
@@ -1808,6 +1823,7 @@ static void view3d_space_blend_read_data(BlendDataReader *reader, SpaceLink *sl)
   View3D *v3d = reinterpret_cast<View3D *>(sl);
 
   v3d->runtime = View3D_Runtime{};
+  v3d->runtime.flag |= V3D_RUNTIME_AXIS_PRESELECT;
 
   if (BLO_read_struct_nonnull(reader, bGPdata, &v3d->gpd)) {
     BKE_annotations_blend_read_data(reader, v3d->gpd);

@@ -110,7 +110,7 @@ class RiggingHeaderTests(unittest.TestCase):
         self.assertIn('VIEW3D_MT_editor_menus.draw_mode_menus(layout, context)', native)
         # The compact first row draws native mode menus directly, with no Rigging proxy.
         first_row = compact.split('def draw_menus(layout, context):', 1)[1].split('\ndef ', 1)[0]
-        self.assertIn('VIEW3D_MT_editor_menus.draw_mode_menus(row, context)', first_row)
+        self.assertIn('VIEW3D_MT_editor_menus.draw_mode_menus(row, context,', first_row)
         self.assertNotIn('viewport_menu_layout(', first_row)
 
 

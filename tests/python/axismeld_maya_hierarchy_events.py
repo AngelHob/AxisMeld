@@ -10,7 +10,7 @@ import imbuf
 import blf
 import bpy
 sys.path.insert(0,str(Path(__file__).parent))
-from axismeld_hotbox_geometry_fixture import label_prefix_starts
+from axismeld_hotbox_geometry_fixture import label_prefix_starts, wait_for_root
 from axismeld_maya_hierarchy_test import normalized_reference_roots, visual_rows, ROOT_LABELS
 import json
 
@@ -282,7 +282,7 @@ def suite():
                               'placeholder':[160,160,160]}}})
         before=state()
         origin[:]=[region.x+region.width/2,region.y+region.height/2]
-        event('MOUSEMOVE','NOTHING',origin);event('SPACE');yield from settle(9)
+        event('MOUSEMOVE','NOTHING',origin);event('SPACE');yield from wait_for_root(bpy.context)
         tag='hierarchy-'+group+'-'+expected['label'].replace(' ','-').lower()
         try:
             primary=capture(tag+'-title')

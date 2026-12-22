@@ -10,6 +10,20 @@ import json
 from unittest.mock import patch
 
 
+def wait_for_root(context):
+    """Before a Space-only screenshot, allow the tap interval and two timer ticks.
+
+    Mouse-triggered openings must keep their immediate inputs. The caller still
+    verifies rendered pixels independently, with no retry until success.
+    """
+    from time import perf_counter
+    deadline = perf_counter() + context.window_manager.keyconfigs.active.preferences.hotbox_tap_seconds
+    while perf_counter() < deadline:
+        yield
+    yield
+    yield
+
+
 def primary_placeholder(runtime):
     """Fixture for the primary-only placeholder style, now that File is a live directory.
 

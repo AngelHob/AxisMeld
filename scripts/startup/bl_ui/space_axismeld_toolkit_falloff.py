@@ -167,21 +167,11 @@ def _mirror_controls(layout, context, button, reading):
     values = {key: reading[field][0] for key, field in symmetry._FIELDS.items() if field in reading}
     mixed = {key for key, flags in values.items() if symmetry._mixed(flags)}
     active = {key for key, flags in values.items() if symmetry._checked(key, flags)}
-    if world:
-        title = _t(context, 'World', '世界变换') + ' ' + world
-    elif mixed:
-        title = _t(context, 'Mixed', '混合')
-    elif not reading:
-        title = _t(context, 'Symmetry', '对称')
-    elif _PAIR[1] in active:
-        title = _t(context, 'Topology', '拓扑')
-    else:
-        title = _t(context, 'Object', '物体')
     header, body = layout.panel('AXISMELD_PT_toolkit_symmetry', default_closed=True)
-    if reading and context.region.width >= 285 * context.preferences.system.ui_scale:
-        title = _t(context, 'Symmetry', '对称') + ' · ' + title
-    header.label(text=title, translate=False, icon='MOD_MIRROR')
-    axes = header.row(align=True)
+    row = header.row(align=True)
+    row.label(icon='MOD_MIRROR')
+    axes = row.row(align=True)
+    axes.scale_x = 0.6
     for command, axis in symmetry._AXIS_KEYS.items():
         label = axis + '–' if not world and command in mixed else axis
         button(axes, command, label, world == axis if world else command in active)

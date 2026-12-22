@@ -72,9 +72,8 @@ def _identity(context, obj):
     if uid in smooth_display._owned and len(obj.modifiers) == 1 and not obj.animation_data:
         mod = obj.modifiers[0]
         if mod.type == 'SUBSURF' and mod.show_viewport and not mod.show_render and mod.levels > 0:
-            signature = smooth_display._signature(obj, mod)
-            if signature == smooth_display._owned[uid] or signature in smooth_display._issued.get(uid, ()):
-                return 'SMOOTH', signature
+            if smooth_display._owns(obj, mod):
+                return 'SMOOTH', smooth_display._signature(obj, mod)
     return None
 
 

@@ -15,6 +15,9 @@ import traceback
 
 import blf
 import bpy
+
+sys.path.insert(0, str(Path(__file__).parent))
+from axismeld_hotbox_geometry_fixture import wait_for_root
 import imbuf
 import numpy as np
 
@@ -198,7 +201,7 @@ def suite():
         no_owners()
         event('MOUSEMOVE', 'NOTHING')
         event('SPACE')
-        yield from settle(12)
+        yield from wait_for_root(bpy.context)
         assert 'VIEW3D_OT_axismeld_hotbox' in ids(source), ids(source)
         pixels = shot(tag + '-space')
         bounds = (region.x, region.y, region.x+region.width, region.y+region.height)

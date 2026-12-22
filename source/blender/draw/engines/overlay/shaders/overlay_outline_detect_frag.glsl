@@ -237,6 +237,9 @@ void main()
   else if (color_id == 1u) {
     frag_color = theme.colors.object_select;
   }
+  else if (color_id == 2u) {
+    frag_color = float4(0.018f, 0.26f, 1.0f, 1.0f);
+  }
   else if (color_id == 3u) {
     frag_color = theme.colors.active_object;
   }
@@ -252,7 +255,8 @@ void main()
   bool occluded = (ref_depth > scene_depth + epsilon);
 
   /* NOTE: We never set alpha to 1.0 to avoid Anti-aliasing destroying the line. */
-  frag_color *= (occluded ? alpha_occlu : 1.0f) * (254.0f / 255.0f);
+  float occlusion_alpha = (color_id == 2u) ? 0.0f : alpha_occlu;
+  frag_color *= (occluded ? occlusion_alpha : 1.0f) * (254.0f / 255.0f);
 
   int edge_case = 0;
   edge_case += int(has_edge_pos_x) * XPOS;

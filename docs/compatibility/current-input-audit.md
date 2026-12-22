@@ -6,7 +6,7 @@
 
 JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、来源、差异以及原生继承/移除项完整清单。个人配置不读取。
 
-默认命令 130；含别名输入 134；生成 keymap 286；检查未改动的受保护 keymap 173。
+默认命令 130；含别名输入 134；生成 keymap 286；检查未改动的受保护 keymap 172。
 
 | 输入 | 命令 | 生成到的 keymap | 已存参考身份/输入 | 参考比较 |
 |---|---|---|---|---|
@@ -159,6 +159,7 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | MMB / CLICK_DRAG | outliner.axismeld_hierarchy | Outliner |
 | Shift+LMB / CLICK | view3d.select | 3D View |
 | MMB / CLICK_DRAG | axismeld.channel_scrub | 3D View |
+| Alt+V / PRESS | axismeld.playback_fallback | 3D View |
 | I / PRESS | axismeld.graph_insert | Graph Editor |
 | Shift+S / PRESS | axismeld.key_mark_menu | Graph Editor |
 | K / PRESS | axismeld.editor_scrub | Graph Editor |
@@ -342,7 +343,7 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 - Shift+Space still toggles the asset shelf where the 3D View content-region poll rejects Maximize Panel.
 - Pose retains the ordered native keymap after its scoped overrides, including Weight Paint fallbacks.
 - Same-map RMB native fallback and Shift+RMB create/model dispatch are intentional; verify runtime predicates.
-- Shared Frames Space and mode/3D View overlaps need handler order and poll; equality is not proof of a bug.
+- Frames Space playback stays inactive. Mode/3D View overlaps need handler order and poll.
 - Alt+LMB DOUBLE_CLICK edgering_select is removed by current PRESS ownership; requires modal event verification.
 - Measure X ruler_remove is removed by reserved-X ownership; DEL remains. Classify before changing.
 - Reference same_notation/event_definition compares inputs only, not operation equivalence or release behavior.

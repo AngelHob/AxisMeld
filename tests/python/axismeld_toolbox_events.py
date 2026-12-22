@@ -138,9 +138,18 @@ def suite():
     assert area.axismeld_outliner_tool
     outline.spaces.active.filter_text = 'Cube'
 
-    def check_tool(right='Channel Box'):
+    def channel_visible():
+        # Common owns the Channel Box in the default layout. The N sidebar
+        # remains independent and may show the Attribute Editor at the same time.
+        with context.temp_override(window=win, area=area, region=view):
+            return (dock.channel_host.channel_area(context) == properties and
+                    dock._current(properties) == dock._CHANNEL and
+                    properties.spaces.active.as_pointer() == original_properties)
+
+    def check_tool(sidebar=None):
+        assert channel_visible()
         assert outline.type == 'VIEW_3D' and not outline.axismeld_active_view_region
-        assert area.axismeld_active_view_region == view and dock._current(area) == right
+        assert area.axismeld_active_view_region == view and dock._current(area) == sidebar
         assert properties.spaces.active.as_pointer() == original_properties
         assert not properties.spaces.active.show_properties_tool and nav.alignment == 'RIGHT'
         assert [s.as_pointer() for s in outline.spaces if s.type == 'OUTLINER'] == [original_outline]
@@ -214,104 +223,232 @@ def suite():
         initial = tuple(bpy.data.objects), len(context.active_object.data.vertices)
 
         def mode_rows():
+            import json
+            from axismeld import hotbox_runtime, toolbox_tools
             assert win.axismeld_toolbox_visible
             assert not any(r.type == 'TOOLS' and r.width > 1 and r.height > 1 for r in area.regions)
-            source = layout._source(context)
-            assert source.area == area and source.region == view
-            _, rows, current, stamp = layout._mode_tools(source)
-            assert stamp and current == active()
-            # Twelve fixed buttons including the recall slot. At 1x the four
-            # section gaps use int(6 * 1.3) scaled by 1.55, the small gaps half that.
-            offset = 22 + 12 * 31 + 4 * 11
-            buttons = {}
-            for row in rows:
-                if not row:
-                    offset += 5
-                    continue
-                item, group = row
-                assert item.idname not in buttons and item.idname not in layout._toolbox_fixed
-                buttons[item.idname] = ((tools.x + tools.width // 2, tools.y + tools.height - offset),
-                                        tuple(t.idname for t in group if t))
-                offset += 31
-            print('MODE BUTTONS', context.mode, buttons, flush=True)
-            return buttons
+            with override():
+                doc = json.loads(hotbox_runtime.snapshot(context))
+                pane = next(n for n in doc['menus'] if n['id'] == 'pane')
+                if view.width < 900 * scale:
+                    entries = next(n for n in pane['children'] if n['id'] == 'pane.panels')['children'][0]
+                else:
+                    entries = pane['children'][-1]
+                assert entries['id'] == 'mode_tools', [n['id'] for n in pane['children']]
+                expected = [name for name, _ in layout._toolbox_catalog(context) if name not in layout._toolbox_fixed]
+                choices = [(toolbox_tools.resolve_mode_tool(context, n['command'])[1], n['command'])
+                           for n in entries['children'][1:]]
+                assert [name for name, command in choices] == expected
+                print('MODE TOOLS', context.mode, expected, flush=True)
+                return dict(choices)
 
+        def activate_from_menu(name):
+            command = mode_rows()[name]
+            with override():
+                assert bpy.ops.axismeld.hotbox_dispatch('EXEC_DEFAULT', False, command=command) == {'FINISHED'}
+            yield from settle(8)
+            assert active() == recent() == name, (active(), recent(), name)
+            return command
+
+        center = view.x + view.width // 2, view.y + view.height // 2
+
+        def event(kind, value='PRESS', point=center, **kw):
+            win.event_simulate(type=kind, value=value, x=point[0], y=point[1], **kw)
+
+        def tap(kind):
+            event(kind)
+            event(kind, 'RELEASE')
+
+        if os.environ.get('AM_HOTBOX_MODES'):
+            import numpy as np
+            sys.path.insert(0, str(Path(__file__).parent))
+            from axismeld_hotbox_image_fixture import menu_background_mask, observed_menu_rectangles
+
+            def rectangles(label, min_w, min_h):
+                shot(label)
+                image = bpy.data.images.load(str(output / (label + '.png')), check_existing=False)
+                try:
+                    w, h = image.size
+                    pixels = np.asarray(image.pixels[:], dtype=np.float32).reshape(h, w, 4)
+                    return observed_menu_rectangles(menu_background_mask(pixels), min_w, min_h)
+                finally:
+                    bpy.data.images.remove(image)
+
+            theme = prefs.themes[0].user_interface
+            for colors in (theme.wcol_menu, theme.wcol_menu_back, theme.wcol_menu_item):
+                colors.inner = (.8, .04, .65, 1)
+                colors.inner_sel = (.8, .04, .65, 1)
+            for domain in ('OBJECT', 'EDIT_MESH'):
+                if domain == 'EDIT_MESH':
+                    with override():
+                        assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+                    yield from settle(10)
+                event('MOUSEMOVE', 'NOTHING')
+                tap('W')
+                yield from settle(6)
+                assert active() == 'builtin.move'
+                tools_in_order = list(mode_rows())
+                event('SPACE')
+                yield from settle(24)
+                # Narrow layouts wrap the modeling titles above the center.
+                # The Pane row always follows Common in this factory layout.
+                rows = {}
+                for box in rectangles(domain + '-root', 20, 25):
+                    middle = (box[1] + box[3]) // 2
+                    if center[1] < middle < center[1] + 260 and box[3] - box[1] <= 35:
+                        rows.setdefault(middle, []).append(box)
+                bands = sorted((y for y, row in rows.items() if len(row) >= 3), reverse=True)
+                assert len(bands) >= 2, rows
+                boxes = rows[bands[1]]
+                print('PANE ROW', boxes, flush=True)
+                narrow = view.width < 900 * scale
+                # Scene geometry under translucent Show/Renderer titles can split their masks.
+                # The rightmost title is Panels or Mode Tools, checked by the selected tool below.
+                assert boxes and boxes[-1][0] > center[0] + 120, boxes
+                x, y, right, top = boxes[-1]
+                title = (x + right) // 2, (y + top) // 2
+                event('MOUSEMOVE', 'NOTHING', title)
+                yield from settle(3)
+                event('LEFTMOUSE', point=title)
+                yield from settle(6)
+                columns = rectangles(domain + '-choices', 130, 80)
+                print('MODE COLUMNS', columns, flush=True)
+                assert columns
+                x, y, right, top = columns[0]
+                if narrow:
+                    # Mode Tools is the first entry in Panels on small viewports.
+                    event('MOUSEMOVE', 'NOTHING', ((x + right) // 2, top - 12))
+                    yield from settle(16)
+                    nested = rectangles(domain + '-nested', 130, 80)
+                    print('MODE SUBMENU', nested, flush=True)
+                    # Edit Mesh overflows into a second column and repositions Panels.
+                    # In both tested modes the first tool column is taller than Panels.
+                    first, = [b for b in nested if b[3] - b[1] > top - y]
+                    x, y, right, top = first
+                # First row is Search. Select the first registered non-fixed tool.
+                target = (x + right) // 2, top - 36
+                event('MOUSEMOVE', 'NOTHING', target)
+                yield from settle(5)
+                event('LEFTMOUSE', 'RELEASE', target)
+                yield from settle(4)
+                event('SPACE', 'RELEASE', target)
+                yield from settle(8)
+                assert active() == tools_in_order[0], (active(), tools_in_order)
+                assert not win.modal_operators and context.mode == domain
+                assert initial == (tuple(bpy.data.objects), len(context.active_object.data.vertices))
+            print('AXISMELD_TOOLBOX_PASS', flush=True)
+            return
+
+        def sequence():
+            original_delay = prefs.inputs.mouse_double_click_time
+            try:
+                prefs.inputs.mouse_double_click_time = 900
+                event('MOUSEMOVE', 'NOTHING')
+                tap('W')
+                yield from settle(3)
+                assert active() == 'builtin.move'
+                for key in ('box', 'lasso', 'circle', 'box'):
+                    event('MOUSEMOVE', 'NOTHING', (center[0] + 2, center[1]))
+                    event('Q')
+                    event('Q', repeat=True)
+                    event('Q', 'RELEASE')
+                    yield from settle(2)
+                    print('Q SEQUENCE', context.mode, key, active(), flush=True)
+                    assert active() == 'builtin.select_' + key and not win.modal_operators
+                tap('LEFTMOUSE')
+                tap('Q')
+                yield from settle(3)
+                assert active() == 'builtin.select_box'
+                tap('Q')
+                yield from settle(3)
+                assert active() == 'builtin.select_lasso'
+                yield from settle(40)
+                tap('Q')
+                yield from settle(3)
+                assert active() == 'builtin.select_box'
+                tap('W')
+                event('Q')
+                yield from settle(3)
+                event('LEFTMOUSE')
+                yield from settle(4)
+                assert any(op.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for op in win.modal_operators)
+                event('LEFTMOUSE', 'RELEASE')
+                event('Q', 'RELEASE')
+                tap('Q')
+                yield from settle(4)
+                assert active() == 'builtin.select_box' and not win.modal_operators
+            finally:
+                prefs.inputs.mouse_double_click_time = original_delay
+
+        yield from sequence()
+        # Observe both native menus drawing the three registered choices.
+        rows_drawn = []
+        draw_button = layout._mode_button
+
+        def trace(column, item, *args, **kwargs):
+            if kwargs.get('menu'):
+                rows_drawn.append(item.idname)
+            return draw_button(column, item, *args, **kwargs)
+
+        layout._mode_button = trace
+        try:
+            point = position(0)
+            expected = ['builtin.select_box', 'builtin.select_lasso', 'builtin.select_circle']
+            for kind in ('LEFTMOUSE', 'RIGHTMOUSE'):
+                rows_drawn.clear()
+                event('MOUSEMOVE', 'NOTHING', point)
+                yield from settle(3)
+                event(kind, point=point)
+                if kind == 'RIGHTMOUSE':
+                    event(kind, 'RELEASE', point)
+                yield from settle(30)
+                shot('select-' + kind)
+                assert rows_drawn[:3] == expected, rows_drawn
+                if kind == 'LEFTMOUSE':
+                    sub = point[0] + 80, point[1] - 12
+                    event('MOUSEMOVE', 'NOTHING', sub)
+                    yield from settle(4)
+                    event(kind, 'RELEASE', sub)
+                else:
+                    event('ESC', point=point)
+                    event('ESC', 'RELEASE', point)
+                yield from settle(8)
+                assert active() == 'builtin.select_lasso', active()
+        finally:
+            layout._mode_button = draw_button
+        yield from click(0)
+        assert active() == 'builtin.select_lasso'
+        shot('select-lasso')
         buttons = mode_rows()
-        assert buttons['builtin.annotate'][1] == ('builtin.annotate', 'builtin.annotate_line',
-                                                  'builtin.annotate_polygon', 'builtin.annotate_eraser')
-        assert buttons['builtin.primitive_cube_add'][1] == (
-            'builtin.primitive_cube_add', 'builtin.primitive_cone_add', 'builtin.primitive_cylinder_add',
-            'builtin.primitive_quad_sphere_add', 'builtin.primitive_uv_sphere_add', 'builtin.primitive_ico_sphere_add')
-        assert buttons['builtin.breakdowner'][1] == ('builtin.breakdowner', 'builtin.push', 'builtin.relax')
+        assert 'builtin.annotate' in buttons and 'builtin.primitive_cube_add' in buttons
         assert 'builtin.bevel' not in buttons
         shot('mode-object')
         for name in ('builtin.annotate', 'builtin.measure'):
-            yield from click(buttons[name][0])
-            assert active() == recent() == name and context.mode == 'OBJECT'
-
-        # Observe actual menu draws, without changing any button or invoking a tool directly.
-        drawn = []
-
-        def observe(self, ctx):
-            button = ctx.button_operator
-            drawn.append((button.toolbox_id, button.toolbox_source))
-
-        menu = layout.AXISMELD_MT_toolbox_group
-        menu.append(observe)
-        try:
-            for name in ('builtin.annotate', 'builtin.primitive_cube_add', 'builtin.breakdowner'):
-                point = buttons[name][0]
-                stamp = layout._mode_tools(layout._source(context))[3]
-                drawn.clear()
-                post(point, 0x0200)
-                yield from settle(3)
-                post(point, 0x0201)
-                yield from settle(32)
-                shot('hold-' + name)
-                assert drawn and set(drawn) == {(name, stamp)}, (name, drawn)
-                assert active() == 'builtin.measure'
-                post(point, 0x0202)
-                yield from settle(8)
-                assert active() == 'builtin.measure'
-                # Repeat and slide into the second row of the side popup.
-                post(point, 0x0201)
-                yield from settle(18)
-                sub = point[0] + 80, point[1] - 12
-                post(sub, 0x0200)
-                yield from settle(4)
-                post(sub, 0x0202)
-                yield from settle(8)
-                chosen = buttons[name][1][1]
-                assert active() == recent() == chosen, (name, active(), recent(), chosen)
-                assert mode_rows()[chosen][0] == point
-                yield from click(buttons['builtin.measure'][0])
-                assert active() == 'builtin.measure'
-        finally:
-            menu.remove(observe)
-
+            yield from activate_from_menu(name)
+        # A position formerly occupied by a mode-specific tool must have no action.
+        yield from click(11)
+        assert active() == 'builtin.measure'
+        event('MOUSEMOVE', 'NOTHING')
+        tap('Q')
+        yield from settle(4)
+        tap('Y')
+        yield from settle(5)
+        assert active() == 'builtin.measure', active()
         with override():
             assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
         yield from settle(12)
         assert context.mode == 'EDIT_MESH'
+        yield from sequence()
         edit = mode_rows()
         assert 'builtin.breakdowner' not in edit
-        yield from click(edit['builtin.bevel'][0])
-        assert active() == recent() == 'builtin.bevel'
+        assert {'builtin.axismeld_connect', 'builtin.rip_region', 'builtin.measure', 'builtin.bevel'} <= edit.keys()
+        with override():
+            assert bpy.ops.axismeld.hotbox_dispatch(
+                'EXEC_DEFAULT', False, command=buttons['builtin.annotate']) == {'CANCELLED'}
+        yield from activate_from_menu('builtin.bevel')
         shot('mode-edit')
-        last = list(edit)[-1]
-        assert edit[last][0][1] < tools.y
-        x, y = edit['builtin.bevel'][0]
-        start = tools.view2d.region_to_view(0, 0)
-        for _ in range(20):
-            win.event_simulate(type='WHEELDOWNMOUSE', value='PRESS', x=x, y=y)
-            yield
-        yield from settle(10)
-        end = tools.view2d.region_to_view(0, 0)
-        print('TOOLBOX SCROLL', start, end, last, flush=True)
-        shot('mode-scroll')
-        assert end[1] < start[1]
-        yield from click((x, tools.y + 24))
-        assert active() == last, (active(), last)
+        yield from click(11)
+        assert active() == 'builtin.bevel'
         with override():
             assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
         yield from settle(12)
@@ -324,7 +461,7 @@ def suite():
     shot('00-default-properties')
     assert dock._show(win, area, 'Channel Box')
     yield from settle(15)
-    assert dock._current(area) == 'Channel Box' and properties.spaces.active.as_pointer() == original_properties
+    assert channel_visible() and dock._current(area) is None
     if os.environ.get('AXISMELD_TEST_SHELF_ONLY'):
         # Real Win32 press timing is required for KM_DBL_CLICK. Restrict this
         # fixture to the factory one-row Poly Modeling shelf at UI scale 1.
@@ -353,22 +490,21 @@ def suite():
         return
 
     shot('01-initial')
-    # The empty recent slot is inert. Button activation requires a release inside it.
-    yield from click(6.35, 2)
-    assert active() == 'builtin.select_box' and dock._current(area) == 'Channel Box'
-    point = position(3)
+    # Transform immediately follows Scale, even with an empty recent record.
+    assert active() == 'builtin.select_box' and channel_visible() and dock._current(area) is None
+    point = position(1)
     post(point, 0x0200)
     post(point, 0x0201)
     yield from settle(2)
     assert active() == 'builtin.select_box'
-    post(position(4), 0x0200)
-    post(position(4), 0x0202)
+    post(position(2), 0x0200)
+    post(position(2), 0x0202)
     yield from settle()
-    assert active() == 'builtin.select_box' and dock._current(area) == 'Channel Box'
-    yield from click(3)
+    assert active() == 'builtin.select_box' and channel_visible() and dock._current(area) is None
+    yield from click(1)
     assert active() == 'builtin.move'
-    assert dock._current(area) == 'Channel Box'
-    yield from click(4, 2)
+    assert channel_visible() and dock._current(area) is None
+    yield from click(2, 2)
     shot('02-double')
     assert active() == 'builtin.rotate'
     check_tool()
@@ -392,18 +528,21 @@ def suite():
                 len(cube.data.edges), len(cube.data.polygons))
 
     initial = geometry()
-    yield from click(5, 2)
+    yield from click(3, 2)
     check_tool()
     yield from options()
-    assert dock._current(area) == 'Channel Box' and not recent()
+    assert channel_visible() and dock._current(area) is None and not recent()
     assert dock._show(win, area, 'Attribute Editor')
     yield from settle()
     width = dock._sidebar(area).width
-    for row, key in enumerate(('select_box', 'select_lasso', 'select_circle', 'move', 'rotate', 'scale')):
+    for key in ('select_box', 'select_lasso', 'select_circle', 'move', 'rotate', 'scale'):
+        row = {'move': 1, 'rotate': 2, 'scale': 3}.get(key, 0)
+        if not row:
+            yield from activate('builtin.' + key)
         yield from click(row, 2)
         assert active() == 'builtin.' + key and not recent()
         check_tool('Attribute Editor')
-        if row < 3:
+        if not row:
             yield from activate('builtin.move')
         yield from options()
         assert dock._current(area) == 'Attribute Editor' and dock._sidebar(area).width == width
@@ -412,7 +551,7 @@ def suite():
 
     area.spaces.active.show_region_ui = False
     yield from settle()
-    yield from click(3, 2)
+    yield from click(1, 2)
     check_tool(None)
     yield from options()
     assert not area.spaces.active.show_region_ui
@@ -423,21 +562,20 @@ def suite():
     yield from click(0)
     shot('03-recent')
     assert active() == 'builtin.select_box' and recent() == 'builtin.measure'
-    yield from click(6.35)
-    assert active() == 'builtin.measure' and dock._current(area) == 'Channel Box'
+    yield from click(4.35)
+    assert active() == 'builtin.transform' and channel_visible() and dock._current(area) is None
     yield from activate('builtin.cursor')
-    yield from click(3)
+    yield from click(1)
     assert recent() == 'builtin.cursor'
     with override():
         for invalid in ('builtin.measure', 'object.delete', 'builtin.invalid'):
             assert bpy.ops.axismeld.shelf_action('EXEC_DEFAULT', False, recent=invalid) == {'CANCELLED'}
         assert active() == 'builtin.move' and geometry() == initial
-    yield from click(6.35, 2)
+    with override():
+        assert bpy.ops.axismeld.shelf_action('EXEC_DEFAULT', False, recent='builtin.cursor') == {'FINISHED'}
+    yield from settle()
     assert active() == 'builtin.cursor'
-    check_tool()
-    yield from activate('builtin.scale')
-    yield from options()
-    assert dock._current(area) == 'Channel Box'
+    assert channel_visible() and dock._current(area) is None
     assert geometry() == initial
     print('PASS hidden sidebar, recent tool recall, replacement and settings', flush=True)
 
@@ -448,7 +586,9 @@ def suite():
     yield from activate('builtin.knife')
     assert recent() == 'builtin.knife'
     yield from click(0)
-    yield from click(6.35)
+    with override():
+        assert bpy.ops.axismeld.shelf_action('EXEC_DEFAULT', False, recent='builtin.knife') == {'FINISHED'}
+    yield from settle()
     assert active() == 'builtin.knife' and not win.modal_operators
     shot('04-edit')
     with override():
@@ -456,15 +596,15 @@ def suite():
     yield from settle()
     assert recent() == 'builtin.cursor' and geometry() == initial
     print('PASS mode isolation and no geometry replay', flush=True)
-    yield from click(4, 2, batched=True)
+    yield from click(2, 2, batched=True)
     assert active() == 'builtin.rotate'
     check_tool()
     yield from options()
-    assert dock._current(area) == 'Channel Box'
+    assert channel_visible() and dock._current(area) is None
     # Fast double-clicks on the original Transform button remain ordinary activations.
-    yield from click(7.35, 2)
+    yield from click(4.35, 2)
     assert active() == 'builtin.transform' and recent() == 'builtin.cursor'
-    assert dock._current(area) == 'Channel Box' and geometry() == initial
+    assert channel_visible() and dock._current(area) is None and geometry() == initial
     win.workspace = original
     yield from settle(12)
     assert not layout.is_maya(context)

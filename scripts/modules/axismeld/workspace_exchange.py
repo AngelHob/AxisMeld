@@ -172,6 +172,13 @@ def _project_legacy(layout):
             layout.pop('builtin')
         if layout.get('shelf') == 'Sculpting':
             layout['shelf'] = 'Poly Modeling'
+        settings = layout.get('settings')
+        if isinstance(settings, dict):
+            hidden = settings.get('axismeld_status_hidden')
+            if isinstance(hidden, str) and 'pick_mask' in hidden.split():
+                # Export shares the nested settings with the saved workspace.
+                keys = ' '.join(key for key in hidden.split() if key != 'pick_mask')
+                layout['settings'] = dict(settings, axismeld_status_hidden=keys)
 
 
 def read(filepath, *, expected=None, **rules):

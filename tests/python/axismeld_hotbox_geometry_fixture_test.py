@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from axismeld_hotbox_geometry_fixture import (ellipse_page, native_page, native_fixture_surface,
-                                             primary_placeholder, primary_titles, visible_bounds)
+                                             primary_placeholder, primary_titles, visible_bounds, wait_for_root)
 
 
 class VisibleBoundsTest(unittest.TestCase):
@@ -18,6 +18,16 @@ class VisibleBoundsTest(unittest.TestCase):
 
     def tearDown(self):
         native_fixture_surface(None)
+
+    def test_space_only_capture_uses_live_tap_interval_then_two_ticks(self):
+        from unittest.mock import patch
+        prefs = SimpleNamespace(hotbox_tap_seconds=.5)
+        config = SimpleNamespace(active=SimpleNamespace(preferences=prefs))
+        context = SimpleNamespace(window_manager=SimpleNamespace(keyconfigs=config))
+        for seconds, ticks in ((.5, 4), (1., 6)):
+            prefs.hotbox_tap_seconds = seconds
+            with patch('time.perf_counter', side_effect=[0., 0., .25, .5, .75, 1.]):
+                self.assertEqual(len(list(wait_for_root(context))), ticks)
 
     def test_temporary_primary_placeholder_validates_and_restores_live_directory(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))

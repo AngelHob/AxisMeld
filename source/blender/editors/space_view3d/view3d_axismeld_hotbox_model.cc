@@ -1470,6 +1470,28 @@ struct Parser {
     }
     std::string_view create_option;
     bool drag_action = false;
+    /* Dynamic tools are opaque per-view identifiers. Python re-resolves the
+     * active mode and registered items at dispatch, never a raw operator name. */
+    constexpr std::string_view mode_prefix = "mode_tools.";
+    const bool mode_item = parent_id == "mode_tools";
+    if (mode_item) {
+      if (kind != "command" || out.id != out.command || !children->elements().is_empty() ||
+          !out.id.starts_with(mode_prefix) || out.id.size() != mode_prefix.size() + 32 ||
+          out.id.find_first_not_of("0123456789abcdef", mode_prefix.size()) != std::string::npos)
+      {
+        return false;
+      }
+    }
+    else if (out.id == "mode_tools") {
+      if (kind != "menu" || out.presentation != "list" ||
+          (parent_id != "pane" && parent_id != "pane.panels") || children->elements().is_empty())
+      {
+        return false;
+      }
+    }
+    else if (out.id.starts_with(mode_prefix) || out.command.starts_with(mode_prefix)) {
+      return false;
+    }
     const bool edit_history = parent_id == "popup.edit.history";
     const bool edit_search = parent_id == "popup.edit.find";
     const bool edit_popup = edit_history || edit_search;
@@ -1939,7 +1961,8 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!face_mapping && !mask && !playblast && !file_action && !edit_popup && !zone && !workflow && !companion && !history_link &&
+        if ((!face_mapping && !mask && !playblast && !file_action && !edit_popup && !mode_item &&
+             !zone && !workflow && !companion && !history_link &&
              !bars && !uv_menu && !angle_options && create_option.empty() && !drag_action &&
              !generate_action && out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&

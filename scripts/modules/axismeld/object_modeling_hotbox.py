@@ -200,19 +200,20 @@ def object_modeling_menu(node):
         identifier = OBJECT_ROOT + '.' + suffix
         if suffix == 'normals':
             normals = []
-            for action, caption, key in (
-                    ('display', 'Toggle Soft Edge Display', EDGE_DISPLAY),
-                    ('harden', 'Harden Edge', 'object.modeling_harden_edges'),
-                    ('angle', 'Soften/Harden Edges', 'object.modeling_edge_angle'),
-                    ('soften', 'Soften Edge', 'object.modeling_soften_edges')):
+            for action, child_direction, caption, key in (
+                    ('display', 'S', 'Toggle Soft Edge Display', EDGE_DISPLAY),
+                    ('harden', 'SE', 'Harden Edge', 'object.modeling_harden_edges'),
+                    ('angle', 'E', 'Soften/Harden Edges', 'object.modeling_edge_angle'),
+                    ('soften', 'NE', 'Soften Edge', 'object.modeling_soften_edges')):
                 option = (node(identifier + '.angle.options', 'command', 'Options',
                                command=key + '_options', reason='Set the edge angle before applying'),) if action == 'angle' else ()
                 normals.append(node(identifier + '.' + action, 'command', caption, command=key,
+                                    direction=child_direction,
                                     children=option, reason=('Toggle guides on this mesh in the current view'
                                                              if action == 'display' else
                                                              'Replace edge sharpness on the entire mesh')))
             children.append(node(identifier, 'menu', label, direction=direction,
-                                 presentation='list', children=normals))
+                                 presentation='radial', children=normals))
             continue
         options = ()
         if command in BY_OBJECT:

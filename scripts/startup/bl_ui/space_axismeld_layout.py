@@ -701,8 +701,6 @@ class AXISMELD_OT_shelf_action(Operator):
     def description(cls, context, properties):
         key = properties.key
         values = _TOOLS.get(key) or _PRIMITIVES.get(key)
-        if key == 'recent_empty':
-            return _t(context, 'No recent tool', '暂无最近工具')
         if key == 'toggle' and properties.axismeld_shelf_index < 0:
             return _t(context, 'Search Tools in Current Mode', '查找当前模式工具')
         mode_tool = getattr(properties, 'toolbox_id', '')
@@ -847,7 +845,7 @@ class AXISMELD_OT_shelf_action(Operator):
 
 
 def _button(layout, context, source, key, *, index=-1, appearance=None, custom_tip='',
-            shelf_view='DEFAULT', placement_feedback=('', ''), toolbox_items=None, toolbox_active=''):
+            shelf_view='DEFAULT', placement_feedback=('', ''), toolbox_items=None, toolbox_active='', toolbox_stamp=''):
     from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
     if key == '|':
         layout.separator(type='LINE')
@@ -933,7 +931,13 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     cell.context_string_set('axismeld_help', title)
     if index >= 0 and shelf_view == 'TEXT':
         icon = {}
-    op = cell.operator('axismeld.shelf_action', text=caption, translate=False, depress=depressed, **icon)
+    from axismeld.toolbox_tools import SELECT_KEYS
+    if primary and key in SELECT_KEYS and toolbox_items is not None and toolbox_stamp:
+        op = cell.operator_menu_hold('axismeld.shelf_action', menu='AXISMELD_MT_toolbox_group',
+                                     text=caption, translate=False, depress=depressed, **icon)
+        op.toolbox_source = toolbox_stamp
+    else:
+        op = cell.operator('axismeld.shelf_action', text=caption, translate=False, depress=depressed, **icon)
     op.key, op.axismeld_shelf_key, op.axismeld_shelf_index = key, key, index
     op.axismeld_toolbox_button = primary
     if placement_token:
@@ -957,14 +961,7 @@ def toolbox_region(context):
 
 
 def toolbox_key_available(context, key):
-    if key in TOOLBOX.split():
-        return key != '|'
-    source = _source(context)
-    recent = _recent_item(source)
-    if recent and _shelf_builtin_key(recent.idname) == key:
-        return True
-    return bool(key in _TOOLS and any(row and _shelf_builtin_key(row[0].idname) == key
-                                     for row in _mode_tools(source)[1]))
+    return key != '|' and key in TOOLBOX.split()
 
 
 def _shelf_builtin_key(idname):
@@ -973,34 +970,7 @@ def _shelf_builtin_key(idname):
     return key if idname.startswith('builtin.') and key in _TOOLS else ''
 
 
-def _recent_button(layout, context, source, items):
-    item = _recent_item(source, remember=True, items=items)
-    cell = layout.column(align=True)
-    if not item or not item.icon:
-        cell.enabled = False
-        cell.operator('axismeld.shelf_action', text='', icon='TIME').key = 'recent_empty'
-        return
-    cell.context_string_set('axismeld_handoff_button', item.idname)
-    cell.context_string_set('axismeld_help', _recent_title(context, item))
-    shelf_key = _shelf_builtin_key(item.idname)
-    if shelf_key:
-        cell.context_string_set('axismeld_toolbox_add', shelf_key)
-    from axismeld.interaction_keys import RECENT_TOOL
-    with _view(source):
-        can_recall = toolbox_recent.available(bpy.context, RECENT_TOOL, items=items)[0]
-    if can_recall:
-        bar._shortcut_context(cell, source)
-    elif item.idname in toolbox_recent.DRAW_TOOLS:
-        cell.enabled = False
-    # Keep one stable recall slot; the native tool below owns its icon and pressed state.
-    op = cell.operator('axismeld.shelf_action', text='', icon='TIME')
-    op.recent = item.idname
-    op.axismeld_toolbox_button = True
-    if shelf_key:
-        op.axismeld_shelf_key = shelf_key
-
-
-def _mode_tools(source):
+def _mode_tools(source, *, groups=True):
     """Resolve only registered tool definitions in the real 3D view, never in TOPBAR."""
     from axismeld.toolbox_tools import project
     from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
@@ -1016,15 +986,17 @@ def _mode_tools(source):
                      ctx.active_object.session_uid if ctx.active_object else 0))
         active = ctx.workspace.tools.from_space_view3d_mode(ctx.mode, create=False)
         name = active.idname if active else ''
-        items, rows = project(cls.tools_from_context(ctx), _toolbox_fixed, name, cls._tool_group_active)
+        items, rows = project(cls.tools_from_context(ctx), _toolbox_fixed, name, cls._tool_group_active if groups else None)
         return items, rows, name, stamp
 
 
 def _mode_tool_valid(source, props):
+    from axismeld.toolbox_tools import SELECT_KEYS
     if (not props.axismeld_toolbox_button or props.axismeld_shelf_index != -1 or
-            props.recent or props.key or not props.toolbox_source or props.toolbox_id in _toolbox_fixed):
+            props.recent or props.key or not props.toolbox_source or
+            (props.toolbox_id in _toolbox_fixed and _shelf_builtin_key(props.toolbox_id) not in SELECT_KEYS)):
         return False
-    items, _, _, stamp = _mode_tools(source)
+    items, _, _, stamp = _mode_tools(source, groups=False)
     return props.toolbox_source == stamp and props.toolbox_id in items
 
 
@@ -1051,12 +1023,29 @@ def _mode_button(layout, item, active, stamp, *, grouped=False, menu=False):
         op.axismeld_shelf_key = key
 
 
+def _selection_menu(layout, context, button):
+    from axismeld.toolbox_tools import SELECT_KEYS
+    if (not getattr(button, 'axismeld_toolbox_button', False) or
+            getattr(button, 'key', '') not in SELECT_KEYS or not button.toolbox_source):
+        return False
+    items, _, active, stamp = _mode_tools(_source(context), groups=False)
+    if not stamp or button.toolbox_source != stamp:
+        return False
+    for key in SELECT_KEYS:
+        item = items.get('builtin.' + key)
+        if item:
+            _mode_button(layout, item, active, stamp, menu=True)
+    return True
+
+
 class AXISMELD_MT_toolbox_group(Menu):
     bl_label = ''
 
     def draw(self, context):
         button = getattr(context, 'button_operator', None)
-        if not is_maya(context) or not getattr(button, 'toolbox_id', ''):
+        if not is_maya(context) or _selection_menu(self.layout, context, button):
+            return
+        if not getattr(button, 'toolbox_id', ''):
             return
         _, rows, active, stamp = _mode_tools(_source(context))
         if not stamp or stamp != button.toolbox_source:
@@ -1085,24 +1074,16 @@ class TOPBAR_PT_axismeld_toolbox(Panel):
         source = _source(context)
         column = self.layout.column(align=True)
         column.scale_y = 1.55
-        items, rows, active, stamp = _mode_tools(source)
-        recent_drawn = False
-        for key in TOOLBOX.split():
+        items, _, active, stamp = _mode_tools(source, groups=False)
+        from axismeld.toolbox_tools import fixed_buttons
+        # Y still recalls the last eligible tool without occupying a button.
+        _recent_item(source, remember=True, items=items)
+        for key in fixed_buttons(TOOLBOX, active):
             if key == '|':
                 column.separator(factor=1.3)
-                if not recent_drawn:
-                    _recent_button(column, context, source, items)
-                    recent_drawn = True
             else:
-                _button(column, context, source, key, toolbox_items=items, toolbox_active=active)
-        if rows:
-            column.separator(factor=1.3)
-        for row in rows:
-            if row:
-                item, members = row
-                _mode_button(column, item, active, stamp, grouped=bool(members))
-            else:
-                column.separator(factor=.65)
+                _button(column, context, source, key, toolbox_items=items, toolbox_active=active,
+                        toolbox_stamp=stamp)
 
 
 _STATUS_GROUPS = (
@@ -1114,8 +1095,7 @@ _STATUS_GROUPS = (
 _STATUS_BUTTONS = (
     (('new', 'New Scene', '新建场景'), ('open', 'Open Scene', '打开场景'), ('save', 'Save Scene', '保存场景')),
     (('undo', 'Undo', '撤消'), ('redo', 'Redo', '重做')),
-    (('pick_mask', 'Selection Masks', '选择遮罩'),
-     ('selection_lock', 'Lock Selection in Transform Tools', '变换时锁定选择'),
+    (('selection_lock', 'Lock Selection in Transform Tools', '变换时锁定选择'),
      ('mode', *_PRIMITIVES['mode'][:2]),
      *((key, *_TOOLS[key][:2]) for key in ('select_box', 'select_lasso', 'select_circle')),
      ('vertex', 'Vertex', '顶点'), ('edge', 'Edge', '边'), ('face', 'Face', '面')),
@@ -1138,14 +1118,14 @@ _STATUS_KEYS[status_snap.NATIVE] = 3
 # Selection and transform already live in the toolbox and view header. Keep their
 # shortcuts available to custom layouts, including those saved with the full row.
 _STATUS_DEFAULT_HIDDEN = {key for key, index in _STATUS_KEYS.items()
-                          if index in {2, 4} and key not in {'pick_mask', 'selection_lock'}} | {
+                          if index in {2, 4} and key != 'selection_lock'} | {
     'use_snap', 'shader', 'FACE_PROJECT', status_snap.NATIVE,  # FACE_PROJECT shares the FACE icon.
 }
 
 
 def _status_hidden(workspace):
     value = workspace.get('axismeld_status_hidden')
-    return set(value.split()) if isinstance(value, str) else _STATUS_DEFAULT_HIDDEN.copy()
+    return set(value.split()) - {'pick_mask'} if isinstance(value, str) else _STATUS_DEFAULT_HIDDEN.copy()
 
 
 class AXISMELD_OT_status_button(Operator):
@@ -1501,6 +1481,8 @@ def _status_context(self, context):
         from . import space_axismeld_shelf as shelf
         tab = shelf.active(context)
         self.layout.separator()
+        if toolbox_region(context):
+            _selection_menu(self.layout, context, getattr(context, 'button_operator', None))
         if add_key == 'toggle':
             _, stamp = _toolbox_origin(context)
             search = self.layout.row()
@@ -1634,9 +1616,7 @@ def _status(layout, context):
     row = row.row(align=True)
     hidden = _status_hidden(context.workspace)
     source = _source(context)
-    if not source or context.mode not in masks.SUPPORTED:
-        hidden.update(('pick_mask', 'selection_lock'))
-    elif context.mode not in {'OBJECT', 'EDIT_MESH'}:
+    if not source or context.mode not in {'OBJECT', 'EDIT_MESH'}:
         hidden.add('selection_lock')
     if context.mode != 'EDIT_MESH':
         hidden.update(('vertex', 'edge', 'face'))

@@ -73,6 +73,7 @@ class ProfilesTest(unittest.TestCase):
         bindings = baseline_bindings()
         self.assertEqual(bindings['hotbox.open']['type'], 'SPACE')
         self.assertEqual(bindings['hotbox.open']['value'], 'PRESS')
+        self.assertTrue({'object.modeling_sculpt', 'object.modeling_sculpt_options'}.isdisjoint(COMMANDS))
         self.assertEqual(bindings['view.create_camera_from_view'], dict(
             type='C', value='PRESS', alt=False, ctrl=True, shift=True, oskey=False))
         from axismeld.viewport_hud import COMMANDS as HUD_COMMANDS
@@ -105,7 +106,7 @@ class ProfilesTest(unittest.TestCase):
             'transform.move.options', 'transform.scale.options', 'transform.rotate.options',
             'orientation.move.parent', 'orientation.scale.parent', 'orientation.move.gimbal',
             'orientation.scale.gimbal', 'tool.empty_poly_build', 'tool.empty_poly_build.options',
-            'tool.object_mesh_append', 'object.modeling_sculpt', 'object.modeling_sculpt_options',
+            'tool.object_mesh_append',
             'object.modeling_fill_holes', 'object.modeling_edge_display', 'object.modeling_extrude',
             'object.modeling_edge_angle', 'object.modeling_edge_angle_options',
             'object.modeling_soften_edges', 'object.modeling_harden_edges',
@@ -392,6 +393,60 @@ class KeymapTest(unittest.TestCase):
         self.assertEqual(result.bindings['transform.move']['type'], 'T')
         self.assertIn('wm.quit_blender', result.diagnostics[0])
 
+    def test_pencil_shelf_yields_only_the_stock_key_to_default_hotbox(self):
+        event = {'type': 'SPACE', 'value': 'PRESS'}
+        prop = {'properties': [('name', 'VIEW3D_AST_brush_gpencil_paint')]}
+        op = 'wm.call_asset_shelf_popover'
+        native = (op, event, prop)
+        toggle = (op, dict(event, shift=True), prop)
+        other = (op, event, {'properties': [('name', 'CUSTOM_AST_brush')]})
+        name = 'Grease Pencil Draw Mode'
+        base = [(name, {'space_type': 'EMPTY', 'region_type': 'WINDOW'}, {'items': [native, toggle, other]})]
+        bindings = baseline_bindings()
+        default = bindings['hotbox.open']
+        for trigger in (default, dict(default, type='F20'), None):
+            bindings['hotbox.open'] = trigger
+            maps = generate_keymaps(base, bindings)
+            items, = [data['items'] for km, _, data in maps if km == name]
+            expected = (op, event, dict(prop, active=False)) if trigger == default else native
+            self.assertEqual([x for x in items if x[0] == op], [expected, toggle, other])
+            self.assertNotIn('active', prop)
+
+    def test_default_playback_space_is_inactive_even_without_hotbox(self):
+        native = ('screen.animation_play', {'type': 'SPACE', 'value': 'PRESS'}, None)
+        others = [('screen.animation_play', {'type': 'SPACE', 'value': 'PRESS', 'ctrl': True}, None),
+                  ('screen.animation_play', {'type': 'F20', 'value': 'PRESS'}, None)]
+        base = [('Frames', {'space_type': 'EMPTY', 'region_type': 'WINDOW'},
+                 {'items': [others[0], native, others[1]]})]
+        original = copy.deepcopy(base)
+        bindings = baseline_bindings()
+        for trigger in (bindings['hotbox.open'], None):
+            bindings['hotbox.open'] = trigger
+            frames, = [data['items'] for name, _, data in generate_keymaps(base, bindings) if name == 'Frames']
+            self.assertEqual(frames, [others[0], (*native[:2], {'active': False}), others[1]])
+            self.assertEqual(base, original)
+
+    def test_timeline_respects_playback_remap_disable_and_existing_owner(self):
+        bindings = baseline_bindings()
+        stock = bindings['time.play_pause']
+        self.assertEqual((stock['type'], stock['alt'], stock['value']), ('V', True, 'PRESS'))
+        remap = dict(stock, type='F19', alt=False)
+        owner = ('wm.search_menu', remap, None)
+        for key, existing, expected in ((stock, [], [stock]), (remap, [], [remap]),
+                                        (None, [], []), (remap, [owner], [])):
+            with self.subTest(key=key, existing=existing):
+                bindings['time.play_pause'] = key
+                base = [('Dopesheet', dict(space_type='DOPESHEET_EDITOR', region_type='WINDOW'),
+                         {'items': existing})]
+                items = generate_keymaps(base, bindings)[0][2]['items']
+                playback = [event for op, event, props in items if op == 'action.axismeld_time_navigation'
+                            and props['properties'] == [('command', 'PLAY')]]
+                # Native timeline rows omit false modifiers. Compare the full effective chord.
+                self.assertEqual([dict.fromkeys(('alt', 'ctrl', 'shift', 'oskey'), False) | event
+                                  for event in playback], expected)
+                if existing:
+                    self.assertIn(owner, items)
+
     def test_only_original_frames_space_play_may_overlap_hotbox(self):
         frames = [('Frames', {'space_type': 'EMPTY', 'region_type': 'WINDOW'}, {'items': [
             ('screen.animation_play', {'type': 'SPACE', 'value': 'PRESS'}, None)]})]
@@ -603,6 +658,7 @@ class PoseSpaceDiagnosticsTest(unittest.TestCase):
                                    region_type='WINDOW', is_user_modified=False)
 
         self.play = item(17, 'screen.animation_play')
+        self.play.active = False
         self.hotbox = item(6, 'axismeld.command', command='hotbox.open')
         self.peer = item(42, 'wm.search_menu')
         self.frames = mapping('Frames', self.play)
@@ -631,7 +687,7 @@ class PoseSpaceDiagnosticsTest(unittest.TestCase):
     def test_modified_or_missing_native_route(self):
         for index in (0, 1):
             for side in ('active', 'user'):
-                for field, value in (('id', 93), ('active', False), ('value', 'ANY'),
+                for field, value in (('id', 93), ('active', index == 0), ('value', 'ANY'),
                                      ('ctrl', True), ('hyper', True), ('any', True),
                                      ('key_modifier', 'A'), ('repeat', True), ('type', 'F20')):
                     with self.subTest(index=index, side=side, field=field):

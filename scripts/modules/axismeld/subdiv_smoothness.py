@@ -39,8 +39,10 @@ def _plan(context, *, level=None, step=0):
         if not mod:
             return ()
         current = _current(mod)
-        target = min(3, max(0, current + step)) if step else level
-        if target == current:
+        if step > 0 and current >= 3:
+            continue
+        target = max(0, current + step) if step else level
+        if target == current and (target or not mod.show_viewport):
             continue
         if target and render.use_simplify and render.simplify_subdivision < target:
             return ()
@@ -65,10 +67,6 @@ def _set_level(obj, mod, level):
         mod.show_viewport = True
         if not mod.show_viewport or preview._signature(obj, mod) != expected:
             raise ValueError
-        # Remember only exact states reached by this command. Undo and redo
-        # restore the modifier in Blender, not this session-local registry.
-        if expected != preview._owned[obj.session_uid]:
-            preview._issued.setdefault(obj.session_uid, set()).add(expected)
     except Exception:
         mod.show_viewport = old_visible
         mod.levels = old_level
@@ -96,19 +94,13 @@ class AXISMELD_OT_subdiv_smoothness(bpy.types.Operator):
         touched = []
         try:
             for obj, mod, target in changes:
-                prior = preview._issued.get(obj.session_uid)
-                touched.append((obj, mod, mod.levels, mod.show_viewport, mod.show_on_cage,
-                                set(prior) if prior is not None else None))
+                touched.append((mod, mod.levels, mod.show_viewport, mod.show_on_cage))
                 _set_level(obj, mod, target)
         except (AttributeError, RuntimeError, ReferenceError, ValueError, TypeError, KeyError, MemoryError):
             restored = True
-            for obj, mod, level, show, cage, issued in reversed(touched):
+            for mod, level, show, cage in reversed(touched):
                 try:
                     mod.levels, mod.show_viewport, mod.show_on_cage = level, show, cage
-                    if issued is None:
-                        preview._issued.pop(obj.session_uid, None)
-                    else:
-                        preview._issued[obj.session_uid] = issued
                     restored &= (mod.levels, mod.show_viewport, mod.show_on_cage) == (level, show, cage)
                 except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
                     restored = False

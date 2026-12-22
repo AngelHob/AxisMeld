@@ -17,6 +17,10 @@ uint outline_colorid_get()
   eObjectInfoFlag ob_flag = drw_object_infos().flag;
   bool is_active = flag_test(ob_flag, OBJECT_ACTIVE);
 
+  /* Only passive hover adds an unselected object to the outline pass. */
+  if (!flag_test(ob_flag, OBJECT_SELECTED)) {
+    return 2u;
+  }
   if (is_transform) {
     return 0u; /* theme.colors.transform */
   }

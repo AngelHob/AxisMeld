@@ -114,6 +114,30 @@ def test():
     check(True)
     shot('object')
     scale = prefs.system.ui_scale
+    if os.environ.get('AM_PICK_MASK'):
+        from bl_ui import space_axismeld_layout as layout
+        assert 'pick_mask' not in layout._STATUS_KEYS and 'selection_lock' in layout._STATUS_KEYS
+        assert not hasattr(bpy.types, 'AXISMELD_OT_reset_pick_mask')
+        space = area.spaces.active
+        fields = ('axismeld_pick_root', 'axismeld_pick_asset', 'axismeld_pick_image_empties',
+                  'axismeld_pick_spring_empties', 'axismeld_pick_selection_handles')
+        before = tuple(getattr(space, key) for key in fields)
+        x, y = region.x + region.width // 2, region.y + region.height // 2
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+        yield from wait()
+        for op, name in ((bpy.ops.wm.call_panel, 'VIEW3D_PT_object_type_visibility'),
+                         (bpy.ops.wm.call_menu, 'AXISMELD_MT_pick_mask')):
+            with view():
+                result = op('INVOKE_DEFAULT', name=name)
+                assert 'CANCELLED' not in result, result
+            yield from wait(10)
+            shot(name)
+            for value in ('PRESS', 'RELEASE'):
+                win.event_simulate(type='ESC', value=value, x=x, y=y)
+            yield from wait()
+            assert tuple(getattr(space, key) for key in fields) == before
+            assert not win.modal_operators
+        check(True)
     if 'AXISMELD_BUTTONS_ONLY' not in os.environ:
         with view():
             assert menu.run(ctx, 'command', page, token) == {'FINISHED'}
@@ -130,20 +154,40 @@ def test():
     def hit(x, y):
         return click(round(ui.x+x*scale), round(ui.y+ui.height-y*scale))
 
-    yield from hit(79, 47)
-    assert ctx.mode == 'EDIT_MESH' and tuple(ctx.tool_settings.mesh_select_mode) == (True, False, False), tuple(ctx.tool_settings.mesh_select_mode)
-    shot('edit')
-    yield from hit(119, 47)
-    assert tuple(ctx.tool_settings.mesh_select_mode) == (False, True, False)
-    yield from hit(161, 47)
-    assert tuple(ctx.tool_settings.mesh_select_mode) == (False, False, True)
-    yield from hit(63, 303)
+    # The sidebar no longer duplicates the selection row. Exercise the same
+    # three registered shortcuts in the actual viewport and verify each result.
+    for key, expected in (('F9', (True, False, False)), ('F10', (False, True, False)),
+                          ('F11', (False, False, True))):
+        x, y = region.x + region.width // 2, region.y + region.height // 2
+        for kind, value in (('MOUSEMOVE', 'NOTHING'), (key, 'PRESS'), (key, 'RELEASE')):
+            win.event_simulate(type=kind, value=value, x=x, y=y)
+        yield from wait(8)
+        assert ctx.mode == 'EDIT_MESH' and tuple(ctx.tool_settings.mesh_select_mode) == expected, (
+            key, ctx.mode, tuple(ctx.tool_settings.mesh_select_mode))
+        check(True)
+        shot('edit-' + key)
+    # Factory sidebar at 1x. Each native-style axis remains independent.
+    assert scale == 1 and ui.width == 275, (scale, ui.width)
+    def axes():
+        mesh = ctx.active_object.data
+        return mesh.use_mirror_x, mesh.use_mirror_y, mesh.use_mirror_z
+
+    before = axes()
+    for index, x in enumerate((93, 150, 208)):
+        yield from hit(x, 85)
+        assert axes() == tuple(not v if i == index else v for i, v in enumerate(before)), (index, axes())
+        yield from hit(x, 85)
+        assert axes() == before
+    yield from hit(35, 85)
+    shot('symmetry-settings')
+    yield from hit(35, 85)
+    yield from hit(35, 454)
+    shot('more')
+    yield from hit(63, 356)
     tool = ctx.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
     assert tool and tool.idname == 'builtin.knife', tool.idname if tool else None
     assert area.spaces.active.show_region_toolbar == left
     shot('knife')
-    yield from hit(33, 354)
-    shot('more')
     print('TOOLKIT_OK', flush=True)
 
 

@@ -1100,7 +1100,7 @@ class VIEW3D_HT_header(Header):
         VIEW3D_HT_header.draw_viewport_controls(layout, context)
 
     @staticmethod
-    def draw_viewport_controls(layout, context, *, slots=None):
+    def draw_viewport_controls(layout, context, *, slots=None, panel_bar=None):
         """Native right-hand controls. The compact header can hide individual slots."""
         obj = context.active_object
         view = context.space_data
@@ -1181,6 +1181,9 @@ class VIEW3D_HT_header(Header):
                 row.context_string_set('axismeld_help', hint)
             _toggle_xray_operator(row, context, text="")
 
+        if panel_bar is not None and 'wire' in slots:
+            panel_bar.wire_overlay(layout)
+
         if slots is None or 'shading' in slots:
             row = layout.row(align=True)
             if slots is None:
@@ -1251,7 +1254,7 @@ class VIEW3D_MT_editor_menus(Menu):
         space_axismeld_menubar.draw_selected_menu_set(self.layout, context)
 
     @staticmethod
-    def draw_mode_menus(layout, context):
+    def draw_mode_menus(layout, context, *, show_uv=True):
         obj = context.active_object
         mode_string = context.mode
         edit_object = context.edit_object
@@ -1292,7 +1295,8 @@ class VIEW3D_MT_editor_menus(Menu):
                 layout.menu("VIEW3D_MT_edit_mesh_vertices")
                 layout.menu("VIEW3D_MT_edit_mesh_edges")
                 layout.menu("VIEW3D_MT_edit_mesh_faces")
-                layout.menu("VIEW3D_MT_uv_map", text="UV")
+                if show_uv:
+                    layout.menu("VIEW3D_MT_uv_map", text="UV")
                 layout.template_node_operator_asset_root_items()
             elif mode_string in {'EDIT_CURVE', 'EDIT_SURFACE'}:
                 layout.menu("VIEW3D_MT_edit_curve_ctrlpoints")
@@ -6617,6 +6621,9 @@ class VIEW3D_PT_object_type_visibility(Panel):
     def draw(self, context):
         view = context.space_data
         self.draw_ex(context, view, True)
+        from .space_axismeld_layout import is_maya_panel
+        if context.mode == 'OBJECT' and is_maya_panel(context):
+            self.layout.menu('AXISMELD_MT_pick_mask', icon='FILTER')
 
 
 class VIEW3D_PT_shading(Panel):

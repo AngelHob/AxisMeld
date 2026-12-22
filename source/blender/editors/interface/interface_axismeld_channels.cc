@@ -570,13 +570,17 @@ static ChannelHover thumb_hover(const int pane)
                      (pane == 1 ? ChannelHover::LowerThumb : ChannelHover::UpperThumb);
 }
 
-void channel_stack_draw_background(ARegion *region)
+static void draw_layer_pane(ARegion *region, const bool frame)
 {
   const auto &stack = region->runtime->channel_stack;
   if (!stack || !stack->active) {
     return;
   }
   const ChannelStack &s = *stack;
+  const bool display = s.three_panes && !s.animation_page;
+  if (frame && !display) {
+    return;
+  }
   const rcti &body = s.bounds[Layers];
   const int inset = std::max(1, int(std::round(0.35f * UI_UNIT_X * s.scale)));
   /* In compact mode the header scrolls in the body too. Keep its own background. */
@@ -595,14 +599,40 @@ void channel_stack_draw_background(ARegion *region)
       immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
   immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
   GPU_blend(GPU_BLEND_ALPHA);
-  immUniformColor4f(tone, tone, tone, tone == 0.0f ? 0.16f : 0.12f);
-  immRectf(pos, xmin, ymin, xmax, ymax);
+  if (!frame) {
+    const float opacity = tone == 0.0f ? (display ? 0.40f : 0.16f) : (display ? 0.32f : 0.12f);
+    immUniformColor4f(tone, tone, tone, opacity);
+    immRectf(pos, xmin, ymin, xmax, ymax);
+  }
+  else {
+    /* Frame the pane, including the empty space below the last collection.
+     * Stay outside the cards so their selection outlines remain intact. */
+    const int step = std::max(1, int(std::round(UI_SCALE_FAC)));
+    float x, y;
+    view2d_region_to_view(
+        &region->v2d, body.xmin + inset + step, body.ymin + inset + step, &x, &y);
+    const float dx = x - xmin;
+    const float dy = y - ymin;
+    if (xmax - xmin > 2 * dx && ymax - ymin > 2 * dy) {
+      immUniformColor4f(ink[0], ink[1], ink[2], 0.31f);
+      immRectf(pos, xmin, ymin, xmax, ymin + dy);
+      immRectf(pos, xmin, ymax - dy, xmax, ymax);
+      immRectf(pos, xmin, ymin + dy, xmin + dx, ymax - dy);
+      immRectf(pos, xmax - dx, ymin + dy, xmax, ymax - dy);
+    }
+  }
   immUnbindProgram();
   GPU_blend(GPU_BLEND_NONE);
 }
 
+void channel_stack_draw_background(ARegion *region)
+{
+  draw_layer_pane(region, false);
+}
+
 void channel_stack_draw_grip(ARegion *region)
 {
+  draw_layer_pane(region, true);
   const auto &stack = region->runtime->channel_stack;
   if (!stack || !stack->active) {
     return;

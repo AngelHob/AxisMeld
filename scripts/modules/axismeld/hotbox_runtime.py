@@ -16,7 +16,7 @@ from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          TRANSFORM_OPTIONS, OPTION_ROWS, TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
                          UNAVAILABLE_INDICATORS as TOOL_UNAVAILABLE_INDICATORS)
-from .creation_hotbox import CREATE_COMMANDS, CREATE_ROOT, CREATE_MENU, CREATE_WORKFLOW_INDICATORS
+from .creation_hotbox import CREATE_COMMANDS, CREATE_ROOT, CREATE_MENU, CREATE_WORKFLOW_ROWS
 from .context_hotbox import (COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COMMANDS, TARGET_SELECTION,
                              target_provider, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS)
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
@@ -34,7 +34,7 @@ from .hotbox_catalog import default_catalog, direct_catalog, command_policy, CON
 from . import hotbox_tear, mask_menu
 from .maya_menu_catalog import MAYA_ROW_IDS, MAYA_ROW_INDICATORS, MAYA_ADAPTATION_REASONS
 from .maya_menu_reference import UNAVAILABLE_INDICATORS as MAYA_UNAVAILABLE_INDICATORS
-from . import hotbox_custom, hotbox_workflow, hotbox_zones, marking_profile, menubar_visibility
+from . import hotbox_custom, hotbox_workflow, hotbox_zones, marking_profile, menubar_visibility, toolbox_tools
 from . import hotbox_edit
 from .hotbox_profiles import (CANONICAL_ROWS, DEFAULT_APPEARANCE, DEFAULT_SETTINGS, MENU_IDS, MENU_SET_ROWS, MOUSE_BUTTONS,
                               load_hotbox_profiles, resolve_hotbox, save_hotbox_user,
@@ -56,7 +56,7 @@ UNAVAILABLE_INDICATORS = {
     **TOOL_UNAVAILABLE_INDICATORS,
     **COMPONENT_UNAVAILABLE_INDICATORS,
     **CONTROL_UNAVAILABLE_INDICATORS,
-    **{identifier: 'checkbox' for identifier in CREATE_WORKFLOW_INDICATORS},
+    **{identifier: 'checkbox' for identifier in CREATE_WORKFLOW_ROWS},
 }
 SETTING_VALUES = {
     'style': frozenset({'rows', 'zones', 'center'}),
@@ -192,7 +192,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row='', control_
     if (not isinstance(command, str) or
             (control_uid and command not in control_hotbox.COMMANDS) or
             (command not in SUPPORTED_COMMANDS and command not in control_hotbox.COMMANDS and
-             command not in bezier_hotbox.COMMANDS and not hotbox_workflow.binding(command)) or
+             command not in bezier_hotbox.COMMANDS and not hotbox_workflow.binding(command) and
+             not toolbox_tools.mode_command(command)) or
             command in viewport_actions.NAVIGATION_ROWS or
             command in viewport_actions.IMAGE_ROWS or
             command in viewport_actions.PANE_ACTIONS or
@@ -204,6 +205,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row='', control_
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command.startswith(toolbox_tools.MODE_PREFIX):
+            return {'CANCELLED'} if polygon_row or file_release_token else toolbox_tools.run_mode_tool(context, command)
         if command in bezier_hotbox.COMMANDS:
             return bezier_hotbox.run(context, command, polygon_row)
         if command in control_hotbox.COMMANDS:
@@ -829,6 +832,24 @@ def validate_snapshot(value):
         children = node['children']
         if not isinstance(children, list):
             raise ValueError('node children must be an array')
+        # These two actions also appear elsewhere, including in the M3 menu.
+        if identifier in CREATE_WORKFLOW_ROWS or (parent_id == CREATE_MENU and
+                                                   node['command'] in CREATE_WORKFLOW_ROWS.values()):
+            if (parent_id != CREATE_MENU or children or node.get('indicator') != 'checkbox' or
+                    kind not in {'command', 'disabled'} or
+                    (kind == 'command' and CREATE_WORKFLOW_ROWS.get(identifier) != node['command'])):
+                raise ValueError('Invalid creation workflow toggle')
+        mode_item = parent_id == toolbox_tools.MODE_MENU
+        if mode_item:
+            if (kind != 'command' or identifier != node['command'] or children or
+                    not toolbox_tools.mode_command(identifier)):
+                raise ValueError('Invalid mode tool')
+        elif identifier == toolbox_tools.MODE_MENU:
+            if (kind != 'menu' or node.get('presentation') != 'list' or
+                    parent_id not in {'pane', 'pane.panels'} or not children):
+                raise ValueError('Invalid mode tool menu')
+        elif identifier.startswith(toolbox_tools.MODE_PREFIX) or node['command'].startswith(toolbox_tools.MODE_PREFIX):
+            raise ValueError('Unexpected mode tool')
         quick_material = hotbox_materials.binding(identifier)
         if quick_material and (depth != 3 or kind != 'command' or fields != NODE_FIELDS or
                                node['command'] != quick_material or children or parent_presentation != 'list' or
@@ -1167,7 +1188,7 @@ def validate_snapshot(value):
                         (node['command'] == 'properties.render' and
                          parent_id != 'maya.common.windows.rendering_editors')):
                     raise ValueError('Invalid Windows editor row')
-            elif (identifier not in hotbox_edit.PARENTS and node['command'] not in control_hotbox.COMMANDS and
+            elif (not mode_item and identifier not in hotbox_edit.PARENTS and node['command'] not in control_hotbox.COMMANDS and
                     node['command'] not in bezier_hotbox.COMMANDS and
                     node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
                     node['command'] not in custom_axis.COMMANDS and node['command'] not in hotbox_sets.COMMANDS and
@@ -1733,7 +1754,9 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
     elif bezier_root and not include_workflows and not component_actions and not preselection:
         bezier_hotbox.attach(context, menus, bezier_root)
     settings = _settings
+    mode_menu = None
     if include_workflows and not preselection and not include_empty_rmb:
+        mode_menu = toolbox_tools.insert_mode_menu(context, menus)
         hotbox_edit.insert(context, menus)
         if not component_actions and control_shape is None and control_target is None and bezier_root is None:
             hotbox_tear.attach(context, menus)
@@ -1763,11 +1786,17 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
             settings['center_buttons'] = {button: personal_menu if button == 'LEFTMOUSE' else None
                                           for button in marking_profile.BUTTONS}
             hotbox_zones.attach(context, menus, settings, personal_only=True)
-    generation = _next_generation()
+    # As in _direct_snapshot, this tree is private to one invocation. The
+    # serializer reads settings synchronously and validates the entire document.
+    document = {'schema_version': 1, 'generation': _next_generation(),
+                'settings': settings, 'menus': list(menus)}
     try:
-        return serialize_snapshot(make_snapshot(generation=generation, settings=settings, menus=menus))
+        return serialize_snapshot(document)
     except _SnapshotBudget:
         # Retain the complete original catalog even in files with many long material names.
-        if not component_actions or not hotbox_materials.remove(menus):
+        if mode_menu:
+            # The first row searches every tool without exceeding the native budget.
+            del mode_menu['children'][1:]
+        elif not component_actions or not hotbox_materials.remove(menus):
             raise
-        return serialize_snapshot(make_snapshot(generation=generation, settings=settings, menus=menus))
+        return serialize_snapshot(document)

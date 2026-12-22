@@ -452,6 +452,13 @@ struct IsolatedViews {
 struct ViewCache {
   /* A view setting, independent of scene or quad history. */
   bool preserve_uv = false;
+  struct EdgeStyle {
+    unsigned int scene_uid;
+    uintptr_t layer;
+    bool all;
+    Set<unsigned int> exceptions;
+  };
+  std::vector<EdgeStyle> edge_styles;
   AxisMeldSelectionDepth selection_depth = AxisMeldSelectionDepth::Follow;
   std::shared_ptr<AxisMeldSoftProfile> soft_profile;
   bool global_soft = false;
@@ -558,13 +565,17 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
   if (cache && cache->scene_uid == scene_uid && cache->topology != signature) {
     targets = std::move(cache->targets);
   }
+  std::vector<ViewCache::EdgeStyle> edge_styles;
   if (cache && (cache->scene_uid != scene_uid || cache->topology != signature)) {
+    /* These settings already carry their scene/layer scope. Keep them across quad transitions. */
+    edge_styles = std::move(cache->edge_styles);
     delete cache;
     cache = nullptr;
   }
   if (!cache) {
     cache = new ViewCache();
     cache->preserve_uv = preserve_uv;
+    cache->edge_styles = std::move(edge_styles);
     cache->selection_depth = depth;
     cache->global_soft = global_soft;
     cache->global_soft_scene = global_soft ? scene_uid : 0;
@@ -988,6 +999,53 @@ static ViewCache *axismeld_option_cache(View3D *view, const bool create)
     view->runtime.axismeld_view_cache_free = axismeld_view_cache_free;
   }
   return cache;
+}
+
+void ED_view3d_axismeld_edge_style_set(View3D *view,
+                                       const Scene *scene,
+                                       const ViewLayer *layer,
+                                       const int *values,
+                                       const int count)
+{
+  const bool enable = scene && layer && values && count > 0 && (values[0] || count > 1);
+  ViewCache *cache = axismeld_option_cache(view, enable);
+  if (!cache) {
+    return;
+  }
+  auto &styles = cache->edge_styles;
+  if (!scene || !layer) {
+    styles.clear();
+    return;
+  }
+  const uintptr_t key = reinterpret_cast<uintptr_t>(layer);
+  std::erase_if(styles, [&](const ViewCache::EdgeStyle &entry) {
+    return entry.scene_uid == scene->id.session_uid && entry.layer == key;
+  });
+  if (enable) {
+    ViewCache::EdgeStyle entry{scene->id.session_uid, key, values[0] != 0, {}};
+    for (int i = 1; i < count; i++) {
+      entry.exceptions.add(uint(values[i]));
+    }
+    styles.push_back(std::move(entry));
+  }
+}
+
+bool ED_view3d_axismeld_edge_style(const View3D *view,
+                                   const Depsgraph *graph,
+                                   const Object *object)
+{
+  const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
+  if (!cache || cache->edge_styles.empty() || !graph) {
+    return false;
+  }
+  const Scene *scene = DEG_get_input_scene(graph);
+  const uintptr_t key = reinterpret_cast<uintptr_t>(DEG_get_input_view_layer(graph));
+  for (const auto &entry : cache->edge_styles) {
+    if (entry.layer == key && scene && entry.scene_uid == scene->id.session_uid) {
+      return !object || entry.all != entry.exceptions.contains(DEG_get_original(object)->id.session_uid);
+    }
+  }
+  return false;
 }
 
 void ED_view3d_axismeld_preserve_uv_set(View3D *view, const bool enable)

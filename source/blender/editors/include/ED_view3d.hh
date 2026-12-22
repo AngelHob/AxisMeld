@@ -99,6 +99,8 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene);
 
 /** Shared Maya layout gate, including detached viewports. */
 bool ED_view3d_axismeld_maya_panel(const bContext *C);
+/** Current region's passive object highlight, zero outside a live Maya viewport. */
+unsigned int ED_view3d_axismeld_hover_object(const bContext *C, const ARegion *region);
 /** Per-panel box drawing, selection and snapping use the same evaluated mesh eligibility. */
 bool ED_view3d_axismeld_bounds_requested(const View3D *view);
 void ED_view3d_axismeld_bounds_begin(Main *bmain, bScreen *screen, View3D *view);
@@ -108,6 +110,15 @@ bool ED_view3d_axismeld_bounds_candidate(const Object &ob);
 /** Independent of the scene's Correct Face Attributes setting. */
 bool ED_view3d_axismeld_preserve_uv(const View3D *view);
 void ED_view3d_axismeld_preserve_uv_set(View3D *view, bool enable);
+/** Runtime-only soft/hard display. A null object tests for any enabled targets. */
+bool ED_view3d_axismeld_edge_style(const View3D *view,
+                                   const Depsgraph *graph,
+                                   const Object *object);
+void ED_view3d_axismeld_edge_style_set(View3D *view,
+                                       const Scene *scene,
+                                       const ViewLayer *layer,
+                                       const int *values,
+                                       int count);
 /** Independent material preview and EEVEE scene light filters for this viewport. */
 bool ED_view3d_axismeld_selected_lights(const View3D *view, bool rendered);
 void ED_view3d_axismeld_selected_lights_set(View3D *view, bool rendered, bool enable);
@@ -1122,6 +1133,8 @@ enum eV3DSelectObjectFilter {
   VIEW3D_SELECT_FILTER_EYEDROPPER = 4,
   /** Object picks only, excluding masked empties before depth resolution. */
   VIEW3D_SELECT_FILTER_MASKED_EMPTIES = 5,
+  /** Visible but locked objects occlude hover. Validate the winning base after picking. */
+  VIEW3D_SELECT_FILTER_HOVER = 6,
 };
 
 enum class eV3DSelectShape {

@@ -2,7 +2,7 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-/** Passive edit-mesh hover. Never register a keymap, a modal operator or a selectable gizmo. */
+/** Passive object and edit-mesh hover. Never register a keymap, a modal operator or a selectable gizmo. */
 
 #include <algorithm>
 
@@ -12,6 +12,7 @@
 #include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
+#include "BKE_lib_id.hh"
 #include "BKE_mesh.hh"
 #include "BKE_mesh_types.hh"
 #include "BKE_mesh_wrapper.hh"
@@ -51,6 +52,20 @@
 #include "wm_event_system.hh"
 
 namespace blender {
+
+bool axismeld_hover_tool(const char *idname)
+{
+  return STR_ELEM(idname,
+                  "builtin.select",
+                  "builtin.select_box",
+                  "builtin.select_lasso",
+                  "builtin.select_circle",
+                  "builtin.move",
+                  "builtin.rotate",
+                  "builtin.scale",
+                  "builtin.transform");
+}
+
 namespace {
 
 /* Region handler owns the copied display coordinates, never a borrowed BMesh or element. */
@@ -59,6 +74,10 @@ struct Hover {
   float world[4][4], projection[4][4];
   int xy[2], domain, session, shading;
   uint64_t scene_uid = 0;
+  unsigned int object_uid = 0;
+  unsigned int edit_uid = 0;
+  int element_index = -1;
+  char element_type = 0;
   bool visible = false;
   bool direct = false;
   bool front_only = false;
@@ -71,7 +90,7 @@ struct Hover {
   }
 };
 
-static bool hover_allowed(const bContext *C, ARegion *region, const int xy[2])
+static bool hover_allowed(const bContext *C, const ARegion *region, const int xy[2])
 {
   const wmWindow *win = CTX_wm_window(C);
   const View3D *view = CTX_wm_view3d(C);
@@ -85,9 +104,10 @@ static bool hover_allowed(const bContext *C, ARegion *region, const int xy[2])
       !ELEM(view->shading.type, OB_SOLID, OB_WIRE, OB_MATERIAL) ||
       XRAY_FLAG_ENABLED(view) || (view->flag2 & V3D_HIDE_OVERLAYS) ||
       CTX_wm_manager(C)->runtime->is_interface_locked ||
-      CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH ||
-      !(CTX_data_scene(C)->toolsettings->selectmode &
-        (SCE_SELECT_VERTEX | SCE_SELECT_EDGE | SCE_SELECT_FACE)) ||
+      !ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) ||
+      (CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH &&
+       !(CTX_data_scene(C)->toolsettings->selectmode &
+         (SCE_SELECT_VERTEX | SCE_SELECT_EDGE | SCE_SELECT_FACE))) ||
       BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, xy) != region ||
       ui::region_block_find_mouse_over(region, xy, true))
   {
@@ -101,15 +121,9 @@ static bool hover_allowed(const bContext *C, ARegion *region, const int xy[2])
     }
   }
   const bToolRef *tool = WM_toolsystem_ref_from_context(C);
-  return tool && STR_ELEM(tool->idname,
-                          "builtin.select",
-                          "builtin.select_box",
-                          "builtin.axismeld_connect",
-                          "builtin.select_lasso",
-                          "builtin.select_circle",
-                          "builtin.move",
-                          "builtin.rotate",
-                          "builtin.scale");
+  return tool && (axismeld_hover_tool(tool->idname) ||
+                  (CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH &&
+                   STREQ(tool->idname, "builtin.axismeld_connect")));
 }
 
 /* The depth picker already chose a candidate. Filter only its outline, never cycle
@@ -280,6 +294,27 @@ static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
   if (!hover_allowed(C, region, xy) || !WM_draw_region_get_viewport(region)) {
     return false;
   }
+  if (CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
+    const View3D *view = CTX_wm_view3d(C);
+    if (!(view->flag & V3D_SELECT_OUTLINE)) {
+      return false;
+    }
+    const int mval[2] = {xy[0] - region->winrct.xmin, xy[1] - region->winrct.ymin};
+    const Base *base = axismeld_hover_base_under_cursor(C, mval);
+    if (!base || !BASE_SELECTABLE(view, base) || (base->flag & BASE_SELECTED) ||
+        !BKE_id_is_editable(CTX_data_main(C), &base->object->id) ||
+        base->object->mode != OB_MODE_OBJECT || base->object->dt == OB_BOUNDBOX)
+    {
+      return false;
+    }
+    hit.object_uid = base->object->id.session_uid;
+    hit.scene_uid = CTX_data_scene(C)->id.session_uid;
+    hit.shading = view->shading.type;
+    copy_m4_m4(hit.projection, CTX_wm_region_view3d(C)->persmat);
+    copy_v2_v2_int(hit.xy, xy);
+    return true;
+  }
+
   view3d_operator_needs_gpu(C);
   ViewContext vc = em_setup_viewcontext(C);
   if (!vc.em || !vc.em->bm) {
@@ -355,10 +390,23 @@ static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
   {
     return false;
   }
+  /* The depth picker already indexed its target. Do not force an index
+   * rebuild here or retain an element pointer across events. */
+  const int element_index = (bm->elem_index_dirty & elem->head.htype) ? -1 :
+                                                                        BM_elem_index_get(elem);
   if (!hit.outline) {
     hit.outline = EDBM_preselect_elem_create();
   }
-  EDBM_preselect_elem_update_from_single(hit.outline, bm, elem, positions);
+  if (!hit.visible || hit.object_uid || element_index < 0 ||
+      hit.edit_uid != object->id.session_uid || hit.element_type != elem->head.htype ||
+      hit.element_index != element_index)
+  {
+    EDBM_preselect_elem_update_from_single(hit.outline, bm, elem, positions);
+  }
+  hit.object_uid = 0;
+  hit.edit_uid = object->id.session_uid;
+  hit.element_index = element_index;
+  hit.element_type = elem->head.htype;
   copy_m4_m4(hit.world, object->object_to_world().ptr());
   copy_m4_m4(hit.projection, vc.rv3d->persmat);
   hit.xy[0] = xy[0];
@@ -368,11 +416,27 @@ static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
 
 static int hover_event(bContext *C, const wmEvent *event, void *user_data)
 {
+  /* WM coalesces native motion into INBETWEEN_MOUSEMOVE and one MOUSEMOVE.
+   * Also skip stale queued positions from synthetic or interleaved events. */
+  if (event->type == MOUSEMOVE) {
+    const wmWindow *win = CTX_wm_window(C);
+    const wmEvent *latest = win ? win->runtime->eventstate : nullptr;
+    if (latest && (latest->xy[0] != event->xy[0] || latest->xy[1] != event->xy[1])) {
+      return WM_UI_HANDLER_CONTINUE;
+    }
+  }
   Hover &hit = *static_cast<Hover *>(user_data);
   const bool old = hit.visible;
+  const unsigned int previous = old ? hit.object_uid : 0;
   hit.visible = event->type == MOUSEMOVE && hover_sample(C, event->xy, hit);
-  if (old || hit.visible) {
-    ED_region_tag_redraw_cursor(CTX_wm_region(C));
+  const unsigned int current = hit.visible ? hit.object_uid : 0;
+  if (current != previous) {
+    ED_region_tag_redraw(CTX_wm_region(C));
+  }
+  else if (!current && (old || hit.visible)) {
+    /* The WM polls per-region cursor flags only for screen-level popups.
+     * Request a window composite for the 3D area without redrawing the scene. */
+    WM_paint_cursor_tag_redraw(CTX_wm_window(C), CTX_wm_region(C));
   }
   return WM_UI_HANDLER_CONTINUE;
 }
@@ -382,7 +446,7 @@ static void hover_free(bContext * /*C*/, void *user_data)
   MEM_delete(static_cast<Hover *>(user_data));
 }
 
-static Hover *hover_get(ARegion *region)
+static Hover *hover_get(const ARegion *region)
 {
   for (const wmEventHandler &base : region->runtime->handlers) {
     if (base.type == WM_HANDLER_TYPE_UI) {
@@ -412,12 +476,39 @@ void axismeld_preselection_init(ARegion *region)
   };
 }
 
-void axismeld_preselection_clear(ARegion *region)
+void axismeld_preselection_clear(wmWindow *win, ARegion *region)
 {
   if (Hover *hit = hover_get(region); hit && hit->visible) {
     hit->visible = false;
-    ED_region_tag_redraw_cursor(region);
+    if (hit->object_uid) {
+      ED_region_tag_redraw(region);
+    }
+    else {
+      WM_paint_cursor_tag_redraw(win, region);
+    }
   }
+}
+
+unsigned int ED_view3d_axismeld_hover_object(const bContext *C, const ARegion *region)
+{
+  if (!C || !region || CTX_wm_region(C) != region) {
+    return 0;
+  }
+  const Hover *hit = hover_get(region);
+  if (!hit || !hit->visible || !hit->object_uid) {
+    return 0;
+  }
+  const wmWindow *win = CTX_wm_window(C);
+  const wmEvent *event = win ? win->runtime->eventstate : nullptr;
+  if (!event || !hover_allowed(C, region, event->xy) || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+      event->xy[0] != hit->xy[0] || event->xy[1] != hit->xy[1] ||
+      hit->scene_uid != CTX_data_scene(C)->id.session_uid ||
+      hit->shading != CTX_wm_view3d(C)->shading.type ||
+      !equals_m4m4(hit->projection, CTX_wm_region_view3d(C)->persmat))
+  {
+    return 0;
+  }
+  return hit->object_uid;
 }
 
 void axismeld_preselection_draw(const bContext *C, ARegion *region)
@@ -430,10 +521,16 @@ void axismeld_preselection_draw(const bContext *C, ARegion *region)
   if (!hit || !hit->visible) {
     return;
   }
+  if (hit->object_uid) {
+    if (!ED_view3d_axismeld_hover_object(C, region)) {
+      axismeld_preselection_clear(CTX_wm_window(C), region);
+    }
+    return;
+  }
   const wmWindow *win = CTX_wm_window(C);
   const wmEvent *event = win ? win->runtime->eventstate : nullptr;
   const RegionView3D *rv = CTX_wm_region_view3d(C);
-  if (!event || !hover_allowed(C, region, event->xy) ||
+  if (!event || !hover_allowed(C, region, event->xy) || CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH ||
       event->xy[0] != hit->xy[0] || event->xy[1] != hit->xy[1] ||
       hit->shading != view->shading.type ||
       hit->direct != ((view->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT_DIRECT) != 0) ||

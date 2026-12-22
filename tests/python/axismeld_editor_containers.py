@@ -456,31 +456,41 @@ def viewport_controls(win, area):
     middle = header.x + header.width // 2
     frame = shot(win, 'layout-wide')[:, :, :3].min(axis=2)
 
-    def title(reg, text):
-        crop = frame[reg.y:reg.y+reg.height, reg.x:reg.x+reg.width]
-        return find(crop, text, reg.x, reg.y)[0]
+    def title(reg, text, left=None):
+        left = reg.x if left is None else left
+        crop = frame[reg.y:reg.y+reg.height, left:reg.x+reg.width]
+        return find(crop, text, left, reg.y)[0]
 
-    order = [title(menus, text) for text in ('Object Mode', 'View', 'Select', 'Add', 'Object', 'Shading')]
+    order = []
+    for text in ('Object Mode', 'View', 'Select', 'Add', 'Object', 'Shading'):
+        # "Object" is also part of the selector label. Match each title in reading order.
+        order.append(title(menus, text, order[-1] if order else None))
     assert order == sorted(set(order)), order
     label = title(header, 'Global')
-    # In the native template the label lies ~73 UI pixels left of the group center.
-    log('ALIGN', header.width, middle, label, right, order)
-    assert abs(label + scaled(73) - middle) < scaled(15)
+    # Two native spacers center transforms until the right group needs that space.
+    # The preview stays after transforms with its full text, before visibility.
+    preview = title(header, 'Viewport Default')
+    available_center = min(middle, preview - scaled(350))
+    log('ALIGN', header.width, middle, label, preview, right, order)
+    assert abs(label + scaled(73) - available_center) < scaled(20)
+    assert label + scaled(395) < preview < right - scaled(305)
     for name, dx, owner, prop in (
-            ('gizmo', 209, space, 'show_gizmo'),
-            ('overlay', 165, space.overlay, 'show_overlays'),
-            ('xray', 120, space.shading, 'show_xray')):
+            ('gizmo', 234, space, 'show_gizmo'),
+            ('overlay', 190, space.overlay, 'show_overlays'),
+            ('xray', 145, space.shading, 'show_xray'),
+            ('wire overlay', 120, space.overlay, 'show_wireframes')):
         initial = getattr(owner, prop)
         point = right - scaled(dx), y
         yield from click(win, point)
         assert getattr(owner, prop) != initial, (name, point)
+        assert space.shading.type == 'SOLID', (name, 'changed shading')
         yield from click(win, point)
         assert getattr(owner, prop) == initial
         log('TOGGLE', name, point)
     for mode, dx in (('WIREFRAME', 95), ('SOLID', 77)):
         yield from click(win, (right - scaled(dx), y))
         assert space.shading.type == mode
-    for name, dx in (('visibility', 242), ('gizmos', 190), ('overlays', 146), ('shading', 18)):
+    for name, dx in (('visibility', 263), ('gizmos', 214), ('overlays', 170), ('shading', 18)):
         point = right - scaled(dx), y
         yield from click(win, point)
         popup = shot(win, 'controls-' + name)[:, :, :3].min(axis=2)

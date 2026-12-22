@@ -230,6 +230,8 @@ enum SubsurfModifierFlag : short {
   eSubsurfModifierFlag_UseCustomNormals = (1 << 5),
   eSubsurfModifierFlag_UseRecursiveSubdivision = (1 << 6),
   eSubsurfModifierFlag_UseAdaptiveSubdivision = (1 << 7),
+  /** Prefer CPU evaluation for small viewport-only AxisMeld previews. */
+  eSubsurfModifierFlag_AxisMeldPreview = (1 << 8),
 };
 ENUM_OPERATORS(SubsurfModifierFlag);
 

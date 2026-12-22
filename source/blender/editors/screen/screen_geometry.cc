@@ -254,29 +254,34 @@ static bool screen_geom_vertices_scale_pass(const wmWindow *win,
   return needs_another_pass;
 }
 
-/* A full-width timeline has a fixed-size header, a dock handle and a frame
- * ruler. Under a DPI change the usable screen can shrink even as these grow. */
+/* A full-width timeline needs both the header and enough space for its frame ruler.
+ * Dragging its upper edge and fitting it after a DPI change must agree on this limit. */
+int screen_geom_timeline_min_height(const ScrArea &area, const rcti &rect)
+{
+  if (area.spacetype != SPACE_ACTION || screen_dock_collapsed(&area) ||
+      area.v1->vec.y != rect.ymin || area.v1->vec.x != rect.xmin ||
+      area.v4->vec.x != rect.xmax - 1 || area.v2->vec.y >= rect.ymax - 1)
+  {
+    return 0;
+  }
+  const SpaceAction *space = area.spacedata.first_as<SpaceAction>();
+  return space && space->mode == SACTCONT_TIMELINE ? ED_area_headersize() + int(40 * UI_SCALE_FAC) :
+                                                   0;
+}
+
 static void screen_maya_timeline_fit(const wmWindow *win, bScreen *screen, const rcti &rect)
 {
   if (!screen_maya_layout(win)) {
     return;
   }
   const int total = BLI_rcti_size_y(&rect);
-  constexpr const char *key = "axismeld_timeline_fraction";
   for (ScrArea &area : screen->areabase) {
-    if (area.spacetype != SPACE_ACTION || screen_dock_collapsed(&area) ||
-        area.v1->vec.y != rect.ymin || area.v1->vec.x != rect.xmin ||
-        area.v4->vec.x != rect.xmax - 1 || area.v2->vec.y >= rect.ymax - 1)
-    {
-      continue;
-    }
-    const SpaceAction *space = area.spacedata.first_as<SpaceAction>();
-    if (!space || space->mode != SACTCONT_TIMELINE) {
+    const int floor = screen_geom_timeline_min_height(area, rect);
+    if (!floor) {
       continue;
     }
     const int height = screen_geom_area_height(&area);
-    const int floor = ED_area_headersize() + int(40 * UI_SCALE_FAC);
-    IDProperty *saved = IDP_GetPropertyFromGroup_null(screen->id.properties, key);
+    IDProperty *saved = IDP_GetPropertyFromGroup_null(screen->id.properties, timeline_fraction_key);
     const int fraction = saved && saved->type == IDP_INT ? IDP_int_get(saved) : 0;
     const bool restoring = fraction > 0 && fraction <= 5000;
     const int preferred = restoring ? int(std::round(total * (fraction / 10000.0f))) : height;
@@ -294,7 +299,7 @@ static void screen_maya_timeline_fit(const wmWindow *win, bScreen *screen, const
     if (target != height && total > 0) {
       if (!restoring) {
         IDP_ReplaceInGroup(IDP_EnsureProperties(&screen->id),
-                           IDP_NewInt(int(std::round(10000.0f * height / total)), key));
+                           IDP_NewInt(int(std::round(10000.0f * height / total)), timeline_fraction_key));
       }
       for (ScrVert &vertex : screen->vertbase) {
         if (vertex.vec.y == original) {

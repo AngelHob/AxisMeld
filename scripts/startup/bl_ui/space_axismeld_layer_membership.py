@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Review the exact displayed rows before emptying or removing a collection."""
 
+from contextlib import contextmanager
 from hashlib import sha256
 
 import bpy
@@ -83,6 +84,18 @@ def _targets(context, op):
     return tuple(dict.fromkeys(targets[k] for k in wanted)), tuple(wanted.items())
 
 
+@contextmanager
+def _delete_view(context):
+    # Resolve choices on the host first. Only the native deletion plan and
+    # commit belong to the live viewport (which can be in a parent window).
+    from .space_axismeld_channel_host import source_view
+    scene, layer = context.scene, context.view_layer
+    with source_view(context) as area:
+        if not area or context.scene != scene or context.view_layer != layer:
+            raise _stale(context)
+        yield
+
+
 def _plan(context, op):
     collections, paths = _targets(context, op)
     if op.action == 'EMPTY':
@@ -92,7 +105,8 @@ def _plan(context, op):
         names = tuple(item.name for item in collections if item.objects)
     else:
         from axismeld import layer_delete
-        plan = layer_delete.plan(context, collections, op.action == 'UNUSED')
+        with _delete_view(context):
+            plan = layer_delete.plan(context, collections, op.action == 'UNUSED')
         names = plan.names
         if not names:
             raise ValueError(_t(context, 'No removable local leaf collections', '没有可以删除的本地末级集合'))
@@ -192,7 +206,8 @@ class AXISMELD_OT_review_layers(bpy.types.Operator):
                 changed = layer_empty.apply(context, collections, plan.stamp)
             else:
                 from axismeld import layer_delete
-                changed = layer_delete.apply(context, collections, self.action == 'UNUSED', plan.stamp)
+                with _delete_view(context):
+                    changed = layer_delete.apply(context, collections, self.action == 'UNUSED', plan.stamp)
         except ValueError as error:
             self.report({'WARNING'}, str(error))
             return {'FINISHED'} if getattr(error, 'rollback_incomplete', False) else {'CANCELLED'}
@@ -212,6 +227,20 @@ class AXISMELD_OT_review_layers(bpy.types.Operator):
 def draw(layout, context, *, layer=None, request=''):
     from .space_axismeld_layer_bar import _display, _identity
     if not _allowed(context):
+        from .space_axismeld_channel_host import is_common, view_space
+        if is_common(context.area):
+            view = view_space(context)
+            if context.mode != 'OBJECT':
+                reason = _t(context, 'Delete layers in Object Mode', '请在物体模式删除层')
+            elif context.screen.is_animation_playing:
+                reason = _t(context, 'Stop playback to delete layers', '请停止播放后删除层')
+            elif view and view.use_local_collections:
+                reason = _t(context, 'Disable Local Collections to delete layers', '请关闭局部集合后删除层')
+            elif view and view.local_view:
+                reason = _t(context, 'Exit Local View to delete layers', '请退出局部视图后删除层')
+            else:
+                reason = _t(context, 'Deleting layers requires an editable local scene', '删除层需要可编辑的本地场景')
+            layout.label(text=reason, translate=False, icon='INFO')
         return
     token = _identity(layer) if layer else ''
     selected = bool(_display(context).selected)
@@ -230,7 +259,8 @@ def draw(layout, context, *, layer=None, request=''):
         row.operator_context = 'INVOKE_DEFAULT'
         row.enabled = bool(token or selected or action == 'UNUSED')
         if layer:
-            row.enabled = bool(layer.collection.objects) if action == 'EMPTY' else not layer.collection.children
+            if action == 'EMPTY':
+                row.enabled = bool(layer.collection.objects)
         op = row.operator('axismeld.review_layers', text=_t(context, en, zh), translate=False, icon=icon)
         op.action, op.source = action, _source(context, action, token)
         op.token, op.request = token, request

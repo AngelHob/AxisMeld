@@ -1,0 +1,693 @@
+{
+  "repository": "AngelHob/AxisMeld",
+  "version": "0.1.3",
+  "author": "AngelHob",
+  "source": "GitHub Issues",
+  "scope": "reviewed revisions, independent of issue state and manual acceptance",
+  "issues": [
+    {
+      "number": 1,
+      "updated_at": "2026-12-22T02:59:42Z",
+      "test": "RET-16"
+    },
+    {
+      "number": 2,
+      "updated_at": "2026-12-22T03:10:05Z",
+      "test": "RET-15"
+    },
+    {
+      "number": 3,
+      "updated_at": "2026-12-22T02:59:41Z",
+      "test": "RET-27"
+    },
+    {
+      "number": 4,
+      "updated_at": "2026-12-22T02:59:44Z",
+      "test": "RET-27"
+    },
+    {
+      "number": 5,
+      "updated_at": "2026-12-22T02:59:45Z",
+      "test": "RET-19"
+    },
+    {
+      "number": 6,
+      "updated_at": "2026-12-22T02:59:46Z",
+      "test": "RET-19"
+    },
+    {
+      "number": 7,
+      "updated_at": "2026-12-22T02:59:47Z",
+      "test": "RET-19"
+    },
+    {
+      "number": 8,
+      "updated_at": "2026-12-22T02:59:48Z",
+      "test": "RET-13"
+    },
+    {
+      "number": 9,
+      "updated_at": "2026-12-22T02:59:48Z",
+      "test": "RET-13"
+    },
+    {
+      "number": 10,
+      "updated_at": "2026-12-22T02:59:49Z",
+      "test": "RET-05"
+    },
+    {
+      "number": 11,
+      "updated_at": "2026-12-22T02:59:50Z",
+      "test": "PD-04"
+    },
+    {
+      "number": 12,
+      "updated_at": "2026-12-22T02:59:51Z",
+      "test": "IC-04"
+    },
+    {
+      "number": 13,
+      "updated_at": "2026-12-22T02:59:53Z",
+      "test": "RET-05"
+    },
+    {
+      "number": 14,
+      "updated_at": "2026-12-22T02:59:53Z",
+      "test": "RET-05"
+    },
+    {
+      "number": 15,
+      "updated_at": "2026-12-22T02:59:52Z",
+      "test": "RET-15"
+    },
+    {
+      "number": 16,
+      "updated_at": "2026-12-22T02:59:54Z",
+      "test": "RET-26"
+    },
+    {
+      "number": 17,
+      "updated_at": "2026-12-22T02:59:56Z",
+      "test": "RET-15"
+    },
+    {
+      "number": 18,
+      "updated_at": "2026-12-22T02:59:55Z",
+      "test": "RET-28"
+    },
+    {
+      "number": 19,
+      "updated_at": "2026-12-22T02:59:58Z",
+      "test": "RET-27"
+    },
+    {
+      "number": 20,
+      "updated_at": "2026-12-22T02:59:58Z",
+      "test": "RET-13"
+    },
+    {
+      "number": 21,
+      "updated_at": "2026-12-22T02:59:57Z",
+      "test": "PD-04"
+    },
+    {
+      "number": 22,
+      "updated_at": "2026-12-22T03:07:57Z",
+      "test": "RET-29"
+    },
+    {
+      "number": 23,
+      "updated_at": "2026-12-22T03:10:01Z",
+      "test": "RET-29"
+    },
+    {
+      "number": 24,
+      "updated_at": "2026-12-22T03:12:22Z",
+      "test": "O-16"
+    },
+    {
+      "number": 25,
+      "updated_at": "2026-12-22T03:13:53Z",
+      "test": "O-16"
+    },
+    {
+      "number": 26,
+      "updated_at": "2026-12-22T03:38:31Z",
+      "test": "RET-13"
+    },
+    {
+      "number": 27,
+      "updated_at": "2026-12-22T03:39:03Z",
+      "test": "RET-30"
+    },
+    {
+      "number": 28,
+      "updated_at": "2026-12-22T03:39:25Z",
+      "test": "RET-30"
+    },
+    {
+      "number": 29,
+      "updated_at": "2026-12-22T03:53:27Z",
+      "test": "RET-30"
+    },
+    {
+      "number": 30,
+      "updated_at": "2026-12-22T03:43:29Z",
+      "test": "RET-30"
+    },
+    {
+      "number": 31,
+      "updated_at": "2026-12-22T03:50:10Z",
+      "test": "RET-30"
+    }
+  ],
+  "scriptedMeasurements": {
+    "0.1.2": {
+      "program": "5.4.0 Alpha",
+      "viewport": {
+        "rounds": 8,
+        "requested_space_hold_ms": 25.0,
+        "backend": "VULKAN",
+        "renderer": "NVIDIA GeForce RTX 4090",
+        "size": [
+          1600,
+          950
+        ],
+        "scale": 1.0,
+        "summary": {
+          "enter": {
+            "press_to_release_ms": {
+              "first": 238.856,
+              "repeat_median": 211.658,
+              "repeat_max": 230.642,
+              "maximum": 238.856
+            },
+            "all_draw_ms": {
+              "first": 20.612,
+              "repeat_median": 16.144,
+              "repeat_max": 20.315,
+              "maximum": 20.612
+            },
+            "next_tick_ms": {
+              "first": 23.029,
+              "repeat_median": 17.197,
+              "repeat_max": 20.885,
+              "maximum": 23.029
+            },
+            "press_to_draw_ms": {
+              "first": 259.467,
+              "repeat_median": 228.085,
+              "repeat_max": 246.785,
+              "maximum": 259.467
+            },
+            "press_to_tick_ms": {
+              "first": 261.884,
+              "repeat_median": 228.855,
+              "repeat_max": 248.037,
+              "maximum": 261.884
+            }
+          },
+          "exit": {
+            "press_to_release_ms": {
+              "first": 212.464,
+              "repeat_median": 210.498,
+              "repeat_max": 218.262,
+              "maximum": 218.262
+            },
+            "all_draw_ms": {
+              "first": 12.666,
+              "repeat_median": 12.021,
+              "repeat_max": 13.396,
+              "maximum": 13.396
+            },
+            "next_tick_ms": {
+              "first": 13.19,
+              "repeat_median": 12.545,
+              "repeat_max": 14.528,
+              "maximum": 14.528
+            },
+            "press_to_draw_ms": {
+              "first": 225.131,
+              "repeat_median": 222.276,
+              "repeat_max": 230.283,
+              "maximum": 230.283
+            },
+            "press_to_tick_ms": {
+              "first": 225.654,
+              "repeat_median": 222.908,
+              "repeat_max": 230.806,
+              "maximum": 230.806
+            }
+          },
+          "W": {
+            "press_to_release_ms": {
+              "first": 0.015,
+              "repeat_median": 0.015,
+              "repeat_max": 0.057,
+              "maximum": 0.057
+            },
+            "all_draw_ms": {
+              "first": 5.721,
+              "repeat_median": 6.404,
+              "repeat_max": 7.111,
+              "maximum": 7.111
+            },
+            "next_tick_ms": {
+              "first": 8.307,
+              "repeat_median": 8.591,
+              "repeat_max": 11.168,
+              "maximum": 11.168
+            },
+            "press_to_draw_ms": {
+              "first": 5.721,
+              "repeat_median": 6.404,
+              "repeat_max": 7.111,
+              "maximum": 7.111
+            },
+            "press_to_tick_ms": {
+              "first": 8.307,
+              "repeat_median": 8.591,
+              "repeat_max": 11.168,
+              "maximum": 11.168
+            }
+          },
+          "E": {
+            "press_to_release_ms": {
+              "first": 0.015,
+              "repeat_median": 0.015,
+              "repeat_max": 0.017,
+              "maximum": 0.017
+            },
+            "all_draw_ms": {
+              "first": 10.901,
+              "repeat_median": 6.413,
+              "repeat_max": 7.208,
+              "maximum": 10.901
+            },
+            "next_tick_ms": {
+              "first": 12.39,
+              "repeat_median": 8.632,
+              "repeat_max": 9.011,
+              "maximum": 12.39
+            },
+            "press_to_draw_ms": {
+              "first": 10.901,
+              "repeat_median": 6.413,
+              "repeat_max": 7.208,
+              "maximum": 10.901
+            },
+            "press_to_tick_ms": {
+              "first": 12.39,
+              "repeat_median": 8.632,
+              "repeat_max": 9.011,
+              "maximum": 12.39
+            }
+          },
+          "R": {
+            "press_to_release_ms": {
+              "first": 0.014,
+              "repeat_median": 0.015,
+              "repeat_max": 0.017,
+              "maximum": 0.017
+            },
+            "all_draw_ms": {
+              "first": 6.387,
+              "repeat_median": 6.326,
+              "repeat_max": 6.694,
+              "maximum": 6.694
+            },
+            "next_tick_ms": {
+              "first": 7.997,
+              "repeat_median": 8.47,
+              "repeat_max": 9.88,
+              "maximum": 9.88
+            },
+            "press_to_draw_ms": {
+              "first": 6.387,
+              "repeat_median": 6.326,
+              "repeat_max": 6.694,
+              "maximum": 6.694
+            },
+            "press_to_tick_ms": {
+              "first": 7.997,
+              "repeat_median": 8.47,
+              "repeat_max": 9.88,
+              "maximum": 9.88
+            }
+          },
+          "Q": {
+            "press_to_release_ms": {
+              "first": 0.013,
+              "repeat_median": 0.015,
+              "repeat_max": 0.018,
+              "maximum": 0.018
+            },
+            "all_draw_ms": {
+              "first": 6.151,
+              "repeat_median": 6.096,
+              "repeat_max": 6.365,
+              "maximum": 6.365
+            },
+            "next_tick_ms": {
+              "first": 7.972,
+              "repeat_median": 7.969,
+              "repeat_max": 7.973,
+              "maximum": 7.973
+            },
+            "press_to_draw_ms": {
+              "first": 6.151,
+              "repeat_median": 6.096,
+              "repeat_max": 6.365,
+              "maximum": 6.365
+            },
+            "press_to_tick_ms": {
+              "first": 7.972,
+              "repeat_median": 7.969,
+              "repeat_max": 7.973,
+              "maximum": 7.973
+            }
+          }
+        },
+        "note": "CPU POST_PIXEL from Space release or tool press enqueue. press_to_release_ms includes timer scheduling and busy time. press_to_draw_ms covers the full interaction. Next timer is an approximate upper bound, not GPU presentation."
+      },
+      "preview": [
+        {
+          "case": "first",
+          "key": "THREE",
+          "faces": 1600,
+          "ms": 38.21,
+          "level": 2
+        },
+        {
+          "case": "hide",
+          "key": "ONE",
+          "faces": 1600,
+          "ms": 6.916,
+          "level": 2
+        },
+        {
+          "case": "repeat",
+          "key": "THREE",
+          "faces": 1600,
+          "ms": 11.013,
+          "level": 2
+        },
+        {
+          "case": "fresh",
+          "key": "THREE",
+          "faces": 1600,
+          "ms": 18.858,
+          "level": 2
+        },
+        {
+          "case": "hide",
+          "key": "ONE",
+          "faces": 1600,
+          "ms": 6.784,
+          "level": 2
+        },
+        {
+          "case": "repeat",
+          "key": "THREE",
+          "faces": 1600,
+          "ms": 12.652,
+          "level": 2
+        }
+      ]
+    },
+    "0.1.3-dev": {
+      "program": "5.4.0 Alpha",
+      "viewport": {
+        "rounds": 8,
+        "requested_space_hold_ms": 25.0,
+        "backend": "VULKAN",
+        "renderer": "NVIDIA GeForce RTX 4090",
+        "size": [
+          1600,
+          950
+        ],
+        "scale": 1.0,
+        "summary": {
+          "enter": {
+            "press_to_release_ms": {
+              "first": 24.975,
+              "repeat_median": 24.978,
+              "repeat_max": 25.191,
+              "maximum": 25.191
+            },
+            "all_draw_ms": {
+              "first": 12.151,
+              "repeat_median": 11.106,
+              "repeat_max": 12.562,
+              "maximum": 12.562
+            },
+            "next_tick_ms": {
+              "first": 12.733,
+              "repeat_median": 11.778,
+              "repeat_max": 13.262,
+              "maximum": 13.262
+            },
+            "press_to_draw_ms": {
+              "first": 37.126,
+              "repeat_median": 36.085,
+              "repeat_max": 37.543,
+              "maximum": 37.543
+            },
+            "press_to_tick_ms": {
+              "first": 37.708,
+              "repeat_median": 36.756,
+              "repeat_max": 38.243,
+              "maximum": 38.243
+            }
+          },
+          "exit": {
+            "press_to_release_ms": {
+              "first": 25.243,
+              "repeat_median": 24.979,
+              "repeat_max": 25.751,
+              "maximum": 25.751
+            },
+            "all_draw_ms": {
+              "first": 7.09,
+              "repeat_median": 7.34,
+              "repeat_max": 9.099,
+              "maximum": 9.099
+            },
+            "next_tick_ms": {
+              "first": 8.321,
+              "repeat_median": 9.48,
+              "repeat_max": 9.867,
+              "maximum": 9.867
+            },
+            "press_to_draw_ms": {
+              "first": 32.332,
+              "repeat_median": 32.319,
+              "repeat_max": 34.849,
+              "maximum": 34.849
+            },
+            "press_to_tick_ms": {
+              "first": 33.563,
+              "repeat_median": 34.459,
+              "repeat_max": 35.518,
+              "maximum": 35.518
+            }
+          },
+          "W": {
+            "press_to_release_ms": {
+              "first": 0.017,
+              "repeat_median": 0.014,
+              "repeat_max": 0.015,
+              "maximum": 0.017
+            },
+            "all_draw_ms": {
+              "first": 7.703,
+              "repeat_median": 5.498,
+              "repeat_max": 7.812,
+              "maximum": 7.812
+            },
+            "next_tick_ms": {
+              "first": 10.53,
+              "repeat_median": 8.437,
+              "repeat_max": 10.156,
+              "maximum": 10.53
+            },
+            "press_to_draw_ms": {
+              "first": 7.703,
+              "repeat_median": 5.498,
+              "repeat_max": 7.812,
+              "maximum": 7.812
+            },
+            "press_to_tick_ms": {
+              "first": 10.53,
+              "repeat_median": 8.437,
+              "repeat_max": 10.156,
+              "maximum": 10.53
+            }
+          },
+          "E": {
+            "press_to_release_ms": {
+              "first": 0.015,
+              "repeat_median": 0.015,
+              "repeat_max": 0.019,
+              "maximum": 0.019
+            },
+            "all_draw_ms": {
+              "first": 9.823,
+              "repeat_median": 5.313,
+              "repeat_max": 5.738,
+              "maximum": 9.823
+            },
+            "next_tick_ms": {
+              "first": 12.514,
+              "repeat_median": 8.625,
+              "repeat_max": 10.226,
+              "maximum": 12.514
+            },
+            "press_to_draw_ms": {
+              "first": 9.823,
+              "repeat_median": 5.313,
+              "repeat_max": 5.738,
+              "maximum": 9.823
+            },
+            "press_to_tick_ms": {
+              "first": 12.514,
+              "repeat_median": 8.625,
+              "repeat_max": 10.226,
+              "maximum": 12.514
+            }
+          },
+          "R": {
+            "press_to_release_ms": {
+              "first": 0.014,
+              "repeat_median": 0.015,
+              "repeat_max": 0.018,
+              "maximum": 0.018
+            },
+            "all_draw_ms": {
+              "first": 5.439,
+              "repeat_median": 5.435,
+              "repeat_max": 5.844,
+              "maximum": 5.844
+            },
+            "next_tick_ms": {
+              "first": 9.053,
+              "repeat_median": 8.672,
+              "repeat_max": 10.577,
+              "maximum": 10.577
+            },
+            "press_to_draw_ms": {
+              "first": 5.439,
+              "repeat_median": 5.435,
+              "repeat_max": 5.844,
+              "maximum": 5.844
+            },
+            "press_to_tick_ms": {
+              "first": 9.053,
+              "repeat_median": 8.672,
+              "repeat_max": 10.577,
+              "maximum": 10.577
+            }
+          },
+          "Q": {
+            "press_to_release_ms": {
+              "first": 0.014,
+              "repeat_median": 0.014,
+              "repeat_max": 0.029,
+              "maximum": 0.029
+            },
+            "all_draw_ms": {
+              "first": 5.193,
+              "repeat_median": 5.227,
+              "repeat_max": 5.473,
+              "maximum": 5.473
+            },
+            "next_tick_ms": {
+              "first": 8.88,
+              "repeat_median": 7.97,
+              "repeat_max": 7.98,
+              "maximum": 8.88
+            },
+            "press_to_draw_ms": {
+              "first": 5.193,
+              "repeat_median": 5.227,
+              "repeat_max": 5.473,
+              "maximum": 5.473
+            },
+            "press_to_tick_ms": {
+              "first": 8.88,
+              "repeat_median": 7.97,
+              "repeat_max": 7.98,
+              "maximum": 8.88
+            }
+          }
+        },
+        "note": "CPU POST_PIXEL from Space release or tool press enqueue. press_to_release_ms includes timer scheduling and busy time. press_to_draw_ms covers the full interaction. Next timer is an approximate upper bound, not GPU presentation."
+      },
+      "preview": [
+        {
+          "case": "first",
+          "key": "THREE",
+          "faces": 1600,
+          "ms": 22.88,
+          "level": 2
+        },
+        {
+          "case": "hide",
+          "key": "ONE",
+          "faces": 1600,
+          "ms": 6.709,
+          "level": 2
+        },
+        {
+          "case": "repeat",
+          "key": "THREE",
+          "faces": 1600,
+          "ms": 12.19,
+          "level": 2
+        },
+        {
+          "case": "fresh",
+          "key": "THREE",
+          "faces": 1600,
+          "ms": 18.926,
+          "level": 2
+        },
+        {
+          "case": "hide",
+          "key": "ONE",
+          "faces": 1600,
+          "ms": 6.165,
+          "level": 2
+        },
+        {
+          "case": "repeat",
+          "key": "THREE",
+          "faces": 1600,
+          "ms": 11.185,
+          "level": 2
+        },
+        {
+          "case": "manual",
+          "key": "ONE",
+          "faces": 1600,
+          "ms": 6.065,
+          "level": 3
+        },
+        {
+          "case": "manual",
+          "key": "TWO",
+          "faces": 1600,
+          "ms": 86.358,
+          "level": 3
+        },
+        {
+          "case": "manual",
+          "key": "THREE",
+          "faces": 1600,
+          "ms": 26.483,
+          "level": 3
+        }
+      ]
+    }
+  }
+}

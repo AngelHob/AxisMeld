@@ -187,6 +187,29 @@ static ModifierData *modifier_get_last_enabled_for_mode(const Scene *scene,
   return md;
 }
 
+/* Avoid initializing the GPU subdivision pipeline just to preview a small mesh.
+ * The wrapper accessors count current BMesh elements during editing. Recheck on
+ * every evaluation, including after topology changes and manual level edits. */
+static bool axismeld_small_preview(const SubsurfModifierData &smd,
+                                   const ModifierEvalContext *ctx,
+                                   const Mesh *mesh)
+{
+  if (!(smd.flags & eSubsurfModifierFlag_AxisMeldPreview) ||
+      (smd.modifier.mode & eModifierMode_Render))
+  {
+    return false;
+  }
+  const int level = subdiv_levels_for_modifier_get(&smd, ctx);
+  if (level < 1 || level > 8) {
+    return false;
+  }
+  /* A face corner generates one quad at level one, then four per extra level.
+   * Bound loose geometry too. Divide the budget before comparing to avoid overflow. */
+  const int corners = BKE_mesh_wrapper_loop_len(mesh);
+  return corners > 0 && corners <= (32768 >> (2 * (level - 1))) &&
+         BKE_mesh_wrapper_vert_len(mesh) <= 8192 && BKE_mesh_wrapper_edge_len(mesh) <= 16384;
+}
+
 /* Modifier itself. */
 
 static Mesh *modify_mesh(ModifierData *md, const ModifierEvalContext *ctx, Mesh *mesh)
@@ -227,7 +250,8 @@ static Mesh *modify_mesh(ModifierData *md, const ModifierEvalContext *ctx, Mesh 
     /* Check if we are the last modifier in the stack. */
     ModifierData *md = modifier_get_last_enabled_for_mode(scene, ctx->object, required_mode);
     if (md == reinterpret_cast<const ModifierData *>(smd)) {
-      const bool has_gpu_subdiv = BKE_subsurf_modifier_can_do_gpu_subdiv(smd, mesh);
+      const bool has_gpu_subdiv = BKE_subsurf_modifier_can_do_gpu_subdiv(smd, mesh) &&
+                                  (is_render_mode || !axismeld_small_preview(*smd, ctx, mesh));
       subdiv_cache_mesh_wrapper_settings(ctx, mesh, smd, runtime_data, has_gpu_subdiv);
 
       /* Delay for:
