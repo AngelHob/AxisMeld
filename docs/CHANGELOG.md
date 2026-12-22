@@ -4,7 +4,7 @@
 
 - [发布流程](development/2026-12-22-github-feedback.md)按每个版本单独执行，打包并通过必要检查后直接发布。每日两次检查反馈独立进行。
 - [GitHub 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.3-preview)提供安装包、便携版、可选 CAD 对应源码及三份 SHA-256。安装版与便携版均内置 CAD。六份公开附件的回读大小和摘要均与 [R944 本地验收](compatibility/2026-12-22-0.1.3-windows.md) 相符。
-- [测试页](https://angelhob.github.io/AxisMeld/)与项目首页的下载入口切换到 0.1.3。保留原 572 个编号及 47 条人工结果，新增 RET-26 至 RET-30。使用工程副本试用，注意 Maya 布局下保存会清除本地可写 UV 网格的接缝标记。
+- [测试页](https://angelhob.github.io/AxisMeld/)与项目首页的下载入口切换到 0.1.3。已在全新浏览器会话核对两个页面的下载链接，测试页 6 份线上文件与发布提交一致。保留原 572 个编号及 47 条人工结果，新增 RET-26 至 RET-30。使用工程副本试用，注意 Maya 布局下保存会清除本地可写 UV 网格的接缝标记。
 
 ## 2026-12-22 · R944 0.1.3 Windows 成品验收
 
