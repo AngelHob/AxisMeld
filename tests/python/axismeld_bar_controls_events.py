@@ -330,6 +330,9 @@ def drag_conflict(first, move, scene_state, mode):
 
 
 def suite():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_menu_palette_events import find
+
     win = C.window
     prefs = C.preferences
     prefs.use_preferences_save = False
@@ -386,13 +389,13 @@ def suite():
         yield from move(x, y)
         yield from tap('RIGHTMOUSE' if right else 'LEFTMOUSE')
         if name:
-            shot(name)
+            frame = shot(name, pixels=isinstance(index, str))
         # Don't press Return on an unrelated native action if a context menu was misrouted.
         if right:
             print('MENU', name, seen, flush=True)
             assert seen, (name, x, y)
             if y == 39:
-                assert seen[-1] == ('0' if x == 119 else '3'), seen
+                assert seen[-1] == '0', seen
             else:
                 page, slot, key = seen[-1]
                 entries = shelf.pages()[shelf.active(C)]
@@ -402,6 +405,15 @@ def suite():
                     assert (slot, key) == expected_slot, (name, x, y, seen, expected_slot)
         if index is None:
             yield from tap('ESC')
+        elif isinstance(index, str):
+            # The number of appearance and hotkey actions varies by shelf item.
+            # Click the actual restore label instead of a fixed menu index.
+            region = frame[:420, :540, :][::-1].min(axis=2) / 255.
+            px, py = find(region, index)
+            scale = prefs.system.ui_scale
+            yield from move(px / scale, (len(region) - py) / scale)
+            yield from tap('LEFTMOUSE')
+            yield from wait()
         else:
             yield from choose(index)
 
@@ -437,11 +449,14 @@ def suite():
         yield from move(56, 96)
         hover = shot('bar-hover-' + tag, pixels=True)
         verify_hover(idle, hover, scale, 'shelf', (36, 78, 73, 115), 28)
-        # Move is below the visible toolbox in a short window at 200%. Use Lasso in that case.
-        outliner = next(a for a in win.screen.areas if a.type == 'OUTLINER')
-        tools = next(r for r in outliner.regions if r.type == 'TOOLS')
-        y = 253 if tools.height > 132 * scale else 191
-        yield from move(24, y)
+        # The toolbox belongs to the window, independently of the Outliner.
+        tools, = (r for area in win.global_areas if area.type == 'TOPBAR'
+                  for r in area.regions if r.type == 'TOOLS' and r.width > 1)
+        assert win.axismeld_toolbox_visible and tools.height > 70 * scale
+        # Lasso is the second fixed button, visible even at 200% scaling.
+        x = (tools.x + tools.width / 2) / scale
+        y = (win.height - tools.y - tools.height) / scale + 22 + 31
+        yield from move(x, y)
         hover = shot('toolbox-hover-' + tag, pixels=True)
         # Narrow windows reveal the native toolbox scrollbar in the leftmost nine pixels.
         verify_hover(idle, hover, scale, 'toolbox', (9.5, y - 27, 42, y + 23), 23)
@@ -473,20 +488,18 @@ def suite():
         keys = maya.get('axismeld_status_hidden', '').split()
         assert ('save' in keys) == hidden, keys
         shot('status-file-' + ('hidden' if hidden else 'restored'))
-    for hidden in (True, False):
-        yield from menu(280, 39, -12, 'status-snap-' + ('hide' if hidden else 'show'))
-        keys = maya['axismeld_status_hidden'].split()
-        assert ('INCREMENT' in keys) == hidden and scene_state() == state, keys
-        shot('status-snap-' + ('hidden' if hidden else 'restored'))
+    # Legacy keys are still valid, but neither Show All nor a saved key can restore a snap strip.
+    yield from move(250, 240)
     toggle = bpy.ops.axismeld.status_button
     assert toggle(key='SHOW_ALL') == {'FINISHED'}
     yield from wait()
     assert maya['axismeld_status_hidden'] == ''
-    shot('status-expanded')
+    expanded = shot('status-expanded', pixels=True)
     assert toggle(key='INCREMENT') == {'FINISHED'}
     yield from wait()
     assert maya['axismeld_status_hidden'] == 'INCREMENT' and scene_state() == state
-    shot('status-first-snap-hidden')
+    legacy = shot('status-first-snap-hidden', pixels=True)
+    assert np.array_equal(expanded[30:49, 110:800], legacy[30:49, 110:800]), 'Legacy snap key changed status line'
     assert toggle(key='RESET') == {'FINISHED'}
     yield from wait()
     assert 'INCREMENT' not in maya['axismeld_status_hidden'].split()
@@ -515,9 +528,9 @@ def suite():
         yield from menu(56 + offset * 34, 96, 0, 'remove-' + name)
         verify(items[:offset] + items[offset + 1:])
         if offset == 0:
-            yield from menu(19, 98, 2, 'restore-gear', right=False)
+            yield from menu(19, 98, '恢复刚移除的按钮', 'restore-gear', right=False)
         else:
-            yield from menu(56, 96, 3, 'restore-button' if offset == 2 else '')
+            yield from menu(56, 96, '恢复刚移除的按钮', 'restore-button-' + name)
         verify(items)
     for index, side in ((1, 'before'), (2, 'after')):
         yield from menu(56, 96, index, 'insert-' + side)

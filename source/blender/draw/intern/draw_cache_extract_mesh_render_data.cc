@@ -345,14 +345,41 @@ static bke::MeshNormalDomain bmesh_normals_domain(BMesh *bm)
   return bke::MeshNormalDomain::Corner;
 }
 
+/* Match Mesh::corner_normals for partially locked AxisMeld free normals in Edit Mode. */
+static int axismeld_corner_lock_offset(BMesh &bm)
+{
+  const int offset = CustomData_get_offset_named(
+      &bm.ldata, CD_PROP_INT32, "axismeld_normal_locked");
+  if (offset == -1) {
+    return -1;
+  }
+  bool has_automatic = false;
+  for (const int i : IndexRange(bm.totface)) {
+    const BMFace *face = BM_face_at_index(&bm, i);
+    const BMLoop *loop = BM_FACE_FIRST_LOOP(face);
+    do {
+      const int value = BM_ELEM_CD_GET_INT(loop, offset);
+      if (value != 0 && value != 1) {
+        return -1;
+      }
+      has_automatic |= value == 0;
+      loop = loop->next;
+    } while (loop != BM_FACE_FIRST_LOOP(face));
+  }
+  return has_automatic ? offset : -1;
+}
+
 void mesh_render_data_update_corner_normals(MeshRenderData &mr)
 {
   if (mr.extract_type == MeshExtractType::Mesh) {
     mr.corner_normals = mr.mesh->corner_normals();
   }
   else {
+    const int lock_offset = mr.bm_free_normal_offset_corner == -1 ?
+                                -1 :
+                                axismeld_corner_lock_offset(*mr.bm);
     if (mr.bm_free_normal_offset_vert != -1 || mr.bm_free_normal_offset_face != -1 ||
-        mr.bm_free_normal_offset_corner != -1)
+        (mr.bm_free_normal_offset_corner != -1 && lock_offset == -1))
     {
       /* If there are free custom normals they should be used directly. */
       mr.bm_loop_normals = {};
@@ -371,6 +398,19 @@ void mesh_render_data_update_corner_normals(MeshRenderData &mr)
                               nullptr,
                               clnors_offset,
                               false);
+    if (lock_offset != -1) {
+      for (const int i : IndexRange(mr.bm->totface)) {
+        const BMFace *face = BM_face_at_index(mr.bm, i);
+        const BMLoop *loop = BM_FACE_FIRST_LOOP(face);
+        do {
+          if (BM_ELEM_CD_GET_INT(loop, lock_offset)) {
+            mr.bm_loop_normals[BM_elem_index_get(loop)] = float3(
+                BM_ELEM_CD_GET_FLOAT_P(loop, mr.bm_free_normal_offset_corner));
+          }
+          loop = loop->next;
+        } while (loop != BM_FACE_FIRST_LOOP(face));
+      }
+    }
   }
 }
 

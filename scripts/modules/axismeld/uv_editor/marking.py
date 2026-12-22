@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Transient UV marking menus. Use Blender's modal ownership and the editor's command routes."""
+import sys
 from time import monotonic
 
 import blf
@@ -91,6 +92,7 @@ class AXISMELD_OT_uv_marking(Operator):
         return event.mouse_region_x / self.scale, event.mouse_region_y / self.scale
 
     def invoke(self, context, event):
+        self.system_capture = False
         self.token = _token(context)
         self.source = edit_source(context)
         self.held = next((k for _, _, k, name in uv.MARKING_KEYS if name == self.root), None)
@@ -144,9 +146,11 @@ class AXISMELD_OT_uv_marking(Operator):
         blf.size(0, self.size)
         ascent = blf.dimensions(0, 'Ag')[1]
         boxes = [b for b in (*ring.buttons, *ring.rows) if b.key]
-        origin = tuple(p * scale for p in ring.origin)
-        draw('LINES', (origin, tuple(p * scale for p in self.mouse)), (.55, .88, .82, .85))
-        draw('TRIS', square(origin, 2 * scale), (.5, .94, .76, 1.))
+        trail = [tuple(p * scale for p in item.origin) for _, item, _ in self.stack]
+        trail.append(tuple(p * scale for p in self.mouse))
+        draw('LINES', [p for segment in zip(trail, trail[1:]) for p in segment], (.55, .88, .82, .85))
+        for origin in trail[:-1]:
+            draw('TRIS', square(origin, 2 * scale), (.5, .94, .76, 1.))
         draw('TRIS', [v for b in boxes for v in _rect(b, scale)], (.025, .025, .025, .95))
         for b in boxes:
             color = (.14, .44, .66, 1.) if b == self.hot else (.18, .19, .2, .98)
@@ -221,10 +225,19 @@ class AXISMELD_OT_uv_marking(Operator):
             if event.value == 'PRESS':
                 return {'CANCELLED', 'PASS_THROUGH'}
             return {'PASS_THROUGH'}
+        if sys.platform == 'win32':
+            if event.value == 'PRESS' and (event.type == 'OSKEY' or
+                                           (event.oskey and event.type in {'LEFT_SHIFT', 'RIGHT_SHIFT', 'S'})):
+                self.system_capture = True
+            if self.system_capture:
+                if event.value == 'RELEASE' and event.type in {self.trigger, 'LEFTMOUSE'}:
+                    self.cancel(context)
+                    return {'CANCELLED'}
+                return {'PASS_THROUGH'}
         if event.type == 'TIMER':
             if self.hover and monotonic() - self.hover >= _HOVER_SECONDS:
                 try:
-                    self._open(context, self.hot.key[1:], (self.hot.x, self.hot.y))
+                    self._open(context, self.hot.key[1:], self.mouse)
                 except ValueError:
                     # A submenu may need more room than the root. On release
                     # the same entry can still open the native list.

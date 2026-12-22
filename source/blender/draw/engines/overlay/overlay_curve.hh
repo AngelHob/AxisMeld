@@ -41,6 +41,8 @@ class Curves : Overlay {
   PassSimple::Sub *edit_legacy_curve_points_ = nullptr;
   PassSimple::Sub *edit_legacy_curve_handles_ = nullptr;
 
+  PassSimple surface_isoparms_ps_ = {"Surface Isoparms"};
+  bool surface_isoparms_drawn_ = false;
   PassSimple edit_legacy_surface_handles_ps = {"Surface Edit"};
   bool show_surface_hulls_ = true;
   bool show_surface_cvs_ = true;
@@ -62,6 +64,7 @@ class Curves : Overlay {
       return;
     }
 
+    surface_isoparms_drawn_ = false;
     offset_data_ = state.offset_data_get();
     const bool hide_playblast_cvs = state.is_viewport_image_render &&
                                     (state.overlay.flag & V3D_OVERLAY_PLAYBLAST_HIDE_SURFACE_CVS);
@@ -224,6 +227,38 @@ class Curves : Overlay {
     }
   }
 
+  void surface_sync(Manager &manager,
+                    const ObjectRef &ob_ref,
+                    Resources &res,
+                    const State &state)
+  {
+    const Object &ob = *ob_ref.object;
+    if (!enabled_ || ob.dt == OB_BOUNDBOX || !ob.modifiers.is_empty()) {
+      return;
+    }
+    if (!surface_isoparms_drawn_) {
+      surface_isoparms_drawn_ = true;
+      surface_isoparms_ps_.init();
+      surface_isoparms_ps_.state_set(DRW_STATE_WRITE_COLOR | DRW_STATE_DEPTH_LESS_EQUAL,
+                                     state.clipping_plane_count);
+      surface_isoparms_ps_.bind_ubo(OVERLAY_GLOBALS_SLOT, &res.globals_buf);
+      surface_isoparms_ps_.bind_ubo(DRW_CLIPPING_UBO_SLOT, &res.clip_planes_buf);
+      surface_isoparms_ps_.shader_set(res.shaders->extra_wire_object.get());
+    }
+    blender::Curve &curve = DRW_object_get_data_for_drawing<blender::Curve>(ob);
+    gpu::Batch *geom = DRW_curve_batch_cache_get_surface_isoparms(&curve);
+    /* The object-wire shader packs a flat line color into the unused matrix row.
+     * As with lattices, zero alpha selects solid lines. */
+    const float3 color = (ob.base_flag & BASE_SELECTED) ? float3(0.04f, 0.88f, 0.67f) :
+                                                         float3(0.008f, 0.115f, 0.14f);
+    float4x4 matrix = ob.object_to_world();
+    for (int i : IndexRange(3)) {
+      matrix[i][3] = color[i];
+    }
+    matrix[3][3] = 0.0f;
+    surface_isoparms_ps_.draw(geom, manager.resource_handle(ob_ref, &matrix, nullptr, nullptr));
+  }
+
   /* Used for legacy curves. */
   void edit_object_sync_legacy(Manager &manager, const ObjectRef &ob_ref, Resources & /*res*/)
   {
@@ -269,6 +304,9 @@ class Curves : Overlay {
     view_edit_cage.sync(view.viewmat(), offset_data_.winmat_polygon_offset(view.winmat(), 0.5f));
 
     GPU_framebuffer_bind(framebuffer);
+    if (surface_isoparms_drawn_) {
+      manager.submit(surface_isoparms_ps_, view_edit_cage);
+    }
     manager.submit(edit_legacy_curve_ps_, view);
     manager.submit(edit_curves_ps_, view);
     manager.submit(edit_curves_handles_ps_, view_edit_cage);

@@ -163,7 +163,7 @@ def _size(bar, context, identifier):
                     for n in group), default=0) + 72
 
     def rows(group):
-        return sum(.3 if n['kind'] == 'separator' and not n.get('label') else 1 for n in group)
+        return sum(bar.menu_row_units(n, compact=True) for n in group)
 
     total = max(width(extra), sum(max(210, width(group)) for group in columns))
     height = (rows(extra) + max(map(rows, columns), default=0)) * 22 + 32

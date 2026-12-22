@@ -44,34 +44,175 @@ class TrimTest(unittest.TestCase):
                 with self.subTest(mode=mode, width=width):
                     ui, _ = self.sidebar(mode, width)
                     panels = ['AXISMELD_PT_toolkit_selection'] if mode == 'EDIT_MESH' else []
-                    panels.append('AXISMELD_PT_toolkit_more')
                     self.assertEqual([c[0] for c in ui.method_calls], ['panel'] * len(panels))
                     self.assertEqual([c.args[0] for c in ui.panel.call_args_list], panels)
+
+    def test_trimmed_commands_still_in_top_menus(self):
+        scripts = Path(__file__).resolve().parents[2] / 'scripts'
+        path = scripts / 'startup/bl_ui/space_axismeld_modeling_toolkit.py'
+        tree = ast.parse(path.read_text(encoding='utf8'))
+        shown = {row[0] for node in tree.body if isinstance(node, ast.Assign)
+                 and node.targets[0].id in {'_MESH', '_COMPONENTS', '_TOOLS'}
+                 for row in ast.literal_eval(node.value)}
+        removed = {'mesh.boolean_difference', 'mesh.subdivision_modifier', 'mesh.connect_path', 'tool.mesh_offset_loop'}
+        self.assertTrue(removed.isdisjoint(shown))
+        self.assertTrue({'mesh.extrude_region', 'mesh.bevel_edges', 'mesh.bridge', 'tool.mesh_knife',
+                         'tool.mesh_target_weld', 'tool.mesh_poly_build'} <= shown)
+        sys.path.insert(0, str(scripts / 'modules'))
+        try:
+            from axismeld.menubar_catalog import build_menubar, _walk
+            self.assertTrue(removed <= {n.get('command') for n in _walk(build_menubar()['menus'])})
+        finally:
+            sys.path.pop(0)
+
+    def test_toolkit_pages_follow_the_view(self):
+        ui = load_ui('dock', {'_toolkit_visible'}, is_maya=lambda c: c.maya,
+                     NORMAL_PAGE='Normal Toolkit', NURBS_PAGE='NURBS Proto', nurbs_available=lambda: True)
+        pages = ('Modeling Toolkit', 'Normal Toolkit', 'NURBS Proto')
+        cad = NS(active=lambda c: c.cad)
+        with patch.dict(sys.modules, {'bl_ui': NS(space_axismeld_cad=cad)}):
+            for mode, active, maya, expected in (
+                    ('OBJECT', False, True, pages[:2]), ('EDIT_MESH', False, True, pages[:2]),
+                    ('EDIT_CURVE', False, True, pages[:1]), ('EDIT_MESH', True, True, pages[2:]),
+                    ('OBJECT', True, False, ()), ('EDIT_MESH', False, False, ())):
+                ctx = NS(mode=mode, cad=active, maya=maya)
+                self.assertEqual(tuple(p for p in pages if ui['_toolkit_visible'](ctx, p)), expected)
+
+    def test_cad_scope_preserves_original_panel_poll_and_restores_it(self):
+        from contextlib import ExitStack
+        path = Path(__file__).resolve().parents[2] / 'scripts/modules/axismeld/cad_runtime.py'
+        tree = ast.parse(path.read_text(encoding='utf8'))
+        tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == '_panel_scope']
+        env = dict(_maya=lambda c: c.maya)
+        exec(compile(tree, str(path), 'exec'), env)
+
+        class Upstream:
+            bl_category = 'NURBS Proto'
+
+            @classmethod
+            def poll(cls, context):
+                return context.valid
+
+        class Panel(Upstream):
+            pass
+
+        cad = NS(active=lambda c: c.cad)
+        with patch.dict(sys.modules, {'bl_ui': NS(space_axismeld_cad=cad)}), ExitStack() as stack:
+            env['_panel_scope'](Panel, stack)
+            for maya in (True, False):
+                for enabled in (True, False):
+                    for valid in (True, False):
+                        ctx = NS(maya=maya, cad=enabled, valid=valid)
+                        self.assertEqual(Panel.poll(ctx), maya and enabled and valid)
+                        self.assertEqual(Upstream.poll(ctx), valid)
+        self.assertNotIn('poll', vars(Panel))
+
+    def test_normal_groups_fold_independently(self):
+        scripts = Path(__file__).resolve().parents[2] / 'scripts'
+        path = scripts / 'startup/bl_ui/space_axismeld_dock.py'
+        tree = ast.parse(path.read_text(encoding='utf8'))
+        panel = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'VIEW3D_PT_axismeld_normals')
+        tree.body = [n for n in panel.body if isinstance(n, ast.FunctionDef) and n.name == 'draw']
+        env = dict(__package__='bl_ui')
+        exec(compile(tree, str(path), 'exec'), env)
+        source = scripts / 'modules/axismeld/normal_menu.py'
+        groups = next(ast.literal_eval(n.value) for n in ast.parse(source.read_text(encoding='utf8')).body
+                      if isinstance(n, ast.Assign) and n.targets[0].id == 'GROUPS')
+        keys = ('selection', 'vertex_face', 'edge', 'face', 'hard_edge', 'transfer', 'fixed', 'display')
+        self.assertEqual(tuple(row[0] for row in groups), keys)
+        toolkit = NS(GROUPS=groups, draw=Mock())
+        env['normal_toolkit'] = toolkit
+        modules = {'bl_ui.space_axismeld_layout': NS(_t=lambda ctx, en, zh: en)}
+        with patch.dict(sys.modules, modules):
+            for closed in keys:
+                layout = Mock()
+                layout.panel.side_effect = [(Mock(), None if k == closed else Mock()) for k in keys]
+                toolkit.draw.reset_mock()
+                env['draw'](NS(layout=layout), NS())
+                self.assertEqual([c.args[0] for c in layout.panel.call_args_list],
+                                 ['AXISMELD_PT_normals_' + k for k in keys])
+                self.assertEqual([c.args[2] for c in toolkit.draw.call_args_list], [k for k in keys if k != closed])
+                self.assertTrue(all(c.args[0].operator_context == 'INVOKE_REGION_WIN'
+                                    for c in toolkit.draw.call_args_list))
 
     def test_no_keyboard_footer(self):
         for mode in ('OBJECT', 'EDIT_MESH'):
             _, env = self.sidebar(mode, 280)
             env['space_axismeld_toolkit_keys'].draw.assert_not_called()
 
+    def test_mirror_icon_keeps_world_mesh_and_topology_options(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/modules'))
+        try:
+            from axismeld import symmetry
+        finally:
+            sys.path.pop(0)
+        editable = dict(is_editable=True, library=None, override_library=None)
+        mesh = NS(name='Plane', is_editmode=True, is_property_readonly=lambda prop: False,
+                  users=1, use_mirror_x=False, use_mirror_y=True, use_mirror_z=False,
+                  use_mirror_topology=False, **editable)
+        ob = NS(type='MESH', data=mesh, **editable)
+        ctx = NS(mode='EDIT_MESH', area=NS(type='VIEW_3D'), region=NS(type='WINDOW'),
+                 objects_in_mode_unique_data=[ob], objects_in_mode=[ob], edit_object=ob,
+                 space_data=NS(axismeld_world_mirror_axis='Y'))
+        popup = Mock(return_value={'INTERFACE'})
+        with patch.dict(sys.modules, {'bpy': NS(ops=NS(wm=NS(call_panel=popup)))}):
+            self.assertEqual(symmetry.run(ctx, symmetry.OPTIONS), {'FINISHED'})
+        popup.assert_called_once_with('EXEC_DEFAULT', name='VIEW3D_PT_axismeld_mesh_mirror', keep_open=True)
+        layout = Mock()
+        symmetry.draw_options(ctx, layout)
+        row = layout.row.return_value
+        self.assertEqual(row.prop_enum.call_args.args[2], 'LOCAL')
+        self.assertEqual([call.args[2] for call in row.row.return_value.prop_enum.call_args_list], list('XYZ'))
+        self.assertEqual([call.args[1] for call in row.prop.call_args_list],
+                         ['use_mirror_x', 'use_mirror_y', 'use_mirror_z'])
+        self.assertEqual(row.row.return_value.prop.call_args.args[1], 'use_mirror_topology')
+        self.assertNotIn('Turn off soft selection', str(layout.mock_calls))
+
     def test_symmetry_header_native_spacing_and_commands(self):
         axes = {'axis.' + k: k for k in 'XYZ'}
         provider = NS(_world=lambda ctx: 'Y', _FIELDS={}, _AXIS_KEYS=axes,
                       _LABELS={'object': ('Object', ''), 'topology': ('Topology', '')},
                       WORLD='world', OPTIONS='options')
-        env = load_ui('toolkit_falloff', {'_mirror_controls'}, symmetry=provider, _PAIR=('object', 'topology'))
+        env = load_ui('toolkit_falloff', {'_mirror_controls'}, symmetry=provider)
         for width in (165, 360):
-            header, body, layout = Mock(), Mock(), Mock()
-            layout.panel.return_value = (header, body)
+            layout = Mock()
             ctx = NS(region=NS(width=width), preferences=NS(system=NS(ui_scale=1)))
             button = Mock()
             env['_mirror_controls'](layout, ctx, button, {'active': True})
-            row = header.row.return_value
-            row.label.assert_called_once_with(icon='MOD_MIRROR')
-            self.assertEqual(row.row.return_value.scale_x, .6)
-            self.assertEqual([call.args[1] for call in button.call_args_list],
-                             [*axes, 'object', 'topology', 'world', 'options'])
-            self.assertEqual([call.args[2:] for call in button.call_args_list[:3]],
+            layout.panel.assert_not_called()
+            row = layout.row.return_value
+            self.assertEqual(row.alignment, 'LEFT')
+            self.assertEqual(row.row.return_value.ui_units_x, 3.3)
+            self.assertEqual(button.call_args_list[0].args, (row, 'options', '', False, 'MOD_MIRROR'))
+            self.assertEqual([call.args[1] for call in button.call_args_list], ['options', *axes])
+            self.assertEqual([call.args[2:] for call in button.call_args_list[1:]],
                              [('X', False), ('Y', True), ('Z', False)])
+
+    def test_legacy_snap_group_leaves_no_handle_or_leading_separator(self):
+        for hidden in ('', 'snap_native', 'INCREMENT view_grid', 'snap_native INCREMENT view_grid'):
+            with self.subTest(hidden=hidden):
+                ui = Mock()
+                row = ui.row.return_value.row.return_value
+                snap = Mock()
+                snap.current.return_value = 'GRID'
+                keys = dict(snap_native=3, INCREMENT=3, view_grid=3, pivot=4, quick=6)
+                env = load_ui('layout', {'_status', '_status_hidden', '_status_group', '_closed'},
+                              _top_menu_set=lambda ctx: 'BLENDER', _source=Mock(), _STATUS_KEYS=keys,
+                              _STATUS_LABELS={'pivot': ('Pivot', '轴心点')}, _STATUS_SNAP_GROUP=3,
+                              _STATUS_GROUPS=[('Group', '组')] * 7, quick=Mock(), status_snap=snap)
+                workspace = {'axismeld_status_hidden': hidden, 'axismeld_status_collapsed': 1 << 4}
+                ctx = NS(mode='OBJECT', workspace=workspace, tool_settings=NS())
+                env['_status'](ui, ctx)
+                snap.current.assert_not_called()
+                handles = row.row.return_value
+                self.assertEqual([c.args[1] for c in handles.context_string_set.call_args_list
+                                  if c.args[0] == 'axismeld_status_group'], ['4', '6'])
+                self.assertEqual([c.kwargs['icon'] for c in handles.operator.call_args_list],
+                                 ['TRIA_RIGHT', 'TRIA_DOWN'])
+                row.separator.assert_called_once_with(type='LINE')
+                row.prop.assert_not_called()
+                env['quick'].draw.assert_called_once_with(row, ctx)
+                self.assertEqual(workspace['axismeld_status_hidden'], hidden)
 
     def test_selection_lock_alone_owns_default_selection_group(self):
         for mode, locked, visible in [('EDIT_MESH', False, False), ('EDIT_MESH', True, True),
@@ -84,7 +225,7 @@ class TrimTest(unittest.TestCase):
                               _status_hidden=lambda workspace: hidden.copy(), _source=Mock(), masks=masks,
                               _status_group=group, _STATUS_KEYS={'selection_lock': 2},
                               _STATUS_LABELS={}, _button=Mock(), quick=Mock(),
-                              status_snap=NS(current=lambda *a: None, NATIVE='native', BUTTONS=()))
+                              _STATUS_SNAP_GROUP=3)
                 ctx = NS(mode=mode, workspace={}, tool_settings=NS())
                 for key in ('vertex', 'edge', 'face'):
                     hidden.add(key)

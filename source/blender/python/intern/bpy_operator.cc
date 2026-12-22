@@ -30,18 +30,45 @@ namespace blender {
 /** \name Python Module
  * \{ */
 
-static PyObject *pyop_dir(PyObject * /*self*/)
+static PyObject *operator_names(const bool user_interface)
 {
   const Span<wmOperatorType *> types = WM_operatortypes_registered_get();
-  PyObject *list = PyList_New(types.size());
-
-  int i = 0;
-  for (wmOperatorType *ot : types) {
-    PyList_SET_ITEM(list, i, PyUnicode_FromString(ot->idname));
+  Py_ssize_t count = types.size();
+  if (user_interface) {
+    /* Match the normal operator search without hard-coding editor modes or polling
+     * under TOPBAR. Internal handlers still belong in the unfiltered Python API. */
+    for (const wmOperatorType *ot : types) {
+      count -= bool(ot->flag & OPTYPE_INTERNAL);
+    }
+  }
+  PyObject *list = PyList_New(count);
+  if (!list) {
+    return nullptr;
+  }
+  Py_ssize_t i = 0;
+  for (const wmOperatorType *ot : types) {
+    if (user_interface && (ot->flag & OPTYPE_INTERNAL)) {
+      continue;
+    }
+    PyObject *name = PyUnicode_FromString(ot->idname);
+    if (!name) {
+      Py_DECREF(list);
+      return nullptr;
+    }
+    PyList_SET_ITEM(list, i, name);
     i++;
   }
-
   return list;
+}
+
+static PyObject *pyop_dir(PyObject * /*self*/)
+{
+  return operator_names(false);
+}
+
+static PyObject *pyop_dir_ui(PyObject * /*self*/)
+{
+  return operator_names(true);
 }
 
 #ifdef __GNUC__
@@ -56,6 +83,7 @@ static PyObject *pyop_dir(PyObject * /*self*/)
 
 static PyMethodDef bpy_ops_methods[] = {
     {"dir", reinterpret_cast<PyCFunction>(pyop_dir), METH_NOARGS, nullptr},
+    {"dir_ui", reinterpret_cast<PyCFunction>(pyop_dir_ui), METH_NOARGS, nullptr},
     {"get_rna_type", static_cast<PyCFunction>(pyop_getrna_type), METH_O, nullptr},
     {"create_function", static_cast<PyCFunction>(pyop_create_function), METH_VARARGS, nullptr},
     {"macro_define", static_cast<PyCFunction>(PYOP_wrap_macro_define), METH_VARARGS, nullptr},

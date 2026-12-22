@@ -69,7 +69,13 @@ def _panel_scope(cls, stack):
     original = getattr(cls, 'poll', None)
 
     def poll(_cls, context):
-        return _maya(context) and (original is None or original(context))
+        if not _maya(context):
+            return False
+        if getattr(_cls, 'bl_category', None) == 'NURBS Proto':
+            from bl_ui import space_axismeld_cad
+            if not space_axismeld_cad.active(context):
+                return False
+        return original is None or original(context)
 
     if 'poll' in vars(cls):
         stack.callback(setattr, cls, 'poll', vars(cls)['poll'])
@@ -79,7 +85,8 @@ def _panel_scope(cls, stack):
 
 
 def _draw_in_maya(fn):
-    if _maya(bpy.context):
+    context = bpy.context
+    if _maya(context) and context.space_data.overlay.show_overlays:
         fn()
 
 
@@ -117,11 +124,16 @@ def _register(pkg, stack):
         module.register()
     pkg.cvnudge.cvtweak.register()
     if not bpy.app.background:
+        from . import surface_isoparms
+        surface_isoparms.register(stack)
         view = bpy.types.SpaceView3D
         for fn, stage in ((pkg.draw._draw, 'POST_VIEW'), (pkg.draw._draw_px, 'POST_PIXEL'),
                           (pkg.cvnudge._draw_view, 'POST_VIEW'), (pkg.cvnudge._draw_px, 'POST_PIXEL')):
             handle = view.draw_handler_add(_draw_in_maya, (fn,), 'WINDOW', stage)
             stack.callback(view.draw_handler_remove, handle, 'WINDOW')
+        handle = view.draw_handler_add(_draw_in_maya, (lambda: surface_isoparms.draw(bpy.context),),
+                                       'WINDOW', 'POST_VIEW')
+        stack.callback(view.draw_handler_remove, handle, 'WINDOW')
 
 
 def _cancel_timer(fn):

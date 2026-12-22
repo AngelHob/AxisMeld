@@ -7,12 +7,15 @@
  */
 
 #include <algorithm>
+#include <bit>
+#include <vector>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 
 #include "BKE_context.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_global.hh"
 #include "BKE_layer.hh"
 #include "BKE_main.hh"
 #include "BKE_material.hh"
@@ -942,8 +945,7 @@ static bool soft_colors_supported(const Main &bmain,
     }
     const auto *mesh = id_cast<const Mesh *>(object->data);
     const BMesh *bm = BKE_editmesh_bmesh_get(object);
-    if (!bm || bm->totvert <= 0 || bm->totvert > remaining || !meshes.add(mesh) ||
-        (mesh->symmetry & (ME_SYMMETRY_X | ME_SYMMETRY_Y | ME_SYMMETRY_Z)))
+    if (!bm || bm->totvert <= 0 || bm->totvert > remaining || !meshes.add(mesh))
     {
       return false;
     }
@@ -965,8 +967,7 @@ static bool soft_colors_supported(const Main &bmain,
   if (transform) {
     for (int i = 0; i < transform->data_container_len; i++) {
       const TransDataContainer &tc = transform->data_container[i];
-      if (!tc.use_local_mat || !tc.data || tc.data_len <= 0 || tc.data_mirror_len ||
-          tc.use_mirror_axis_any || !tc.obedit || !objects.remove(tc.obedit) ||
+      if (!tc.use_local_mat || !tc.data || tc.data_len <= 0 || !tc.obedit || !objects.remove(tc.obedit) ||
           tc.data_len > BKE_editmesh_bmesh_get(tc.obedit)->totvert)
       {
         return false;
@@ -1000,47 +1001,364 @@ static float3 soft_feedback_color(const View3D *view, const float weight)
   return float3(red, 1.0f - std::abs(2.0f * weight - 1.0f), 1.0f - red);
 }
 
-static void draw_soft_colors_container(const View3D *view, const TransDataContainer &tc)
+/* Only numeric distances and vertex indices survive a redraw. Recheck exact geometry,
+ * selection and all pairing inputs before reuse. Radius, curve and ramp stay live. */
+struct InfluenceDistance {
+  int source = -1;
+  float distance = FLT_MAX;
+};
+
+struct InfluenceCache {
+  std::vector<uint32_t> key;
+  std::vector<InfluenceDistance> values;
+};
+
+static void influence_key(std::vector<uint32_t> &key, const TransInfo &t)
 {
+  key.push_back(t.flag);
+  key.push_back(t.axismeld_world_mirror_axis);
+  key.push_back(t.data_container_len);
+  if (t.flag & T_PROP_PROJECTED) {
+    const auto *rv = static_cast<const RegionView3D *>(t.region->regiondata);
+    for (int i = 0; i < 3; i++) {
+      key.push_back(std::bit_cast<uint32_t>(rv->viewinv[2][i]));
+    }
+  }
+  for (const TransDataContainer &tc : Span(t.data_container, t.data_container_len)) {
+    const auto *mesh = id_cast<const Mesh *>(tc.obedit->data);
+    BMesh *bm = BKE_editmesh_bmesh_get_for_write(tc.obedit);
+    key.push_back(mesh->symmetry);
+    key.push_back(mesh->editflag & ME_EDIT_MIRROR_TOPO);
+    key.push_back(bm->totvert);
+    for (const auto &row : tc.mat) {
+      for (const float x : row) {
+        key.push_back(std::bit_cast<uint32_t>(x));
+      }
+    }
+    for (int i = 0; i < bm->totvert; i++) {
+      const BMVert *v = BM_vert_at_index(bm, i);
+      key.push_back(v->head.hflag & (BM_ELEM_SELECT | BM_ELEM_HIDDEN));
+      for (const float x : v->co) {
+        key.push_back(std::bit_cast<uint32_t>(x));
+      }
+    }
+    if ((t.flag & T_PROP_CONNECTED) || (mesh->editflag & ME_EDIT_MIRROR_TOPO)) {
+      BMIter iter;
+      BMEdge *edge;
+      key.push_back(bm->totedge);
+      BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
+        key.push_back(BM_elem_index_get(edge->v1));
+        key.push_back(BM_elem_index_get(edge->v2));
+        key.push_back(edge->head.hflag & BM_ELEM_HIDDEN);
+      }
+      BMFace *face;
+      key.push_back(bm->totface);
+      BM_ITER_MESH (face, &iter, bm, BM_FACES_OF_MESH) {
+        key.push_back(face->head.hflag & BM_ELEM_HIDDEN);
+        key.push_back(face->len);
+        const BMLoop *loop = BM_FACE_FIRST_LOOP(face);
+        do {
+          key.push_back(BM_elem_index_get(loop->v));
+        } while ((loop = loop->next) != BM_FACE_FIRST_LOOP(face));
+      }
+    }
+  }
+}
+
+static bool influence_distances(const bContext *C, TransInfo &t, InfluenceCache &cache, int count)
+{
+  std::vector<uint32_t> key;
+  key.reserve(4 * count + 32);
+  influence_key(key, t);
+  if (key == cache.key) {
+    return true;
+  }
+
+  const bool soft = t.flag & T_PROP_EDIT;
+  const bool connected = t.flag & T_PROP_CONNECTED;
+  std::vector<InfluenceDistance> values(count);
+  /* Keep transform destinations unset. Neither the solver nor its restore path may
+   * write a single vertex while drawing. */
+  Array<TransData> storage(soft && !connected ? count : 0, TransData{});
+  int base = 0;
+  int selected = 0;
+  for (TransDataContainer &tc : MutableSpan(t.data_container, t.data_container_len)) {
+    Mesh *mesh = id_cast<Mesh *>(tc.obedit->data);
+    BMesh *bm = BKE_editmesh_bmesh_get_for_write(mesh);
+    TransMirrorData mirror{};
+    if (t.axismeld_world_mirror_axis) {
+      if (!axismeld_world_preview(C, t, tc, bm, mirror)) {
+        return false;
+      }
+    }
+    else if (tc.use_mirror_axis_any) {
+      const bool axes[] = {bool(tc.use_mirror_axis_x),
+                           bool(tc.use_mirror_axis_y),
+                           bool(tc.use_mirror_axis_z)};
+      transform_convert_mesh_mirrordata_calc(BKE_editmesh_from_object(tc.obedit),
+                                             bm,
+                                             !soft,
+                                             mesh->editflag & ME_EDIT_MIRROR_TOPO,
+                                             axes,
+                                             &mirror);
+    }
+    Array<float> distances(connected ? bm->totvert : 0);
+    if (connected) {
+      /* The native surface solver borrows two edge tags as scratch. */
+      Array<char> flags(bm->totedge);
+      BMIter iter;
+      BMEdge *edge;
+      int i;
+      BM_ITER_MESH_INDEX (edge, &iter, bm, BM_EDGES_OF_MESH, i) {
+        flags[i] = edge->head.hflag;
+      }
+      float mtx[3][3];
+      copy_m3_m4(mtx, tc.mat);
+      transform_convert_mesh_connectivity_distance(bm, mtx, distances.data(), nullptr);
+      BM_ITER_MESH_INDEX (edge, &iter, bm, BM_EDGES_OF_MESH, i) {
+        edge->head.hflag = flags[i];
+      }
+    }
+    if (!storage.is_empty()) {
+      tc.data = storage.data() + base;
+    }
+    for (int i = 0; i < bm->totvert; i++) {
+      BMVert *v = BM_vert_at_index(bm, i);
+      InfluenceDistance &item = values[base + i];
+      if (BM_elem_flag_test(v, BM_ELEM_HIDDEN)) {
+        continue;
+      }
+      if (mirror.vert_map && mirror.vert_map[i].index >= 0) {
+        item.source = base + mirror.vert_map[i].index;
+        continue;
+      }
+      const bool is_selected = BM_elem_flag_test(v, BM_ELEM_SELECT);
+      selected += is_selected;
+      if (connected) {
+        item.distance = distances[i];
+      }
+      else if (soft) {
+        TransData &td = tc.data[tc.data_len++];
+        td.extra = &item;
+        td.flag = is_selected ? TD_SELECTED : 0;
+        copy_v3_v3(td.center, v->co);
+        copy_v3_v3(td.iloc, v->co);
+      }
+    }
+    transform_convert_mesh_mirrordata_free(&mirror);
+    base += bm->totvert;
+  }
+  if (!selected) {
+    return false;
+  }
+  if (!storage.is_empty()) {
+    axismeld_preview_distances(&t);
+    for (TransDataContainer &tc : MutableSpan(t.data_container, t.data_container_len)) {
+      for (const TransData &td : Span(tc.data, tc.data_len)) {
+        static_cast<InfluenceDistance *>(td.extra)->distance = td.rdist;
+      }
+      tc.data = nullptr;
+      tc.data_len = 0;
+    }
+  }
+  cache.key.swap(key);
+  cache.values.swap(values);
+  return true;
+}
+
+struct InfluencePoint {
+  float3 position;
+  float3 color;
+};
+
+static constexpr float3 mirror_color(0.0f, 1.0f, 0.85f);
+
+static void draw_influence_points(const TransDataContainer &tc, Span<InfluencePoint> points)
+{
+  if (points.is_empty()) {
+    return;
+  }
   GPU_matrix_push();
   GPU_matrix_mul(tc.mat);
-
   GPUVertFormat *format = immVertexFormat();
   const uint pos = GPU_vertformat_attr_add(format, "pos", gpu::VertAttrType::SFLOAT_32_32_32);
   const uint col = GPU_vertformat_attr_add(format, "color", gpu::VertAttrType::SFLOAT_32_32_32_32);
   const uint size = GPU_vertformat_attr_add(format, "size", gpu::VertAttrType::SFLOAT_32);
   immBindBuiltinProgram(GPU_SHADER_3D_POINT_VARYING_SIZE_VARYING_COLOR);
   GPU_program_point_size(true);
-  /* Bound transient GPU storage independently of mesh size and skip empty batches. */
   constexpr int batch_limit = 8192;
-  int used = 0;
-  for (int i = 0; i < tc.data_len; i++) {
-    const TransData &td = tc.data[i];
-    const float w = td.factor;
-    const auto *vertex = static_cast<const BMVert *>(td.extra);
-    if (!(w > 0.0f && w <= 1.0f) || (td.flag & (TD_SKIP | TD_NO_LOC)) || !vertex ||
-        td.loc != vertex->co || BM_elem_flag_test(vertex, BM_ELEM_HIDDEN))
-    {
-      continue;
+  while (!points.is_empty()) {
+    const Span<InfluencePoint> batch = points.take_front(std::min<int64_t>(points.size(), batch_limit));
+    immBegin(GPU_PRIM_POINTS, uint(batch.size()));
+    for (const InfluencePoint &point : batch) {
+      immAttr4f(col, point.color.x, point.color.y, point.color.z, 1.0f);
+      immAttr1f(size, 7.0f * U.pixelsize);
+      immVertex3fv(pos, point.position);
     }
-    if (used == 0) {
-      immBeginAtMost(GPU_PRIM_POINTS, uint(std::min(tc.data_len - i, batch_limit)));
-    }
-    const float3 color = soft_feedback_color(view, w);
-    immAttr4f(col, color.x, color.y, color.z, 1.0f);
-    immAttr1f(size, 6.0f * U.pixelsize);
-    immVertex3fv(pos, td.loc);
-    if (++used == batch_limit) {
-      immEnd();
-      used = 0;
-    }
-  }
-  if (used != 0) {
     immEnd();
+    points = points.drop_front(batch.size());
   }
   GPU_program_point_size(false);
   immUnbindProgram();
   GPU_matrix_pop();
+}
+
+static void draw_soft_colors_container(const View3D *view, const TransDataContainer &tc, bool colors)
+{
+  Set<const float *> sources;
+  Vector<InfluencePoint> points;
+  for (const TransData &td : Span(tc.data, tc.data_len)) {
+    const auto *vertex = static_cast<const BMVert *>(td.extra);
+    if (!(td.factor > 0.0f && td.factor <= 1.0f) || (td.flag & (TD_SKIP | TD_NO_LOC)) || !vertex ||
+        td.loc != vertex->co || BM_elem_flag_test(vertex, BM_ELEM_HIDDEN))
+    {
+      continue;
+    }
+    if (tc.data_mirror_len) {
+      sources.add(td.loc);
+    }
+    if (colors && !(tc.use_mirror_axis_any && (td.flag & TD_SELECTED))) {
+      points.append({float3(td.loc), soft_feedback_color(view, td.factor)});
+    }
+  }
+  for (const TransDataMirror &td : Span(tc.data_mirror, tc.data_mirror_len)) {
+    const auto *v = static_cast<const BMVert *>(td.extra);
+    if (v && td.loc == v->co && !BM_elem_flag_test(v, BM_ELEM_SELECT | BM_ELEM_HIDDEN) &&
+        sources.contains(td.loc_src))
+    {
+      points.append({float3(td.loc), mirror_color});
+    }
+  }
+  draw_influence_points(tc, points);
+}
+
+void axismeld_draw_influence(const bContext *C)
+{
+  View3D *view = CTX_wm_view3d(C);
+  if (!view || G.moving || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH)
+  {
+    return;
+  }
+  Scene *scene = CTX_data_scene(C);
+  ToolSettings *ts = scene->toolsettings;
+  const bool soft = ts->proportional_edit & PROP_EDIT_USE;
+  const bool colors = soft && !(view->runtime.flag & V3D_RUNTIME_AXIS_HIDE_SOFT_COLORS);
+  const int world = view->runtime.axismeld_world_mirror_axis();
+  if (!colors && !world) {
+    const Object *edit = CTX_data_edit_object(C);
+    if (!edit || !id_cast<const Mesh *>(edit->data)->symmetry) {
+      return;
+    }
+  }
+  if (!axismeld_soft_colors_supported(C, view)) {
+    return;
+  }
+  TransInfo t{};
+  t.bmain = CTX_data_main(C);
+  t.scene = scene;
+  t.region = CTX_wm_region(C);
+  t.spacetype = SPACE_VIEW3D;
+  t.view = view;
+  t.data_type = &TransConvertType_Mesh;
+  t.flag = T_EDIT;
+  t.axismeld_world_mirror_axis = world;
+  t.axismeld_soft_curve = ED_view3d_axismeld_soft_profile_enabled(view, false);
+  if (soft) {
+    t.flag |= T_PROP_EDIT;
+    if (ts->proportional_edit & PROP_EDIT_CONNECTED) {
+      t.flag |= T_PROP_CONNECTED;
+    }
+    else if (ts->proportional_edit & PROP_EDIT_PROJECTED) {
+      t.flag |= T_PROP_PROJECTED;
+    }
+    t.prop_size = ts->proportional_size <= 0.00001f ? 1.0f : ts->proportional_size;
+    t.prop_mode = ts->prop_mode;
+  }
+  const Vector<Base *> bases = BKE_view_layer_array_from_bases_in_edit_mode(
+      *t.bmain, scene, CTX_data_view_layer(C), view);
+  if (world && (bases.size() != 1 || (ts->automerge & AUTO_MERGE))) {
+    return;
+  }
+  Array<TransDataContainer> containers(bases.size(), TransDataContainer{});
+  t.data_container = containers.data();
+  t.data_container_len = int(bases.size());
+  int count = 0;
+  int selected = 0;
+  for (const int i : bases.index_range()) {
+    TransDataContainer &tc = containers[i];
+    tc.obedit = bases[i]->object;
+    tc.use_local_mat = true;
+    copy_m4_m4(tc.mat, tc.obedit->object_to_world().ptr());
+    const auto *mesh = id_cast<const Mesh *>(tc.obedit->data);
+    if (world && (mesh->id.us != 1 || mesh->id.lib || tc.obedit->id.lib ||
+                  ID_IS_OVERRIDE_LIBRARY(mesh) || ID_IS_OVERRIDE_LIBRARY(tc.obedit)))
+    {
+      return;
+    }
+    tc.use_mirror_axis_x = world ? world == 1 : bool(mesh->symmetry & ME_SYMMETRY_X);
+    tc.use_mirror_axis_y = world ? world == 2 : bool(mesh->symmetry & ME_SYMMETRY_Y);
+    tc.use_mirror_axis_z = world ? world == 3 : bool(mesh->symmetry & ME_SYMMETRY_Z);
+    BMesh *bm = BKE_editmesh_bmesh_get_for_write(tc.obedit);
+    BM_mesh_elem_table_ensure(bm, BM_VERT);
+    BM_mesh_elem_index_ensure(bm, BM_VERT);
+    count += bm->totvert;
+    selected += bm->totvertsel;
+  }
+  static thread_local InfluenceCache cache;
+  if (!selected || !influence_distances(C, t, cache, count)) {
+    return;
+  }
+
+  const GPUDepthTest depth = GPU_depth_test_get();
+  const bool write_depth = GPU_depth_mask_get();
+  const GPUBlend blend = GPU_blend_get();
+  GPU_depth_mask(false);
+  GPU_depth_test(GPU_DEPTH_LESS_EQUAL);
+  GPU_blend(GPU_BLEND_NONE);
+  int base = 0;
+  TransData sample{};
+  TransDataContainer solver{};
+  solver.data = &sample;
+  solver.data_len = 1;
+  for (const TransDataContainer &tc : containers) {
+    BMesh *bm = BKE_editmesh_bmesh_get_for_write(tc.obedit);
+    Vector<InfluencePoint> points;
+    for (int i = 0; i < bm->totvert; i++) {
+      const BMVert *v = BM_vert_at_index(bm, i);
+      if (BM_elem_flag_test(v, BM_ELEM_HIDDEN) ||
+          (tc.use_mirror_axis_any && BM_elem_flag_test(v, BM_ELEM_SELECT)))
+      {
+        continue;
+      }
+      const int source = cache.values[base + i].source;
+      if (source == -1 && !colors) {
+        continue;
+      }
+      const int index = source == -1 ? base + i : source;
+      const BMVert *driver = BM_vert_at_index(bm, index - base);
+      float weight = 1.0f;
+      if (!BM_elem_flag_test(driver, BM_ELEM_SELECT)) {
+        /* Random falloff has no defined value until the transform seeds its RNG. */
+        if (!soft || (t.prop_mode == PROP_RANDOM && !t.axismeld_soft_curve) ||
+            cache.values[index].distance > t.prop_size)
+        {
+          continue;
+        }
+        sample.dist = sample.rdist = cache.values[index].distance;
+        transdata_proportional_factors(&t, &solver);
+        weight = sample.factor;
+      }
+      if (weight > 0.0f) {
+        points.append({float3(v->co), source == -1 ? soft_feedback_color(view, weight) : mirror_color});
+      }
+    }
+    draw_influence_points(tc, points);
+    base += bm->totvert;
+  }
+  GPU_blend(blend);
+  GPU_depth_test(depth);
+  GPU_depth_mask(write_depth);
 }
 
 /* drawTransformView has already limited this POST_VIEW callback to its source region.
@@ -1048,12 +1366,19 @@ static void draw_soft_colors_container(const View3D *view, const TransDataContai
 static void draw_soft_colors(const TransInfo *t)
 {
   const auto *view = static_cast<const View3D *>(t->view);
-  if (!view || !(view->runtime.flag & V3D_RUNTIME_AXIS_SOFT_COLORS) ||
+  const bool colors = view && (t->flag & T_PROP_EDIT) &&
+                      !(view->runtime.flag & V3D_RUNTIME_AXIS_HIDE_SOFT_COLORS);
+  if (!view ||
       !(t->flag & T_MODAL) || !(t->flag & T_EDIT) ||
       !ELEM(t->state, TRANS_STARTING, TRANS_RUNNING) ||
       !ELEM(t->mode, TFM_TRANSLATION, TFM_ROTATION, TFM_RESIZE) ||
       t->data_type != &TransConvertType_Mesh || t->data_container_len <= 0 ||
       !t->data_container || !t->bmain || !t->area)
+  {
+    return;
+  }
+  if (!colors && std::ranges::none_of(Span(t->data_container, t->data_container_len),
+                                      [](const auto &tc) { return tc.data_mirror_len > 0; }))
   {
     return;
   }
@@ -1081,7 +1406,7 @@ static void draw_soft_colors(const TransInfo *t)
   GPU_depth_test(GPU_DEPTH_LESS_EQUAL);
   GPU_blend(GPU_BLEND_NONE);
   for (int i = 0; i < t->data_container_len; i++) {
-    draw_soft_colors_container(view, t->data_container[i]);
+    draw_soft_colors_container(view, t->data_container[i], colors);
   }
   GPU_blend(blend);
   GPU_depth_test(depth);
@@ -1116,7 +1441,7 @@ static void draw_global_soft_preview(const TransInfo *t, const RegionView3D &rv)
   }
   constexpr int64_t max_marks = 65536;
   const int64_t stride = 1 + (total - 1) / max_marks;
-  const bool use_colors = view->runtime.flag & V3D_RUNTIME_AXIS_SOFT_COLORS;
+  const bool use_colors = !(view->runtime.flag & V3D_RUNTIME_AXIS_HIDE_SOFT_COLORS);
   const GPUDepthTest depth = GPU_depth_test_get();
   const bool write_depth = GPU_depth_mask_get();
   const GPUBlend blend = GPU_blend_get();
@@ -1179,6 +1504,9 @@ static void draw_global_soft_preview(const TransInfo *t, const RegionView3D &rv)
 
 void drawPropCircle(TransInfo *t)
 {
+  if (t->spacetype == SPACE_VIEW3D) {
+    draw_soft_colors(t);
+  }
   if (t->flag & T_PROP_EDIT) {
     const RegionView3D *rv3d = nullptr;
     float tmat[4][4], imat[4][4];
@@ -1190,8 +1518,17 @@ void drawPropCircle(TransInfo *t)
     }
 
     if (rv3d != nullptr) {
-      draw_soft_colors(t);
       draw_global_soft_preview(t, *rv3d);
+      /* Keep real weights and radius controls. Only suppress the decorative move ring. */
+      if (t->mode == TFM_TRANSLATION && t->data_type == &TransConvertType_Mesh &&
+          (t->flag & T_EDIT) && t->bmain && t->area && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+      {
+        wmWindowManager *wm = t->bmain->wm.first();
+        const wmWindow *win = wm ? WM_window_find_by_area(wm, t->area) : nullptr;
+        if (win && screen_maya_layout(win)) {
+          return;
+        }
+      }
       copy_m4_m4(tmat, rv3d->viewmat);
       invert_m4_m4(imat, tmat);
     }

@@ -272,8 +272,11 @@ class LayoutBuilder {
 
   static float native_row_height(const MenuNode &node, const float scale = 1.0f)
   {
-    // Maya divider labels are native noninteractive headings, not thin rules.
-    return (node.kind == MenuKind::Separator && node.label.empty() ? 6.0f : secondary_height) * scale;
+    if (node.kind == MenuKind::Separator) {
+      // Keep text headings at half a command row, independently of plain rules.
+      return (node.label.empty() ? 6.0f : secondary_height * 0.5f) * scale;
+    }
+    return secondary_height * scale;
   }
 
   struct NativeColumn {
@@ -919,7 +922,8 @@ class LayoutBuilder {
     }
     // Ordinary directories retain one active ring and explicit Back/page navigation.
     // The root remains a draw-only background; the Views ring has no center control.
-    std::erase_if(result.rects, [](const MenuRect &item) { return item.depth > 0; });
+    const bool subring = owner.presentation == "radial" && result.return_regions.size() > 1;
+    std::erase_if(result.rects, [subring](const MenuRect &item) { return subring || item.depth > 0; });
     result.marking_gaps.clear();
     result.occlusion_regions.clear();
     result.native_columns.clear();

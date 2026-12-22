@@ -407,7 +407,7 @@ static bool axismeld_fast_pan_poll(bContext *C)
     return false;
   }
   const char *tab = panel_category_active_get(region, false);
-  return tab && STR_ELEM(tab, "Attribute Editor", "Modeling Toolkit", "Tool");
+  return tab && STR_ELEM(tab, "Attribute Editor", "Modeling Toolkit", "Normal Toolkit", "Tool");
 }
 
 static wmOperatorStatus axismeld_fast_pan_invoke(bContext *C,

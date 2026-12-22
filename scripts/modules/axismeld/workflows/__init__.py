@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Explicit workflow composition. No discovery in user paths or Blender imports."""
+from .. import cad_commands
 from . import modeling, uv, rigging, animation, fx, rendering, shared
 
 MODULES = (modeling, uv, rigging, animation, fx, rendering, shared)
@@ -45,10 +46,22 @@ def _menus():
 
 SET_LABELS, SETS_ZH, SET_HINTS, MENU_ROOTS = _menus()
 PRIMITIVES = _collect('PRIMITIVES')
+if PRIMITIVES.keys() & cad_commands.ITEMS.keys():
+    raise ValueError('Duplicate CAD shelf key')
+PRIMITIVES.update(cad_commands.ITEMS)
 TOOLS = _collect('TOOLS')
 CREATES = _ordered('CREATES')
 EDITORS = _ordered('EDITORS')
-SHELVES = tuple((name, *row) for name, row in _ordered('SHELVES').items())
+
+
+def _shelves():
+    for name, (zh, keys) in _ordered('SHELVES').items():
+        if name in modeling.CAD_PAGES:
+            keys += ' | ' + ' '.join(getattr(cad_commands, modeling.CAD_PAGES[name]))
+        yield name, zh, keys
+
+
+SHELVES = tuple(_shelves())
 
 
 def compose_menu_sets(reference, excluded_modeling):

@@ -2048,13 +2048,13 @@ static bool rna_SpaceView3D_axismeld_soft_colors_supported(View3D *view, bContex
 
 static bool rna_SpaceView3D_axismeld_soft_colors_get(PointerRNA *ptr)
 {
-  return (static_cast<View3D *>(ptr->data)->runtime.flag & V3D_RUNTIME_AXIS_SOFT_COLORS) != 0;
+  return (static_cast<View3D *>(ptr->data)->runtime.flag & V3D_RUNTIME_AXIS_HIDE_SOFT_COLORS) == 0;
 }
 
 static void rna_SpaceView3D_axismeld_soft_colors_set(PointerRNA *ptr, bool value)
 {
   SET_FLAG_FROM_TEST(
-      static_cast<View3D *>(ptr->data)->runtime.flag, value, V3D_RUNTIME_AXIS_SOFT_COLORS);
+      static_cast<View3D *>(ptr->data)->runtime.flag, !value, V3D_RUNTIME_AXIS_HIDE_SOFT_COLORS);
 }
 
 static bool rna_SpaceView3D_axismeld_preselection_get(PointerRNA *ptr)
@@ -6865,6 +6865,13 @@ static void rna_def_space_view3d_overlay(BlenderRNA *brna)
       prop, "Display Handles", "Limit the display of curve handles in Edit Mode");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
+  prop = RNA_def_property(srna, "show_surface_isoparms", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_negative_sdna(
+      prop, nullptr, "overlay.flag", V3D_OVERLAY_HIDE_SURFACE_ISOPARMS);
+  RNA_def_property_ui_text(
+      prop, "Surface Isoparms", "Show sparse U and V lines on NURBS and CAD surfaces");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
   prop = RNA_def_property(srna, "show_surface_hulls", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_negative_sdna(
       prop, nullptr, "overlay.flag", V3D_OVERLAY_HIDE_SURFACE_HULLS);
@@ -7975,8 +7982,8 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop,
-                           "Color Feedback During Transform",
-                           "Show proportional weights while moving, rotating or scaling a mesh");
+                           "Soft Selection Colors",
+                           "Preview proportional weights before and during transforms");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   rna_def_axismeld_step_snap(srna);

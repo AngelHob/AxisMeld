@@ -275,7 +275,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 31,
+          "index": 32,
           "operator": "axismeld.command",
           "event": {
             "type": "C",
@@ -426,7 +426,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 30,
+          "index": 31,
           "operator": "axismeld.camera_frame_drag",
           "event": {
             "type": "BACK_SLASH",
@@ -1560,7 +1560,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 29,
+          "index": 30,
           "operator": "axismeld.command",
           "event": {
             "type": "UP_ARROW",
@@ -1636,7 +1636,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 28,
+          "index": 29,
           "operator": "axismeld.command",
           "event": {
             "type": "DOWN_ARROW",
@@ -1712,7 +1712,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 27,
+          "index": 28,
           "operator": "axismeld.command",
           "event": {
             "type": "LEFT_ARROW",
@@ -1788,7 +1788,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 26,
+          "index": 27,
           "operator": "axismeld.command",
           "event": {
             "type": "RIGHT_ARROW",
@@ -1864,7 +1864,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 25,
+          "index": 26,
           "operator": "axismeld.command",
           "event": {
             "type": "G",
@@ -1939,7 +1939,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 24,
+          "index": 25,
           "operator": "axismeld.command",
           "event": {
             "type": "COMMA",
@@ -2016,7 +2016,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 23,
+          "index": 24,
           "operator": "axismeld.command",
           "event": {
             "type": "PERIOD",
@@ -2243,7 +2243,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 22,
+          "index": 23,
           "operator": "axismeld.command",
           "event": {
             "type": "R",
@@ -2624,7 +2624,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 21,
+          "index": 22,
           "operator": "axismeld.command",
           "event": {
             "type": "RIGHTMOUSE",
@@ -2728,7 +2728,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 20,
+          "index": 21,
           "operator": "axismeld.command",
           "event": {
             "type": "RIGHTMOUSE",
@@ -2911,7 +2911,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 63,
+          "index": 64,
           "operator": "axismeld.command",
           "event": {
             "type": "I",
@@ -3447,7 +3447,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 64,
+          "index": 65,
           "operator": "axismeld.command",
           "event": {
             "type": "FIVE",
@@ -3603,7 +3603,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 65,
+          "index": 66,
           "operator": "axismeld.command",
           "event": {
             "type": "Z",
@@ -3753,7 +3753,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 66,
+          "index": 67,
           "operator": "axismeld.command",
           "event": {
             "type": "Z",
@@ -3903,7 +3903,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 67,
+          "index": 68,
           "operator": "axismeld.command",
           "event": {
             "ctrl": true,
@@ -4047,7 +4047,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 68,
+          "index": 69,
           "operator": "axismeld.command",
           "event": {
             "type": "C",
@@ -4111,7 +4111,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 69,
+          "index": 70,
           "operator": "axismeld.command",
           "event": {
             "type": "V",
@@ -4175,7 +4175,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 70,
+          "index": 71,
           "operator": "axismeld.command",
           "event": {
             "type": "X",
@@ -4239,7 +4239,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 71,
+          "index": 72,
           "operator": "axismeld.command",
           "event": {
             "type": "G",
@@ -4303,7 +4303,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 72,
+          "index": 73,
           "operator": "axismeld.command",
           "event": {
             "type": "P",
@@ -4367,7 +4367,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 73,
+          "index": 74,
           "operator": "axismeld.command",
           "event": {
             "type": "P",
@@ -4435,7 +4435,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 74,
+          "index": 75,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -4549,7 +4549,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 75,
+          "index": 76,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -4613,7 +4613,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 76,
+          "index": 77,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -4681,7 +4681,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 77,
+          "index": 78,
           "operator": "axismeld.command",
           "event": {
             "type": "DEL",
@@ -4802,7 +4802,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 78,
+          "index": 79,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -4866,7 +4866,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 79,
+          "index": 80,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -4930,7 +4930,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 80,
+          "index": 81,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -4994,7 +4994,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 81,
+          "index": 82,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -5060,7 +5060,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 19,
+          "index": 20,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -5246,7 +5246,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 82,
+          "index": 83,
           "operator": "axismeld.command",
           "event": {
             "type": "TWO",
@@ -5402,7 +5402,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 83,
+          "index": 84,
           "operator": "axismeld.command",
           "event": {
             "type": "ONE",
@@ -5558,7 +5558,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 84,
+          "index": 85,
           "operator": "axismeld.command",
           "event": {
             "type": "FOUR",
@@ -5714,7 +5714,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 85,
+          "index": 86,
           "operator": "axismeld.command",
           "event": {
             "type": "ONE",
@@ -5870,7 +5870,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 86,
+          "index": 87,
           "operator": "axismeld.command",
           "event": {
             "type": "F",
@@ -6026,7 +6026,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 87,
+          "index": 88,
           "operator": "axismeld.command",
           "event": {
             "type": "F",
@@ -6171,7 +6171,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 88,
+          "index": 89,
           "operator": "axismeld.command",
           "event": {
             "type": "A",
@@ -6298,12 +6298,39 @@
       },
       "alias": false,
       "expected_maps": [
-        "Mesh"
+        "Mesh",
+        "Object Mode"
       ],
       "placements": [
-        "Mesh"
+        "Mesh",
+        "Object Mode"
       ],
       "placement_details": [
+        {
+          "map": "Object Mode",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 19,
+          "operator": "axismeld.command",
+          "event": {
+            "type": "F9",
+            "value": "PRESS",
+            "alt": true,
+            "ctrl": false,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "selection.vertex_face_pick"
+              ]
+            ]
+          }
+        },
         {
           "map": "Mesh",
           "context": {
@@ -6376,7 +6403,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 89,
+          "index": 90,
           "operator": "axismeld.command",
           "event": {
             "type": "F7",
@@ -6576,7 +6603,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 90,
+          "index": 91,
           "operator": "axismeld.command",
           "event": {
             "type": "T",
@@ -6715,7 +6742,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 91,
+          "index": 92,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -7189,7 +7216,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 92,
+          "index": 93,
           "operator": "axismeld.command",
           "event": {
             "type": "ONE",
@@ -7292,7 +7319,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 93,
+          "index": 94,
           "operator": "axismeld.command",
           "event": {
             "type": "TWO",
@@ -7395,7 +7422,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 94,
+          "index": 95,
           "operator": "axismeld.command",
           "event": {
             "type": "THREE",
@@ -7698,7 +7725,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 95,
+          "index": 96,
           "operator": "axismeld.command",
           "event": {
             "type": "ACCENT_GRAVE",
@@ -7773,7 +7800,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 96,
+          "index": 97,
           "operator": "axismeld.command",
           "event": {
             "type": "ACCENT_GRAVE",
@@ -7848,7 +7875,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 97,
+          "index": 98,
           "operator": "axismeld.command",
           "event": {
             "type": "ACCENT_GRAVE",
@@ -8185,7 +8212,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 98,
+          "index": 99,
           "operator": "axismeld.object_mesh_entry",
           "event": {
             "type": "Q",
@@ -8286,7 +8313,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 99,
+          "index": 100,
           "operator": "axismeld.object_mesh_entry",
           "event": {
             "type": "X",
@@ -8826,7 +8853,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 100,
+          "index": 101,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -9924,7 +9951,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 101,
+          "index": 102,
           "operator": "axismeld.command",
           "event": {
             "type": "Q",
@@ -10077,7 +10104,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 102,
+          "index": 103,
           "operator": "axismeld.command",
           "event": {
             "type": "W",
@@ -10230,7 +10257,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 103,
+          "index": 104,
           "operator": "axismeld.command",
           "event": {
             "type": "E",
@@ -10383,7 +10410,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 104,
+          "index": 105,
           "operator": "axismeld.command",
           "event": {
             "type": "R",
@@ -10936,7 +10963,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 105,
+          "index": 106,
           "operator": "axismeld.command",
           "event": {
             "type": "F8",
@@ -11127,7 +11154,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 106,
+          "index": 107,
           "operator": "axismeld.command",
           "event": {
             "type": "F9",
@@ -11218,7 +11245,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 107,
+          "index": 108,
           "operator": "axismeld.command",
           "event": {
             "type": "F10",
@@ -11309,7 +11336,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 108,
+          "index": 109,
           "operator": "axismeld.command",
           "event": {
             "type": "F11",
@@ -11429,7 +11456,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 109,
+          "index": 110,
           "operator": "axismeld.swap_attribute_channel",
           "event": {
             "type": "A",
@@ -11588,7 +11615,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 110,
+          "index": 111,
           "operator": "axismeld.command",
           "event": {
             "type": "A",
@@ -11779,7 +11806,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 111,
+          "index": 112,
           "operator": "axismeld.command",
           "event": {
             "type": "PERIOD",
@@ -11917,7 +11944,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 112,
+          "index": 113,
           "operator": "axismeld.command",
           "event": {
             "type": "COMMA",
@@ -16308,7 +16335,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 32,
+      "index": 33,
       "operator": "screen.frame_offset",
       "event": {
         "type": "LEFT_ARROW",
@@ -16330,7 +16357,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 33,
+      "index": 34,
       "operator": "screen.frame_offset",
       "event": {
         "type": "RIGHT_ARROW",
@@ -16352,7 +16379,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 34,
+      "index": 35,
       "operator": "screen.frame_jump",
       "event": {
         "type": "RIGHT_ARROW",
@@ -16375,7 +16402,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 35,
+      "index": 36,
       "operator": "screen.frame_jump",
       "event": {
         "type": "LEFT_ARROW",
@@ -16398,7 +16425,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 36,
+      "index": 37,
       "operator": "object.select_all",
       "event": {
         "type": "I",
@@ -16421,7 +16448,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 37,
+      "index": 38,
       "operator": "object.select_more",
       "event": {
         "type": "UP_ARROW",
@@ -16437,7 +16464,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 38,
+      "index": 39,
       "operator": "object.select_less",
       "event": {
         "type": "DOWN_ARROW",
@@ -16453,7 +16480,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 39,
+      "index": 40,
       "operator": "object.select_linked",
       "event": {
         "type": "L",
@@ -16469,7 +16496,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 40,
+      "index": 41,
       "operator": "object.select_hierarchy",
       "event": {
         "type": "LEFT_BRACKET",
@@ -16497,7 +16524,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 41,
+      "index": 42,
       "operator": "object.select_hierarchy",
       "event": {
         "type": "RIGHT_BRACKET",
@@ -16525,7 +16552,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 42,
+      "index": 43,
       "operator": "wm.context_toggle",
       "event": {
         "type": "B",
@@ -16547,7 +16574,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 43,
+      "index": 44,
       "operator": "object.location_clear",
       "event": {
         "type": "W",
@@ -16570,7 +16597,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 44,
+      "index": 45,
       "operator": "object.rotation_clear",
       "event": {
         "type": "E",
@@ -16593,7 +16620,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 45,
+      "index": 46,
       "operator": "object.scale_clear",
       "event": {
         "type": "R",
@@ -16616,7 +16643,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 46,
+      "index": 47,
       "operator": "object.delete",
       "event": {
         "type": "BACK_SPACE",
@@ -16642,7 +16669,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 47,
+      "index": 48,
       "operator": "object.delete",
       "event": {
         "type": "BACK_SPACE",
@@ -16669,7 +16696,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 48,
+      "index": 49,
       "operator": "object.delete",
       "event": {
         "type": "DEL",
@@ -16696,7 +16723,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 50,
+      "index": 51,
       "operator": "anim.keyframe_insert",
       "event": {
         "type": "S",
@@ -16712,7 +16739,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 51,
+      "index": 52,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "S",
@@ -16734,7 +16761,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 52,
+      "index": 53,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "W",
@@ -16757,7 +16784,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 53,
+      "index": 54,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "E",
@@ -16780,7 +16807,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 54,
+      "index": 55,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "R",
@@ -16803,7 +16830,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 55,
+      "index": 56,
       "operator": "anim.keyframe_delete_v3d",
       "event": {
         "type": "S",
@@ -16819,7 +16846,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 56,
+      "index": 57,
       "operator": "anim.keying_set_active_set",
       "event": {
         "type": "S",
@@ -16837,7 +16864,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 57,
+      "index": 58,
       "operator": "wm.call_menu",
       "event": {
         "type": "RIGHTMOUSE",
@@ -16859,7 +16886,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 58,
+      "index": 59,
       "operator": "wm.call_menu",
       "event": {
         "type": "APP",
@@ -16881,7 +16908,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 59,
+      "index": 60,
       "operator": "wm.call_menu",
       "event": {
         "type": "G",
@@ -16905,7 +16932,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 60,
+      "index": 61,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "T",
@@ -16931,7 +16958,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 61,
+      "index": 62,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "D",
@@ -16957,7 +16984,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 62,
+      "index": 63,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "M",
@@ -26626,7 +26653,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 49,
+      "index": 50,
       "operator": "axismeld.key_mark_menu",
       "event": {
         "type": "S",
@@ -28465,7 +28492,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 113,
+      "index": 114,
       "operator": "axismeld.command",
       "event": {
         "type": "LEFT_BRACKET",
@@ -28489,7 +28516,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 114,
+      "index": 115,
       "operator": "axismeld.command",
       "event": {
         "type": "RIGHT_BRACKET",
@@ -28513,7 +28540,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 115,
+      "index": 116,
       "operator": "axismeld.command",
       "event": {
         "type": "NONE",
@@ -28536,7 +28563,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 116,
+      "index": 117,
       "operator": "axismeld.command",
       "event": {
         "type": "NONE",

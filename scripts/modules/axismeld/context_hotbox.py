@@ -4,6 +4,13 @@
 COMPONENT_ROOT = 'context.components'
 COMPONENT_HOTBOX = 'context.component_hotbox'
 EMPTY_ROOT = 'context.empty'
+UV_MASKS = {'context.components.uv.uv': 'uv', 'context.components.uv.shell': 'island'}
+UV_CONVERSIONS = {
+    'context.convert.uv.uv': 'to_uv',
+    'context.convert.uv.perimeter': 'uv_perimeter',
+    'context.convert_menu.uv_shell': 'shell',
+}
+UV_ROWS = {**UV_MASKS, **UV_CONVERSIONS}
 
 
 def empty_menu(node):
@@ -29,10 +36,10 @@ def component_menu(node):
     children.append(node(COMPONENT_ROOT + '.multi', 'command', 'Multi',
                          command='selection.multi_component', direction='SE'))
     children.insert(4, node(COMPONENT_ROOT + '.uv', 'menu', 'UV', direction='E',
-                            presentation='list', children=[
-        node(COMPONENT_ROOT + '.uv.' + suffix, 'disabled', label, enabled=False,
-             reason='Target-bound UV selection adapter not implemented')
-        for suffix, label in (('uv', 'UV'), ('shell', 'UV Shell'))]))
+                            presentation='radial', children=[
+        node(identifier, 'command', label, command=identifier, direction=direction)
+        for identifier, label, direction in (('context.components.uv.uv', 'UV', 'E'),
+                                             ('context.components.uv.shell', 'UV Shell', 'S'))]))
     return node(COMPONENT_ROOT, 'menu', 'Active Mesh Components', children=children,
                 presentation='radial')
 

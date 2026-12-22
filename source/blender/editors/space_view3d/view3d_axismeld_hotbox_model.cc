@@ -461,6 +461,18 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "workspace.modeling_standard",
                                                   "workspace.modeling_expert",
                                                   "workspace.sculpting",
+                                                  "workspace.sculpt",
+                                                  "workspace.texture_paint",
+                                                  "workspace.shading",
+                                                  "workspace.compositing",
+                                                  "workspace.geometry_nodes",
+                                                  "workspace.scripting",
+                                                  "workspace.animation_2d",
+                                                  "workspace.full_canvas_2d",
+                                                  "workspace.storyboarding",
+                                                  "workspace.motion_tracking",
+                                                  "workspace.masking",
+                                                  "workspace.video_editing",
                                                   "workspace.pose_sculpting",
                                                   "workspace.uv_editing",
                                                   "workspace.rigging",
@@ -1234,6 +1246,18 @@ struct Parser {
 #include "view3d_axismeld_snap_rows.inc"
 #undef AXM_SNAP_ROW
     };
+    const auto uv_selection_row = [](const std::string_view key) {
+      return key == "context.components.uv.uv" || key == "context.components.uv.shell" ||
+             key == "context.convert.uv.uv" || key == "context.convert.uv.perimeter" ||
+             key == "context.convert_menu.uv_shell";
+    };
+    const bool uv_selection = uv_selection_row(out.id);
+    if ((uv_selection || uv_selection_row(out.command)) &&
+        (!uv_selection || out.id != out.command || kind != "command" ||
+         parent_id != out.id.substr(0, out.id.rfind('.')) || !children->elements().is_empty()))
+    {
+      return false;
+    }
     if (out.id.starts_with("tools.") || out.command.starts_with("tool_snap.")) {
       for (const auto &toggle : view_toggles) {
         if ((out.id == toggle.id || out.command == toggle.command) &&
@@ -1554,7 +1578,7 @@ struct Parser {
             return false;
           }
         }
-        else if (companion || out.command.starts_with("context.")) {
+        else if (companion || (!uv_selection && out.command.starts_with("context."))) {
           if (!component_menu_allows_command(out.id, out.command) ||
               out.id.substr(0, out.id.rfind('.')) != parent_id ||
               (!children->elements().is_empty() && out.id != "context.component_menu.select_similar")) {
@@ -1961,7 +1985,7 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!face_mapping && !mask && !playblast && !file_action && !edit_popup && !mode_item &&
+        if ((!uv_selection && !face_mapping && !mask && !playblast && !file_action && !edit_popup && !mode_item &&
              !zone && !workflow && !companion && !history_link &&
              !bars && !uv_menu && !angle_options && create_option.empty() && !drag_action &&
              !generate_action && out.command != "view.tool_settings" && !commands.contains(out.command) &&

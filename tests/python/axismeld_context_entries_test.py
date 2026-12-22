@@ -29,8 +29,10 @@ class ContextEntriesTest(unittest.TestCase):
         self.assertEqual(nodes['context.convert.faces.faces']['command'], 'selection.convert_face')
         self.assertEqual(nodes['context.convert_menu.face_path']['command'], 'selection.face_path')
         self.assertIn('two preselected Blender faces', nodes['context.convert_menu.face_path']['reason'])
-        self.assertFalse(nodes['context.convert.uv.uv']['enabled'])
-        self.assertEqual(nodes['context.convert.uv.uv']['command'], '')
+        for row in ('context.convert.uv.uv', 'context.convert.uv.perimeter', 'context.convert_menu.uv_shell'):
+            self.assertTrue(nodes[row]['enabled'])
+            self.assertEqual(nodes[row]['command'], row)
+            self.assertEqual(hotbox_runtime.dispatch(None, row), {'CANCELLED'})
         self.assertEqual(len([n for n in nodes['context.convert_menu']['children'] if n['kind'] != 'separator']), 7)
         hotbox_runtime.serialize_snapshot(hotbox_runtime.make_snapshot(generation=1))
 

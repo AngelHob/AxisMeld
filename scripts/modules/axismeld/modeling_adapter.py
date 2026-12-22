@@ -10,7 +10,7 @@ from .modeling_common import CAMERA_CLEAR, CAMERA_VISIBILITY, WORKSPACE_BARS, WI
 from .modeling_schema import NativeCall
 from . import muscle_entries
 from . import asset_control_entries
-from . import color_preview, select_bones_entries
+from . import cad_catalog, color_preview, select_bones_entries
 
 MODES = frozenset({'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'})
 
@@ -40,8 +40,16 @@ def _mode_command(context, command):
     return command
 
 
+_CAD_PREVIOUS = cad_catalog.REPLACEMENTS.keys() | cad_catalog.RETIRED
+
+
 def resolve(context, command):
     command = _mode_command(context, command)
+    if command in cad_catalog.REPLACEMENTS:
+        return NativeCall('axismeld.cad_replacement', tuple(sorted(MODES)), (('command', command),),
+                          invoke=True, undo=False)
+    if command.removesuffix('.options') in _CAD_PREVIOUS:
+        return None
     if context.mode == 'OBJECT' and command == 'mesh.cleanup_selection':
         return NativeCall('axismeld.object_cleanup', ('OBJECT',), (('show_options', False),), invoke=True)
     if context.mode == 'OBJECT' and command in _OBJECT_CONVERSIONS:
@@ -336,7 +344,7 @@ _SELECTION_HINTS = {
     'selection.edit_point': 'Enable overlays and select or edit one static open NURBS curve',
     'selection.surface_point': 'Enable overlays and select or edit one static open NURBS surface',
     'selection.isoparm': 'Enable overlays and select or edit one static open NURBS surface',
-    'selection.vertex_face_pick': 'Use a single visible local edit mesh with overlays and no shape keys or edit modifiers',
+    'selection.vertex_face_pick': 'Select a single local mesh with overlays and no shape keys or edit modifiers',
     'selection.vertex_face_convert': 'Select components of a single visible edit mesh with overlays enabled',
     'object.create_asset': 'Select editable local objects to create a collection asset',
     'object.create_asset.options': 'Select editable local objects to create a collection asset',
@@ -358,6 +366,17 @@ _SELECTION_HINTS = {
 def available(context, command, *, cache=None, panel_preview=False, invoke=True):
     """Per-draw cache and cheap topology preview must never be used for dispatch."""
     command = _mode_command(context, command)
+    if command.removesuffix('.options') in _CAD_PREVIOUS:
+        from . import cad_commands
+        if command not in cad_catalog.REPLACEMENTS:
+            return False, 'Use the NURBS tools in Curves or Surfaces for this operation'
+        if not invoke or not menu_context(context):
+            return False, 'Use an interactive 3D viewport for NURBS modeling'
+        from bl_ui import space_axismeld_cad
+        if not space_axismeld_cad._key(context):
+            return False, 'Requires an available Maya viewport'
+        problem = cad_commands.reason(context, cad_catalog.REPLACEMENTS[command], cache)
+        return not problem, problem
     if command == 'color.attribute_editor':
         from . import context_colors
         return context_colors.available(context, context_colors.EDITOR)
@@ -607,6 +626,8 @@ def _modules():
 
 
 def command_state(context, command):
+    if command.removesuffix('.options') in _CAD_PREVIOUS:
+        return None
     for module in _modules():
         reader = getattr(module, 'command_state', None)
         if reader is not None:
@@ -618,6 +639,11 @@ def command_state(context, command):
 
 def run(context, command, *, invoke=True):
     command = _mode_command(context, command)
+    if command.removesuffix('.options') in _CAD_PREVIOUS:
+        if not available(context, command, invoke=invoke)[0]:
+            return {'CANCELLED'}
+        result = bpy.ops.axismeld.cad_replacement('INVOKE_REGION_WIN', command=command)
+        return {'FINISHED'} if 'INTERFACE' in result else result
     if not invoke and (command in VERTEX_BAKE or command in {
             'color.key_selected', 'modify.paint_color_attribute', 'modify.paint_color_attribute.options'}):
         return {'CANCELLED'}

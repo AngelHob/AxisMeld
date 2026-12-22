@@ -296,6 +296,20 @@ def common_order(window, area, region, extra):
         yield from send(grip, target, button, 'RELEASE')
         expected = [start[1], start[0], *start[2:]] if button == 'LEFTMOUSE' else start
         assert order() == expected and [child.collection for child in parent.children] == start
+    # An intermediate preview must move with the mouse, with no model commit on Escape.
+    yield from send(grip, first)
+    yield from send(grip, first, 'LEFTMOUSE', 'PRESS')
+    for label, distance in (('near', 11), ('far', 23)):
+        yield from send(grip, first - round(distance * scale))
+        assert order() == start
+        with C.temp_override(window=window):
+            assert bpy.ops.screen.screenshot(filepath=str(ROOT / ('drag-' + label + '.png'))) == {'FINISHED'}
+    yield from send(grip, second, 'ESC', 'PRESS')
+    yield from send(grip, second, 'ESC', 'RELEASE')
+    yield from send(grip, second, 'LEFTMOUSE', 'RELEASE')
+    assert order() == start and [child.collection for child in parent.children] == start
+    with C.temp_override(window=window):
+        assert bpy.ops.screen.screenshot(filepath=str(ROOT / 'drag-cancel.png')) == {'FINISHED'}
     # Release over a different control in the target card, never a grip/name.
     for button, source, target in (('LEFTMOUSE', first, second - 3), ('MIDDLEMOUSE', second, first + 3)):
         # No preceding hover on the grip. A queued press can arrive while

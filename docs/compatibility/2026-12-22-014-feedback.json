@@ -1,0 +1,145 @@
+{
+  "repository": "AngelHob/AxisMeld",
+  "version": "0.1.4",
+  "author": "AngelHob",
+  "authorId": 44750053,
+  "source": "GitHub Issues",
+  "scope": "reviewed revisions, independent of issue state and manual acceptance",
+  "issues": [
+    {
+      "number": 32,
+      "updated_at": "2026-12-22T06:53:03Z",
+      "test": "RET-31"
+    },
+    {
+      "number": 33,
+      "updated_at": "2026-12-22T06:52:39Z",
+      "test": "RET-32"
+    },
+    {
+      "number": 34,
+      "updated_at": "2026-12-22T06:52:22Z",
+      "test": "RET-31"
+    },
+    {
+      "number": 35,
+      "updated_at": "2026-12-22T06:54:20Z",
+      "test": "RET-33"
+    },
+    {
+      "number": 36,
+      "updated_at": "2026-12-22T06:55:42Z",
+      "test": "RET-34"
+    },
+    {
+      "number": 37,
+      "updated_at": "2026-12-22T06:57:41Z",
+      "test": "RET-35"
+    },
+    {
+      "number": 38,
+      "updated_at": "2026-12-22T06:58:02Z",
+      "test": "RET-35"
+    },
+    {
+      "number": 39,
+      "updated_at": "2026-12-22T07:01:28Z",
+      "test": "RET-33"
+    },
+    {
+      "number": 40,
+      "updated_at": "2026-12-22T07:02:33Z",
+      "test": "RET-36"
+    },
+    {
+      "number": 41,
+      "updated_at": "2026-12-22T07:09:06Z",
+      "test": "RET-34"
+    },
+    {
+      "number": 42,
+      "updated_at": "2026-12-22T07:48:42Z",
+      "test": "RET-37"
+    },
+    {
+      "number": 43,
+      "updated_at": "2026-12-22T07:12:44Z",
+      "test": "RET-37"
+    },
+    {
+      "number": 44,
+      "updated_at": "2026-12-22T07:15:02Z",
+      "test": "RET-37"
+    },
+    {
+      "number": 45,
+      "updated_at": "2026-12-22T07:15:49Z",
+      "test": "RET-37"
+    },
+    {
+      "number": 46,
+      "updated_at": "2026-12-22T07:27:44Z",
+      "test": "RET-36"
+    },
+    {
+      "number": 47,
+      "updated_at": "2026-12-22T07:25:18Z",
+      "test": "RET-36"
+    },
+    {
+      "number": 48,
+      "updated_at": "2026-12-22T07:30:55Z",
+      "test": "RET-31"
+    },
+    {
+      "number": 49,
+      "updated_at": "2026-12-22T07:34:32Z",
+      "test": "RET-38"
+    },
+    {
+      "number": 50,
+      "updated_at": "2026-12-22T07:32:37Z",
+      "test": "RET-38"
+    },
+    {
+      "number": 51,
+      "updated_at": "2026-12-22T07:35:27Z",
+      "test": "RET-31"
+    },
+    {
+      "number": 52,
+      "updated_at": "2026-12-22T07:36:06Z",
+      "test": "RET-31"
+    },
+    {
+      "number": 53,
+      "updated_at": "2026-12-22T07:37:46Z",
+      "test": "RET-37"
+    },
+    {
+      "number": 54,
+      "updated_at": "2026-12-22T07:39:44Z",
+      "test": "RET-32"
+    },
+    {
+      "number": 55,
+      "updated_at": "2026-12-22T07:55:54Z",
+      "test": "RET-33"
+    },
+    {
+      "number": 56,
+      "updated_at": "2026-12-22T07:56:59Z",
+      "test": "RET-31"
+    },
+    {
+      "number": 57,
+      "updated_at": "2026-12-22T07:58:26Z",
+      "test": "RET-32"
+    },
+    {
+      "number": 58,
+      "updated_at": "2026-12-22T07:59:44Z",
+      "test": "RET-31"
+    }
+  ]
+}

@@ -87,7 +87,7 @@ template<typename GPUType>
 static void extract_corner_normals_bm(const MeshRenderData &mr, MutableSpan<GPUType> normals)
 {
   const BMesh &bm = *mr.bm;
-  if (mr.bm_free_normal_offset_corner != -1) {
+  if (mr.bm_free_normal_offset_corner != -1 && mr.bm_loop_normals.is_empty()) {
     threading::parallel_for(IndexRange(bm.totface), 2048, [&](const IndexRange range) {
       for (const int face_index : range) {
         const BMFace &face = *BM_face_at_index(&const_cast<BMesh &>(bm), face_index);

@@ -1504,7 +1504,7 @@ for _key, _label, _rtc, _domain in (
 for _key, _label, _rtc, _convert in (
         ('selection.vertex_face_pick', 'Vertex Face', 'SelectVertexFaceMask', False),
         ('selection.vertex_face_convert', 'Convert to Face Corners…', 'ConvertSelectionToVertexFaces', True)):
-    _specs.append(op(_key, _label, 'Select', 'axismeld.face_corners', modes=M,
+    _specs.append(op(_key, _label, 'Select', 'axismeld.face_corners', modes=M if _convert else O + M,
                      requires='selection' if _convert else 'mesh', invoke=True, replayable=False,
                      kwargs={'convert': _convert}, maya=(_rtc,), key=None if _convert else 'F9', alt=not _convert,
                      section=('Convert Selection',) if _convert else ('Mesh Components',),

@@ -557,8 +557,8 @@ class AXISMELD_OT_m3_modeling_toolkit(Operator):
     @classmethod
     def poll(cls, context):
         from bl_ui import space_axismeld_dock as dock
-        return bool(_view(context) and dock.is_maya(context) and dock._sidebar(context.area)
-                    and not getattr(context.area, 'axismeld_toolkit_detached', False))
+        return bool(_view(context) and dock._toolkit_visible(context, dock._MODELING)
+                    and dock._sidebar(context.area) and not getattr(context.area, 'axismeld_toolkit_detached', False))
 
     def execute(self, context):
         from bl_ui import space_axismeld_dock as dock

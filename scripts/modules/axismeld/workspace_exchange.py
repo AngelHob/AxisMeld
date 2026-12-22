@@ -9,7 +9,7 @@ from pathlib import Path, PureWindowsPath
 import stat
 
 from . import panel_icon_bar, shelf_config, workspace_config as config
-from .workflows.workspaces import PRESETS, RETIRED_PRESETS
+from .workflows.workspaces import ALL_PRESETS, RETIRED_PRESETS
 
 
 SUFFIX = '.axmworkspace'
@@ -25,7 +25,8 @@ _DOCK = {'Channel Box', 'Attribute Editor', 'Modeling Toolkit', 'Tool'}
 _SIDEBARS = _DOCK | {'', 'Item', 'View', 'Action', 'Animation', 'Node', 'Image', 'Strip',
                      'Cache', 'Proxy', 'Scopes', 'Mask', 'Track', 'Solve', 'Stabilization',
                      'Options', 'Group', 'Text', 'Navigation', 'Attributes', 'Bookmarks',
-                     'Filter', 'Footage', 'Shape Key', 'Variables', 'Sets', 'General', 'NURBS Proto'}
+                     'Filter', 'Footage', 'Shape Key', 'Variables', 'Sets', 'General', 'NURBS Proto',
+                     'Normal Toolkit'}
 # DNA_space_enums.h: BCONTEXT_TOOL and BCONTEXT_TOT. Higher bits stay local to Blender.
 _PROPERTIES_TOOL = 1 << 14
 _PROPERTIES_MASK = (1 << 21) - 1
@@ -72,7 +73,8 @@ def _screen(screen):
         for page in area['spaces']:
             _fields(page, {'type'}, _BOOL | _SIZES | OUTLINER_FILTERS | {
                 'sidebar', 'rank', 'views', 'sequencer_view', 'channel_split', 'shape_keys',
-                'properties_visible_tabs', 'reference_editor'} | _COMMON_SPLITS)
+                'properties_visible_tabs', 'reference_editor', 'image_paint', 'clip_mask', 'grease_pencil',
+                'physics_page'} | _COMMON_SPLITS)
             _require(page['type'] in _EDITORS and page.get('sidebar', '') in _SIDEBARS)
             if OUTLINER_FILTERS.intersection(page):
                 _require(page['type'] == 'OUTLINER' and all(type(page.get(k)) is bool for k in OUTLINER_FILTERS))
@@ -97,6 +99,12 @@ def _screen(screen):
             _int(page.get('rank', 0))
             if 'reference_editor' in page:
                 _require(page['type'] == 'OUTLINER' and type(page['reference_editor']) is bool)
+            for field, editor in (('image_paint', 'IMAGE_EDITOR'), ('clip_mask', 'CLIP_EDITOR'),
+                                  ('grease_pencil', 'DOPESHEET_EDITOR'), ('physics_page', 'PROPERTIES')):
+                if field in page:
+                    _require(page['type'] == editor and type(page[field]) is bool)
+            _require(not (page.get('shape_keys') and page.get('grease_pencil')))
+            _require(not (page.get('common_page') and page.get('physics_page')))
             if 'shape_keys' in page:
                 _require(page['type'] == 'DOPESHEET_EDITOR' and type(page['shape_keys']) is bool)
             if 'channel_split' in page:
@@ -123,7 +131,7 @@ def _screen(screen):
 def _validate(layout, *, packed, menus, shelves, status_keys, bar_mask):
     config._check_layout(layout)
     _fields(layout, {'main', 'windows', 'settings'}, {'builtin', 'menu', 'shelf'})
-    _require(layout.get('builtin', '') in ('', *PRESETS))
+    _require(layout.get('builtin', '') in ('', *ALL_PRESETS))
     _require(layout.get('menu', 'MAYA') in ('MAYA', *menus))
     _require('shelf' not in layout or layout['shelf'] in shelves)
     settings = layout['settings']

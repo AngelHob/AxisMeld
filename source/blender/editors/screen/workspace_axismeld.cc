@@ -236,9 +236,25 @@ static bool parse_layout(const char *layout, Plan &plan)
       {
         return false;
       }
-      if (page->lookup("shape_keys") &&
-          (editor->type != SPACE_ACTION || editor->subtype != SACTCONT_DOPESHEET ||
-           !page->lookup_bool("shape_keys").has_value()))
+      for (const char *key : {"shape_keys", "grease_pencil"}) {
+        if (page->lookup(key) &&
+            (editor->type != SPACE_ACTION || editor->subtype != SACTCONT_DOPESHEET ||
+             !page->lookup_bool(key).has_value()))
+        {
+          return false;
+        }
+      }
+      if ((page->lookup_bool("shape_keys").value_or(false) &&
+           page->lookup_bool("grease_pencil").value_or(false)) ||
+          (page->lookup("clip_mask") &&
+           (editor->type != SPACE_CLIP || !page->lookup_bool("clip_mask").has_value())) ||
+          (page->lookup("image_paint") &&
+           (editor->type != SPACE_IMAGE || editor->subtype != SI_MODE_VIEW ||
+            !page->lookup_bool("image_paint").has_value())) ||
+          (page->lookup("physics_page") &&
+           (editor->type != SPACE_PROPERTIES || !page->lookup_bool("physics_page").has_value() ||
+            (page->lookup_bool("physics_page").value_or(false) &&
+             page->lookup_bool("common_page").value_or(false)))))
       {
         return false;
       }
@@ -330,6 +346,19 @@ static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &
   {
     page.append_bool("shape_keys", true);
   }
+  if (sl.spacetype == SPACE_ACTION &&
+      reinterpret_cast<const SpaceAction &>(sl).mode == SACTCONT_GPENCIL)
+  {
+    page.append_bool("grease_pencil", true);
+  }
+  if (sl.spacetype == SPACE_CLIP && reinterpret_cast<const SpaceClip &>(sl).mode == SC_MODE_MASKEDIT)
+  {
+    page.append_bool("clip_mask", true);
+  }
+  if (sl.spacetype == SPACE_IMAGE && reinterpret_cast<const SpaceImage &>(sl).mode == SI_MODE_PAINT)
+  {
+    page.append_bool("image_paint", true);
+  }
   if (sl.spacetype == SPACE_SEQ) {
     const auto &seq = reinterpret_cast<const SpaceSeq &>(sl);
     for (const auto &item : sequencer_views) {
@@ -372,6 +401,9 @@ static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &
           page.append_bool("navigation_right", right);
           const bool common = reinterpret_cast<const SpaceProperties &>(sl).mainbuser ==
                               BCONTEXT_AXISMELD_CHANNEL;
+          if (reinterpret_cast<const SpaceProperties &>(sl).mainbuser == BCONTEXT_PHYSICS) {
+            page.append_bool("physics_page", true);
+          }
           if (right || common) {
             page.append_bool("common_page", common);
           }
@@ -540,6 +572,9 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
     const auto tree = page.lookup_str("type");
     STRNCPY_UTF8(area->spacedata.first_as<SpaceNode>()->tree_idname, tree->c_str());
   }
+  else if (item.type == SPACE_CLIP && page.lookup_bool("clip_mask").value_or(false)) {
+    area->spacedata.first_as<SpaceClip>()->mode = SC_MODE_MASKEDIT;
+  }
   else if (item.type == SPACE_SEQ) {
     if (const auto view = page.lookup_str("sequencer_view")) {
       for (const auto &option : sequencer_views) {
@@ -564,11 +599,17 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
     /* The native area subtype only distinguishes Timeline from Dope Sheet.
      * Initialize the editor mode once, including its return from Timeline. */
     if (item.type == SPACE_ACTION && item.subtype == SACTCONT_DOPESHEET &&
-        page.lookup_bool("shape_keys").value_or(false))
+        (page.lookup_bool("shape_keys").value_or(false) ||
+         page.lookup_bool("grease_pencil").value_or(false)))
     {
       SpaceAction *action = area->spacedata.first_as<SpaceAction>();
-      action->mode = SACTCONT_SHAPEKEY;
-      action->mode_prev = SACTCONT_SHAPEKEY;
+      action->mode = page.lookup_bool("grease_pencil").value_or(false) ? SACTCONT_GPENCIL :
+                                                                        SACTCONT_SHAPEKEY;
+      action->mode_prev = action->mode;
+    }
+    if (item.type == SPACE_IMAGE && page.lookup_bool("image_paint").value_or(false)) {
+      SpaceImage *image = area->spacedata.first_as<SpaceImage>();
+      image->mode = image->mode_prev = SI_MODE_PAINT;
     }
   }
 
@@ -587,6 +628,9 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
                              1u << BCONTEXT_AXISMELD_CHANNEL);
           if (page.lookup_bool("common_page").value_or(false)) {
             space.mainb = space.mainbuser = BCONTEXT_AXISMELD_CHANNEL;
+          }
+          else if (page.lookup_bool("physics_page").value_or(false)) {
+            space.mainb = space.mainbuser = BCONTEXT_PHYSICS;
           }
           if (const auto visible = page.lookup_int("properties_visible_tabs")) {
             constexpr uint32_t mask = (1u << BCONTEXT_AXISMELD_CHANNEL) - 1;

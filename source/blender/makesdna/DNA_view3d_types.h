@@ -163,8 +163,8 @@ enum eView3D_Runtime_Flag : int {
   /** Passive edit-cage hover, per viewport. Use the native pick tolerance by default. */
   V3D_RUNTIME_AXIS_PRESELECT = (1 << 5),
   V3D_RUNTIME_AXIS_PRESELECT_DIRECT = (1 << 6),
-  /** Display actual mesh proportional influence during a transform. */
-  V3D_RUNTIME_AXIS_SOFT_COLORS = (1 << 7),
+  /** Opt out of mesh proportional influence colors in the Maya viewport. */
+  V3D_RUNTIME_AXIS_HIDE_SOFT_COLORS = (1 << 7),
   /** Zero preserves both sides of the native hover hit. */
   V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY = (1 << 8),
   /** Keep interactive mouse scale ratios non-negative in this viewport. */
@@ -422,6 +422,7 @@ enum eView3DOverlay_Flag : int {
   V3D_OVERLAY_HIDE_SURFACE_HULLS = (1 << 20),
   /** Used only on the copied View3D during a filtered viewport animation render. */
   V3D_OVERLAY_PLAYBLAST_HIDE_SURFACE_CVS = (1 << 21),
+  V3D_OVERLAY_HIDE_SURFACE_ISOPARMS = (1 << 22),
 };
 ENUM_OPERATORS(eView3DOverlay_Flag)
 

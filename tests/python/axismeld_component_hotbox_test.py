@@ -62,8 +62,10 @@ class ComponentHotboxTest(unittest.TestCase):
                           'S': 'selection.face_mode', 'NE': 'mode.object'})
         self.assertEqual(ring['E']['kind'], 'menu')
         self.assertEqual([n['label'] for n in ring['E']['children']], ['UV', 'UV Shell'])
-        self.assertTrue(all(not n['enabled'] and n['kind'] == 'disabled' and not n['command'] and n['reason']
-                            for n in ring['E']['children']))
+        self.assertEqual(ring['E']['presentation'], 'radial')
+        self.assertEqual([(n['direction'], n['command']) for n in ring['E']['children']],
+                         [('E', 'context.components.uv.uv'), ('S', 'context.components.uv.shell')])
+        self.assertTrue(all(n['enabled'] and n['kind'] == 'command' for n in ring['E']['children']))
         self.assertEqual(len(nodes['context.components']['children']), 7)
         self.assertEqual(ring['SW']['label'], 'Vertex Face')
         from axismeld.translations import ZH_HANS

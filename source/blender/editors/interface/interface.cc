@@ -2747,6 +2747,34 @@ void block_draw(const bContext *C, Block *block)
   BLF_batch_draw_end();
   block_views_draw_overlays(region, block);
   if (order_origin && order_origin->active) {
+    int delta_y;
+    if (const auto card = axismeld_order_preview(region, order_origin, delta_y)) {
+      /* Only translate temporary drawing rectangles. Keep the actual controls
+       * and all drop targets stationary, including after a block rebuild. */
+      const int lower = scissor[1] - card->ymin;
+      const int upper = scissor[1] + scissor[3] - card->ymax;
+      if (lower <= upper) {
+        delta_y = std::clamp(delta_y, lower, upper);
+      }
+      BLF_batch_draw_begin();
+      widgetbase_draw_cache_begin();
+      for (Button &item : block->buttons()) {
+        if (item.flag & (UI_HIDDEN | UI_SCROLLED)) {
+          continue;
+        }
+        rcti copy;
+        button_to_pixelrect(&copy, region, block, &item);
+        if (copy.xmin >= copy.xmax || copy.ymin >= copy.ymax ||
+            !BLI_rcti_isect_pt(&*card, BLI_rcti_cent_x(&copy), BLI_rcti_cent_y(&copy)))
+        {
+          continue;
+        }
+        BLI_rcti_translate(&copy, 0, delta_y);
+        draw_button(C, region, &style, &item, &copy);
+      }
+      widgetbase_draw_cache_end();
+      BLF_batch_draw_end();
+    }
     axismeld_order_draw(region, order_origin);
   }
   GPU_scissor(scissor[0], scissor[1], scissor[2], scissor[3]);

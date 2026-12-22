@@ -359,10 +359,20 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
     immEnd();
     immUnbindProgram();
   }
-  if (data.active_mouse && (data.pointer_position[0] != data.press_position[0] ||
+  std::vector<std::array<float, 2>> corners;
+  if (data.active_mouse) {
+    corners.push_back({data.press_position[0], data.press_position[1]});
+    // A retracted child may still have a cached center. Only trace the current path.
+    for (const auto &id : data.open_path) {
+      if (const auto posted = data.radial_centers.find(id); posted != data.radial_centers.end()) {
+        corners.push_back(posted->second);
+      }
+    }
+  }
+  if (data.active_mouse && (corners.size() > 1 || data.pointer_position[0] != data.press_position[0] ||
                             data.pointer_position[1] != data.press_position[1]))
   {
-    // An owned gesture, not a menu-center decoration. Draw below all targets so text stays clear.
+    // Draw behind all buttons, with each actual turning point in source-region coordinates.
     const uint pos = GPU_vertformat_attr_add(
         immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
     float viewport[4];
@@ -371,16 +381,29 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
     immUniform2fv("viewportSize", &viewport[2]);
     immUniform1f("lineWidth", 1.25f * scale);
     immUniformColor4ubv(theme.wcol_menu.text);
-    immBegin(GPU_PRIM_LINES, 2);
-    immVertex2f(pos, data.press_position[0] * scale + offset_x,
-                   data.press_position[1] * scale + offset_y);
-    immVertex2f(pos, data.pointer_position[0] * scale + offset_x,
-                   data.pointer_position[1] * scale + offset_y);
+    immBegin(GPU_PRIM_LINES, int(corners.size()) * 2);
+    for (size_t i = 0; i < corners.size(); ++i) {
+      const float *start = corners[i].data();
+      const float *end = i + 1 < corners.size() ? corners[i + 1].data() : data.pointer_position;
+      immVertex2f(pos, start[0] * scale + offset_x, start[1] * scale + offset_y);
+      immVertex2f(pos, end[0] * scale + offset_x, end[1] * scale + offset_y);
+    }
     immEnd();
     immUnbindProgram();
+    if (corners.size() > 1) {
+      ui::draw_roundbox_corner_set(ui::CNR_ALL);
+      constexpr float fill[] = {0.53f, 0.53f, 0.53f, 1.0f};
+      constexpr float edge[] = {0.08f, 0.08f, 0.08f, 1.0f};
+      for (const auto &point : corners) {
+        const float x = point[0] * scale + offset_x, y = point[1] * scale + offset_y;
+        const float r = 5.0f * scale;
+        const rctf bounds = {x - r, x + r, y - r, y + r};
+        ui::draw_roundbox_4fv_ex(&bounds, fill, nullptr, 1.0f, edge, scale, r);
+      }
+    }
   }
   ui::draw_roundbox_corner_set(ui::CNR_ALL);
-  if (const auto dot = tool_ring_marker(data.menu_layout, data.open_path, data.active_mouse != 0)) {
+  if (const auto dot = tool_ring_marker(data.menu_layout, data.open_path, corners.size() == 1)) {
     const rctf bounds = {dot->xmin * scale + offset_x,
                          dot->xmax * scale + offset_x,
                          dot->ymin * scale + offset_y,
@@ -545,6 +568,8 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
                                      entry.separator,
                                      icon_only ? ICON_NONE : entry.state_icon,
                                      !icon_only && entry.state_column});
+      blocks.back().items.back().marking_selection = r.direction_label && !r.companion &&
+                                                     corners.size() > 1 && !entry.disabled;
       /* Attach hints only after layout, including the split between a command and its gear. */
       if (!standalone && !r.direction_label && !r.retained_only && !icon_only && node &&
           node->kind == MenuKind::Command && node->enabled && r.interactive &&

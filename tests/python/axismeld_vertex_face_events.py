@@ -60,6 +60,35 @@ def suite():
     event('MOUSEMOVE', 'NOTHING', center)
     yield .45
     initial = geometry()
+    capture('vertex-face-source')
+    with override():
+        assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+        from axismeld import modeling_adapter
+        assert modeling_adapter.available(ctx, fc.PICK)[0]
+        assert not modeling_adapter.available(ctx, fc.CONVERT)[0]
+        assert modeling_adapter.run(ctx, fc.PICK) == {'RUNNING_MODAL'}
+    yield .4
+    assert fc._session and ctx.mode == 'EDIT_MESH' and geometry() == initial
+    capture('vertex-face-direct')
+    yield from tap('ESC')
+    assert fc._session is None and ctx.mode == 'OBJECT' and ctx.active_object == cube
+    with override():
+        assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+    yield .3
+    assert geometry() == initial
+    capture('vertex-face-restored')
+    with override():
+        assert fc.selected_loops(ctx) is None
+        assert not fc.set_loops(ctx, ((-1, 0),)) and fc._session is None
+        assert not fc.set_loops(ctx, ((0, 10),)) and fc._session is None
+        assert fc.set_loops(ctx, ((0, 1), (1, 0)))
+        assert fc.selected_loops(ctx) == frozenset({(0, 1), (1, 0)})
+        assert not fc.set_loops(ctx, ((0, 3), (25, 0)))
+        assert fc.selected_loops(ctx) == frozenset({(0, 1), (1, 0)})
+        assert fc.set_loops(ctx, ())
+        assert fc.selected_loops(ctx) == frozenset()
+    yield from tap('ESC')
+    assert fc._session is None and geometry() == initial
     for key, count in (('ESC', 0), ('ONE', 1), ('TWO', 2), ('THREE', 1)):
         with override():
             assert bpy.ops.axismeld.face_corners('INVOKE_DEFAULT') == {'RUNNING_MODAL'}

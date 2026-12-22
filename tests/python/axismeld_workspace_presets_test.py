@@ -13,7 +13,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
 from axismeld import workflows, workspace_exchange
-from axismeld.workflows.workspaces import PRESETS, WORKSPACE_COMMANDS, WORKSPACE_MENU, preset, window_items
+from axismeld.workflows.workspaces import (ALL_PRESETS, LEGACY_ROWS, PRESETS, WORKSPACE_COMMANDS, WORKSPACE_MENU,
+                                           WORKSPACE_ROWS, preset, window_items)
 
 
 def editor_ids():
@@ -30,15 +31,11 @@ def area_for(layout, editor):
 
 class WorkspacePresetTest(unittest.TestCase):
     def test_labels_menu_and_shelf_sources(self):
-        self.assertEqual(tuple(PRESETS), ('GENERAL', 'MODELING', 'MODELING_EXPERT',
-                                         'UV', 'RIGGING', 'ANIMATION', 'FX',
-                                         'RENDERING', 'RENDERING_EXPERT', 'HAIR_CURVES', 'HAIR_GROOM',
-                                         'INSTANCING', 'SIMULATION', 'MOTION_GRAPHICS'))
-        self.assertEqual(tuple(label[1] for label in PRESETS.values()),
-                         ('常规', '建模 - 标准', '建模 - 专家',
-                          'UV 编辑', '绑定', '动画', '特效', '渲染 - 标准', '渲染 - 专家',
-                          '毛发曲线（着色与数据）', '毛发梳理', '实例与分布', '模拟（节点与曲线图）',
-                          '运动图形（着色器与曲线图）'))
+        self.assertEqual(tuple(en for en, _ in PRESETS.values()), (
+            'General', 'Modeling - Standard', 'UV Editing', 'Animation', 'FX', 'Rendering - Standard',
+            'Sculpting', 'Texture Paint', 'Shading', 'Compositing', 'Geometry Nodes', 'Scripting',
+            '2D Animation', '2D Full Canvas', 'Storyboarding', 'Motion Tracking', 'Masking', 'Video Editing'))
+        self.assertEqual(len({zh for _, zh in PRESETS.values()}), 18)
         self.assertEqual(len(set(en for en, _ in PRESETS.values())), len(PRESETS))
         shelves = {name for name, _, _ in workflows.SHELVES}
         for key in PRESETS:
@@ -47,10 +44,10 @@ class WorkspacePresetTest(unittest.TestCase):
             self.assertEqual(layout['windows'], [])
             self.assertIn(layout['menu'], workflows.MENU_ROOTS)
             self.assertIn(layout['shelf'], shelves)
-            menu = {'GENERAL': 'MODELING', 'MODELING_EXPERT': 'MODELING',
-                    'UV': 'MODELING', 'RENDERING_EXPERT': 'RENDERING',
-                    'HAIR_CURVES': 'MODELING', 'HAIR_GROOM': 'MODELING', 'INSTANCING': 'MODELING',
-                    'SIMULATION': 'FX', 'MOTION_GRAPHICS': 'ANIMATION'}.get(key, key)
+            menu = ('FX' if key == 'FX' else
+                    'ANIMATION' if key in {'ANIMATION', 'ANIMATION_2D', 'FULL_CANVAS_2D', 'STORYBOARDING',
+                                           'MOTION_TRACKING', 'MASKING', 'VIDEO_EDITING'} else
+                    'RENDERING' if key in {'RENDERING', 'TEXTURE_PAINT', 'SHADING', 'COMPOSITING'} else 'MODELING')
             self.assertEqual(layout['menu'], menu)
         self.assertEqual(preset('GENERAL', 1920, 900)['shelf'], 'Poly Modeling')
         self.assertEqual(preset('MODELING_EXPERT', 1920, 900)['shelf'], 'Poly Modeling')
@@ -122,7 +119,7 @@ class WorkspacePresetTest(unittest.TestCase):
                     for area in areas:
                         for space in area['spaces']:
                             self.assertIs(space['bottom'], False)
-                    if key == 'MODELING_EXPERT':
+                    if key in {'MODELING_EXPERT', 'FULL_CANVAS_2D'}:
                         self.assertEqual(len(areas), 1)
                         self.assertEqual(len(areas[0]['spaces']), 1)
                         view = areas[0]['spaces'][0]
@@ -130,8 +127,12 @@ class WorkspacePresetTest(unittest.TestCase):
                         self.assertTrue(view['header'] and view['tool_header'])
                         self.assertFalse(view['tools'] or view['sidebar'])
                         continue
-                    timeline = area_for(layout, 'TIMELINE')
-                    self.assertEqual((timeline['x'], timeline['y'], timeline['w']), (0, 0, width))
+                    if key == 'MODELING':
+                        self.assertFalse(any(s['type'] == 'TIMELINE' for a in areas for s in a['spaces']))
+                        self.assertTrue(all(a['y'] == 0 and a['h'] == height for a in areas))
+                    else:
+                        timeline = area_for(layout, 'TIMELINE')
+                        self.assertEqual((timeline['x'], timeline['y'], timeline['w']), (0, 0, width))
                     outliner = area_for(layout, 'OUTLINER')
                     self.assertEqual(outliner['x'], 0)
                     self.assertNotIn('tools', outliner['spaces'][0])
@@ -146,14 +147,14 @@ class WorkspacePresetTest(unittest.TestCase):
                     view = area_for(layout, 'VIEW_3D')['spaces'][0]
                     self.assertEqual(view['type'], 'VIEW_3D')
                     self.assertTrue(view['header'] and view['tool_header'])
-                    self.assertFalse(view['tools'])
+                    self.assertEqual(view['tools'], key in {'SCULPT', 'TEXTURE_PAINT', 'ANIMATION_2D', 'STORYBOARDING'})
 
     def test_tool_tab_exchange_and_inactive_outliner(self):
         for key in PRESETS:
             with self.subTest(key=key):
                 layout = preset(key, 1024, 600)
                 workspace_exchange._screen(layout['main'])
-                if key == 'MODELING_EXPERT':
+                if key in {'MODELING_EXPERT', 'FULL_CANVAS_2D'}:
                     self.assertFalse(any(s.get('detached') for a in layout['main']['areas']
                                          for s in a['spaces']))
                     continue
@@ -169,8 +170,8 @@ class WorkspacePresetTest(unittest.TestCase):
     def test_scaled_general_and_specialist_sidebars(self):
         side_by_side = {'UV': '', 'RENDERING_EXPERT': 'Attribute Editor',
                         'HAIR_CURVES': 'Attribute Editor', 'INSTANCING': 'Modeling Toolkit'}
-        for key in PRESETS:
-            if key == 'MODELING_EXPERT':
+        for key in ALL_PRESETS:
+            if key in {'MODELING_EXPERT', 'FULL_CANVAS_2D'}:
                 continue
             for scale in (1, 1.25, 2):
                 with self.subTest(key=key, scale=scale):
@@ -178,12 +179,16 @@ class WorkspacePresetTest(unittest.TestCase):
                     layout = preset(key, width, round(900 * scale), scale)
                     self.assertEqual(area_for(layout, 'OUTLINER')['w'],
                                      round((310 if key == 'RENDERING_EXPERT' else 266) * scale))
-                    self.assertEqual(area_for(layout, 'TIMELINE')['h'], round(94 * scale))
+                    if key != 'MODELING':
+                        self.assertEqual(area_for(layout, 'TIMELINE')['h'], round(94 * scale))
                     view = area_for(layout, 'VIEW_3D')
                     self.assertEqual(view['spaces'][0]['sidebar_width'], 281)
                     self.assertEqual(view['spaces'][0]['sidebar'], side_by_side.get(key, ''))
                     properties = [s for a in layout['main']['areas'] for s in a['spaces']
                                   if s['type'] == 'PROPERTIES']
+                    if key in {'SCRIPTING', 'STORYBOARDING', 'MOTION_TRACKING', 'MASKING', 'VIDEO_EDITING'}:
+                        self.assertFalse(properties)
+                        continue
                     if key in side_by_side:
                         self.assertLess(view['x'] + view['w'], width)
                         if key in {'RENDERING_EXPERT', 'HAIR_CURVES'}:
@@ -192,9 +197,12 @@ class WorkspacePresetTest(unittest.TestCase):
                             self.assertFalse(properties)
                         continue
                     right = area_for(layout, 'PROPERTIES')
-                    self.assertEqual(properties, [{'type': 'PROPERTIES', 'header': True,
-                                                   'navigation_right': True, 'properties_tool': False,
-                                                   'common_page': True, 'bottom': False}])
+                    tools = key in {'ANIMATION_2D', 'TEXTURE_PAINT', 'SCULPT'}
+                    expected = dict(type='PROPERTIES', header=True, navigation_right=True, properties_tool=tools,
+                                    common_page=not tools and key != 'FX', bottom=False)
+                    if key == 'FX':
+                        expected['physics_page'] = True
+                    self.assertEqual(properties, [expected])
                     self.assertEqual(right['spaces'], properties)
                     self.assertEqual(right['x'], view['x'] + view['w'])
                     self.assertEqual(right['x'] + right['w'], width)
@@ -232,6 +240,15 @@ class WorkspacePresetTest(unittest.TestCase):
                         self.assertEqual(group['x'] + group['w'], 960)
                         pages = group['spaces']
                     self.assertEqual([s['type'] for s in pages], expected)
+
+    def test_normal_toolkit_is_a_sidebar_not_a_detached_editor(self):
+        layout = preset('GENERAL', 1024, 600)
+        page = area_for(layout, 'VIEW_3D')['spaces'][0]
+        page['sidebar'] = 'Normal Toolkit'
+        workspace_exchange._screen(layout['main'])
+        page['detached'] = True
+        with self.assertRaises(workspace_exchange.config.WorkspaceError):
+            workspace_exchange._screen(layout['main'])
 
     def test_properties_exchange_fields_are_optional_typed_and_scoped(self):
         screen = preset('GENERAL', 1024, 600)['main']
@@ -372,7 +389,7 @@ class WorkspacePresetTest(unittest.TestCase):
         editors = {'GENERAL': [], 'MODELING': [], 'UV': ['UV', 'IMAGE_EDITOR'],
                    'RIGGING': ['DRIVERS', 'PROPERTIES'],
                    'ANIMATION': ['GRAPH_EDITOR', 'DOPESHEET_EDITOR', 'NLA_EDITOR'],
-                   'FX': ['GeometryNodeTree', 'SPREADSHEET'],
+                   'FX': ['GeometryNodeTree', 'GRAPH_EDITOR', 'SPREADSHEET', 'PROPERTIES'],
                    'RENDERING': ['ShaderNodeTree', 'CompositorNodeTree', 'IMAGE_EDITOR'],
                    'RENDERING_EXPERT': ['IMAGE_EDITOR', 'PROPERTIES', 'TEXT_EDITOR']}
         for key, tabs in editors.items():
@@ -384,8 +401,57 @@ class WorkspacePresetTest(unittest.TestCase):
                 large = preset(key, 1920, 900)
                 if tabs:
                     area = area_for(large, tabs[0])
-                    expected = ['DRIVERS'] if key == 'RIGGING' else tabs
+                    expected = tabs[:-1] if key in {'RIGGING', 'FX'} else tabs
                     self.assertEqual([s['type'] for s in area['spaces']], expected)
+
+    def test_ordered_menu_and_legacy_workspaces(self):
+        nodes = [dict(id=WORKSPACE_MENU + '.factory_workspaces', kind='separator', label='Factory')]
+        nodes.extend(dict(id=row, kind='disabled') for row in (*LEGACY_ROWS, *WORKSPACE_ROWS))
+        visible = window_items(nodes)
+        self.assertEqual(visible, window_items(visible))
+        self.assertFalse(LEGACY_ROWS.keys() & {row['id'] for row in visible})
+        self.assertEqual([WORKSPACE_ROWS[row['id']][1] for row in visible
+                          if WORKSPACE_ROWS.get(row['id'], ('',))[0] == 'PRESET'], list(PRESETS))
+        for identifier, (_, key) in LEGACY_ROWS.items():
+            self.assertNotIn(key, PRESETS)
+            self.assertIn(identifier, WORKSPACE_COMMANDS.values())
+            restored = preset(key, 1440, 900)
+            restored['settings'] = {}
+            workspace_exchange._validate(restored, packed=json.dumps, menus=workflows.MENU_ROOTS,
+                                         shelves={name for name, _, _ in workflows.SHELVES}, status_keys=set(),
+                                         bar_mask=0)
+
+    def test_specialist_editor_modes(self):
+        for key, editor, flag in (('MASKING', 'CLIP_EDITOR', 'clip_mask'),
+                                  ('TEXTURE_PAINT', 'IMAGE_EDITOR', 'image_paint'),
+                                  ('ANIMATION_2D', 'DOPESHEET_EDITOR', 'grease_pencil'),
+                                  ('FX', 'PROPERTIES', 'physics_page')):
+            layout = preset(key, 1920, 900)
+            workspace_exchange._screen(layout['main'])
+            page = next(p for p in area_for(layout, editor)['spaces'] if p['type'] == editor)
+            self.assertIs(page[flag], True)
+            page[flag] = 1
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(layout['main'])
+            page[flag] = True
+            page['type'] = 'OUTLINER'
+            with self.assertRaises(workspace_exchange.config.WorkspaceError):
+                workspace_exchange._screen(layout['main'])
+        for key in ('STORYBOARDING', 'VIDEO_EDITING'):
+            area = area_for(preset(key, 1920, 900), 'SEQUENCE_EDITOR')
+            self.assertEqual(area['spaces'][0]['sequencer_view'], 'SEQUENCER_PREVIEW')
+
+    def test_wide_editor_partitions_and_short_screen_fallback(self):
+        for key, first, second in (('SCRIPTING', 'TEXT_EDITOR', 'CONSOLE'),
+                                   ('SHADING', 'ShaderNodeTree', 'IMAGE_EDITOR'),
+                                   ('COMPOSITING', 'CompositorNodeTree', 'IMAGE_EDITOR'),
+                                   ('GEOMETRY_NODES', 'GeometryNodeTree', 'SPREADSHEET'),
+                                   ('MOTION_TRACKING', 'CLIP_EDITOR', 'GRAPH_EDITOR'),
+                                   ('MASKING', 'CLIP_EDITOR', 'DOPESHEET_EDITOR')):
+            large = preset(key, 1920, 900)
+            small = preset(key, 640, 360)
+            self.assertIsNot(area_for(large, first), area_for(large, second))
+            self.assertIs(area_for(small, first), area_for(small, second))
 
     def test_independent_state_and_invalid_input(self):
         layout = preset('GENERAL', 1920, 900)

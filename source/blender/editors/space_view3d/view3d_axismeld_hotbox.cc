@@ -11,6 +11,7 @@
 #include "BKE_library.hh"
 #include "BKE_object_types.hh"
 #include "BKE_paint.hh"
+#include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DEG_depsgraph.hh"
 #include "ED_object.hh"
@@ -159,6 +160,9 @@ struct HotboxData : HotboxVisual {
   MenuRect pressed_directory{};
   MenuRect repeat_title{};
   bool tool_shown = false;
+#ifdef _WIN32
+  bool system_capture = false;
+#endif
   bool component_session = false;
   bool creation_session = false;
   bool modeling_session = false;
@@ -184,6 +188,7 @@ struct HotboxData : HotboxVisual {
   unsigned int control_workspace_uid = 0;
   unsigned int personal_workspace_uid = 0;
   bool control_hover = false;
+  bool cad_control = false;
   unsigned int component_target_uid = 0;
   unsigned int component_data_uid = 0;
   unsigned int component_active_uid = 0;
@@ -352,7 +357,7 @@ static bool ensure_draw_surface(HotboxData &data, const int2 size)
   return true;
 }
 
-static void cleanup(bContext *C, wmOperator *op)
+static void cleanup(bContext *C, wmOperator *op, const bool redraw)
 {
   if (auto *data = static_cast<HotboxData *>(op->customdata)) {
     remove_draw_callback(C, *data);
@@ -361,7 +366,7 @@ static void cleanup(bContext *C, wmOperator *op)
       WM_event_timer_remove(CTX_wm_manager(C), nullptr, data->timer);
     }
     // Geometry changes invalidate the session, but its surviving region still needs repainting.
-    if (source_containers_live(C, *data)) {
+    if (redraw && source_containers_live(C, *data)) {
       ED_region_tag_redraw(data->region);
     }
     if (data->draw_context) {
@@ -370,6 +375,11 @@ static void cleanup(bContext *C, wmOperator *op)
     delete data;
     op->customdata = nullptr;
   }
+}
+
+static void cleanup(bContext *C, wmOperator *op)
+{
+  cleanup(C, op, true);
 }
 
 static void draw(const wmWindow *window, void *customdata)
@@ -998,7 +1008,9 @@ static void enable_preselected_object_command(MenuNode &node)
 static bool object_modeling_context(bContext *C, const HotboxData &data);
 
 /* This branch only operates on the active target. Never commit a mesh preselection. */
-static const Object *control_rmb_object(bContext *C, const Base *hover = nullptr)
+static const Object *control_rmb_object(bContext *C,
+                                        const Base *hover = nullptr,
+                                        const bool cad = false)
 {
   const Base *base = hover ? hover : CTX_data_active_base(C);
   if (hover && (CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
@@ -1011,7 +1023,8 @@ static const Object *control_rmb_object(bContext *C, const Base *hover = nullptr
     return nullptr;
   }
   Object *ob = base->object;
-  if (!ELEM(ob->type, OB_CURVES_LEGACY, OB_SURF, OB_LATTICE) || !ob->data ||
+  const bool cad_mesh = cad && !hover && ob->type == OB_MESH;
+  if ((!cad_mesh && !ELEM(ob->type, OB_CURVES_LEGACY, OB_SURF, OB_LATTICE)) || !ob->data ||
       !ID_IS_EDITABLE(ob) || !ID_IS_EDITABLE(ob->data) || ID_IS_OVERRIDE_LIBRARY(ob) ||
       ID_IS_OVERRIDE_LIBRARY(ob->data) || ED_view3d_axismeld_camera_hidden(C, ob))
   {
@@ -1024,7 +1037,8 @@ static const Object *control_rmb_object(bContext *C, const Base *hover = nullptr
   if (CTX_data_edit_object(C) != ob || !(ob->mode & OB_MODE_EDIT)) {
     return nullptr;
   }
-  return ((mode == CTX_MODE_EDIT_CURVE && ob->type == OB_CURVES_LEGACY) ||
+  return ((mode == CTX_MODE_EDIT_MESH && cad_mesh) ||
+          (mode == CTX_MODE_EDIT_CURVE && ob->type == OB_CURVES_LEGACY) ||
           (mode == CTX_MODE_EDIT_SURFACE && ob->type == OB_SURF) ||
           (mode == CTX_MODE_EDIT_LATTICE && ob->type == OB_LATTICE)) ? ob : nullptr;
 }
@@ -1051,7 +1065,7 @@ static bool control_source_current(bContext *C, const HotboxData &data)
     const Base *active = CTX_data_active_base(C);
     return (active ? active->object->id.session_uid : 0) == data.component_active_uid;
   }
-  const Object *ob = control_rmb_object(C);
+  const Object *ob = control_rmb_object(C, nullptr, data.cad_control);
   return ob && ob->id.session_uid == data.component_target_uid &&
          static_cast<const ID *>(ob->data)->session_uid == data.component_data_uid;
 }
@@ -3301,6 +3315,37 @@ static wmOperatorStatus submit(bContext *C,
     }
   }
   const bool setting = leaf.kind == MenuKind::Setting;
+  const bool uv_mask = command == "context.components.uv.uv" || command == "context.components.uv.shell";
+  const bool uv_convert = command == "context.convert.uv.uv" ||
+                          command == "context.convert.uv.perimeter" ||
+                          command == "context.convert_menu.uv_shell";
+  if (uv_mask || uv_convert) {
+    constexpr const char *op_id = "AXISMELD_OT_uv_marking_selection";
+    const bool edit = data.mode == CTX_MODE_EDIT_MESH;
+    bool valid = source_context(C, data) && leaf.id == command && leaf.enabled &&
+                 leaf.kind == MenuKind::Command && WM_operatortype_find(op_id, true) &&
+                 hotbox_find_node(data.snapshot.menus, leaf.id) == &leaf &&
+                 (uv_mask ? data.component_session && data.tool_root == "context.components" :
+                            data.conversion_session && edit && conversion_allows_command(leaf.id, command));
+    if (valid && edit) {
+      valid = data.component_view_layer == CTX_data_view_layer(C) && data.mask_source == history_context(C);
+    }
+    else if (valid) {
+      Base *target = data.mode == CTX_MODE_OBJECT ? component_captured_base(C, data, true) : nullptr;
+      valid = target && target->object->type == OB_MESH &&
+              !id_cast<Mesh *>(target->object->data)->active_uv_map_name().is_empty() &&
+              commit_component_target(C, data, true);
+    }
+    cleanup(C, op);
+    if (!valid) {
+      return OPERATOR_CANCELLED;
+    }
+    PointerRNA props = WM_operator_properties_create(op_id);
+    RNA_string_set(&props, "row", command.c_str());
+    const auto result = WM_operator_name_call(C, op_id, wm::OpCallContext::ExecDefault, &props, nullptr);
+    WM_operator_properties_free(&props);
+    return result;
+  }
   const bool bezier = bezier_tool_root(data.tool_root);
   const std::string_view material_uid = component_material_uid(leaf.id, command);
   if (!material_uid.empty() &&
@@ -3319,6 +3364,7 @@ static wmOperatorStatus submit(bContext *C,
                              (data.mode == CTX_MODE_EDIT_CURVE && data.required_modifiers == KM_SHIFT &&
                               command.starts_with("bezier.") && bezier_allows_command(leaf.id, command)) :
                              (data.tool_root == control_rmb_root && !data.required_modifiers &&
+                              data.cad_control == command.starts_with("control.cad_") &&
                               control_rmb_allows_command(leaf.id, command));
     bool valid = allowed && data.component_session && data.trigger == RIGHTMOUSE &&
                  leaf.kind == MenuKind::Command && leaf.enabled && source_context(C, data);
@@ -3579,10 +3625,16 @@ static wmOperatorStatus submit(bContext *C,
       return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
     }
     if (leaf.id == "context.components.vertex_face" && command == "selection.vertex_face_pick") {
-      /* An edit-cage picker must never commit a hover preselection or change object mode. */
-      const bool edit = !setting && data.mode == CTX_MODE_EDIT_MESH && source_context(C, data);
+      /* Only the selected, captured mesh may enter edit mode. Hovering a different
+       * mesh must never change the selection or start editing the old active mesh. */
+      const bool edit = data.mode == CTX_MODE_EDIT_MESH;
+      const Base *target = data.mode == CTX_MODE_OBJECT ? component_captured_base(C, data, true) :
+                                                         nullptr;
+      const bool valid = !setting && source_context(C, data) &&
+                         (edit || (target && target == CTX_data_active_base(C) &&
+                                   (target->flag & BASE_SELECTED)));
       cleanup(C, op);
-      if (!edit) {
+      if (!valid) {
         return OPERATOR_CANCELLED;
       }
       const auto result = axismeld_hotbox_dispatch(C, command.c_str());
@@ -4241,7 +4293,21 @@ static wmOperatorStatus start_hotbox(bContext *C,
     }
   }
   else if (pick_first) {
-    if (const Base *picked = pick()) {
+    /* A mixed selection belongs to the selected active object. Keep ordinary
+     * single-selection hover and background routing, including native fallbacks. */
+    const Base *active = CTX_data_active_base(C);
+    bool multiple = false;
+    if (active && (active->flag & BASE_SELECTED)) {
+      ViewLayer *view_layer = CTX_data_view_layer(C);
+      BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), view_layer);
+      for (const Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
+        if (&base != active && (base.flag & BASE_SELECTED)) {
+          multiple = true;
+          break;
+        }
+      }
+    }
+    if (const Base *picked = multiple ? active : pick()) {
       picked_uid = picked->object->id.session_uid;
       if (const Object *hover = control_rmb_object(C, picked)) {
         hover_uid = picked_uid;
@@ -4400,13 +4466,20 @@ static wmOperatorStatus start_hotbox(bContext *C,
     }
   }
   const Object *control = nullptr;
-  if (control_edit || bezier) {
-    control = control_rmb_object(C);
+  /* The captured control domain belongs to the active selection only. A hit on
+   * another single-selection target retains the original native hover behavior. */
+  const Object *active_object = CTX_data_active_object(C);
+  const bool cad_control = control_press && control_ring && active_object &&
+                           (!picked_uid || picked_uid == active_object->id.session_uid) &&
+                           hotbox_find_node(control_ring->children,
+                                            "context.control_points.cad_object");
+  if (control_edit || bezier || cad_control) {
+    control = control_rmb_object(C, nullptr, cad_control);
     if (!control || !CTX_wm_workspace(C)) {
       return OPERATOR_PASS_THROUGH;
     }
   }
-  if (component && CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
+  if (component && !cad_control && CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
     Base *target = nullptr;
     if (pick_first) {
       target = picked_uid ? picked_base_by_uid(C, picked_uid) : nullptr;
@@ -4472,6 +4545,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
   auto *data = new HotboxData();
   data->extended_object_uid = extended_object_uid;
   data->extended_data_uid = extended_data_uid;
+  data->cad_control = cad_control;
   data->component_target_uid = target_uid;
   data->component_view_layer = CTX_data_view_layer(C);
   if (key_mark) {
@@ -4483,7 +4557,7 @@ static wmOperatorStatus start_hotbox(bContext *C,
   if (personal || key_mark) {
     data->personal_workspace_uid = CTX_wm_workspace(C)->id.session_uid;
   }
-  if (mask) {
+  if (mask || conversion || (component && CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH)) {
     data->mask_source = history_context(C);
   }
   if (control) {
@@ -4514,6 +4588,14 @@ static wmOperatorStatus start_hotbox(bContext *C,
     }
     const auto prepare = [&](auto &&self, std::vector<MenuNode> &nodes) -> void {
       for (MenuNode &node : nodes) {
+        if ((node.id == "context.components.uv.uv" || node.id == "context.components.uv.shell") &&
+            CTX_data_mode_enum(C) == CTX_MODE_OBJECT &&
+            (!target || target->object->type != OB_MESH ||
+             id_cast<Mesh *>(target->object->data)->active_uv_map_name().is_empty()))
+        {
+          node.enabled = false;
+          node.reason = "Requires an editable mesh with an active UV map";
+        }
         if (node.id == "context.component_menu.object" && target) {
           // ID names are already bounded UTF-8. Replace ASCII controls without
           // truncating or modifying any byte of a multibyte character.
@@ -5068,7 +5150,14 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   if (event->type == WINDEACTIVATE) {
     // Releases may occur outside this window. Do not create a guard after the focus-loss
     // event it would need in order to clear its own ownership.
+#ifdef _WIN32
+    // Let the compositor use the last presented frame. No live draw callback,
+    // timer, target or release handler survives focus loss. PrintScreen itself
+    // is ignored by WM, including when Windows maps it to the snipping tool.
+    cleanup(C, op, !data.draw_handle);
+#else
     cleanup(C, op);
+#endif
     return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
   }
   /* Esc cancels on press. Its release can belong to a previous gesture, even when this
@@ -5090,6 +5179,38 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     const wmOperatorStatus result = close_guard(C, op, !trigger_up);
     return mask_release ? result | OPERATOR_PASS_THROUGH : result;
   }
+#ifdef _WIN32
+  if (data.draw_handle) {
+    // Windows can reserve S entirely, then synthesize modifier releases before
+    // WINDEACTIVATE. Recognize either order of Win and Shift. A prefix must not
+    // move the hover, enter another ring on a timer, or replay the held gesture.
+    const bool shift = ELEM(event->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY);
+    const bool system = event->type == EVT_OSKEY || (event->modifier & KM_OSKEY);
+    if (event->val == KM_PRESS && system &&
+        (shift || event->type == EVT_OSKEY || event->type == EVT_SKEY))
+    {
+      data.system_capture = true;
+      data.tap_eligible = false;
+    }
+    if (data.system_capture) {
+      if (event->val == KM_RELEASE && (event->type == data.trigger || event->type == data.active_mouse)) {
+        if (event->type == data.active_mouse) {
+          data.active_mouse = 0;
+        }
+        return close_guard(C, op, event->type != data.trigger);
+      }
+      if (ISMOUSE_MOTION(event->type) || (event->type == TIMER && event->customdata == data.timer)) {
+        return OPERATOR_RUNNING_MODAL;
+      }
+      return OPERATOR_RUNNING_MODAL | OPERATOR_PASS_THROUGH;
+    }
+    if (shift && event->val == KM_PRESS && !data.required_modifiers &&
+        event->modifier == KM_SHIFT && !data.tool_root.empty())
+    {
+      return OPERATOR_RUNNING_MODAL | OPERATOR_PASS_THROUGH;
+    }
+  }
+#endif
   if (mask_release) {
     /* The initiating chord selects the root. Only the trigger owns its lifetime.
      * WM already removed the released modifier. Never adopt unrelated changes. */

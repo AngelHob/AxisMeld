@@ -99,13 +99,14 @@ void menu_overlay_draw(const bContext *C,
   Vector<Button *> centered_buttons;
   const Button *hovered = nullptr;
   const MenuOverlayItem *hovered_item = nullptr;
+  bContextStore *section_context = nullptr;
   for (const MenuOverlayItem &item : items) {
     const auto apply_state = [&](Button *button) {
       // Native labels/rules never handle input. Keep the normal menu-label theme
       // instead of dimming section headings as unavailable command buttons.
       if (item.separator) { return; }
       if (item.hovered) {
-        button->flag |= UI_HOVER;
+        button->flag |= item.marking_selection && item.enabled ? UI_SELECT_DRAW : UI_HOVER;
       }
       if (!item.enabled) {
         button_disable(button, "");
@@ -165,6 +166,12 @@ void menu_overlay_draw(const bContext *C,
                                           item.rect.ymax - item.rect.ymin,
                                           nullptr,
                                           std::nullopt);
+    if (item.separator && !item.label.is_empty()) {
+      if (!section_context) {
+        section_context = CTX_store_add(block->contexts, "axismeld_menu_section", "1");
+      }
+      button->context = section_context;
+    }
     if (item.centered) {
       centered_buttons.append(button);
     }

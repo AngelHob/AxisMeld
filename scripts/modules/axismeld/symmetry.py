@@ -193,8 +193,8 @@ def draw_options(context, layout):
         if world:
             layout.label(text=_text(context, 'Only Move, Rotate and Scale. Selection stays unchanged.',
                                     '仅移动、旋转和缩放生效，保留当前选择。'), translate=False, icon='INFO')
-            layout.label(text=_text(context, 'Turn off soft selection, auto merge and local view.',
-                                    '请关闭软选择、自动合并和局部视图。'), translate=False)
+            layout.label(text=_text(context, 'Turn off auto merge and local view.',
+                                    '请关闭自动合并和局部视图。'), translate=False)
         layout.separator()
     if not meshes or not all(_writable(mesh, field) for mesh in meshes for field in set(_FIELDS.values())):
         layout.label(text=_text(context, 'Requires locally writable edit meshes', '需要本地可写的编辑网格'),

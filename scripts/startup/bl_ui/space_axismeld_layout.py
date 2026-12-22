@@ -4,9 +4,10 @@
 import bpy
 from bpy.types import Menu, Operator, Panel
 from bpy.props import StringProperty, BoolProperty
-from axismeld import menubar_runtime, paint_return, popup_choices, toolbox_recent
+from axismeld import cad_commands, menubar_runtime, paint_return, popup_choices, toolbox_recent
 from axismeld.modeling_common import BAR_BITS as _BAR_BITS
 from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELVES as _SHELVES, SETS_ZH as _SETS_ZH
+from axismeld.workflows.modeling import SHELF_TOOL_ICONS
 from axismeld.workflows.shared import TOOLBOX
 from axismeld.workflows import validate_shortcuts
 from bl_ui import space_axismeld_command as command
@@ -680,6 +681,7 @@ class AXISMELD_OT_shelf_action(Operator):
     axismeld_shelf_index: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_tip: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_shelf_unavailable: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_revision: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_handoff_origin: StringProperty(
         options={'HIDDEN', 'SKIP_SAVE'}, get=menubar_runtime.shelf_handoff_origin)
@@ -714,6 +716,9 @@ class AXISMELD_OT_shelf_action(Operator):
                 return _t(context, 'No recent tool', '暂无最近工具')
         else:
             title = _t(context, *values[:2]) if values else ''
+        unavailable = getattr(properties, 'axismeld_shelf_unavailable', '')
+        if unavailable:
+            return '\n'.join(filter(None, (properties.axismeld_shelf_tip, title, unavailable)))
         if properties.axismeld_toolbox_button or properties.axismeld_shelf_tool:
             title += '\n' + _double_click_hint(context, properties.axismeld_double_command)
         if properties.axismeld_shelf_index >= 0 and context.mode == 'OBJECT':
@@ -755,7 +760,10 @@ class AXISMELD_OT_shelf_action(Operator):
                 return {'CANCELLED'}
             result = bpy.ops.axismeld.toolbox_search('INVOKE_DEFAULT', False, origin=stamp)
             return {'FINISHED'} if 'INTERFACE' in result else result
-        if self.axismeld_placement_source:
+        cad = key in cad_commands.ITEMS
+        if cad and (self.axismeld_show_settings or self.recent or self.axismeld_placement_source):
+            return {'CANCELLED'}
+        if self.axismeld_placement_source or (cad and self.axismeld_shelf_index >= 0):
             from . import space_axismeld_shelf as shelf
             from axismeld import shelf_config
             token = self.axismeld_handoff_source or self.axismeld_placement_source
@@ -767,6 +775,12 @@ class AXISMELD_OT_shelf_action(Operator):
                     not 0 <= index < len(items) or self.axismeld_shelf_key != key or
                     shelf_config.action(items[index]) != key):
                 return {'CANCELLED'}
+        if cad:
+            with _view(source):
+                result = cad_commands.invoke(bpy.context, key, report=self.report)
+            # The child owns its modal handler or popup.
+            return {'FINISHED'} if result & {'RUNNING_MODAL', 'INTERFACE'} else result
+        if self.axismeld_placement_source:
             with _view(source):
                 command = _placement_command(bpy.context, key, index)
             if not command:
@@ -859,6 +873,8 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     depressed = False
     placement_token = ''
     placement_hint = ''
+    cad_token = ''
+    unavailable = ''
     if key in _TOOLS:
         if toolbox_items is None:
             item = _tool_item(source, key, index)
@@ -876,8 +892,9 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
             bar._shortcut_context(cell, source)
         # Text buttons have a compact icon gutter. Use the existing native
         # fallback instead of expanding a geometry icon across the caption.
-        if item and item.icon and shelf_view not in {'TEXT', 'BOTH'}:
-            icon = {'icon_value': ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon)}
+        handle = SHELF_TOOL_ICONS.get(key) if index >= 0 else (item.icon if item else None)
+        if handle and shelf_view not in {'TEXT', 'BOTH'}:
+            icon = {'icon_value': ToolSelectPanelHelper._icon_value_from_icon_handle(handle)}
         else:
             icon = {'icon': _TOOLS[key][2]}
         if toolbox_items is None:
@@ -888,6 +905,19 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         if depressed and key in paint_return.KEYS and source:
             with _view(source):
                 depressed = not paint_return.active(bpy.context)
+    elif key in cad_commands.ITEMS:
+        if source:
+            with _view(source):
+                cache = getattr(source, 'tool_cache', None)
+                unavailable = cad_commands.reason(bpy.context, key, cache)
+                if cache is None:
+                    cad_token = menubar_runtime.source_token(bpy.context)
+                else:
+                    if 'cad_source' not in cache:
+                        cache['cad_source'] = menubar_runtime.source_token(bpy.context)
+                    cad_token = cache['cad_source']
+        cell.enabled = bool(cad_token and not unavailable)
+        icon = {'icon': _PRIMITIVES[key][2]}
     else:
         cell.enabled = source is not None
         if source and key != 'toggle':
@@ -923,7 +953,17 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     if index >= 0 and key in _TOOLS and appearance:
         from axismeld import shelf_config
         double_command = shelf_config.double_click(appearance)
-    if primary or (index >= 0 and key in _TOOLS):
+    if index >= 0 and not cell.enabled:
+        from axismeld import shelf_mesh_entry
+        if not source or (key in cad_commands.ITEMS and not cad_token):
+            unavailable = _t(context, 'A 3D viewport is required', '需要三维视口')
+        elif key in _SHELF_EDIT_TOOLS or key in shelf_mesh_entry.TOOLS:
+            unavailable = _t(context, 'Select an editable mesh or switch to Mesh Edit Mode',
+                             '请选择可编辑网格，或进入网格编辑模式')
+        elif not unavailable:
+            unavailable = _t(context, 'Unavailable in the current mode or selection', '当前模式或选区不可用')
+        title += ' · ' + unavailable
+    elif primary or (index >= 0 and key in _TOOLS):
         title += ' · ' + _double_click_hint(context, double_command)
     if placement_hint:
         title += placement_hint
@@ -940,6 +980,12 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         op = cell.operator('axismeld.shelf_action', text=caption, translate=False, depress=depressed, **icon)
     op.key, op.axismeld_shelf_key, op.axismeld_shelf_index = key, key, index
     op.axismeld_toolbox_button = primary
+    if unavailable:
+        op.axismeld_shelf_unavailable = unavailable
+    if cad_token:
+        from . import space_axismeld_shelf as shelf
+        op.axismeld_handoff_source = cad_token
+        op.axismeld_shelf_revision = shelf._drag_token(shelf.active(context))
     if placement_token:
         from . import space_axismeld_shelf as shelf
         op.axismeld_placement_source = placement_token
@@ -1086,6 +1132,8 @@ class TOPBAR_PT_axismeld_toolbox(Panel):
                         toolbox_stamp=stamp)
 
 
+# Keep the legacy snap slot for saved collapse bits and button keys, outside the visible status line.
+_STATUS_SNAP_GROUP = 3
 _STATUS_GROUPS = (
     ('File', '文件'), ('History', '历史记录'), ('Selection', '选择'),
     ('Snapping', '捕捉'), ('Transform', '变换'), ('Rendering', '渲染'), ('Quick Input', '快速输入'),
@@ -1112,9 +1160,8 @@ _STATUS_BUTTONS = (
 )
 _STATUS_LABELS = {key: (en, zh) for group in _STATUS_BUTTONS for key, en, zh in group}
 _STATUS_KEYS = {key: index for index, group in enumerate(_STATUS_BUTTONS) for key, _, _ in group}
-_STATUS_KEYS.update({key: 3 for key, _, _ in status_snap.BUTTONS})
-# An explicit older status line does not contain this hidden key. Keep its original snap strip.
-_STATUS_KEYS[status_snap.NATIVE] = 3
+_STATUS_KEYS.update({key: _STATUS_SNAP_GROUP for key, _, _ in status_snap.BUTTONS})
+_STATUS_KEYS[status_snap.NATIVE] = _STATUS_SNAP_GROUP
 # Selection and transform already live in the toolbox and view header. Keep their
 # shortcuts available to custom layouts, including those saved with the full row.
 _STATUS_DEFAULT_HIDDEN = {key for key, index in _STATUS_KEYS.items()
@@ -1309,6 +1356,8 @@ class AXISMELD_MT_status_buttons(Menu):
 
     def draw(self, context):
         for index, (en, zh) in enumerate(_STATUS_GROUPS):
+            if index == _STATUS_SNAP_GROUP:
+                continue
             self.layout.menu('AXISMELD_MT_status_buttons_' + str(index), text=_t(context, en, zh),
                              translate=False)
         self.layout.separator()
@@ -1620,15 +1669,7 @@ def _status(layout, context):
         hidden.add('selection_lock')
     if context.mode != 'EDIT_MESH':
         hidden.update(('vertex', 'edge', 'face'))
-    target = status_snap.current(context, source)
-    compact_snap = target is not None and status_snap.NATIVE in hidden
-    if not compact_snap:
-        hidden.update(key for key, _, _ in status_snap.BUTTONS)
-    else:
-        hidden.update(key for key, _, _ in _STATUS_BUTTONS[3])
-    visible = {group for key, group in _STATUS_KEYS.items() if key not in hidden and key != status_snap.NATIVE}
-    if target and target != 'OFF':
-        visible.add(3)
+    visible = {group for key, group in _STATUS_KEYS.items() if group != _STATUS_SNAP_GROUP and key not in hidden}
     settings = context.tool_settings
     if _status_group(row, context, 0, visible):
         if 'new' not in hidden:
@@ -1657,23 +1698,6 @@ def _status(layout, context):
                 if key not in hidden:
                     row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS[key]))
                     row.prop(settings, 'mesh_select_mode', text='', index=index, icon=icon)
-    if _status_group(row, context, 3, visible):
-        if compact_snap:
-            status_snap.draw_strip(row, context, source, target, hidden)
-        else:
-            status_snap.draw_active(row, context, source, target)
-            if 'use_snap' not in hidden:
-                row.context_string_set('axismeld_status_live', '1')
-                row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['use_snap']))
-                row.prop(settings, 'use_snap', text='')
-                row.context_string_set('axismeld_status_live', '')
-            snaps = row.row(align=True)
-            omitted = [key for key, _, _ in _STATUS_BUTTONS[3][1:] if key in hidden]
-            if omitted:
-                snaps.context_string_set('axismeld_hidden_snap', ' '.join(omitted))
-            snaps.context_string_set('axismeld_status_live', '1')
-            snaps.context_string_set('axismeld_help', _t(context, 'Snap to', '捕捉到'))
-            snaps.prop(settings, 'snap_elements', expand=True, icon_only=True)
     if _status_group(row, context, 4, visible):
         if 'pivot' not in hidden:
             row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['pivot']))
@@ -1708,7 +1732,7 @@ def draw_main_menus(layout, context, style):
     """Use the same visible roots for the Maya top bar and native command search."""
     if style == 'BLENDER' or _hidden_bars(context) & _BAR_BITS['MAIN_MENU']:
         return
-    for identifier in bar._CATALOG['sets'].get(style, bar._CATALOG['sets']['MODELING']):
+    for identifier in bar._APPLICATION_SETS.get(style, bar._APPLICATION_SETS['MODELING']):
         bar._root_menu(layout, identifier, context=context)
 
 

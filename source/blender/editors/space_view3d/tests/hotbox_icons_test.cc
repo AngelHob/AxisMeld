@@ -17,6 +17,22 @@ static MenuNode item(const std::string &command, const std::string &id = "test.e
   return {id, "Translated label", command, "", "", MenuKind::Command, true};
 }
 
+TEST(hotbox_icons, CadCommandsAreDistinctAndMatchNativeControlSemantics)
+{
+  std::set<int> icons;
+  for (const std::string key : {"object", "cv", "curve", "edit", "isoparm", "hull", "surface",
+                                "patch", "uv", "trim", "menu", "cancel"})
+  {
+    const int icon = hotbox_semantic_icon(item("control.cad_" + key));
+    EXPECT_GT(icon, ICON_NONE) << key;
+    EXPECT_NE(icon, ICON_TOOL_SETTINGS) << key;
+    EXPECT_TRUE(icons.insert(icon).second) << key;
+    if (icons.size() <= 7) {
+      EXPECT_EQ(icon, hotbox_semantic_icon(item("control." + key))) << key;
+    }
+  }
+}
+
 TEST(hotbox_icons, CurrentMeshToolChoicesHaveDistinctSiblingIconsAndPlainNumbers)
 {
   const auto distinct = [](const std::string &root, std::initializer_list<const char *> entries) {
@@ -116,6 +132,18 @@ TEST(hotbox_icons, RepresentativeOperationsAndModifierOptionsUseNativeSemantics)
       {"workspace.modeling_expert", ICON_FULLSCREEN_ENTER},
       {"workspace.rendering_expert", ICON_RENDER_RESULT},
       {"workspace.sculpting", ICON_SCULPTMODE_HLT},
+      {"workspace.sculpt", ICON_SCULPTMODE_HLT},
+      {"workspace.texture_paint", ICON_TPAINT_HLT},
+      {"workspace.shading", ICON_SHADING_RENDERED},
+      {"workspace.compositing", ICON_NODE_COMPOSITING},
+      {"workspace.geometry_nodes", ICON_GEOMETRY_NODES},
+      {"workspace.scripting", ICON_CONSOLE},
+      {"workspace.animation_2d", ICON_GREASEPENCIL},
+      {"workspace.full_canvas_2d", ICON_FULLSCREEN_ENTER},
+      {"workspace.storyboarding", ICON_IMAGE},
+      {"workspace.motion_tracking", ICON_TRACKER},
+      {"workspace.masking", ICON_MOD_MASK},
+      {"workspace.video_editing", ICON_SEQUENCE},
       {"curve.radius.options", ICON_MOD_CURVE_TO_TUBE},
       {"sculpt.imprint.options", ICON_BRUSH_DATA},
       {"selection.vertex_mode", ICON_VERTEXSEL},

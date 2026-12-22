@@ -13,6 +13,31 @@ ROOTS = (
     'modeling.surfaces',
 )
 
+# A shelf slot keeps its geometry icon even without an active ToolDef.
+SHELF_TOOL_ICONS = {
+    'annotate': 'ops.gpencil.draw',
+    'bevel': 'ops.mesh.bevel',
+    'bisect': 'ops.mesh.bisect',
+    'edge_slide': 'ops.transform.edge_slide',
+    'extrude_region': 'ops.mesh.extrude_region_move',
+    'inset_faces': 'ops.mesh.inset',
+    'knife': 'ops.mesh.knife_tool',
+    'loop_cut': 'ops.mesh.loopcut_slide',
+    'measure': 'ops.view3d.ruler',
+    'move': 'ops.transform.translate',
+    'poly_build': 'ops.mesh.polybuild_hover',
+    'rotate': 'ops.transform.rotate',
+    'scale': 'ops.transform.resize',
+    'select_box': 'ops.generic.select_box',
+    'select_circle': 'ops.generic.select_circle',
+    'select_lasso': 'ops.generic.select_lasso',
+    'spin': 'ops.mesh.spin',
+    'transform': 'ops.transform.transform',
+    'vertex_slide': 'ops.transform.vert_slide',
+}
+
+CAD_PAGES = {'Curves': 'DEFAULT_CURVES', 'Surfaces': 'DEFAULT_SURFACES'}
+
 SHELVES = {
     10: ('Curves', '曲线', 'bezier bezier_circle nurbs nurbs_circle'),
     20: ('Surfaces', '曲面', 'surface surface_sphere surface_cylinder'),

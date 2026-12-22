@@ -9,8 +9,8 @@ SURFACE = 'selection.soft_surface'
 GLOBAL = 'selection.soft_global'
 COLOR = 'selection.soft_color'
 COMMANDS = {
-    COLOR: ('Color Feedback During Transform',
-            'Show weights during transforms. The default ramp goes from blue through yellow to red.'),
+    COLOR: ('Soft Selection Colors',
+            'Show weights before and during transforms. The default ramp goes from blue through yellow to red.'),
     TOGGLE: ('Soft Select', 'Tap to toggle proportional editing, left-drag to adjust the radius, or middle-drag from zero'),
     OBJECT: ('Object Falloff', 'Enable proportional editing of whole objects in Object Mode.'),
     VOLUME: ('Volume Falloff', 'Use 3D distance across all edited meshes, even those with no selected vertices. Turn off projected editing.'),
@@ -39,12 +39,9 @@ def _color_reason(context, view):
         return 'Feedback requires a solid mesh with In Front off.'
     if obj.modifiers:
         return 'Soft selection feedback requires a mesh without modifiers.'
-    mesh = obj.data
-    if mesh.use_mirror_x or mesh.use_mirror_y or mesh.use_mirror_z:
-        return 'Soft selection feedback is unavailable with mesh symmetry.'
     if view.shading.color_type not in {'MATERIAL', 'SINGLE', 'OBJECT', 'RANDOM'}:
         return 'For feedback, use Material, Single, Object or Random Solid color.'
-    return 'Use opaque Solid shading and independent edit meshes without modifiers or symmetry, up to 200,000 vertices in total.'
+    return 'Use opaque Solid shading and independent edit meshes without modifiers, up to 200,000 vertices in total.'
 
 
 def color_row(context):

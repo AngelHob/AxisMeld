@@ -130,6 +130,10 @@ def build(commands, extra=frozenset()):
     roots, extra = _roots(view, modeling_common, pane_renderer, frozenset(extra))
     existing = {}
     for key, node in commands.items():
+        # Application rows are projections of existing actions. Considering them
+        # here would rename persisted pane keys whenever a menu gains a link.
+        if key.startswith('#application.'):
+            continue
         if (node.get('kind') == 'command' and node.get('command') and
                 key == '#' + node.get('id', '') and not key.endswith('.options') and
                 not node.get('kwargs') and not node.get('properties') and 'value' not in node):

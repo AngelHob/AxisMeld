@@ -672,8 +672,8 @@ for name, label, operator, props, requires, identity in (
         ('conform_inside', 'Recalculate Inside', 'mesh.normals_make_consistent', {'inside': True}, 'faces', ''),
         ('reverse', 'Reverse Normals', 'mesh.flip_normals', {}, 'faces', 'ReversePolygonNormals'),
         ('set_from_faces', 'Set Normals from Faces', 'mesh.set_normals_from_faces', {}, 'faces', 'SetToFaceNormals'),
-        ('harden_edges', 'Mark Sharp Edges', 'mesh.mark_sharp', {'clear': False}, 'edges', 'PolygonHardenEdge'),
-        ('soften_edges', 'Clear Sharp Edges', 'mesh.mark_sharp', {'clear': True}, 'edges', 'PolygonSoftenEdge'),
+        ('harden_edges', 'Harden Edge', 'axismeld.edge_shading', {'soften': False}, 'edges', 'PolygonHardenEdge'),
+        ('soften_edges', 'Soften Edge', 'axismeld.edge_shading', {'soften': True}, 'edges', 'PolygonSoftenEdge'),
         ('harden_by_angle', 'Set Sharpness by Angle', 'mesh.set_sharpness_by_angle', {'angle': pi / 6}, 'edges', 'PolygonSoftenHarden'),
         ('merge', 'Merge Custom Normals', 'mesh.merge_normals', {}, 'vertices', ''),
         ('split', 'Split Custom Normals', 'mesh.split_normals', {}, 'vertices', ''),
@@ -684,6 +684,8 @@ for name, label, operator, props, requires, identity in (
     _edit('normals.' + name, label, operator, category='Mesh Display', section=('Normals',),
           kwargs=props, requires=requires, maya=(identity,) if identity else (),
           replayable=name != 'copy_vector', undo=name != 'copy_vector',
+          source=('scripts/modules/axismeld/normal_options.py' if operator == 'axismeld.edge_shading'
+                  else _SOURCE['Mesh Display']),
           difference='Blender split/custom normals and sharp-edge attributes; sharp flags do not override '
                      'all custom normals, and split/merge are not Maya persistent normal locks.')
 for name, value in (('custom', 'CUSTOM_NORMAL'), ('area', 'FACE_AREA'), ('corner', 'CORNER_ANGLE')):

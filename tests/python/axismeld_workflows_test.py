@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
-from axismeld import workflows as wf
+from axismeld import cad_commands, workflows as wf
 from axismeld import menubar_reference, workspace_menu_catalog, shelf_config
 from axismeld.commands import baseline_bindings
 from axismeld.menubar_actions import ACTIONS
@@ -67,8 +67,53 @@ class Workflows(unittest.TestCase):
         self.assertEqual(tuple(defaults), ('Curves', 'Surfaces', 'Poly Modeling', 'UV Editing',
                                            'Rigging', 'Animation', 'Rendering', 'FX', 'Custom'))
         profile = {**defaults, 'Custom': ['move', 'move', '|', 'grid', 'quad', 'mode', '@OUTLINER', '@CONSOLE']}
-        allowed = legacy | {'@' + key for key in editors} | {'|'}
+        allowed = legacy | set(cad_commands.ITEMS) | {'@' + key for key in editors} | {'|'}
         self.assertEqual(profile, shelf_config._validate(profile, defaults, allowed))
+
+        # Saving a personal page before the CAD shelf shipped must not inject new slots.
+        profile['Curves'] = ['bezier', 'nurbs']
+        profile['Surfaces'] = []
+        self.assertEqual(profile, shelf_config._validate(profile, defaults, allowed))
+
+    def test_persistent_shelf_icons_and_cad_pages(self):
+        handles = wf.modeling.SHELF_TOOL_ICONS
+        self.assertEqual(handles.keys(), wf.TOOLS.keys())
+        self.assertEqual(len(handles), len(set(handles.values())))
+        toolbar = ROOT / 'scripts/startup/bl_ui/space_toolsystem_toolbar.py'
+        definitions = set()
+        for node in ast.walk(ast.parse(toolbar.read_text(encoding='utf8'))):
+            if isinstance(node, ast.Call):
+                literals = {kw.arg: kw.value.value for kw in node.keywords if isinstance(kw.value, ast.Constant)}
+                if 'idname' in literals and 'icon' in literals:
+                    definitions.add((literals['idname'], literals['icon']))
+        for key, handle in handles.items():
+            self.assertIn(('builtin.' + key, handle), definitions)
+            self.assertTrue((ROOT / 'release/datafiles/icons' / (handle + '.dat')).is_file(), handle)
+        defaults = {en: keys.split() for en, _, keys in wf.SHELVES}
+        self.assertEqual(defaults['Curves'], ['bezier', 'bezier_circle', 'nurbs', 'nurbs_circle',
+                                              '|', *cad_commands.DEFAULT_CURVES])
+        self.assertEqual(defaults['Surfaces'], ['surface', 'surface_sphere', 'surface_cylinder',
+                                                '|', *cad_commands.DEFAULT_SURFACES])
+        self.assertCountEqual([k for page in defaults.values() for k in page if k.startswith('cad_')],
+                              [k for k in cad_commands.DEFAULT_CURVES + cad_commands.DEFAULT_SURFACES if k != '|'])
+        self.assertCountEqual([k for k in cad_commands.CURVES + cad_commands.SURFACES if k != '|'],
+                              cad_commands.ITEMS.keys())
+        icons = (ROOT / 'source/blender/editors/include/UI_icons.hh').read_text(encoding='utf8')
+        for key, item in cad_commands.ITEMS.items():
+            self.assertEqual(wf.PRIMITIVES[key], item)
+            self.assertIn('(' + item[2] + ')', icons)
+
+    def test_cad_hint_respects_interface_language(self):
+        view = SimpleNamespace(use_translate_interface=True, language='zh_HANS')
+        context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), preferences=SimpleNamespace(view=view),
+                                  mode='OBJECT', active_object=None, selected_objects=[],
+                                  view_layer=SimpleNamespace(as_pointer=lambda: 1))
+        cache = {}
+        self.assertEqual(cad_commands.reason(context, 'cad_join_curves', cache), '请至少选择两条样条曲线')
+        self.assertEqual(cad_commands.reason(context, 'cad_join', cache), '请至少选择两个 NURBS 曲面')
+        self.assertEqual(len(cache), 1)
+        view.use_translate_interface = False
+        self.assertEqual(cad_commands.reason(context, 'cad_join', cache), 'Select at least two NURBS surfaces')
 
     def test_exclusive_default_shortcuts_and_icons(self):
         fixed = 'FILE_NEW FILE_FOLDER FILE_TICK LOOP_BACK LOOP_FORWARDS RENDER_RESULT RENDER_STILL ' \

@@ -17,7 +17,8 @@ GROUPS = (
     ('shrink', 'Shrink Selection', 'NW', (
         ('shrink', 'Shrink', 'NW', 'selection.shrink'), ('loop', 'Shrink Loop', 'N', 'selection.shrink_along_loop'))),
     ('uv', 'To UVs', 'E', (
-        ('uv', 'To UVs', 'E', ''), ('perimeter', 'To UV Perimeter', 'NE', ''))),
+        ('uv', 'To UVs', 'E', 'context.convert.uv.uv'),
+        ('perimeter', 'To UV Perimeter', 'NE', 'context.convert.uv.perimeter'))),
     ('loop', 'Edge Loop Utilities', 'SE', (
         ('loop', 'To Edge Loop', 'SE', 'selection.edge_loop'),
         ('delete', 'To Edge Loop and Delete', 'NE', 'selection.loop_delete'),
@@ -37,7 +38,7 @@ GROUPS = (
         ('grow', 'Grow', 'NE', 'selection.grow'), ('loop', 'Grow Loop', 'N', 'selection.grow_along_loop'))),
 )
 ROWS = (
-    ('face_path', 'To Face Path', 'selection.face_path'), ('uv_shell', 'To UV Shell', ''),
+    ('face_path', 'To Face Path', 'selection.face_path'), ('uv_shell', 'To UV Shell', 'context.convert_menu.uv_shell'),
     ('shell', 'To Shell', 'selection.linked_mesh'),
     ('shell_border', 'To Shell Border', 'selection.boundary_loop'),
     ('separator_border', '|', ''), ('border_tool', 'Select Border Edge Tool', 'selection.constraint_border'),

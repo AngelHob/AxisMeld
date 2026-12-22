@@ -117,6 +117,30 @@ class MenuTargets(unittest.TestCase):
             setattr(op, field, getattr(item, field, default))
         return op.execute(self.ctx)
 
+    def test_common_implicit_root_and_matching_child_name(self):
+        class Collection:
+            name = 'Scene Collection'
+
+            def __init__(self, obj):
+                self.objects = {obj.name: obj}
+                self.children = []
+
+        root = self.ctx.scene.collection = Collection(self.a)
+        self.ctx.region = NS(width=250)
+        self.ctx.preferences = NS(system=NS(ui_scale=1), ui_styles=[NS(widget=NS(points=11))])
+        self.enterContext(patch.dict(sys.modules, blf=NS(size=lambda *args: None)))
+        self.enterContext(patch.object(self.dock.modifier_fields, 'deformers', lambda obj: ()))
+        # A root-only membership must not allocate any layout, including an empty column.
+        self.dock._channel_membership(NS(), self.ctx, self.a)
+        child = Collection(self.a)
+        root.children.append(child)
+        self.assertEqual(list(self.dock._direct_collections(root, self.a)), [root, child])
+        labels = []
+        column = NS(label=lambda **row: labels.append(row))
+        self.dock._channel_membership(NS(column=lambda **kw: column), self.ctx, self.a)
+        self.assertEqual(labels, [dict(text=child.name, icon='OUTLINER_COLLECTION', translate=False)])
+        self.assertEqual(list(root.objects.values()), [self.a])
+
     def test_same_active_shared_mesh_replacement(self):
         op = self.menu()['LOCK']
         self.ctx.selected_editable_objects = [self.a, self.c]

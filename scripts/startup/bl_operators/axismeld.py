@@ -225,7 +225,7 @@ class AXISMELD_OT_command(Operator):
         # the native press has resolved its target, with no change to selection.
         properties = {}
         if not background:
-            control = control_hotbox.domain(context) if right else None
+            control = control_hotbox.rmb_domain(context) if right else None
             if context.mode in control_hotbox.MODES.values() and not control:
                 return {'PASS_THROUGH'}
             properties['menu_json'] = hotbox_runtime.snapshot(
@@ -524,7 +524,7 @@ class AXISMELD_OT_hotbox_refresh(Operator):
                     target = control_target.resolve(context, self.control_uid)
                     if target is None:
                         return {'CANCELLED'}
-                shape = control_hotbox.shape_for(target) if target else control_hotbox.domain(context)
+                shape = control_hotbox.shape_for(target) if target else control_hotbox.rmb_domain(context)
                 wm.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(
                     context, include_empty_rmb=True, include_workflows=False,
                     component_actions=True, control_shape=shape, control_target=target)

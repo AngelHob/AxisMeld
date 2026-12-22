@@ -310,7 +310,12 @@ class Meshes : Overlay {
                      state.clipping_plane_count);
       pass.shader_set(res.shaders->mesh_edit_edge.get());
       pass.push_constant("do_smooth_wire", do_smooth_wire);
-      pass.push_constant("use_vertex_selection", select_vert_);
+      /* The Maya layout shows influence on points. Interpolating endpoint selection
+       * along a wire would suggest a falloff even with proportional editing off. */
+      const DRWContext *ctx = DRW_context_get();
+      const bool solid_edges = ctx->mode == DRWContext::VIEWPORT && ctx->evil_C &&
+                               ED_view3d_axismeld_maya_panel(ctx->evil_C);
+      pass.push_constant("use_vertex_selection", select_vert_ && !solid_edges);
       mesh_edit_common_resource_bind(pass, backwire_opacity, edge_ndc_offset_);
     }
     {

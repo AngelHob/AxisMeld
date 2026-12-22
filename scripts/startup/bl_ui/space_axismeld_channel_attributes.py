@@ -19,11 +19,23 @@ def reset():
     _pages.clear()
 
 
+# These attributes belong to the bundled CAD store, including the serialized shape.
+# Exclude exact keys before reading values. Artists may also use the nproto_ prefix.
+_CAD_STORAGE = frozenset({
+    'nproto_brep', 'nproto_disp', 'nproto_hist', 'nproto_msig', 'nproto_rev',
+    'nproto_waits', 'nproto_natural', 'nproto_untrimmed', 'nproto_tex',
+    'nproto_base', 'nproto_stack', 'nproto_flipped', 'nproto_build_key',
+    'nproto_feature_synced', 'nproto_place', 'nproto_home', 'nproto_peek', 'nproto_pending',
+})
+
+
 def _properties(target):
     registered = target.bl_rna.properties
-    return tuple(key for key, value in target.items()
-                 if key and not key.startswith('_') and isinstance(value, (float, int, bool, str)) and
-                 registered.get(key) is None)
+    cad_surface = (getattr(target, 'type', None) == 'MESH' and
+                   all(key in target for key in ('nproto_brep', 'nproto_disp', 'nproto_rev')))
+    return tuple(key for key in target.keys()
+                 if key and not key.startswith('_') and not (cad_surface and key in _CAD_STORAGE) and
+                 registered.get(key) is None and isinstance(target[key], (float, int, bool, str)))
 
 
 def _page(token, keys):

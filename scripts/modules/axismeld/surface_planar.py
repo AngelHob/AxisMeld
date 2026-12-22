@@ -119,7 +119,7 @@ def _triangles(coords, controls):
 class AXISMELD_OT_surface_planar_polygon(bpy.types.Operator):
     bl_idname = 'axismeld.surface_planar_polygon'
     bl_label = 'Planar Polygon from Closed Curve'
-    bl_options = {'REGISTER', 'UNDO'}
+    bl_options = {'INTERNAL', 'UNDO'}
 
     resolution: bpy.props.IntProperty(default=0, min=0, max=1024, options={'HIDDEN', 'SKIP_SAVE'})
     flip_normals: bpy.props.BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})

@@ -14,6 +14,8 @@ from axismeld.workflows.animation import NATIVE_MENUS as _ANIMATION_MENUS
 from axismeld.workflows import rendering as _rendering
 from axismeld.workflows.workspaces import WORKSPACE_MENU, WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
+from axismeld import application_actions, application_fx, application_menu, application_subjects
+from . import space_axismeld_application as application_ui
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import menu_repeat, popup_choices, viewport_hud, object_partitions, vertex_bake_sets
 from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor, menubar_actions, window_channel_control,
@@ -59,6 +61,10 @@ def _index(nodes):
         _NODES[node['id']] = node
         _index(node.get('children', ()))
 
+# Old user shelves and detached menus still reference the pre-migration row IDs.
+# Index those first, then prefer the current visible projection for every shared ID.
+_index(_CATALOG['menus'])
+_APPLICATION_SETS = application_menu.install(_CATALOG, (application_actions, application_subjects, application_fx))
 _index(_CATALOG['menus'])
 
 
@@ -579,6 +585,9 @@ def _root_menu(layout, identifier, *, host=None, context=None, **kwargs):
     node = _NODES[identifier]
     name = host or _MENU_NAMES[identifier]
     layout = menu_repeat.mark_title(layout, context, identifier, name)
+    if 'label_zh' in node:
+        layout.menu(name, text=application_ui.title(context, node), translate=False, **kwargs)
+        return
     if identifier == _rendering.ENGINE_MENU:
         layout.menu(_MENU_NAMES[identifier], text=_engine_title(context), translate=False, **kwargs)
         return
@@ -635,19 +644,45 @@ def draw_menu_sets_entry(layout, context):
         layout.menu('AXISMELD_MT_workspace_menu_sets', text='Maya Menu Sets', icon='FILE_FOLDER')
 
 
+_SECTION_HEIGHT = .5
+_RULE_HEIGHT = .3
+
+
+def section_row(layout, context):
+    """Only named section headings get a half-row and the compact native font."""
+    from .space_axismeld_layout import is_maya_panel
+    row = layout.row()
+    if is_maya_panel(context):
+        row.scale_y = _SECTION_HEIGHT
+        row.context_string_set('axismeld_menu_section', '1')
+    return row
+
+
+def menu_row_units(node, *, compact):
+    """Estimate the same heights for popup columns and the detached window."""
+    if node['kind'] == 'separator':
+        if not node.get('label'):
+            return _RULE_HEIGHT
+        return _SECTION_HEIGHT if compact else 1
+    if node['kind'] == 'native_group':
+        return max(1, node.get('row_count_hint', 1))
+    return 1
+
+
 def menu_columns(nodes, context, *, grip=False):
     """Preserve every item and divider; divide only this menu's current level."""
     scale = max(.5, context.preferences.system.ui_scale)
     available = max(3, (context.window.height / scale - 100) / 22 - (.55 if grip else 0))
+    from .space_axismeld_layout import is_maya_panel
+    compact = is_maya_panel(context)
     columns, column, height = [], [], 0
     for index, node in enumerate(nodes):
-        cost = (max(1, node.get('row_count_hint', 1)) if node['kind'] == 'native_group' else
-                .3 if node['kind'] == 'separator' and not node.get('label') else 1)
+        cost = menu_row_units(node, compact=compact)
         reserve = cost
         if node['kind'] == 'separator' and node.get('label'):
             # A named divider is a group heading, not an orphanable last row.
             for following in nodes[index + 1:]:
-                reserve += .3 if following['kind'] == 'separator' and not following.get('label') else 1
+                reserve += menu_row_units(following, compact=compact)
                 if following['kind'] != 'separator':
                     break
         if column and height + reserve > available:
@@ -1322,7 +1357,16 @@ def _command_button(layout, side, **kwargs):
     return layout.operator(AXISMELD_OT_menubar_execute.bl_idname, **kwargs)
 
 
-def _draw_item(layout, context, node, *, command_button=_command_button):
+def _draw_item(layout, context, node, *, command_button=_command_button, cache=None):
+    kind = node['kind']
+    if kind in {'subject', 'fx'}:
+        provider = application_subjects if kind == 'subject' else application_fx
+        provider.draw(layout, context, node['command'], node['label'], cache=cache)
+        return
+    if kind in {'application_native', 'application_tools', 'gesture', 'open_cad', 'cad',
+                'normal_toolkit', 'normal_transfer'}:
+        application_ui.draw(layout, context, node, cache)
+        return
     if node.get('id') == 'maya.common.edit.recent_commands_list' and enabled(context):
         layout.menu(AXISMELD_MT_recent_commands.bl_idname, text=node['label'],
                     text_ctxt=_caption_context(node), icon='TIME')
@@ -1331,7 +1375,6 @@ def _draw_item(layout, context, node, *, command_button=_command_button):
             set_management.route(getattr(context, 'mode', '')) is not None):
         _quick_entry(layout, context, node)
         return
-    kind = node['kind']
     if kind in {'disabled', 'native_group'} and enabled(context):
         from axismeld.uv_editor import viewport
         if viewport.handles(node):
@@ -1339,9 +1382,21 @@ def _draw_item(layout, context, node, *, command_button=_command_button):
             if viewport.draw_item(layout, context, node, caption):
                 return
     if kind == 'nurbs_panel':
-        op = layout.operator('axismeld.dock_page', text=node['label'], icon=node['icon'], translate=False)
-        op.page = node['label']
-        op.token = menubar_runtime.source_token(context)
+        from . import space_axismeld_cad as cad, space_axismeld_dock as dock
+        source = menubar_runtime.resolve_source(context)
+        active = False
+        if source and dock.nurbs_available():
+            with menubar_runtime._override(source):
+                active = cad.active(bpy.context)
+        row = layout.row()
+        row.enabled = active
+        if active:
+            op = row.operator('axismeld.dock_page', text=node['label'], icon=node['icon'], translate=False)
+            op.page = node['label']
+            op.token = menubar_runtime.source_token(context)
+        else:
+            op = command_button(row, 'BODY', text=node['label'], icon=node['icon'], translate=False)
+            op.kind, op.key, op.token, op.reason = 'disabled', '', '', 'Enter CAD Mode in the source viewport first'
         return
     if kind == 'engine_selector':
         layout.prop_menu_enum(context.scene.render, 'engine', text=node['label'], icon=_icon(node))
@@ -1385,7 +1440,9 @@ def _draw_item(layout, context, node, *, command_button=_command_button):
             options.threshold, options.keep_strongest, options.normalize_after = .01, True, True
         return
     if kind == 'animation_native':
-        layout.menu(node['host'], text=node['label'], icon=_icon(node))
+        row = layout.row()
+        row.enabled = context.mode in node['modes']
+        row.menu(node['host'], text=node['label'], icon=_icon(node))
         return
     if kind == 'rigging_native':
         from bl_ui import space_axismeld_native_rigging
@@ -1398,14 +1455,14 @@ def _draw_item(layout, context, node, *, command_button=_command_button):
         return
     if kind == 'separator':
         if node.get('label'):
-            row = layout.row()
+            row = section_row(layout, context)
             row.enabled = False
-            from .space_axismeld_layout import is_maya
-            if is_maya(context):
-                row.context_string_set('axismeld_menu_section', '1')
-            row.label(text=node['label'], text_ctxt=_caption_context(node))
+            if 'label_zh' in node:
+                row.label(text=application_ui.title(context, node), translate=False)
+            else:
+                row.label(text=node['label'], text_ctxt=_caption_context(node))
         else:
-            layout.separator(factor=.3)
+            layout.separator(factor=_RULE_HEIGHT)
         return
     row = layout.row(align=True)
     if node.get('id') in WORKSPACE_ROWS and enabled(context):
@@ -1426,7 +1483,10 @@ def _draw_item(layout, context, node, *, command_button=_command_button):
         if modeling_workspace(context):
             menu = _COMPONENT_MENU_HOSTS.get(node['id'], menu)
         title = menu_repeat.mark_title(row, context, node['id'], menu)
-        title.menu(menu, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
+        if 'label_zh' in node:
+            title.menu(menu, text=application_ui.title(context, node), translate=False, icon=_icon(node))
+        else:
+            title.menu(menu, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
     elif kind == 'native':
         with _search_names(row, context, node, node['label']):
             menubar_native.draw_native(row, context, node['native_key'], text=node['label'], icon=_icon(node),
@@ -1549,11 +1609,6 @@ def _menu_nodes(context, identifier):
     # Keep old shelf IDs in _NODES. The two native history rows own the drag targets.
     nodes = [n for n in _NODES[identifier].get('children', ())
              if n['id'] not in {'menubar.command.edit.repeat_native', 'menubar.command.edit.adjust_last_operation'}]
-    if identifier == 'modeling.curves' and enabled(context):
-        from . import space_axismeld_dock as dock
-        if dock.nurbs_available():
-            nodes.append(dict(kind='nurbs_panel', id='axismeld.curves.nurbs_proto',
-                              label=dock.NURBS_PAGE, icon='CURVE_NCURVE'))
     if identifier == menubar_actions.ANIMATION_MENU:
         return menubar_actions.clip_rows(nodes)
     if identifier == WORKSPACE_MENU and enabled(context):
@@ -1584,12 +1639,12 @@ def _menu_nodes(context, identifier):
     if identifier == _TEST_RESOLUTION and getattr(context, 'scene', None):
         return list(_resolution_rows(nodes, context.scene.render))
     native = _ANIMATION_MENUS.get(identifier)
-    if native and _manual_set(context) == 'ANIMATION' and getattr(context, 'mode', '') in native[0]:
+    if native and (_style(context) == 'ANIMATION' or _manual_set(context) == 'ANIMATION'):
         # Reuse the Object and Pose menus, including all native polls and add-on hooks.
         # Leave the shared catalog and every Maya placeholder intact.
-        _, host, label, icon = native
+        modes, host, label, icon = native
         first = 1 if nodes and nodes[0]['kind'] == 'separator' else 0
-        nodes.insert(first, {'kind': 'animation_native', 'host': host, 'label': label, 'icon': icon})
+        nodes.insert(first, {'kind': 'animation_native', 'host': host, 'label': label, 'icon': icon, 'modes': modes})
     return nodes
 
 
@@ -1619,6 +1674,7 @@ def draw_menu(layout, context, identifier):
     scale = max(.5, context.preferences.system.ui_scale)
     blf.size(0, context.preferences.ui_styles[0].widget.points * scale)
     source = '' if getattr(context, 'is_menu_search', False) else menubar_runtime.source_token(context)
+    cache = {}
     for nodes in columns:
         column = container.column()
         if source:
@@ -1626,16 +1682,17 @@ def draw_menu(layout, context, identifier):
             column.context_string_set('axismeld_repeat_token', source)
         # Measure the widget font, including separate semantic/state/option cells;
         # character counts do not predict a proportional caption's width.
-        widths = [blf.dimensions(0, iface(node.get('label', ''), _caption_context(node)))[0] / scale + 48 +
+        widths = [blf.dimensions(0, application_ui.title(context, node) if 'label_zh' in node else
+                                 iface(node.get('label', ''), _caption_context(node)))[0] / scale + 48 +
                   (24 if node.get('options') else 0) +
                   (20 if node.get('indicator') else 0) for node in nodes]
         # Command and native rows also contain live shortcut text. Their
         # native width estimate includes those cells; a caption-only override
         # would shrink them (for example Save As + Shift Ctrl S).
-        if not any(node['kind'] in {'command', 'native', 'native_group', 'rigging_native'} for node in nodes):
+        if not any(node['kind'] in {'command', 'native', 'native_group', 'rigging_native', 'gesture'} for node in nodes):
             column.ui_units_x = max(widths, default=100) / 20
         for node in nodes:
-            _draw_item(column, context, node)
+            _draw_item(column, context, node, cache=cache)
 
 
 def _workspace_context(node):
@@ -1661,7 +1718,7 @@ def draw_bar(layout, context):
         return False
     layout.prop(context.window_manager, 'axismeld_menubar_set', text='')
     menu_set = getattr(context.window_manager, 'axismeld_menubar_set', 'MODELING')
-    for identifier in _CATALOG['sets'].get(menu_set, _CATALOG['sets']['MODELING']):
+    for identifier in _APPLICATION_SETS.get(menu_set, _APPLICATION_SETS['MODELING']):
         # Category captions follow a native application menu bar. Semantic icons
         # remain on every submenu and function inside the popup.
         _root_menu(layout, identifier, context=context)
@@ -1697,7 +1754,7 @@ class AXISMELD_MT_workspace_menu_sets(Menu):
 
 def _set_menu_class(key):
     def draw(self, context):
-        for identifier in _CATALOG['sets'][key]:
+        for identifier in _APPLICATION_SETS[key]:
             _root_menu(self.layout, identifier, context=context, icon='FILE_FOLDER')
     return type('AXISMELD_MT_workspace_set_' + key, (Menu,), {
         '__module__': __name__, 'bl_label': _SET_LABELS[key], 'draw': draw,
@@ -1811,6 +1868,7 @@ classes = ((*palette.classes, *menu_repeat.classes, *attribute_spreadsheet.class
             AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_pies, AXISMELD_MT_view_more,
             AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
             AXISMELD_OT_quick_set, *space_axismeld_partitions.classes, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
+            *application_ui.classes, *application_subjects.operator_classes(), *application_fx.operator_classes(),
             AXISMELD_OT_mesh_context_menu, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
            tuple(_menu_class(key) for key in _MENU_NAMES) +
            tuple(_set_menu_class(key) for key in _SET_LABELS))

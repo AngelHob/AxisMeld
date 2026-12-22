@@ -306,6 +306,15 @@ static void set_prop_dist(TransInfo *t, const bool with_dist)
   MEM_delete(td_table);
 }
 
+void axismeld_preview_distances(TransInfo *t)
+{
+  sort_trans_data_selected_first(t);
+  set_prop_dist(t, false);
+  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+    MEM_SAFE_DELETE(tc->sorted_index_map);
+  }
+}
+
 /** \} */
 
 /* -------------------------------------------------------------------- */

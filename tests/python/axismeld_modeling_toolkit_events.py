@@ -147,7 +147,16 @@ def test():
             assert runtime.dispatch(ctx, 'display.modeling_toolkit') == {'FINISHED'}
         yield from wait(18)
         check(False)
-        yield from click(round(win.width-78*scale), round(win.height-39*scale))
+        props = next((a for a in win.screen.areas if a.type == 'PROPERTIES' and
+                      dock._properties_view(ctx, a) == area), None)
+        if props:
+            nav = next(r for r in props.regions if r.type == 'NAVIGATION_BAR')
+            assert nav.alignment == 'RIGHT'
+            # The paired Maya layout moves this button from the status line to
+            # the end of the Properties navigation strip (factory 1x, Cube).
+            yield from click(nav.x + nav.width // 2, win.height - 623)
+        else:
+            yield from click(round(win.width-78*scale), round(win.height-39*scale))
         yield from wait(15)
         check(True)
 
@@ -173,17 +182,19 @@ def test():
         return mesh.use_mirror_x, mesh.use_mirror_y, mesh.use_mirror_z
 
     before = axes()
-    for index, x in enumerate((93, 150, 208)):
+    for index, x in enumerate((58, 80, 102)):
         yield from hit(x, 85)
         assert axes() == tuple(not v if i == index else v for i, v in enumerate(before)), (index, axes())
         yield from hit(x, 85)
         assert axes() == before
     yield from hit(35, 85)
     shot('symmetry-settings')
-    yield from hit(35, 85)
-    yield from hit(35, 454)
-    shot('more')
-    yield from hit(63, 356)
+    for action in ('PRESS', 'RELEASE'):
+        win.event_simulate(type='ESC', value=action, x=ui.x + 35, y=ui.y + ui.height - 85)
+        yield from wait(4)
+    assert axes() == before
+    # Removing the second mesh row moves Multi-Cut up one button height.
+    yield from hit(63, 332)
     tool = ctx.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
     assert tool and tool.idname == 'builtin.knife', tool.idname if tool else None
     assert area.spaces.active.show_region_toolbar == left

@@ -193,9 +193,10 @@ internal static class Maintenance
     const string SelectionManifest = "f95dd686e00f6ab42ff0e2212499d4d511392c55a0a432c3ae81c59f40fe72b3";
 
     // Complete published manifest digests. Apply still checks every file before moving it.
-    // See docs/compatibility/2026-12-21-0.1.1-windows.json and 2026-12-22-0.1.2-windows.json.
+    // See the corresponding versioned Windows receipts under docs/compatibility.
     const string Preview011Manifest = "b9fd4d98031f01f27270daf236df5456fae489ebd8a8dae8bc9c3b53a6571ddd";
     const string Preview012Manifest = "95db72df8ec8aaf78b5c80fa22a365ff06bc8164af59f5a9c3e9437c00af0c54";
+    const string Preview013Manifest = "d4f47b1b1fa446e3f4f2a6b30e7180573d38073343bf5ec26ed9d2970baa5150";
 
     static bool RuntimeFile(string name)
     {
@@ -227,7 +228,8 @@ internal static class Maintenance
             Require(input.Length < limit, "旧版安装清单过大。");
             digest = Hash(input);
             if (registered) Require(Registered("ManifestSha256") == digest, "安装清单已被修改，未更改任何文件。");
-            else trusted = digest == SelectionManifest || digest == Preview011Manifest || digest == Preview012Manifest;
+            else trusted = digest == SelectionManifest || digest == Preview011Manifest ||
+                           digest == Preview012Manifest || digest == Preview013Manifest;
             input.Position = 0;
             var json = new JavaScriptSerializer { MaxJsonLength = limit };
             using (var reader = new StreamReader(input)) build = json.Deserialize<Build>(reader.ReadToEnd());

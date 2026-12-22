@@ -53,10 +53,10 @@ def shot(win, name):
 
 
 @lru_cache(None)
-def glyph(label):
+def glyph(label, size=1):
     scale = prefs.system.ui_scale
     blf.disable(0, blf.WORD_WRAP)
-    blf.size(0, prefs.ui_styles[0].widget.points * scale)
+    blf.size(0, prefs.ui_styles[0].widget.points * scale * size)
     blf.color(0, 1, 1, 1, 1)
     blf.position(0, 4, 10 * scale, 0)
     canvas = imbuf.new((int(blf.dimensions(0, label)[0]) + 16, int(45 * scale)))
@@ -70,9 +70,9 @@ def glyph(label):
     return ink[y.min():y.max()+1, x.min():x.max()+1]
 
 
-def find(screen, label, left=0, bottom=0):
+def find(screen, label, left=0, bottom=0, *, size=1):
     """Locate the rendered glyphs independently of operator labels and layout coordinates."""
-    template = glyph(label)
+    template = glyph(label, size)
     h, w = screen.shape
     gh, gw = template.shape
     assert h >= gh and w >= gw, (label, screen.shape, template.shape)
@@ -152,16 +152,27 @@ def suite():
     yield from wait(22)
 
     screen, left, grip = yield from dropdown(win, 'Create')
-    def edge(label):
-        x, _ = find(screen, label, left)
-        return x - glyph(label).shape[1] // 2
-    aids, management = edge('Construction Aids'), edge('Scene Management')
+    def edge(label, size=1):
+        x, _ = find(screen, label, left, size=size)
+        return x - glyph(label, size).shape[1] // 2
+    aids, management = edge('Construction Aids', .83), edge('Scene Management', .83)
     assert abs(aids - management) <= 3 and aids < edge('NURBS Primitives') - 7 * prefs.system.ui_scale
     yield from escape(win)
 
     screen, left, grip = yield from dropdown(win, 'Windows')
     labels = ('Files and Projects', 'Workspaces', 'General Editors', 'Outliner', 'USD Layer Editor')
-    original = [find(screen, name, left) for name in labels]
+    def locations(image, origin=0):
+        # The application catalog also contains "Outliner Commands" further down.
+        # Resolve the actual editor entry within the same original editor group.
+        lower = find(image, labels[-1], origin)
+        return [find(image[lower[1]:], name, origin, bottom=lower[1]) for name in labels[:-1]] + [lower]
+
+    original = locations(screen, left)
+    heading = find(screen, 'Editors', left, size=.83)
+    assert original[1][1] > heading[1] > original[2][1]
+    # Two normal command centers with a compact heading between them:
+    # one full row plus half a row (and the popup spacing), not two full rows.
+    assert 31 <= (original[1][1] - original[2][1]) / prefs.system.ui_scale <= 37
     assert original[0][1] < grip[1] and all(a[1] > b[1] for a, b in zip(original, original[1:]))
     yield from gesture(win, grip)
     yield from wait(14)
@@ -175,7 +186,8 @@ def suite():
     assert entry.root == 'common.windows'
     print('PALETTE', route, child.width, child.height, flush=True)
     detached = shot(child, 'Windows-detached')
-    points = [find(detached, name) for name in labels]
+    points = locations(detached)
+    assert points[1][1] > find(detached, 'Editors', size=.83)[1] > points[2][1]
     assert all(a[1] > b[1] for a, b in zip(points, points[1:])), points
     # Compare leading edges relative to a separate row, independent of OS window margins.
     for i, name in enumerate(labels):

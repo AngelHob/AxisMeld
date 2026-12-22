@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Pointer-only curve, surface and lattice marking menus. No persistent menu registration."""
 
+from . import cad_hotbox
+
 ROOT = 'context.control_points'
 LIST = 'context.control_menu'
 ROOTS = frozenset({ROOT, LIST})
@@ -24,6 +26,8 @@ _UNSUPPORTED = {
 _COMMAND_ROWS = {root + '.' + key: 'control.' + key
                  for root, keys in ((ROOT, _RING), (LIST, _ACTIONS))
                  for key in keys if key not in _UNSUPPORTED}
+_COMMAND_ROWS.update({(ROOT if row[0] else LIST) + '.' + key: 'control.' + key
+                      for key, row in cad_hotbox.ROWS.items()})
 COMMANDS = frozenset(_COMMAND_ROWS.values())
 _PICKS = {'curve': 'selection.curve_point', 'edit': 'selection.edit_point',
           'isoparm': 'selection.isoparm', 'surface': 'selection.surface_point'}
@@ -41,13 +45,17 @@ def valid_slot(node, parent, depth):
         return not (identifier.startswith((ROOT + '.', LIST + '.')) or node['command'].startswith('control.'))
     prefix, _, key = identifier.rpartition('.')
     if (parent != prefix or depth != 3 or node['children'] or 'indicator' in node or
-            node.get('direction') != (_RING.get(key, (None,))[0] if parent == ROOT else None)):
+            node.get('direction') != (_RING.get(key, cad_hotbox.ROWS.get(key, (None,)))[0] if parent == ROOT else None)):
         return False
     if identifier == LIST + '.sep':
         return node['kind'] == 'separator'
     if parent == ROOT and key in _UNSUPPORTED:
         return node['kind'] == 'disabled'
     return node['kind'] == 'command' and _COMMAND_ROWS.get(identifier) == node['command']
+
+
+def rmb_domain(context):
+    return cad_hotbox.subject(context) or domain(context)
 
 
 def domain(context):
@@ -141,6 +149,9 @@ def attach(context, menus, shape, *, target=None):
     from .hotbox_catalog import _node
     internal = next(root for root in menus if root['id'] == 'internal')
 
+    if shape.startswith('CAD_') and target is None:
+        return cad_hotbox.attach(context, internal, shape)
+
     def row(parent, key, label, **kwargs):
         if target is None or key in {'native', 'object'} or key in _UNSUPPORTED:
             enabled, reason = _available(context, shape, key)
@@ -213,6 +224,8 @@ def run(context, command, source, control_uid=''):
     if _COMMAND_ROWS.get(source) != command:
         return {'CANCELLED'}
     key = command.removeprefix('control.')
+    if key in cad_hotbox.ROWS:
+        return {'CANCELLED'} if control_uid else cad_hotbox.run(context, key.removeprefix('cad_'))
     if control_uid:
         from . import control_target
         if key in {'cv', 'lattice'}:

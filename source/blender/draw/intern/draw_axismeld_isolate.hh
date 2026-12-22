@@ -19,6 +19,7 @@ namespace draw {
 
 enum class IsolateElements { Triangles, Edges, Vertices, FaceDots, Loose };
 
+bool axismeld_face_corners_active(const DRWContext &ctx);
 int axismeld_isolate_session(const DRWContext &ctx);
 uint64_t axismeld_isolate_copy_revision(const DRWContext &ctx);
 bool axismeld_isolate_copy_candidate(const DRWContext &ctx, const Object &evaluated);

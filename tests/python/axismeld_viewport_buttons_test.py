@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
@@ -79,6 +81,39 @@ class ViewportButtonsTest(unittest.TestCase):
         scope['draw_mode_menus'](layout, context, show_uv=False)
         self.assertEqual(items, [name for name in expected if name != 'VIEW3D_MT_uv_map'])
 
+    def test_folded_groups_draw_directly(self):
+        path = ROOT / 'scripts/startup/bl_ui/space_axismeld_panel_bar.py'
+        cls = next(node for node in ast.parse(path.read_text(encoding='utf8')).body
+                   if isinstance(node, ast.ClassDef) and node.name == 'PanelBar')
+        method = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == 'group')
+        scope = {'config': bar}
+        exec(compile(ast.Module([method], type_ignores=[]), str(path), 'exec'), scope)
+        ui = Mock()
+        toolbar = SimpleNamespace(mask=bar.state({})[1], fold=127, has_buttons=False)
+        for index, (_, _, names) in enumerate(bar.GROUPS):
+            self.assertEqual(scope['group'](toolbar, ui, index), visible({}).intersection(names))
+        ui.row.assert_not_called()
+        self.assertNotIn('GRIP_V', ast.unparse(method))
+
+    def test_native_selection_modes(self):
+        path = ROOT / 'scripts/startup/bl_ui/space_axismeld_view.py'
+        method = next(node for node in ast.parse(path.read_text(encoding='utf8')).body
+                      if isinstance(node, ast.FunctionDef) and node.name == '_selection_modes')
+        scope = {}
+        exec(compile(ast.Module([method], type_ignores=[]), str(path), 'exec'), scope)
+        for name in ('select_box', 'select_lasso', 'select_circle', 'move', 'other'):
+            layout, ctx = Mock(), Mock()
+            ctx.mode = 'EDIT_MESH'
+            tool = ctx.workspace.tools.from_space_view3d_mode.return_value
+            tool.idname = 'builtin.' + name
+            scope['_selection_modes'](layout, ctx)
+            if name.startswith('select_'):
+                tool.operator_properties.assert_called_once_with('view3d.' + name)
+                layout.row.return_value.prop.assert_called_once_with(
+                    tool.operator_properties.return_value, 'mode', text='', expand=True, icon_only=True)
+            else:
+                layout.row.assert_not_called()
+
     def test_header_and_color_controls(self):
         path = ROOT / 'scripts/startup/bl_ui/space_axismeld_view.py'
         functions = {node.name: node for node in ast.parse(path.read_text(encoding='utf8')).body
@@ -91,6 +126,9 @@ class ViewportButtonsTest(unittest.TestCase):
         header = functions['draw_buttons']
         self.assertEqual(ast.unparse(header.body[1].body[1]), '_draw_mode_switch(layout, context)')
         self.assertNotIn('object.mode_set', ast.unparse(header))
+        self.assertIn("if context.mode != 'EDIT_MESH':\n        row.template_header_3D_mode()", ast.unparse(header))
+        self.assertLess(ast.unparse(header).index('_selection_modes(layout, context)'),
+                        ast.unparse(header).index('bar = panel_bar.PanelBar(context)'))
         self.assertEqual(ast.unparse(header).count('_draw_mode_switch('), 1)
         self.assertIsInstance(header.body[1], ast.If)
         self.assertEqual(ast.unparse(header.body[1].test), 'not context.space_data.show_region_tool_header')

@@ -11,8 +11,9 @@ from bpy.types import Menu, Operator
 from bpy.app.handlers import persistent
 
 from axismeld import panel_icon_bar, workspace_config as config
-from axismeld.workflows.workspaces import (PRESETS, REMOVE_CURRENT, RETIRED_PRESETS, WORKSPACE_COMMANDS, WORKSPACE_FILES,
-                                          WORKSPACE_MENU, WORKSPACE_ROWS, _file_rows, preset, window_items)
+from axismeld.workflows.workspaces import (ALL_PRESETS, LEGACY_ROWS, PRESETS, REMOVE_CURRENT, RETIRED_PRESETS,
+                                          WORKSPACE_COMMANDS, WORKSPACE_FILES, WORKSPACE_MENU, WORKSPACE_ROWS,
+                                          _file_rows, preset, window_items)
 from . import space_axismeld_layout as general
 from . import space_axismeld_menubar as bar
 from . import space_axismeld_workspace_options as menu_options
@@ -97,7 +98,7 @@ def _builtin(workspace):
     key = workspace.get('axismeld_builtin')
     if isinstance(key, str) and key in RETIRED_PRESETS:
         return ''
-    if isinstance(key, str) and key in PRESETS:
+    if isinstance(key, str) and key in ALL_PRESETS:
         return key
     return 'GENERAL' if workspace.name == 'Maya' else ''
 
@@ -355,7 +356,7 @@ def _restore(context, data, profile=''):
     children = [_packed(item['screen']) for item in saved]
     payload = json.dumps(dict(data['main'], children=children), ensure_ascii=False, separators=(',', ':'))
     key = data.get('builtin')
-    if not isinstance(key, str) or key not in PRESETS:
+    if not isinstance(key, str) or key not in ALL_PRESETS:
         key = ''
     name = profile or data.get('name') or ('Maya ' + key.title() if key != 'GENERAL' else 'Maya')
     if not isinstance(name, str) or not name.strip() or len(name.encode()) > 255:
@@ -543,7 +544,7 @@ _PICKER_ACTIONS = {
 
 
 def _picker_title(context, key):
-    return _t(context, *_PICKER_TITLES.get(key, PRESETS[key]))
+    return _t(context, *_PICKER_TITLES.get(key, ALL_PRESETS[key]))
 
 
 def _label(context, workspace):
@@ -562,8 +563,7 @@ def _label(context, workspace):
     return workspace.name
 
 
-_MODE_SAFE = {'MODELING_EXPERT', 'RENDERING_EXPERT', 'MOTION_GRAPHICS',
-              'HAIR_CURVES', 'HAIR_GROOM', 'INSTANCING', 'SIMULATION'}
+_MODE_SAFE = frozenset(ALL_PRESETS)
 _MODE_BLOCKED = ('This layout requires unpinned workspaces with default mode settings.',
                  '此布局要求两个工作区均未固定场景，且工作区模式设置为默认值。')
 
@@ -604,7 +604,7 @@ def _restore_preset(context, key, menu=''):
 def _apply(context, action, target, name):
     global _load_error
     if action == 'PRESET':
-        if target not in PRESETS:
+        if target not in ALL_PRESETS:
             raise config.WorkspaceError('Unknown workspace preset')
         existing = _instance(target, context.window)
         menu = menu_options.linked(context.window, target)
@@ -965,7 +965,7 @@ def draw_window_item(row, context, node):
                 'HAIR_CURVES': 'CURVES_DATA', 'HAIR_GROOM': 'BRUSH_DATA',
                 'INSTANCING': 'OUTLINER_OB_POINTCLOUD', 'SIMULATION': 'MOD_FLUID'}.get(target, bar._icon(node))
         _button(row.row(align=True), context, action, target, _t(context, *PRESETS[target]), icon)
-        if node.get('options') and target in menu_options.TARGETS:
+        if target in menu_options.TARGETS:
             return menu_options.draw_option(row.row(align=True), context, target)
     else:
         _button(row, context, action, label=bar.iface(node['label'], bar._caption_context(node)),
@@ -977,11 +977,14 @@ def populate_hotbox(context, menu):
     if not general.is_maya(context) or not bar.enabled(context):
         return
     from . import space_axismeld_workspace_exchange as exchange
-    menu['children'] = _file_rows(menu['children'])
+    menu['children'] = [node for node in _file_rows(menu['children'])
+                        if node['id'] not in LEGACY_ROWS and WORKSPACE_ROWS.get(node['id'], ('',))[0] != 'PRESET']
     checked = _checked_preset(context)
     actions = {node['id']: node for node in menu['children']}
     factory = []
     for command, identifier in WORKSPACE_COMMANDS.items():
+        if identifier in LEGACY_ROWS:
+            continue
         if command == REMOVE_CURRENT:
             if identifier in actions:
                 enabled = bool(_bound_record(context))
@@ -1033,7 +1036,7 @@ def dispatch_hotbox(context, command):
         return {'CANCELLED'}
     if command == REMOVE_CURRENT:
         return _remove_after_release(context)
-    action, target = WORKSPACE_ROWS[identifier]
+    action, target = (LEGACY_ROWS if identifier in LEGACY_ROWS else WORKSPACE_ROWS)[identifier]
     if not _route_allowed(context, action):
         return {'CANCELLED'}
     if action == 'FILE':
@@ -1061,6 +1064,8 @@ def draw_menu(layout, context, *, extra=False):
             # The text and gear share one row. Project names can still expand the menu.
             row.ui_units_x = picker_units(context) - 3.25
         if identifier in _MODE_SAFE:
+            if not linked:
+                row = layout.row(align=True)
             row.enabled = _mode_safe(context, identifier)
         title = _t(context, *labels) if extra else _picker_title(context, identifier)
         _button(row, context, 'PRESET', identifier, title, 'CHECKMARK' if identifier == key else 'NONE')
@@ -1076,7 +1081,7 @@ def draw_menu(layout, context, *, extra=False):
             copies.append(workspace)
     if copies:
         layout.separator()
-        layout.label(text=_t(context, 'Project Workspaces', '工程工作区'), translate=False)
+        bar.section_row(layout, context).label(text=_t(context, 'Project Workspaces', '工程工作区'), translate=False)
         for workspace in copies:
             op = layout.operator('axismeld.choose_workspace', text=workspace.name, translate=False,
                                  icon='CHECKMARK' if workspace == context.workspace else 'NONE')

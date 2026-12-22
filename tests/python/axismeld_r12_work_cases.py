@@ -26,7 +26,11 @@ def _hair_groom(api):
         yield from api['wait'](22)
         with api['view']():
             assert not ws._pending and identity() == before, (key, before, identity())
-            assert ws._checked_preset(ctx) == ws.WORKSPACE_ROWS[ws.WORKSPACE_COMMANDS['workspace.' + key]][1]
+            identifier = ws.WORKSPACE_COMMANDS['workspace.' + key]
+            target = (ws.LEGACY_ROWS.get(identifier) or ws.WORKSPACE_ROWS[identifier])[1]
+            assert ws._checked_preset(ctx) == target
+            if identifier in ws.LEGACY_ROWS:
+                assert target not in ws.PRESETS
 
     with api['view']():
         assert ctx.mode == 'OBJECT' and ws._checked_preset(ctx) == 'GENERAL'

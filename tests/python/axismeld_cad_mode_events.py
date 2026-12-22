@@ -9,6 +9,7 @@ import traceback
 import bpy
 
 from bl_ui import space_axismeld_cad as cad
+from axismeld import cad_runtime, menubar_runtime
 
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 ART = Path(os.environ['AXISMELD_TEST_ARTIFACTS']).resolve()
@@ -56,6 +57,45 @@ def suite():
     switch = bpy.ops.axismeld.cad_mode
     with override(area):
         addons = tuple(a.module for a in ctx.preferences.addons)
+        cube = ctx.active_object
+        assert cube.type == 'MESH' and ctx.mode == 'OBJECT'
+        assert bpy.ops.object.mode_set(mode='EDIT') == ok
+        assert switch(enable=True, source=cad._source(ctx)) == ok
+        assert cad.active(ctx) and ctx.edit_object == cube
+    yield from show('VIEW3D_MT_axismeld_modes', 'mesh-cad-modes.png')
+    yield from show('VIEW3D_MT_axismeld_cad_curves', 'mesh-cad-curves.png')
+    yield from show('VIEW3D_MT_axismeld_cad_surfaces', 'mesh-cad-surfaces.png')
+    with override(area):
+        assert switch(enable=False, source=cad._source(ctx)) == ok
+        assert ctx.edit_object == cube and not cad.active(ctx)
+    yield from wait(10)
+    assert bpy.ops.screen.screenshot(filepath=str(ART / 'mesh-restored.png')) == ok
+    with override(area):
+        assert bpy.ops.object.mode_set(mode='OBJECT') == ok
+        assert bpy.ops.axismeld.cad_open(token='stale') == {'CANCELLED'}
+    topbar = next(a for a in win.global_areas if a.type == 'TOPBAR')
+    header = next(r for r in topbar.regions if r.type == 'HEADER')
+    with ctx.temp_override(window=win, area=topbar, region=header):
+        assert bpy.ops.axismeld.cad_open(token=menubar_runtime.source_token(ctx)) == ok
+    yield from wait(12)
+    assert bpy.ops.screen.screenshot(filepath=str(ART / 'cad-topbar.png')) == ok
+    win.event_simulate(type='ESC', value='PRESS', **point)
+    win.event_simulate(type='ESC', value='RELEASE', **point)
+    yield from wait(8)
+    with override(area):
+        assert cad.active(ctx)
+        if cad_runtime.available():
+            assert bpy.ops.axismeld.cad_command('INVOKE_DEFAULT', key='cad_draw_line', source=cad._source(ctx)) == ok
+    yield from wait(8)
+    with override(area):
+        if cad_runtime.available():
+            assert any(op.bl_idname == 'NPROTO_OT_draw_line' for op in win.modal_operators)
+    win.event_simulate(type='ESC', value='PRESS', **point)
+    win.event_simulate(type='ESC', value='RELEASE', **point)
+    yield from wait(8)
+    with override(area):
+        assert not any(op.bl_idname == 'NPROTO_OT_draw_line' for op in win.modal_operators)
+        assert switch(enable=False, source=cad._source(ctx)) == ok
         ctx.view_layer.objects.active = None
         assert switch.poll() and not cad.active(ctx)
     yield from show('VIEW3D_MT_axismeld_modes', 'empty-modes.png')
@@ -79,7 +119,7 @@ def suite():
     yield from show('VIEW3D_MT_axismeld_modes', 'edit-modes.png')
     with override(area):
         assert switch(enable=True, source=cad._source(ctx)) == ok
-    yield from show('VIEW3D_MT_axismeld_modes', 'cad-exit.png')
+    yield from show('VIEW3D_MT_axismeld_modes', 'cad-native-choices.png')
     with override(area):
         assert switch(enable=False, source=cad._source(ctx)) == ok
         assert bpy.ops.object.mode_set(mode='OBJECT') == ok

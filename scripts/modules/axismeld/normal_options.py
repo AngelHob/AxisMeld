@@ -111,4 +111,44 @@ class AXISMELD_OT_normal_options(Operator):
         return {'CANCELLED'}
 
 
-classes = (AXISMELD_OT_normal_options,)
+class AXISMELD_OT_edge_shading(Operator):
+    bl_idname = 'axismeld.edge_shading'
+    bl_label = 'Edge Shading'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    soften: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == 'EDIT_MESH'
+
+    def execute(self, context):
+        changed = False
+        for obj in context.objects_in_mode_unique_data:
+            if obj.type != 'MESH':
+                continue
+            mesh = obj.data
+            bm = bmesh.from_edit_mesh(mesh)
+            touched = False
+            for edge in bm.edges:
+                if edge.hide or not edge.select:
+                    continue
+                if self.soften:
+                    for face in edge.link_faces:
+                        if face.smooth or face.hide:
+                            continue
+                        # Flat shading already split every boundary normal. Preserve those
+                        # splits explicitly except where the user asked for continuity.
+                        for other in face.edges:
+                            if other.hide or not other.select:
+                                other.smooth = False
+                        face.smooth = True
+                edge.smooth = self.soften
+                touched = True
+            if touched:
+                bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
+                changed = True
+        return {'FINISHED'} if changed else {'CANCELLED'}
+
+
+classes = (AXISMELD_OT_normal_options, AXISMELD_OT_edge_shading)

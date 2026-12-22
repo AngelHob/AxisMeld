@@ -122,6 +122,7 @@ void DRW_vertbuf_create_wiredata(gpu::VertBuf *vbo, int vert_len);
 
 void DRW_curve_batch_cache_create_requested(Object *ob, const Scene *scene);
 
+gpu::Batch *DRW_curve_batch_cache_get_surface_isoparms(Curve *cu);
 gpu::Batch *DRW_curve_batch_cache_get_wire_edge(Curve *cu);
 gpu::Batch *DRW_curve_batch_cache_get_wire_edge_viewer_attribute(Curve *cu);
 gpu::Batch *DRW_curve_batch_cache_get_normal_edge(Curve *cu);

@@ -11,7 +11,6 @@ _SOFT = (soft.TOGGLE, soft.VOLUME, soft.SURFACE, soft.GLOBAL)
 _RESET_CURVE = 'toolkit.reset_soft_curve'
 _RESET_RAMP = 'toolkit.reset_soft_ramp'
 _PROJECTED = 'toolkit.projected'
-_PAIR = ('symmetry.object', 'symmetry.topology')
 
 
 def _source(context, token):
@@ -167,26 +166,14 @@ def _mirror_controls(layout, context, button, reading):
     values = {key: reading[field][0] for key, field in symmetry._FIELDS.items() if field in reading}
     mixed = {key for key, flags in values.items() if symmetry._mixed(flags)}
     active = {key for key, flags in values.items() if symmetry._checked(key, flags)}
-    header, body = layout.panel('AXISMELD_PT_toolkit_symmetry', default_closed=True)
-    row = header.row(align=True)
-    row.label(icon='MOD_MIRROR')
+    row = layout.row(align=True)
+    row.alignment = 'LEFT'
+    button(row, symmetry.OPTIONS, '', False, 'MOD_MIRROR')
     axes = row.row(align=True)
-    axes.scale_x = 0.6
+    axes.ui_units_x = 3.3
     for command, axis in symmetry._AXIS_KEYS.items():
         label = axis + '–' if not world and command in mixed else axis
         button(axes, command, label, world == axis if world else command in active)
-    if not body:
-        return
-    column = body.column(align=True)
-    row = column.row(align=True)
-    for key in _PAIR:
-        label = _t(context, *symmetry._LABELS[key])
-        if not world and key in mixed:
-            label += '–'
-        button(row, key, label, not world and key in active)
-    row = column.row(align=True)
-    button(row, symmetry.WORLD, _t(context, 'World (Transform)', '世界（变换）'), bool(world))
-    button(row, symmetry.OPTIONS, '', False, 'PREFERENCES')
 
 
 def draw(layout, context, token, edit):

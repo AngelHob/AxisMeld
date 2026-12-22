@@ -65,7 +65,7 @@ def _mode(obj, mode):
 class AXISMELD_OT_surface_loft_linear(bpy.types.Operator):
     bl_idname = 'axismeld.surface_loft_linear'
     bl_label = 'Linear Loft from Two Open NURBS Profiles'
-    bl_options = {'REGISTER', 'UNDO'}
+    bl_options = {'INTERNAL', 'UNDO'}
 
     def execute(self, context):
         inputs = _profiles(context)

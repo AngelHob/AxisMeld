@@ -43,7 +43,8 @@ def project(ctx, bm):
 def check(ctx, bm, session, count):
     assert len(session.visible) == count, (count, session.visible)
     for key, (x, y, _) in session.visible.items():
-        v = ctx.edit_object.matrix_world @ bm.verts[key[1]].co
+        # Measure the pointer from its displayed corner, not the shared source vertex.
+        v = session.markers[key][2]
         co = ctx.region_data.perspective_matrix @ v.to_4d()
         px, py = (1 + co.x / co.w) * 800, (1 + co.y / co.w) * 600
         offset = Vector((px - x, py - y))
@@ -57,7 +58,17 @@ def check(ctx, bm, session, count):
 
 
 ctx, bm = setup()
+original = tuple(tuple(v.co) for v in bm.verts)
 s = project(ctx, bm)
+# All three faces meeting at each source vertex must own distinct positions.
+for v in bm.verts:
+    corners = [s.markers[f.index, v.index][2] for f in v.link_faces]
+    assert len({tuple(p) for p in corners}) == 3, corners
+    for face, p in zip(v.link_faces, corners):
+        center = face.calc_center_median()
+        assert (p - center.lerp(v.co, fc.FACE_SCALE)).length < 1e-6
+assert tuple(tuple(v.co) for v in bm.verts) == original
+assert len(bm.edges) == 12 and len(bm.faces) == 6
 check(ctx, bm, s, 4)
 assert len({key[0] for key in s.visible}) == 1
 ctx.edit_object.matrix_world = Matrix.Rotation(.55, 4, 'X') @ Matrix.Rotation(.65, 4, 'Y')

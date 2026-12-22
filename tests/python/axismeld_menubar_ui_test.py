@@ -119,7 +119,12 @@ def load_ui():
         nodes.extend(dict(id=row, kind='action', action_key=key, label=actions.ACTIONS[key]['label'])
                      for key, row in editors.items())
         spec=importlib.util.spec_from_file_location('bl_ui.space_axismeld_menubar', UI)
-        mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        mod = importlib.util.module_from_spec(spec)
+        # This row fixture has a single File root. The full five-set composition
+        # and its production root checks run in axismeld_application_menu_test.
+        from axismeld import application_menu
+        with patch.object(application_menu, 'install', side_effect=lambda catalog, _: catalog['sets']):
+            spec.loader.exec_module(mod)
     ui_package.space_axismeld_menubar = mod
     # Keep the same host API for lazy imports during draw and unregister, but
     # release the mock catalog so coverage tests read the actual workspace rows.
@@ -134,6 +139,7 @@ class MenuBarUIContract(unittest.TestCase):
         # draw_grip lazily resolves these siblings. Our mock window has no tagged layout.
         layout = types.ModuleType('bl_ui.space_axismeld_layout')
         layout.is_maya = lambda context: False
+        layout.is_maya_panel = lambda context: layout.is_maya(context)
         lazy[layout.__name__] = layout
         self.enterContext(patch.dict(sys.modules, lazy))
         self.context=types.SimpleNamespace(window_manager=types.SimpleNamespace(keyconfigs=types.SimpleNamespace(active=types.SimpleNamespace(name='Blender')), axismeld_menubar_set='MODELING'), window=types.SimpleNamespace(height=300), preferences=types.SimpleNamespace(system=types.SimpleNamespace(ui_scale=2),ui_styles=[types.SimpleNamespace(widget=types.SimpleNamespace(points=11))]))
@@ -148,6 +154,7 @@ class MenuBarUIContract(unittest.TestCase):
                     with patch.object(layout, 'row', return_value=row):
                         self.ui._draw_item(layout, self.context, {'kind': 'separator', 'label': title})
                     self.assertEqual(row.context_strings, {'axismeld_menu_section': '1'} if maya else {})
+                    self.assertEqual(getattr(row, 'scale_y', 1.0), .5 if maya else 1.0)
                     self.assertEqual(layout.context_strings, {})
                     self.assertEqual(layout.log, [('label', {'text': title, 'text_ctxt': '*'}, False)])
                 layout = Layout()
@@ -416,6 +423,15 @@ class MenuBarUIContract(unittest.TestCase):
         with patch.object(self.ui.menubar_runtime,'state',return_value=('radio',True)):
             self.ui._draw_item(layout,self.context,{'id':'plain','kind':'command','label':'Plain','command':'new','origin':'maya','indicator':''})
         self.assertFalse(any(r[0]=='label' for r in layout.log))
+    def test_half_height_titles_fit_two_groups_in_three_rows(self):
+        layout = sys.modules['bl_ui.space_axismeld_layout']
+        rows = [dict(kind='separator', label='Draw'), dict(kind='action', label='Line'),
+                dict(kind='separator', label='Shape'), dict(kind='action', label='Arc')]
+        for maya in (True, False):
+            with patch.object(layout, 'is_maya', return_value=maya):
+                columns = self.ui.menu_columns(rows, self.context)
+                self.assertEqual(columns, [rows] if maya else [rows[:2], rows[2:]])
+
     def test_group_heading_keeps_next_item_in_same_column(self):
         nodes=[{'id':str(i),'kind':'disabled','label':str(i)} for i in range(2)]
         nodes += [{'id':'title','kind':'separator','label':'Group'}, {'id':'gap','kind':'separator','label':''}, {'id':'child','kind':'disabled','label':'Child'}]

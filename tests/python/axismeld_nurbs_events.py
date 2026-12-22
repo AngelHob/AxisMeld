@@ -117,7 +117,9 @@ def _suite(enable):
     yield from _wait(15)
     view = C.window_manager.nproto_view
     assert C.mode == 'EDIT_CURVE' and view.curve_sel_mode == 'NATIVE'
-    assert dock._current(C.area) == page
+    # A separately enabled upstream extension owns its panels. Only the bundled
+    # runtime scopes its NURBS tab to the originating viewport's CAD mode.
+    assert dock._current(C.area) == (page if enable else dock._MODELING)
     tests['_inputs'](bpy, pkg)
     _grab('native')
     view.curve_sel_mode = 'HULL'

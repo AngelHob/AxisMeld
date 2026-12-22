@@ -73,6 +73,7 @@
 #include "ED_gpencil_legacy.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
+#include "ED_transform.hh"
 #include "ED_view3d.hh"
 
 #include "GPU_capabilities.hh"
@@ -2098,6 +2099,11 @@ static void drw_callbacks_post_scene_view3d(DRWContext &draw_ctx)
     /* Apply state for callbacks. */
     GPU_apply_state();
 
+    if (draw_ctx.object_edit && draw_ctx.object_edit->type == OB_MESH &&
+        !draw::axismeld_face_corners_active(draw_ctx))
+    {
+      ed::transform::axismeld_draw_influence(draw_ctx.evil_C);
+    }
     ED_region_draw_cb_draw(draw_ctx.evil_C, draw_ctx.region, REGION_DRAW_POST_VIEW);
 
     /* View3D XR mirror view. */

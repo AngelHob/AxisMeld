@@ -233,6 +233,9 @@ def _backend(kind, key):
             return viewport_hud
         if key in viewport_actions.COMMANDS:
             return viewport_actions
+        from . import application_actions
+        if key in application_actions.COMMANDS:
+            return application_actions
         if key in CORE_COMMANDS or key in TRANSFORM_OPTIONS:
             from . import adapter
             return adapter

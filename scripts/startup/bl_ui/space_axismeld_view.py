@@ -1232,7 +1232,8 @@ class VIEW3D_MT_axismeld_show(Menu):
         layout.menu('VIEW3D_MT_axismeld_playblast_display',
                     text=_t(context, 'Playblast Display', '拍屏显示'), translate=False)
         layout.separator()
-        layout.label(text=_t(context, 'Viewport Presets', '视口预设'), translate=False)
+        from .space_axismeld_menubar import section_row
+        section_row(layout, context).label(text=_t(context, 'Viewport Presets', '视口预设'), translate=False)
         _filter_item(layout.row(), context, 'ALL')
         _filter_item(layout.row(), context, 'NONE')
         _draw_presets(layout, context)
@@ -1506,6 +1507,8 @@ def _draw_mode_switch(layout, context):
 def draw_menus(layout, context):
     layout.template_header()
     _draw_mode_switch(layout, context)
+    if cad.active(context):
+        return cad.draw_menus(layout, context)
     from .space_view3d import VIEW3D_MT_editor_menus
     row = layout.row(align=True)
     source = repeat.token(context)
@@ -1575,11 +1578,27 @@ def _preview_colors(layout, context, slots):
     transform.prop(view, 'axismeld_preview_transform', text='')
 
 
+def _selection_modes(layout, context):
+    tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+    if not tool or tool.idname not in {'builtin.select_box', 'builtin.select_lasso', 'builtin.select_circle'}:
+        return
+    # Native operator RNA supplies the supported modes, icons, order and current selection.
+    props = tool.operator_properties('view3d.' + tool.idname.removeprefix('builtin.'))
+    row = layout.row(align=True)
+    row.use_property_split = False
+    row.prop(props, 'mode', text='', expand=True, icon_only=True)
+
+
 def draw_buttons(layout, context):
     from .space_view3d import VIEW3D_HT_header
     if not context.space_data.show_region_tool_header:
         layout.template_header()
         _draw_mode_switch(layout, context)
+        if cad.active(context):
+            cad.draw_menus(layout, context)
+    if cad.active(context):
+        return cad.draw_buttons(layout, context)
+    _selection_modes(layout, context)
     bar = panel_bar.PanelBar(context)
     if bar.show_camera:
         layout.separator(type='LINE', factor=1.6)
@@ -1640,14 +1659,16 @@ def draw_buttons(layout, context):
     slots = bar.group(row, 5)
     controls.update(slots)
     bar.command(row, slots, 'components', viewport_actions.XRAY_COMPONENTS, 'RESTRICT_SELECT_OFF')
-    # Keep component selection and paint masks in the native mode template.
-    row.template_header_3D_mode()
+    # Keep the native paint masks, but leave mesh component switching to menus and shortcuts.
+    if context.mode != 'EDIT_MESH':
+        row.template_header_3D_mode()
 
     # Keep only the native transform controls between the two flexible separators.
     layout.separator_spacer()
     VIEW3D_HT_header.draw_xform_template(layout, context)
     layout.separator_spacer()
     colors = layout.row(align=True)
+    colors.context_string_set('axismeld_panel_group', '6')
     _preview_colors(colors, context, bar.group(colors, 6))
     VIEW3D_HT_header.draw_viewport_controls(layout, context, slots=controls, panel_bar=bar)
 

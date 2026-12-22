@@ -6,7 +6,7 @@ from pathlib import Path
 import bpy
 from bpy.types import Menu, Operator
 from bpy.props import BoolProperty, IntProperty, StringProperty
-from axismeld import shelf_config, menubar_runtime, pane_shelf, popup_choices
+from axismeld import cad_commands, shelf_config, menubar_runtime, pane_shelf, popup_choices
 from . import space_axismeld_menubar as bar
 from . import space_axismeld_shelf_marking as shelf_marking
 from .space_axismeld_layout import _PRIMITIVES, _TOOLS, _TARGETS, _SHELVES, _t, _button, is_maya
@@ -76,7 +76,7 @@ class _ShelfActions(set):
             primary = 'selection.toggle_component'
         elif key in {'move', 'rotate', 'scale'}:
             primary = 'transform.' + key
-        elif key in _PRIMITIVES:
+        elif key in _PRIMITIVES and key not in cad_commands.ITEMS:
             primary = 'mesh.create_' + key
         return (_POPUP.keys() & menubar_runtime.CORE_COMMANDS) - {primary}
 
@@ -575,6 +575,10 @@ def _bindable(key):
     if not key.startswith('#'):
         return True
     command = _COMMANDS[key].get('command')
+    if key.startswith('#application.command.') and command in _PANEL_KEYS:
+        # Keep both source IDs for drag and drop, but offer a single assignment.
+        if _search_command(_PANEL_KEYS[command], command):
+            return False
     return bool(command and _search_command(key, command))
 
 
@@ -1674,7 +1678,7 @@ class AXISMELD_MT_shelf_copy(Menu):
             if compact:
                 search(f'{number:02d}  {_title(context, tab)}  ({len(keys)})…', tab)
                 continue
-            self.layout.label(text=_title(context, tab), translate=False)
+            bar.section_row(self.layout, context).label(text=_title(context, tab), translate=False)
             for index, item in keys:
                 op = self.layout.operator('axismeld.shelf_drop', text=_label(item, context), translate=False)
                 op.key = shelf_config.action(item)
@@ -1759,8 +1763,10 @@ class AXISMELD_MT_shelf_navigation(Menu):
 # defaults, or the user has removed the last copy from a personal page.
 _ADD_GROUPS = (
     ('Tools', '工具', tuple(_TOOLS)),
-    ('Create and View', '创建与视图', tuple(_PRIMITIVES)),
+    ('Create and View', '创建与视图', tuple(k for k in _PRIMITIVES if k not in cad_commands.ITEMS)),
     ('Editors', '编辑器', tuple('@' + key for key in _TARGETS)),
+    ('CAD Curves', 'CAD 曲线', tuple(k for k in cad_commands.CURVES if k != '|')),
+    ('CAD Surfaces', 'CAD 曲面', tuple(k for k in cad_commands.SURFACES if k != '|')),
 )
 
 

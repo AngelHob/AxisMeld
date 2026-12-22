@@ -96,10 +96,38 @@ def suite():
             event('MOUSEMOVE', 'NOTHING')
             yield from settle()
             artifacts = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', root))
-            if not (artifacts / 'component-uv-list.png').exists():
-                with override():
-                    bpy.ops.screen.screenshot(filepath=str(artifacts / 'component-uv-list.png'))
+            yield from settle()  # Pass the 140 ms stationary dwell and a second draw.
             check(modals().count('VIEW3D_OT_axismeld_hotbox') == 1, 'UV must retain the same RMB session')
+            if delta in ('UV', 'Shell'):
+                with override():
+                    path = artifacts / 'component-uv-ring.png'
+                    bpy.ops.screen.screenshot(filepath=str(path))
+                image = bpy.data.images.load(str(path), check_existing=False)
+                try:
+                    width, height = image.size
+                    pixels = np.asarray(image.pixels[:], dtype=np.float32).reshape(height, width, 4)
+                    boxes = observed_menu_rectangles(menu_background_mask(pixels), 35*scale, 13*scale)
+                    near = [r for r in boxes if abs((r[0]+r[2])/2-pos[0]) < 245*scale and
+                            abs((r[1]+r[3])/2-pos[1]) < 95*scale and r[3]-r[1] <= 27*scale]
+                    check(len(near) == 2, 'Expected just UV and UV Shell, found ' + repr(near))
+                    check(not any(r[2]-r[0] > 80*scale and r[3]-r[1] > 100*scale and
+                                  abs((r[0]+r[2])/2-pos[0]) <= 350*scale for r in boxes),
+                          'Parent companion list is visible in UV ring')
+                    x0,y0,x1,y1 = sorted(near, key=lambda r: r[1])[int(delta == 'UV')]
+                    pos[:] = (round((x0+x1)/2), round((y0+y1)/2))
+                finally:
+                    bpy.data.images.remove(image)
+                event('MOUSEMOVE', 'NOTHING')
+                yield from settle()
+                with override():
+                    bpy.ops.screen.screenshot(filepath=str(artifacts / ('component-uv-' + delta + '.png')))
+                event(trigger, 'RELEASE')
+                yield from settle()
+                check(not modals(), 'UV release left handlers: ' + str(modals()))
+                return
+            # The parent is hidden. Retract to the original physical press before choosing a sibling.
+            event('MOUSEMOVE', 'NOTHING', (0, 0))
+            yield from settle()
         # PRESS/GPU pick and physical-origin cancellation stay at (cx, cy).
         # Only visible target coordinates follow the actually rendered composition.
         if companion_row is not None:
@@ -147,6 +175,18 @@ def suite():
             event('ESC', 'RELEASE')
         event(trigger, 'RELEASE')
         yield from settle()
+        if delta in {'SW', 'SW-outer'} and not cancel:
+            from axismeld import face_corners
+            check(modals() == ['AXISMELD_OT_face_corners'] and face_corners._session is not None,
+                  'Vertex Face should take exclusive ownership after RMB: ' + str(modals()))
+            check(bpy.context.mode == 'EDIT_MESH', 'Vertex Face should enter Edit Mode')
+            event('ESC')
+            yield from settle()
+            event('ESC', 'RELEASE')
+            yield from settle()
+            check(face_corners._session is None and bpy.context.mode == 'OBJECT',
+                  'Esc should close Vertex Face and restore Object Mode')
+            print('PASS Vertex Face entry and Esc restoration', delta, flush=True)
         check(not modals(), 'component release left handlers: ' + str(modals()))
     with override():
         check(adapter.available(bpy.context, 'mode.object')[0], 'idempotent Object Mode must be available')
@@ -159,6 +199,14 @@ def suite():
         yield from gesture(delta)
         check(bpy.context.mode == 'EDIT_MESH' and tuple(bpy.context.tool_settings.mesh_select_mode) == mask,
               'RMB direction must select the specified component mode')
+    yield from gesture('Shell', via_uv=True)
+    ts = bpy.context.tool_settings
+    check(ts.use_uv_select_sync and ts.use_uv_select_island and tuple(ts.mesh_select_mode) == (False, False, True),
+          'RMB E then S should activate the UV Shell mask')
+    yield from gesture('UV', via_uv=True)
+    check(not ts.use_uv_select_island and tuple(ts.mesh_select_mode) == (True, False, False)
+          and ts.uv_sticky_select_mode == 'SHARED_LOCATION', 'RMB E then E should activate UV points')
+    print('PASS UV Shell and UV point masks from the two-button ring', flush=True)
     yield from gesture('NE', via_uv=True)
     check(bpy.context.mode == 'OBJECT', 'RMB via UV must still enter Object Mode on visible NE')
     yield from gesture('W', via_uv=True)
@@ -177,7 +225,7 @@ def suite():
               'Empty NW, origin or Esc after UV must not change component mode')
     yield from gesture('NE-outer', via_uv=True, release_only=True)
     check(bpy.context.mode == 'OBJECT', 'RMB via UV to outer NE on release must enter Object Mode')
-    print('PASS UV list to visible and outer sibling, final release, origin, Multi, missing NW and Esc', flush=True)
+    print('PASS UV ring return to visible and outer sibling, final release, origin, Multi, missing NW and Esc', flush=True)
     yield from gesture('N')
     check(bpy.context.mode == 'EDIT_MESH', 'N must restore mesh edit mode')
     yield from gesture('NE')
@@ -186,7 +234,7 @@ def suite():
     check(bpy.context.mode == 'OBJECT', 'NE must remain Object Mode on repeated gesture')
     for delta, cancel in [((0,0),False), ('N',True), ('E',False), ('SW',False)]:
         yield from gesture(delta,cancel)
-        check(bpy.context.mode == 'OBJECT', 'center/Esc/disabled directions must not execute')
+        check(bpy.context.mode == 'OBJECT', 'Center, Esc, unselected UV branch or cancelled Vertex Face must preserve Object Mode')
     print('PASS RMB component directions, consecutive gestures, Object Mode idempotence, center/Esc/placeholders', flush=True)
     for delta, mask in [('W-outer', (True,False,False)), ('N-outer', (False,True,False)),
                         ('S', (False,False,True))]:
@@ -217,7 +265,7 @@ def suite():
     check(bpy.context.mode == 'OBJECT', 'RMB outer NE stroke must enter Object Mode')
     for delta in ['NW-outer', 'E-outer', 'SW-outer']:
         yield from gesture(delta)
-        check(bpy.context.mode == 'OBJECT', 'RMB missing/disabled outer direction must not select neighbour')
+        check(bpy.context.mode == 'OBJECT', 'RMB missing or cancelled outer direction must not select neighbour')
     print('PASS RMB unobstructed extended directions, S main-row release, companion separator cancellation and missing NW occlusion', flush=True)
     yield from gesture('SE-outer')
     check_multi('SE outer from object')

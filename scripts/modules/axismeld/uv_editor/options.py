@@ -438,4 +438,41 @@ def extra_options(self, context):
         button(layout, context, op.action, value=1, text=t(context, 'Use Move Step', '使用移动步长分布'))
 
 
-classes = (AXISMELD_OT_uv_options, AXISMELD_OT_uv_button)
+class AXISMELD_OT_uv_marking_selection(Operator):
+    """Select a component mask or convert the current selection in the originating viewport"""
+    bl_idname = 'axismeld.uv_marking_selection'
+    bl_label = 'UV Component Selection'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    row: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        from axismeld.context_hotbox import UV_MASKS, UV_ROWS
+        from . import selection, viewport
+        from .geometry import mesh_busy
+        key = UV_ROWS.get(self.row)
+        ob = context.active_object
+        if (not key or getattr(context.area, 'type', '') != 'VIEW_3D' or
+                getattr(context.region, 'type', '') != 'WINDOW' or mesh_busy(context) or
+                not ob or ob.type != 'MESH' or not ob.is_editable or not ob.data.is_editable or
+                not ob.data.uv_layers.active):
+            return {'CANCELLED'}
+        if self.row in UV_MASKS:
+            if context.mode == 'OBJECT':
+                if not ob.select_get() or not bpy.ops.object.mode_set.poll():
+                    return {'CANCELLED'}
+                if bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='EDIT') != {'FINISHED'}:
+                    return {'CANCELLED'}
+            if context.mode != 'EDIT_MESH':
+                return {'CANCELLED'}
+            return selection.select_mask(context, key, 0)
+        if not viewport.ready(context, 'to_shell'):
+            return {'CANCELLED'}
+        try:
+            return selection.select(context, key, 0)
+        except (ValueError, RuntimeError) as error:
+            self.report({'WARNING'}, str(error))
+            return {'CANCELLED'}
+
+
+classes = (AXISMELD_OT_uv_options, AXISMELD_OT_uv_button, AXISMELD_OT_uv_marking_selection)

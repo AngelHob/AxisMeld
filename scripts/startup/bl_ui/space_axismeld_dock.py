@@ -5,6 +5,7 @@ import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
 from axismeld import channel_actions, channel_mute, menubar_runtime, panel_node_create, popup_choices
+from axismeld import normal_toolkit, normal_transfer
 from . import space_axismeld_attribute_tabs as attribute_tabs
 from . import space_axismeld_attribute_pin as attribute_pin
 from . import space_axismeld_attribute_filter as attribute_filter
@@ -33,6 +34,7 @@ from axismeld.translations import iface, tip
 _CHANNEL = 'Channel Box'
 _ATTRIBUTE = 'Attribute Editor'
 _MODELING = 'Modeling Toolkit'
+NORMAL_PAGE = 'Normal Toolkit'
 _BUTTONS = (
     (_MODELING, 'EDITMODE_HLT', 'Show or hide the Modeling Toolkit'),
     (_ATTRIBUTE, 'PROPERTIES', 'Show or hide the Attribute Editor'),
@@ -46,6 +48,8 @@ _PAGES['Item'] = 'Show the native Item sidebar'
 _PAGES['Sets'] = 'Show selection sets in the source view'
 NURBS_PAGE = 'NURBS Proto'
 _PAGES[NURBS_PAGE] = 'Show NURBS Proto in the source view'
+_PAGES[NORMAL_PAGE] = 'Show Normal Toolkit in the source view'
+_TOOLKITS = {_MODELING, NORMAL_PAGE, NURBS_PAGE}
 _pending = {}
 
 
@@ -117,11 +121,10 @@ def nurbs_available():
 def _show(window, area, page, *, toggle=False):
     if area.type != 'VIEW_3D' or page not in _PAGES or not _sidebar(area):
         return False
-    if page == NURBS_PAGE and not nurbs_available():
-        # A restored workspace can request its saved tab before the first CAD mode entry.
-        from axismeld import cad_runtime
-        if not cad_runtime.ensure() or not nurbs_available():
-            return False
+    if page in _TOOLKITS:
+        with bpy.context.temp_override(window=window, area=area):
+            if not _toolkit_visible(bpy.context, page):
+                return False
     space = area.spaces.active
     key = (window.as_pointer(), window.screen.as_pointer(), area.as_pointer(), space.as_pointer())
     _pending.pop(key, None)
@@ -154,7 +157,8 @@ def _show(window, area, page, *, toggle=False):
                 if target and target.type == 'VIEW_3D' and target.spaces.active.as_pointer() == key[3]:
                     with bpy.context.temp_override(window=owner, area=target):
                         if (is_maya(bpy.context) and not _detached(target, page) and
-                                target.spaces.active.show_region_ui):
+                                target.spaces.active.show_region_ui and
+                                (page not in _TOOLKITS or _toolkit_visible(bpy.context, page))):
                             if _activate(target, page):
                                 _redraw_navigation(owner)
                             elif attempts < 24:
@@ -319,7 +323,7 @@ class AXISMELD_OT_dock_page(Operator):
         if not source:
             return {'CANCELLED'}
         if context.area and context.area.type == 'PROPERTIES' and (
-                (self.page not in _NAV_BUTTONS and self.page != 'Item') or
+                (self.page not in _NAV_BUTTONS and self.page not in {'Item', NURBS_PAGE}) or
                 _properties_view(context, context.area) != source.area):
             return {'CANCELLED'}
         paired = _paired(source.area, self.page)
@@ -348,6 +352,10 @@ def _properties_view(context, props):
 
 
 def _dock_button(cell, context, area, token, page, icon, current):
+    if page == _MODELING and nurbs_available():
+        with context.temp_override(window=context.window.parent or context.window, area=area):
+            if _toolkit_visible(context, NURBS_PAGE):
+                page, icon = NURBS_PAGE, 'CURVE_NCURVE'
     paired = _paired(area, page)
     detached = _detached(area, page)
     active = area.axismeld_outliner_tool_active if paired else page == current or detached
@@ -2549,7 +2557,8 @@ def _direct_collections(root, obj):
 
 
 def _channel_input_groups(root, obj):
-    yield 'OUTLINER_COLLECTION', _direct_collections(root, obj)
+    # The scene root is implicit. An ordinary collection can have the same name.
+    yield 'OUTLINER_COLLECTION', (owner for owner in _direct_collections(root, obj) if owner != root)
     animation = obj.animation_data
     yield 'NLA', animation.nla_tracks if animation else ()
     yield 'MODIFIER', modifier_fields.deformers(obj)
@@ -2562,10 +2571,12 @@ def _channel_membership(layout, context, obj):
     scale = context.preferences.system.ui_scale
     blf.size(0, context.preferences.ui_styles[0].widget.points * scale)
     budget = max(context.region.width - 50 * scale, 1)
-    column = layout.column(align=True)
+    column = None
     for icon, owners in _channel_input_groups(context.scene.collection, obj):
         line = ''
         for owner in owners:
+            if column is None:
+                column = layout.column(align=True)
             name = owner.name
             joined = f'{line}  ·  {name}' if line else name
             if line and blf.dimensions(0, joined)[0] > budget:
@@ -2946,7 +2957,24 @@ class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
             layout.operator('axismeld.properties_window', icon='WINDOW')
 
 
-class VIEW3D_PT_axismeld_modeling(_DockPanel, Panel):
+def _toolkit_visible(context, page):
+    from . import space_axismeld_cad as cad
+    if not is_maya(context):
+        return False
+    if page == NURBS_PAGE:
+        return cad.active(context) and nurbs_available()
+    if page == NORMAL_PAGE and context.mode not in {'OBJECT', 'EDIT_MESH'}:
+        return False
+    return not cad.active(context)
+
+
+class _ToolkitPanel(_DockPanel):
+    @classmethod
+    def poll(cls, context):
+        return _toolkit_visible(context, cls.bl_category)
+
+
+class VIEW3D_PT_axismeld_modeling(_ToolkitPanel, Panel):
     bl_category = _MODELING
     bl_label = 'Modeling Toolkit'
 
@@ -2956,15 +2984,19 @@ class VIEW3D_PT_axismeld_modeling(_DockPanel, Panel):
         toolkit.draw(self.layout, context)
 
 
-class VIEW3D_PT_axismeld_mode_tools(_DockPanel, Panel):
-    bl_category = _MODELING
-    bl_label = 'All Blender Tools'
-    bl_options = {'DEFAULT_CLOSED'}
+class VIEW3D_PT_axismeld_normals(_ToolkitPanel, Panel):
+    bl_category = NORMAL_PAGE
+    bl_label = 'Normal Toolkit'
+    bl_options = {'HIDE_HEADER'}
 
     def draw(self, context):
-        from .space_toolsystem_toolbar import VIEW3D_PT_tools_active
-        self.layout.context_string_set('axismeld_sidebar', _MODELING)
-        VIEW3D_PT_tools_active.draw_cls(self.layout, context, scale_y=1.15)
+        from .space_axismeld_layout import _t
+        for key, english, chinese in normal_toolkit.GROUPS:
+            header, body = self.layout.panel('AXISMELD_PT_normals_' + key, default_closed=False)
+            header.label(text=_t(context, english, chinese), translate=False)
+            if body:
+                body.operator_context = 'INVOKE_REGION_WIN'
+                normal_toolkit.draw(body, context, key)
 
 
 # Area.ui_type names differ from the native Space IDs for these three editors.
@@ -3598,11 +3630,12 @@ class VIEW3D_MT_axismeld_panel_cameras(Menu):
                             text=_t(context, 'Find Camera by Name...', '按名查找摄影机…'),
                             translate=False, icon='VIEWZOOM').source = source
             layout.separator()
+        from .space_axismeld_menubar import section_row
         for kind, en, zh in (('PERSP', 'Perspective', '透视'), ('ORTHO', 'Orthographic', '正交')):
             group = [obj for obj in cameras if obj.data.type == kind]
             if not group:
                 continue
-            layout.label(text=_t(context, en, zh), translate=False)
+            section_row(layout, context).label(text=_t(context, en, zh), translate=False)
             for obj in group:
                 _draw_camera_link(layout, context, obj, source)
 
@@ -3838,7 +3871,8 @@ class VIEW3D_MT_axismeld_panels(Menu):
         view.operator('axismeld.panel_copy', text=iface('Tear Off Copy...'), translate=False,
                       icon='WINDOW').token = _panel_token(context, context.area)
         layout.separator()
-        layout.label(text=_t(context, 'In This Panel', '在当前面板中打开'), translate=False)
+        from .space_axismeld_menubar import section_row
+        section_row(layout, context).label(text=_t(context, 'In This Panel', '在当前面板中打开'), translate=False)
         editors = layout.column()
         editors.enabled = _panel_enabled(context)
         for i, (en, zh, rows) in enumerate(_GROUPS):
@@ -4027,6 +4061,8 @@ classes = (
     PROPERTIES_PT_axismeld_layer_bar,
     PROPERTIES_PT_axismeld_layers,
     VIEW3D_PT_axismeld_attributes,
+    *normal_toolkit.classes,
+    *normal_transfer.classes,
     VIEW3D_PT_axismeld_modeling,
-    VIEW3D_PT_axismeld_mode_tools,
+    VIEW3D_PT_axismeld_normals,
 )

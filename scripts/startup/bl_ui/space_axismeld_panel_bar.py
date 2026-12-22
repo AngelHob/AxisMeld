@@ -69,13 +69,20 @@ def context_menu(layout, context, group):
     _item(layout, context, index, 'RESET_GROUP', _t(context, 'Reset Group Buttons', '恢复此组按钮'), 'LOOP_BACK')
     layout.separator()
     if index != 0 and not config.has_camera_group(mask):
-        # An empty camera group has no handle. Keep both opt-ins reachable from other handles.
+        # Keep both camera opt-ins reachable even when their group is empty.
         for name in ('camera', 'projection'):
             _item(layout, context, 0, 'SLOT', _t(context, *config.BUTTONS[name][1:]),
                   'CHECKBOX_DEHLT', name)
         layout.separator()
+    for i, (en, zh, names) in enumerate(config.GROUPS):
+        if i != index and not any(mask & config.bit(name) for name in names):
+            _item(layout, context, i, 'GROUP', _t(context, 'Show ' + en + ' Buttons', '显示' + zh + '按钮'),
+                  'HIDE_OFF')
     _item(layout, context, index, 'ALL', _t(context, 'Show All Viewport Buttons', '显示全部视窗按钮'), 'ADD')
     _item(layout, context, index, 'RESET', _t(context, 'Restore Compact Toolbar', '恢复精简按钮行'), 'FILE_REFRESH')
+
+
+_BUTTON_GROUP = {name: str(i) for i, (_, _, names) in enumerate(config.GROUPS) for name in names}
 
 
 class PanelBar:
@@ -83,28 +90,26 @@ class PanelBar:
 
     def __init__(self, context):
         self.context = context
-        self.fold, self.mask = config.state(context.workspace)
+        # Legacy fold bits remain serializable. Only explicit button visibility controls drawing.
+        _, self.mask = config.state(context.workspace)
+        self.has_buttons = False
         self.show_camera = config.has_camera_group(self.mask)
         self.token = runtime.source_token(context)
         source = runtime.shortcut_source(context, 'command', actions.PERSP_ORTHO, self.token)
         self.source = source if source and source.area == context.area else None
 
     def group(self, layout, index):
-        handle = layout.row(align=True)
-        handle.ui_units_x = 0.7
-        handle.context_string_set('axismeld_panel_group', str(index))
-        en, zh, names = config.GROUPS[index]
-        handle.context_string_set('axismeld_help', _t(
-            self.context, en + ' · Right-click to choose buttons', zh + ' · 右键选择按钮'))
-        closed = self.fold & (1 << index)
-        handle.enabled = self.context.workspace.is_editable
-        _item(handle, self.context, index, 'FOLD', '', 'TRIA_RIGHT' if closed else 'GRIP_V')
-        if closed:
-            return frozenset()
-        return {name for name in names if self.mask & config.bit(name)}
+        slots = {name for name in config.GROUPS[index][2] if self.mask & config.bit(name)}
+        # The native end section owns these controls. Avoid spacing empty groups twice.
+        if index != 6 and slots.difference({'overlays', 'gizmos', 'shading', 'xray', 'wire'}):
+            if self.has_buttons:
+                layout.separator(factor=0.4)
+            self.has_buttons = True
+        return slots
 
     def button(self, row, name):
         item = row.row(align=True)
+        item.context_string_set('axismeld_panel_group', _BUTTON_GROUP[name])
         item.context_string_set('axismeld_help', _t(self.context, *config.BUTTONS[name][1:]))
         if name in {'grid', 'overlays', 'wire'}:
             item.context_string_set('axismeld_panel_marking', name)

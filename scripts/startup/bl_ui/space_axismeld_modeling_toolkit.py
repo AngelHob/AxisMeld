@@ -175,8 +175,6 @@ _DOMAINS = (
 _MESH = (
     ('mesh.combine_objects', 'Combine', '结合', 'AUTOMERGE_ON'),
     ('mesh.separate_shells', 'Separate', '分离', 'MOD_EDGESPLIT'),
-    ('mesh.subdivision_modifier', 'Subsurf', '细分曲面', 'MOD_SUBSURF'),
-    ('mesh.boolean_difference', 'Active − B', '活动项差集', 'MOD_BOOLEAN'),
 )
 _COMPONENTS = (
     ('mesh.extrude_region', 'Extrude', '挤出', 'ops.mesh.extrude_region_move'),
@@ -189,25 +187,22 @@ _TOOLS = (
     ('tool.mesh_target_weld', 'Target Weld', '目标焊接', 'ops.mesh.axismeld_target_weld'),
     ('tool.mesh_connect', 'Connect Tool', '连接工具', 'ops.mesh.axismeld_connect'),
     ('tool.mesh_crease', 'Crease Tool', '折痕工具', 'ops.mesh.axismeld_crease'),
-    ('mesh.connect_path', 'Connect Vtx', '连接顶点', 'SNAP_EDGE'),
     ('tool.mesh_poly_build', 'Quad Draw', '四边形绘制', 'ops.mesh.axismeld_quad_draw'),
     ('tool.mesh_loopcut', 'Insert Edge Loop', '插入循环边', None),
-    ('tool.mesh_offset_loop', 'Offset Edge Loop', '偏移循环边', None),
 )
 
-# Follow the registered edge slide tool without adding a third button to the grid.
-_FOLLOW = (('tool.mesh_edge_slide', 'Slide Edge', '滑移边', None),
+# Follow active tools from the menu without duplicating their buttons.
+_FOLLOW = (('tool.mesh_offset_loop', 'Offset Edge Loop', '偏移循环边', None),
+           ('tool.mesh_edge_slide', 'Slide Edge', '滑移边', None),
            ('tool.mesh_append', 'Append to Polygon', '附加到多边形', 'ops.mesh.axismeld_append'))
 _SETTINGS = {key: modeling_tool_entries.ENTRIES[key].tool
              for key, *_ in (*_TOOLS, *_FOLLOW) if key in modeling_tool_entries.ENTRIES}
 
 
 @cache
-def _loop_icons():
-    # Resolve the edit tools even when drawing the toolkit in Object Mode.
+def _loop_icon():
     from .space_toolsystem_toolbar import _defs_edit_mesh
-    return {item.idname: item.icon for item in (_defs_edit_mesh.loopcut_slide,
-                                               _defs_edit_mesh.offset_edge_loops_slide)}
+    return _defs_edit_mesh.loopcut_slide.icon
 
 
 def _active_tool(context):
@@ -252,27 +247,18 @@ def _component_option(key):
     return None
 
 
-# Only expose the exact object dialogs paired with the toolkit's existing actions.
-_MESH_DIALOGS = {
-    'mesh.combine_objects': ('axismeld.combine_options', {}),
-    'mesh.subdivision_modifier': ('axismeld.object_modeling_action',
-                                  {'command': 'object.modeling_smooth_options', 'target_uid': ''}),
-    'mesh.boolean_difference': ('axismeld.boolean_options', {'operation': 'DIFFERENCE', 'reverse': False}),
-}
-
-
 @cache
 def _toolkit_option(mode, key):
     if mode == 'EDIT_MESH':
         return _component_option(key)
-    if mode != 'OBJECT' or key not in _MESH_DIALOGS:
+    if mode != 'OBJECT' or key != 'mesh.combine_objects':
         return None
     option = key + '.options'
     spec = modeling_adapter.SPECS.get(option)
     if option not in OPTION_COMMANDS or not spec or len(spec.calls) != 1:
         return None
     call = spec.calls[0]
-    if call.invoke and mode in call.modes and (call.operator, dict(call.kwargs)) == _MESH_DIALOGS[key]:
+    if call.invoke and mode in call.modes and call.operator == 'axismeld.combine_options' and not call.kwargs:
         return option
     return None
 
@@ -332,23 +318,6 @@ def _selection(layout, context, token):
             op.command, op.token, op.hint = key, token, tip(reason or preselection.COMMANDS[key][1])
 
 
-def _xray_options(layout, context, token):
-    # Keep the previous solid/wireframe X-Ray pairing as an explicit display operation.
-    source = menubar_runtime._from_token(context, token, True)
-    if not source or source.area != context.area:
-        return
-    with menubar_runtime._override(source):
-        ctx = bpy.context
-        for key, en, zh in ((selection_depth.TOGGLE, 'Visible Only (X-Ray Off)', '仅可见（关闭透显）'),
-                            (selection_depth.AUTOMATIC, 'X-Ray in Wireframe Only', '仅线框模式透显')):
-            row = layout.row()
-            row.operator_context = 'EXEC_DEFAULT'
-            row.enabled, reason = selection_depth.xray_available(ctx, key)
-            op = row.operator('axismeld.toolkit_mode', text=_t(context, en, zh), translate=False,
-                              depress=selection_depth.xray_state(ctx, key)[1])
-            op.command, op.token, op.hint = key, token, tip(reason) if reason else _t(context, en, zh)
-
-
 @cache
 def _shelf_keys():
     # Resolve once after bl_ui startup. Use the menu's actual IDs, including Maya rows
@@ -372,9 +341,9 @@ def _group(layout, context, status, token, columns, title, commands):
         cell = row.row(align=True) if option else row
         cell.enabled = ok
         if icon is None:
-            icon = _loop_icons()[_SETTINGS[key]]
+            icon = _loop_icon()
             if columns == 2:
-                english = 'Insert Loop' if key == 'tool.mesh_loopcut' else 'Offset Loop'
+                english = 'Insert Loop'
         if option and context.region.width < 144 * context.preferences.system.ui_scale:
             art = {}
         elif icon.startswith('ops.'):
@@ -446,42 +415,41 @@ def _current_settings(layout, context, status, token):
 
 
 def draw(layout, context):
-    from . import space_axismeld_menubar as menus
+    if context.mode not in {'OBJECT', 'EDIT_MESH'}:
+        # Other edit data uses Blender's native proportional edit, never mesh commands.
+        if context.mode.startswith('EDIT_'):
+            settings = context.tool_settings
+            layout.prop(settings, 'use_proportional_edit', text=_t(context, 'Soft Selection', '软选择'),
+                        translate=False)
+            if settings.use_proportional_edit:
+                layout.prop(settings, 'proportional_edit_falloff', text='')
+                layout.prop(settings, 'proportional_size')
+        else:
+            layout.label(text=_t(context, 'Use Object or Edit Mode', '请切换到物体或编辑模式'), translate=False)
+        return
     edit = context.mode == 'EDIT_MESH'
     vertex = edit and tuple(context.tool_settings.mesh_select_mode) == (True, False, False)
     components = list(_COMPONENTS)
     if vertex:
         components[1] = ('mesh.bevel_vertices', 'Bevel Vtx', '顶点倒角', 'ops.mesh.bevel')
     token = menubar_runtime.source_token(context)
-    mesh_mode = edit or context.mode == 'OBJECT'
-    status = _availability(context, token, (_MESH, components, _TOOLS) if mesh_mode else ())
+    status = _availability(context, token, (_MESH, components, _TOOLS))
     if edit:
         _selection(layout, context, token)
-    if mesh_mode:
-        columns = 2 if context.region.width >= 242 * context.preferences.system.ui_scale else 1
-        space_axismeld_toolkit_falloff.draw(layout, context, token, edit)
-        _constraints(layout, context, token, columns)
-        # Use the active transform only. The toolkit's generic source token can fall
-        # back to a different viewport, so let the Tool panel resolve its own origin.
-        tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
-        if tool and tool.idname in {'builtin.move', 'builtin.rotate', 'builtin.scale'}:
-            from .space_toolsystem_toolbar import _defs_transform
-            _defs_transform.draw_step_snap(context, layout, tool.idname.removeprefix('builtin.'), toolkit=True)
-        option_columns = 1 if context.region.width < 312 * context.preferences.system.ui_scale else columns
-        mesh_columns = columns if edit else option_columns
-        _group(layout, context, status, token, mesh_columns, ('Mesh', '网格'), _MESH)
-        component_columns = option_columns if edit else columns
-        _group(layout, context, status, token, component_columns, ('Components', '组件'), components)
-        _group(layout, context, status, token, columns, ('Tools', '工具'), _TOOLS)
-        if edit:
-            _current_settings(layout, context, status, token)
-
-    header, body = layout.panel('AXISMELD_PT_toolkit_more', default_closed=mesh_mode)
-    header.label(text=_t(context, 'More Modeling Commands', '更多建模命令'), translate=False)
-    if body:
-        if edit:
-            body.template_header_3D_mode()
-            _xray_options(body, context, token)
-        col = body.column(align=True)
-        for identifier in menus._CATALOG['modeling_roots']:
-            menus._root_menu(col, identifier, icon='FILE_FOLDER')
+    columns = 2 if context.region.width >= 242 * context.preferences.system.ui_scale else 1
+    space_axismeld_toolkit_falloff.draw(layout, context, token, edit)
+    _constraints(layout, context, token, columns)
+    # Use the active transform only. The toolkit's generic source token can fall
+    # back to a different viewport, so let the Tool panel resolve its own origin.
+    tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+    if tool and tool.idname in {'builtin.move', 'builtin.rotate', 'builtin.scale'}:
+        from .space_toolsystem_toolbar import _defs_transform
+        _defs_transform.draw_step_snap(context, layout, tool.idname.removeprefix('builtin.'), toolkit=True)
+    option_columns = 1 if context.region.width < 312 * context.preferences.system.ui_scale else columns
+    mesh_columns = columns if edit else option_columns
+    _group(layout, context, status, token, mesh_columns, ('Mesh', '网格'), _MESH)
+    component_columns = option_columns if edit else columns
+    _group(layout, context, status, token, component_columns, ('Components', '组件'), components)
+    _group(layout, context, status, token, columns, ('Tools', '工具'), _TOOLS)
+    if edit:
+        _current_settings(layout, context, status, token)

@@ -139,7 +139,8 @@ def _draw_groups(layout, context, source):
         return
     column = layout.column()
     column.operator_context = 'EXEC_DEFAULT'
-    column.label(text=_t(context, 'Picking by Group', '按组增减可拾取类型'), translate=False)
+    from .space_axismeld_menubar import section_row
+    section_row(column, context).label(text=_t(context, 'Picking by Group', '按组增减可拾取类型'), translate=False)
     for key, (kinds, en, zh) in _PICK_GROUPS.items():
         count, changes = _group_changes(view, kinds, active)
         icon = 'CHECKBOX_HLT' if count == len(kinds) else 'REMOVE' if count else 'CHECKBOX_DEHLT'

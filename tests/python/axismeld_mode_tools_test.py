@@ -66,8 +66,7 @@ class ModeTools(unittest.TestCase):
         secondary = [child for parent in walk(menus) if parent.get('presentation') == 'radial'
                      for child in parent['children'] if child['kind'] == 'menu']
         ordinary = [n for n in secondary if n.get('presentation') != 'radial']
-        self.assertEqual([n['id'] for n in ordinary], ['context.components.uv'])
-        self.assertTrue(all(not child['enabled'] for child in ordinary[0]['children']))
+        self.assertEqual(ordinary, [])
         for node in secondary:
             if node not in ordinary:
                 directions = [c['direction'] for c in node['children']]

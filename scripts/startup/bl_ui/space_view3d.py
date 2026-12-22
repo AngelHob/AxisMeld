@@ -1115,8 +1115,12 @@ class VIEW3D_HT_header(Header):
         if slots is not None:
             from . import space_axismeld_view
 
-        # Viewport Settings
-        layout.popover(
+        # Keep toolbar customization reachable even if every optional button was hidden.
+        settings = layout
+        if panel_bar is not None:
+            settings = layout.row(align=True)
+            settings.context_string_set('axismeld_panel_group', '1')
+        settings.popover(
             panel="VIEW3D_PT_object_type_visibility",
             icon_value=view.icon_from_show_object_viewport,
             text="",
@@ -1126,6 +1130,8 @@ class VIEW3D_HT_header(Header):
             # Gizmo toggle & popover.
             row = layout.row(align=True)
             # FIXME: place-holder icon.
+            if panel_bar is not None:
+                row.context_string_set('axismeld_panel_group', '1')
             row.prop(view, "show_gizmo", text="", toggle=True, icon='GIZMO')
             sub = row.row(align=True)
             sub.active = view.show_gizmo
@@ -1138,6 +1144,7 @@ class VIEW3D_HT_header(Header):
             # Overlay toggle & popover.
             row = layout.row(align=True)
             if slots is not None:
+                row.context_string_set('axismeld_panel_group', '1')
                 row.context_string_set('axismeld_panel_marking', 'overlays')
             row.prop(overlay, "show_overlays", icon='OVERLAY', text="")
             if slots is not None:
@@ -1177,6 +1184,7 @@ class VIEW3D_HT_header(Header):
             if slots is None:
                 row.active = (object_mode == 'EDIT') or (shading.type in {'WIREFRAME', 'SOLID'})
             else:
+                row.context_string_set('axismeld_panel_group', '5')
                 row.active, hint = space_axismeld_view._xray_button(context, shading.type)
                 row.context_string_set('axismeld_help', hint)
             _toggle_xray_operator(row, context, text="")
@@ -1189,6 +1197,7 @@ class VIEW3D_HT_header(Header):
             if slots is None:
                 row.prop(shading, "type", text="", expand=True)
             else:
+                row.context_string_set('axismeld_panel_group', '2')
                 space_axismeld_view._shading_modes(row, context, icons=True)
             sub = row.row(align=True)
             # TODO, currently render shading type ignores mesh two-side, until it's supported
@@ -7244,6 +7253,9 @@ class VIEW3D_PT_overlay_geometry(Panel):
         col = layout.column(align=True)
         col.active = display_all
 
+        from .space_axismeld_layout import is_maya_panel
+        if is_maya_panel(context) and hasattr(overlay, "show_surface_isoparms"):
+            col.prop(overlay, "show_surface_isoparms")
         col.prop(overlay, "show_face_orientation")
 
         # sub.prop(overlay, "show_onion_skins")

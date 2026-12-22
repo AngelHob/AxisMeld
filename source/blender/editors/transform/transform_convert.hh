@@ -351,6 +351,9 @@ void transform_convert_mesh_mirrordata_calc(BMEditMesh *em,
                                             const bool mirror_axis[3],
                                             TransMirrorData *r_mirror_data);
 void transform_convert_mesh_mirrordata_free(TransMirrorData *mirror_data);
+bool axismeld_world_preview(const bContext *C, TransInfo &t, TransDataContainer &tc, BMesh *bm,
+                            TransMirrorData &data);
+void axismeld_preview_distances(TransInfo *t);
 /**
  * Detect CrazySpace (Blender term).
  * Vertices with space affected by quaternions are marked with #BM_ELEM_TAG.

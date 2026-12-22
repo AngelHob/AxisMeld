@@ -98,7 +98,7 @@ class AXISMELD_OT_curve_fillet_segments(bpy.types.Operator):
     bl_idname = 'axismeld.curve_fillet_segments'
     bl_label = 'Fillet Two Touching Segments'
     bl_description = 'Create a separate cubic Bézier arc without trimming the two open Poly segments'
-    bl_options = {'REGISTER', 'UNDO'}
+    bl_options = {'INTERNAL', 'UNDO'}
 
     radius: FloatProperty(name='Radius', default=0.1, min=0.0, subtype='DISTANCE', unit='LENGTH',
                           precision=5, options={'SKIP_SAVE'})

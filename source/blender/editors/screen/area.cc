@@ -1900,6 +1900,11 @@ bool ED_region_is_overlap(const int spacetype, const int regiontype)
   }
 }
 
+static int maya_sidebar_margin()
+{
+  return std::max(1, int(roundf(5.0f * UI_SCALE_FAC)));
+}
+
 static void region_rect_recursive(ScrArea *area,
                                   ARegion *region,
                                   rcti *remainder,
@@ -2282,7 +2287,7 @@ static void region_rect_recursive(ScrArea *area,
       region->overlap && !is_hidden && !(region->flag & RGN_FLAG_TOO_SMALL) &&
       !screen_dock_page(region))
   {
-    const int gap = std::max(1, int(roundf(5.0f * UI_SCALE_FAC)));
+    const int gap = maya_sidebar_margin();
     const int min_width = int(ceilf(UI_PANEL_CATEGORY_MIN_WIDTH * UI_SCALE_FAC));
     const int inset = std::max(0, std::min({gap, region->winx - min_width, region->winy / 4}));
     region->winrct.xmax -= inset;
@@ -3894,10 +3899,30 @@ static const char *region_panels_collect_categories(const bContext *C,
     screen_maya_sidebar_extensions_set(C, extension_tool, extension_item);
   }
   if (ui::panel_category_is_visible(region)) {
+    const ScrArea *area = CTX_wm_area(C);
+    if (area && area->spacetype == SPACE_VIEW3D && region->regiontype == RGN_TYPE_UI &&
+        !screen_dock_page(region) && screen_maya_view_interface(CTX_wm_window(C)))
+    {
+      /* Only follow a disappearing toolkit. Explicitly selected native and extension tabs
+       * keep their focus, even when CAD was enabled in another viewport. */
+      const PanelCategoryStack *first = region->panels_category_active.first();
+      if (first && !ui::panel_category_find(region, first->idname)) {
+        if (STR_ELEM(first->idname, "Modeling Toolkit", "Normal Toolkit") &&
+            ui::panel_category_find(region, "NURBS Proto"))
+        {
+          ui::panel_category_active_set(region, "NURBS Proto");
+        }
+        else if (STREQ(first->idname, "NURBS Proto") &&
+                 ui::panel_category_find(region, "Modeling Toolkit"))
+        {
+          ui::panel_category_active_set(region, "Modeling Toolkit");
+        }
+      }
+    }
     if (compact) {
       /* Keep all IDs addressable via RNA and preserve the order of extension categories. */
       auto &categories = region->runtime->panels_category;
-      for (const char *name : {"Animation", "View", "Modeling Toolkit"}) {
+      for (const char *name : {"Animation", "View", "Normal Toolkit", "Modeling Toolkit", "NURBS Proto"}) {
         if (PanelCategoryDyn *tab = ui::panel_category_find(region, name)) {
           BLI_remlink(&categories, tab);
           BLI_addhead(&categories, tab);
@@ -5262,8 +5287,16 @@ static void region_visible_rect_calc(ARegion *region, rcti *rect)
             rect->xmin = sibling_rect.xmax;
           }
 
-          /* Overlap right. */
-          if (abs(rect->xmax - sibling_rect.xmax) < 2) {
+          /* The Maya sidebar leaves a narrow border at the right. Include that
+           * margin in its footprint, but follow the animated left edge. */
+          const int gap = rect->xmax - sibling_rect.xmax;
+          const bool inset_sidebar =
+              gap >= 2 && alignment == RGN_ALIGN_RIGHT && region->regiontype == RGN_TYPE_WINDOW &&
+              region_iter->regiontype == RGN_TYPE_UI && gap <= maya_sidebar_margin() &&
+              STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+              region_iter->runtime->type ==
+                  BKE_regiontype_from_id(BKE_spacetype_from_id(SPACE_VIEW3D), RGN_TYPE_UI);
+          if (abs(gap) < 2 || inset_sidebar) {
             rect->xmax = sibling_rect.xmin;
           }
         }

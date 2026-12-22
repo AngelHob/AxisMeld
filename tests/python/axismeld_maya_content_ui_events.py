@@ -522,15 +522,15 @@ def suite():
                     for label,text in zip(labels,texts):checkbox_pixels(picture,text,parent+' '+label)
                     yield from escape(key)
                     check(state()==before,'disabled constraint hover mutated scene '+tag)
-            # Component UV directory is an ordinary two-item list, not a new radial.
+            # The two-item UV child is a ring at the turn, with UV east and UV Shell south.
             yield from begin('component');picture=capture('state-uv-parent-'+str(scale))
             ring=radial_rectangles(picture,{'N','NE','E','SE','S','SW','W'})
             r=ring['E'];event('MOUSEMOVE','NOTHING',((r[0]+r[2])/2,(r[1]+r[3])/2));yield from settle(8)
             picture=capture('state-uv-child-'+str(scale))
             whole=(region.x,region.y,region.x+region.width,region.y+region.height)
             shell,_=locate(picture,whole,'UV Shell')
-            # Search the same actual child x-column above its second row, avoiding the parent UV label.
-            locate(picture,(shell[0]-2,shell[3],shell[2]+8*scale,shell[3]+30*scale),'UV')
+            locate(picture,(shell[2],shell[3],min(whole[2], shell[2]+220*scale),
+                            min(whole[3],shell[3]+100*scale)),'UV')
             yield from escape('component');check(state()==before,'UV hover changed selection')
             # A held W Select child must bring its own automatic-selection companion.
             yield from begin('W');picture=capture('state-shared-select-parent-'+str(scale))

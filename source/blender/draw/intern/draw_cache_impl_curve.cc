@@ -16,6 +16,7 @@
 #include "BLI_math_vector_types.hh"
 #include "BLI_span.hh"
 #include "BLI_utildefines.hh"
+#include "BLI_vector.hh"
 
 #include "DNA_curve_types.h"
 #include "DNA_object_types.h"
@@ -24,6 +25,8 @@
 #include "BKE_curve.hh"
 #include "BKE_curves.hh"
 #include "BKE_geometry_set.hh"
+#include "BKE_mesh.hh"
+#include "BKE_object.hh"
 #include "BKE_object_types.hh"
 #include "BKE_vfont.hh"
 
@@ -295,6 +298,7 @@ static int curve_render_data_normal_len_get(const CurveRenderData *rdata)
 struct CurveBatchCache {
   struct {
     gpu::VertBuf *curves_pos;
+    gpu::VertBuf *surface_isoparms;
     gpu::VertBuf *attr_viewer;
   } ordered;
 
@@ -314,6 +318,7 @@ struct CurveBatchCache {
 
   struct {
     gpu::Batch *curves;
+    gpu::Batch *surface_isoparms;
     gpu::Batch *curves_viewer_attribute;
     /* control handles and vertices */
     gpu::Batch *edit_edges;
@@ -451,6 +456,75 @@ void DRW_curve_batch_cache_free(Curve *cu)
  * \{ */
 
 /* gpu::Batch cache usage. */
+/* The surface display list stores contiguous V samples for each U row. Reuse the
+ * exact evaluated positions (including animation), never tessellate again on navigation. */
+static void surface_isoparms_append(const Curve &cu, const Mesh &mesh, Vector<float3> &lines)
+{
+  const Span<float3> positions = mesh.vert_positions();
+  int64_t offset = 0;
+  for (const Nurb &nu : *BKE_curve_nurbs_get_for_read(&cu)) {
+    if (nu.hide || !BKE_nurb_check_valid_uv(&nu)) {
+      continue;
+    }
+    if (nu.pntsv == 1) {
+      offset += int64_t(SEGMENTSU(&nu)) * nu.resolu;
+      continue;
+    }
+    const int u = nu.pntsu * nu.resolu;
+    const int v = nu.pntsv * nu.resolv;
+    if (u < 2 || v < 2 || offset + int64_t(u) * v > positions.size()) {
+      lines.clear();
+      return;
+    }
+    const bool cyclic_u = (nu.flagu & CU_NURB_CYCLIC) != 0;
+    const bool cyclic_v = (nu.flagv & CU_NURB_CYCLIC) != 0;
+    auto rows = [&](int count, int length, int step, int stride, bool cyclic, bool wrap) {
+      /* Open surfaces include both boundaries. Periodic ones have no duplicate seam. */
+      int previous = -1;
+      for (int i = 0; i < (cyclic ? 4 : 5); i++) {
+        const int row = int(int64_t(i) * (cyclic ? count : count - 1) / 4);
+        if (row == previous) {
+          continue;
+        }
+        previous = row;
+        const int64_t start = offset + int64_t(row) * step;
+        const int segments = length - int(!wrap);
+        if (lines.size() + int64_t(segments) * 2 > 65536) {
+          return;
+        }
+        for (int j = 0; j < segments; j++) {
+          lines.append(positions[start + j * stride]);
+          lines.append(positions[start + ((j + 1) % length) * stride]);
+        }
+      }
+    };
+    rows(u, v, v, 1, cyclic_u, cyclic_v);
+    rows(v, u, 1, v, cyclic_v, cyclic_u);
+    offset += int64_t(u) * v;
+  }
+  if (offset != positions.size()) {
+    lines.clear();
+  }
+}
+
+static void surface_isoparms_create(const Object &ob, const Curve &cu, gpu::VertBuf &vbo)
+{
+  static const GPUVertFormat format = []() {
+    GPUVertFormat format{};
+    GPU_vertformat_attr_add(&format, "pos", gpu::VertAttrType::SFLOAT_32_32_32);
+    return format;
+  }();
+  Vector<float3> lines;
+  if (const Mesh *mesh = BKE_object_get_evaluated_mesh_no_subsurf_unchecked(&ob)) {
+    surface_isoparms_append(cu, *mesh, lines);
+  }
+  GPU_vertbuf_init_with_format(vbo, format);
+  GPU_vertbuf_data_alloc(vbo, lines.size());
+  if (!lines.is_empty()) {
+    GPU_vertbuf_attr_fill(&vbo, 0, lines.data());
+  }
+}
+
 static void curve_create_curves_pos(CurveRenderData *rdata, gpu::VertBuf *vbo_curves_pos)
 {
   if (rdata->curve_eval == nullptr) {
@@ -800,6 +874,11 @@ static void curve_create_edit_data_and_handles(CurveRenderData *rdata,
 /** \name Public Object/Curve API
  * \{ */
 
+gpu::Batch *DRW_curve_batch_cache_get_surface_isoparms(Curve *cu)
+{
+  return DRW_batch_request(&curve_batch_cache_get(cu)->batch.surface_isoparms);
+}
+
 gpu::Batch *DRW_curve_batch_cache_get_wire_edge(Curve *cu)
 {
   CurveBatchCache *cache = curve_batch_cache_get(cu);
@@ -844,6 +923,9 @@ void DRW_curve_batch_cache_create_requested(Object *ob, const Scene *scene)
   CurveBatchCache *cache = curve_batch_cache_get(cu);
 
   /* Init batches and request VBOs & IBOs */
+  if (DRW_batch_requested(cache->batch.surface_isoparms, GPU_PRIM_LINES)) {
+    DRW_vbo_request(cache->batch.surface_isoparms, &cache->ordered.surface_isoparms);
+  }
   if (DRW_batch_requested(cache->batch.curves, GPU_PRIM_LINE_STRIP)) {
     DRW_ibo_request(cache->batch.curves, &cache->ibo.curves_lines);
     DRW_vbo_request(cache->batch.curves, &cache->ordered.curves_pos);
@@ -893,6 +975,9 @@ void DRW_curve_batch_cache_create_requested(Object *ob, const Scene *scene)
   CurveRenderData *rdata = curve_render_data_create(cu, ob->runtime->curve_cache, mr_flag);
 
   /* Generate VBOs */
+  if (DRW_vbo_requested(cache->ordered.surface_isoparms)) {
+    surface_isoparms_create(*ob, *cu, *cache->ordered.surface_isoparms);
+  }
   if (DRW_vbo_requested(cache->ordered.curves_pos)) {
     curve_create_curves_pos(rdata, cache->ordered.curves_pos);
   }

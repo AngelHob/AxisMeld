@@ -17,7 +17,7 @@ from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
                          UNAVAILABLE_INDICATORS as TOOL_UNAVAILABLE_INDICATORS)
 from .creation_hotbox import CREATE_COMMANDS, CREATE_ROOT, CREATE_MENU, CREATE_WORKFLOW_ROWS
-from .context_hotbox import (COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COMMANDS, TARGET_SELECTION,
+from .context_hotbox import (UV_MASKS, UV_ROWS, COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COMMANDS, TARGET_SELECTION,
                              target_provider, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS)
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
 from .history_hotbox import HISTORY_LINKS, HISTORY_ROOT
@@ -93,7 +93,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.IMAGE_ROWS,
     viewport_actions.CAMERA_ATTRIBUTES,
     *hotbox_sets.COMMANDS, *tool_actions.COMMANDS, *custom_axis.COMMANDS,
-    *menubar_visibility.COMMANDS, hotbox_custom.COMMAND, *TARGET_COMMANDS, *hotbox_zones.PARENTS,
+    *menubar_visibility.COMMANDS, *UV_ROWS, hotbox_custom.COMMAND, *TARGET_COMMANDS, *hotbox_zones.PARENTS,
     *menubar_actions.HOTBOX_WINDOWS,
     *menubar_actions.HOTBOX_CREATES,
     *WORKSPACE_COMMANDS,
@@ -194,6 +194,7 @@ def dispatch(context, command, *, file_release_token=0, polygon_row='', control_
             (command not in SUPPORTED_COMMANDS and command not in control_hotbox.COMMANDS and
              command not in bezier_hotbox.COMMANDS and not hotbox_workflow.binding(command) and
              not toolbox_tools.mode_command(command)) or
+            command in UV_ROWS or  # Only the native captured component/conversion session may submit.
             command in viewport_actions.NAVIGATION_ROWS or
             command in viewport_actions.IMAGE_ROWS or
             command in viewport_actions.PANE_ACTIONS or
@@ -965,6 +966,10 @@ def validate_snapshot(value):
                         (key.endswith('.options') and parent_command != key.removesuffix('.options')) or
                         (not key.endswith('.options') and (not children or children[0].get('command') != key + '.options'))):
                     raise ValueError('Invalid face projection row')
+            elif identifier in UV_ROWS or node['command'] in UV_ROWS:
+                if (identifier not in UV_ROWS or node['command'] != identifier or children or
+                        parent_id != identifier.rpartition('.')[0]):
+                    raise ValueError('Invalid UV marking command')
             elif identifier in HISTORY_LINKS:
                 if HISTORY_LINKS[identifier] != node['command'] or parent_id != HISTORY_ROOT or children:
                     raise ValueError('Invalid history modifier link')
@@ -1419,6 +1424,13 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
         if (node['kind'] != 'command' or not node['enabled'] or
                 node['command'] in WORKSPACE_COMMANDS):
             continue
+        if identifier in UV_ROWS:
+            # RMB resolves its hovered object natively after parsing this snapshot.
+            meshes = getattr(context, 'objects_in_mode_unique_data', ()) if context.mode == 'EDIT_MESH' else ()
+            ready = ((identifier in UV_MASKS and context.mode == 'OBJECT') or
+                     (meshes and all(o.data.is_editable and o.data.uv_layers.active for o in meshes)))
+            node.update(enabled=bool(ready), reason='' if ready else 'Requires editable meshes with active UV maps')
+            continue
         if identifier in HISTORY_LINKS:
             command = HISTORY_LINKS[identifier]
             provider = target_provider(command)
@@ -1747,21 +1759,25 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
     catalog = _catalog_with_recent(include_empty_rmb=include_empty_rmb)
     viewport_actions.insert_lists(context, catalog)
     hotbox_sets.insert(context, catalog)
+    settings = _settings
+    space_menu = include_workflows and not preselection and not include_empty_rmb
+    if space_menu:
+        from . import hotbox_cad
+        view = getattr(getattr(context, 'preferences', None), 'view', None)
+        chinese = getattr(view, 'use_translate_interface', False) and view.language.startswith('zh')
+        settings = hotbox_cad.project(catalog, settings, chinese)
     menus = _apply_runtime_capabilities(context, catalog, preselection=preselection,
                                         component_actions=component_actions)
     if control_shape and component_actions and not include_workflows and not preselection:
         control_hotbox.attach(context, menus, control_shape, target=control_target)
     elif bezier_root and not include_workflows and not component_actions and not preselection:
         bezier_hotbox.attach(context, menus, bezier_root)
-    settings = _settings
     mode_menu = None
-    if include_workflows and not preselection and not include_empty_rmb:
+    if space_menu:
         mode_menu = toolbox_tools.insert_mode_menu(context, menus)
         hotbox_edit.insert(context, menus)
         if not component_actions and control_shape is None and control_target is None and bezier_root is None:
             hotbox_tear.attach(context, menus)
-        view = getattr(getattr(context, 'preferences', None), 'view', None)
-        chinese = getattr(view, 'use_translate_interface', False) and view.language.startswith('zh')
         _insert_personal_buttons(menus, settings, chinese)
         if (settings['style'] != 'center' or
                 any(key in marking_profile.MENU_LABELS for key in settings['center_buttons'].values())):

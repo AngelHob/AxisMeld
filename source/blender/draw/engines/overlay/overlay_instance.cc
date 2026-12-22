@@ -643,6 +643,16 @@ void Instance::object_sync(ObjectRef &ob_ref, Manager &manager)
     return;
   }
 
+  if (ob_ref.object->type == OB_SURF && !selection_wire && !state.hide_overlays &&
+      state.is_space_v3d() && !(state.overlay.flag & V3D_OVERLAY_HIDE_SURFACE_ISOPARMS) &&
+      !resources.is_selection() && !state.is_material_select && !state.is_depth_only_drawing &&
+      !state.is_image_render && !state.is_viewport_image_render &&
+      DRW_context_get()->mode == DRWContext::VIEWPORT && DRW_context_get()->evil_C &&
+      ED_view3d_axismeld_maya_panel(DRW_context_get()->evil_C))
+  {
+    layer.curves.surface_sync(manager, ob_ref, resources, state);
+  }
+
   layer.mode_transfer.object_sync(manager, ob_ref, resources, state);
 
   if (needs_prepass) {

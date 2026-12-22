@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Temporary face-vertex domain. Store only corner keys and copied geometry across events."""
+import logging
 from math import cos, floor, hypot, isfinite, sin, tau
 
 import bmesh
 import bpy
-from bpy.props import BoolProperty
+from bpy.props import BoolProperty, FloatProperty, IntProperty
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -16,6 +17,7 @@ PICK = 'selection.vertex_face_pick'
 CONVERT = 'selection.vertex_face_convert'
 _DOMAINS = ('VERT', 'EDGE', 'FACE')
 _LIMIT = 16384
+FACE_SCALE = .87
 _session = None
 
 
@@ -24,14 +26,21 @@ def _t(context, en, zh):
     return _t(context, en, zh)
 
 
-def _source(context):
-    ob = context.edit_object
+def _source(context, *, allow_object=False):
+    ob = context.active_object
     view = context.space_data
-    if (context.mode != 'EDIT_MESH' or not ob or ob != context.active_object or
-            getattr(view, 'type', None) != 'VIEW_3D' or not context.region_data or
+    if not ob or ob.type != 'MESH':
+        return None
+    if context.mode == 'OBJECT' and allow_object:
+        if (not ob.select_get() or any(item != ob and item.type == 'MESH' for item in context.selected_objects)
+                or not 0 < len(ob.data.loops) <= _LIMIT):
+            return None
+    elif context.mode != 'EDIT_MESH' or context.edit_object != ob or len(context.objects_in_mode) != 1:
+        return None
+    if (getattr(view, 'type', None) != 'VIEW_3D' or not context.region_data or
             context.region.type != 'WINDOW' or context.region_data.use_clip_planes or
             view.local_view is not None or not view.overlay.show_overlays or
-            len(context.objects_in_mode) != 1 or not ob.visible_get(view_layer=context.view_layer, viewport=view) or
+            not ob.visible_get(view_layer=context.view_layer, viewport=view) or
             not ob.is_editable or ob.library or ob.override_library or ob.data.library or
             not ob.data.is_editable or ob.data.override_library or ob.data.users != 1 or
             ob.data.shape_keys or any(mod.show_viewport and mod.show_in_editmode for mod in ob.modifiers)):
@@ -85,44 +94,51 @@ def _seed(bm, domain):
 
 
 def _geometry(context, bm):
-    # An inset on a real adjoining triangle stays inside a concave face. Prefer
-    # the largest adjacent triangle to avoid stacking points on narrow slivers.
+    # The viewport uses a per-loop position buffer. Keep its face-center transform
+    # here too, before projection, so a shared vertex has one hit target per face.
     world = context.edit_object.matrix_world
-    vertices = [world @ v.co for v in bm.verts]
-    if not all(isfinite(a) for v in vertices for a in v):
-        raise ValueError(_t(context, 'Invalid mesh coordinates', '网格坐标无效'))
-    ranks, markers, triangles = {}, {}, []
-    # A triangulation diagonal must not bias the four corners of a planar quad.
-    diagonals = {}
+    positions, corners, diagonals = [], {}, {}
     for face in bm.faces:
+        center = face.calc_center_median()
+        for loop in face.loops:
+            corners[loop] = len(positions)
+            positions.append(world @ center.lerp(loop.vert.co, FACE_SCALE))
         if len(face.verts) == 4 and all(loop.is_convex for loop in face.loops):
-            a, b, c, d = (vertices[v.index] for v in face.verts)
+            a, b, c, d = positions[-4:]
             normal = (b - a).cross(c - a)
             if abs(normal.dot(d - a)) <= 1e-6 * normal.length * (d - a).length:
                 for loop in face.loops:
-                    diagonals[face.index, loop.vert.index] = vertices[loop.link_loop_next.link_loop_next.vert.index]
+                    diagonals[loop] = positions[corners[loop.link_loop_next.link_loop_next]]
+    if not all(isfinite(a) for v in positions for a in v):
+        raise ValueError(_t(context, 'Invalid mesh coordinates', '网格坐标无效'))
+
+    # A real adjacent triangle keeps the glyph on a concave polygon. A planar
+    # quad uses its opposite corner so the diagonal never biases one marker.
+    ranks, markers, triangles = {}, {}, []
     for tri in bm.calc_loop_triangles():
-        indexes = tuple(loop.vert.index for loop in tri)
-        p, q, r = (vertices[i] for i in indexes)
+        indexes = tuple(corners[loop] for loop in tri)
+        p, q, r = (positions[i] for i in indexes)
         cross = (q - p).cross(r - p)
         area = cross.length_squared
         if area <= 0.0 or not isfinite(area):
             continue
-        triangles.append(indexes)
+        triangles.append(tuple(loop.vert.index for loop in tri))
         center = (p + q + r) / 3.0
         for loop in tri:
-            v = loop.vert.index
-            key = (loop.face.index, v)
+            key = (loop.face.index, loop.vert.index)
             if area > ranks.get(key, 0.0):
                 ranks[key] = area
-                origin = vertices[v]
-                guide = origin.lerp(diagonals[key], .16) if key in diagonals else origin.lerp(center, .33)
+                origin = positions[corners[loop]]
+                guide = origin.lerp(diagonals[loop], .16) if loop in diagonals else origin.lerp(center, .33)
                 markers[key] = (guide, cross, origin)
-    if len(markers) != sum(len(face.verts) for face in bm.faces):
+    if len(markers) != len(positions):
         raise ValueError(_t(context, 'Degenerate corners cannot be picked', '退化面角无法可靠拾取'))
-    lo = Vector(tuple(min(p[i] for p, _, _ in markers.values()) for i in range(3)))
-    hi = Vector(tuple(max(p[i] for p, _, _ in markers.values()) for i in range(3)))
-    return markers, BVHTree.FromPolygons(vertices, triangles, all_triangles=True), max((hi - lo).length * 1e-6, 1e-9)
+    lo = Vector(tuple(min(p[i] for p in positions) for i in range(3)))
+    hi = Vector(tuple(max(p[i] for p in positions) for i in range(3)))
+    # The gaps separate faces visually. They must not turn a solid click into
+    # an X-ray pick on the opposite side of an otherwise closed object.
+    surface = [world @ vertex.co for vertex in bm.verts]
+    return markers, BVHTree.FromPolygons(surface, triangles, all_triangles=True), max((hi - lo).length * 1e-6, 1e-9)
 
 
 def _view_key(context):
@@ -314,6 +330,7 @@ def _draw(session):
             shader.uniform_float('color', (0.85, 0.94, 1.0, 1.0))
             batch.draw(shader)
     except (ReferenceError, AttributeError, RuntimeError, TypeError, ValueError):
+        logging.getLogger(__name__).exception("Cannot draw Vertex Face markers")
         # Let the modal handler remove GPU resources in a valid UI context.
         session.failed = True
     finally:
@@ -355,18 +372,100 @@ class _Session:
         return bm
 
 
+def refresh_normal_layers(obj):
+    """A native normal attribute write may relocate the active color layer."""
+    session = _session
+    if (session is None or obj.mode != 'EDIT' or session.token[-1] is None or
+            (obj.session_uid, obj.data.session_uid) != session.source[-2:]):
+        return
+    color = obj.data.color_attributes.active_color
+    if (color and (color.name, color.data_type) == session.token[-1][:2] and
+            corner_colors.available(bmesh.from_edit_mesh(obj.data), obj.data)):
+        session.token = (*session.token[:-1], (color.name, color.data_type, color.as_pointer()))
+
+
+def _loop_region(context):
+    area = context.area
+    if not area or area.type != 'VIEW_3D' or context.mode != 'EDIT_MESH':
+        return None
+    if _session is not None:
+        return next((r for r in area.regions if r.type == 'WINDOW' and r.as_pointer() == _session.source[3]), None)
+    from . import menubar_runtime
+    source = menubar_runtime.resolve_source(context)
+    return source.region if source and source.area == area else None
+
+
+def selected_loops(context):
+    """None means standard mesh selection. An empty corner selection remains explicit."""
+    session = _session
+    if session is None:
+        return None
+    region = _loop_region(context)
+    if not region:
+        raise ValueError('Use the 3D viewport with the active Vertex Face selection')
+    with context.temp_override(region=region):
+        if _source(context) != session.source:
+            raise ValueError('The Vertex Face source has changed')
+        bm = session.mesh(context)
+        return frozenset((face.index, offset) for face in bm.faces for offset, loop in enumerate(face.loops)
+                         if (face.index, loop.vert.index) in session.selected)
+
+
+def set_loops(context, pairs):
+    """Validate the entire face-local selection before starting or replacing a pick."""
+    region = _loop_region(context)
+    if not region:
+        return False
+    with context.temp_override(region=region):
+        session = _session
+        source = _source(context)
+        if not source or (session and session.source != source):
+            return False
+        bm = session.mesh(context) if session else _read(context)[0]
+        keys = set()
+        for fi, offset in pairs:
+            if (type(fi) is not int or type(offset) is not int or not 0 <= fi < len(bm.faces)
+                    or not 0 <= offset < len(bm.faces[fi].loops)):
+                return False
+            keys.add((fi, bm.faces[fi].loops[offset].vert.index))
+        if session is None:
+            if 'RUNNING_MODAL' not in bpy.ops.axismeld.face_corners('INVOKE_DEFAULT'):
+                return False
+            session = _session
+        session.selected = keys
+        session.batches = session.anchor = session.hover = None
+        session.prompt(context)
+        return True
+
+
+def _over_controls(context, event):
+    # The sidebar can overlap the window region. Let it finish its own clicks
+    # while retaining the picker, including repeated normal-direction edits.
+    x, y = event.mouse_x, event.mouse_y
+    def inside(region):
+        return (region.width > 1 and region.height > 1 and region.x <= x < region.x + region.width
+                and region.y <= y < region.y + region.height)
+    if not inside(context.region):
+        return True
+    return any(r.type in {'UI', 'TOOLS', 'HEADER', 'TOOL_HEADER'} and inside(r)
+               for r in context.area.regions)
+
+
 def clear_session(*_args):
     global _session
     session, _session = _session, None
     if session is None:
         return
-    for callback in (lambda: bpy.types.SpaceView3D.draw_handler_remove(session.handle, 'WINDOW'),
-                     lambda: session.manager.event_timer_remove(session.timer),
-                     lambda: session.workspace.status_text_set(None)):
+    for name, resource, callback in (
+            ('draw handler', session.handle, lambda: bpy.types.SpaceView3D.draw_handler_remove(session.handle, 'WINDOW')),
+            ('timer', session.timer, lambda: session.manager.event_timer_remove(session.timer)),
+            ('status line', session.workspace, lambda: session.workspace.status_text_set(None))):
+        if resource is None:
+            continue
         try:
             callback()
-        except (ReferenceError, TypeError, ValueError, RuntimeError):
-            pass
+        except (ReferenceError, TypeError, ValueError, RuntimeError) as exc:
+            logging.getLogger(__name__).warning("Cannot release Vertex Face %s: %s", name, exc)
     session.batches = session.handle = session.timer = None
 
 
@@ -423,16 +522,29 @@ class AXISMELD_OT_face_corners(bpy.types.Operator):
     bl_options = {'UNDO', 'BLOCKING'}
 
     convert: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    # Read by the native draw pass only while this precise modal handler is alive.
+    display_uid: IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    display_scale: FloatProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
-        return _session is None and _source(context) is not None
+        return _session is None and _source(context, allow_object=True) is not None
 
     def invoke(self, context, _event):
         global _session
-        if _session is not None or not _source(context):
+        if _session is not None or not _source(context, allow_object=not self.convert):
             return {'CANCELLED'}
+        self._entered = None
         try:
+            if context.mode == 'OBJECT':
+                subject = context.active_object
+                if 'FINISHED' not in bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='EDIT'):
+                    return {'CANCELLED'}
+                self._entered = (subject.session_uid, subject.data.session_uid)
+                if not _source(context):
+                    raise ValueError(_t(context, 'Use one editable mesh', '请使用单个可编辑的网格'))
+            self.display_uid = context.edit_object.session_uid
+            self.display_scale = FACE_SCALE
             bm, token = _read(context)
             self._live = _session = s = _Session(context, bm, token, self.convert)
             s.handle = bpy.types.SpaceView3D.draw_handler_add(_draw, (s,), 'WINDOW', 'POST_PIXEL')
@@ -442,16 +554,27 @@ class AXISMELD_OT_face_corners(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         except (AttributeError, IndexError, ReferenceError, TypeError, ValueError, RuntimeError, ArithmeticError) as exc:
             clear_session()
+            self._restore_mode(context)
             self.report({'WARNING'}, str(exc))
             return {'CANCELLED'}
+
+    def _restore_mode(self, context):
+        entered, self._entered = getattr(self, '_entered', None), None
+        obj = context.edit_object
+        if (entered and obj and obj.type == 'MESH' and len(context.objects_in_mode) == 1
+                and (obj.session_uid, obj.data.session_uid) == entered and bpy.ops.object.mode_set.poll()):
+            bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='OBJECT')
 
     def cancel(self, context):
         if getattr(self, '_live', None) is _session:
             clear_session()
+            self._restore_mode(context)
         if context.area:
             context.area.tag_redraw()
 
     def _finish(self, context, done=False, handoff=False):
+        if done:
+            self._entered = None
         self.cancel(context)
         state = {'FINISHED'} if done else {'CANCELLED'}
         if handoff:
@@ -471,6 +594,12 @@ class AXISMELD_OT_face_corners(bpy.types.Operator):
         if s is not _session or s.failed or _source(context) != s.source:
             return self._finish(context)
         key = event.type
+        if (s.anchor is None and key in {'LEFTMOUSE', 'RIGHTMOUSE', 'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}
+                and _over_controls(context, event)):
+            if s.hover is not None:
+                s.hover = None
+                context.area.tag_redraw()
+            return {'PASS_THROUGH'}
         if key == 'WINDOW_DEACTIVATE' or (key in {'ESC', 'RIGHTMOUSE'} and
                                           event.value == 'PRESS' and not event.alt):
             return self._finish(context)

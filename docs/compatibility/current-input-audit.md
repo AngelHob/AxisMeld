@@ -76,7 +76,7 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | Shift+F | display.frame_selected_all | Curve, Lattice, Mesh, Object Mode | FrameSelectedWithoutChildrenInAllViews: Shift+F; FrameSelectedInAllViews: Ctrl+Shift+F | same_notation |
 | Ctrl+Shift+F | display.frame_children_all | Curve, Lattice, Mesh, Object Mode | FrameSelectedInAllViews: Ctrl+Shift+F | same_notation |
 | Shift+A | display.frame_all_panes | Curve, Lattice, Mesh, Object Mode | FrameAllInAllViews: Shift+A | same_notation |
-| Alt+F9 | selection.vertex_face_pick | Mesh | SelectVertexFaceMask: Alt+F9 | same_notation |
+| Alt+F9 | selection.vertex_face_pick | Mesh, Object Mode | SelectVertexFaceMask: Alt+F9 | same_notation |
 | F7 | selection.multi_component | Mesh, Object Mode | SelectMultiComponentMask: F7 | same_notation |
 | T | transform.show_manipulator | Mesh, Object Mode | ShowManipulators: T | same_event_definition |
 | Ctrl+T | transform.universal_tool | Curve, Lattice, Mesh, Object Mode | UniversalManip: Ctrl+T | same_notation |

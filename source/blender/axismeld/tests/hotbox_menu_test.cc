@@ -176,7 +176,8 @@ static void expect_complete_native(MenuSnapshot snapshot, const std::string &id,
     EXPECT_FLOAT_EQ(item->x, unchanged->x);
     EXPECT_FLOAT_EQ(item->y, unchanged->y);
     EXPECT_TRUE(item->native_menu);
-    EXPECT_FLOAT_EQ(item->height, node.kind == MenuKind::Separator && node.label.empty() ? 6 : 24);
+    EXPECT_FLOAT_EQ(item->height,
+                    node.kind == MenuKind::Separator ? (node.label.empty() ? 6 : 12) : 24);
     EXPECT_GE(item->x, 12); EXPECT_GE(item->y, 12);
     EXPECT_LE(item->x + item->width, width - 12);
     EXPECT_LE(item->y + item->height, height - 12);
@@ -322,7 +323,7 @@ TEST(axismeld_hotbox_menu, NativeLabeledSeparatorsAreReadableNoninteractiveHeadi
   for (const auto &node : list.children) {
     const auto *item = rect(layout, node.id);
     ASSERT_NE(item, nullptr) << node.id;
-    EXPECT_EQ(item->height, node.label.empty() ? 6 : 24);
+    EXPECT_EQ(item->height, node.kind == MenuKind::Separator ? (node.label.empty() ? 6 : 12) : 24);
     EXPECT_GE(item->width, widths.at(list.children.front().id) + 40);
     if (previous) { EXPECT_EQ(previous->y, item->y + item->height); }
     EXPECT_EQ(hit_menu(layout, item->x + item->width / 2, item->y + item->height / 2),
@@ -353,9 +354,9 @@ TEST(axismeld_hotbox_menu, NativeHeadingStaysWithItsFirstActionAcrossColumns)
   ASSERT_NE(heading, nullptr); ASSERT_NE(last, nullptr); ASSERT_NE(first, nullptr);
   EXPECT_NE(first->column, heading->column);
   EXPECT_EQ(heading->column, last->column);
-  EXPECT_EQ(heading->height, 24);
+  EXPECT_EQ(heading->height, 12);
   EXPECT_EQ(heading->y, last->y + last->height);
-  EXPECT_EQ(hit_menu(layout, heading->x + 5, heading->y + 12), "");
+  EXPECT_EQ(hit_menu(layout, heading->x + 5, heading->y + heading->height / 2), "");
   EXPECT_EQ(hit_menu(layout, last->x + 5, last->y + 12), last->id);
   for (const auto &node : list.children) { EXPECT_NE(rect(layout, node.id), nullptr); }
 }
@@ -1485,11 +1486,12 @@ TEST(axismeld_hotbox_menu, RadialHitUsesCurrentCenterAndNeverAnOpenNativeList)
 static MenuSnapshot directional_list_snapshot()
 {
   auto snapshot = default_snapshot();
-  MenuNode *list = find_mutable(snapshot.menus, "context.modeling_object.normals");
-  if (list) {
-    list->presentation = "list";
-    for (MenuNode &item : list->children) {
-      item.direction.clear();
+  for (const std::string name : {"context.modeling_object.normals", "context.components.uv"}) {
+    if (MenuNode *list = find_mutable(snapshot.menus, name)) {
+      list->presentation = "list";
+      for (MenuNode &item : list->children) {
+        item.direction.clear();
+      }
     }
   }
   return snapshot;
@@ -1538,7 +1540,7 @@ TEST(axismeld_hotbox_menu, SoftHardEdgeRingsMatchInObjectAndEdgeMode)
   }
 }
 
-TEST(axismeld_hotbox_menu, ListCenterReturnDoesNotReleaseOntoRefittedNorth)
+TEST(axismeld_hotbox_menu, ListCenterReturnDoesNotReleaseOntoRefittedCompanion)
 {
   const auto snapshot = directional_list_snapshot();
   const auto widths = measured(snapshot);
@@ -1559,7 +1561,8 @@ TEST(axismeld_hotbox_menu, ListCenterReturnDoesNotReleaseOntoRefittedNorth)
   ASSERT_TRUE(retract_to_center(path, target, dwell, true, x, y));
   const auto restored = layout();
   ASSERT_TRUE(restored.supported);
-  ASSERT_EQ(hit_menu(restored, x, y), root + ".weld");
+  // The refitted companion covers the old return point with a live command.
+  ASSERT_EQ(hit_menu(restored, x, y), "context.modeling_object_menu.quadrangulate");
   EXPECT_TRUE(dwell.blocks_hit(x, y));
 
   const auto *knife = rect(restored, root + ".knife");
@@ -1606,21 +1609,28 @@ TEST(axismeld_hotbox_menu, ComponentUVReturnsAtViewportCorners)
                 layout, path, item->x + item->width / 2, item->y + item->height / 2));
             ASSERT_EQ(path.back(), uv);
           }
-          const MenuRect *button = rect(layout, sibling);
-          ASSERT_NE(button, nullptr);
-          ASSERT_TRUE(button->retained_only);
-          const float a = button->x + button->width / 2;
-          const float b = button->y + button->height / 2;
-          EXPECT_GT((a - x) * (a - x) + (b - y) * (b - y), 144);
-          ASSERT_EQ(hit_menu_rect(layout, a, b), nullptr);
-          ASSERT_TRUE(retract_marking_list(layout, path, a, b));
-          ASSERT_EQ(path.size(), 1u);
-          EXPECT_EQ(path.back(), root);
-          const MenuRect *hit = hit_marking_menu_rect(layout, root, a, b);
-          ASSERT_NE(hit, nullptr);
-          EXPECT_TRUE(hit->interactive);
-          EXPECT_EQ(hit->id, sibling);
-          EXPECT_FALSE(retract_marking_list(layout, path, a, b));
+          EXPECT_EQ(rect(layout, sibling), nullptr);
+          EXPECT_EQ(rect(layout, uv), nullptr);
+          EXPECT_TRUE(std::none_of(layout.rects.begin(), layout.rects.end(), [](const auto &r) {
+            return r.companion || r.depth < 2;
+          }));
+          ASSERT_EQ(layout.return_regions.size(), 2u);
+          const auto &turn = layout.return_regions.back();
+          const MenuRect *point = rect(layout, uv + ".uv");
+          const MenuRect *shell = rect(layout, uv + ".shell");
+          ASSERT_NE(point, nullptr);
+          ASSERT_NE(shell, nullptr);
+          EXPECT_GT(point->x, turn.x + turn.width / 2);
+          EXPECT_LT(shell->y, turn.y + turn.height / 2);
+          for (const auto *option : {point, shell}) {
+            EXPECT_TRUE(option->interactive && option->direction_label);
+            EXPECT_EQ(hit_marking_menu_rect(layout, uv, option->x + option->width / 2,
+                                            option->y + option->height / 2), option);
+          }
+          RadialDwell dwell;
+          ASSERT_TRUE(retract_to_center(path, root, dwell, true, x, y));
+          const auto restored = build();
+          ASSERT_NE(rect(restored, sibling), nullptr);
         }
       }
     }
@@ -1676,8 +1686,8 @@ TEST(axismeld_hotbox_menu, DirectionalListsResumeVisibleSiblingsIncludingOuterSt
             EXPECT_NE(r.owner, anchor);
           }
         }
-        EXPECT_TRUE(std::any_of(layout.rects.begin(), layout.rects.end(),
-                                [](const auto &r) { return r.companion; }));
+        EXPECT_TRUE(std::none_of(layout.rects.begin(), layout.rects.end(),
+                                 [](const auto &r) { return r.companion; }));
       }
     }
   }
@@ -1685,7 +1695,7 @@ TEST(axismeld_hotbox_menu, DirectionalListsResumeVisibleSiblingsIncludingOuterSt
 
 TEST(axismeld_hotbox_menu, ReturningFromDirectionalListsDoesNotStealOtherTargets)
 {
-  auto snapshot = native_child_snapshot();
+  auto snapshot = directional_list_snapshot();
   const auto widths = measured(snapshot);
   std::vector<std::string> path{"context.components", "context.components.uv"};
   auto layout = layout_menu(snapshot, 1600, 960, 800, 450, path, {}, widths, nullptr, path.front());
@@ -1818,7 +1828,7 @@ TEST(axismeld_hotbox_menu, MarkingRowsStayCompactWithLongLabels)
   }
 }
 
-TEST(axismeld_hotbox_menu, ToolChildRingReplacesParentButSpaceDirectoryRemains)
+TEST(axismeld_hotbox_menu, ChildRingReplacesParentInToolAndSpaceDirectories)
 {
   auto snapshot = default_snapshot();
   // Independent tree avoids coupling the visibility test to catalog changes.
@@ -1839,8 +1849,13 @@ TEST(axismeld_hotbox_menu, ToolChildRingReplacesParentButSpaceDirectoryRemains)
   const auto space = layout_menu(
       snapshot, 1200, 800, 600, 400, {"nested", "nested.child"}, {}, widths);
   ASSERT_TRUE(space.supported);
-  EXPECT_NE(rect(space, "views"), nullptr);
+  EXPECT_EQ(rect(space, "views"), nullptr);
+  EXPECT_EQ(rect(space, "nested.child"), nullptr);
   EXPECT_NE(rect(space, "nested.leaf"), nullptr);
+  const auto parent = layout_menu(snapshot, 1200, 800, 600, 400, {"nested"}, {}, widths);
+  ASSERT_TRUE(parent.supported);
+  EXPECT_NE(rect(parent, "views"), nullptr);
+  EXPECT_NE(rect(parent, "nested.child"), nullptr);
 }
 
 TEST(axismeld_hotbox_menu, VisualCenterReturnIsImmediateWithoutStealingVisibleLeaves)
@@ -3248,13 +3263,14 @@ TEST(axismeld_hotbox_menu, CompanionUsesEighteenPixelRowsWithoutChangingOrdinary
     ASSERT_NE(body, nullptr); ASSERT_NE(options, nullptr);
     EXPECT_EQ(heading->companion, compact);
     EXPECT_FLOAT_EQ(heading->width, compact ? 108.0f : 144.0f);
-    EXPECT_FLOAT_EQ(heading->height, compact ? 18.0f : 24.0f);
+    EXPECT_FLOAT_EQ(heading->height, compact ? 9.0f : 12.0f);
     EXPECT_FLOAT_EQ(separator->height, compact ? 4.5f : 6.0f);
     EXPECT_FLOAT_EQ(options->width, compact ? 18.0f : 24.0f);
     EXPECT_FLOAT_EQ(body->width, compact ? 90.0f : 120.0f);
     EXPECT_FLOAT_EQ(options->x, body->x + body->width);
     EXPECT_FLOAT_EQ(options->x + options->width, heading->x + heading->width);
-    EXPECT_FLOAT_EQ(options->height, heading->height);
+    EXPECT_FLOAT_EQ(options->height, compact ? 18.0f : 24.0f);
+    EXPECT_FLOAT_EQ(body->height, options->height);
     EXPECT_TRUE(hit_menu(*layout, body->x + 1, body->y + body->height / 2).empty());
     EXPECT_EQ(hit_menu(*layout, options->x + options->width - .1f,
                        options->y + options->height / 2), options->id);

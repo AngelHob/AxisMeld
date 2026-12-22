@@ -15,6 +15,11 @@ _ModuleType = type(_ops_module)
 # -----------------------------------------------------------------------------
 # Sub-Module Access
 
+def _ui_idnames():
+    """Registered operator IDs eligible for user menus, before context polling."""
+    return _ops_module.dir_ui()
+
+
 def _bpy_ops_submodule__getattr__(module, func):
     # Return a `BPyOpsCallable` object that bypasses Python `__call__` overhead
     # for improved operator execution performance.

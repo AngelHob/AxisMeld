@@ -10,6 +10,7 @@
  * \see `bmesh_mesh_normals.cc` for the equivalent #BMesh functionality.
  */
 
+#include <algorithm>
 #include <climits>
 
 #include "BLI_math_geom_c.hh"
@@ -488,11 +489,26 @@ Span<float3> Mesh::corner_normals() const
       case MeshNormalDomain::Corner: {
         const AttributeAccessor attributes = this->attributes();
         const GAttributeReader custom = attributes.lookup("custom_normal");
+        VArraySpan<int> locked;
         if (custom && custom.varray.type().is<float3>()) {
-          if (custom.domain == bke::AttrDomain::Corner) {
-            r_data.store_varray(custom.varray.typed<float3>());
+          if (custom.domain != AttrDomain::Corner) {
+            return;
           }
-          return;
+          /* AxisMeld only overrides explicitly locked corners. Never adapt foreign attributes. */
+          const GAttributeReader mask = attributes.lookup("axismeld_normal_locked");
+          if (mask && mask.domain == AttrDomain::Corner && mask.varray.type().is<int>()) {
+            locked = VArraySpan<int>(mask.varray.typed<int>());
+          }
+          if (!locked.contains(0) ||
+              std::any_of(locked.begin(), locked.end(), [](int n) { return n != 0 && n != 1; }))
+          {
+            r_data.store_varray(custom.varray.typed<float3>());
+            return;
+          }
+        }
+        VArraySpan<short2> compressed;
+        if (locked.is_empty()) {
+          compressed = VArraySpan<short2>(custom.varray.typed<short2>());
         }
         MutableSpan<float3> data = r_data.ensure_vector_size(this->corners_num);
         const VArraySpan sharp_edges = *attributes.lookup<bool>("sharp_edge", AttrDomain::Edge);
@@ -505,9 +521,17 @@ Span<float3> Mesh::corner_normals() const
                                    this->face_normals_true(),
                                    sharp_edges,
                                    sharp_faces,
-                                   VArraySpan<short2>(custom.varray.typed<short2>()),
+                                   compressed,
                                    nullptr,
                                    data);
+        if (!locked.is_empty()) {
+          const VArraySpan<float3> free_normals(custom.varray.typed<float3>());
+          for (const int i : data.index_range()) {
+            if (locked[i]) {
+              data[i] = free_normals[i];
+            }
+          }
+        }
       }
     }
   });

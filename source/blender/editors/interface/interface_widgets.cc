@@ -3112,6 +3112,16 @@ static void widget_draw_text_icon(const uiFontStyle *fstyle,
                                   Button *but,
                                   rcti *rect)
 {
+  /* Popup, detached panel and hotbox share this marker. Keep the theme style
+   * untouched so following commands (and ordinary Blender labels) keep their size. */
+  uiFontStyle section_style;
+  if (but->type == ButtonType::Label &&
+      button_context_string_get(but, "axismeld_menu_section").has_value())
+  {
+    section_style = *fstyle;
+    section_style.points *= 0.83f;
+    fstyle = &section_style;
+  }
   const bool show_menu_icon = but_draw_menu_icon(but);
   const float alpha = float(wcol->text[3]) / 255.0f;
   std::string password_str;

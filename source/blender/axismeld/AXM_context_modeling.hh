@@ -44,6 +44,18 @@ inline const ControlRmbRow *control_rmb_row(const std::string_view id)
 {
   static constexpr ControlRmbRow rows[] = {
       {"context.control_points.object", "NE", "control.object"},
+      {"context.control_points.cad_object", "NE", "control.cad_object"},
+      {"context.control_points.cad_cv", "W", "control.cad_cv"},
+      {"context.control_points.cad_hull", "E", "control.cad_hull"},
+      {"context.control_points.cad_curve", "N", "control.cad_curve"},
+      {"context.control_points.cad_edit", "S", "control.cad_edit"},
+      {"context.control_points.cad_isoparm", "N", "control.cad_isoparm"},
+      {"context.control_points.cad_surface", "S", "control.cad_surface"},
+      {"context.control_points.cad_patch", "SW", "control.cad_patch"},
+      {"context.control_points.cad_uv", "SE", "control.cad_uv"},
+      {"context.control_points.cad_trim", "NW", "control.cad_trim"},
+      {"context.control_menu.cad_menu", "", "control.cad_menu"},
+      {"context.control_menu.cad_cancel", "", "control.cad_cancel"},
       {"context.control_points.cv", "W", "control.cv"},
       {"context.control_points.curve", "N", "control.curve"},
       {"context.control_points.edit", "S", "control.edit"},
@@ -141,6 +153,9 @@ inline constexpr std::pair<std::string_view, std::string_view> companion_roots[]
 inline bool conversion_allows_command(const std::string_view id, const std::string_view command)
 {
   constexpr std::pair<std::string_view, std::string_view> entries[] = {
+      {"context.convert.uv.uv", "context.convert.uv.uv"},
+      {"context.convert.uv.perimeter", "context.convert.uv.perimeter"},
+      {"context.convert_menu.uv_shell", "context.convert_menu.uv_shell"},
       {"context.convert.vertices.vertices", "selection.convert_vert"},
       {"context.convert.vertices.perimeter", "selection.vertex_perimeter"},
       {"context.convert.edges.edges", "selection.convert_edge"},
@@ -212,10 +227,8 @@ inline std::string_view companion_owner(const std::string_view id)
 
 inline std::string_view active_companion_root(const std::vector<std::string> &path)
 {
-  for (auto item = path.rbegin(); item != path.rend(); ++item) {
-    if (const auto menu = companion_root(*item); !menu.empty()) { return menu; }
-  }
-  return {};
+  // Never fall back to an ancestor list. A subring can own its own settings.
+  return path.empty() ? std::string_view{} : companion_root(path.back());
 }
 
 inline bool creation_workflow_indicator(const std::string_view id)

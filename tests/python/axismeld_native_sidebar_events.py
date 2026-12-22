@@ -49,7 +49,8 @@ def extension_categories(win, view, sidebar):
         win.event_simulate(type='LEFT_CTRL', value='PRESS', ctrl=True, x=point[0], y=point[1])
         yield from wait(2)
         seen = []
-        for _ in range(3 + len(extra)):
+        builtins = ['Modeling Toolkit', 'Normal Toolkit', 'View', 'Animation']
+        for _ in range(len(builtins) + len(extra)):
             seen.append(sidebar.active_panel_category)
             for value in ('PRESS', 'RELEASE'):
                 win.event_simulate(type='TAB', value=value, ctrl=True, x=point[0], y=point[1])
@@ -57,8 +58,8 @@ def extension_categories(win, view, sidebar):
         win.event_simulate(type='LEFT_CTRL', value='RELEASE', x=point[0], y=point[1])
         yield from wait(2)
         assert sidebar.active_panel_category == 'Modeling Toolkit', seen
-        assert seen[:3] == ['Modeling Toolkit', 'View', 'Animation'], seen
-        assert set(seen[3:]) == extra, seen
+        assert seen[:len(builtins)] == builtins, seen
+        assert set(seen[len(builtins):]) == extra, seen
         print('EXTENSION_CYCLE', seen, flush=True)
 
     yield from cycle(set())

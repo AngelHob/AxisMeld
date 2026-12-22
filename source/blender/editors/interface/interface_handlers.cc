@@ -6684,6 +6684,44 @@ static std::optional<StringRefNull> axismeld_order_target(const Button *but,
   return target;
 }
 
+std::optional<rcti> axismeld_order_preview(const ARegion *region,
+                                          const Button *but,
+                                          int &r_delta_y)
+{
+  const HandleButtonData &data = *but->active;
+  if (!data.axismeld_order || data.region != region || data.state != BUTTON_STATE_WAIT_RELEASE ||
+      region->regiontype != RGN_TYPE_WINDOW || !axismeld_layer_order_grip(but))
+  {
+    return std::nullopt;
+  }
+  const AxisMeldRowDrag &drag = *data.axismeld_order;
+  if (!drag.moved || drag.kind != "LAYER") {
+    return std::nullopt;
+  }
+  /* Re-resolve the source in this frame's block. Never keep a button pointer
+   * between redraws, and do not preview a row after its order has changed. */
+  const auto key = axismeld_order_key(but, drag);
+  if (!key || drag.source != key->c_str()) {
+    return std::nullopt;
+  }
+  for (const Button &card : but->block->buttons()) {
+    if (card.type != ButtonType::Roundbox || (card.flag & (UI_HIDDEN | UI_SCROLLED)) ||
+        !button_context_string_get(&card, "axismeld_collection_row"))
+    {
+      continue;
+    }
+    const auto source = button_context_string_get(&card, "axismeld_order_key");
+    const auto stamp = button_context_string_get(&card, "axismeld_order_stamp");
+    if (source && stamp && drag.source == source->c_str() && drag.stamp == stamp->c_str()) {
+      rcti bounds;
+      button_to_pixelrect(&bounds, data.region, but->block, &card);
+      r_delta_y = drag.xy[1] - data.dragstarty;
+      return bounds;
+    }
+  }
+  return std::nullopt;
+}
+
 void axismeld_order_draw(const ARegion *region, const Button *but)
 {
   const HandleButtonData &data = *but->active;

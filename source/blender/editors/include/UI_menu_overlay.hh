@@ -25,6 +25,7 @@ struct MenuOverlayItem {
   int state_icon = 0;  // Independent checkbox/radio icon, before the semantic icon.
   bool state_column = false;  // Reserve its column even when this row has no state.
   StringRef shortcut{};  // Optional right-hand hint for plain command rows.
+  bool marking_selection = false;  // Highlight the active directional choice, not a menu hover.
 };
 
 /** Use the same region pixel rectangle and content scale as menu_overlay_draw. */

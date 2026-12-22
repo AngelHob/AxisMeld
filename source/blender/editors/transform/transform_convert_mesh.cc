@@ -1652,12 +1652,13 @@ static int world_mirror_unique(const KDTree<double3> *tree, const double3 &point
   return match;
 }
 
-static bool world_mirror_begin(bContext *C,
+static bool world_mirror_begin(const bContext *C,
                                TransInfo &t,
                                TransDataContainer &tc,
                                BMesh *bm,
                                const float smtx[3][3],
-                               TransMirrorData &data)
+                               TransMirrorData &data,
+                               const bool preview = false)
 {
   const int axis = int(t.axismeld_world_mirror_axis) - 1;
   const View3D *view = CTX_wm_view3d(C);
@@ -1674,13 +1675,12 @@ static bool world_mirror_begin(bContext *C,
                "World symmetry requires one local single-user edit mesh outside local view");
     return false;
   }
-  if ((t.flag & (T_PROP_EDIT | T_AUTOMERGE | T_AUTOSPLIT | T_NO_MIRROR)) ||
+  if ((t.flag & (T_AUTOMERGE | T_AUTOSPLIT | T_NO_MIRROR)) ||
       BKE_modifiers_get_cage_index(t.scene, ob, nullptr, true) != -1)
   {
     BKE_report(t.reports,
                RPT_WARNING,
-               "Disable World (Transform) or turn off proportional editing, auto merge and "
-               "edit cage deformation");
+               "Disable World (Transform) or turn off auto merge and edit cage deformation");
     return false;
   }
   for (const ModifierData &md : ob->modifiers) {
@@ -1723,6 +1723,7 @@ static bool world_mirror_begin(bContext *C,
     point[axis] += offset[axis];
     return point;
   };
+  double selected_sum = 0.0;
   std::unique_ptr<KDTree<double3>, decltype(&kdtree_free<double3>)> tree(
       kdtree_new<double3>(bm->totvert), kdtree_free<double3>);
   for (int i = 0; i < bm->totvert; i++) {
@@ -1742,6 +1743,9 @@ static bool world_mirror_begin(bContext *C,
       BKE_report(t.reports, RPT_WARNING, "Mesh coordinates lack precision for world symmetry");
       return false;
     }
+    if (BM_elem_flag_test(vert, BM_ELEM_SELECT)) {
+      selected_sum += point[axis];
+    }
     kdtree_insert<double3>(tree.get(), i, point);
   }
   kdtree_balance(tree.get());
@@ -1750,18 +1754,12 @@ static bool world_mirror_begin(bContext *C,
   for (int i = 0; i < bm->totvert; i++) {
     data.vert_map[i] = MirrorDataVert{-1, 0};
   }
-  const auto ambiguous = [&]() {
-    transform_convert_mesh_mirrordata_free(&data);
-    data = {};
-    BKE_report(t.reports,
-               RPT_WARNING,
-               "World symmetry needs unique visible partners. Check the axis or disable World "
-               "(Transform)");
-    return false;
-  };
+  /* Only reciprocal unique pairs become followers. Ambiguous and missing matches
+   * remain ordinary transform elements, including proportional editing candidates. */
   for (int i = 0; i < bm->totvert; i++) {
     const BMVert *vert = BM_vert_at_index(bm, i);
-    if (!BM_elem_flag_test(vert, BM_ELEM_SELECT)) {
+    const bool selected = BM_elem_flag_test(vert, BM_ELEM_SELECT);
+    if (BM_elem_flag_test(vert, BM_ELEM_HIDDEN) || (!selected && !(t.flag & T_PROP_EDIT))) {
       continue;
     }
     double3 point = position(vert);
@@ -1769,7 +1767,7 @@ static bool world_mirror_begin(bContext *C,
     if (std::abs(side) <= TRANSFORM_MAXDIST_MIRROR) {
       point[axis] = 0.0;
       if (world_mirror_unique(tree.get(), point) != i) {
-        return ambiguous();
+        continue;
       }
       data.vert_map[i].flag = TD_MIRROR_EDGE_X << axis;
       continue;
@@ -1778,24 +1776,31 @@ static bool world_mirror_begin(bContext *C,
     point[axis] = -side;
     const int partner = world_mirror_unique(tree.get(), point);
     if (partner < 0) {
-      return ambiguous();
+      continue;
     }
     const BMVert *other = BM_vert_at_index(bm, partner);
     double3 reverse = position(other);
     if (std::abs(reverse[axis]) <= TRANSFORM_MAXDIST_MIRROR) {
-      return ambiguous();
+      continue;
     }
     reverse[axis] *= -1.0;
     if (world_mirror_unique(tree.get(), reverse) != i) {
-      return ambiguous();
+      continue;
     }
-    /* A single selection drives its partner from either side. If both are selected,
-     * the positive side drives and the negative side still contributes to the pivot. */
-    if (side < 0 && BM_elem_flag_test(other, BM_ELEM_SELECT)) {
+    /* An explicit selection always drives its unselected partner. Keep the old positive
+     * tie-break for two selected vertices. For two falloff vertices use the selected
+     * half-space, like the local mesh mirror. */
+    const bool other_selected = BM_elem_flag_test(other, BM_ELEM_SELECT);
+    if (selected != other_selected ? !selected : ((selected || selected_sum >= 0) ? side < 0 :
+                                                                                   side > 0))
+    {
       continue;
     }
     data.vert_map[partner] = MirrorDataVert{i, TD_MIRROR_X << axis};
     data.mirror_elem_len++;
+  }
+  if (preview) {
+    return true;
   }
   tc.use_mirror_axis_x = axis == 0;
   tc.use_mirror_axis_y = axis == 1;
@@ -1804,6 +1809,27 @@ static bool world_mirror_begin(bContext *C,
   mesh_customdata_ensure(&tc)->world_mirror = MEM_new<WorldMirror>(
       __func__, row, inverse[axis], data.mirror_elem_len);
   return true;
+}
+
+bool axismeld_world_preview(const bContext *C, TransInfo &t, TransDataContainer &tc, BMesh *bm,
+                            TransMirrorData &data)
+{
+  for (const auto &row : tc.mat) {
+    if (!is_finite_v3(row)) {
+      return false;
+    }
+  }
+  float mtx[3][3], smtx[3][3];
+  copy_m3_m4(mtx, tc.mat);
+  pseudoinverse_m3_m3(smtx, mtx, PSEUDOINVERSE_EPSILON);
+  /* Validation failures belong to the actual gesture, not to viewport redraw. */
+  ReportList reports;
+  BKE_reports_init(&reports, RPT_STORE);
+  t.reports = &reports;
+  const bool ok = world_mirror_begin(C, t, tc, bm, smtx, data, true);
+  t.reports = nullptr;
+  BKE_reports_free(&reports);
+  return ok;
 }
 
 static void createTransEditVerts(bContext *C, TransInfo *t)

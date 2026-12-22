@@ -32,6 +32,22 @@ def suite():
                 for icon, owners in dock._channel_input_groups(root, obj)}
 
     assert inputs() == {'OUTLINER_COLLECTION': ['Collection'], 'NLA': [], 'MODIFIER': []}
+    ordinary = root.children['Collection']
+    root.objects.link(obj)
+    assert inputs()['OUTLINER_COLLECTION'] == ['Collection']
+    ordinary.objects.unlink(obj)
+    assert inputs() == {'OUTLINER_COLLECTION': [], 'NLA': [], 'MODIFIER': []}
+    props.tag_redraw()
+    yield from range(6)
+    with C.temp_override(window=win, area=props, region=region):
+        assert bpy.ops.screen.screenshot(filepath=str(ROOT / 'root-only.png')) == {'FINISHED'}
+    assert root.objects.get(obj.name) == obj
+    ordinary.objects.link(obj)
+    # A user-created collection may have the same visible name as the master collection.
+    ordinary.name = root.name
+    assert list(dock._direct_collections(root, obj)) == [root, ordinary]
+    assert inputs()['OUTLINER_COLLECTION'] == [ordinary.name]
+    ordinary.name = 'Collection'
     rig = bpy.data.objects.new('Main Rig', bpy.data.armatures.new('Armature'))
     root.objects.link(rig)
     obj.parent = rig
