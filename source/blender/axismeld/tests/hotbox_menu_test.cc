@@ -646,7 +646,7 @@ TEST(axismeld_hotbox_menu, ObjectDirectRootHasOnlyFixedToolsAndDisabledMayaDirec
   const MenuNode &normals = rows[3];
   EXPECT_EQ(normals.id, root->id + ".normals");
   EXPECT_EQ(normals.kind, MenuKind::Menu);
-  EXPECT_EQ(normals.presentation, "list");
+  EXPECT_EQ(normals.presentation, "radial");
   EXPECT_TRUE(normals.enabled);
   EXPECT_TRUE(normals.command.empty());
   ASSERT_EQ(normals.children.size(), 4);
@@ -1480,9 +1480,67 @@ TEST(axismeld_hotbox_menu, RadialHitUsesCurrentCenterAndNeverAnOpenNativeList)
   EXPECT_EQ(hit_menu_rect(native, leaf->x + 10, leaf->y + 12), leaf);
 }
 
+/* Preserve the old four-row geometry for the generic list tests. The live menu is
+ * a sub-ring, so its center belongs to the child rather than the object root. */
+static MenuSnapshot directional_list_snapshot()
+{
+  auto snapshot = default_snapshot();
+  MenuNode *list = find_mutable(snapshot.menus, "context.modeling_object.normals");
+  if (list) {
+    list->presentation = "list";
+    for (MenuNode &item : list->children) {
+      item.direction.clear();
+    }
+  }
+  return snapshot;
+}
+
+TEST(axismeld_hotbox_menu, SoftHardEdgeRingsMatchInObjectAndEdgeMode)
+{
+  auto snapshot = default_snapshot();
+  const auto widths = measured(snapshot);
+  for (const std::string root : {"context.modeling_object", "context.modeling_edge"}) {
+    SCOPED_TRACE(root);
+    const std::string ring = root + ".normals";
+    const MenuNode *node = find_mutable(snapshot.menus, ring);
+    ASSERT_NE(node, nullptr);
+    ASSERT_EQ(node->presentation, "radial");
+    ASSERT_EQ(node->children.size(), 4);
+    const auto layout = layout_menu(
+        snapshot, 1600, 960, 800, 450, {root, ring}, {}, widths, nullptr, root);
+    ASSERT_TRUE(layout.supported);
+    ASSERT_FALSE(layout.return_regions.empty());
+    const MenuRect &center = layout.return_regions.back();
+    const float x = center.x + center.width / 2, y = center.y + center.height / 2;
+    EXPECT_EQ(menu_return_target(layout, x, y), ring);
+    EXPECT_EQ(hit_marking_menu_rect(layout, ring, x, y), nullptr);
+
+    const std::map<std::string, std::string> actions = {
+        {"NE", ".soften"}, {"E", ".angle"}, {"SE", ".harden"}, {"S", ".display"}};
+    for (const auto &[direction, suffix] : actions) {
+      const std::string id = ring + suffix;
+      const MenuNode *item = find_mutable(snapshot.menus, id);
+      ASSERT_NE(item, nullptr) << id;
+      EXPECT_EQ(item->direction, direction) << id;
+      const MenuRect *button = rect(layout, id);
+      ASSERT_NE(button, nullptr) << id;
+      EXPECT_TRUE(button->interactive);
+      EXPECT_EQ(hit_marking_menu_rect(layout, ring, button->x + button->width / 2,
+                                      button->y + button->height / 2),
+                button);
+    }
+    const MenuRect *options = rect(layout, ring + ".angle.options");
+    ASSERT_NE(options, nullptr);
+    EXPECT_TRUE(options->option_box);
+    EXPECT_EQ(hit_menu_rect(layout, options->x + options->width / 2,
+                            options->y + options->height / 2),
+              options);
+  }
+}
+
 TEST(axismeld_hotbox_menu, ListCenterReturnDoesNotReleaseOntoRefittedNorth)
 {
-  const auto snapshot = default_snapshot();
+  const auto snapshot = directional_list_snapshot();
   const auto widths = measured(snapshot);
   const std::string root = "context.modeling_object";
   std::vector<std::string> path{root, root + ".normals"};
@@ -1571,7 +1629,7 @@ TEST(axismeld_hotbox_menu, ComponentUVReturnsAtViewportCorners)
 
 TEST(axismeld_hotbox_menu, DirectionalListsResumeVisibleSiblingsIncludingOuterStrokes)
 {
-  auto snapshot = default_snapshot();
+  auto snapshot = directional_list_snapshot();
   const auto widths = measured(snapshot);
   for (const std::string root : {"context.components", "context.modeling_object"}) {
     snapshot.center_buttons[0] = root;
