@@ -11,6 +11,7 @@ from pathlib import Path
 import runpy
 import sys
 import traceback
+from types import SimpleNamespace
 
 import bpy
 
@@ -24,8 +25,31 @@ C = bpy.context
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve(strict=True)
 
 
-def _entries():
-    return [n for n in bar._menu_nodes(C, 'modeling.curves') if n['kind'] == 'nurbs_panel']
+def _panel_entry(*, active):
+    # Windows owns this row even before the CAD runtime loads. Its enabled
+    # state depends on the source view, not just on the registered panels.
+    for root in ('modeling.curves', 'modeling.surfaces'):
+        assert not any(n['kind'] == 'nurbs_panel' for n in bar._menu_nodes(C, root))
+    editors = 'maya.common.windows.modeling_editors'
+    assert any(n['id'] == editors for n in bar._menu_nodes(C, 'common.windows'))
+    item, = (n for n in bar._menu_nodes(C, editors) if n['kind'] == 'nurbs_panel')
+    calls = []
+
+    def operator(identifier, **props):
+        op = SimpleNamespace(identifier=identifier, **props)
+        calls.append(op)
+        return op
+
+    row = SimpleNamespace(operator=operator)
+    bar._draw_item(SimpleNamespace(row=lambda: row), C, item)
+    entry, = calls
+    assert row.enabled == active and entry.text == 'NURBS Proto'
+    if active:
+        assert entry.identifier == 'axismeld.dock_page' and entry.page == entry.text
+        assert entry.token and entry.token == menubar_runtime.source_token(C)
+    else:
+        assert entry.kind == 'disabled' and entry.reason
+    return entry
 
 
 def _wait(ticks=9):
@@ -62,7 +86,8 @@ def _suite(enable):
         assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
         yield from _wait(24)
     assert bar.enabled(C) and dock.is_maya(C)
-    assert not _entries() and not dock.nurbs_available()
+    assert not dock.nurbs_available()
+    _panel_entry(active=False)
     tests = runpy.run_path(str(Path(__file__).with_name('axismeld_nurbs_proto.py')))
     cube = tests['_cube'](bpy)
     original = C.window_manager.keyconfigs.active.name
@@ -76,10 +101,8 @@ def _suite(enable):
     pkg = tests['_package'](bpy, mod)
     assert tests['_inputs'](bpy, pkg)['addon_available']
     assert dock.nurbs_available()
-    item, = _entries()
-    page = item['label']
-    token = menubar_runtime.source_token(C)
-    assert token and page == 'NURBS Proto'
+    entry = _panel_entry(active=True)
+    page, token = entry.page, entry.token
     assert hasattr(bpy.types, 'VIEW3D_MT_nproto_tools')
     assert ('axismeld_nurbs' not in sys.modules) == bool(enable)
     for name, label in (('VIEW3D_MT_axismeld_cad', 'cad'), ('VIEW3D_MT_nproto_tools', 'proto')):
@@ -96,6 +119,7 @@ def _suite(enable):
     assert cad.active(C)
     assert bpy.ops.axismeld.cad_mode(enable=False, source=cad._source(C)) == {'FINISHED'}
     assert not cad.active(C)
+    _panel_entry(active=False)
 
     rv = C.space_data.region_3d
     rv.view_location = (30, 15, 5)
@@ -135,7 +159,8 @@ def _suite(enable):
     if enable:
         assert bpy.ops.preferences.addon_disable(module=mod) == {'FINISHED'}
         yield from _wait()
-        assert not _entries() and not dock.nurbs_available()
+        assert not dock.nurbs_available()
+        _panel_entry(active=False)
         assert not hasattr(bpy.types, 'VIEW3D_MT_nproto_tools')
         assert bpy.ops.axismeld.dock_page(page=page, token=token) == {'CANCELLED'}
     else:
