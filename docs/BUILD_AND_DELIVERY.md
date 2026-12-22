@@ -6,6 +6,8 @@
 
 先读[三段版本号](development/2026-12-21-preview-version.md)和[构建命令](development/2026-12-15-reproducible-windows.md)。公开包、清单和卸载项共用 AxisMeld 版本号，保留 Blender 接口版本。0.1.1 的上一版是 2026.12.21-RC6。后续每次发行都提高版本号，公开回读后再更新测试站。
 
+公开下载确认后，同步 `tools/testing_site/config.json` 和 `gh-pages` 的 `config.json`。开发分支与默认分支的 `README.md` 和 `.github/README.md` 都有下载入口。GitHub 首页优先展示后者。请用未登录的浏览器打开仓库首页和测试页，核对安装包、便携版与发布说明的实际链接。每个附件地址应与本次 GitHub 发布记录中的 `browser_download_url` 一致。
+
 ## 开发构建与启动
 
 开发构建使用 `blender.exe`。发行 ZIP 根目录唯一的启动程序为 `AxisMeld.exe`。两者 SHA-256 一致，发布工具同时检查 DLL、脚本、许可证和入口数量。普通首次启动必须直达 Maya，另跑 `tests/python/axismeld_interface_startup.py` 观察第一帧、偏好切换与工程重开。命令行 `--factory-startup` 仅供上游基线对照，无法代替这一检查。

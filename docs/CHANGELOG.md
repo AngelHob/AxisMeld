@@ -4,6 +4,7 @@
 
 - [GitHub 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.2-preview)沿用 R941 [验收成品](compatibility/2026-12-22-0.1.2-windows.md)。标签对应程序 `1c3639f2b3e`，安装器含 `105a23c1013` 的升级修复。安装包、便携版和两份校验文件已匿名下载，与本地逐字节及 SHA-256 比对一致。
 - [测试页](https://angelhob.github.io/AxisMeld/)更新版本、安装包、便携版与说明链接。配置校验、访客状态检查和 14 项浏览器检查通过。572 个编号、64 个分类及 47 条历史已测标记未变。R941 记录的手测、生产环境和长测事项仍待验证。
+- 公开测试页的六个部署文件与提交 `7ecdbea0066` 逐字节一致。通过未登录的浏览器核对三处链接。同步 GitHub 首页优先展示的 `.github/README.md`，旧版说明收进历史记录。
 
 ## 2026-12-22 · R941 0.1.2 本机验收与交接
 

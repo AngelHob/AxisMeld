@@ -2,17 +2,31 @@
 
 基于 Blender 的 Maya 风格建模工作流，免费、非盈利、自由开源。
 
-## 公开试用
+## 0.1.2 · Windows x64 试用版
 
-- [打开公开测试清单](https://angelhob.github.io/AxisMeld/)：查看完整测试步骤，记录自己的结果，提交 GitHub 反馈。
-- [下载 Windows x64 便携预览版（热盒下方列表 18 像素，Blender 5.4 Alpha）](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.11-18px-companion-preview)：完整解压后运行 `AxisMeld-Preview/blender.exe`。
+**[下载安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.2-preview/AxisMeld-0.1.2-Setup.exe) · [下载便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-0.1.2-preview/AxisMeld-0.1.2-preview-windows-x64.zip) · [发布说明与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.2-preview)**
+
+[测试清单与反馈](https://angelhob.github.io/AxisMeld/) · [版本与升级记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-22-0.1.2-windows.md) · [完整说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/README.md)
+
+**先备份工程和配置，用副本试用。** 在 Maya 布局下正常保存会清除带 UV 的本地可写网格的接缝标记，包括隐藏、共享和其他场景中的网格。要保留手工接缝，请先在首选项切换至 Blender 兼容界面并用副本验证。UV 坐标保留。
+
+- **安装或升级**　关闭旧版，运行 `AxisMeld-0.1.2-Setup.exe`。可选择原目录升级 0.1.1 安装版或便携版。
+- **单独使用便携版**　将 ZIP 完整解压至空目录，运行 `AxisMeld.exe`。
+
+试用版基于 Blender 5.4 Alpha，未签名，未启用 OptiX。测试页的 572 项记录保留原编号，已测标记沿用历史结果。
+
+## 项目入口
+
 - [查看反馈与测试结果](https://github.com/AngelHob/AxisMeld/issues?q=is%3Aissue+label%3Atest-feedback)。
 - [当前开发源码](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a)。
 - [修改日志](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/CHANGELOG.md)。
 - [整体规划与路线图](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/ROADMAP.md) · [当前问题](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/CURRENT_ISSUES.md)。
 - [换机开发说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/HANDOFF.md) · [复制给 Codex 的接续提示词](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/CODEX_HANDOFF_PROMPT.md)。
 
-开发请使用 **`axismeld/phase-2a`**；默认 `axismeld/integration` 目前只同步公开入口，尚未包含最新开发功能。
+开发请使用 **`axismeld/phase-2a`**。默认分支 `axismeld/integration` 仅同步公开入口，代码早于本次试用版。
+
+<details>
+<summary>2026-10-11 历史版本的操作与验收记录</summary>
 
 首次为 Blender 键位与 Layout；在 Edit → Preferences → Keymap 选择 **AxisMeld Maya 2026**，再切 Modeling 或 Rigging。仅将热盒下方伴随列表及其级联普通行高设为 18 逻辑像素（100% 界面缩放），Options 宽 18、细分隔 4.5；文字、图标、列宽和留白沿 18/24 的局部比例同步，高 DPI 保持 Blender 界面缩放规则；周围方向按钮、四视图间隔、主热盒栏及普通原生菜单保持原尺寸。完整条目、底部避让和说明无空间时隐藏的规则保持，不折叠、不滚动，不随窗口继续缩小。公开目录 345 项（当前 331、历史 14），47 项仅历史已测，当前初始未测 284、全表初始未测 298；最新标记 GU-28。既有编号与人工结果保持，自动化不替用户勾选。新算法继续暂停。
 
@@ -23,6 +37,8 @@
 Rigging 工作区采用 Modeling 的三栏布局，Skeleton / Skin 保留 Maya 的 82 条功能和 33 个 Options（其中已适配 2 条一次性权重操作及其 Options），并收纳 Blender 原生骨架、绑定、权重与姿态功能。旧文件可用顶部 + → General → Rigging 添加；新增 Skin 人工验收 RG-15 至 RG-20；RG-07 至 RG-14 仍待测。
 
 Rigify 默认内置，无需安装或启用插件。通过 Add → Armature → Rigify Meta-Rigs 创建骨架，设置位于 Edit → Preferences → Animation → Rigify；外部 Feature Sets 保持用户选择。
+
+</details>
 
 测试页和下载公开可访问。各访客的网页勾选保存在自己的浏览器，可导出记录；实际提交反馈需登录 GitHub，不会把浏览器本地勾选自动当作公开测试结果。
 
