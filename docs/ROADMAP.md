@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-22 · R942 Windows 0.1.2 公开试用
+
+[安装包与便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.2-preview) · [测试与反馈](https://angelhob.github.io/AxisMeld/) · [程序、安装器与校验值](compatibility/2026-12-22-0.1.2-windows.md)。公开下载按 R941 的两份源码记录核对，后续试用成品使用新版本号。
+
 ## 2026-12-22 · R940–R941 本机验收
 
 [0.1.2 成品记录](compatibility/2026-12-22-0.1.2-windows.md)覆盖大纲、Common、变换手势、插件、曲面示例、安装和升级。下一步优先补真实鼠标和数位板、混合 DPI 跨屏、正式插件与生产工程。继续串行使用 GPU，不把旧版长测结论移到新版本。

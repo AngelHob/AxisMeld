@@ -1,6 +1,6 @@
 # AxisMeld 当前问题与验收边界
 
-## 2026-12-22 · 0.1.2 本机试用
+## 2026-12-22 · [0.1.2 Windows x64 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-0.1.2-preview)
 
 - [已验证范围与复跑](compatibility/2026-12-22-0.1.2-windows.md)。分屏 Common 显隐、原地切回普通集合、个人布局混合页已通过。Windows 消息进入改名对话框。不同鼠标双击速度、数位笔、双屏缩放和生产工程待人工确认。
 - [旧版便携安装](development/2026-12-22-portable-upgrade.md)识别已验证的 0.1.1 发行清单。用户改动过的退役模块会阻止覆盖，先备份再更新。正常 Maya 保存仍清除本地可写 UV 网格的接缝。请先用副本。
