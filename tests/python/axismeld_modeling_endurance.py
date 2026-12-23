@@ -189,16 +189,24 @@ def run_session(bpy, out, status):
 
     def knife():
         yield from move(0, .58)
-        if status['round'] % 2:
-            event('LEFT_CTRL', ctrl=True)
-            event('LEFT_SHIFT', ctrl=True, shift=True)
-            event('X', ctrl=True, shift=True)
-            event('X', 'RELEASE', ctrl=True, shift=True)
-            event('LEFT_SHIFT', 'RELEASE', ctrl=True)
-            event('LEFT_CTRL', 'RELEASE')
-            yield from settle()
-        else:
+        if status['round'] % 2 == 0:
+            # K belongs to the virtual time slider. Without a drag it must not
+            # scrub, switch tools, or consume the following Multi-Cut shortcut.
+            previous_tool = tool()
+            previous_frame = ctx.scene.frame_current_final
+            before = geometry()
             yield from tap('K', unicode='k')
+            assert not modal() and tool() == previous_tool, (tool(), previous_tool, modal())
+            assert ctx.scene.frame_current_final == previous_frame
+            same(before, 'time slider tap')
+            status['timeSliderTaps'] = status.get('timeSliderTaps', 0) + 1
+        event('LEFT_CTRL', ctrl=True)
+        event('LEFT_SHIFT', ctrl=True, shift=True)
+        event('X', ctrl=True, shift=True)
+        event('X', 'RELEASE', ctrl=True, shift=True)
+        event('LEFT_SHIFT', 'RELEASE', ctrl=True)
+        event('LEFT_CTRL', 'RELEASE')
+        yield from settle()
         assert tool() == 'builtin.knife' and not modal(), (tool(), modal())
 
     def click(x, y):
