@@ -119,6 +119,9 @@ def external_focus_probe():
 
 
 def suite():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     win = bpy.context.window
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -420,7 +423,6 @@ def bridge_suite(win, area, region):
         while pending:
             child=pending.pop();pending.extend(child['children'])
             if child['kind'] not in {'menu','separator'}:leaves.append(child)
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from axismeld_expected_hotbox import FILE, WINDOWS
         reviewed = FILE | WINDOWS
         bindings = {node['id']: node.get('command') for node in leaves if node.get('command')}

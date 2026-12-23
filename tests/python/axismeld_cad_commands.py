@@ -24,6 +24,7 @@ checks = runpy.run_path(str(Path(__file__).with_name('axismeld_nurbs_proto.py'))
 with ctx.temp_override(area=area, region=region):
     assert bpy.utils.keyconfig_set(bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig'))
     ctx.workspace['axismeld_maya_layout'] = 1
+    assert bpy.ops.mesh.primitive_cube_add() == OK
     assert not cad.active(ctx)
     for legacy, key in cad_catalog.REPLACEMENTS.items():
         call = modeling_adapter.resolve(ctx, legacy)

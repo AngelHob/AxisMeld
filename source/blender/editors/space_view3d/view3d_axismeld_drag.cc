@@ -44,6 +44,7 @@ class DragStroke {
   Vector<float2> points_;
   Vector<Node> nodes_;
   float radius_;
+  bool filled_;
 
   void build(const int64_t first, const int64_t count)
   {
@@ -73,14 +74,44 @@ class DragStroke {
     nodes_[index] = node;
   }
 
+  static bool crosses_ray(const float2 &a, const float2 &b, const float2 &p)
+  {
+    return (a.y > p.y) != (b.y > p.y) &&
+           p.x < a.x + (b.x - a.x) * ((p.y - a.y) / (b.y - a.y));
+  }
+
+  /* Horizontal ray parity for a concave lasso. Reuse the stroke tree to skip
+   * segments that cannot meet the ray. Boundary contact is tested separately. */
+  bool contains(const float2 &p) const
+  {
+    bool inside = false;
+    for (int64_t n = 0; n < nodes_.size();) {
+      const Node &node = nodes_[n];
+      if (p.x > node.high.x || p.y < node.low.y || p.y > node.high.y) {
+        n = node.end;
+        continue;
+      }
+      n++;
+      for (int64_t i = node.first; i < node.first + node.count; i++) {
+        const float2 &a = points_[i];
+        const float2 &b = points_[i + 1];
+        if (crosses_ray(a, b, p)) {
+          inside = !inside;
+        }
+      }
+    }
+    return inside;
+  }
+
  public:
-  DragStroke(const Span<int2> points, const int radius) : radius_(float(radius))
+  DragStroke(const Span<int2> points, const float radius, const bool filled)
+      : radius_(radius), filled_(filled)
   {
     points_.reserve(points.size() + 1);
     for (const int2 &point : points) {
       points_.append(float2(point));
     }
-    if (points_.size() == 1) {
+    if (points_.size() == 1 || (filled_ && points_.first() != points_.last())) {
       points_.append(float2(points.first()));
     }
     build(0, points_.size() - 1);
@@ -90,6 +121,14 @@ class DragStroke {
   {
     const float2 low = math::min(a, b);
     const float2 high = math::max(a, b);
+    if (high.x < nodes_.first().low.x || low.x > nodes_.first().high.x ||
+        high.y < nodes_.first().low.y || low.y > nodes_.first().high.y)
+    {
+      return false;
+    }
+    if (filled_ && contains(a)) {
+      return true;
+    }
     const float limit = radius_ * radius_;
     const bool point = a == b;
     for (int64_t n = 0; n < nodes_.size();) {
@@ -117,6 +156,25 @@ class DragStroke {
       }
     }
     return false;
+  }
+
+  /* Either a clipped triangle edge meets the region or the entire region
+   * sits inside the polygon. A side-on face may project to a single line. */
+  bool hits_face(const Span<float2> points) const
+  {
+    const float2 &p = points_.first();
+    bool inside = false;
+    float2 a = points.last();
+    for (const float2 &b : points) {
+      if (hits(a, b)) {
+        return true;
+      }
+      if (crosses_ray(a, b, p)) {
+        inside = !inside;
+      }
+      a = b;
+    }
+    return inside;
   }
 };
 
@@ -305,9 +363,10 @@ bool axismeld_drag_seed_selected(const ViewContext &vc,
   return seed.selected;
 }
 
-bool axismeld_drag_select_through(const ViewContext *vc,
+bool axismeld_mesh_select_through(const ViewContext *vc,
+                                  const AxisMeldGestureShape shape,
                                   const Span<int2> points,
-                                  const int radius,
+                                  const float radius,
                                   const short select_mode,
                                   const eSelectOp sel_op,
                                   ed::uv::UVSyncSelectFromMesh *uv_selctx)
@@ -316,7 +375,7 @@ bool axismeld_drag_select_through(const ViewContext *vc,
     return false;
   }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc->obedit);
-  const DragStroke stroke(points, radius);
+  const DragStroke stroke(points, radius, shape == AxisMeldGestureShape::Polygon);
   bool changed = false;
 
   if (select_mode & SCE_SELECT_VERTEX) {
@@ -359,13 +418,23 @@ bool axismeld_drag_select_through(const ViewContext *vc,
   }
   if (select_mode & SCE_SELECT_FACE) {
     DragHits hits(stroke, bm->totface);
-    mesh_foreachScreenFace(
-        vc,
-        [](void *data, BMFace *, const float co[2], int index) {
-          static_cast<DragHits *>(data)->record(index, co, co);
-        },
-        &hits,
-        V3D_PROJ_TEST_CLIP_DEFAULT);
+    if (shape == AxisMeldGestureShape::OpenStroke) {
+      /* Tab's drag seed and its subsequent path both use face centers. */
+      mesh_foreachScreenFace(
+          vc,
+          [](void *data, BMFace *, const float co[2], int index) {
+            static_cast<DragHits *>(data)->record(index, co, co);
+          },
+          &hits,
+          V3D_PROJ_TEST_CLIP_DEFAULT);
+    }
+    else {
+      axismeld_foreach_screen_face(*vc, [&](int index, Span<float2> screen) {
+        if (hits.states[index] != DragHits::Inside) {
+          hits.states[index] = stroke.hits_face(screen) ? DragHits::Inside : DragHits::Outside;
+        }
+      });
+    }
     changed |= hits.apply(
         sel_op,
         [&](int i) { return BM_face_at_index(bm, i); },

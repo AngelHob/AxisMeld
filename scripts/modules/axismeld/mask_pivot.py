@@ -57,8 +57,8 @@ def _target(context, target='SHARED'):
     if not any(count for flag, count in zip(enabled, counts) if flag):
         return None, _EDIT
     reason = {
-        'ROTATE': 'Set only the rotation pivot for this selection. Right-click resets all pivots',
-        'SCALE': 'Set only the scale pivot for this selection. Right-click resets all pivots',
+        'ROTATE': 'Set only the rotation pivot for this selection. Right-click opens the pivot menu',
+        'SCALE': 'Set only the scale pivot for this selection. Right-click opens the pivot menu',
         'SHARED': 'Set a shared rotation and scale pivot in this view. Enter exits',
     }[target]
     return (*stamp, enabled, counts, target), reason

@@ -118,6 +118,9 @@ def suite(bpy):
     assert os.environ['AXISMELD_TEST_DESKTOP'].startswith('AxisMeldTest_')
     assert not bpy.app.background and not bpy.app.online_access and not bpy.data.filepath
     assert Path(bpy.app.tempdir).resolve().is_relative_to(root)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     for kind in ('CONFIG', 'SCRIPTS', 'DATAFILES', 'EXTENSIONS'):
         assert Path(bpy.utils.user_resource(kind)).resolve() == root / 'user' / kind.lower()
     profile, stage = os.environ['AXM_PROFILE_KIND'], os.environ['AXM_PROFILE_STAGE']

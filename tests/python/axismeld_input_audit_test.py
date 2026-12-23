@@ -46,7 +46,19 @@ class InputAuditTest(unittest.TestCase):
         def native_space(maps):
             return [(name, args, item) for name, args, content in maps for item in content['items']
                     if item[1]['type'] == 'SPACE' and not item[0].startswith('axismeld.')]
-        self.assertEqual(native_space(self.base), native_space(self.generated))
+        # These two plain-Space actions keep their row and properties for user overrides.
+        # The hotbox owns the default press. All other Space bindings must be identical.
+        original = native_space(self.base)
+        window = {'space_type': 'EMPTY', 'region_type': 'WINDOW'}
+        press = {'type': 'SPACE', 'value': 'PRESS'}
+        for name, operator, properties in (
+                ('Frames', 'screen.animation_play', None),
+                ('Grease Pencil Draw Mode', 'wm.call_asset_shelf_popover',
+                 {'properties': [('name', 'VIEW3D_AST_brush_gpencil_paint')]})):
+            row = (name, window, (operator, press, properties))
+            self.assertEqual(original.count(row), 1)
+            original[original.index(row)] = (name, window, (operator, press, dict(properties or {}, active=False)))
+        self.assertEqual(original, native_space(self.generated))
         generic = next(c['items'] for n, _, c in self.generated if n == '3D View Generic')
         self.assertEqual({self.audit.command_id(i) for i in generic[:2]}, set(expected))
         self.assertEqual(generic[2:], next(c['items'] for n, _, c in self.base if n == '3D View Generic'))

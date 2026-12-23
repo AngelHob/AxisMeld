@@ -115,12 +115,25 @@ def suite():
     with override():
         view.shading.type = 'SOLID'
         ctx.region_data.view_distance = 7
-        toggle()
+        assert guides.state(ctx, 'display.sharp_edges') == ('checkbox', True)
+        assert bpy.ops.axismeld.polygon_guides(command='display.sharp_edges') == {'FINISHED'}
     yield from capture('edit-off')
     with override():
         assert before == [(e.smooth, e.select, e.hide) for e in bm.edges]
         assert view.overlay.show_edge_sharp and view.overlay.show_wireframes
         assert not guides.state(ctx, 'display.soft_hard_edges')[1]
+        assert not guides.state(ctx, 'display.sharp_edges')[1]
+        # Legacy saved menus use the overlay operator directly.
+        assert bpy.ops.axismeld.m3_mesh_overlay(attribute='show_edge_sharp') == {'FINISHED'}
+        assert guides.state(ctx, 'display.soft_hard_edges') == ('checkbox', True)
+        toggle()
+        assert view.overlay.show_edge_sharp
+        ctx.workspace['axismeld_maya_layout'] = 0
+        area.tag_redraw()
+    yield from capture('edit-native')
+    with override():
+        assert not guides.in_maya(ctx)
+        assert before == [(e.smooth, e.select, e.hide) for e in bm.edges]
     (ART / 'edge-samples.json').write_text(json.dumps(samples, indent=2), 'utf8')
     print('AXISMELD_EDGE_STYLE_PASS', flush=True)
 

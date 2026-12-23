@@ -210,6 +210,9 @@ def editor_windows(win, area, region, press):
 
 
 def suite():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     wm = bpy.context.window_manager
     win, = wm.windows
     prefs = bpy.context.preferences.view

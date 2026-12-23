@@ -17,7 +17,7 @@ from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
                          UNAVAILABLE_INDICATORS as TOOL_UNAVAILABLE_INDICATORS)
 from .creation_hotbox import CREATE_COMMANDS, CREATE_ROOT, CREATE_MENU, CREATE_WORKFLOW_ROWS
-from .context_hotbox import (UV_MASKS, UV_ROWS, COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COMMANDS, TARGET_SELECTION,
+from .context_hotbox import (UV_MASKS, UV_ROWS, COMPONENT_ROOT, COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COMMANDS, TARGET_SELECTION,
                              target_provider, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS)
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
 from .history_hotbox import HISTORY_LINKS, HISTORY_ROOT
@@ -1756,10 +1756,26 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
             preselection is not None or include_empty_rmb or component_actions or
             control_shape is not None or control_target is not None or bezier_root is not None):
         raise ValueError('Invalid personal marking menu request')
-    catalog = _catalog_with_recent(include_empty_rmb=include_empty_rmb)
-    viewport_actions.insert_lists(context, catalog)
-    hotbox_sets.insert(context, catalog)
-    settings = _settings
+    # The native RMB pick may still switch between the hovered mesh, background
+    # and control object. Keep those targets live, omit unreachable Space trees.
+    if component_actions and not include_workflows and preselection is None:
+        catalog = direct_catalog(COMPONENT_ROOT, COMPONENT_MENU, include_empty_rmb=include_empty_rmb)
+        # Preserve bindings whose targets are still present, including the two
+        # parent directories. The source settings always remain untouched.
+        available = set()
+        pending = list(catalog)
+        while pending:
+            item = pending.pop()
+            if item['kind'] == 'menu':
+                available.add(item['id'])
+            pending.extend(item['children'])
+        settings = dict(_settings, center_buttons={button: key if key in available else None
+                                                  for button, key in _settings['center_buttons'].items()})
+    else:
+        catalog = _catalog_with_recent(include_empty_rmb=include_empty_rmb)
+        viewport_actions.insert_lists(context, catalog)
+        hotbox_sets.insert(context, catalog)
+        settings = _settings
     space_menu = include_workflows and not preselection and not include_empty_rmb
     if space_menu:
         from . import hotbox_cad

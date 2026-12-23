@@ -150,6 +150,9 @@ def suite():
     yield from settle(8)
     win = main_window()
     if STEP == 'legacy':
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from axismeld_scene_fixture import ensure_factory_objects
+        ensure_factory_objects()
         assert not C.preferences.view.use_axismeld_blender_ui and not layout._tagged(win.workspace)
         C.preferences.view.show_splash = False
         C.preferences.view.language = 'zh_HANS'
@@ -164,6 +167,7 @@ def suite():
     check(STEP == 'compat', first=True)
     snap('startup-' + STEP, win)
     if STEP == 'clean':
+        assert not C.scene.objects and not C.scene.collection.children
         assert not (CONFIG / 'startup.blend').exists() and not (CONFIG / 'userpref.blend').exists()
         win.workspace = bpy.data.workspaces['Layout']
         yield from settle()
@@ -180,6 +184,7 @@ def suite():
         yield from settle()
         yield from switch(True)
     elif STEP == 'compat':
+        assert {item.type for item in C.scene.objects} == {'MESH', 'LIGHT', 'CAMERA'}
         assert C.preferences.view.language == 'zh_HANS'
         draws.clear()
         assert bpy.ops.wm.open_mainfile(filepath=str(ROOT / 'legacy.blend')) == {'FINISHED'}

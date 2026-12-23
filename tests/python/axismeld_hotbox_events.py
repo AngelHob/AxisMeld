@@ -55,6 +55,9 @@ def settle(count=3):
 
 
 def suite():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     win = bpy.context.window
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     space = area.spaces.active
@@ -521,15 +524,15 @@ def suite():
     yield from key(hold=6)
     check(len(regions()) == 1, 'adapter did not forward adjusted tap threshold')
     config.preferences.hotbox_tap_seconds = 0.4
-    # Public compact view rows: diagonal centers at +/-35, poles at +/-70.
+    # Probe the middle of each angular sector independently of label widths.
     # The former -90px Front sample now falls on the visible Hotbox Style entry.
     for dx, dy, quat, projection in [
             (90, 0, (0.5, 0.5, 0.5, 0.5), 'ORTHO'),
             (0, -70, (0.70710678, 0.70710678, 0, 0), 'ORTHO'),
             (-90, 0, (1, 0, 0, 0), 'ORTHO'),
-            (-90, 35, (0.5, 0.5, -0.5, -0.5), 'ORTHO'),
-            (-90, -35, (0, 0, 0.70710678, 0.70710678), 'ORTHO'),
-            (90, -35, (0, 1, 0, 0), 'ORTHO')]:
+            (-65, 65, (0.5, 0.5, -0.5, -0.5), 'ORTHO'),
+            (-65, -65, (0, 0, 0.70710678, 0.70710678), 'ORTHO'),
+            (65, -65, (0, 1, 0, 0), 'ORTHO')]:
         yield from locate()
         view = pose(rv(regions()[0]))
         yield from gesture(dx, dy)

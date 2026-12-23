@@ -139,8 +139,9 @@ def suite():
 
     def target(ring, direction):
         x0, y0, x1, y1 = ring['rects'][direction]
-        # Body center-left avoids the independent right-aligned Options cell.
-        return (x0 + (x1 - x0) * .35, (y0 + y1) / 2)
+        # The detector already excludes the separate 24px Options cell.
+        # Subtracting it twice moves the SW sample into the W sector.
+        return ((x0 + x1) / 2, (y0 + y1) / 2)
 
     def arm():
         event('MOUSEMOVE', 'NOTHING', center)

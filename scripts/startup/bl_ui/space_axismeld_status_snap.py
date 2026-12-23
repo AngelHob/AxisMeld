@@ -65,7 +65,7 @@ class AXISMELD_OT_status_snap(Operator):
             return _caption(context, 'CENTER') + '\n' + _t(
                 context, tool_snap.CENTER_HINT,
                 '仅在物体模式或网格编辑下普通移动时，吸附到鼠标射线上最近网格的前后表面中点。'
-                '单层无厚度不命中。优先于 X/C/V/J 和激活参考曲面，再次单击解除。') + '\n' + _t(
+                '单层无厚度不命中。按住 X/C/V 临时覆盖，优先于 J 和激活参考曲面，再次单击解除。') + '\n' + _t(
                     context, 'Ordinary move only. Excludes Shift duplicate/extrude, pivots and placement.',
                     '仅普通移动。Shift 复制或挤出、轴心和创建放点不使用投影中心。')
         hint = _t(context,

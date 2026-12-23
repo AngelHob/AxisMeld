@@ -230,6 +230,8 @@ class AXISMELD_OT_m3_mesh_overlay(Operator):
         return _view(context)
 
     def execute(self, context):
+        if self.attribute == 'show_edge_sharp' and polygon_display.in_maya(context):
+            return bpy.ops.axismeld.polygon_guides(command='display.soft_hard_edges')
         if self.attribute == 'show_vertex_dots' and not _vertex_dots(context):
             return {'CANCELLED'}
         overlay = context.space_data.overlay

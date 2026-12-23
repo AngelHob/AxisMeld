@@ -8052,6 +8052,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   };
   prop = RNA_def_property(srna, "axismeld_selection_depth", PROP_ENUM, PROP_NONE);
   RNA_def_property_enum_items(prop, axismeld_depth_items);
+  RNA_def_property_enum_default(prop, 2); /* THROUGH, matching the per-view runtime. */
   RNA_def_property_enum_funcs(prop,
                               "rna_SpaceView3D_axismeld_selection_depth_get",
                               "rna_SpaceView3D_axismeld_selection_depth_set",

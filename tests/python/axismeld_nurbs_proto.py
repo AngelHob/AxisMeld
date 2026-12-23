@@ -196,8 +196,9 @@ def _iges_roundtrip(bpy, pkg, solid, target, result):
 
 def _workflow(bpy, pkg, step, blend, result):
     ctx = bpy.context
-    assert not bpy.data.filepath and ctx.mode == 'OBJECT' and set(ctx.scene.objects.keys()) == {
-        'Camera', 'Cube', 'Light'}, 'Use a fresh factory scene'
+    assert bpy.app.factory_startup and not bpy.data.filepath and ctx.mode == 'OBJECT'
+    assert not ctx.scene.objects, 'Use a fresh AxisMeld factory scene'
+    assert bpy.ops.mesh.primitive_cube_add() == {'FINISHED'}
     cube = _cube(bpy)
     settings = ctx.scene.nproto_settings
     settings.construction_history = settings.live_update = True

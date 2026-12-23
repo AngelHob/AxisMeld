@@ -74,11 +74,14 @@ def observed_radial_rectangles(pixels, scale, expected_directions):
         for south in boxes:
             ny=(north[1]+north[3])/2;sy=(south[1]+south[3])/2
             nx=(north[0]+north[2])/2;sx=(south[0]+south[2])/2
-            if not 70*scale<ny-sy<180*scale or abs(nx-sx)>20*scale: continue
+            if not 70*scale<ny-sy<240*scale or abs(nx-sx)>20*scale: continue
             cx=(nx+sx)/2;cy=(ny+sy)/2;found={};duplicate=False
             for rect in boxes:
                 rx=(rect[0]+rect[2])/2;ry=(rect[1]+rect[3])/2
                 if not sy<=ry<=ny or abs(rx-cx)>400*scale: continue
+                # A sidebar popup can share the diagnostic theme at the viewport
+                # edge. Every button on the same ring has the same painted height.
+                if abs((rect[3]-rect[1])-(north[3]-north[1])) > 1: continue
                 dx=rx-cx;dy=ry-cy
                 direction=('N' if dy>16*scale else 'S' if dy < -16*scale else '')
                 direction+=('E' if dx>20*scale else 'W' if dx < -20*scale else '')
@@ -107,8 +110,10 @@ def observed_axis_rectangles(pixels, scale):
         ny = (north[1] + north[3]) / 2
         for west in boxes:
             cy = (west[1] + west[3]) / 2
-            step = (ny - cy) / 2
-            if not 25*scale <= step <= 31*scale or not 30*scale < cx - west[2] < 180*scale:
+            # The outer rows retain a 28px pitch. Only the center-row gap
+            # grows to keep the diagonal labels in their respective sectors.
+            step = ny - cy - 28*scale
+            if not 25*scale <= step <= 110*scale or not 30*scale < cx - west[2] < 180*scale:
                 continue
             left = west[2] + 16*scale
             found = {'N': north, 'W': west}

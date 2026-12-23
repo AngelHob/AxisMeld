@@ -69,6 +69,24 @@ class SnapshotCost(unittest.TestCase):
             self.assertEqual(json.loads(runtime.snapshot('Two', **kwargs))['menus'][0]['label'], 'Two')
         self.assertEqual(runtime._settings, original)
 
+    def test_component_snapshots_only_resolve_reachable_rows(self):
+        for empty in (False, True):
+            template = catalog.default_catalog(include_empty_rmb=empty)
+            original = next(n for n in template if n['id'] == 'internal')['children'][0]['children']
+            ids = {'context.components', 'context.empty'} if empty else {'context.components'}
+            expected = [n for n in original if n['id'] in ids]
+            self.assertEqual(len(expected), len(ids))
+            with patch.object(runtime, '_catalog_with_recent', side_effect=AssertionError):
+                payload = runtime.snapshot('RMB', component_actions=True, include_workflows=False,
+                                           include_empty_rmb=empty)
+            groups = {n['id']: n['children'] for n in json.loads(payload)['menus']}
+            self.assertEqual(groups['internal'][0]['children'], expected)
+            self.assertEqual(groups['context.component_menu'],
+                             next(n for n in template if n['id'] == 'context.component_menu')['children'])
+            self.assertEqual([n['id'] for n in groups['center']], ['views'])
+            self.assertFalse(groups['center'][0]['children'])
+            self.assertEqual({k for k, v in groups.items() if v}, {'center', 'internal', 'context.component_menu'})
+
     def test_budget_retries_a_validated_document_only_for_components(self):
         encode = runtime.serialize_snapshot
         attempts = []

@@ -1144,7 +1144,7 @@ ZH_HANS = {
  "Align a component pivot to a vertex, edge or face in this viewport": "请先将此视图内的组件枢轴对齐到点、边或面",
  "Pin Component Pivot": "固定组件枢轴",
  "Unpin Component Pivot": "取消固定组件枢轴",
- "Keep the world pivot when selecting or moving other components on this mesh": "在同一编辑网格内改选或移动组件时保持枢轴的世界位置",
+ "Keep the world pivot across object and component selections": "切换对象或组件选区时保持轴心的世界位置和方向",
  "Let the pivot follow the current selection and reset on selection changes": "让枢轴跟随当前选区，改选时重置",
  "Reset Component Pivot": "重置组件枢轴",
  "Select components with a custom pivot in this viewport": "请在此视图中选择已设置自定义枢轴的组件",

@@ -41,6 +41,7 @@
 #include "BLI_math_time.hh"
 #include "BLI_memory_cache.hh"
 #include "BLI_memory_utils.hh"
+#include "BLI_set.hh"
 #include "BLI_string.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_system.hh"
@@ -60,6 +61,8 @@
 
 #include "BLF_api.hh"
 
+#include "DNA_collection_types.h"
+#include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
@@ -1184,6 +1187,24 @@ const char *WM_init_state_app_template_get()
 /** \name Read Startup & Preferences Blend-File API
  * \{ */
 
+/** Remove only the built-in General scene's example geometry and child collections.
+ * The world, brushes and other defaults must survive, unlike an explicit empty-data load. */
+static void axismeld_clear_factory_objects(Main &bmain)
+{
+  Set<ID *> ids;
+  for (Object &object : bmain.objects) {
+    ids.add(&object.id);
+    if (object.data) {
+      ids.add(object.data);
+    }
+  }
+  /* Scene master collections are embedded IDs, never members of Main.collections. */
+  for (Collection &collection : bmain.collections) {
+    ids.add(&collection.id);
+  }
+  BKE_id_multi_delete(&bmain, ids);
+}
+
 void wm_homefile_read_ex(bContext *C,
                          const wmHomeFileRead_Params *params_homefile,
                          ReportList *reports,
@@ -1459,6 +1480,11 @@ void wm_homefile_read_ex(bContext *C,
 
   if (use_empty_data) {
     BKE_blendfile_read_make_empty(C);
+  }
+  else if (use_data && loaded_factory_settings && !(U.flag & USER_AXISMELD_BLENDER_UI) &&
+           (!app_template || !app_template[0]))
+  {
+    axismeld_clear_factory_objects(*bmain);
   }
 
   /* Load template preferences,

@@ -32,6 +32,9 @@ def wait(frames=5):
 
 
 def suite():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     wm = bpy.context.window_manager
     win = bpy.context.window
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')

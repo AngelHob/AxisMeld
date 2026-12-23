@@ -3,6 +3,7 @@
 #pragma once
 
 #include "BLI_set.hh"
+#include "DNA_windowmanager_enums.h"
 #include "AXM_hotbox_menu.hh"
 #include "AXM_hotbox_state.hh"
 
@@ -40,6 +41,9 @@ bool axismeld_adjust_gesture_ready(bContext *C, const wmEvent *event);
 bool axismeld_adjust_menu_ready(bContext *C, const wmEvent *event);
 void axismeld_clear_gesture_prompt(bContext *C, unsigned int owner, const char *message);
 void VIEW3D_OT_axismeld_pivot(wmOperatorType *ot);
+wmOperatorStatus axismeld_pivot_invoke(bContext *C, wmOperator *op, const wmEvent *event);
+wmOperatorStatus axismeld_pivot_modal(bContext *C, wmOperator *op, const wmEvent *event);
+void axismeld_pivot_cancel(bContext *C, wmOperator *op);
 enum eSnapMode : short;
 bool axismeld_component_pivot_axes(const bContext *C,
                                    bool aim,

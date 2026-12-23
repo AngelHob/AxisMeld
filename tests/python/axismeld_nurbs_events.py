@@ -89,6 +89,7 @@ def _suite(enable):
     assert not dock.nurbs_available()
     _panel_entry(active=False)
     tests = runpy.run_path(str(Path(__file__).with_name('axismeld_nurbs_proto.py')))
+    assert not C.scene.objects and bpy.ops.mesh.primitive_cube_add() == {'FINISHED'}
     cube = tests['_cube'](bpy)
     original = C.window_manager.keyconfigs.active.name
     addons = tuple(a.module for a in C.preferences.addons)

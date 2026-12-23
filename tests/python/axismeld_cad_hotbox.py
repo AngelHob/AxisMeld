@@ -47,6 +47,7 @@ def run(key):
 
 
 def exercise():
+    assert bpy.ops.mesh.primitive_cube_add() == OK
     cube = ctx.active_object
     assert cad_runtime.ensure(), cad_runtime.error()
     assert not cad.active(ctx)

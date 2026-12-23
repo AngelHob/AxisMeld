@@ -524,7 +524,7 @@ static bool world_drag_recorded(wmOperator *op)
          RNA_boolean_get(op->ptr, world_drag_marker);
 }
 
-static const View3D *mesh_tool_drag_view(bContext *C,
+static const View3D *axismeld_tool_drag_view(bContext *C,
                                          wmOperator *op,
                                          const wmEvent *event,
                                          const int mode)
@@ -544,7 +544,7 @@ static const View3D *mesh_tool_drag_view(bContext *C,
   const ARegion *region = CTX_wm_region(C);
   if (!area || area->spacetype != SPACE_VIEW3D || !region || region->regiontype != RGN_TYPE_WINDOW ||
       !CTX_wm_region_view3d(C) || !CTX_wm_window(C) || !screen_maya_layout(CTX_wm_window(C)) ||
-      CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH)
+      !ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_MESH, CTX_MODE_OBJECT))
   {
     return nullptr;
   }
@@ -695,7 +695,8 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
     t->undo_name = op->type->name;
 
     int mode = transformops_mode(op);
-    if (const View3D *view = mesh_tool_drag_view(C, op, event, mode)) {
+    const View3D *view = axismeld_tool_drag_view(C, op, event, mode);
+    if (view && CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH) {
       t->axismeld_soft_curve = ED_view3d_axismeld_soft_profile_enabled(view, false);
       t->axismeld_global_soft_requested = ELEM(mode, TFM_TRANSLATION, TFM_ROTATION, TFM_RESIZE) &&
                                            ED_view3d_axismeld_global_soft_active(view, CTX_data_scene(C));
@@ -704,6 +705,8 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
       t->axismeld_preserve_uv = scene && scene->toolsettings &&
                                 !(scene->toolsettings->uvcalc_flag & UVCALC_TRANSFORM_CORRECT) &&
                                 ED_view3d_axismeld_preserve_uv(view);
+    }
+    if (view) {
       if (!RNA_struct_property_is_set(op->ptr, "center_override") &&
           ED_view3d_axismeld_component_pivot_get(C, nullptr))
       {

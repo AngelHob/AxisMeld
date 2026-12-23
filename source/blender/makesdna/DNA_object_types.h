@@ -191,6 +191,8 @@ enum eObject_DrawExtraFlag : short {
   OB_DRAW_NO_SHADOW_CAST = 1 << 9,
   /* Enable lights for grease pencil. */
   OB_USE_GPENCIL_LIGHTS = 1 << 10,
+  /** Keep the stored Empty type usable by Blender versions without the Group display style. */
+  OB_AXISMELD_GROUP = 1 << 11,
 };
 ENUM_OPERATORS(eObject_DrawExtraFlag)
 
@@ -205,6 +207,9 @@ enum eObject_EmptyDrawType : char {
   OB_EMPTY_CONE = 7,
   OB_EMPTY_IMAGE = 8,
 };
+
+/** RNA-only value. A group is stored as plain axes plus #OB_AXISMELD_GROUP. */
+static constexpr int OB_EMPTY_GROUP = 9;
 
 /**
  * Grease-pencil add types.
@@ -672,6 +677,11 @@ struct Object {
   bke::ObjectRuntime *runtime = nullptr;
 
 #ifdef __cplusplus
+  bool is_axismeld_group() const
+  {
+    return type == OB_EMPTY && empty_drawtype == OB_PLAINAXES && (dtx & OB_AXISMELD_GROUP);
+  }
+
   const float4x4 &object_to_world() const;
   const float4x4 &world_to_object() const;
 #endif

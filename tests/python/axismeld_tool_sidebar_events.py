@@ -37,6 +37,8 @@ def settle(count=6):
 
 
 def suite():
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     from axismeld import hotbox_runtime
     win = bpy.context.window
     preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')

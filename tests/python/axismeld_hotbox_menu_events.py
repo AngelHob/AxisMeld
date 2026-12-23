@@ -40,6 +40,8 @@ def settle(count=4):
 
 
 def suite():
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     win = bpy.context.window
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     region = next(r for r in area.regions if r.type == 'WINDOW')

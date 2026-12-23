@@ -47,7 +47,6 @@ struct HotboxVisual {
     return nullptr;
   }
   bool tap_eligible = true;
-  HotboxAction candidate = HotboxAction::None;
   float center[2], origin[2];
   float press_position[2] = {0, 0};
   float pointer_position[2] = {0, 0};
@@ -61,7 +60,13 @@ struct HotboxVisual {
  * No nested handler and no command string leave this interface. */
 struct CompletionRing;
 enum class CompletionPick { Stay, Resume, Confirm, Cancel };
-CompletionRing *completion_begin(bContext *C, const wmEvent *event);
+struct PivotMenu {
+  bool snap_position = true;
+  bool snap_orientation = true;
+  bool rotate_handle = true;
+  std::string action;
+};
+CompletionRing *completion_begin(bContext *C, const wmEvent *event, PivotMenu *pivot = nullptr);
 CompletionPick completion_event(bContext *C, CompletionRing &ring, const wmEvent *event);
 void completion_end(CompletionRing *&ring);
 

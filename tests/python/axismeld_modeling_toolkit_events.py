@@ -15,6 +15,7 @@ def launch():
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--buttons-only', action='store_true')
+    parser.add_argument('--measure-only', action='store_true', help='Capture geometry without accepting clicks')
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -22,6 +23,8 @@ def launch():
     env = isolated_environment(root)
     if args.buttons_only:
         env['AXISMELD_BUTTONS_ONLY'] = '1'
+    if args.measure_only:
+        env['AXISMELD_TOOLKIT_MEASURE'] = '1'
     command = [str(exe), '--factory-startup', '--offline-mode', '--disable-autoexec',
                '--enable-event-simulate', '--window-border', '--window-geometry', '20', '20',
                '1920', '1017', '--python-exit-code', '1', '--python', str(script)]
@@ -30,7 +33,8 @@ def launch():
     text = log.read_text('utf8', errors='replace')
     print(text[-1250:])
     assert info['returncode'] == info['foreground'] == 0 and info['samples'] > 0
-    assert text.rstrip().endswith('Blender quit') and 'TOOLKIT_OK' in text.splitlines()
+    marker = 'TOOLKIT_CAPTURED' if args.measure_only else 'TOOLKIT_OK'
+    assert text.rstrip().endswith('Blender quit') and marker in text.splitlines()
     assert 'Traceback' not in text and 'BLI_assert' not in text
 
 
@@ -66,6 +70,8 @@ def find_toggle(items):
 
 
 def test():
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     prefs = ctx.preferences
     prefs.view.show_tooltips = False
     prefs.view.language = 'en_US'
@@ -160,9 +166,6 @@ def test():
         yield from wait(15)
         check(True)
 
-    def hit(x, y):
-        return click(round(ui.x+x*scale), round(ui.y+ui.height-y*scale))
-
     # The sidebar no longer duplicates the selection row. Exercise the same
     # three registered shortcuts in the actual viewport and verify each result.
     for key, expected in (('F9', (True, False, False)), ('F10', (False, True, False)),
@@ -175,26 +178,51 @@ def test():
             key, ctx.mode, tuple(ctx.tool_settings.mesh_select_mode))
         check(True)
         shot('edit-' + key)
-    # Factory sidebar at 1x. Each native-style axis remains independent.
-    assert scale == 1 and ui.width == 275, (scale, ui.width)
+    header = next(r for r in area.regions if r.type == 'TOOL_HEADER')
+    assert header.width > 1 and header.height > 1
+    if os.environ.get('AXISMELD_TOOLKIT_MEASURE'):
+        # Isolated calibration. Do not emit a passing click result here.
+        geometry = {name: [r.x, r.y, r.width, r.height]
+                    for name, r in [('sidebar', ui), ('tool_header', header), ('viewport', region)]}
+        geometry.update(scale=scale, window=[win.width, win.height])
+        (ROOT / 'toolkit-geometry.json').write_text(json.dumps(geometry, indent=2), 'utf8')
+        print('TOOLKIT_CAPTURED', flush=True)
+        return
+    # Measured in the factory 1x window. The axes immediately precede auto merge.
+    assert scale == 1 and ui.width == 275 and header.height == 22, (scale, ui.width, header.height)
+    points = [(header.x + header.width - dx, header.y + header.height // 2) for dx in (77, 60, 43)]
     def axes():
-        mesh = ctx.active_object.data
-        return mesh.use_mirror_x, mesh.use_mirror_y, mesh.use_mirror_z
+        obj = ctx.active_object
+        return obj.use_mesh_mirror_x, obj.use_mesh_mirror_y, obj.use_mesh_mirror_z
 
     before = axes()
-    for index, x in enumerate((58, 80, 102)):
-        yield from hit(x, 85)
+    auto_merge = ctx.tool_settings.use_mesh_automerge
+    for index, point in enumerate(points):
+        yield from click(*point)
         assert axes() == tuple(not v if i == index else v for i, v in enumerate(before)), (index, axes())
-        yield from hit(x, 85)
+        yield from click(*point)
         assert axes() == before
-    yield from hit(35, 85)
-    shot('symmetry-settings')
+        assert ctx.tool_settings.use_mesh_automerge == auto_merge
+    from axismeld_menu_palette_events import find, pixels
+    screen = pixels(ROOT / 'edit-F11.png')[:, :, :3].min(axis=2)
+    knife = ui.x + 66, ui.y + ui.height - 312
+    gear_x, components_y = ui.x + 229, ui.y + ui.height - 171
+    mesh = ctx.active_object.data
+    shape = (len(mesh.vertices), len(mesh.edges), len(mesh.polygons))
+    yield from click(gear_x, components_y)
+    shot('component-settings')
+    popup = pixels(ROOT / 'component-settings.png')[:, :, :3].min(axis=2)
+    # A closed popup would otherwise match the same labels on the sidebar.
+    popup[abs(popup - screen) < .03] = 0
+    items = popup[:, max(0, ui.x - round(300 * scale)):]
+    for label in ('Extrude…', 'Bevel…', 'Add Divisions…', 'Bridge…'):
+        find(items, label)
     for action in ('PRESS', 'RELEASE'):
-        win.event_simulate(type='ESC', value=action, x=ui.x + 35, y=ui.y + ui.height - 85)
+        win.event_simulate(type='ESC', value=action, x=gear_x, y=components_y)
         yield from wait(4)
-    assert axes() == before
-    # Removing the second mesh row moves Multi-Cut up one button height.
-    yield from hit(63, 332)
+    assert axes() == before and ctx.mode == 'EDIT_MESH'
+    assert (len(mesh.vertices), len(mesh.edges), len(mesh.polygons)) == shape
+    yield from click(*knife)
     tool = ctx.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
     assert tool and tool.idname == 'builtin.knife', tool.idname if tool else None
     assert area.spaces.active.show_region_toolbar == left

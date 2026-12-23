@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "BLI_function_ref.hh"
 #include "BLI_math_vector_types.hh"
 #include "BLI_span.hh"
 
@@ -29,11 +30,18 @@ bool axismeld_drag_seed_selected(const ViewContext &vc,
                                  bool use_zbuf,
                                  bool visible_only);
 
-/** Open stroke in region pixels, on one edit object. The caller handles SET pre-deselection,
+/** Visit clipped, evaluated triangles mapped to original, visible edit faces. */
+void axismeld_foreach_screen_face(const ViewContext &vc,
+                                  FunctionRef<void(int, Span<float2>)> visit);
+
+enum class AxisMeldGestureShape { OpenStroke, Circle, Polygon };
+
+/** Region pixels on one edit object. The caller handles SET pre-deselection,
  * projection matrices, BMesh mode, flushing, UV apply and notifications. */
-bool axismeld_drag_select_through(const ViewContext *vc,
+bool axismeld_mesh_select_through(const ViewContext *vc,
+                                  AxisMeldGestureShape shape,
                                   Span<int2> points,
-                                  int radius,
+                                  float radius,
                                   short select_mode,
                                   eSelectOp sel_op,
                                   ed::uv::UVSyncSelectFromMesh *uv_selctx);

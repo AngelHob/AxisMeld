@@ -48,7 +48,10 @@ def check(folder):
     assert results['object-wire-selected']['hard']['orange'] > .94
     assert results['object-wire-selected']['soft']['orange'] > .4
     assert results['object-wire']['hard']['orange'] < .05
-    assert results['edit-off']['hard']['cyan'] > .94
+    assert results['edit-off']['hard']['cyan'] < .05
+    assert results['edit-off']['hard']['coverage'] > .94
+    assert results['edit-off']['selected']['orange'] > .94
+    assert results['edit-native']['hard']['cyan'] > .94
     assert results['edit-off']['soft']['coverage'] > .94
     assert abs(results['edit-on']['soft']['pitch'] - results['edit-zoom']['soft']['pitch']) <= 1
     print('AXISMELD_EDGE_PIXELS_PASS')

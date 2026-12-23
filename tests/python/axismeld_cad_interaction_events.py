@@ -1,0 +1,254 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Disposable GUI, --factory-startup --offline-mode --enable-event-simulate."""
+import faulthandler
+import json
+import os
+from pathlib import Path
+import sys
+from time import perf_counter
+import traceback
+
+import bpy
+from axismeld import cad_commands, cad_runtime, menubar_runtime, shelf_config
+from bl_ui import space_axismeld_cad as cad, space_axismeld_shelf as shelf
+
+
+ctx = bpy.context
+root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
+out = Path(os.environ['AXISMELD_TEST_ARTIFACTS']).resolve()
+assert __debug__ and not bpy.app.background and bpy.app.factory_startup and not bpy.app.online_access
+assert not bpy.data.filepath and out.is_relative_to(root)
+assert Path(bpy.app.tempdir).resolve().is_relative_to(root)
+assert Path(os.environ['BLENDER_USER_CONFIG']).resolve().is_relative_to(root)
+ctx.preferences.use_preferences_save = False
+ctx.preferences.view.show_splash = False
+out.mkdir(parents=True, exist_ok=True)
+log = (out / 'cad.jsonl').open('x', encoding='utf8')
+stacks = (out / 'stacks.txt').open('x', encoding='utf8')
+start = perf_counter()
+click = os.environ.get('AM_CAD_CLICK') == '1'
+extra = int(os.environ.get('AM_CAD_MESHES', '0'))
+assert 0 <= extra <= 2500
+case = dict(meshes=1 + extra)
+gaps = []
+last_tick = None
+
+
+def record(stage, **values):
+    print(json.dumps(dict(case, stage=stage, ms=round((perf_counter() - start) * 1000, 3), **values)),
+          file=log, flush=True)
+
+
+def wait(n=1):
+    for _ in range(n):
+        yield
+
+
+def send(kind, x, y):
+    for value in (('NOTHING',) if kind == 'MOUSEMOVE' else ('PRESS', 'RELEASE')):
+        ctx.window.event_simulate(type=kind, value=value, x=x, y=y)
+
+
+def launch(route, key, page):
+    token = menubar_runtime.source_token(ctx)
+    assert token
+    if route == 'menu':
+        return bpy.ops.axismeld.application_cad('INVOKE_DEFAULT', True, key=key, token=token)
+    assert shelf.active(ctx) == page
+    index = [shelf_config.action(item) for item in shelf.pages()[page]].index(key)
+    if key not in cad_commands.ITEMS:
+        from bl_ui import space_axismeld_layout as layout
+        placement = layout._placement_command(ctx, key, index)
+        return bpy.ops.axismeld.shelf_action(
+            'INVOKE_DEFAULT', True, key=key, axismeld_shelf_key=key, axismeld_shelf_index=index,
+            axismeld_shelf_revision=shelf._drag_token(page), axismeld_placement_source=token if placement else '')
+    return bpy.ops.axismeld.shelf_action(
+        'INVOKE_DEFAULT', True, key=key, axismeld_shelf_key=key, axismeld_shelf_index=index,
+        axismeld_shelf_revision=shelf._drag_token(page), axismeld_handoff_source=token)
+
+
+def click_target(win, route, repeat):
+    from axismeld_menu_palette_events import find, gesture, shot
+    screen = shot(win, f'{route}-{repeat}')
+    bottom = win.height - 26
+    if route == 'menu':
+        title = find(screen[bottom:], 'Curves', bottom=bottom)
+        yield from gesture(win, title)
+        screen = shot(win, f'dropdown-{repeat}')
+        # The menu overlaps the shelf. Restrict to the column under its title.
+        left = max(0, title[0] - 30)
+        low = max(0, bottom - 230)
+        point = find(screen[low:bottom, left:left + 210], 'Draw Arc', left=left, bottom=low)
+    else:
+        strip = win.height - 145
+        point = find(screen[strip:bottom], 'Draw Arc', bottom=strip)
+    send('MOUSEMOVE', *point)
+    yield from wait(3)
+    return point
+
+
+def arc(view):
+    from axismeld_nurbs import hints, draw
+    region = view['region']
+    x, y = region.x + region.width // 2, region.y + region.height // 2
+    dx, dy = min(145, region.width // 5), min(103, region.height // 5)
+    original_draw = hints.draw
+    drawn = []
+
+    def observe(*args, **kwargs):
+        t = perf_counter()
+        original_draw(*args, **kwargs)
+        if not drawn and hints.HUD['box'] and '3 points' in str(hints.HUD['spec']).lower():
+            drawn.append(perf_counter())
+            record('hint_drawn', draw_ms=(drawn[0] - t) * 1000)
+
+    hints.draw = observe
+    try:
+        for route in ('shelf', 'menu'):
+            for repeat in range(2):
+                case.update(route=route, repeat=repeat, key='cad_draw_arc')
+                send('MOUSEMOVE', x, y)
+                yield from wait(2)
+                point = (yield from click_target(ctx.window, route, repeat)) if click else None
+                drawn.clear()
+                gaps.clear()
+                with ctx.temp_override(**view):
+                    assert len(ctx.scene.objects) == 1 + extra and ctx.active_object.type == 'MESH'
+                    record('dispatch')
+                    t = perf_counter()
+                    if point:
+                        send('LEFTMOUSE', *point)
+                        record('clicked', point=point)
+                    else:
+                        result = launch(route, case['key'], 'Curves')
+                        record('return', result=sorted(result), invoke_ms=(perf_counter() - t) * 1000)
+                        assert result == {'FINISHED'}
+                for _ in range(100):
+                    if drawn:
+                        break
+                    yield
+                assert drawn and any(o.bl_idname == 'NPROTO_OT_draw_arc' for o in ctx.window.modal_operators)
+                record('move')
+                send('MOUSEMOVE', x - dx, y)
+                yield
+                first = perf_counter()
+                send('LEFTMOUSE', x - dx, y)
+                yield
+                ov = draw.sketch_overlay
+                record('first', points=len(ov['cvs']), dispatch_to_hint_ms=(drawn[0] - t) * 1000,
+                       hint_to_first_ms=(perf_counter() - drawn[0]) * 1000,
+                       click_response_ms=(perf_counter() - first) * 1000)
+                assert len(ov['cvs']) == 1
+                send('MOUSEMOVE', x + dx, y)
+                yield
+                send('LEFTMOUSE', x + dx, y)
+                yield
+                assert len(ov['cvs']) == 2
+                for j in range(1, 9):
+                    send('MOUSEMOVE', x, y + dy * j // 8)
+                    yield
+                    record('preview', vertices=sum(map(len, ov['curves'])))
+                assert ov['curves']
+                send('LEFTMOUSE' if repeat else 'ESC', x, y + dy)
+                yield from wait(3)
+                assert not any(o.bl_idname == 'NPROTO_OT_draw_arc' for o in ctx.window.modal_operators)
+                with ctx.temp_override(**view):
+                    obj = ctx.active_object
+                    record('confirm' if repeat else 'cancel', objects=len(ctx.scene.objects),
+                           active=obj.type, max_gap_ms=max(gaps))
+                    if repeat:
+                        assert obj.type == 'CURVE' and len(ctx.scene.objects) == 2 + extra
+                        spline, = obj.data.splines
+                        assert spline.type == 'NURBS'
+                        record('geometry', points=[list(p.co) for p in spline.points])
+                        assert bpy.ops.ed.undo() == {'FINISHED'}
+                yield from wait(4)
+                with ctx.temp_override(**view):
+                    assert len(ctx.scene.objects) == 1 + extra and ctx.active_object.type == 'MESH'
+                    record('restored')
+    finally:
+        hints.draw = original_draw
+
+
+def suite():
+    record('start', version=bpy.app.version_string)
+    assert bpy.utils.keyconfig_set(bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig'))
+    yield from wait(10)
+    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    yield from wait(12)
+    win = ctx.window
+    area = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
+    region = next(r for r in area.regions if r.type == 'WINDOW')
+    view = dict(window=win, area=area, region=region)
+    with ctx.temp_override(**view):
+        bpy.ops.object.select_all(action='SELECT')
+        bpy.ops.object.delete()
+        assert bpy.ops.mesh.primitive_cube_add() == {'FINISHED'}
+        cube = ctx.active_object
+        for index in range(extra):
+            obj = bpy.data.objects.new('Nearby', cube.data)
+            obj.scale = (.15, .15, .15)
+            obj.location = (3 + index % 25, 3 + index // 25, 0)
+            ctx.collection.objects.link(obj)
+        ctx.view_layer.update()
+        ctx.window_manager.axismeld_shelf = 'Curves'
+        if click:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            ctx.window_manager.axismeld_viewport_menus = 'MODELING'
+            ctx.preferences.view.language = 'en_US'
+            shelf.pages()
+            shelf._view_style = 'TEXT'  # In this process only. No file or preference writes.
+            shelf._redraw(ctx)
+        record('enter', width=region.width, height=region.height)
+        def enter():
+            return bpy.ops.axismeld.cad_mode(source=cad._source(ctx), enable=True)
+
+        follow = os.environ.get('AM_CAD_GESTURE')
+        if follow:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from axismeld_cad_gestures import profile, exercise
+            profile(enter, record)
+        else:
+            assert enter() == {'FINISHED'}
+        assert cad_runtime.available(), cad_runtime.error()
+        record('registered')
+        assert bpy.ops.ed.undo_push(message='CAD Cube') == {'FINISHED'}
+    yield from wait(8)
+    if follow:
+        yield from exercise(follow, view, case, gaps, record, launch, send, wait)
+    elif os.environ.get('AM_CAD_MATRIX'):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from axismeld_cad_matrix_events import matrix
+        yield from matrix(view, case, gaps, record, launch, send, wait)
+    else:
+        yield from arc(view)
+    record('complete')
+    print('AXISMELD_CAD_INTERACTION_PASS', flush=True)
+
+
+steps = suite()
+
+
+def timer():
+    global last_tick
+    try:
+        tick = perf_counter()
+        if last_tick is not None:
+            gaps.append((tick - last_tick) * 1000)
+        last_tick = tick
+        faulthandler.dump_traceback_later(4, file=stacks)
+        next(steps)
+        return .01
+    except StopIteration:
+        faulthandler.cancel_dump_traceback_later()
+        bpy.ops.wm.quit_blender()
+    except Exception:
+        record('failed', error=traceback.format_exc())
+        traceback.print_exc()
+        sys.stderr.flush()
+        os._exit(1)
+    return None
+
+
+bpy.app.timers.register(timer, first_interval=1)

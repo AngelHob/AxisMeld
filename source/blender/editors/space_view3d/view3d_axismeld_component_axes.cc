@@ -131,7 +131,7 @@ void VIEW3D_OT_axismeld_pin_component_pivot(wmOperatorType *ot)
 {
   ot->idname = "VIEW3D_OT_axismeld_pin_component_pivot";
   ot->name = "Pin Component Pivot";
-  ot->description = "Keep the world pivot when selecting or moving other components on this mesh";
+  ot->description = "Keep the world pivot across object and component selections";
   ot->poll = pin_component_pivot_poll;
   ot->exec = pin_component_pivot_exec;
   ot->flag = OPTYPE_INTERNAL;

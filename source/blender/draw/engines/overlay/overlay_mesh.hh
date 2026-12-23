@@ -148,6 +148,14 @@ class Meshes : Overlay {
 
     uint4 data_mask = data_mask_get(edit_flag);
     edge_styles_ = axismeld_edge_styles_enabled(res, state);
+    /* In the Maya layout, sharpness changes the stroke pattern only. Keep the raw
+     * mesh flags for classification and preserve the user's native overlay setting. */
+    const DRWContext *ctx = DRW_context_get();
+    const bool maya_panel = ctx->mode == DRWContext::VIEWPORT && ctx->evil_C &&
+                            ED_view3d_axismeld_maya_panel(ctx->evil_C);
+    if (maya_panel) {
+      data_mask[1] &= ~VFLAG_EDGE_SHARP;
+    }
     edge_mask_ = int4(data_mask);
 
     float backwire_opacity = (state.xray_flag_enabled) ? 0.5f : 1.0f;
@@ -276,7 +284,6 @@ class Meshes : Overlay {
         ELEM(tsettings->selectmode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE, SCE_SELECT_FACE) &&
         (!select_face_ || show_face_overlay_) && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
     {
-      const DRWContext *ctx = DRW_context_get();
       const wmWindow *win = ctx->evil_C ? CTX_wm_window(ctx->evil_C) : nullptr;
       show_occluded_ = ctx->mode == DRWContext::VIEWPORT && win && screen_maya_layout(win);
     }
@@ -312,10 +319,7 @@ class Meshes : Overlay {
       pass.push_constant("do_smooth_wire", do_smooth_wire);
       /* The Maya layout shows influence on points. Interpolating endpoint selection
        * along a wire would suggest a falloff even with proportional editing off. */
-      const DRWContext *ctx = DRW_context_get();
-      const bool solid_edges = ctx->mode == DRWContext::VIEWPORT && ctx->evil_C &&
-                               ED_view3d_axismeld_maya_panel(ctx->evil_C);
-      pass.push_constant("use_vertex_selection", select_vert_ && !solid_edges);
+      pass.push_constant("use_vertex_selection", select_vert_ && !maya_panel);
       mesh_edit_common_resource_bind(pass, backwire_opacity, edge_ndc_offset_);
     }
     {
@@ -434,10 +438,9 @@ class Meshes : Overlay {
       const bool styled = edge_styles_ && !ob_ref.is_dupli() &&
                           ED_view3d_axismeld_edge_style(state.v3d, DRW_context_get()->depsgraph, ob);
       if (styled) {
-        /* Input flags occupy one byte. The ninth mask bit requests screen-space dashes;
-         * keep raw sharp flags for classification but suppress the cyan outer stripe. */
+        /* Input flags occupy one byte. The ninth mask bit requests screen-space dashes. */
         int4 mask = edge_mask_;
-        mask.y = (mask.y & ~VFLAG_EDGE_SHARP) | 0x100;
+        mask.y |= 0x100;
         edit_mesh_edges_ps_.push_constant("data_mask", mask);
       }
       edit_mesh_edges_ps_.draw_expand(geom, GPU_PRIM_TRIS, 2, 1, res_handle);

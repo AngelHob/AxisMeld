@@ -17,7 +17,7 @@ VIEW_CENTER = 'tool_snap.view_center'
 _VIEW_TARGETS = {VIEW_GRID: 'GRID', VIEW_CURVE: 'CURVE', VIEW_VERTEX: 'VERTEX', VIEW_CENTER: 'CENTER'}
 CENTER_HINT = ('Move in Object or Mesh Edit Mode to the midpoint between the front and back surfaces '
                'of the nearest mesh under the pointer. Single sheets are not targets. '
-               'Overrides X/C/V/J and Live. Click again to clear.')
+               'Hold X/C/V to override. Takes priority over J and Live. Click again to clear.')
 _VIEW_HINT = 'For this view. Click again to clear. Held snap keys take priority during a drag'
 
 STEPS = {tool: f'tool_snap.{tool}_step' for tool in ('move', 'rotate', 'scale')}

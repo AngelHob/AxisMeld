@@ -82,7 +82,7 @@ def suite():
             p.select = True
             z = p.co.z
             assert bpy.ops.transform.translate(value=(0, 0, .25)) == {'FINISHED'}
-        yield from gesture(kind + '-cvs', (100, 28), 'OBJECT')
+        yield from gesture(kind + '-cvs', (65, 65), 'OBJECT')
         assert abs(obj.data.splines[0].points[0].co.z - z - .25) < 1e-4
     with override():
         surface.hide_set(True)
@@ -113,7 +113,7 @@ def suite():
         cv.select_set(True)
         bmesh.update_edit_mesh(ctx.active_object.data)
         assert bpy.ops.transform.translate(value=(0, 0, .25)) == {'FINISHED'}
-    yield from gesture('cage', (100, 28), 'OBJECT')
+    yield from gesture('cage', (65, 65), 'OBJECT')
     with override():
         assert ctx.active_object == body and cad_hotbox.valid_body(body)
         assert plain.select_get(), 'CV return must restore the other selected object'
@@ -121,7 +121,7 @@ def suite():
     yield from gesture('brep', (-104, 0), 'EDIT_MESH')
     with override():
         assert abs(next(iter(bmesh.from_edit_mesh(ctx.active_object.data).verts)).co.z - z - .25) < 1e-4
-    yield from gesture('cage-restored', (100, 28), 'OBJECT')
+    yield from gesture('cage-restored', (65, 65), 'OBJECT')
     with override():
         bpy.ops.object.select_all(action='DESELECT')
         plain.hide_set(False)

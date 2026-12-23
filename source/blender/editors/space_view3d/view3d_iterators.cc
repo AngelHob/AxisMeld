@@ -7,6 +7,8 @@
  */
 
 #include "DNA_armature_types.h"
+#include <algorithm>
+
 #include "DNA_curve_types.h"
 #include "DNA_lattice_types.h"
 #include "DNA_meta_types.h"
@@ -15,12 +17,14 @@
 
 #include "BLI_listbase.hh"
 #include "BLI_math_geom_c.hh"
+#include "BLI_math_vector_c.hh"
 #include "BLI_rect.hh"
 
 #include "BKE_action.hh"
 #include "BKE_armature.hh"
 #include "BKE_attribute.hh"
 #include "BKE_curve.hh"
+#include "BKE_customdata.hh"
 #include "BKE_displist.h"
 #include "BKE_editmesh.hh"
 #include "BKE_mesh.hh"
@@ -39,6 +43,8 @@
 #include "ED_armature.hh"
 #include "ED_axismeld_isolate.hh"
 #include "ED_view3d.hh"
+
+#include "view3d_axismeld_drag.hh"
 
 namespace blender {
 
@@ -610,6 +616,136 @@ static void mesh_foreachScreenFace__mapFunc(void *user_data,
   }
 
   data->func(data->user_data, efa, screen_co, index);
+}
+
+/* Clip only triangles that straddle the view or a user clipping plane. Clipping a
+ * convex polygon by one plane can add at most one vertex. The bounds are the six
+ * frustum planes plus the four local planes also used for screen edges. */
+static constexpr int max_clip_planes = 6 + 4;
+static constexpr int max_clip_vertices = 3 + max_clip_planes;
+
+static int clip_face_triangle(const float3 a,
+                              const float3 b,
+                              const float3 c,
+                              const float planes[][4],
+                              const int plane_count,
+                              float3 clipped[max_clip_vertices])
+{
+  BLI_assert(plane_count <= max_clip_planes);
+  clipped[0] = a;
+  clipped[1] = b;
+  clipped[2] = c;
+  int count = 3;
+  float3 scratch[max_clip_vertices];
+  for (int i = 0; i < plane_count && count; i++) {
+    float3 p = clipped[count - 1];
+    float from = plane_point_side_v3(planes[i], p);
+    int size = 0;
+    for (int j = 0; j < count; j++) {
+      const float3 q = clipped[j];
+      const float to = plane_point_side_v3(planes[i], q);
+      if ((from < 0 && to > 0) || (from > 0 && to < 0)) {
+        scratch[size++] = p + (q - p) * (from / (from - to));
+      }
+      if (to >= 0) {
+        scratch[size++] = q;
+      }
+      p = q;
+      from = to;
+    }
+    count = size;
+    std::copy_n(scratch, count, clipped);
+  }
+  return count;
+}
+
+void axismeld_foreach_screen_face(const ViewContext &vc,
+                                  const FunctionRef<void(int, Span<float2>)> visit)
+{
+  const Mesh *mesh = bke::editbmesh_get_eval_cage_from_orig(
+      vc.depsgraph, vc.scene, vc.obedit, &CD_MASK_BAREMESH);
+  mesh = BKE_mesh_wrapper_ensure_subdivision(mesh);
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
+  const ed::mesh::isolate::Mask *mask = nullptr;
+  if (!mesh_screen_mask_init(vc, *mesh, *bm, mask)) {
+    return;
+  }
+  BM_mesh_elem_table_ensure(bm, BM_FACE);
+  ED_view3d_check_mats_rv3d(vc.rv3d);
+  float planes[max_clip_planes][4];
+  int plane_count = content_planes_from_clip_flag(
+      vc.region, vc.obedit, V3D_PROJ_TEST_ALL, planes);
+  if (vc.rv3d->clipbb) {
+    ED_view3d_clipping_local(vc.rv3d, vc.obedit->object_to_world().ptr());
+    for (int i = 0; i < 4; i++) {
+      copy_v4_v4(planes[plane_count++], vc.rv3d->clip_local[i]);
+    }
+  }
+
+  const auto project = [&](int index, const float3 &a, const float3 &b, const float3 &c) {
+    if (index < 0 || index >= bm->totface || (mask && !mesh_screen_visible(mask->faces, index)) ||
+        BM_elem_flag_test(BM_face_at_index(bm, index), BM_ELEM_HIDDEN))
+    {
+      return;
+    }
+    float2 screen[max_clip_vertices];
+    const auto flags = V3D_PROJ_TEST_CLIP_DEFAULT | V3D_PROJ_TEST_CLIP_FAR;
+    if (ED_view3d_project_float_object(vc.region, a, screen[0], flags) == V3D_PROJ_RET_OK &&
+        ED_view3d_project_float_object(vc.region, b, screen[1], flags) == V3D_PROJ_RET_OK &&
+        ED_view3d_project_float_object(vc.region, c, screen[2], flags) == V3D_PROJ_RET_OK)
+    {
+      visit(index, {screen, 3});
+      return;
+    }
+    float3 clipped[max_clip_vertices];
+    const int count = clip_face_triangle(a, b, c, planes, plane_count, clipped);
+    for (int i = 0; i < count; i++) {
+      if (ED_view3d_project_float_object(vc.region, clipped[i], screen[i], V3D_PROJ_TEST_CLIP_ZERO) !=
+          V3D_PROJ_RET_OK)
+      {
+        return;
+      }
+    }
+    if (count) {
+      visit(index, {screen, count});
+    }
+  };
+
+  /* The original edit cage exposes loop triangles, including deformed coordinates.
+   * Constructive modifiers instead expose evaluated triangles and original face IDs. */
+  const Span<float3> positions = BKE_mesh_wrapper_vert_coords(mesh);
+  if (mesh->runtime->wrapper_type == ME_WRAPPER_TYPE_BMESH) {
+    const BMEditMesh *em = vc.em;
+    if (em->looptris.size() != bm->totloop - 2 * bm->totface ||
+        (!positions.is_empty() && positions.size() != bm->totvert))
+    {
+      return;
+    }
+    BM_mesh_elem_index_ensure(bm, BM_VERT | BM_FACE);
+    const auto position = [&](const BMLoop *loop) -> float3 {
+      return positions.is_empty() ? float3(loop->v->co) : positions[BM_elem_index_get(loop->v)];
+    };
+    for (const auto &tri : em->looptris) {
+      project(BM_elem_index_get(tri[0]->f), position(tri[0]), position(tri[1]), position(tri[2]));
+    }
+    return;
+  }
+
+  const Span<int3> triangles = mesh->corner_tris();
+  const Span<int> faces = mesh->corner_tri_faces();
+  const Span<int> verts = mesh->corner_verts();
+  const int *orig = static_cast<const int *>(CustomData_get_layer(&mesh->face_data, CD_ORIGINDEX));
+  if (!orig && mesh->faces_num != bm->totface) {
+    return;
+  }
+  for (const int i : triangles.index_range()) {
+    const int3 tri = triangles[i];
+    const int face = faces[i];
+    project(orig ? orig[face] : face,
+            positions[verts[tri[0]]],
+            positions[verts[tri[1]]],
+            positions[verts[tri[2]]]);
+  }
 }
 
 void mesh_foreachScreenFace(

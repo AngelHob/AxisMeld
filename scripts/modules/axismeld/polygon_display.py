@@ -9,7 +9,7 @@ from bpy.props import EnumProperty
 
 from . import polygon_culling as culling
 from . import polygon_attributes as attributes
-from .polygon_display_keys import ATTRIBUTE_SAMPLES
+from .polygon_display_keys import ATTRIBUTE_SAMPLES, EDGE_STYLE_ALIAS
 from .polygon_display_keys import CULLING_ACTIONS, CULLING_FLAGS, LIMIT, POLYGON_ACTIONS, POLYGON_COMMANDS, RESET
 from . import polygon_display_geometry as geometry
 
@@ -109,6 +109,10 @@ def _checked(view, flag, targets):
     return all(flag in view.flags(uid) for uid in targets)
 
 
+def _guide_flag(command):
+    return 'soft_hard_edges' if command == EDGE_STYLE_ALIAS else command[8:]
+
+
 def applies(context, command):
     if command == ATTRIBUTE_SAMPLES:
         return context.mode == 'OBJECT'
@@ -117,7 +121,8 @@ def applies(context, command):
     if command in {'display.tangents', 'display.hole_faces'}:
         return context.mode == 'EDIT_MESH'
     return (command in POLYGON_COMMANDS and
-            (context.mode == 'OBJECT' or (context.mode == 'EDIT_MESH' and command in POLYGON_ACTIONS)))
+            (context.mode == 'OBJECT' or (context.mode == 'EDIT_MESH' and
+             (command == EDGE_STYLE_ALIAS or command in POLYGON_ACTIONS))))
 
 
 def in_maya(context):
@@ -282,7 +287,7 @@ def state(context, command, scope='AUTO', *, cache=None):
     if command == LIMIT and context.mode == 'OBJECT' and in_maya(context):
         return 'checkbox', limited(context)
     if command != RESET and applies(context, command) and in_maya(context):
-        return 'checkbox', _checked(_views.get(_key(context)), command[8:], _targets(context, scope, cache))
+        return 'checkbox', _checked(_views.get(_key(context)), _guide_flag(command), _targets(context, scope, cache))
     return None
 
 
@@ -755,6 +760,6 @@ class AXISMELD_OT_polygon_guides(bpy.types.Operator):
             if self.command == RESET and view.attribute_owner and (
                     not targets or view.attribute_owner[0] in targets):
                 view.attribute_owner = None
-            view.change(None if self.command == RESET else self.command[8:], targets)
+            view.change(None if self.command == RESET else _guide_flag(self.command), targets)
         commit(context, view)
         return {'FINISHED'}

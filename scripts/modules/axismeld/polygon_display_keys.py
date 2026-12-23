@@ -33,7 +33,9 @@ POLYGON_ACTIONS = {
     'display.soft_hard_edges': ('Soft/Hard Edges', 'TogglePolyDisplaySoftEdges'),
     'display.reset_polygon_display': ('Reset Polygon Display', 'ResetDisplay'),
 }
-POLYGON_COMMANDS = frozenset(POLYGON_ROWS.values()).union(POLYGON_ACTIONS)
+# Existing custom menus and profiles may use either ID for the same stroke style.
+EDGE_STYLE_ALIAS = 'display.sharp_edges'
+POLYGON_COMMANDS = frozenset(POLYGON_ROWS.values()).union(POLYGON_ACTIONS, {EDGE_STYLE_ALIAS})
 RESET = 'display.reset_polygon_display'
 LIMIT = 'display.limit_polygon_selected'
 CUSTOM = 'display.custom_polygon'

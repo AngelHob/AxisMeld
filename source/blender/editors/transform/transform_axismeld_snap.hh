@@ -50,6 +50,10 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   bool step_channel;
   bool step_chord;
   AxisMeldSnapSettings base;
+  bool temporary_target() const
+  {
+    return size && active() != AxisMeldSnapKey::Increment;
+  }
   bool step_pinned() const
   {
     return step_mode > 0 && !live_target && !projected_center && fallback == AxisMeldSnapKey::None;
@@ -64,7 +68,7 @@ struct AxisMeldSnapState : AxisMeldSnapKeys {
   }
   bool press(const AxisMeldSnapKey key, const AxisMeldSnapSettings current)
   {
-    if (projected_center || !AxisMeldSnapKeys::press(key)) {
+    if ((projected_center && key == AxisMeldSnapKey::Increment) || !AxisMeldSnapKeys::press(key)) {
       return false;
     }
     /* A view override already captured the native baseline before the first key. */

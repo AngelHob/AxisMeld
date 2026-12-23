@@ -151,6 +151,9 @@ def selection_scope(ctx, win, obj, view, props, body, image):
 
 
 def suite(draws):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     ctx = bpy.context
     win = ctx.window
     prefs = ctx.preferences

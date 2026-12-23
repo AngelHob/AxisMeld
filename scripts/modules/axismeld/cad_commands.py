@@ -143,7 +143,9 @@ def invoke(context, key, report=None, *, confirmed_join=False):
                 return cancel('Finish the current edit before using this CAD tool')
         if not operator.poll():
             return cancel('Check the selection for ' + ITEMS[key][0])
-        result = operator('INVOKE_REGION_WIN', **PARAMETERS.get(key, {}))
+        # The forwarding operators are INTERNAL. Without explicit undo, Python
+        # suppresses the child's undo step for synchronous tools (e.g. Loft).
+        result = operator('INVOKE_REGION_WIN', True, **PARAMETERS.get(key, {}))
         if result & {'RUNNING_MODAL', 'FINISHED', 'INTERFACE'}:
             cad.activate(context)
             return {'FINISHED'}

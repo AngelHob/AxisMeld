@@ -1126,6 +1126,9 @@ def tool_boundaries(win, main, outline):
 
 
 def suite():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     ctx = bpy.context
     win = ctx.window
     prefs = ctx.preferences

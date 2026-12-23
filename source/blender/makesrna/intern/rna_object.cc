@@ -120,6 +120,7 @@ const EnumPropertyItem rna_enum_object_empty_drawtype_items[] = {
     {OB_EMPTY_SPHERE, "SPHERE", ICON_SPHERE, "Sphere", ""},
     {OB_EMPTY_CONE, "CONE", ICON_CONE, "Cone", ""},
     {OB_EMPTY_IMAGE, "IMAGE", ICON_FILE_IMAGE, "Image", ""},
+    {OB_EMPTY_GROUP, "GROUP", ICON_FILE_FOLDER, "Group", "Keep the empty parent without drawing axes"},
     {0, nullptr, 0, nullptr, nullptr},
 };
 
@@ -867,6 +868,12 @@ static const EnumPropertyItem *rna_Object_parent_type_itemf(bContext * /*C*/,
   *r_free = true;
 
   return item;
+}
+
+static int rna_Object_empty_display_type_get(PointerRNA *ptr)
+{
+  const Object *ob = static_cast<const Object *>(ptr->data);
+  return ob->is_axismeld_group() ? OB_EMPTY_GROUP : int(ob->empty_drawtype);
 }
 
 static void rna_Object_empty_display_type_set(PointerRNA *ptr, int value)
@@ -3603,7 +3610,8 @@ static void rna_def_object(BlenderRNA *brna)
   prop = RNA_def_property(srna, "empty_display_type", PROP_ENUM, PROP_NONE);
   RNA_def_property_enum_sdna(prop, nullptr, "empty_drawtype");
   RNA_def_property_enum_items(prop, rna_enum_object_empty_drawtype_items);
-  RNA_def_property_enum_funcs(prop, nullptr, "rna_Object_empty_display_type_set", nullptr);
+  RNA_def_property_enum_funcs(
+      prop, "rna_Object_empty_display_type_get", "rna_Object_empty_display_type_set", nullptr);
   RNA_def_property_ui_text(prop, "Empty Display Type", "Viewport display style for empties");
   RNA_def_property_update(prop, NC_OBJECT | ND_DRAW, nullptr);
 

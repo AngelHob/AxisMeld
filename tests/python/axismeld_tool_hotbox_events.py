@@ -29,6 +29,8 @@ def settle(count=5):
 
 
 def suite():
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     from axismeld import adapter, hotbox_runtime
     win = bpy.context.window
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
@@ -199,12 +201,12 @@ def suite():
             rect = yield from leaf_rect(name, direction, point)
             target = middle(rect)
             if beyond:
-                # Follow the displayed row past its horizontal edge. Diagonal rays do
-                # not preserve a row when tool labels have unequal widths.
+                # Keep the same angle from this level's posting point.
                 event('MOUSEMOVE', 'NOTHING', target)
                 yield from settle()
-                target = (rect[0] - beyond if direction[-1].endswith('W') else rect[0] + rect[2] + beyond,
-                          target[1])
+                ox, oy = point if isinstance(direction, str) else child_center(ring(name + '.select'))
+                factor = 1 + (rect[2]/2 + beyond)/abs(target[0] - ox)
+                target = (ox + (target[0] - ox)*factor, oy + (target[1] - oy)*factor)
             event('MOUSEMOVE', 'NOTHING', target)
         yield from settle()
         event('LEFTMOUSE', 'RELEASE')
@@ -432,8 +434,9 @@ def suite():
         event('LEFTMOUSE', 'PRESS', (cx, cy))
         yield from settle()
         buttons = ring('select')
-        x = middle(buttons[diagonal[1]])[0]
-        y = (middle(buttons[diagonal[0]])[1] + middle(buttons['W'])[1]) / 2
+        radius = abs(middle(buttons['N'])[1] - middle(buttons['W'])[1])
+        x = cx + (radius if 'E' in diagonal else -radius)
+        y = cy + (radius if 'N' in diagonal else -radius)
         event('MOUSEMOVE', 'NOTHING', (x, y))
         yield from settle(10)
         event('LEFTMOUSE', 'RELEASE')
@@ -448,7 +451,7 @@ def suite():
     yield from repeat_cancel_paths()
     print('PASS rearmed trigger-first, Escape and lost-release focus cancellation', flush=True)
     yield from extended_strokes()
-    print('PASS Q/W/E/R visible-row outer commits and return-to-origin cancellation', flush=True)
+    print('PASS Q/W/E/R directional outer commits and return-to-origin cancellation', flush=True)
 
     yield from overlap('W', old_release_first=True)
     yield from overlap('W', old_release_first=False)
@@ -640,8 +643,10 @@ def suite():
               name + ' hidden ancestor center swallowed the active third-level ring')
         check(not modals(), 'hidden ancestor corner left modal')
     print('PASS hidden ancestor corners keep current third-level W/R ring', flush=True)
-    # Child/root centers can coincide when both rings clamp inward at the corner.
-    edge_origin = (edge_x, region.y + round(10 * scale))
+    # A right-edge press leaves room for an inward SW stroke into Axis.
+    right = min((r.x for r in area.regions if r.type == 'UI' and r.width > 1),
+                default=region.x + region.width)
+    edge_origin = (right - round(20*scale), cy)
     bpy.context.scene.transform_orientation_slots[1].type = 'LOCAL'
     event('MOUSEMOVE', 'NOTHING', edge_origin)
     event('W')
@@ -649,14 +654,14 @@ def suite():
     event('LEFTMOUSE')
     yield from settle()
     edge_ring = ring('move', edge_origin)
-    edge_axis_entry = middle(edge_ring['SW'])
+    edge_axis_entry = (edge_origin[0] - 70*scale, edge_origin[1] - 70*scale)
     yield from enter_radial_child(edge_axis_entry)
     edge_axis = ring('move.axis', edge_axis_entry)
-    event('MOUSEMOVE', 'NOTHING', middle(edge_axis['W']))
+    event('MOUSEMOVE', 'NOTHING', (edge_axis_entry[0] - 105*scale, edge_axis_entry[1]))
     yield from settle()
-    event('MOUSEMOVE', 'NOTHING', child_center(edge_axis))
+    event('MOUSEMOVE', 'NOTHING', edge_axis_entry)
     yield from settle(1)
-    event('MOUSEMOVE', 'NOTHING', middle(edge_ring['W']))
+    event('MOUSEMOVE', 'NOTHING', (edge_origin[0] - 105*scale, edge_origin[1]))
     event('LEFTMOUSE', 'RELEASE')
     event('W', 'RELEASE')
     yield from settle()
@@ -756,7 +761,9 @@ def suite():
         target = middle(rect)
         event('MOUSEMOVE', 'NOTHING', target)
         yield from settle()
-        event('MOUSEMOVE', 'NOTHING', (rect[0] + rect[2] + 64 * scale, target[1]))
+        ox, oy = child_center(space_ring)
+        extent = rect[0] + rect[2] + 64 * scale - ox
+        event('MOUSEMOVE', 'NOTHING', (ox + extent, oy + .6 * extent))
         yield from settle()
         if return_to_press:
             # The real LMB-down was off-center within the mapped Internal button.

@@ -147,7 +147,7 @@ add_dependencies(bf_editor_transform bf_rna)
 if(WITH_GTESTS)
   blender_add_test_suite_lib(transform_axismeld
     "tests/transform_axismeld_snap_test.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR};../include"
     ""
     ""
   )

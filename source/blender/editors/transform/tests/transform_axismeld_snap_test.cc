@@ -62,6 +62,31 @@ TEST(axismeld_transform_snap, IncrementInvertsEffectiveBaseline)
   }
 }
 
+TEST(axismeld_transform_snap, PhysicalTargetsOverrideProjectedCenterUntilRelease)
+{
+  AxisMeldSnapState state{};
+  state.base = {17, false, true};
+  state.projected_center = true;
+  EXPECT_TRUE(state.pinned());
+  EXPECT_FALSE(state.temporary_target());
+  EXPECT_FALSE(state.press(Key::Increment, {}));
+  for (const auto key : {Key::Grid, Key::Curve, Key::Vertex}) {
+    EXPECT_TRUE(state.press(key, {}));
+    EXPECT_EQ(state.active(), key);
+    EXPECT_TRUE(state.temporary_target());
+    EXPECT_EQ(state.base.mode, 17);
+  }
+  EXPECT_TRUE(state.release(Key::Curve));
+  EXPECT_EQ(state.active(), Key::Vertex);
+  EXPECT_TRUE(state.release(Key::Vertex));
+  EXPECT_EQ(state.active(), Key::Grid);
+  EXPECT_TRUE(state.release(Key::Grid));
+  EXPECT_FALSE(state.temporary_target());
+  EXPECT_TRUE(state.pinned());
+  state.clear();
+  EXPECT_FALSE(state.engaged());
+}
+
 TEST(axismeld_transform_snap, ModeResetAndCancel)
 {
   AxisMeldSnapState state{};

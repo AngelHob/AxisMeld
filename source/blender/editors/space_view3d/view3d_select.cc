@@ -915,7 +915,11 @@ static void do_lasso_select_mesh__doSelectFace(void *user_data,
 struct AxisMeldMeshDepth {
   bool use_zbuf;
   bool visible_only;
+  bool overlap = false;
 };
+
+/* Coordinates identify pixel centers. A gesture includes the touched boundary pixels. */
+static constexpr float region_half_pixel = 0.5f;
 
 static AxisMeldMeshDepth mesh_gesture_depth(const ViewContext &vc)
 {
@@ -924,10 +928,10 @@ static AxisMeldMeshDepth mesh_gesture_depth(const ViewContext &vc)
       case AxisMeldSelectionDepth::Visible:
         return {true, true};
       case AxisMeldSelectionDepth::Through:
-        return {false, false};
+        return {false, false, true};
       case AxisMeldSelectionDepth::Automatic: {
         const bool visible = vc.v3d->shading.type != OB_WIRE && !XRAY_ACTIVE(vc.v3d);
-        return {visible, visible};
+        return {visible, visible, !visible};
       }
       case AxisMeldSelectionDepth::Follow:
         break;
@@ -970,7 +974,7 @@ static bool do_lasso_select_mesh(const ViewContext *vc,
 
   GPU_matrix_set(vc->rv3d->viewmat);
 
-  const auto [use_zbuf, visible_only] = mesh_gesture_depth(*vc);
+  const auto [use_zbuf, visible_only, overlap] = mesh_gesture_depth(*vc);
 
   EditSelectBuf_Cache *esel = static_cast<EditSelectBuf_Cache *>(wm_userdata->data);
   if (use_zbuf) {
@@ -982,50 +986,61 @@ static bool do_lasso_select_mesh(const ViewContext *vc,
     }
   }
 
-  if (ts->selectmode & SCE_SELECT_VERTEX) {
-    if (use_zbuf) {
-      data.is_changed |= edbm_backbuf_check_and_select_verts(
-          esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, sel_op);
-    }
-    else {
-      mesh_foreachScreenVert(
-          vc, do_lasso_select_mesh__doSelectVert, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
-    }
+  if (overlap) {
+    data.is_changed |= axismeld_mesh_select_through(vc,
+                                                    AxisMeldGestureShape::Polygon,
+                                                    mcoords,
+                                                    region_half_pixel,
+                                                    ts->selectmode,
+                                                    sel_op,
+                                                    data.uv_selctx);
   }
-  if (ts->selectmode & SCE_SELECT_EDGE) {
-    /* Does both use_zbuf and non-use_zbuf versions (need screen cos for both) */
-    LassoSelectUserData_ForMeshEdge data_for_edge{};
-    data_for_edge.data = &data;
-    data_for_edge.esel = use_zbuf ? esel : nullptr;
-    data_for_edge.backbuf_offset = use_zbuf ? DRW_select_buffer_context_offset_for_object_elem(
-                                                  vc->depsgraph, vc->obedit, SCE_SELECT_EDGE) :
-                                              0;
-
-    if (!visible_only || (esel->select_bitmap && data_for_edge.backbuf_offset)) {
-      const eV3DProjTest clip_flag = V3D_PROJ_TEST_CLIP_NEAR |
-                                     (use_zbuf ? eV3DProjTest(0) : V3D_PROJ_TEST_CLIP_BB);
-      /* Fully inside. */
-      mesh_foreachScreenEdge_clip_bb_segment(
-          vc, do_lasso_select_mesh__doSelectEdge_pass0, &data_for_edge, clip_flag);
-      if (data.is_done == false) {
-        /* Fall back to partially inside.
-         * Clip content to account for edges partially behind the view. */
-        mesh_foreachScreenEdge_clip_bb_segment(vc,
-                                               do_lasso_select_mesh__doSelectEdge_pass1,
-                                               &data_for_edge,
-                                               clip_flag | V3D_PROJ_TEST_CLIP_CONTENT_DEFAULT);
+  else {
+    if (ts->selectmode & SCE_SELECT_VERTEX) {
+      if (use_zbuf) {
+        data.is_changed |= edbm_backbuf_check_and_select_verts(
+            esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, sel_op);
+      }
+      else {
+        mesh_foreachScreenVert(
+            vc, do_lasso_select_mesh__doSelectVert, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
       }
     }
-  }
+    if (ts->selectmode & SCE_SELECT_EDGE) {
+      /* Does both use_zbuf and non-use_zbuf versions (need screen cos for both) */
+      LassoSelectUserData_ForMeshEdge data_for_edge{};
+      data_for_edge.data = &data;
+      data_for_edge.esel = use_zbuf ? esel : nullptr;
+      data_for_edge.backbuf_offset = use_zbuf ? DRW_select_buffer_context_offset_for_object_elem(
+                                                    vc->depsgraph, vc->obedit, SCE_SELECT_EDGE) :
+                                                0;
 
-  if (ts->selectmode & SCE_SELECT_FACE) {
-    if (use_zbuf) {
-      data.is_changed |= edbm_backbuf_check_and_select_faces(
-          esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, sel_op);
+      if (!visible_only || (esel->select_bitmap && data_for_edge.backbuf_offset)) {
+        const eV3DProjTest clip_flag = V3D_PROJ_TEST_CLIP_NEAR |
+                                       (use_zbuf ? eV3DProjTest(0) : V3D_PROJ_TEST_CLIP_BB);
+        /* Fully inside. */
+        mesh_foreachScreenEdge_clip_bb_segment(
+            vc, do_lasso_select_mesh__doSelectEdge_pass0, &data_for_edge, clip_flag);
+        if (data.is_done == false) {
+          /* Fall back to partially inside.
+           * Clip content to account for edges partially behind the view. */
+          mesh_foreachScreenEdge_clip_bb_segment(vc,
+                                                 do_lasso_select_mesh__doSelectEdge_pass1,
+                                                 &data_for_edge,
+                                                 clip_flag | V3D_PROJ_TEST_CLIP_CONTENT_DEFAULT);
+        }
+      }
     }
-    else {
-      mesh_foreachScreenFace(
-          vc, do_lasso_select_mesh__doSelectFace, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
+
+    if (ts->selectmode & SCE_SELECT_FACE) {
+      if (use_zbuf) {
+        data.is_changed |= edbm_backbuf_check_and_select_faces(
+            esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, sel_op);
+      }
+      else {
+        mesh_foreachScreenFace(
+            vc, do_lasso_select_mesh__doSelectFace, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
+      }
     }
   }
 
@@ -4564,7 +4579,7 @@ static bool do_mesh_box_select(const ViewContext *vc,
 
   GPU_matrix_set(vc->rv3d->viewmat);
 
-  const auto [use_zbuf, visible_only] = mesh_gesture_depth(*vc);
+  const auto [use_zbuf, visible_only, overlap] = mesh_gesture_depth(*vc);
 
   EditSelectBuf_Cache *esel = static_cast<EditSelectBuf_Cache *>(wm_userdata->data);
   if (use_zbuf) {
@@ -4582,53 +4597,68 @@ static bool do_mesh_box_select(const ViewContext *vc,
   if (mode_override) {
     bm->selectmode = mode_override;
   }
-  if (select_mode & SCE_SELECT_VERTEX) {
-    if (use_zbuf) {
-      data.is_changed |= edbm_backbuf_check_and_select_verts(
-          esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, sel_op);
-    }
-    else {
-      mesh_foreachScreenVert(
-          vc, do_mesh_box_select__doSelectVert, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
-    }
+  if (overlap) {
+    const int2 corners[] = {{rect->xmin, rect->ymin},
+                            {rect->xmax, rect->ymin},
+                            {rect->xmax, rect->ymax},
+                            {rect->xmin, rect->ymax}};
+    data.is_changed |= axismeld_mesh_select_through(vc,
+                                                    AxisMeldGestureShape::Polygon,
+                                                    Span(corners, std::size(corners)),
+                                                    region_half_pixel,
+                                                    select_mode,
+                                                    sel_op,
+                                                    data.uv_selctx);
   }
-  if (select_mode & SCE_SELECT_EDGE) {
-    /* Does both use_zbuf and non-use_zbuf versions (need screen cos for both) */
-    BoxSelectUserData_ForMeshEdge cb_data{};
-    cb_data.data = &data;
-    cb_data.esel = use_zbuf ? esel : nullptr;
-    cb_data.backbuf_offset = use_zbuf ? DRW_select_buffer_context_offset_for_object_elem(
-                                            vc->depsgraph, vc->obedit, SCE_SELECT_EDGE) :
-                                        0;
-
-    const eV3DProjTest clip_flag = V3D_PROJ_TEST_CLIP_NEAR |
-                                   (use_zbuf ? eV3DProjTest(0) : V3D_PROJ_TEST_CLIP_BB);
-    /* A missing depth-buffer offset must not turn this object's edges into X-Ray hits. */
-    if (!use_zbuf || (!mode_override && !visible_only) ||
-        (esel->select_bitmap && cb_data.backbuf_offset))
-    {
-      /* Fully inside. */
-      mesh_foreachScreenEdge_clip_bb_segment(
-          vc, do_mesh_box_select__doSelectEdge_pass0, &cb_data, clip_flag);
-      if (data.is_done == false) {
-        /* Fall back to partially inside.
-         * Clip content to account for edges partially behind the view. */
-        mesh_foreachScreenEdge_clip_bb_segment(vc,
-                                               do_mesh_box_select__doSelectEdge_pass1,
-                                               &cb_data,
-                                               clip_flag | V3D_PROJ_TEST_CLIP_CONTENT_DEFAULT);
+  else {
+    if (select_mode & SCE_SELECT_VERTEX) {
+      if (use_zbuf) {
+        data.is_changed |= edbm_backbuf_check_and_select_verts(
+            esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, sel_op);
+      }
+      else {
+        mesh_foreachScreenVert(
+            vc, do_mesh_box_select__doSelectVert, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
       }
     }
-  }
+    if (select_mode & SCE_SELECT_EDGE) {
+      /* Does both use_zbuf and non-use_zbuf versions (need screen cos for both) */
+      BoxSelectUserData_ForMeshEdge cb_data{};
+      cb_data.data = &data;
+      cb_data.esel = use_zbuf ? esel : nullptr;
+      cb_data.backbuf_offset = use_zbuf ? DRW_select_buffer_context_offset_for_object_elem(
+                                              vc->depsgraph, vc->obedit, SCE_SELECT_EDGE) :
+                                          0;
 
-  if (select_mode & SCE_SELECT_FACE) {
-    if (use_zbuf) {
-      data.is_changed |= edbm_backbuf_check_and_select_faces(
-          esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, sel_op);
+      const eV3DProjTest clip_flag = V3D_PROJ_TEST_CLIP_NEAR |
+                                     (use_zbuf ? eV3DProjTest(0) : V3D_PROJ_TEST_CLIP_BB);
+      /* A missing depth-buffer offset must not turn this object's edges into X-Ray hits. */
+      if (!use_zbuf || (!mode_override && !visible_only) ||
+          (esel->select_bitmap && cb_data.backbuf_offset))
+      {
+        /* Fully inside. */
+        mesh_foreachScreenEdge_clip_bb_segment(
+            vc, do_mesh_box_select__doSelectEdge_pass0, &cb_data, clip_flag);
+        if (data.is_done == false) {
+          /* Fall back to partially inside.
+           * Clip content to account for edges partially behind the view. */
+          mesh_foreachScreenEdge_clip_bb_segment(vc,
+                                                 do_mesh_box_select__doSelectEdge_pass1,
+                                                 &cb_data,
+                                                 clip_flag | V3D_PROJ_TEST_CLIP_CONTENT_DEFAULT);
+        }
+      }
     }
-    else {
-      mesh_foreachScreenFace(
-          vc, do_mesh_box_select__doSelectFace, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
+
+    if (select_mode & SCE_SELECT_FACE) {
+      if (use_zbuf) {
+        data.is_changed |= edbm_backbuf_check_and_select_faces(
+            esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, sel_op);
+      }
+      else {
+        mesh_foreachScreenFace(
+            vc, do_mesh_box_select__doSelectFace, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
+      }
     }
   }
 
@@ -5065,7 +5095,9 @@ static wmOperatorStatus axismeld_drag_select_exec(bContext *C, wmOperator *op)
   const short override_mode = axismeld_box_mesh_override(C, vc);
   const short mode = override_mode ? override_mode : ts->selectmode;
   const int radius = std::max(1, int(3.0f * UI_SCALE_FAC + 0.5f));
-  const auto [use_zbuf, visible_only] = mesh_gesture_depth(vc);
+  const AxisMeldMeshDepth depth = mesh_gesture_depth(vc);
+  const bool use_zbuf = depth.use_zbuf;
+  const bool visible_only = depth.visible_only;
   wmGenericUserData owner = {nullptr, nullptr, false};
   EditSelectBuf_Cache *esel = nullptr;
   GPU_matrix_set(vc.rv3d->viewmat);
@@ -5125,7 +5157,8 @@ static wmOperatorStatus axismeld_drag_select_exec(bContext *C, wmOperator *op)
       }
     }
     else {
-      changed |= axismeld_drag_select_through(&vc, points, radius, mode, sel_op, uv.get());
+      changed |= axismeld_mesh_select_through(
+          &vc, AxisMeldGestureShape::OpenStroke, points, radius, mode, sel_op, uv.get());
     }
     if (changed) {
       EDBM_selectmode_flush(bm, mode);
@@ -5487,6 +5520,7 @@ static void mesh_circle_doSelectFace(void *user_data,
 static bool mesh_circle_select(const ViewContext *vc,
                                wmGenericUserData *wm_userdata,
                                eSelectOp sel_op,
+                               const int2 &previous,
                                const int mval[2],
                                float rad)
 {
@@ -5517,7 +5551,7 @@ static bool mesh_circle_select(const ViewContext *vc,
   view3d_userdata_circleselect_init(&data, vc, select, mval, rad);
   data.bm = bm;
 
-  const auto [use_zbuf, visible_only] = mesh_gesture_depth(*vc);
+  const auto [use_zbuf, visible_only, overlap] = mesh_gesture_depth(*vc);
 
   if (use_zbuf) {
     if (wm_userdata->data == nullptr) {
@@ -5533,43 +5567,56 @@ static bool mesh_circle_select(const ViewContext *vc,
     }
   }
 
-  if (ts->selectmode & SCE_SELECT_VERTEX) {
-    if (use_zbuf) {
-      if (esel->select_bitmap != nullptr) {
-        changed |= edbm_backbuf_check_and_select_verts(
-            esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, select ? SEL_OP_ADD : SEL_OP_SUB);
-      }
-    }
-    else {
-      mesh_foreachScreenVert(vc, mesh_circle_doSelectVert, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
-    }
+  if (overlap) {
+    /* Include the swept disk even if the OS coalesced several mouse moves. */
+    const int2 path[] = {previous, int2(mval)};
+    changed |= axismeld_mesh_select_through(vc,
+                                            AxisMeldGestureShape::Circle,
+                                            Span(path, std::size(path)),
+                                            rad,
+                                            ts->selectmode,
+                                            sel_op,
+                                            data.uv_selctx);
   }
-
-  if (ts->selectmode & SCE_SELECT_EDGE) {
-    if (use_zbuf) {
-      if (esel->select_bitmap != nullptr) {
-        changed |= edbm_backbuf_check_and_select_edges(
-            esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, select ? SEL_OP_ADD : SEL_OP_SUB);
+  else {
+    if (ts->selectmode & SCE_SELECT_VERTEX) {
+      if (use_zbuf) {
+        if (esel->select_bitmap != nullptr) {
+          changed |= edbm_backbuf_check_and_select_verts(
+              esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, select ? SEL_OP_ADD : SEL_OP_SUB);
+        }
+      }
+      else {
+        mesh_foreachScreenVert(vc, mesh_circle_doSelectVert, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
       }
     }
-    else {
-      mesh_foreachScreenEdge_clip_bb_segment(
-          vc,
-          mesh_circle_doSelectEdge,
-          &data,
-          (V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_BB | V3D_PROJ_TEST_CLIP_CONTENT_DEFAULT));
-    }
-  }
 
-  if (ts->selectmode & SCE_SELECT_FACE) {
-    if (use_zbuf) {
-      if (esel->select_bitmap != nullptr) {
-        changed |= edbm_backbuf_check_and_select_faces(
-            esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, select ? SEL_OP_ADD : SEL_OP_SUB);
+    if (ts->selectmode & SCE_SELECT_EDGE) {
+      if (use_zbuf) {
+        if (esel->select_bitmap != nullptr) {
+          changed |= edbm_backbuf_check_and_select_edges(
+              esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, select ? SEL_OP_ADD : SEL_OP_SUB);
+        }
+      }
+      else {
+        mesh_foreachScreenEdge_clip_bb_segment(
+            vc,
+            mesh_circle_doSelectEdge,
+            &data,
+            (V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_BB | V3D_PROJ_TEST_CLIP_CONTENT_DEFAULT));
       }
     }
-    else {
-      mesh_foreachScreenFace(vc, mesh_circle_doSelectFace, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
+
+    if (ts->selectmode & SCE_SELECT_FACE) {
+      if (use_zbuf) {
+        if (esel->select_bitmap != nullptr) {
+          changed |= edbm_backbuf_check_and_select_faces(
+              esel, vc->depsgraph, vc->obedit, bm, data.uv_selctx, select ? SEL_OP_ADD : SEL_OP_SUB);
+        }
+      }
+      else {
+        mesh_foreachScreenFace(vc, mesh_circle_doSelectFace, &data, V3D_PROJ_TEST_CLIP_DEFAULT);
+      }
     }
   }
 
@@ -6101,6 +6148,7 @@ static bool obedit_circle_select(bContext *C,
                                  const ViewContext *vc,
                                  wmGenericUserData *wm_userdata,
                                  const eSelectOp sel_op,
+                                 const int2 &previous,
                                  const int mval[2],
                                  float rad)
 {
@@ -6108,7 +6156,7 @@ static bool obedit_circle_select(bContext *C,
   BLI_assert(ELEM(sel_op, SEL_OP_SET, SEL_OP_ADD, SEL_OP_SUB));
   switch (vc->obedit->type) {
     case OB_MESH:
-      changed = mesh_circle_select(vc, wm_userdata, sel_op, mval, rad);
+      changed = mesh_circle_select(vc, wm_userdata, sel_op, previous, mval, rad);
       break;
     case OB_CURVES_LEGACY:
     case OB_SURF:
@@ -6241,6 +6289,11 @@ static wmOperatorStatus view3d_circle_select_modal(bContext *C,
                                                    wmOperator *op,
                                                    const wmEvent *event)
 {
+  /* WM replaces the circle center before executing the operator. Save its
+   * previous position even while idle, so separate strokes are never joined. */
+  wmGesture &gesture = *static_cast<wmGesture *>(op->customdata);
+  const rcti &circle = *static_cast<const rcti *>(gesture.customdata);
+  gesture.mval = int2(circle.xmin, circle.ymin);
   wmOperatorStatus result = WM_gesture_circle_modal(C, op, event);
   if (result & OPERATOR_FINISHED) {
     view3d_circle_select_recalc(C);
@@ -6295,7 +6348,8 @@ static wmOperatorStatus view3d_circle_select_exec(bContext *C, wmOperator *op)
       obedit = vc.obedit;
 
       if (obedit) {
-        obedit_circle_select(C, &vc, wm_userdata, sel_op, mval, float(radius));
+        const int2 prior = WM_gesture_is_modal_first(gesture) ? int2(mval) : gesture->mval;
+        obedit_circle_select(C, &vc, wm_userdata, sel_op, prior, mval, float(radius));
       }
       else if (BKE_paint_select_face_test(obact)) {
         paint_facesel_circle_select(&vc, wm_userdata, sel_op, mval, float(radius));

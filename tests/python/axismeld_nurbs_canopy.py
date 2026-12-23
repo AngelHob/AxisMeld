@@ -40,11 +40,8 @@ def example(bpy, module, output):
     root = Path(output)
     root.mkdir(exist_ok=False)
     assert not bpy.data.filepath and ctx.mode == 'OBJECT'
-    assert set(ctx.scene.objects.keys()) == {'Camera', 'Cube', 'Light'}
+    assert bpy.app.factory_startup and not ctx.scene.objects
     assert not bpy.data.libraries and not bpy.app.online_access
-    # Only the untouched factory objects in this process may be removed.
-    assert bpy.ops.object.select_all(action='SELECT') == {'FINISHED'}
-    assert bpy.ops.object.delete(use_global=False) == {'FINISHED'}
     ctx.scene.name = 'Canopy'
     settings = ctx.scene.nproto_settings
     settings.construction_history = settings.live_update = True

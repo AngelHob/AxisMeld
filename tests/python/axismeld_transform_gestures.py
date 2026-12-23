@@ -111,7 +111,10 @@ def record(stage, owner=None, shot=False):
         print(json.dumps(row, allow_nan=False), file=stream)
     if shot:
         assert bpy.ops.screen.screenshot(filepath=str(panel.ROOT / (stage + '.png'))) == {'FINISHED'}
-    assert row['modal'] == ([owner] if owner else []), row
+    if case == 'd' and owner == MOVE:
+        assert sorted(row['modal']) == sorted([PIVOT, MOVE]), row
+    else:
+        assert row['modal'] == ([owner] if owner else []), row
     if initial:
         for key in ('target', 'selection', 'tool', 'options'):
             assert row[key] == initial[key], (key, row)
@@ -133,6 +136,7 @@ def pivot():
     send('D')
     yield from panel.settle()
     unchanged(record('held', PIVOT))
+    yield from panel.settle(12)
     send('D', 'RELEASE')
     yield from panel.settle()
     unchanged(record('released'))
@@ -143,10 +147,10 @@ def pivot():
         other.select_set(False)
         yield from panel.settle()
         assert record('linked')['users'] == 2
-        send('D')
+        # The destructive origin command remains unavailable on shared meshes.
+        assert bpy.ops.view3d.axismeld_pivot('INVOKE_REGION_WIN', from_menu=True) == {'CANCELLED'}
         yield from panel.settle()
         unchanged(record('refused', shot=True))
-        send('D', 'RELEASE')
         yield from panel.settle()
         unchanged(record('idle'))
         return
@@ -155,7 +159,9 @@ def pivot():
     for label, dx, dy in [('cancel', 72, 28), ('first', 96, 0), ('second', 0, 78)]:
         start = last[:2]
         yield from move(start)
-        send('D')
+        # Retain the previous local-coordinate, undo and reset checks for the explicit
+        # Edit Object Origin menu. D itself is covered by axismeld_pivot_snap_015_events.
+        assert bpy.ops.view3d.axismeld_pivot('INVOKE_REGION_WIN', from_menu=True) == {'RUNNING_MODAL'}
         yield from panel.settle(3)
         send('LEFTMOUSE')
         yield from panel.settle(2)
@@ -167,7 +173,7 @@ def pivot():
             yield from tap('ESC')
         send('LEFTMOUSE', 'RELEASE')
         yield from panel.settle(3)
-        send('D', 'RELEASE')
+        yield from tap('RET')
         yield from panel.settle()
         if label == 'cancel':
             unchanged(record('cancelled'))
@@ -311,6 +317,8 @@ def suite():
     yield from panel.settle(12)
     assert C.window_manager.keyconfigs.active.name == 'AxisMeld_Maya_2026'
     assert not C.preferences.view.use_axismeld_blender_ui
+    if C.active_object is None:
+        assert bpy.ops.mesh.primitive_cube_add() == {'FINISHED'}
     obj = C.active_object
     assert obj and obj.type == 'MESH' and obj.mode == 'OBJECT' and obj.data.users == 1
     assert list(C.selected_objects) == [obj] and len(obj.data.vertices) == 8

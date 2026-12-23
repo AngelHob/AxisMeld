@@ -92,6 +92,8 @@ class Tests(unittest.TestCase):
               patch.object(axismeld, 'adapter', adapter, create=True),
               patch.object(axismeld, 'polygon_display', polygon, create=True),
               patch.object(axismeld, 'pick_angle', NS(available=adapter.available), create=True),
+              # A viewport without a live Blender tool registry has no mode-specific entries.
+              patch.object(runtime.toolbox_tools, '_mode_source', return_value=None),
               patch.object(runtime.hotbox_uv, 'available', adapter.available),
               patch.object(runtime.hotbox_generate, 'available', adapter.available),
               patch.object(runtime.pane_renderer, 'available', adapter.available),

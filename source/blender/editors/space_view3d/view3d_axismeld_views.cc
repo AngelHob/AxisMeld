@@ -385,7 +385,7 @@ struct SurfaceCage {
 
 struct ComponentPivot {
   /* Nonzero while pinned, including a temporary gap with no selected elements. */
-  uint64_t pinned_topology = 0;
+  uint64_t pinned_scope = 0;
   uint64_t stamp = 0;
   uint64_t quick = 0;
   uintptr_t active = 0;
@@ -459,7 +459,7 @@ struct ViewCache {
     Set<unsigned int> exceptions;
   };
   std::vector<EdgeStyle> edge_styles;
-  AxisMeldSelectionDepth selection_depth = AxisMeldSelectionDepth::Follow;
+  AxisMeldSelectionDepth selection_depth = AxisMeldSelectionDepth::Through;
   std::shared_ptr<AxisMeldSoftProfile> soft_profile;
   bool global_soft = false;
   unsigned int global_soft_scene = 0;
@@ -550,7 +550,7 @@ static ViewCache &cache_ensure_for_scene(View3D *v3d, ScrArea *area, const unsig
   auto *cache = static_cast<ViewCache *>(v3d->runtime.axismeld_view_cache);
   const auto signature = topology(area);
   const bool preserve_uv = cache && cache->preserve_uv;
-  const auto depth = cache ? cache->selection_depth : AxisMeldSelectionDepth::Follow;
+  const auto depth = cache ? cache->selection_depth : AxisMeldSelectionDepth::Through;
   /* Do not carry cross-mesh edits across a change of scene. */
   const bool global_soft = cache && cache->global_soft && cache->global_soft_scene == scene_uid;
   const bool drag_selection = cache && cache->drag_selection;
@@ -1084,12 +1084,12 @@ AxisMeldSelectionDepth ED_view3d_axismeld_selection_depth(const View3D *view)
 {
   const auto *cache = view ? static_cast<const ViewCache *>(view->runtime.axismeld_view_cache) :
                              nullptr;
-  return cache ? cache->selection_depth : AxisMeldSelectionDepth::Follow;
+  return cache ? cache->selection_depth : AxisMeldSelectionDepth::Through;
 }
 
 void ED_view3d_axismeld_selection_depth_set(View3D *view, const AxisMeldSelectionDepth depth)
 {
-  if (ViewCache *cache = axismeld_option_cache(view, depth != AxisMeldSelectionDepth::Follow)) {
+  if (ViewCache *cache = axismeld_option_cache(view, depth != AxisMeldSelectionDepth::Through)) {
     cache->selection_depth = depth;
   }
 }
@@ -1259,7 +1259,7 @@ static uint64_t component_pivot_source(const bContext *C,
                                        const bool full,
                                        uint64_t &r_quick,
                                        uintptr_t &r_active,
-                                       uint64_t *r_topology = nullptr)
+                                       uint64_t *r_scope = nullptr)
 {
   const wmWindow *win = CTX_wm_window(C);
   const ScrArea *area = CTX_wm_area(C);
@@ -1270,19 +1270,6 @@ static uint64_t component_pivot_source(const bContext *C,
   {
     return 0;
   }
-  const Base *base = CTX_data_active_base(C);
-  Object *ob = CTX_data_edit_object(C);
-  if (!ob || !base || base->object != ob || ob->type != OB_MESH || !ob->data ||
-      ob->mode != OB_MODE_EDIT || !BASE_VISIBLE(view, base))
-  {
-    return 0;
-  }
-  const BMesh *bm = BKE_editmesh_bmesh_get(ob);
-  if (!bm)
-  {
-    return 0;
-  }
-
   uint64_t hash = 14695981039346656037ULL;
   auto add = [&](const uint64_t value) { component_pivot_mix(hash, value); };
   auto identity = [&](const void *ptr) { add(reinterpret_cast<uintptr_t>(ptr)); };
@@ -1297,6 +1284,41 @@ static uint64_t component_pivot_source(const bContext *C,
   add(view->local_view_uid);
   const int session = ed::mesh::isolate::active_session(view);
   add(session);
+  /* A pin belongs to this viewport and scene across selection and mode changes.
+   * Only a world-space frame survives, never a reference to a previous element. */
+  if (r_scope) {
+    *r_scope = hash ? hash : 1;
+  }
+  const Base *base = CTX_data_active_base(C);
+  if (CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
+    if (!base || !BASE_SELECTED(view, base) || base->object->mode != OB_MODE_OBJECT) {
+      return 0;
+    }
+    add(OB_MODE_OBJECT);
+    add(base->object->id.session_uid);
+    r_active = base->object->id.session_uid;
+    r_quick = hash ? hash : 1;
+    if (full) {
+      for (const Base &item : *BKE_view_layer_object_bases_get(CTX_data_view_layer(C))) {
+        if (BASE_SELECTED(view, &item)) {
+          add(item.object->id.session_uid);
+        }
+      }
+    }
+    return hash ? hash : 1;
+  }
+  add(OB_MODE_EDIT);
+  Object *ob = CTX_data_edit_object(C);
+  if (!ob || !base || base->object != ob || ob->type != OB_MESH || !ob->data ||
+      ob->mode != OB_MODE_EDIT || !BASE_VISIBLE(view, base))
+  {
+    return 0;
+  }
+  const BMesh *bm = BKE_editmesh_bmesh_get(ob);
+  if (!bm) {
+    return 0;
+  }
+
   add(ob->id.session_uid);
   add(ob->data->session_uid);
   identity(BKE_editmesh_from_object(ob));
@@ -1305,8 +1327,6 @@ static uint64_t component_pivot_source(const bContext *C,
   add(bm->totedge);
   add(bm->totface);
   add(bm->totloop);
-  /* Domain and selected elements belong to the gesture, not to the pin. */
-  uint64_t topology_hash = hash;
   add(bm->selectmode);
   add(bm->totvertsel);
   add(bm->totedgesel);
@@ -1325,12 +1345,9 @@ static uint64_t component_pivot_source(const bContext *C,
   const bool selected = (bm->selectmode & SCE_SELECT_VERTEX && bm->totvertsel) ||
                         (bm->selectmode & SCE_SELECT_EDGE && bm->totedgesel) ||
                         (bm->selectmode & SCE_SELECT_FACE && bm->totfacesel);
-  if (!selected && (!r_topology || bm->totvertsel || bm->totedgesel || bm->totfacesel)) {
+  if (!selected && (!r_scope || bm->totvertsel || bm->totedgesel || bm->totfacesel)) {
     return 0;
   }
-  auto member = [&](const void *ptr) {
-    component_pivot_mix(topology_hash, reinterpret_cast<uintptr_t>(ptr));
-  };
   const auto *mask = session ? ed::mesh::isolate::visible_mask(view, ob, bm) : nullptr;
   if (session && !mask) {
     return 0;
@@ -1341,9 +1358,6 @@ static uint64_t component_pivot_source(const bContext *C,
   int i, verts = 0, edges = 0, faces = 0;
   BMVert *v;
   BM_ITER_MESH_INDEX (v, &iter, mesh, BM_VERTS_OF_MESH, i) {
-    if (r_topology) {
-      member(v);
-    }
     if (BM_elem_flag_test(v, BM_ELEM_SELECT)) {
       if (BM_elem_flag_test(v, BM_ELEM_HIDDEN) || (mask && !mask->verts[i])) {
         return 0;
@@ -1354,11 +1368,6 @@ static uint64_t component_pivot_source(const bContext *C,
   }
   BMEdge *e;
   BM_ITER_MESH_INDEX (e, &iter, mesh, BM_EDGES_OF_MESH, i) {
-    if (r_topology) {
-      member(e);
-      member(e->v1);
-      member(e->v2);
-    }
     if (BM_elem_flag_test(e, BM_ELEM_SELECT)) {
       if (BM_elem_flag_test(e, BM_ELEM_HIDDEN) || (mask && !mask->edges[i])) {
         return 0;
@@ -1377,29 +1386,15 @@ static uint64_t component_pivot_source(const bContext *C,
       }
       identity(f);
       faces++;
-    }
-    if (r_topology) {
-      member(f);
-    }
-    if (r_topology || BM_elem_flag_test(f, BM_ELEM_SELECT)) {
       const BMLoop *first = BM_FACE_FIRST_LOOP(f);
       const BMLoop *loop = first;
       do {
-        if (r_topology) {
-          member(loop->v);
-          member(loop->e);
-        }
-        if (BM_elem_flag_test(f, BM_ELEM_SELECT)) {
-          identity(loop->v);
-        }
+        identity(loop->v);
       } while ((loop = loop->next) != first);
     }
   }
   if (verts != bm->totvertsel || edges != bm->totedgesel || faces != bm->totfacesel) {
     return 0;
-  }
-  if (r_topology) {
-    *r_topology = topology_hash ? topology_hash : 1;
   }
   return selected ? (hash ? hash : 1) : 0;
 }
@@ -1407,13 +1402,13 @@ static uint64_t component_pivot_source(const bContext *C,
 static ComponentPivot *component_pivot_cache(View3D *view)
 {
   auto *cache = view ? static_cast<ViewCache *>(view->runtime.axismeld_view_cache) : nullptr;
-  return cache && (cache->pivot.stamp || cache->pivot.pinned_topology) ? &cache->pivot : nullptr;
+  return cache && (cache->pivot.stamp || cache->pivot.pinned_scope) ? &cache->pivot : nullptr;
 }
 
 void ED_view3d_axismeld_component_pivot_invalidate(View3D *view, const bool discard)
 {
   if (ComponentPivot *pivot = component_pivot_cache(view)) {
-    if (discard) {
+    if (discard && !pivot->pinned_scope) {
       *pivot = {};
     }
     else {
@@ -1428,12 +1423,12 @@ uint64_t ED_view3d_axismeld_component_pivot_stamp(const bContext *C)
   uint64_t quick = 0;
   uintptr_t active = 0;
   ComponentPivot *pivot = component_pivot_cache(view);
-  uint64_t topology_hash = 0;
-  const bool pinned = pivot && pivot->pinned_topology;
+  uint64_t scope = 0;
+  const bool pinned = pivot && pivot->pinned_scope;
   const uint64_t stamp = component_pivot_source(
-      C, view, true, quick, active, pinned ? &topology_hash : nullptr);
+      C, view, true, quick, active, pinned ? &scope : nullptr);
   if (pivot) {
-    if (pinned ? pivot->pinned_topology != topology_hash : pivot->stamp != stamp) {
+    if (pinned ? pivot->pinned_scope != scope : pivot->stamp != stamp) {
       *pivot = {};
     }
     else {
@@ -1456,8 +1451,12 @@ static ComponentPivot *component_pivot_current(const bContext *C)
   uint64_t quick = 0;
   uintptr_t active = 0;
   if (!component_pivot_source(C, view, false, quick, active) ||
-      (!pivot->pinned_topology && quick != pivot->quick))
+      (!pivot->pinned_scope && quick != pivot->quick))
   {
+    if (pivot->pinned_scope) {
+      ED_view3d_axismeld_component_pivot_stamp(C);
+      return component_pivot_cache(view);
+    }
     *pivot = {};
     return nullptr;
   }
@@ -1524,7 +1523,7 @@ static void component_pivot_refresh(ScrArea *area)
 bool ED_view3d_axismeld_component_pivot_pinned(const bContext *C)
 {
   const ComponentPivot *pivot = component_pivot_current(C);
-  return pivot && pivot->pinned_topology;
+  return pivot && pivot->pinned_scope;
 }
 
 bool ED_view3d_axismeld_component_pivot_pin(bContext *C, const bool pin)
@@ -1534,15 +1533,15 @@ bool ED_view3d_axismeld_component_pivot_pin(bContext *C, const bool pin)
   if (!pivot) {
     return false;
   }
-  if (pivot->pinned_topology) {
+  if (pivot->pinned_scope) {
     ED_view3d_axismeld_component_pivot_stamp(C);
-    if (!pivot->pinned_topology) {
+    if (!pivot->pinned_scope) {
       return false;
     }
     if (pin) {
       return true;
     }
-    pivot->pinned_topology = 0;
+    pivot->pinned_scope = 0;
     if (!pivot->stamp) {
       *pivot = {};
     }
@@ -1551,14 +1550,14 @@ bool ED_view3d_axismeld_component_pivot_pin(bContext *C, const bool pin)
     if (!pin) {
       return false;
     }
-    uint64_t topology_hash = 0;
-    if (component_pivot_source(C, view, true, pivot->quick, pivot->active, &topology_hash) !=
+    uint64_t scope = 0;
+    if (component_pivot_source(C, view, true, pivot->quick, pivot->active, &scope) !=
         pivot->stamp)
     {
       *pivot = {};
       return false;
     }
-    pivot->pinned_topology = topology_hash;
+    pivot->pinned_scope = scope;
     pivot->dirty = false;
   }
   component_pivot_refresh(CTX_wm_area(C));
@@ -1568,7 +1567,7 @@ bool ED_view3d_axismeld_component_pivot_pin(bContext *C, const bool pin)
 bool ED_view3d_axismeld_component_pivot_translate(bContext *C, const float delta[3])
 {
   ComponentPivot *pivot = component_pivot_current(C);
-  if (!pivot || !pivot->stamp || pivot->pinned_topology || !is_finite_v3(delta)) {
+  if (!pivot || !pivot->stamp || pivot->pinned_scope || !is_finite_v3(delta)) {
     return false;
   }
   ComponentPivot next = *pivot;
@@ -1594,13 +1593,13 @@ bool ED_view3d_axismeld_component_pivot_set(bContext *C,
   View3D *view = CTX_wm_view3d(C);
   ComponentPivot next;
   ComponentPivot *prior = component_pivot_cache(view);
-  const bool pinned = prior && prior->pinned_topology;
+  const bool pinned = prior && prior->pinned_scope;
   if (!stamp || !position || !is_finite_v3(position) || target == AxisMeldPivotTarget::Any) {
     return false;
   }
   const uint64_t current = component_pivot_source(
-      C, view, true, next.quick, next.active, pinned ? &next.pinned_topology : nullptr);
-  if (pinned && next.pinned_topology != prior->pinned_topology) {
+      C, view, true, next.quick, next.active, pinned ? &next.pinned_scope : nullptr);
+  if (pinned && next.pinned_scope != prior->pinned_scope) {
     *prior = {};
     return false;
   }

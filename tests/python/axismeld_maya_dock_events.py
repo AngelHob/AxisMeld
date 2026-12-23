@@ -228,6 +228,8 @@ def reopen_panels():
 
 
 def suite():
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     win = bpy.context.window
     original = win.workspace
     wm = bpy.context.window_manager

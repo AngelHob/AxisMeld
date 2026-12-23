@@ -76,7 +76,7 @@ static void apply_temporary(TransInfo *t)
                                                                           SCE_SNAP_TO_VERTEX;
   const AxisMeldSnapState &state = t->axismeld_snap;
   AxisMeldSnapSettings settings = state.effective(SCE_SNAP_TO_GRID, point, SCE_SNAP_TO_INCREMENT);
-  if (state.projected_center) {
+  if (state.projected_center && !state.size) {
     settings.mode = SCE_SNAP_TO_VOLUME;
   }
   else if (!state.size && state.step_pinned()) {
@@ -475,7 +475,7 @@ bool axismeld_transform_snap_hint(const wmOperator *op, const wmKeyMap *map, con
 {
   const auto *t = static_cast<const TransInfo *>(op->customdata);
   return t && t->axismeld_snap.enabled && supported_mode(t) &&
-         !t->axismeld_snap.projected_center && !hasNumInput(&t->num) &&
+         (!t->axismeld_snap.projected_center || key != EVT_JKEY) && !hasNumInput(&t->num) &&
          !ED_numinput_is_editing_expression(t->num) && !(t->modifiers & MOD_EDIT_SNAP_SOURCE) &&
          (key != EVT_JKEY || !(t->modifiers & MOD_SNAP_FORCED)) &&
          !custom_snap_binding(map, wmEventType(key));
@@ -590,7 +590,7 @@ bool axismeld_transform_snap_event(TransInfo *t,
   /* Keep Shift+X, typed units like cm, and explicit user actions in the native map.
    * Previously held keys always get their release above. */
   if (ELEM(key, AxisMeldSnapKey::Grid, AxisMeldSnapKey::Curve) &&
-      (event->modifier || state.projected_center || hasNumInput(&t->num) ||
+      (event->modifier || hasNumInput(&t->num) ||
        ED_numinput_is_editing_expression(t->num) || (t->modifiers & MOD_EDIT_SNAP_SOURCE)))
   {
     return false;

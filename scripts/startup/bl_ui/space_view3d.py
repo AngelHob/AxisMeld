@@ -67,6 +67,9 @@ class VIEW3D_HT_tool_header(Header):
         from bl_ui import space_axismeld_view
         if space_axismeld_view.compact(context):
             space_axismeld_view.draw_menus(layout, context)
+            if context.mode == 'EDIT_MESH':
+                layout.separator_spacer()
+                self.draw_mode_settings(context, mirror_only=True)
             return
         self.draw_tool_settings(context)
 
@@ -157,7 +160,7 @@ class VIEW3D_HT_tool_header(Header):
             if is_valid_context:
                 layout.popover("VIEW3D_PT_tools_grease_pencil_vertex_appearance")
 
-    def draw_mode_settings(self, context):
+    def draw_mode_settings(self, context, *, mirror_only=False):
         layout = self.layout
         mode_string = context.mode
         tool_settings = context.tool_settings
@@ -206,6 +209,9 @@ class VIEW3D_HT_tool_header(Header):
             sub = row.row(align=True)
             sub.active = ob.data.use_sculpt_collision
             sub.prop(ob.data, "surface_collision_distance")
+
+        if mirror_only:
+            return
 
         # Expand panels from the side-bar as popovers.
         popover_kw = {"space_type": 'VIEW_3D', "region_type": 'UI', "category": "Tool"}
@@ -7354,14 +7360,23 @@ class VIEW3D_PT_overlay_edit_mesh(Panel):
         row.prop(overlay, "show_edge_bevel_weight", text="Bevel", icon='EDGE_BEVEL', toggle=True)
         row.prop(overlay, "show_edge_crease", text="Crease", icon='EDGE_CREASE', toggle=True)
         row.prop(overlay, "show_edge_seams", text="Seam", icon='EDGE_SEAM', toggle=True)
-        row.prop(
-            overlay,
-            "show_edge_sharp",
-            text="Sharp",
-            icon='EDGE_SHARP',
-            text_ctxt=i18n_contexts.plural,
-            toggle=True,
-        )
+        from axismeld import polygon_display
+        if polygon_display.in_maya(context):
+            command = 'display.soft_hard_edges'
+            status = polygon_display.state(context, command)
+            sharp = row.row(align=True)
+            sharp.enabled = polygon_display.allowed(context, command)
+            sharp.operator("axismeld.polygon_guides", text="Sharp", icon='EDGE_SHARP',
+                           text_ctxt=i18n_contexts.plural, depress=bool(status and status[1])).command = command
+        else:
+            row.prop(
+                overlay,
+                "show_edge_sharp",
+                text="Sharp",
+                icon='EDGE_SHARP',
+                text_ctxt=i18n_contexts.plural,
+                toggle=True,
+            )
 
         col.separator()
         split = col.split()

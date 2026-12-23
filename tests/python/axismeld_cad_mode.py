@@ -57,12 +57,70 @@ def menu(menu_type):
     return ui.rows
 
 
+def mode_matrix(mesh):
+    data = bpy.data
+    native = ('object.mode_set', 'mode')
+    group = data.objects.new('Group', None)
+    if 'GROUP' in bpy.types.Object.bl_rna.properties['empty_display_type'].enum_items.keys():
+        group.empty_display_type = 'GROUP'
+    ctx.collection.objects.link(group)
+    mesh.parent = group
+    unavailable = [group]
+    for name, block in (
+            ('Locator', None), ('Camera', data.cameras.new('Camera')), ('Light', data.lights.new('Light', 'POINT')),
+            ('Probe', data.lightprobes.new('Probe', 'SPHERE')), ('Speaker', data.speakers.new('Speaker')),
+            ('Rig', data.armatures.new('Rig')), ('Lattice', data.lattices.new('Lattice')),
+            ('Text', data.curves.new('Text', 'FONT')), ('Meta', data.metaballs.new('Meta')),
+            ('Hair', data.hair_curves.new('Hair')), ('Cloud', data.pointclouds.new('Cloud')),
+            ('Volume', data.volumes.new('Volume')), ('GP', data.grease_pencils.new('GP'))):
+        obj = data.objects.new(name, block)
+        ctx.collection.objects.link(obj)
+        unavailable.append(obj)
+    camera = unavailable[2]
+    assert bpy.ops.surface.primitive_nurbs_surface_surface_add() == OK
+    surface = ctx.active_object
+    assert bpy.ops.curve.primitive_nurbs_curve_add() == OK
+    curve = ctx.active_object
+    assert bpy.ops.curve.primitive_bezier_curve_add() == OK
+    bezier = ctx.active_object
+    poly = data.objects.new('Poly', data.curves.new('Poly', 'CURVE'))
+    poly.data.splines.new('POLY').points.add(1)
+    ctx.collection.objects.link(poly)
+    ctx.view_layer.update()
+    assert len({o.type for o in unavailable + [mesh, curve, surface]}) == 16
+    mode = bpy.ops.axismeld.cad_mode
+    for obj in unavailable + [mesh, group, camera, surface, camera, curve, bezier, poly]:
+        ctx.view_layer.objects.active = obj
+        supports = obj not in unavailable
+        assert mode.poll() == supports, obj.name
+        assert menu(cad.VIEW3D_MT_axismeld_modes) == [native] + ['axismeld.cad_mode'] * supports
+        assert not cad.active(ctx)
+        if supports and obj in (mesh, surface):
+            assert mode(enable=True, source=cad._source(ctx)) == OK and cad.active(ctx)
+    if cad_runtime.available():
+        locator = unavailable[1]
+        ctx.view_layer.objects.active = locator
+        assert not mode.poll()
+        locator.nproto_section.is_section = True
+        assert mode.poll() and mode(enable=True, source=cad._source(ctx)) == OK
+        assert cad.active(ctx)
+        locator.nproto_section.is_section = False
+        assert not cad.active(ctx) and menu(cad.VIEW3D_MT_axismeld_modes) == [native]
+    ctx.view_layer.objects.active = mesh
+    mesh.parent = None
+    for item in unavailable + [surface, curve, bezier, poly]:
+        data.objects.remove(item, do_unlink=True)
+    mesh.select_set(True)
+    ctx.view_layer.update()
+
+
 with ctx.temp_override(area=area, region=region):
     mode = bpy.ops.axismeld.cad_mode
     assert not mode.poll() and not cad.active(ctx)
     preset = bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig')
     assert bpy.utils.keyconfig_set(preset)
     ctx.workspace['axismeld_maya_layout'] = 1
+    assert bpy.ops.mesh.primitive_cube_add() == OK
     assert mode.poll()
     native = ('object.mode_set', 'mode')
     assert menu(cad.VIEW3D_MT_axismeld_modes) == [native, 'axismeld.cad_mode']
@@ -103,7 +161,7 @@ with ctx.temp_override(area=area, region=region):
         assert 'VIEW3D_MT_nproto_tools' not in entries
     assert mode(source=source + 'stale', enable=False) == NO and cad.active(ctx)
     assert mode(source=source, enable=False) == OK and not cad.active(ctx)
-    ctx.view_layer.objects.active = obj
+    mode_matrix(obj)
     assert mode(source=source, enable=True) == OK
     assert bpy.ops.object.mode_set(mode='EDIT') == OK
     assert not cad.active(ctx) and mode(source=source, enable=True) == NO

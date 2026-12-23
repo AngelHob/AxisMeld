@@ -191,6 +191,9 @@ inline bool conversion_allows_command(const std::string_view id, const std::stri
 
 inline std::string_view companion_root(const std::string_view root)
 {
+  if (root == "context.pivot") {
+    return "context.pivot_menu";
+  }
   if (root == bezier_anchor_root) {
     return bezier_menu;
   }

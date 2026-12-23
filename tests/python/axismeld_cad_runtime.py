@@ -27,6 +27,39 @@ def clear():
     cad.register()
 
 
+def check_bounds(snapping):
+    """Compare the original kernel candidate predicate, including view changes."""
+    import numpy as np
+    from itertools import product
+    from axismeld import cad_snap_bounds
+
+    original = snapping.MeshTarget.near
+    identity = np.eye(4)
+    corners = np.array(list(product((-.25, .25), repeat=3)))
+    camera = identity.copy()
+    camera[3, 2] = 6.0
+    with ExitStack() as stack:
+        cad_snap_bounds.register(snapping, stack)
+        for cls in (snapping.MeshTarget, snapping.SurfaceTarget):
+            target = object.__new__(cls)
+            target.box = corners
+            projections = []
+
+            class CountingView(snapping.View):
+                def project(self, points):
+                    projections.append(1)
+                    return super().project(points)
+
+            for matrix, width in ((identity, 800), (identity, 800), (identity, 1000), (camera, 1000)):
+                old = snapping.View(matrix, identity, width, 600)
+                new = CountingView(matrix, identity, width, 600)
+                for coords in product((0, 288, 289, 512, 513, 800), (0, 213, 388, 600)):
+                    mouse = np.asarray(coords, float)
+                    assert target.near(new, mouse) == original(target, old, mouse)
+            assert len(projections) == 3
+    assert snapping.MeshTarget.near is original
+
+
 def run():
     assert bpy.app.background and bpy.app.factory_startup and not bpy.data.filepath
     assert 'axismeld_nurbs' not in sys.modules and not cad.available()
@@ -36,6 +69,7 @@ def run():
     assert cad.ensure() and cad.ensure(), cad.error()
     pkg = sys.modules['axismeld_nurbs']
     assert pkg.kernel.available()
+    check_bounds(pkg.snapping)
     assert not pkg.hints.NPROTO_AP_preferences.is_registered
     assert pkg.history._on_undo in bpy.app.handlers.undo_post
     assert pkg.history._on_undo in bpy.app.handlers.redo_post

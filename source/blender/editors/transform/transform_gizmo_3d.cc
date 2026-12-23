@@ -51,6 +51,7 @@
 
 #include "WM_api.hh"
 #include "WM_message.hh"
+#include "wm_event_system.hh"
 
 #include "ED_armature.hh"
 #include "ED_curves.hh"
@@ -2517,13 +2518,13 @@ static void WIDGETGROUP_gizmo_refresh(const bContext *C, wmGizmoGroup *gzgroup)
     return;
   }
 
-  const int pivot_tool = axismeld_tool(C);
+  const int pivot_tool = axismeld_tool(C, true);
   const AxisMeldPivotTarget pivot_target = pivot_tool == MAN_AXES_ROTATE ? AxisMeldPivotTarget::Rotate :
                                      pivot_tool == MAN_AXES_SCALE ? AxisMeldPivotTarget::Scale :
                                                               AxisMeldPivotTarget::Shared;
   ggd->component_pivot = gzgroup->type == g_GGT_xform_gizmo && pivot_tool &&
-                         CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH && CTX_wm_window(C) &&
-                         screen_maya_layout(CTX_wm_window(C)) &&
+                         ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_MESH, CTX_MODE_OBJECT) &&
+                         CTX_wm_window(C) && screen_maya_layout(CTX_wm_window(C)) &&
                          ED_view3d_axismeld_component_pivot_get(C, rv3d->twmat[3], pivot_target);
   float axes[3][3];
   ggd->component_axes = ggd->component_pivot &&
@@ -2952,13 +2953,32 @@ bool axismeld_gizmo_drag_axis(bContext *C, const wmEvent *event)
   return (result & (OPERATOR_RUNNING_MODAL | OPERATOR_FINISHED)) != 0;
 }
 
-static bool WIDGETGROUP_gizmo_poll_generic(View3D *v3d)
+static bool WIDGETGROUP_gizmo_poll_generic(const bContext *C, View3D *v3d)
 {
   if (v3d->gizmo_flag & V3D_GIZMO_HIDE) {
     return false;
   }
   if (G.moving & (G_TRANSFORM_OBJ | G_TRANSFORM_EDIT)) {
     return false;
+  }
+  /* The pivot's combined handle owns just its invoking pane. Keep the actual
+   * tool and the user's visibility settings untouched throughout the drag. */
+  const wmWindow *win = CTX_wm_window(C);
+  if (win && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+    for (const wmEventHandler &base : win->runtime->modalhandlers) {
+      if (base.type != WM_HANDLER_TYPE_OP || (base.flag & WM_HANDLER_DO_FREE)) {
+        continue;
+      }
+      const auto &handler = reinterpret_cast<const wmEventHandler_Op &>(base);
+      const wmOperator *op = handler.op;
+      if (op && handler.context.region == CTX_wm_region(C) &&
+          (STREQ(op->idname, "VIEW3D_OT_axismeld_component_pivot") ||
+           (STREQ(op->idname, "VIEW3D_OT_axismeld_pivot") &&
+            !RNA_boolean_get(op->ptr, "from_menu"))))
+      {
+        return false;
+      }
+    }
   }
   return true;
 }
@@ -2967,7 +2987,7 @@ static bool WIDGETGROUP_gizmo_poll_context(const bContext *C, wmGizmoGroupType *
 {
   ScrArea *area = CTX_wm_area(C);
   View3D *v3d = area->spacedata.first_as<View3D>();
-  if (!WIDGETGROUP_gizmo_poll_generic(v3d)) {
+  if (!WIDGETGROUP_gizmo_poll_generic(C, v3d)) {
     return false;
   }
 
@@ -2996,7 +3016,7 @@ static bool WIDGETGROUP_gizmo_poll_tool(const bContext *C, wmGizmoGroupType *gzg
 
   ScrArea *area = CTX_wm_area(C);
   View3D *v3d = area->spacedata.first_as<View3D>();
-  if (!WIDGETGROUP_gizmo_poll_generic(v3d)) {
+  if (!WIDGETGROUP_gizmo_poll_generic(C, v3d)) {
     return false;
   }
 

@@ -57,6 +57,7 @@ def suite():
     switch = bpy.ops.axismeld.cad_mode
     with override(area):
         addons = tuple(a.module for a in ctx.preferences.addons)
+        assert bpy.ops.mesh.primitive_cube_add() == ok
         cube = ctx.active_object
         assert cube.type == 'MESH' and ctx.mode == 'OBJECT'
         assert bpy.ops.object.mode_set(mode='EDIT') == ok

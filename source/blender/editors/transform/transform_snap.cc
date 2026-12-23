@@ -630,7 +630,15 @@ void transform_snap_mixed_apply(TransInfo *t, float *vec)
       if (t->tsnap.snap_target_fn) {
         t->tsnap.snap_target_fn(t, vec);
       }
-      if (t->tsnap.snap_source_fn) {
+      /* Maya temporary Move snaps the visible pivot. Native Closest would put an
+       * arbitrary bounding-box corner or selected vertex at the mouse instead.
+       * Leave the configured callback intact for the first evaluation after release. */
+      if (t->mode == TFM_TRANSLATION && t->axismeld_snap.temporary_target() &&
+          !(t->modifiers & (MOD_EDIT_SNAP_SOURCE | MOD_SNAP_FORCED)))
+      {
+        snap_source_center_fn(t);
+      }
+      else if (t->tsnap.snap_source_fn) {
         t->tsnap.snap_source_fn(t);
       }
 

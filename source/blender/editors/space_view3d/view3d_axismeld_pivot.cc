@@ -60,6 +60,10 @@ static bool pivot_poll(bContext *C)
 
 static void pivot_cancel(bContext *C, wmOperator *op)
 {
+  if (!RNA_boolean_get(op->ptr, "from_menu")) {
+    axismeld_pivot_cancel(C, op);
+    return;
+  }
   if (auto *data = static_cast<PivotGesture *>(op->customdata)) {
     axismeld_clear_gesture_prompt(C, data->workspace_uid, data->status);
     MEM_delete(data);
@@ -70,6 +74,9 @@ static void pivot_cancel(bContext *C, wmOperator *op)
 static wmOperatorStatus pivot_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   const bool from_menu = RNA_boolean_get(op->ptr, "from_menu");
+  if (!from_menu) {
+    return axismeld_pivot_invoke(C, op, event);
+  }
   if (from_menu) {
     if (!axismeld_adjust_menu_ready(C, event)) {
       return OPERATOR_CANCELLED;
@@ -208,6 +215,9 @@ static wmOperatorStatus pivot_drag(bContext *C, wmOperator *op, const wmEvent *e
 
 static wmOperatorStatus pivot_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
+  if (!RNA_boolean_get(op->ptr, "from_menu")) {
+    return axismeld_pivot_modal(C, op, event);
+  }
   auto &data = *static_cast<PivotGesture *>(op->customdata);
   const bool press = event->val == KM_PRESS;
   const bool release = event->val == KM_RELEASE;
@@ -353,7 +363,7 @@ void VIEW3D_OT_axismeld_pivot(wmOperatorType *ot)
 {
   ot->idname = "VIEW3D_OT_axismeld_pivot";
   ot->name = "Edit Pivot Position";
-  ot->description = "Hold and drag the object origin without moving the mesh in world space";
+  ot->description = "Edit a temporary selection pivot, or move the origin from the origin menu";
   ot->poll = pivot_poll;
   ot->invoke = pivot_invoke;
   ot->modal = pivot_modal;

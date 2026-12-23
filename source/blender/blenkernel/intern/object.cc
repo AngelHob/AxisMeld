@@ -3859,7 +3859,14 @@ void BKE_object_minmax(Object *ob, float3 &r_min, float3 &r_max)
 
 void BKE_object_empty_draw_type_set(Object *ob, const int value)
 {
-  ob->empty_drawtype = eObject_EmptyDrawType(value);
+  if (value == OB_EMPTY_GROUP) {
+    ob->empty_drawtype = OB_PLAINAXES;
+    ob->dtx |= OB_AXISMELD_GROUP;
+  }
+  else {
+    ob->empty_drawtype = eObject_EmptyDrawType(value);
+    ob->dtx &= ~OB_AXISMELD_GROUP;
+  }
 
   if (ob->type == OB_EMPTY && ob->empty_drawtype == OB_EMPTY_IMAGE) {
     if (!ob->iuser) {

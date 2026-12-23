@@ -90,6 +90,58 @@ def _draw_in_maya(fn):
         fn()
 
 
+def _edge_fillet_hint(jobs, stack):
+    """Add a recovery hint to the existing operator report, before any geometry is committed."""
+    original = jobs.run
+
+    def run(op, *args, **kwargs):
+        try:
+            return original(op, *args, **kwargs)
+        except jobs.JobError as exc:
+            if op == 'edge_fillet' and str(exc) == 'surface is not a B-spline surface':
+                from .cad_commands import _hint
+                hint = _hint(bpy.context, 'Pick a shared edge between two B-spline faces.',
+                             '此边未修改，请选择两个 B 样条面之间的共用边。')
+                exc.args = (f'{exc}. {hint}',)
+            raise
+
+    stack.callback(setattr, jobs, 'run', original)
+    jobs.run = run
+
+
+def _live_measurements(pkg, stack):
+    """Do not start a whole-body mass integral from the viewport paint callback."""
+    owner = bpy.types.WindowManager
+    prop = 'axismeld_cad_live_measurements'
+    if hasattr(owner, prop):
+        raise _Unavailable('Existing CAD measurement setting')
+    setattr(owner, prop, bpy.props.BoolProperty(
+        name='Live Surface and Solid Measurements', options={'SKIP_SAVE'},
+        description='Compute exact area and mass properties on selection. Complex geometry can slow redraw. '
+                    'Leave off to measure on demand in Analyze'))
+    stack.callback(delattr, owner, prop)
+    info = pkg.measureinfo
+    original = info.enabled
+
+    def enabled(context=None):
+        if not original(context):
+            return False
+        if context is None or context.window_manager.axismeld_cad_live_measurements:
+            return True
+        for obj in context.selected_objects:
+            if not pkg.store.is_nurbs(obj) or any(info._picked(obj)):
+                continue
+            # Analyze populates this cache. Do not present partial totals for
+            # mixed selections, or reuse readings after transforms or edits.
+            hit = info._cache.get(obj.name)
+            if hit is None or hit[0] != info._key(obj):
+                return False
+        return True
+
+    stack.callback(setattr, info, 'enabled', original)
+    info.enabled = enabled
+
+
 def _register(pkg, stack):
     # Keep the upstream operators and panels, but not AddonPreferences, toolbar tools,
     # global file/transform menus, button context overrides or add-on keymaps.
@@ -124,7 +176,10 @@ def _register(pkg, stack):
         module.register()
     pkg.cvnudge.cvtweak.register()
     if not bpy.app.background:
-        from . import surface_isoparms
+        from . import cad_snap_bounds, surface_isoparms
+        cad_snap_bounds.register(pkg.snapping, stack)
+        _edge_fillet_hint(pkg.jobs, stack)
+        _live_measurements(pkg, stack)
         surface_isoparms.register(stack)
         view = bpy.types.SpaceView3D
         for fn, stage in ((pkg.draw._draw, 'POST_VIEW'), (pkg.draw._draw_px, 'POST_PIXEL'),

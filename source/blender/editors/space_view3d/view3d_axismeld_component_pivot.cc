@@ -1,7 +1,15 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
+
+#include "BLI_math_matrix_c.hh"
+#include "BLI_math_rotation_c.hh"
+#include "BLI_time.hh"
+#include "GPU_immediate.hh"
+#include "GPU_state.hh"
 
 #include "MEM_guardedalloc.h"
 
@@ -66,7 +74,13 @@ struct ComponentPivotDrag {
   bool shift = false;
   bool ctrl = false;
   bool orient = false;
-  bool has_axes = false;
+  axismeld::PivotMenu menu;
+  axismeld::CompletionRing *ring = nullptr;
+  bool used = false;
+  double started = 0;
+  int handle = -1;
+  float tangent[2] = {};
+  float axis_scale = 0;
   float axes[3][3], preview_axes[3][3];
   wmEventType button = EVENT_NONE;
   ed::transform::AxisMeldSnapKeys keys{};
@@ -81,31 +95,150 @@ struct ComponentPivotDrag {
 static bool component_poll(bContext *C)
 {
   return CTX_wm_window(C) && CTX_wm_workspace(C) && axismeld_view_context_poll(C) &&
-         CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH && CTX_wm_region_view3d(C) &&
+         ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) && CTX_wm_region_view3d(C) &&
          screen_maya_layout(CTX_wm_window(C));
 }
 
 /* The expensive selection check is reserved for entry and commit. */
 static bool same_source(const bContext *C, const ComponentPivotDrag &d)
 {
-  const Object *ob = CTX_data_edit_object(C);
+  const Object *ob = CTX_data_active_object(C);
   return CTX_wm_window(C) == d.window && CTX_wm_area(C) == d.area &&
          CTX_wm_region(C) == d.region && CTX_wm_view3d(C) == d.view &&
          CTX_wm_region_view3d(C) == d.rv && CTX_data_view_layer(C) == d.layer &&
          CTX_wm_workspace(C) && CTX_wm_workspace(C)->id.session_uid == d.workspace &&
          CTX_data_scene(C) && CTX_data_scene(C)->id.session_uid == d.scene && ob &&
-         ob->id.session_uid == d.object && ob->data &&
-         static_cast<const ID *>(ob->data)->session_uid == d.mesh &&
+         ob->id.session_uid == d.object &&
+         (ob->data ? ob->data->session_uid : 0) == d.mesh &&
          d.view->camera == d.camera && d.view->localvd == d.local &&
          std::memcmp(&d.rect, &d.region->winrct, sizeof(d.rect)) == 0 &&
          std::memcmp(d.projection, d.rv->persmat, sizeof(d.projection)) == 0;
+}
+
+static void pivot_default_axes(const bContext *C, float axes[3][3])
+{
+  ed::transform::calc_orientation_from_type(C, axes);
+  if (!is_orthonormal_m3(axes) || is_negative_m3(axes)) {
+    unit_m3(axes);
+  }
+}
+
+/* The draw and pick paths share the exact projected segments. Each ring is wound
+ * around its positive axis so screen motion along the tangent gives a signed angle. */
+static constexpr float ring_pixels = 57.0f;
+static constexpr float axis_pixels = 84.0f;
+static constexpr int ring_steps = 64;
+
+template<typename Emit>
+static void pivot_segments(const ComponentPivotDrag &d, int axis, Emit emit)
+{
+  const float *origin = d.valid ? d.preview : d.center;
+  const float (*axes)[3] = d.valid && d.orient ? d.preview_axes : d.axes;
+  const float unit = UI_SCALE_FAC * ED_view3d_pixel_size_no_ui_scale(d.rv, origin);
+  auto project = [&](const float co[3], float xy[2]) {
+    return ED_view3d_project_float_global(d.region, co, xy, V3D_PROJ_TEST_CLIP_NEAR) ==
+           V3D_PROJ_RET_OK;
+  };
+  float co[3], a[2], b[2];
+  madd_v3_v3v3fl(co, origin, axes[axis], unit * axis_pixels);
+  if (project(origin, a) && project(co, b) && len_v2v2(a, b) > 10 * UI_SCALE_FAC) {
+    emit(axis, a, b);
+  }
+  if (!d.menu.rotate_handle || d.target != AxisMeldPivotTarget::Shared) {
+    return;
+  }
+  bool previous = false;
+  for (int i = 0; i <= ring_steps; i++) {
+    const float angle = i * (6.28318530718f / ring_steps);
+    madd_v3_v3v3fl(co, origin, axes[(axis + 1) % 3], unit * ring_pixels * std::cos(angle));
+    madd_v3_v3fl(co, axes[(axis + 2) % 3], unit * ring_pixels * std::sin(angle));
+    const bool projected = project(co, b);
+    if (projected && previous) {
+      emit(axis + 3, a, b);
+    }
+    if (projected) {
+      copy_v2_v2(a, b);
+    }
+    previous = projected;
+  }
+}
+
+static void pivot_pick(ComponentPivotDrag &d, const wmEvent *event)
+{
+  d.handle = -1;
+  if (d.button != LEFTMOUSE || d.ctrl || d.shift || d.keys.size) {
+    return;
+  }
+  const float mouse[2] = {float(event->xy[0] - d.rect.xmin), float(event->xy[1] - d.rect.ymin)};
+  float center[2];
+  if (ED_view3d_project_float_global(d.region, d.center, center, V3D_PROJ_TEST_CLIP_NEAR) !=
+          V3D_PROJ_RET_OK ||
+      len_v2v2(center, mouse) < 10 * UI_SCALE_FAC)
+  {
+    return;
+  }
+  float best = 6 * UI_SCALE_FAC;
+  for (int i = 0; i < 3; i++) {
+    pivot_segments(d, i, [&](int handle, const float a[2], const float b[2]) {
+      float dir[2], delta[2];
+      sub_v2_v2v2(dir, b, a);
+      const float length = normalize_v2(dir);
+      if (length < 0.01f) {
+        return;
+      }
+      sub_v2_v2v2(delta, mouse, a);
+      madd_v2_v2fl(delta, dir, -std::clamp(dot_v2v2(delta, dir), 0.0f, length));
+      const float distance = len_v2(delta);
+      if (distance < best) {
+        best = distance;
+        d.handle = handle;
+        copy_v2_v2(d.tangent, dir);
+        d.axis_scale = axis_pixels * UI_SCALE_FAC *
+                       ED_view3d_pixel_size_no_ui_scale(d.rv, d.center) / length;
+      }
+    });
+  }
+}
+
+static void pivot_draw_handles(const ComponentPivotDrag &d)
+{
+  float viewport[4];
+  GPU_viewport_size_get_f(viewport);
+  for (int i = 0; i < 3; i++) {
+    float vertices[2 * (ring_steps + 1)][2];
+    int count = 0;
+    pivot_segments(d, i, [&](int, const float a[2], const float b[2]) {
+      copy_v2_v2(vertices[count++], a);
+      copy_v2_v2(vertices[count++], b);
+    });
+    if (!count) {
+      continue;
+    }
+    const uint pos = GPU_vertformat_attr_add(
+        immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+    immBindBuiltinProgram(GPU_SHADER_3D_POLYLINE_UNIFORM_COLOR);
+    immUniform2fv("viewportSize", &viewport[2]);
+    immUniform1f("lineWidth", 2.0f * UI_SCALE_FAC);
+    if (d.handle >= 0 && d.handle % 3 == i) {
+      immUniformColor4ub(255, 221, 48, 255);
+    }
+    else {
+      immUniformColor4ub(i == 0 ? 246 : 72, i == 1 ? 226 : 90, i == 2 ? 255 : 81, 255);
+    }
+    immBegin(GPU_PRIM_LINES, count);
+    for (int j = 0; j < count; j++) {
+      immVertex2f(pos, vertices[j][0], vertices[j][1]);
+    }
+    immEnd();
+    immUnbindProgram();
+  }
 }
 
 static void component_draw(const bContext *C, ARegion *region, void *arg)
 {
   const auto &d = *static_cast<const ComponentPivotDrag *>(arg);
   float xy[2];
-  if (region != d.region || !same_source(C, d) ||
+  if (d.ring || region != d.region || !same_source(C, d) ||
       ED_view3d_project_float_global(
           region, d.valid ? d.preview : d.center, xy, V3D_PROJ_TEST_CLIP_NEAR) != V3D_PROJ_RET_OK)
   {
@@ -113,10 +246,11 @@ static void component_draw(const bContext *C, ARegion *region, void *arg)
   }
   const int font = BLF_default();
   const bool preview_axes = d.valid && d.orient;
-  if (preview_axes || d.has_axes) {
+  pivot_draw_handles(d);
+  {
     const float *origin = d.valid ? d.preview : d.center;
     const float (*axes)[3] = preview_axes ? d.preview_axes : d.axes;
-    const float radius = 36 * UI_SCALE_FAC * ED_view3d_pixel_size_no_ui_scale(d.rv, origin);
+    const float radius = (axis_pixels + 9) * UI_SCALE_FAC * ED_view3d_pixel_size_no_ui_scale(d.rv, origin);
     for (int i = 0; i < 3; i++) {
       float tip[3], pixel[2];
       madd_v3_v3v3fl(tip, origin, axes[i], radius);
@@ -144,6 +278,7 @@ static void component_draw(const bContext *C, ARegion *region, void *arg)
 static void component_cancel(bContext *C, wmOperator *op)
 {
   if (auto *d = static_cast<ComponentPivotDrag *>(op->customdata)) {
+    axismeld::completion_end(d->ring);
     ED_region_draw_cb_exit(d->type, d->draw);
     if (d->targets) {
       ed::transform::snap_object_context_destroy(d->targets);
@@ -155,6 +290,23 @@ static void component_cancel(bContext *C, wmOperator *op)
     MEM_delete(d);
     op->customdata = nullptr;
   }
+}
+
+static bool pivot_default_center(const bContext *C, float center[3])
+{
+  if (CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH) {
+    return ed::transform::calc_pivot_pos(C, V3D_AROUND_CENTER_MEDIAN, center);
+  }
+  /* Object selection already yields world coordinates. Use the same centroid as
+   * the native handles, without applying the active object's transform again. */
+  ed::transform::TransformCalcParams params{};
+  params.use_only_center = true;
+  ed::transform::TransformBounds bounds{};
+  if (!ed::transform::calc_gizmo_stats(C, &params, &bounds, nullptr)) {
+    return false;
+  }
+  copy_v3_v3(center, bounds.center);
+  return true;
 }
 
 static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEvent *event)
@@ -169,11 +321,11 @@ static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEv
   const auto target = from_menu ? AxisMeldPivotTarget(RNA_enum_get(op->ptr, "pivot_target")) :
                                   AxisMeldPivotTarget::Shared;
   const uint64_t stamp = ED_view3d_axismeld_component_pivot_stamp(C);
-  const Object *ob = CTX_data_edit_object(C);
+  const Object *ob = CTX_data_active_object(C);
   float center[3];
-  if (!stamp || !ob || !ob->data ||
+  if (!stamp || !ob ||
       (!ED_view3d_axismeld_component_pivot_get(C, center, target) &&
-       !ed::transform::calc_pivot_pos(C, V3D_AROUND_CENTER_MEDIAN, center)) ||
+       !pivot_default_center(C, center)) ||
       !is_finite_v3(center))
   {
     return rejected;
@@ -192,13 +344,16 @@ static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEv
   d->scene = CTX_data_scene(C)->id.session_uid;
   d->workspace = CTX_wm_workspace(C)->id.session_uid;
   d->object = ob->id.session_uid;
-  d->mesh = static_cast<const ID *>(ob->data)->session_uid;
+  d->mesh = ob->data ? ob->data->session_uid : 0;
   d->stamp = stamp;
   d->keys.fallback = ed::transform::axismeld_view_snap_target(C);
   d->rect = d->region->winrct;
   std::memcpy(d->projection, d->rv->persmat, sizeof(d->projection));
   copy_v3_v3(d->center, center);
-  d->has_axes = ED_view3d_axismeld_component_pivot_axes_get(C, d->axes);
+  d->started = BLI_time_now_seconds();
+  if (!ED_view3d_axismeld_component_pivot_axes_get(C, d->axes)) {
+    pivot_default_axes(C, d->axes);
+  }
   /* The hotbox owns its trigger and mouse release, even if invocation came from a key. */
   d->trigger = from_menu ? EVENT_NONE : event->type;
   d->down = !from_menu;
@@ -206,24 +361,11 @@ static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEv
   d->toggle = from_menu || RNA_boolean_get(op->ptr, "toggle");
   const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
   d->status = zh ?
-                  (d->toggle ?
-                       "左键定位定向  Shift 位置  Ctrl 方向  Ctrl+Shift 指向  V/C/X 点/边/网格  右键重置  回车退出  Esc 取消" :
-                       "左键定位定向  Shift 位置  Ctrl 方向  Ctrl+Shift 指向  V/C/X 点/边/网格  右键重置  松键退出  Esc 取消") :
-                  (d->toggle ?
-                       "LMB Align  Shift Move  Ctrl Orient  Ctrl+Shift Aim  V/C/X Vertex/Edge/Grid  RMB Reset  Enter Exit  Esc Cancel" :
-                       "LMB Align  Shift Move  Ctrl Orient  Ctrl+Shift Aim  V/C/X Vertex/Edge/Grid  RMB Reset  Release to Exit  Esc Cancel");
+                  "左键对齐  Shift 位置  Ctrl 方向  V/C/X 顶点/曲线/栅格  右键轴心菜单  回车退出  Esc 取消" :
+                  "LMB Align  Shift Move  Ctrl Orient  V/C/X Vertex/Curve/Grid  RMB Pivot Menu  Enter Exit  Esc Cancel";
   if (target != AxisMeldPivotTarget::Shared) {
-    const bool rotate = target == AxisMeldPivotTarget::Rotate;
-    d->status = zh ?
-                    (rotate ? "旋转中心  左键定位  拖动移动  V/C/X 吸附  右键重置全部  回车退出" :
-                              "缩放中心  左键定位  拖动移动  V/C/X 吸附  右键重置全部  回车退出") :
-                    (rotate ? "Rotate Pivot  LMB Place  Drag Move  V/C/X Snap  RMB Reset All  Enter Exit" :
-                              "Scale Pivot  LMB Place  Drag Move  V/C/X Snap  RMB Reset All  Enter Exit");
-  }
-  else if (from_menu) {
-    d->status = zh ?
-                    "旋转与缩放共用枢轴  左键对齐  Shift 移动  Ctrl 定向  Ctrl+Shift 指向  V/C/X 点/边/网格  右键重置  回车退出  Esc 取消" :
-                    "Rotate/Scale Pivot  LMB Align  Shift Move  Ctrl Orient  Ctrl+Shift Aim  V/C/X Vertex/Edge/Grid  RMB Reset  Enter Exit  Esc Cancel";
+    d->status = zh ? "左键定位  拖动移动  V/C/X 吸附  右键轴心菜单  回车退出" :
+                     "LMB Place  Drag Move  V/C/X Snap  RMB Pivot Menu  Enter Exit";
   }
   ED_workspace_status_text(C, d->status);
   d->draw = ED_region_draw_cb_activate(d->type, component_draw, d, REGION_DRAW_POST_PIXEL);
@@ -262,13 +404,27 @@ static bool component_preview(bContext *C, ComponentPivotDrag &d, const wmEvent 
   copy_v3_v3(plane, d.center);
   if (d.dragged) {
     const float delta[2] = {float(event->xy[0] - d.start[0]), float(event->xy[1] - d.start[1])};
+    if (d.handle >= 3) {
+      float rotation[3][3];
+      const float angle = dot_v2v2(delta, d.tangent) / (ring_pixels * UI_SCALE_FAC);
+      axis_angle_to_mat3(rotation, d.axes[d.handle - 3], angle);
+      mul_m3_m3m3(d.preview_axes, rotation, d.axes);
+      copy_v3_v3(d.preview, d.center);
+      d.orient = true;
+      return true;
+    }
     bool flip = false;
     const float depth = ED_view3d_calc_zfac_ex(d.rv, d.center, &flip);
     if (flip) {
       return false;
     }
     float offset[3];
-    ED_view3d_win_to_delta(d.region, delta, depth, offset);
+    if (d.handle >= 0) {
+      mul_v3_v3fl(offset, d.axes[d.handle], dot_v2v2(delta, d.tangent) * d.axis_scale);
+    }
+    else {
+      ED_view3d_win_to_delta(d.region, delta, depth, offset);
+    }
     add_v3_v3(plane, offset);
     if (!is_finite_v3(plane)) {
       return false;
@@ -291,17 +447,14 @@ static bool component_preview(bContext *C, ComponentPivotDrag &d, const wmEvent 
     snap_object_context_set_editmesh_target(d.targets, SnapEditMeshTarget::Visible);
   }
   const bool grid = snap == AxisMeldSnapKey::Grid;
-  /* The existing held C is an edge picker. A persistent Curve target must instead
-   * query the same curve paths as native AxisMeld transforms. */
-  const bool curve = locked && snap == AxisMeldSnapKey::Curve;
+  const bool curve = snap == AxisMeldSnapKey::Curve;
   const bool click = !d.dragged && d.button == LEFTMOUSE && snap == AxisMeldSnapKey::None;
   const bool aim = click && d.ctrl && d.shift;
   const eSnapMode mode = grid ? SCE_SNAP_TO_GRID :
                          curve ? SCE_SNAP_TO_POINT :
-                         snap == AxisMeldSnapKey::Curve ? SCE_SNAP_TO_EDGE :
                          snap == AxisMeldSnapKey::Vertex ? SCE_SNAP_TO_VERTEX :
                              (SCE_SNAP_TO_VERTEX | SCE_SNAP_TO_EDGE | SCE_SNAP_TO_FACE_MIDPOINT |
-                              (aim ? SCE_SNAP_TO_FACE : SCE_SNAP_TO_NONE));
+                              SCE_SNAP_TO_FACE);
   SnapObjectParams params{};
   params.axismeld_curve_only = curve;
   params.snap_target_select = SCE_SNAP_TARGET_ALL;
@@ -327,7 +480,7 @@ static bool component_preview(bContext *C, ComponentPivotDrag &d, const wmEvent 
                                                      &target,
                                                      obmat,
                                                      nullptr);
-  if (locked && d.dragged && hit == SCE_SNAP_TO_NONE) {
+  if (d.dragged && hit == SCE_SNAP_TO_NONE) {
     copy_v3_v3(d.preview, plane);
     return true;
   }
@@ -348,18 +501,95 @@ static bool component_preview(bContext *C, ComponentPivotDrag &d, const wmEvent 
   {
     return false;
   }
+  if (d.dragged && d.handle >= 0) {
+    float delta[3];
+    sub_v3_v3v3(delta, d.preview, d.center);
+    madd_v3_v3v3fl(d.preview, d.center, d.axes[d.handle], dot_v3v3(delta, d.axes[d.handle]));
+  }
   if (d.target != AxisMeldPivotTarget::Shared || !click || (d.shift && !d.ctrl)) {
     return true;
+  }
+  if (!d.ctrl && !d.menu.snap_orientation) {
+    return d.menu.snap_position;
   }
   if (!axismeld_component_pivot_axes(
           C, aim, hit, d.center, d.preview, normal, obmat, d.preview_axes))
   {
     /* A loose vertex can still supply its position, but never invent a normal. */
-    return !d.ctrl && (hit & SCE_SNAP_TO_VERTEX);
+    return !d.ctrl && d.menu.snap_position && (hit & SCE_SNAP_TO_VERTEX);
   }
   d.orient = true;
-  if (d.ctrl) {
+  if (d.ctrl || !d.menu.snap_position) {
     copy_v3_v3(d.preview, d.center);
+  }
+  return true;
+}
+
+static bool pivot_menu_action(bContext *C, ComponentPivotDrag &d)
+{
+  if (ED_view3d_axismeld_component_pivot_stamp(C) != d.stamp) {
+    return false;
+  }
+  auto &menu = d.menu;
+  const std::string &action = menu.action;
+  Scene *scene = CTX_data_scene(C);
+  if (action == "pivot.exit") {
+    return false;
+  }
+  if (action == "pivot.handle") {
+    menu.rotate_handle = !menu.rotate_handle;
+  }
+  else if (action == "pivot.orient") {
+    menu.snap_orientation = !menu.snap_orientation;
+  }
+  else if (action == "pivot.position") {
+    menu.snap_position = !menu.snap_position;
+  }
+  else if (action == "context.pivot_menu.to_cursor") {
+    float3x3 orientation;
+    copy_m3_m3(orientation.ptr(), d.axes);
+    scene->cursor.set_matrix(orientation, false);
+    copy_v3_v3(scene->cursor.location, d.center);
+    DEG_id_tag_update(&scene->id, ID_RECALC_SYNC_TO_EVAL);
+    WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+  }
+  else if (action == "context.pivot_menu.from_cursor") {
+    const float3x3 orientation = scene->cursor.matrix<float3x3>();
+    if (!ED_view3d_axismeld_component_pivot_set(
+            C, scene->cursor.location, d.stamp, orientation.ptr(), d.target))
+    {
+      return false;
+    }
+    copy_v3_v3(d.center, scene->cursor.location);
+    copy_m3_m3(d.axes, orientation.ptr());
+  }
+  else if (action == "pivot.pin" && !ED_view3d_axismeld_component_pivot_pinned(C)) {
+    if (!ED_view3d_axismeld_component_pivot_get(C, nullptr) &&
+        !ED_view3d_axismeld_component_pivot_set(C, d.center, d.stamp, d.axes, d.target))
+    {
+      return false;
+    }
+    return ED_view3d_axismeld_component_pivot_pin(C, true);
+  }
+  else if (action == "pivot.reset_axes") {
+    ED_view3d_axismeld_component_pivot_axes_clear(C);
+    pivot_default_axes(C, d.axes);
+  }
+  else if (action == "pivot.reset_position" || action == "pivot.reset" || action == "pivot.pin") {
+    float center[3];
+    if (!pivot_default_center(C, center) || !is_finite_v3(center)) {
+      return false;
+    }
+    if (action == "pivot.reset_position") {
+      if (!ED_view3d_axismeld_component_pivot_set(C, center, d.stamp, nullptr, d.target)) {
+        return false;
+      }
+    }
+    else {
+      ED_view3d_axismeld_component_pivot_clear(C);
+      pivot_default_axes(C, d.axes);
+    }
+    copy_v3_v3(d.center, center);
   }
   return true;
 }
@@ -397,6 +627,45 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
     return stop(OPERATOR_CANCELLED);
   }
   const bool key_up = release && event->type == d.trigger && !d.toggle;
+  if (d.ring) {
+    if (key_up) {
+      return stop(OPERATOR_FINISHED);
+    }
+    if (release && event->type == d.trigger) {
+      d.down = false;
+    }
+    if (release) {
+      d.keys.release(component_snap_key(event->type));
+    }
+    const auto pick = axismeld::completion_event(C, *d.ring, event);
+    if (pick == axismeld::CompletionPick::Stay) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    axismeld::completion_end(d.ring);
+    if (event->type != RIGHTMOUSE || !release) {
+      return stop(OPERATOR_CANCELLED);
+    }
+    d.button = EVENT_NONE;
+    ED_region_tag_redraw(d.region);
+    if (pick == axismeld::CompletionPick::Confirm && !pivot_menu_action(C, d)) {
+      return stop(OPERATOR_FINISHED);
+    }
+    return OPERATOR_RUNNING_MODAL;
+  }
+  if (key_up && !d.used && d.trigger == EVT_DKEY &&
+      BLI_time_now_seconds() - d.started < 0.35)
+  {
+    d.toggle = true;
+    d.down = false;
+    return OPERATOR_RUNNING_MODAL;
+  }
+  if (d.toggle && press && !(event->flag & WM_EVENT_IS_REPEAT) && !event->modifier &&
+      ELEM(event->type, EVT_DKEY, EVT_INSERTKEY) && event->type != d.trigger)
+  {
+    d.trigger = event->type;
+    d.down = true;
+    return stop(OPERATOR_FINISHED);
+  }
   if (d.trigger != EVENT_NONE && event->type == d.trigger && !key_up) {
     if (release) {
       d.down = false;
@@ -427,13 +696,15 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
     }
   }
   if (press && event->type == RIGHTMOUSE) {
-    if (d.button == EVENT_NONE) {
+    d.used = true;
+    if (d.button != EVENT_NONE) {
+      return stop(OPERATOR_CANCELLED);
+    }
+    d.ring = axismeld::completion_begin(C, event, &d.menu);
+    if (d.ring) {
       d.button = RIGHTMOUSE;
     }
-    if (ED_view3d_axismeld_component_pivot_stamp(C) == d.stamp) {
-      ED_view3d_axismeld_component_pivot_clear(C);
-    }
-    return stop(OPERATOR_FINISHED);
+    return OPERATOR_RUNNING_MODAL;
   }
   const auto key = component_snap_key(event->type);
   if (key != ed::transform::AxisMeldSnapKey::None &&
@@ -454,9 +725,11 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
       return OPERATOR_RUNNING_MODAL;
     }
     d.button = event->type;
+    d.used = true;
     /* Freeze click semantics even if a modifier is released before the mouse button. */
     d.ctrl = d.target == AxisMeldPivotTarget::Shared && (event->modifier & KM_CTRL) != 0;
     d.shift = (event->modifier & KM_SHIFT) != 0;
+    pivot_pick(d, event);
     d.start[0] = event->xy[0];
     d.start[1] = event->xy[1];
     if (!d.keys.size && event->keymodifier != d.trigger) {
@@ -490,12 +763,12 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
       copy_v3_v3(d.center, d.preview);
       if (d.orient) {
         std::memcpy(d.axes, d.preview_axes, sizeof(d.axes));
-        d.has_axes = true;
       }
     }
     if (key_up) {
       return stop(OPERATOR_FINISHED);
     }
+    d.handle = -1;
     d.valid = d.dragged = false;
     d.button = EVENT_NONE;
   }
@@ -515,12 +788,29 @@ static wmOperatorStatus component_reset(bContext *C, wmOperator * /*op*/)
 
 }  // namespace
 
+wmOperatorStatus axismeld_pivot_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  return component_invoke(C, op, event);
+}
+
+wmOperatorStatus axismeld_pivot_modal(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  return component_modal(C, op, event);
+}
+
+void axismeld_pivot_cancel(bContext *C, wmOperator *op)
+{
+  component_cancel(C, op);
+}
+
 void VIEW3D_OT_axismeld_component_pivot(wmOperatorType *ot)
 {
   ot->idname = "VIEW3D_OT_axismeld_component_pivot";
   ot->name = "Edit Component Pivot";
   ot->description = "Place the temporary pivot of the mesh selection in this viewport";
-  ot->poll = component_poll;
+  ot->poll = [](bContext *C) {
+    return component_poll(C) && CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH;
+  };
   ot->invoke = component_invoke;
   ot->modal = component_modal;
   ot->cancel = component_cancel;

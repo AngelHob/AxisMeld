@@ -1084,11 +1084,60 @@ static std::unique_ptr<TooltipData> tooltip_data_from_button_or_extra_icon(
     }
   }
 
+  /* AxisMeld reuses one operator type for several buttons. The button carries
+   * its own localized command title. Keep the operator name for search, but
+   * never prepend that module name (and a spacer) to the command tooltip. */
+  bool command_title = false;
+  if (!extra_icon && optype && !rnaprop && but_tip_label.empty()) {
+    const bool dynamic = STRPREFIX(optype->idname, "AXISMELD_OT_") && optype->get_description;
+    const bool isolate = STREQ(optype->idname, "VIEW3D_OT_localview");
+    if (dynamic || isolate) {
+      std::string title;
+      if (but->context) {
+        const auto hint = button_context_string_get(but, "axismeld_help");
+        if (hint && !hint->is_empty()) {
+          if (isolate) {
+            if (const auto text = button_context_string_get(but, "axismeld_isolate_tip")) {
+              title = hint->c_str();
+              but_tip = is_quick_tip ? "" : text->c_str();
+              op_keymap.clear(); /* The contextual title includes the Maya shortcut. */
+            }
+          }
+          else if (but->str.empty() && !but_label.empty()) {
+            title = hint->c_str();
+          }
+        }
+      }
+      if (dynamic && title.empty() && but->str.empty() && !but_label.empty()) {
+        /* Compact buttons without a context may put the specific command and
+         * shortcut on line one. Use the existing description, never call it twice. */
+        const size_t end = but_tip.find('\n');
+        if (end != std::string::npos && end > 0) {
+          title = but_tip.substr(0, end);
+        }
+        else if (STRPREFIX(optype->idname, "AXISMELD_OT_toolkit_") && !but_tip.empty()) {
+          title = but_tip;
+        }
+      }
+      if (!title.empty()) {
+        if (but_tip == title) {
+          but_tip.clear();
+        }
+        else if (but_tip.starts_with(title + "\n")) {
+          but_tip.erase(0, title.size() + 1);
+        }
+        but_tip_label = std::move(title);
+        but_label.clear();
+        command_title = true;
+      }
+    }
+  }
+
   /* Label: If there is a custom tooltip label, use that to override the label to display.
    * Otherwise fallback to the regular label. */
   if (!but_tip_label.empty()) {
     tooltip_text_field_add(*data, but_tip_label, {}, TIP_STYLE_HEADER, TIP_LC_NORMAL);
-    if (!is_quick_tip) {
+    if (!is_quick_tip && (!command_title || but_tip.empty())) {
       tooltip_text_field_add(*data, {}, {}, TIP_STYLE_SPACER, TIP_LC_NORMAL);
     }
   }

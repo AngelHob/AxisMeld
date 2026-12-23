@@ -162,13 +162,22 @@ constexpr float native_entry_padding = 60.0f;  // Native submenu icon/arrow and 
 constexpr float row_step = 38.0f;
 constexpr float marking_height = 22.0f;
 
+constexpr float sector_tangent = 0.41421356237f; /* tan(pi / 8). */
+
+std::array<int, 2> compass(const float x, const float y)
+{
+  const auto sign = [](const float v) { return int(v > 0) - int(v < 0); };
+  return {sign(x), sign(y)};
+}
+
 std::array<float, 2> marking_position(const float nx,
                                       const float ny,
                                       const float button_width,
                                       const float center_width,
                                       const float center_height,
                                       const bool compact,
-                                      const bool tool_ring = false)
+                                      const bool tool_ring = false,
+                                      const float diagonal_rise = 0)
 {
   // All marking rings share five staggered rows. Label width changes X only.
   const float step = tool_ring ? 28.0f :
@@ -176,7 +185,7 @@ std::array<float, 2> marking_position(const float nx,
                                          (center_height + secondary_height) / 2 + secondary_gap);
   const float side = (button_width + center_width) / 2 + 8;
   return {nx == 0 ? 0 : std::copysign(side - (ny == 0 ? 0 : 16), nx),
-          ny == 0 ? 0 : std::copysign(step * (nx == 0 ? 2 : 1), ny)};
+          ny == 0 ? 0 : std::copysign(step * (nx == 0 ? 2 : 1) + diagonal_rise, ny)};
 }
 
 bool interactive(const MenuNode &node)
@@ -465,16 +474,36 @@ class LayoutBuilder {
       bottom = std::min(bottom, personal_center->y);
       top = std::max(top, personal_center->y + personal_center->height / 2 + 12.0f);
     }
-    // Reserve the unmodified marking ring first, then fit the complete list below.
-    const auto columns = native_columns(owner, height - 2 * margin - (top - bottom) - margin,
-                                        companion_menu_scale);
+    /* Fit the complete list below the fixed ring before moving the ring.
+     * When the pointer is near the bottom, find the least extra headroom
+     * that can contain every row and still respect horizontal margins. */
+    const float available = bottom - 2 * margin;
+    auto columns = native_columns(owner, available, companion_menu_scale);
+    if (columns.columns.empty()) {
+      const float limit = height - 3 * margin - (top - bottom);
+      columns = native_columns(owner, limit, companion_menu_scale);
+      float low = std::max(0.0f, available);
+      while (columns.height - low > 1.0f) {
+        const float room = (low + columns.height) / 2;
+        auto trial = native_columns(owner, room, companion_menu_scale);
+        if (trial.columns.empty()) {
+          low = room;
+        }
+        else {
+          columns = std::move(trial);
+        }
+      }
+    }
     if (columns.columns.empty()) { result.supported = false; return; }
     const float dy = std::max(0.0f, margin + columns.height + margin - bottom);
     if (top + dy > height - margin) { result.supported = false; return; }
-    translate_active(0, dy, personal_center ? base_depth : 1);
+    translate_active(0, dy, base_depth);
     bottom += dy;
     top += dy;
-    const float x = std::clamp((left + right - columns.width) / 2,
+    const float cx = result.return_regions.empty() ? (left + right) / 2 :
+                                                      result.return_regions.back().x +
+                                                          result.return_regions.back().width / 2;
+    const float x = std::clamp(cx - columns.width / 2,
                                margin, width - margin - columns.width);
     const float list_top = bottom - margin;
     native_rows(owner, x, list_top, columns, base_depth, true);
@@ -828,6 +857,24 @@ class LayoutBuilder {
         button_width = std::max(button_width, item.width);
       }
     }
+    /* Keep the Views inner edges and compact N-to-NE pitch. A long diagonal
+     * label needs just enough vertical clearance for its center to stay inside
+     * its own sector. No label width enters the gesture classification. */
+    float diagonal_rise = 0;
+    if (view_ring) {
+      const bool tool = owner.presentation == "radial";
+      for (const EllipseItem &item : items) {
+        if (!item.nx || !item.ny) {
+          continue;
+        }
+        const float w = tool ? std::max(84.0f, item.width) : button_width;
+        const auto p = marking_position(item.nx, item.ny, w, center_width, center_height, compact, tool);
+        const float offset = item.node && item.node->kind != MenuKind::Menu &&
+                                     !item.node->children.empty() ? 12.0f : 0.0f;
+        const float min_y = std::ceil(std::abs(p[0] - offset) * sector_tangent + 2.0f);
+        diagonal_rise = std::max(diagonal_rise, min_y - std::abs(p[1]));
+      }
+    }
     std::vector<MenuRect> local;
     float left = 0, right = 0, bottom = 0, top = 0;
     bool found = false;
@@ -856,7 +903,8 @@ class LayoutBuilder {
         const float h = tool_ring ? marking_height : secondary_height;
         const auto position = marking_position(item.nx, item.ny,
                                                 tool_ring ? fit_width : button_width,
-                                                center_width, center_height, compact, tool_ring);
+                                                center_width, center_height, compact, tool_ring,
+                                                diagonal_rise);
         const float px = view_ring ? position[0] : item.nx * rx;
         const float py = view_ring ? position[1] : item.ny * ry;
         const MenuRect candidate{item.id,
@@ -875,6 +923,7 @@ class LayoutBuilder {
                    other.y + other.height + secondary_gap <= candidate.y;
         }
         local.push_back(candidate);
+        local.back().compass = compass(item.nx, item.ny);
         left = std::min(left, candidate.x);
         right = std::max(right, candidate.x + candidate.width);
         bottom = std::min(bottom, candidate.y);
@@ -1116,17 +1165,15 @@ class LayoutBuilder {
       ring_anchor.y += (anchor.height - 24) / 2;
       ring_anchor.width = center_width;
       ring_anchor.height = 24;
-      if (anchor.direction_label) {
-        const auto posted = radial_centers.find(owner.id);
-        if (posted != radial_centers.end()) {
-          const auto &point = posted->second;
-          if (!std::isfinite(point[0]) || !std::isfinite(point[1])) {
-            result.supported = false;
-            return;
-          }
-          ring_anchor.x = point[0] - ring_anchor.width / 2;
-          ring_anchor.y = point[1] - ring_anchor.height / 2;
+      // A branch can also open from an ordinary list or a mapped Space button.
+      if (const auto posted = radial_centers.find(owner.id); posted != radial_centers.end()) {
+        const auto &point = posted->second;
+        if (!std::isfinite(point[0]) || !std::isfinite(point[1])) {
+          result.supported = false;
+          return;
         }
+        ring_anchor.x = point[0] - ring_anchor.width / 2;
+        ring_anchor.y = point[1] - ring_anchor.height / 2;
       }
       result.supported &= ellipse(owner, ring_anchor, depth, items, 0, nullptr, true);
       if (result.supported) {
@@ -1140,11 +1187,16 @@ class LayoutBuilder {
             continue;
           }
           const float w = 84;
-          const auto position = marking_position(vector[0], vector[1], w, center_width, 24, false, true);
+          auto position = marking_position(vector[0], vector[1], w, center_width, 24, false, true);
+          if (vector[0] && vector[1]) {
+            const float y = std::ceil(std::abs(position[0]) * sector_tangent + 2.0f);
+            position[1] = std::copysign(std::max(std::abs(position[1]), y), vector[1]);
+          }
           result.marking_gaps.push_back({"@gap:" + owner.id + ":" + direction,
                                          center.x + center.width / 2 + position[0] - w / 2,
                                          center.y + center.height / 2 + position[1] - marking_height / 2,
                                          w, marking_height, depth, false, true});
+          result.marking_gaps.back().compass = compass(vector[0], vector[1]);
         }
         if (rows && next.empty()) {
           // Only the posted page owns a list. Never size an ancestor around
@@ -1195,6 +1247,7 @@ class LayoutBuilder {
               const MenuRect &center = result.return_regions.back();
               MenuRect empty = item;
               empty.id = "views.camera";
+              empty.compass = {1, 1};
               empty.x = 2 * (center.x + center.width / 2) - item.x - item.width;
               empty.interactive = false;
               result.marking_gaps.push_back(empty);
@@ -1221,6 +1274,7 @@ class LayoutBuilder {
             const MenuRect &center = result.return_regions.back();
             MenuRect empty = item;
             empty.id = "views.camera";
+            empty.compass = {1, 1};
             empty.x = 2 * (center.x + center.width / 2) - item.x - item.width;
             empty.interactive = false;
             result.marking_gaps.push_back(empty);
@@ -1641,117 +1695,45 @@ static const MenuRect *nearest_marking_rect_impl(const MenuLayout &layout,
       return nullptr;
     }
   }
-  const MenuRect *nearest = nullptr;
-  float best = INFINITY, best_secondary = INFINITY;
-  float left = INFINITY, right = -INFINITY, bottom = INFINITY, top = -INFINITY;
-  std::vector<const MenuRect *> directions;
+  if (!active_center) {
+    if (layout.return_regions.empty()) {
+      return nullptr;
+    }
+    active_center = &layout.return_regions.back();
+  }
+  const MenuRect &center = *active_center;
+  const float cx = gesture_origin ? (*gesture_origin)[0] : center.x + center.width / 2;
+  const float cy = gesture_origin ? (*gesture_origin)[1] : center.y + center.height / 2;
+  const float dx = x - cx, dy = y - cy;
+  // Views accepts short blind camera strokes beyond the original 12px disc.
+  const bool cancel = gesture_origin && center.id == "views" ?
+                          dx * dx + dy * dy <= 12 * 12 :
+                          std::abs(dx) <= center.width / 2 && std::abs(dy) <= center.height / 2;
+  if (!std::isfinite(dx) || !std::isfinite(dy) || cancel) {
+    return nullptr;
+  }
+  /* Exact bisectors belong to the cardinal. No per-motion allocations, no
+   * nearest-button fallback and no extension of a neighboring row. */
+  const auto direction = compass(std::abs(dx) <= std::abs(dy) * sector_tangent ? 0 : dx,
+                                 std::abs(dy) <= std::abs(dx) * sector_tangent ? 0 : dy);
   for (const auto *rects : {&layout.rects, &layout.marking_gaps}) {
     for (const MenuRect &item : *rects) {
       if ((!item.retained_only || include_retained) && item.depth >= layout.hit_depth &&
-          item.direction_label &&
-          (!active_center || item.depth == active_center->depth) &&
-          (!item.native_menu || item.native_menu_standalone)) {
-        directions.push_back(&item);
-        left = std::min(left, item.x);
-        right = std::max(right, item.x + item.width);
-        bottom = std::min(bottom, item.y);
-        top = std::max(top, item.y + item.height);
-      }
-    }
-  }
-  if (left > right) {
-    return nullptr;
-  }
-  // The visual center remains the blind-gesture zone; use the layout's actual
-  // dimensions, not an unrelated circular threshold that can turn Side into Bottom.
-  for (const MenuRect &center : layout.return_regions) {
-    if (active_center && &center != active_center) {
-      continue;
-    }
-    if (!active_center && center.id == "views" && gesture_origin) {
-      const float dx = x - (*gesture_origin)[0], dy = y - (*gesture_origin)[1];
-      const float radius = std::min(center.width, center.height) / 2;
-      if (dx * dx + dy * dy <= radius * radius) {
-        return nullptr;
-      }
-    }
-    if ((active_center || center.id == "views") &&
-        x >= center.x && x <= center.x + center.width &&
-        y >= center.y && y <= center.y + center.height) {
-      return nullptr;
-    }
-  }
-  // When edge placement shifts the whole ring inward, preserve blind gestures in
-  // the empty corridor from the real press to the ring. Visible rectangles win upstream.
-  if (gesture_origin && (((*gesture_origin)[0] < left && x < left) ||
-                         ((*gesture_origin)[0] > right && x > right) ||
-                         ((*gesture_origin)[1] < bottom && y < bottom) ||
-                         ((*gesture_origin)[1] > top && y > top))) {
-    return nullptr;
-  }
-  if (active_center && (active_center->id.starts_with("tools.component_mask") ||
-                        active_center->id == "tools.polygon_mask"))
-  {
-    /* Mask menus assign compass directions. Visible buttons and the cancel zone
-     * have already been checked. Empty space should not extend a long N/S label
-     * sideways over a diagonal. Include the placeholders for absent directions. */
-    const float cx = active_center->x + active_center->width / 2;
-    const float cy = active_center->y + active_center->height / 2;
-    constexpr float tangent = 0.41421356f; /* tan(pi / 8) */
-    const auto sector = [](const float value, const float threshold) {
-      return value > threshold ? 1 : value < -threshold ? -1 : 0;
-    };
-    const int dx = sector(x - cx, tangent * std::abs(y - cy));
-    const int dy = sector(y - cy, tangent * std::abs(x - cx));
-    for (const MenuRect *item : directions) {
-      if (sector(item->x + item->width / 2 - cx, 0.5f) == dx &&
-          sector(item->y + item->height / 2 - cy, 0.5f) == dy)
+          item.direction_label && item.depth == center.depth && item.compass == direction &&
+          (!item.native_menu || item.native_menu_standalone))
       {
-        return item;
-      }
-    }
-    return nullptr;
-  }
-  if (active_center) {
-    // Content-sized radial labels have different outer edges. Continue an actual
-    // row as soon as its edge is crossed, before the whole ring's bounding edge;
-    // otherwise a longer neighbouring row can capture the short button's tail.
-    const float cx = active_center->x + active_center->width / 2;
-    for (const MenuRect *item : directions) {
-      const float item_cx = item->x + item->width / 2;
-      if (y >= item->y && y <= item->y + item->height &&
-          ((item_cx <= cx && x < item->x) ||
-           (item_cx >= cx && x > item->x + item->width))) {
-        return item;
+        return &item;
       }
     }
   }
-  // Continue the outer edge regions outward. Otherwise a farther horizontal stroke
-  // eventually prefers the slightly protruding middle row over its adjacent row.
-  const float px = std::clamp(x, left, right), py = std::clamp(y, bottom, top);
-  for (const MenuRect *direction : directions) {
-    const MenuRect &item = *direction;
-    const float dx = px - std::clamp(px, item.x, item.x + item.width);
-    const float dy = py - std::clamp(py, item.y, item.y + item.height);
-    // Straight outward strokes continue their displayed row/column. Comparing only
-    // Euclidean distance would let a protruding neighbour capture the far end again.
-    const bool horizontal = (x < left || x > right) && y >= bottom && y <= top;
-    const bool vertical = (y < bottom || y > top) && x >= left && x <= right;
-    const float distance = horizontal ? std::abs(dy) : vertical ? std::abs(dx) : dx * dx + dy * dy;
-    const float secondary = horizontal ? std::abs(dx) : vertical ? std::abs(dy) : 0;
-    if (distance < best || (distance == best && secondary < best_secondary)) {
-      nearest = &item;
-      best = distance;
-      best_secondary = secondary;
-    }
-  }
-  return nearest;
+  return nullptr;
 }
 
 bool retract_marking_list(MenuLayout &layout,
                           std::vector<std::string> &open_path,
                           const float x,
-                          const float y)
+                          const float y,
+                          const std::array<float, 2> *gesture_origin)
 {
   if (!layout.supported || layout.return_regions.empty() || open_path.size() < 2) {
     return false;
@@ -1771,7 +1753,7 @@ bool retract_marking_list(MenuLayout &layout,
   }
   // Resolve against all directions, including the active anchor, disabled rows and
   // missing slots. The open list and its entire footprint already won the hit test.
-  const MenuRect *target = nearest_marking_rect_impl(layout, x, y, nullptr, &center, true);
+  const MenuRect *target = nearest_marking_rect_impl(layout, x, y, gesture_origin, &center, true);
   if (!target || !target->retained_only) {
     return false;
   }
@@ -1841,7 +1823,8 @@ std::optional<MenuBounds> tool_ring_marker(const MenuLayout &layout,
 }
 
 const MenuRect *hit_marking_menu_rect(const MenuLayout &layout, const std::string_view owner,
-                                    const float x, const float y)
+                                    const float x, const float y,
+                                    const std::array<float, 2> *gesture_origin)
 {
   if (!layout.supported || !std::isfinite(x) || !std::isfinite(y) ||
       layout.return_regions.empty() || layout.return_regions.back().id != owner) {
@@ -1855,15 +1838,18 @@ const MenuRect *hit_marking_menu_rect(const MenuLayout &layout, const std::strin
     }
   }
   if (const MenuRect *hit = hit_menu_rect(layout, x, y)) {
-    return hit->depth == center.depth && hit->direction_label ? hit : nullptr;
+    if (!hit->direction_label) {
+      return nullptr;
+    }
   }
-  return nearest_marking_rect_impl(layout, x, y, nullptr, &center);
+  return nearest_marking_rect_impl(layout, x, y, gesture_origin, &center);
 }
 
 const MenuRect *hit_personal_direction(const MenuLayout &layout,
                                        const std::string_view owner,
                                        const float x,
-                                       const float y)
+                                       const float y,
+                                       const std::array<float, 2> *gesture_origin)
 {
   if (!layout.supported || !personal_marking_branch(owner) || layout.return_regions.empty() ||
       layout.return_regions.back().id != owner)
@@ -1872,11 +1858,11 @@ const MenuRect *hit_personal_direction(const MenuLayout &layout,
   }
   const MenuRect &center = layout.return_regions.back();
   if (const MenuRect *hit = hit_menu_rect(layout, x, y)) {
-    if (!hit->companion || hit->owner != owner) {
-      return hit->depth == center.depth && hit->direction_label ? hit : nullptr;
+    if (!hit->direction_label && (!hit->companion || hit->owner != owner)) {
+      return nullptr;
     }
   }
-  return nearest_marking_rect_impl(layout, x, y, nullptr, &center, false, true);
+  return nearest_marking_rect_impl(layout, x, y, gesture_origin, &center, false, true);
 }
 
 bool hotbox_command_closes(const std::string_view command)

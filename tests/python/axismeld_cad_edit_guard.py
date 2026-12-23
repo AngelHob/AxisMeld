@@ -28,6 +28,7 @@ def check(allowed):
 
 
 with ctx.temp_override(area=area, region=region):
+    assert bpy.ops.mesh.primitive_cube_add() == {'FINISHED'}
     cube = ctx.active_object
     bpy.ops.object.select_all(action='DESELECT')
     assert not reason(ctx, 'cad_draw_curve')

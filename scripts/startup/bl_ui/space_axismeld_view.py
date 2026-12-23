@@ -836,7 +836,10 @@ class VIEW3D_MT_axismeld_isolation_bookmarks(Menu):
 
 def isolate(layout, context, *, icon_only=False):
     active = context.space_data.local_view is not None
-    label = _t(context, 'View Selected', '查看选定对象')
+    label = _t(context, 'Isolate Select', '独立显示')
+    layout.context_string_set('axismeld_help', label + ' (Ctrl+1)')
+    layout.context_string_set('axismeld_isolate_tip', _t(
+        context, 'Toggle isolation of the selection in this viewport.', '在当前视口中切换选区的独立显示。'))
     if active and not icon_only and context.mode == 'EDIT_MESH' and is_maya_panel(context):
         read = getattr(context.space_data, 'axismeld_isolate_counts', None)
         if read:

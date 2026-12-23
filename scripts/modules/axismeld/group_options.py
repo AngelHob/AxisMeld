@@ -22,7 +22,7 @@ def _plain(obj):
 
 
 def _group(obj):
-    return (obj.type == 'EMPTY' and obj.empty_display_type == 'PLAIN_AXES' and not obj.data
+    return (obj.type == 'EMPTY' and obj.empty_display_type in {'GROUP', 'PLAIN_AXES'} and not obj.data
             and not obj.instance_collection and not obj.use_fake_user and not obj.keys())
 
 
@@ -149,7 +149,7 @@ def _apply(context, operator, selected, parents, *, on_group_created=None):
             group = bpy.data.objects.new(name or 'Group', None)
             if name and group.name != name:
                 raise ValueError
-            group.empty_display_type = 'PLAIN_AXES'
+            group.empty_display_type = 'GROUP'
             context.scene.collection.objects.link(group)
             group.parent = group_parent
             group.matrix_parent_inverse = group_parent.matrix_world.inverted() if group_parent else Matrix.Identity(4)

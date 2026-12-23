@@ -36,6 +36,8 @@ def settle(count=6):
 
 
 def suite():
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     from axismeld import hotbox_runtime
     win = bpy.context.window
     wm = bpy.context.window_manager

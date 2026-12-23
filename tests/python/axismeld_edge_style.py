@@ -30,6 +30,8 @@ def scope():
 
 
 def geometry():
+    if ctx.active_object is None:
+        assert bpy.ops.mesh.primitive_cube_add() == {'FINISHED'}
     obj = ctx.active_object
     mesh = obj.data
     assert len(mesh.edges) == 12
@@ -57,6 +59,7 @@ def toggle_and_restore():
     obj = ctx.active_object
     guides.toggle_object_edges(ctx, obj)
     assert guides.state(ctx, 'display.soft_hard_edges') == ('checkbox', True)
+    assert guides.state(ctx, 'display.sharp_edges') == ('checkbox', True)
     guides._forget_geometry(None)
     guides._restore_layers(None)
     assert guides.state(ctx, 'display.soft_hard_edges') == ('checkbox', True)

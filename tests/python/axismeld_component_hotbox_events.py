@@ -24,6 +24,9 @@ def settle():
 
 
 def suite():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     from axismeld import adapter
     win = bpy.context.window
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
@@ -42,7 +45,6 @@ def suite():
         return bpy.context.temp_override(window=win, area=area, region=region)
     def modals():
         return [op.bl_idname for op in win.modal_operators]
-    sys.path.insert(0, str(Path(__file__).parent))
     from axismeld_hotbox_image_fixture import (observed_radial_rectangles,
         observed_menu_rectangles, menu_background_mask)
     from axismeld import hotbox_runtime
@@ -70,13 +72,15 @@ def suite():
                 nearby = {r for r in boxes if abs((r[0]+r[2])/2-cx) <= 400*scale
                           and r[1] <= cy+100*scale and r[3] >= cy-200*scale}
                 check(nearby == set(ring['rects'].values()), 'Unexpected empty RMB list or button: ' + str(nearby))
-            columns = [r for r in boxes if r[2]-r[0] > 80*scale and r[3]-r[1] > 100*scale]
+            # A wrapped final column can contain just one normal 18px row.
+            # The companion check also requires its top to align below South.
+            columns = [r for r in boxes if r[2]-r[0] > 80*scale]
             return ring, columns
         finally:
             bpy.data.images.remove(image)
     captured = False
     def gesture(delta, cancel=False, trigger='RIGHTMOUSE', during=None, companion_row=None,
-                via_uv=False, release_only=False):
+                via_uv=False, release_only=False, uv_stroke=None):
         nonlocal captured
         event('MOUSEMOVE', 'NOTHING', (0, 0))
         yield from settle()  # Scene setup must reach the GPU before the PRESS pick.
@@ -92,7 +96,10 @@ def suite():
             during()
         if via_uv:
             left, bottom, right, top = ring['rects']['E']
-            pos[:] = (round((left + right) / 2), round((bottom + top) / 2))
+            if uv_stroke:
+                pos[:] = (cx + round(uv_stroke[0]*scale), cy)
+            else:
+                pos[:] = (round((left + right) / 2), round((bottom + top) / 2))
             event('MOUSEMOVE', 'NOTHING')
             yield from settle()
             artifacts = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', root))
@@ -114,7 +121,11 @@ def suite():
                                   abs((r[0]+r[2])/2-pos[0]) <= 350*scale for r in boxes),
                           'Parent companion list is visible in UV ring')
                     x0,y0,x1,y1 = sorted(near, key=lambda r: r[1])[int(delta == 'UV')]
-                    pos[:] = (round((x0+x1)/2), round((y0+y1)/2))
+                    if uv_stroke:
+                        check(abs((x0+x1)/2-pos[0]) <= 2*scale, 'UV Shell must align with the turn')
+                        pos[1] -= round(uv_stroke[1]*scale)
+                    else:
+                        pos[:] = (round((x0+x1)/2), round((y0+y1)/2))
                 finally:
                     bpy.data.images.remove(image)
                 event('MOUSEMOVE', 'NOTHING')
@@ -138,14 +149,19 @@ def suite():
                 if node['id'] == 'context.component_menu':
                     rows = node['children']; break
                 pending.extend(node['children'])
-            column = min(columns, key=lambda r: abs((r[0]+r[2])/2-ring['center'][0]))
+            # On a short window the complete menu wraps below the fixed center.
+            top = ring['rects']['S'][1] - 12*scale
+            columns = sorted(r for r in columns if abs(r[3]-top) <= 4*scale)
+            check(columns, 'No visible companion columns')
+            column = columns[0]
             heights = [4.5 if item['kind'] == 'separator' and not item['label'] else 18 for item in rows]
-            check(abs((column[3]-column[1])/scale-sum(heights)) <= 6,
+            check(abs(sum((r[3]-r[1])/scale for r in columns)-sum(heights)) <= 6*len(columns),
                   'Expected complete 18px component menu: ' + repr((column, scale, sum(heights))))
             used = 0
             for item, height in zip(rows, heights):
                 if item['id'] == 'context.component_menu.' + companion_row:
                     # Stay away from the physical press cancel disk and Options column.
+                    check(used + height <= (column[3]-column[1])/scale + 3, 'Selection group wrapped')
                     pos[:] = (int(column[0]+55*scale), round(column[3]-(used+height/2)*scale))
                     break
                 used += height
@@ -153,15 +169,16 @@ def suite():
                 raise AssertionError('Missing companion row ' + companion_row)
         elif isinstance(delta, str):
             direction = delta.removesuffix('-outer')
-            # The missing NW slot shares its row with NE. Extend the observed
-            # row, not a nominal Y offset, across translations and scaling.
+            # Test real visible buttons as well as long rays and absent slots.
             left, bottom, right, top = ring['rects']['NE' if direction == 'NW' else direction]
             target_x, target_y = (left + right) / 2, (bottom + top) / 2
             if delta.endswith('-outer'):
                 if direction == 'N':
                     target_y = min(win.height - 2, ring['center'][1] + 260 * scale)
                 else:
-                    target_x = ring['center'][0] + (280 if 'E' in direction else -280) * scale
+                    target_x = cx + (280 if 'E' in direction else -280) * scale
+                    if len(direction) == 2:
+                        target_y = cy + (150 if 'N' in direction else -150) * scale
             pos[:] = (round(target_x), round(target_y))
         else:
             check(delta == (0, 0), 'Expected a visible direction or the physical press origin')
@@ -199,6 +216,30 @@ def suite():
         yield from gesture(delta)
         check(bpy.context.mode == 'EDIT_MESH' and tuple(bpy.context.tool_settings.mesh_select_mode) == mask,
               'RMB direction must select the specified component mode')
+    for samples in ((36,), (50,), (80,), (36, 50, 80)):
+        event('MOUSEMOVE', 'NOTHING', (0, 0))
+        yield from settle()
+        event('RIGHTMOUSE')
+        yield from settle()
+        visible, _ = observe()
+        check(np.allclose(visible['center'], (cx, cy), atol=2*scale), 'RMB ring displaced from press')
+        for d in samples[:-1]:
+            event('MOUSEMOVE', 'NOTHING', (d, d))
+            yield from settle()
+        event('RIGHTMOUSE', 'RELEASE', (samples[-1], samples[-1]))
+        yield from settle()
+        check(not modals() and bpy.context.mode == 'OBJECT', 'NE release selected Edge: ' + repr(samples))
+        yield from gesture('N')
+        check(bpy.context.mode == 'EDIT_MESH' and tuple(bpy.context.tool_settings.mesh_select_mode) == (False, True, False),
+              'N must restore Edge after each NE trial')
+    print('PASS NE Object Mode direct and continuous 36/50/80, fixed center', flush=True)
+    for stroke in ((80, 36), (180, 100)):
+        yield from gesture('Shell', via_uv=True, uv_stroke=stroke)
+        settings = bpy.context.tool_settings
+        check(settings.use_uv_select_sync and settings.use_uv_select_island and
+              tuple(settings.mesh_select_mode) == (False, False, True), 'UV Shell turn ' + str(stroke))
+        yield from gesture('UV', via_uv=True)
+        check(not settings.use_uv_select_island, 'UV must clear the previous island state')
     yield from gesture('Shell', via_uv=True)
     ts = bpy.context.tool_settings
     check(ts.use_uv_select_sync and ts.use_uv_select_island and tuple(ts.mesh_select_mode) == (False, False, True),
@@ -305,6 +346,23 @@ def suite():
         other.select_set(True)
         bpy.context.view_layer.objects.active = other
     yield from settle()
+    yield from gesture('NE', cancel=True)
+    check(bpy.context.active_object == other and other.select_get() and cube.select_get(),
+          'cancelled pointer target must not activate a selected peer')
+    # With a native curve among the selected objects, keep the active mesh
+    # even though the pointer is over another selected mesh.
+    with override():
+        bpy.ops.curve.primitive_bezier_curve_add(location=(40, 0, 0))
+        curve_peer = bpy.context.active_object
+        cube.select_set(True)
+        other.select_set(True)
+        bpy.context.view_layer.objects.active = other
+    yield from gesture('NE')
+    check(bpy.context.active_object == other and all(o.select_get() for o in (cube, other, curve_peer)),
+          'mixed selection must preserve the active target and its peers')
+    with override():
+        bpy.data.objects.remove(curve_peer, do_unlink=True)
+        bpy.context.view_layer.update()
     yield from gesture('NE')
     check(bpy.context.active_object == cube and other.select_get() and cube.select_get(),
           'selected pointer target must activate while preserving native selection set')

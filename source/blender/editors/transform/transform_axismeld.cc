@@ -531,12 +531,18 @@ bool axismeld_surface_project(TransInfo *t)
 static wmOperatorStatus axis_drag_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   const bool temporary_edge = STREQ(op->type->idname, "AXISMELD_OT_edge_drag");
-  if (event->type != MIDDLEMOUSE || event->val != KM_PRESS || event->keymodifier ||
+  const bool snap_held = !temporary_edge &&
+                         ELEM(event->keymodifier, EVT_XKEY, EVT_CKEY, EVT_VKEY);
+  if (event->type != MIDDLEMOUSE || event->val != KM_PRESS ||
+      (event->keymodifier && !snap_held) ||
       (temporary_edge ? event->modifier != (KM_CTRL | KM_SHIFT) : bool(event->modifier)))
   {
     return OPERATOR_PASS_THROUGH;
   }
   const bool held_axis = axis_selected_poll(C);
+  if (snap_held && !held_axis) {
+    return OPERATOR_PASS_THROUGH;
+  }
   const int mode = axismeld_slide_mode(C, temporary_edge);
   if (mode < 0) {
     if (!temporary_edge && held_axis && axismeld_gizmo_drag_axis(C, event)) {

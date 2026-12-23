@@ -26,7 +26,7 @@ class TrimTest(unittest.TestCase):
         ui = Mock()
         ui.panel.return_value = (Mock(), None)
         commands = []
-        env = load_ui('modeling_toolkit', {'draw', '_selection'},
+        env = load_ui('modeling_toolkit', {'draw', '_selection', '_components'},
                       menubar_runtime=Mock(), _COMPONENTS=[None, None], _MESH=(), _TOOLS=(),
                       _DOMAINS=[('mode.object', 'ICON', 'Object', '')], _CONVERT={},
                       _availability=Mock(return_value={}), _constraints=Mock(), _current_settings=Mock(),
@@ -35,7 +35,8 @@ class TrimTest(unittest.TestCase):
         with patch.dict(sys.modules, {'bl_ui': NS(space_axismeld_menubar=Mock())}):
             env['draw'](ui, ctx)
         self.assertEqual(commands, ['Mesh', 'Components', 'Tools'])
-        env['space_axismeld_toolkit_falloff'].draw.assert_called_once()
+        env['space_axismeld_toolkit_falloff'].draw.assert_not_called()
+        env['_constraints'].assert_called_once()
         return ui, env
 
     def test_selection_first_without_split_or_placeholder(self):
@@ -54,7 +55,8 @@ class TrimTest(unittest.TestCase):
         shown = {row[0] for node in tree.body if isinstance(node, ast.Assign)
                  and node.targets[0].id in {'_MESH', '_COMPONENTS', '_TOOLS'}
                  for row in ast.literal_eval(node.value)}
-        removed = {'mesh.boolean_difference', 'mesh.subdivision_modifier', 'mesh.connect_path', 'tool.mesh_offset_loop'}
+        removed = {'mesh.boolean_difference', 'mesh.connect_path', 'tool.mesh_offset_loop',
+                   'tool.mesh_crease', 'tool.mesh_loopcut'}
         self.assertTrue(removed.isdisjoint(shown))
         self.assertTrue({'mesh.extrude_region', 'mesh.bevel_edges', 'mesh.bridge', 'tool.mesh_knife',
                          'tool.mesh_target_weld', 'tool.mesh_poly_build'} <= shown)
@@ -64,6 +66,82 @@ class TrimTest(unittest.TestCase):
             self.assertTrue(removed <= {n.get('command') for n in _walk(build_menubar()['menus'])})
         finally:
             sys.path.pop(0)
+
+    def test_button_order_fold_state_and_options(self):
+        scripts = Path(__file__).resolve().parents[2] / 'scripts'
+        path = scripts / 'startup/bl_ui/space_axismeld_modeling_toolkit.py'
+        tree = ast.parse(path.read_text(encoding='utf8'))
+        groups = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                  and n.targets[0].id in {'_MESH', '_COMPONENTS', '_TOOLS'}}
+        sys.path.insert(0, str(scripts / 'modules'))
+        try:
+            from axismeld import modeling_registry, maya_options
+        finally:
+            sys.path.pop(0)
+        from functools import cache
+        ui = load_ui('modeling_toolkit', {'_group', '_components', '_component_option', '_toolkit_option'},
+                     modeling_adapter=modeling_registry, OPTION_COMMANDS=maya_options.OPTION_COMMANDS,
+                     cache=cache, ToolSelectPanelHelper=Mock(), _SETTINGS={}, _shelf_keys=lambda: {}, **groups)
+        ctx = NS(mode='EDIT_MESH', tool_settings=NS(mesh_select_mode=(False, False, True)))
+        for title, labels in (('Mesh', ['Combine', 'Separate', 'Smooth', 'Boolean']),
+                              ('Components', ['Extrude', 'Bevel', 'Smart Extrude', 'Add Divisions', 'Bridge']),
+                              ('Tools', ['Multi-Cut', 'Target Weld', 'Connect', 'Quad Draw'])):
+            commands = groups['_' + title.upper()]
+            self.assertEqual([row[1] for row in commands], labels)
+            for key, _, _, icon in commands:
+                self.assertIn(key, modeling_registry.SPECS)
+                self.assertTrue(icon)
+                if icon.startswith("ops."):
+                    self.assertTrue((scripts.parent / "release/datafiles/icons" / (icon + ".dat")).is_file(), icon)
+            for opened in (True, False):
+                layout, header, body = Mock(), Mock(), Mock()
+                layout.panel.return_value = header, body if opened else None
+                ui['_group'](layout, ctx, {}, 'source', (title, ''), commands)
+                layout.panel.assert_called_once_with('AXISMELD_PT_toolkit_' + title.lower(), default_closed=False)
+                self.assertEqual(header.operator.call_count, int(title == 'Components'))
+                if not opened:
+                    body.grid_flow.assert_not_called()
+                    continue
+                grid = body.grid_flow.return_value
+                self.assertEqual(body.grid_flow.call_args.kwargs['columns'], 2)
+                self.assertTrue(body.grid_flow.call_args.kwargs['even_columns'])
+                self.assertTrue(body.grid_flow.call_args.kwargs['row_major'])
+                self.assertEqual([c.kwargs['text'] for c in grid.row.return_value.operator.call_args_list], labels)
+                grid.row.return_value.row.assert_not_called()
+        for vertex in (True, False):
+            ctx.tool_settings.mesh_select_mode = (vertex, False, not vertex)
+            self.assertEqual([ui['_component_option'](key) for key, *_ in ui['_components'](ctx)],
+                             ['mesh.extrude_region.options', 'mesh.bevel_vertices.options' if vertex else
+                              'mesh.bevel_edges.options', None, 'mesh.subdivide.options', 'mesh.bridge.options'])
+
+    def test_native_header_axes_before_auto_merge(self):
+        path = Path(__file__).resolve().parents[2] / 'scripts/startup/bl_ui/space_view3d.py'
+        tree = ast.parse(path.read_text(encoding='utf8'))
+        panel = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'VIEW3D_HT_tool_header')
+        tree.body = [n for n in panel.body if isinstance(n, ast.FunctionDef)
+                     and n.name in {'draw', 'draw_mode_settings'}]
+        env = {}
+        exec(compile(tree, str(path), 'exec'), env)
+        obj, settings = object(), object()
+        view = NS(compact=lambda ctx: True, draw_menus=Mock())
+        with patch.dict(sys.modules, {'bl_ui': NS(space_axismeld_view=view)}):
+            for mode in ('OBJECT', 'EDIT_MESH'):
+                layout = Mock()
+                header = NS(layout=layout)
+                header.draw_mode_settings = lambda ctx, **kw: env['draw_mode_settings'](header, ctx, **kw)
+                env['draw'](header, NS(mode=mode, object=obj, tool_settings=settings))
+                if mode == 'OBJECT':
+                    layout.row.assert_not_called()
+                    continue
+                row = layout.row.return_value
+                row.label.assert_called_once_with(icon='MOD_MIRROR')
+                sub = row.row.return_value
+                self.assertEqual(sub.scale_x, .6)
+                self.assertEqual([(c.args, c.kwargs) for c in sub.prop.call_args_list],
+                                 [((obj, 'use_mesh_mirror_' + axis.lower()), dict(text=axis, toggle=True))
+                                  for axis in 'XYZ'])
+                layout.prop.assert_called_once_with(settings, 'use_mesh_automerge', text='')
+                layout.popover_group.assert_not_called()
 
     def test_toolkit_pages_follow_the_view(self):
         ui = load_ui('dock', {'_toolkit_visible'}, is_maya=lambda c: c.maya,

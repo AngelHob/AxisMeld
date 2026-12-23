@@ -629,6 +629,9 @@ def split_suite(ui, before, child):
 
 
 def suite():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     yield from settle(18)
     win, = (w for w in C.window_manager.windows if not w.parent)
     C.preferences.view.language = 'zh_HANS'

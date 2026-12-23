@@ -63,8 +63,12 @@ class MayaSnapBindingTest(unittest.TestCase):
                 self.assertTrue(row['reason'])
                 self.assertEqual(SPECS[row['command']].calls[0].operator, 'axismeld.m3_point_to_point')
                 option, = row['children'] or (row['options'],)
-                self.assertEqual(option['kind'], 'disabled')
-                self.assertFalse(option.get('command'))
+                self.assertEqual((option['kind'], option['command']), ('command', 'snap.point_to_point.options'))
+                call, = SPECS[option['command']].calls
+                self.assertEqual(call.operator, 'axismeld.point_pair_options')
+                self.assertEqual(call.modes, ('EDIT_MESH',))
+                self.assertEqual(dict(call.kwargs), {'count': 1})
+                self.assertTrue(call.invoke)
                 native = [node for node in nodes
                           if node.get('command') == 'snap.selected_to_active']
                 self.assertTrue(native)

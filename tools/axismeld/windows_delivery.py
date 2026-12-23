@@ -93,7 +93,8 @@ def check_source(args):
                      'tools/axismeld/windows_delivery.py', 'tools/axismeld/verify_windows_build.ps1',
                      'tools/axismeld/preview_version.py', 'tools/axismeld/builtin_cad.py',
                      'tools/axismeld/prepare_nurbs_proto.py', cad.LOCK,
-                     'tests/python/axismeld_hotbox_ui_runner.py', 'tests/python/axismeld_test_environment.py'),
+                     'tests/python/axismeld_hotbox_ui_runner.py', 'tests/python/axismeld_test_environment.py',
+                     'tests/python/axismeld_scene_fixture.py'),
              'Uncommitted runtime, build or delivery changes')
     args.library = git(args.repo, 'rev-parse', args.source + ':' + LIBRARY).decode().strip()
     changes = git_paths(args, 'diff', '--no-renames', '--name-only', '-z', UPSTREAM, args.source, '--', 'scripts')

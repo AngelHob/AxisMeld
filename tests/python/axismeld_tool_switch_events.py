@@ -34,6 +34,9 @@ def wait(frames=5):
 
 
 def suite():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     prefs = bpy.context.preferences
     prefs.use_preferences_save = False
     prefs.edit.use_global_undo = True

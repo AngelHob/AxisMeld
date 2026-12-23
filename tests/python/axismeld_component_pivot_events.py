@@ -53,6 +53,8 @@ def suite():
         yield from wait()
 
     with override():
+        if C.active_object is None:
+            assert bpy.ops.mesh.primitive_cube_add() == {'FINISHED'}
         ob = C.active_object
         assert ob.type == 'MESH' and C.mode == 'OBJECT' and C.selected_objects == [ob]
         assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
@@ -95,8 +97,17 @@ def suite():
 
     yield from event('D')
     check('d-down', original, True)
+    yield from wait(12)
     yield from event('D', 'RELEASE')
     check('d-up', original)
+
+    win.event_simulate(type='D', value='PRESS', x=x, y=y)
+    win.event_simulate(type='D', value='RELEASE', x=x, y=y)
+    yield from wait()
+    check('tap-on', original, True)
+    yield from event('INSERT')
+    yield from event('INSERT', 'RELEASE')
+    check('tap-off', original)
 
     yield from event('D')
     yield from event('LEFTMOUSE')

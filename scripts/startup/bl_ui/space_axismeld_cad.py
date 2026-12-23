@@ -27,11 +27,23 @@ def _key(context):
             context.space_data.as_pointer(), context.scene.session_uid)
 
 
+def _supports_mode(context):
+    """Allow construction on ordinary meshes and legacy splines as well as CAD bodies."""
+    if context.mode not in {'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE'}:
+        return False
+    obj = context.active_object
+    if obj is None or obj.type in {'CURVE', 'SURFACE', 'MESH'}:
+        return True
+    # The section tool creates a real Empty. Names, parenthood and display shape
+    # do not identify a section. Never register the kernel while drawing a menu.
+    return obj.type == 'EMPTY' and getattr(getattr(obj, 'nproto_section', None), 'is_section', False)
+
+
 def active(context):
     key = _key(context)
     if key not in _views:
         return False
-    if _views[key] != context.mode:
+    if _views[key] != context.mode or not _supports_mode(context):
         # A native mode change (including Tab) takes precedence.
         del _views[key]
         return False
@@ -41,7 +53,7 @@ def active(context):
 def activate(context):
     """Bind CAD to this view's current native edit buffer only."""
     key = _key(context)
-    if key is not None:
+    if key is not None and _supports_mode(context):
         _views[key] = context.mode
         context.area.tag_redraw()
 
@@ -75,7 +87,7 @@ class AXISMELD_OT_cad_mode(Operator):
 
     @classmethod
     def poll(cls, context):
-        return _key(context) is not None
+        return _key(context) is not None and _supports_mode(context)
 
     def execute(self, context):
         if not self.source or self.source != _source(context) or active(context) == self.enable:
@@ -138,6 +150,8 @@ class VIEW3D_MT_axismeld_modes(Menu):
                     layout.operator('object.mode_set', **args).mode = mode
         else:
             layout.operator_enum('object.mode_set', 'mode')
+            if not _supports_mode(context):
+                return
         op = layout.operator('axismeld.cad_mode', text=_t(context, 'CAD Mode', 'CAD 模式'),
                              icon='CURVE_NCURVE', translate=False, depress=enabled)
         op.source, op.enable = _source(context), True
@@ -157,7 +171,7 @@ class AXISMELD_OT_cad_open(Operator):
             return {'CANCELLED'}
         with menubar_runtime._override(source):
             ctx = bpy.context
-            if not _key(ctx):
+            if not bpy.ops.axismeld.cad_mode.poll():
                 return {'CANCELLED'}
             if not active(ctx) and 'FINISHED' not in bpy.ops.axismeld.cad_mode(enable=True, source=_source(ctx)):
                 return {'CANCELLED'}
@@ -167,7 +181,11 @@ class AXISMELD_OT_cad_open(Operator):
 
 def draw_entry(layout, context):
     row = layout.row()
-    row.enabled = menubar_runtime.resolve_source(context) is not None
+    source = menubar_runtime.resolve_source(context)
+    row.enabled = False
+    if source:
+        with menubar_runtime._override(source):
+            row.enabled = bpy.ops.axismeld.cad_mode.poll()
     op = row.operator('axismeld.cad_open', text=_t(context, 'CAD Tools', 'CAD 工具'),
                       icon='CURVE_NCURVE', translate=False)
     op.token = menubar_runtime.source_token(context)
@@ -258,7 +276,9 @@ class AXISMELD_OT_cad_command(Operator):
             if not context.active_object or 'nproto_cage_of' not in context.active_object:
                 return {'CANCELLED'}
             origin = cad_hotbox._selection_key(context)
-            result = getattr(bpy.ops.nproto, self.key)()
+            # Both exits delete the cage. Commit an object-mode step so undo
+            # can reload its edit data before decoding earlier mesh edits.
+            result = getattr(bpy.ops.nproto, self.key)('EXEC_DEFAULT', True)
             if 'FINISHED' in result:
                 activate(context)
                 cad_hotbox.restore(context, origin)
@@ -360,6 +380,9 @@ class VIEW3D_MT_axismeld_cad_modify(_CADMenu, Menu):
         layout.operator('view3d.snap_cursor_to_center')
         if cad_runtime.available():
             layout.operator('nproto.measure', icon='DRIVER_DISTANCE')
+            if hasattr(context.window_manager, 'axismeld_cad_live_measurements'):
+                layout.prop(context.window_manager, 'axismeld_cad_live_measurements',
+                            text=_t(context, 'Live Surface and Solid Measurements', '实时测量曲面和实体'), translate=False)
             layout.operator('nproto.continuity')
             layout.operator('nproto.section_add')
         elif context.mode in {'OBJECT', 'EDIT_CURVE', 'EDIT_SURFACE'}:

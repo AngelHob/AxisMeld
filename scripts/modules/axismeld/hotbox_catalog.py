@@ -267,7 +267,7 @@ def _catalog():
 _DEFAULT_CATALOG = _catalog()
 
 
-def direct_catalog(root, companion):
+def direct_catalog(root, companion, *, include_empty_rmb=False):
     """Isolate a single marking menu while preserving the native group order.
 
     Only the catalog templates are shared. Mutable choices, option cells and
@@ -284,7 +284,10 @@ def direct_catalog(root, companion):
         elif group['id'] == 'internal' and root is not None:
             marking = next(i for i in group['children'] if i['id'] == 'internal.marking')
             ring = next(i for i in marking['children'] if i['id'] == root)
-            children = [dict(marking, children=[deepcopy(ring)])]
+            rings = [_copy_template(ring)]
+            if include_empty_rmb:
+                rings.append(empty_menu(_node))
+            children = [dict(marking, children=rings)]
         menus.append(dict(group, children=children))
     return menus
 

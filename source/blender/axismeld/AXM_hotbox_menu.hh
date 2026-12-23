@@ -117,6 +117,7 @@ struct MenuRect {
   std::string owner;       // List owner for independent cascade navigation.
   int column = 0;          // Native backdrop identity; columns never share a hull.
   bool tear_off = false;   // Virtual @tear: row. Resolve the menu through owner.
+  std::array<int, 2> compass = {};  // Signed slot before splitting Options or fitting the display.
 };
 struct MenuScrollBounds {
   /* Displayed native list page, independent of a stale caller-owned offset. */
@@ -207,18 +208,21 @@ const MenuRect *hit_menu_rect(const MenuLayout &layout, float x, float y);
 bool retract_marking_list(MenuLayout &layout,
                           std::vector<std::string> &open_path,
                           float x,
-                          float y);
-/* Closest visible direction rectangle, including disabled occlusion; never native lists. */
+                          float y,
+                          const std::array<float, 2> *gesture_origin = nullptr);
+/* Current 45-degree sector, including disabled occlusion; never native lists. */
 const MenuRect *nearest_marking_rect(const MenuLayout &layout, float x, float y,
                                     const std::array<float, 2> *gesture_origin = nullptr);
 /* Current radial owner only; preserves visible/disabled/gap candidates. Never native lists.
  * Callers still own original-press cancellation and center-return state transitions. */
 const MenuRect *hit_marking_menu_rect(const MenuLayout &layout, std::string_view owner,
-                                    float x, float y);
+                                    float x, float y,
+                                    const std::array<float, 2> *gesture_origin = nullptr);
 /* Before a personal page is drawn, a blind stroke ignores only its lower list.
  * The caller retains the original press dead zone and center-return handling. */
 const MenuRect *hit_personal_direction(const MenuLayout &layout, std::string_view owner,
-                                       float x, float y);
+                                       float x, float y,
+                                       const std::array<float, 2> *gesture_origin = nullptr);
 bool hotbox_command_closes(std::string_view command);
 /* Compact view labels used only when full labels and the Style tail cannot fit. */
 std::string_view hotbox_view_short_label(std::string_view command);

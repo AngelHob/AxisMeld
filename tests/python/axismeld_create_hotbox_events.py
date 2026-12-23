@@ -111,7 +111,8 @@ def suite():
                 outer[direction] = (targets[direction][0], (min(win.height - 2, y) - cy) / scale)
             else:
                 x = ring['center'][0] + (280 if 'E' in direction else -280) * scale
-                outer[direction] = ((x - cx) / scale, targets[direction][1])
+                y = (150 if 'N' in direction else -150) if len(direction) == 2 else 0
+                outer[direction] = ((x - cx) / scale, y)
         return ring
 
     def begin(trigger='RIGHTMOUSE', required_shift=True, required_ctrl=False):

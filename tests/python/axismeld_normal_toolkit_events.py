@@ -19,6 +19,8 @@ assert not bpy.app.online_access and __debug__
 
 
 def suite():
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     ctx = bpy.context
     win = ctx.window
     view = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)

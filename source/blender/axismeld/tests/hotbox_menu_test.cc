@@ -853,52 +853,88 @@ TEST(axismeld_hotbox_menu, StandaloneToolDirectionsAndNativeChildOwnership)
   EXPECT_EQ(hit_menu(child, west.x + west.width / 2, west.y + 12), "");
 }
 
-TEST(axismeld_hotbox_menu, VisibleDirectionEdgesKeepNearestButtonAndDisabledOcclusion)
+TEST(axismeld_hotbox_menu, ViewsDirectionsFollowRaysIncludingHiddenCameraAndFittedEdges)
 {
   const auto snapshot = default_snapshot();
-  auto widths = measured(snapshot);
-  visit(snapshot.menus, [&](const MenuNode &node) { widths[node.id] = node.label.size() * 7.0f; });
+  const auto widths = measured(snapshot);
   for (const std::array<float, 2> origin :
        {std::array<float, 2>{960, 540}, {20, 20}, {1900, 1060}}) {
     const auto layout = layout_menu(snapshot, 1920, 1080, origin[0], origin[1],
                                     {"center", "views"}, {}, widths, &origin);
     ASSERT_TRUE(layout.supported);
+    const auto &center = layout.return_regions.back();
+    const float cx = center.x + center.width / 2, cy = center.y + center.height / 2;
     for (const std::string id : {"views.left", "views.back", "views.bottom", "views.camera"}) {
       const auto *item = view_reference_rect(layout, id);
       ASSERT_NE(item, nullptr);
       const bool left = id == "views.left" || id == "views.back";
-      for (const float extension : {0.5f, 4.0f, 8.0f, 64.0f, 256.0f}) {
-        const float x = left ? item->x - extension : item->x + item->width + extension;
-        const auto *nearest = nearest_marking_rect(layout, x, item->y + item->height / 2);
-        ASSERT_NE(nearest, nullptr);
-        EXPECT_EQ(nearest->id, id);
-        EXPECT_EQ(nearest->interactive, item->interactive);
-      }
       const bool upper = id == "views.left" || id == "views.camera";
-      const auto *vertical = nearest_marking_rect(
-          layout, item->x + item->width / 2, item->y + (upper ? 150 : -150));
-      ASSERT_NE(vertical, nullptr);
-      EXPECT_EQ(vertical->id, id);
+      for (const float distance : {36.0f, 50.0f, 80.0f, 256.0f}) {
+        const auto *hit = nearest_marking_rect(
+            layout, cx + (left ? -distance : distance), cy + (upper ? distance : -distance));
+        ASSERT_NE(hit, nullptr);
+        EXPECT_EQ(hit->id, id);
+        EXPECT_EQ(hit->interactive, item->interactive);
+      }
     }
     EXPECT_EQ(nearest_marking_rect(layout, NAN, 0), nullptr);
-    for (const auto &center : layout.return_regions) {
-      if (center.id == "views") {
-        for (const float distance : {23.0f, 24.0f, 25.0f}) {
-          EXPECT_EQ(nearest_marking_rect(layout, center.x + center.width / 2 + distance,
-                                        center.y + center.height / 2), nullptr);
-        }
+    for (const float distance : {23.0f, 24.0f, 25.0f}) {
+      EXPECT_EQ(nearest_marking_rect(layout, cx + distance, cy), nullptr);
+    }
+    EXPECT_EQ(nearest_marking_rect(layout, origin[0] + 12, origin[1], &origin), nullptr);
+    EXPECT_EQ(nearest_marking_rect(layout, origin[0] + 15, origin[1], &origin), rect(layout, "views.side"));
+    EXPECT_EQ(nearest_marking_rect(layout, origin[0] + 15, origin[1] + 15, &origin),
+              view_reference_rect(layout, "views.camera"));
+    const auto *east = nearest_marking_rect(layout, origin[0] + 90, origin[1], &origin);
+    ASSERT_NE(east, nullptr);
+    EXPECT_EQ(east->id, "views.side");
+  }
+}
+
+TEST(axismeld_hotbox_menu, ComponentsUseOneSectorAtAllLengthsAndRestartAtTheUVTurn)
+{
+  const auto snapshot = default_snapshot();
+  const std::string owner = "context.components", uv = owner + ".uv";
+  auto widths = measured(snapshot);
+  for (const float label : {35.0f, 180.0f}) {
+    widths[owner + ".edge"] = label;
+    widths[owner + ".object"] = label;
+    const auto layout = layout_menu(snapshot, 1920, 900, 960, 450, {owner}, {}, widths, nullptr, owner);
+    ASSERT_TRUE(layout.supported);
+    const auto &center = layout.return_regions.back();
+    EXPECT_FLOAT_EQ(center.x + center.width / 2, 960);
+    EXPECT_FLOAT_EQ(center.y + center.height / 2, 450);
+    const auto pick = [&](float x, float y) {
+      return hit_marking_menu_rect(layout, owner, 960 + x, 450 + y);
+    };
+    EXPECT_EQ(pick(0, 0), nullptr);
+    EXPECT_EQ(pick(15, 15), nullptr);
+    for (const float d : {36.0f, 50.0f, 80.0f, 300.0f}) {
+      EXPECT_EQ(pick(d, d), rect(layout, owner + ".object"));
+      EXPECT_EQ(pick(0, d), rect(layout, owner + ".edge"));
+      const auto *gap = pick(-d, d);
+      ASSERT_NE(gap, nullptr);
+      EXPECT_FALSE(gap->interactive);
+    }
+    EXPECT_EQ(pick(41, 100), rect(layout, owner + ".edge"));
+    EXPECT_EQ(pick(42, 100), rect(layout, owner + ".object"));
+    EXPECT_EQ(pick(100, 42), rect(layout, owner + ".object"));
+    EXPECT_EQ(pick(100, 41), rect(layout, uv));
+    for (const float dx : {80.0f, 125.0f, 420.0f}) {
+      ASSERT_EQ(pick(dx, 0), rect(layout, uv));
+      const auto ring = layout_menu(snapshot, 1920, 900, 960, 450, {owner, uv}, {}, widths,
+                                    nullptr, owner, {}, {{uv, {960 + dx, 450}}});
+      ASSERT_TRUE(ring.supported);
+      ASSERT_EQ(ring.return_regions.size(), 2);
+      const auto &turn = ring.return_regions.back();
+      EXPECT_FLOAT_EQ(turn.x + turn.width / 2, 960 + dx);
+      EXPECT_FLOAT_EQ(turn.y + turn.height / 2, 450);
+      EXPECT_EQ(hit_marking_menu_rect(ring, uv, 960 + dx, 450), nullptr);
+      for (const float dy : {36.0f, 50.0f, 80.0f, 260.0f}) {
+        EXPECT_EQ(hit_marking_menu_rect(ring, uv, 960 + dx, 450 - dy), rect(ring, uv + ".shell"));
+        EXPECT_EQ(hit_marking_menu_rect(ring, owner, 960 + dx, 450 - dy), nullptr);
       }
     }
-  }
-  for (const std::array<float, 2> origin :
-       {std::array<float, 2>{0, 0}, {1919, 0}, {0, 1079}, {1919, 1079}}) {
-    const auto layout = layout_menu(snapshot, 1920, 1080, origin[0], origin[1],
-                                    {"center", "views"}, {}, widths, &origin);
-    ASSERT_TRUE(layout.supported);
-    const float x = origin[0] + (origin[0] == 0 ? 90 : -90);
-    EXPECT_EQ(nearest_marking_rect(layout, x, origin[1], &origin), nullptr);
-    EXPECT_EQ(nearest_marking_rect(layout, origin[0] + (origin[0] == 0 ? 15 : -15),
-                                  origin[1] + (origin[1] == 0 ? 15 : -15), &origin), nullptr);
   }
 }
 
@@ -1004,7 +1040,9 @@ TEST(axismeld_hotbox_menu, ToolReferenceUsesContentWidthsAndInsetDiagonalRows)
       const auto &west = *rect(layout, root + ".world");
       const auto &northwest = *rect(layout, root + ".object");
       EXPECT_FLOAT_EQ(northwest.x + northwest.width - west.x - west.width, 16);
-      EXPECT_FLOAT_EQ(northwest.y - west.y, 28);
+      EXPECT_GE(northwest.y - west.y, 28);
+      EXPECT_EQ(hit_marking_menu_rect(layout, root, northwest.x + northwest.width / 2,
+                                      northwest.y + northwest.height / 2), &northwest);
     }
   }
 }
@@ -1087,7 +1125,12 @@ TEST(axismeld_hotbox_menu, EveryRadialMatchesViewsHorizontalClearanceAndCenterCa
             const float row_center = item->y + item->height / 2;
             const bool vertical = node.direction == "N" || node.direction == "S";
             const bool horizontal = node.direction == "W" || node.direction == "E";
-            EXPECT_FLOAT_EQ(std::abs(row_center - cy), vertical ? 56 : horizontal ? 0 : 28);
+            if (horizontal) {
+              EXPECT_FLOAT_EQ(row_center, cy);
+            }
+            else {
+              EXPECT_GE(std::abs(row_center - cy), vertical ? 56 : 28);
+            }
             EXPECT_GE(item->x, 12);
             EXPECT_LE(combined.x + combined.width, size[0] - 12);
             EXPECT_GE(item->y, 12);
@@ -1307,7 +1350,7 @@ TEST(axismeld_hotbox_menu, WideRadialChildCenterAndOutwardHitsIgnoreHiddenAncest
   }
 }
 
-TEST(axismeld_hotbox_menu, RadialOutwardHitsRetainDisplayedRowsAndDisabledTargets)
+TEST(axismeld_hotbox_menu, RadialOutwardHitsRetainRaysAndDisabledTargets)
 {
   const auto snapshot = default_snapshot();
   auto widths = measured(snapshot);
@@ -1322,18 +1365,20 @@ TEST(axismeld_hotbox_menu, RadialOutwardHitsRetainDisplayedRowsAndDisabledTarget
       const auto &center = layout.return_regions.back();
       const float cx = center.x + center.width / 2;
       for (const auto &item : layout.rects) {
-        if (item.companion) { continue; }
+        if (!item.direction_label) { continue; }
         const float middle = item.x + item.width / 2;
         if (std::abs(middle - cx) < 1) {
           continue;
         }
         for (const float extension : {0.5f, 8.0f, 64.0f, 256.0f}) {
-          const float x = middle < cx ? item.x - extension : item.x + item.width + extension;
-          const auto *hit = hit_marking_menu_rect(layout, owner, x, item.y + 12);
+          const float cy = center.y + center.height / 2;
+          const float x = middle + std::copysign(extension, middle - cx);
+          const float y = cy + (item.y + item.height / 2 - cy) * ((x - cx) / (middle - cx));
+          const auto *hit = hit_marking_menu_rect(layout, owner, x, y);
           const bool covered = std::any_of(layout.occlusion_regions.begin(), layout.occlusion_regions.end(),
               [&](const MenuRect &region) {
                 return x >= region.x && x <= region.x + region.width &&
-                       item.y + 12 >= region.y && item.y + 12 <= region.y + region.height;
+                       y >= region.y && y <= region.y + region.height;
               });
           if (covered) {
             EXPECT_EQ(hit, nullptr) << item.id;
@@ -1457,15 +1502,20 @@ TEST(axismeld_hotbox_menu, RadialHitUsesCurrentCenterAndNeverAnOpenNativeList)
   const auto &center = child.return_regions.back();
   EXPECT_EQ(hit_marking_menu_rect(child, "tools.move.axis", center.x + 21, center.y + 21),
             nullptr);
-  const auto *east = rect(child, "tools.move.axis.rotation");
-  ASSERT_NE(east, nullptr);
-  const float x = east->x + east->width + 100, y = east->y + 12;
+  const auto *rotation = rect(child, "tools.move.axis.rotation");
+  ASSERT_NE(rotation, nullptr);
+  const float x = rotation->x + rotation->width + 100;
+  const float y = center.y + center.height / 2 + x - (center.x + center.width / 2);
+  const auto *gap = hit_marking_menu_rect(child, "tools.move.axis", x, rotation->y + 12);
+  ASSERT_NE(gap, nullptr);
+  EXPECT_EQ(gap->id, "@gap:tools.move.axis:E");
+  EXPECT_FALSE(gap->interactive);
   // A hidden ancestor center may overlap a child's outward region. It is not
   // the active dead zone (including when an ancestor happened to be Views).
   child.return_regions.front() = {"views", x - 10, y - 10, 20, 20, 1};
   const auto *outward = hit_marking_menu_rect(child, "tools.move.axis", x, y);
   ASSERT_NE(outward, nullptr);
-  EXPECT_EQ(outward->id, east->id);
+  EXPECT_EQ(outward->id, rotation->id);
   EXPECT_EQ(hit_marking_menu_rect(child, "tools.move", x, y), nullptr);
 
   const auto native = layout_menu(snapshot, 1200, 800, 600, 400,
@@ -1543,8 +1593,15 @@ TEST(axismeld_hotbox_menu, SoftHardEdgeRingsMatchInObjectAndEdgeMode)
 TEST(axismeld_hotbox_menu, ListCenterReturnDoesNotReleaseOntoRefittedCompanion)
 {
   const auto snapshot = directional_list_snapshot();
-  const auto widths = measured(snapshot);
+  auto widths = measured(snapshot);
   const std::string root = "context.modeling_object";
+  // Deliberately force a single column. Normal-width labels can now wrap
+  // below the original press without exposing a command at the return point.
+  for (auto &[id, width] : widths) {
+    if (id.starts_with("context.modeling_object_menu.")) {
+      width = 1100;
+    }
+  }
   std::vector<std::string> path{root, root + ".normals"};
   const auto layout = [&]() {
     return layout_menu(snapshot, 1600, 1200, 800, 220, path, {}, widths, nullptr, root);
@@ -1660,7 +1717,7 @@ TEST(axismeld_hotbox_menu, DirectionalListsResumeVisibleSiblingsIncludingOuterSt
         ASSERT_NE(button, nullptr);
         ASSERT_TRUE(button->retained_only);
         const float x = button->x + button->width / 2 + (outer ? (components ? 280 : -280) : 0);
-        const float y = button->y + button->height / 2;
+        const float y = button->y + button->height / 2 + (outer && components ? 200 : 0);
         ASSERT_EQ(hit_menu_rect(layout, x, y), nullptr);
         const auto before = path;
         for (const MenuRect &r : layout.rects) {
@@ -1702,7 +1759,9 @@ TEST(axismeld_hotbox_menu, ReturningFromDirectionalListsDoesNotStealOtherTargets
   ASSERT_TRUE(layout.supported);
   ASSERT_FALSE(layout.marking_gaps.empty());
   const auto missing = layout.marking_gaps.front();
-  EXPECT_FALSE(retract_marking_list(layout, path, missing.x + 12, missing.y + 12));
+  EXPECT_FALSE(retract_marking_list(layout, path, missing.x + missing.width / 2,
+                                    missing.y + missing.height / 2));
+  EXPECT_EQ(path.size(), 2u);
   const auto *uv = rect(layout, "context.components.uv");
   ASSERT_NE(uv, nullptr);
   EXPECT_FALSE(retract_marking_list(layout, path, 1550, uv->y + 12));
@@ -1714,6 +1773,10 @@ TEST(axismeld_hotbox_menu, ReturningFromDirectionalListsDoesNotStealOtherTargets
   const auto *target = rect(layout, multi->id);
   ASSERT_NE(target, nullptr);
   const float x = target->x + 12, y = target->y + 12;
+  // When fitting has moved the ring, use the press point for the return stroke.
+  const std::array<float, 2> shifted_origin{x, y};
+  EXPECT_FALSE(retract_marking_list(layout, path, x, y, &shifted_origin));
+  EXPECT_EQ(path.size(), 2u);
   ASSERT_TRUE(retract_marking_list(layout, path, x, y));
   EXPECT_EQ(hit_menu(layout, x, y), multi->id);
 
@@ -1787,9 +1850,14 @@ TEST(axismeld_hotbox_menu, SelectionMasksKeepDiagonalsAndDisabledButtonsSeparate
   layout.rects.push_back({"faces", 246, 111, 114, 22, 1, true, true});
   layout.rects.push_back({"lines", 262, 139, 84, 22, 1, true, true});
   layout.marking_gaps.push_back({"gap", 70, 111, 84, 22, 1, false, true});
+  layout.rects[0].compass = {0, -1};
+  layout.rects[1].compass = {1, -1};
+  layout.rects[2].compass = {1, 0};
+  layout.marking_gaps[0].compass = {-1, -1};
   const auto pick = [&](float x, float y) { return hit_marking_menu_rect(layout, root, x, y); };
   EXPECT_EQ(pick(200, 150), nullptr);
-  EXPECT_EQ(pick(235, 94), &layout.rects[0]);
+  EXPECT_EQ(pick(220, 94), &layout.rects[0]);
+  EXPECT_EQ(pick(235, 94), &layout.rects[1]);
   EXPECT_EQ(pick(265, 85), &layout.rects[1]);
   EXPECT_EQ(pick(420, -70), &layout.rects[1]);
   EXPECT_EQ(pick(392, 150), &layout.rects[2]);
@@ -1822,8 +1890,12 @@ TEST(axismeld_hotbox_menu, MarkingRowsStayCompactWithLongLabels)
       ASSERT_NE(upper, nullptr);
       ASSERT_NE(lower, nullptr);
       EXPECT_GE(upper->y - middle->y - middle->height, 4);
-      EXPECT_LE(upper->y - middle->y - middle->height, 11);
-      EXPECT_LE(middle->y - lower->y - lower->height, 11);
+      EXPECT_FLOAT_EQ(upper->y - middle->y, middle->y - lower->y);
+      const auto &center = layout.return_regions.back();
+      const float cx = center.x + center.width / 2;
+      const float dx = cx - (upper->x + upper->width / 2);
+      EXPECT_GT(upper->y - middle->y, dx * 0.4142f);
+      EXPECT_LE(upper->y - middle->y, dx * 0.4143f + 10);
     }
   }
 }

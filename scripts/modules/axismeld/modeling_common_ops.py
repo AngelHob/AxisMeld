@@ -157,7 +157,7 @@ class AXISMELD_OT_m3_group(Operator):
         group = None
         try:
             group = bpy.data.objects.new('Group', None)
-            group.empty_display_type = 'PLAIN_AXES'
+            group.empty_display_type = 'GROUP'
             context.scene.collection.objects.link(group)
             group.parent = parent
             center = sum((obj.matrix_world.translation for obj in roots), Vector()) / len(roots)
@@ -994,7 +994,7 @@ CREATORS = {
     **{'SURFACE_' + name.upper(): ('surface.primitive_nurbs_surface_' + name + '_add', {})
        for name in ('curve', 'circle', 'surface', 'cylinder', 'sphere', 'torus')},
     'LOCATOR': ('object.empty_add', {'type': 'PLAIN_AXES'}),
-    'EMPTY_GROUP': ('object.empty_add', {'type': 'PLAIN_AXES'}),
+    'EMPTY_GROUP': ('object.empty_add', {'type': 'GROUP'}),
     'TEXT': ('object.text_add', {}),
     'LATTICE': ('object.add', {'type': 'LATTICE'}),
 }

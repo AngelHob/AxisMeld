@@ -25,6 +25,8 @@ def settle(count=8):
     for _ in range(count): yield
 
 def suite():
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     from bl_ui import space_axismeld_menubar as ui
     from bl_ui import space_axismeld_native_modeling as native_ui
     group_draws=[]

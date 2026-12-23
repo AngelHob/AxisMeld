@@ -37,6 +37,9 @@ def settle(count=5):
 
 
 def suite():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     from axismeld import hotbox_runtime, modeling_tool_entries
 
     win = bpy.context.window

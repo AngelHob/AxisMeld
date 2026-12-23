@@ -696,7 +696,8 @@ static void view3d_main_region_listener(const wmRegionListenerParams *params)
     {
       ED_view3d_axismeld_component_pivot_invalidate(v3d, true);
     }
-    else if ((wmn->category == NC_GEOM &&
+    else if ((wmn->category == NC_SCENE && wmn->data == ND_OB_SELECT) ||
+             (wmn->category == NC_GEOM &&
               (ELEM(wmn->data, ND_SELECT, ND_DATA) || wmn->action == NA_EDITED)) ||
              wmn->category == NC_SCREEN)
     {

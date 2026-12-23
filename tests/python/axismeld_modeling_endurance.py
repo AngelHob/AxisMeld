@@ -128,6 +128,8 @@ def geometry():
 
 
 def run_session(bpy, out, status):
+    from axismeld_scene_fixture import ensure_factory_objects
+    ensure_factory_objects()
     import bmesh
     from bpy_extras.view3d_utils import location_3d_to_region_2d
     from mathutils import Quaternion, Vector
