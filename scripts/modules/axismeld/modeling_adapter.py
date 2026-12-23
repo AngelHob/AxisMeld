@@ -32,6 +32,17 @@ _OBJECT_CONVERSIONS = {
     'mesh.quadrangulate.options': 'object.modeling_quadrangulate_options',
 }
 
+# Shelf redraws resolve these actions repeatedly. Only the immutable declarations
+# are shared. The current targets and poll results still belong to each request.
+_OBJECT_CONVERSION_CALLS = {
+    command: NativeCall(
+        'object.axismeld_object_modeling_action', ('OBJECT',),
+        (('command', target), ('target_uid', '')),
+        invoke=command.endswith('.options') or command == 'mesh.extrude_region',
+    )
+    for command, target in _OBJECT_CONVERSIONS.items()
+}
+
 
 def _mode_command(context, command):
     if context.mode == 'EDIT_MESH' and command in {'mesh.object_unsmooth', 'mesh.object_unsmooth.options'}:
@@ -62,10 +73,8 @@ def resolve(context, command):
         return None
     if context.mode == 'OBJECT' and command == 'mesh.cleanup_selection':
         return NativeCall('object.axismeld_object_cleanup', ('OBJECT',), (('show_options', False),), invoke=True)
-    if context.mode == 'OBJECT' and command in _OBJECT_CONVERSIONS:
-        return NativeCall('object.axismeld_object_modeling_action', ('OBJECT',),
-                          (('command', _OBJECT_CONVERSIONS[command]), ('target_uid', '')),
-                          invoke=command.endswith('.options') or command == 'mesh.extrude_region')
+    if context.mode == 'OBJECT' and command in _OBJECT_CONVERSION_CALLS:
+        return _OBJECT_CONVERSION_CALLS[command]
     if command == 'transform.show_manipulator':
         from .default_manipulator import show_call
         return show_call(context, SPECS[command].calls)

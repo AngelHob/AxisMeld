@@ -21,6 +21,41 @@ class ModelingCacheTest(unittest.TestCase):
         with patch.dict(sys.modules, {'bpy': NS()}):
             spec.loader.exec_module(self.adapter)
 
+    def test_object_conversions_reuse_only_immutable_calls(self):
+        # Draws and dispatch can share a definition, never the target of an edit.
+        context = NS(mode='OBJECT')
+        for command, target in self.adapter._OBJECT_CONVERSIONS.items():
+            with self.subTest(command=command):
+                call = self.adapter.resolve(context, command)
+                self.assertEqual(call.operator, 'object.axismeld_object_modeling_action')
+                self.assertEqual(call.modes, ('OBJECT',))
+                self.assertEqual(call.kwargs, (('command', target), ('target_uid', '')))
+                self.assertEqual(call.invoke, command in {
+                    'mesh.extrude_region', 'mesh.quadrangulate.options', 'normals.harden_by_angle.options',
+                })
+                self.assertTrue(call.undo)
+                self.assertFalse(call.finish_edit)
+                alternate = self.adapter.resolve(NS(mode='EDIT_MESH'), command)
+                self.assertIsNot(alternate, call)
+                self.assertIs(self.adapter.resolve(context, command), call)
+
+    def test_object_shelf_availability_tracks_current_selection(self):
+        context = NS(mode='OBJECT', area=NS(type='VIEW_3D'), region=NS(type='WINDOW'),
+                     scene=NS(is_editable=True), selected_objects=[])
+        targets = NS(snapshot_targets=lambda ctx, cache: tuple(ctx.selected_objects))
+        ops = NS(surface_available=lambda ctx, cmd, items: (bool(items), cmd))
+        with patch.dict(sys.modules, {'axismeld.object_modeling_hotbox': targets,
+                                      'axismeld.object_modeling_ops': ops}):
+            for selection in ([], [object()], []):
+                context.selected_objects = selection
+                for command in ('normals.soften_edges', 'normals.harden_edges', 'normals.harden_by_angle'):
+                    self.assertEqual(self.adapter.available(context, command),
+                                     (bool(selection), self.adapter._OBJECT_CONVERSIONS[command]))
+            self.assertFalse(self.adapter.available(context, 'mesh.extrude_region', invoke=False)[0])
+            context.selected_objects = [object()]
+            context.scene.is_editable = False
+            self.assertFalse(self.adapter.available(context, 'normals.harden_edges')[0])
+
     def test_counts_once_per_snapshot_and_live_without_cache(self):
         visits = []
         class Domain(list):

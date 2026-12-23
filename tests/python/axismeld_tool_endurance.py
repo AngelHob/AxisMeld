@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Check modal handoffs, undo fidelity and resource drift in one Windows GUI process."""
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -8,6 +9,72 @@ from pathlib import Path
 import sys
 import time
 import traceback
+
+
+_ERRORS = ('# backtrace', 'EXCEPTION_ACCESS_VIOLATION', 'EXCEPTION_STACK_OVERFLOW',
+           'Fatal Python error', 'Traceback', 'BLI_assert failed')
+
+
+def _checked_log(path, success, profile):
+    if any(Path(profile).rglob('*.crash.txt')):
+        raise RuntimeError('Unexpected local crash report')
+    text = path.read_text(encoding='utf8', errors='replace')
+    if any(marker in text for marker in _ERRORS) or text.splitlines().count(success) != 1:
+        raise RuntimeError(f'Invalid or incomplete replay log: {path.name}')
+
+
+def _failure(out, profile, state, error):
+    """Keep the runner failure local even when no child exit code was returned."""
+    import shutil
+
+    record = dict(state, status='FAIL', timeNs=time.time_ns(), error=type(error).__name__,
+                  message=str(error), reports=[], lastCompletedRound=0)
+    # --console-crash-handler writes the report to stderr, already retained by the
+    # launcher in window.log or the checkpoint log. Also keep legacy file reports.
+    for path in Path(profile).rglob('*.crash.txt'):
+        if path.is_file() and path.resolve().is_relative_to(Path(profile).resolve()):
+            target = out / 'diagnostics' / path.relative_to(profile)
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, target)
+            except OSError as exc:
+                record.setdefault('copyErrors', []).append(str(exc))
+            else:
+                record['reports'].append(target.relative_to(out).as_posix())
+    log = out / 'window.log'
+    if log.exists():
+        with log.open(encoding='utf8', errors='replace') as stream:
+            for line in stream:
+                fields = line.split()
+                if len(fields) >= 2 and fields[1].isascii() and fields[1].isdigit():
+                    if fields[0] == 'ENDURANCE_GRAPHICS':
+                        record['pid'] = int(fields[1])
+                    elif fields[0] == 'ENDURANCE_ROUND':
+                        record['lastStartedRound'] = int(fields[1])
+    samples = out / 'samples.jsonl'
+    if samples.exists():
+        with samples.open(encoding='utf8', errors='replace') as stream:
+            for line in stream:
+                try:
+                    sample = json.loads(line)
+                    record.update(pid=sample['pid'], lastCompletedRound=sample['round'],
+                                  elapsed=sample['elapsed'])
+                except (ValueError, TypeError, KeyError):
+                    record['incompleteSample'] = True
+                    break
+    (out / 'failure.json').write_text(json.dumps(record, indent=2), encoding='utf8')
+
+
+@contextmanager
+def _diagnostics(out, profile, state):
+    try:
+        yield
+    except BaseException as error:
+        try:
+            _failure(out, profile, state, error)
+        except Exception as diagnostic_error:
+            print('Unable to preserve all diagnostics:', diagnostic_error, file=sys.stderr)
+        raise
 
 
 def launch():
@@ -32,20 +99,22 @@ def launch():
     digest = hashlib.sha256(script.read_bytes()).hexdigest()
     with binary.open('rb') as stream:
         sha = hashlib.file_digest(stream, 'sha256').hexdigest()
-    with tempfile.TemporaryDirectory(prefix='profile-', dir=out) as profile:
+    state = dict(stage='window', log='window.log', binarySha256=sha, scriptSha256=digest)
+    with (tempfile.TemporaryDirectory(prefix='profile-', dir=out) as profile,
+          _diagnostics(out, profile, state)):
         env = isolated_environment(profile)
         env.update(AXISMELD_RUN_DIR=str(out), AXISMELD_RUN_SECONDS=str(args.seconds),
                    AXISMELD_MIN_ROUNDS=str(args.min_rounds))
-        flags = ['--offline-mode', '--disable-autoexec', '--python-exit-code', '1']
+        flags = ['--console-crash-handler', '--offline-mode', '--disable-autoexec', '--python-exit-code', '1']
         command = [str(binary), *flags, '--enable-event-simulate', '--window-geometry', '80', '80', '1420', '850',
                    '--python', str(script)]
         log = out / 'window.log'
         result = run_private(command, env, log, timeout=args.seconds + 180 + 10 * args.min_rounds)
-        text = log.read_text(encoding='utf8', errors='replace')
-        if result['returncode'] or result['foreground'] or 'ENDURANCE_COMPLETE' not in text or 'Traceback' in text:
-            print(text[-1500:])
-            raise SystemExit('Window replay failed')
+        state['window'] = result
+        if result['returncode'] or result['foreground'] or not result['samples']:
+            raise SystemExit('Window replay failed; see window.log')
         samples = [json.loads(line) for line in (out / 'samples.jsonl').read_text().splitlines()]
+        _checked_log(log, f'ENDURANCE_COMPLETE {len(samples)}', profile)
         assert len(samples) >= args.min_rounds and samples[-1]['elapsed'] >= args.seconds
         assert len({s['pid'] for s in samples}) == 1
         assert all(s['round'] == i for i, s in enumerate(samples, 1))
@@ -53,11 +122,12 @@ def launch():
         assert len(copies) >= 2
         for path in copies:
             log = path.with_suffix('.log')
+            state.update(stage='reopen', log=log.name)
             with log.open('wb') as stream:
                 subprocess.run([str(binary), '--background', '--factory-startup', *flags, str(path),
                                 '--python', str(script)], env=env, timeout=120, stdout=stream,
                                stderr=subprocess.STDOUT, check=True)
-            assert 'REOPEN_PASS' in log.read_text(encoding='utf8', errors='replace')
+            _checked_log(log, 'REOPEN_PASS ' + path.name, profile)
     with binary.open('rb') as stream:
         assert sha == hashlib.file_digest(stream, 'sha256').hexdigest()
     metrics = describe(samples)
@@ -194,6 +264,7 @@ def run_session(bpy, out):
     enter_bevel = None
     while True:
         number += 1
+        print('ENDURANCE_ROUND', number, flush=True)
         is_mesh = number % 2 == 0
         start = time.monotonic()
         with override():

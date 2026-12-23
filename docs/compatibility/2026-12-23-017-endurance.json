@@ -1,0 +1,118 @@
+{
+  "status": "FAIL",
+  "projectVersion": "0.1.7",
+  "scope": "Released Windows portable build. Last session interrupted by application crash.",
+  "sourceCommit": "dc66235c233f91347dd27cae4d6e97d218e90a80",
+  "testRevision": "2de5ed8af536697002ae1bc0a1f2758119b7a54b",
+  "archiveSha256": "18caf1131118db608b948cf92e561b1a97cb4bcd003bf71f58647b4d7c4b8aa5",
+  "binarySha256": "e5dc2c17de6c6b9d08af9c8ce2392bb90896479f9b33d2e8496f882c8db719ec",
+  "filesUnchanged": 7486,
+  "generatedBytecode": 1402,
+  "tideFilesUnchanged": 193,
+  "verifiedAttachments": 6,
+  "monitor": {
+    "startUTC": "2026-12-23T12:36:52.7504622Z",
+    "untilUTC": "2026-12-23T13:54:46.4631064Z",
+    "samples": 461,
+    "throughLastComplete": 377,
+    "displayAlerts": 0,
+    "matchedApplicationEvents": 0
+  },
+  "sessions": {
+    "plugin-reuse": {
+      "script": "axismeld_tide_plugins/production_plugins.py",
+      "scriptSha256": "7c38a5d5b233e4ea414bfdbbf21ccbfc0ec0593f38d0597077ee3d43e7634940",
+      "startedUTC": "2026-12-23T12:36:54.162486+00:00",
+      "status": "PASS",
+      "endedUTC": "2026-12-23T12:40:09.044927+00:00",
+      "reportSha256": "5bd4ea780e316458cdb578750a576c5a4245248348416e6fb2d7665a6fed3e5c",
+      "rounds": 240,
+      "files": 1440,
+      "maxCornerError": {
+        "glb": 2.9802322387695312e-08,
+        "fbx": 1.6391277313232422e-07
+      },
+      "finalError": 0
+    },
+    "knife-soak": {
+      "script": "axismeld_knife_soak.py",
+      "scriptSha256": "68cad92dbeadf0c77b4f4b3f26c8b43a3f9f094bc59435171354f871881cc2bb",
+      "startedUTC": "2026-12-23T12:40:09.552704+00:00",
+      "status": "PASS",
+      "endedUTC": "2026-12-23T12:46:18.415458+00:00",
+      "reportSha256": "cf73caf9073996575b9e78cd8d2e32a4bebb5cf58e1edbf9f4ced73b4a90c9b5",
+      "rounds": 120,
+      "states": 641,
+      "history": 641,
+      "restored": 180,
+      "singlePerFinish": 40,
+      "doublePerFinish": 20,
+      "toolAfterQ": "select_box",
+      "toolAfterEsc": "knife"
+    },
+    "model-soak": {
+      "script": "axismeld_modeling_endurance.py",
+      "scriptSha256": "19edd060224fa28f695853395daa0c7e0a025507eb4f254552e3eb8e566f554b",
+      "startedUTC": "2026-12-23T12:46:18.976495+00:00",
+      "status": "PASS",
+      "endedUTC": "2026-12-23T12:49:22.607451+00:00",
+      "reportSha256": "d58747b8a89553cdcff0198c0e029ee63a36444f5192246942e786e0415d23da",
+      "timeSliderTaps": 120,
+      "pairsPerStage": 24,
+      "repetitions": 5,
+      "emptyCases": {
+        "idle": 30,
+        "one-point": 30,
+        "local-undo": 30,
+        "escape": 30
+      },
+      "rounds": 120,
+      "handoffs": 480,
+      "undos": 720,
+      "redos": 360,
+      "copies": 3
+    },
+    "hour": {
+      "script": "axismeld_tool_endurance.py",
+      "scriptSha256": "0d1b52d90ad5f66c8ca5e04d03c7aaa9fec8042c5527c9d339245a51e342f694",
+      "startedUTC": "2026-12-23T12:49:23.184219+00:00",
+      "status": "INCOMPLETE",
+      "completedRounds": 2444,
+      "elapsed": 3067.605,
+      "requiredSeconds": 3600,
+      "lastCompleteUTC": "2026-12-23T13:40:34.807+00:00",
+      "observedOps": {
+        "translate": 2445,
+        "rotate": 2445,
+        "resize": 2444
+      },
+      "failure": "EXCEPTION_ACCESS_VIOLATION",
+      "module": "python313.dll",
+      "scope": "Topbar redraw during Object-mode shelf availability check",
+      "buttonIdentified": false,
+      "causeEstablished": false,
+      "stoppedAfterCrash": true,
+      "autoSaveMarks": 25,
+      "reopenedSeparately": [
+        1,
+        2,
+        241,
+        481,
+        720,
+        960,
+        1200,
+        1439,
+        1679,
+        1919,
+        2159,
+        2399
+      ],
+      "samplesSha256": "bd8381220df0f218b7586a08364540542841faab952e30a3c97e8149660d4b5e",
+      "handoffs": 8554,
+      "undos": 17108,
+      "redos": 8554,
+      "cancels": 2444,
+      "overlaps": 488
+    }
+  }
+}

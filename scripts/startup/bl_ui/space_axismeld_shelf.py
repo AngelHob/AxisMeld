@@ -1980,6 +1980,8 @@ def draw_items(layout, context, source):
     items = pages()[tab]
     row.context_string_set('axismeld_shelf_room', _drop_room(items))
     feedback = _placement_feedback(context, source)
+    # One draw has one source viewport. Capture lazily and retry an empty token.
+    token = ''
     if not items:
         row.label(text=_t(context, 'Middle-drag tools here', '用鼠标中键将工具拖到这里'), icon='ADD')
     for index, item in enumerate(items):
@@ -1996,7 +1998,8 @@ def draw_items(layout, context, source):
             node = _COMMANDS[key]
             kind = node['kind']
             command = node.get('command') or node.get('action_key')
-            token = menubar_runtime.source_token(context)
+            if not token:
+                token = menubar_runtime.source_token(context)
             available, reason = menubar_runtime.available(context, kind, command, token)
             cell = row.row(align=True)
             cell.enabled = available
