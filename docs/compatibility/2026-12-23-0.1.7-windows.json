@@ -1,0 +1,668 @@
+{
+  "developmentTests": {
+    "cases": 176,
+    "correctedAndRetested": 1,
+    "originalLogSha256": "cabaa1cc5b9ee5d777950588fc05a58627c2e1b2f386afab83ee7d7a0ad746e2",
+    "correctedLogSha256": "43d218d62e409b71cd4596a370a1e68bc6a2d78259770560a83c9b69b202e084"
+  },
+  "site": {
+    "records": 614,
+    "sha256": "fdf49ed27bfc2a97b4e5e2c4ed5ac8d2f186e786f065fb54cee639480065e4e9",
+    "localBrowserChecks": 14,
+    "published": false,
+    "previous": 602,
+    "added": 12,
+    "historicalResultsPreserved": 47
+  },
+  "usedProfile": {
+    "usedPortable": true,
+    "oldPyc": 1142,
+    "changedOrNewPyc": 1353,
+    "afterUpgrade": 1353,
+    "preferencePreserved": true,
+    "coldCadOpen": true,
+    "reinstall": true,
+    "privateRegistrationRemoved": true
+  },
+  "state": "PASS",
+  "scope": "Local preview checks only",
+  "publicRelease": false,
+  "interfaceComparison": "原始对照程序返回 1。逐项复核发现，减少的 27 个菜单标识全部来自 #88 指定的 8 个未接入文件传送入口、子项与分隔线。2007 个已绑定菜单目标保持一致。命令增加漫游。快捷键声明移除关联复制的 Ctrl+Shift+D，改绑特殊复制，另增加漫游、前后布局和细分副本及其选项。关联复制命令保留。",
+  "inventoryDelta": {
+    "rawExit": 1,
+    "initialReview": "Expected File menu removals, initially missed the deliberate shortcut reassignment. Rechecked both complete inventories offline.",
+    "removed": {
+      "menu_ids": [
+        "maya.common.file.adobe_r_after_effects_r_live_link",
+        "maya.common.file.assign_offline_file",
+        "maya.common.file.atom",
+        "maya.common.file.atom.create_atom_template",
+        "maya.common.file.atom.export_animation",
+        "maya.common.file.atom.import_animation",
+        "maya.common.file.export_to_offline_file",
+        "maya.common.file.game_exporter",
+        "maya.common.file.send_to_3ds_max",
+        "maya.common.file.send_to_3ds_max.add_to_current_scene",
+        "maya.common.file.send_to_3ds_max.select_previously_sent_objects",
+        "maya.common.file.send_to_3ds_max.send_as_new_scene",
+        "maya.common.file.send_to_3ds_max.separator_d54de6c865",
+        "maya.common.file.send_to_3ds_max.update_current_scene",
+        "maya.common.file.send_to_unity",
+        "maya.common.file.send_to_unity.all",
+        "maya.common.file.send_to_unity.selection",
+        "maya.common.file.send_to_unity.set_unity_project",
+        "maya.common.file.send_to_unreal",
+        "maya.common.file.send_to_unreal.all",
+        "maya.common.file.send_to_unreal.selection",
+        "maya.common.file.send_to_unreal.set_unreal_project",
+        "maya.common.file.separator_44194a0ce8",
+        "maya.common.file.separator_99147d7272",
+        "maya.common.file.separator_adbcf2ae37",
+        "maya.common.file.separator_d6c98a438b",
+        "maya.common.file.separator_f3a43216bd"
+      ],
+      "shortcuts": [
+        "('edit.duplicate_linked', 'D', True, False, True, False)"
+      ]
+    },
+    "added": {
+      "commands": [
+        "view.walk"
+      ],
+      "shortcuts": [
+        "('edit.duplicate_special', 'D', True, False, True, False)",
+        "('panel.next_arrangement', 'RIGHT_BRACKET', False, False, True, False)",
+        "('panel.previous_arrangement', 'LEFT_BRACKET', False, False, True, False)",
+        "('surface.subdiv_copy', 'ACCENT_GRAVE', False, True, False, False)",
+        "('surface.subdiv_copy.options', 'ACCENT_GRAVE', False, True, True, False)",
+        "('view.walk', 'X', False, True, False, False)"
+      ]
+    }
+  },
+  "projectVersion": "0.1.7",
+  "tag": "axismeld-0.1.7-preview",
+  "sourceCommit": "dc66235c233f91347dd27cae4d6e97d218e90a80",
+  "installerSourceCommit": "dc66235c233f91347dd27cae4d6e97d218e90a80",
+  "previousBuildId": "axismeld-0.1.6-preview",
+  "previousSourceCommit": "3fcb3ff4dda7c6cf809d4f627199c5f821c4e1b1",
+  "cad": {
+    "runtimeSha256": "a046a4a3443d7518f45198f59fa641b1698e2f0204be6d1a87914d75feb21231",
+    "sourceFile": "AxisMeld-0.1.7-CAD-Sources.zip",
+    "sourceSha256": "9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc",
+    "sourceFiles": 1327,
+    "runtimeFiles": 143,
+    "runtimeBytes": 19135698,
+    "kernelSha256": "808fa33769e866f18b595d0af6f60e76578f7c99139eb58a9905eaa3b422d5b7",
+    "pointer": {
+      "sha256": "7d224db28ba80dfe1ade8e4188fbebcac90cdc0ff697d3aa62c5462b50d1df15",
+      "simulated": true,
+      "area": "3D Viewport",
+      "steps": [
+        "mode",
+        "enter",
+        "tools",
+        "sidebar",
+        "exit"
+      ]
+    },
+    "coldOpen": {
+      "passed": true,
+      "sha256": "58f3984c0b56ed8fcfb3aab8bc852095ac2ab25c9cac723fa19678965afa6d9d",
+      "unmanagedPyc": 1417
+    },
+    "extensionRequired": false,
+    "geometrySha256": "e35f816e33c9d1b3ec3f1cec57a64ec4b78754281f538b1e65ead8dd55a9963d",
+    "partialWriteProtected": [
+      "STEP",
+      "IGES"
+    ],
+    "volume": {
+      "solid": 1.80000002682209,
+      "imported": 1.800000026822088,
+      "iges": 1.800000026822088
+    }
+  },
+  "executable": "AxisMeld.exe",
+  "binarySha256": "e5dc2c17de6c6b9d08af9c8ce2392bb90896479f9b33d2e8496f882c8db719ec",
+  "manifestSha256": "a1aa79295d6b8b635e0195144048e9c6baae9865927445e31436fe7d1e295a97",
+  "assets": {
+    "AxisMeld-0.1.7-preview-windows-x64.zip": {
+      "bytes": 390101614,
+      "sha256": "18caf1131118db608b948cf92e561b1a97cb4bcd003bf71f58647b4d7c4b8aa5"
+    },
+    "AxisMeld-0.1.7-preview-windows-x64.zip.sha256": {
+      "bytes": 105,
+      "sha256": "e8923009b0aa0a8a7df0322a11d05c8976a394510ea06dfda281933b1abebe39"
+    },
+    "AxisMeld-0.1.7-Setup.exe": {
+      "bytes": 391127552,
+      "sha256": "23137e5326277aa6ad155f4b7cf0cec2410f8d390878aae81a063f8b78d2a1bf"
+    },
+    "AxisMeld-0.1.7-Setup.exe.sha256": {
+      "bytes": 91,
+      "sha256": "2997fdd52ab7f0b1cd6bed8b9503c820b78e35682df15530e13b80ae09b1024a"
+    },
+    "AxisMeld-0.1.7-CAD-Sources.zip": {
+      "bytes": 13564428,
+      "sha256": "9ee44119ff77f37f91d7c78348edbc9794b5d48d3d63cdb1a7aa059c54544afc"
+    },
+    "AxisMeld-0.1.7-CAD-Sources.zip.sha256": {
+      "bytes": 97,
+      "sha256": "043940109cf308666326a87aafb3fcf6f61ae4d460200399574dfd4f9f212e45"
+    }
+  },
+  "files": 7486,
+  "resources": 952,
+  "licenses": 30,
+  "pythonScripts": 1655,
+  "build": {
+    "generator": "Visual Studio 18 2026",
+    "cmake": "cmake version 4.3.1-msvc1",
+    "windowsLibraryCommit": "aa0c5db72fa9488bb685bdddbede780d19f483f5",
+    "optix": true,
+    "assertRelease": false,
+    "cyclesNativeOnly": false,
+    "nativeTests": [
+      "editor_hotbox_icons_hotbox_icons",
+      "editor_hotbox_hotbox_model",
+      "axismeld_hotbox_menu",
+      "axismeld_hotbox_state",
+      "editor_isolate_axismeld_isolate",
+      "editor_masked_copy_axismeld_masked_copy"
+    ]
+  },
+  "testHelpers": {
+    "tools/axismeld/installer/Maintenance.cs": [
+      "c9ca45127e0f902a203ad8dda9b2bc50a7f4a289",
+      "a9ec001b37392160b66ce9f82cf5d2e538b28b20ed79a177f49a44883dbb4828"
+    ],
+    "tests/python/axismeld_native_sidebar_events.py": [
+      "533de2ca742fc5fd8a2061d85f6712dd8e0a51c8",
+      "161afacea8b02291984247c98c7effd1046ee4e3579ac2e0fee49f9f26d412eb"
+    ],
+    "tests/python/axismeld_cad_runtime.py": [
+      "f5a25c2d1614bd0a6cb00705b789fe114a52d737",
+      "5b80c869289ac7323d2b2f3ba5dc58cafa42509d2df49399df3d2890b3e9e51a"
+    ],
+    "tests/python/axismeld_cad_mode.py": [
+      "b5877685253019f1e53fd44cb66ffdd390b9fe29",
+      "41d352caa24726ef01386d2401b55784d289c9734d62ceb1bb2a7c424130fdde"
+    ],
+    "tests/python/axismeld_nurbs_integration.py": [
+      "7908d9e137a8b1f72413fc13dff9e3f0821c498a",
+      "eb2fa8e629a5ae1546d8ed1f5825e7713a69a40e98fff2a6e5aefa5936a74c7c"
+    ],
+    "tests/python/axismeld_nurbs_proto.py": [
+      "47a4232abd91607e992e76e8b7d17447788d06d9",
+      "81eb24b3d2a755a00ec360db6bc2bec9f96388f0a0ebb3de8f02d887e05256ea"
+    ],
+    "tests/python/axismeld_nurbs_canopy.py": [
+      "43409eb9f8b7bb8f6693b6589d9e4c4b004e5e29",
+      "52be124db0c9be25779fd8cbbe56d06e8f5819dcb6ac6ac40b42ea22bce9e1bb"
+    ],
+    "tests/python/axismeld_nurbs_events.py": [
+      "e5d25232317cc4ef80971de4ac3dd50da67ac9da",
+      "dd8ea9fa0bb1482a0f649f0324fc97fb22857e706e73068025dc9261a2159765"
+    ],
+    "tools/axismeld/verify_windows_build.ps1": [
+      "2e533461ee941b8b5e88969989c81a89c387dee5",
+      "cb65807feeda84b54277d4d34f6ec1c3b3f52bc7394e8274f2ac9fe950625605"
+    ]
+  },
+  "fixtureUpdates": {
+    "tool-handoff": {
+      "initialSha256": "2ac11541236d2dc15c7127f83d3da697610d38d817b4e4074a6045adbd0516e1",
+      "initial": "The old test expected K to activate the knife. The circle tool stayed active as requested.",
+      "fixtureCommit": "8a8f826f910860d167bb8e013b21891452be9145",
+      "changed": [
+        "docs/development/2026-12-23-017-live-keys.md",
+        "tests/python/axismeld_tool_handoff_events.py",
+        "tests/python/axismeld_knife_return_events.py",
+        "tests/python/axismeld_tool_modifier_events.py",
+        "tests/python/axismeld_unified_input_events.py",
+        "tests/python/axismeld_plugin_menu.py"
+      ],
+      "packageChanged": false
+    },
+    "tools-modifiers": {
+      "initialSha256": "8cd516828fdf40ec414aed6e6e1b8a6f5b967a87c25654dcc5c5b1a537e9c01f",
+      "initial": "The former test expected the menu to close on keyboard release with the mouse held. The new contract requires continued retargeting.",
+      "fixtureCommit": "c230abe1c49ca3fe5e754818afb0eb850826013c",
+      "packageChanged": false
+    },
+    "unified-input": {
+      "initialSha256": "c84dca5f0aa812ef9954cb6e4024127d66be457acbfa10499c39ce871f27b9d1",
+      "initial": "The former test used idle Enter for rename. Exercise the same native widget via a temporary F18 mapping and verify idle Enter is clear.",
+      "fixtureCommit": "1c731a2102b5a355d9c88a52b057999b2e0b3b79",
+      "packageChanged": false
+    },
+    "plugin": {
+      "initialSha256": "3e7bd69e767de01727681fa263edfca9f875579d9664a22dd637a490cb23be9d",
+      "initial": "The former test used the cleared APP binding. Verify the native mesh menu in Maya using View and native right-click in Blender.",
+      "fixtureCommit": "0a17a028f89e3c02aa6533c45202ce6e3413e541",
+      "packageChanged": false
+    }
+  },
+  "windowsAppId": "axismeld.5.4",
+  "identityTests": [
+    "auto",
+    "explicit",
+    "different",
+    "bad"
+  ],
+  "guiSessions": {
+    "verifiedGuiCount": 9
+  },
+  "factory": "PASS",
+  "windowsIdentity": "PASS",
+  "guiLogSha256": {
+    "tool-handoff": "b701fa23d209c3a3a4c695822811e2d77e3bfddc79a7b22d4b6fd474a41331a5",
+    "knife-return": "6f04ffb7b89fe7c70a45d93f9867ae63f6ad6b32df9c3dff1a2f8417c1aef45d",
+    "tool-switch": "cbb9f2521007c5532b1c5476826907faf43cb80930c0593e2d7bddef4380b776",
+    "tools-modifiers": "d616fd6191dce476ce868238ed8da996f79ebf2280d77b997eb4d17fb89caffe",
+    "gesture-handoff": "1dae2f184a19aab92862aba3eaad60e255ff90b068431c8909d39badd03b33dc",
+    "tool-entry": "e07142f4bc2b9bbac135e8dd9c4d1cc7ff3901e2b2dc14a44efd8d959cdd7f30",
+    "tool-chain": "3e8aedd51c864dd5c6801f690c3b52e1bdc598ad1152965d373e81c7aa437b87",
+    "unified-input": "7e2a09039a1af9379404ff461bbbf1e7b9b0eaee4e4fad2bdceb40d9a5fcd755",
+    "unified-ui": "fd4f658af09c2198755f2cfe0d74e3dbbd3f6c67f88aa39689cd92064ba78453"
+  },
+  "additionalLogSha256": {
+    "verify3": "1a971d21366f616109aa67fefce1cbcc6b59c52ce6bfd953cdd1acfbe9cda8df",
+    "installer": "38ee37ec2ffa57156866aae9e7f5dd4ed0f9f1f99e9d64cb85cc760c02ed7e3c",
+    "install": "cb579742f934be0e47aa7163612c19371050e83f1960c216833994ed88b550bb",
+    "upgrade": "897b8402c500b147b9e2f78d8b16bc46f0d0db0c62262d159e30d3338ce6d798",
+    "installed-cad": "a8a987c1e226f086e1c56168e69af3aa17e60bc275849dfd256777fdb7b6ba6e",
+    "profile-cache": "9dd8fd0c2ffdfcca064a20bd1c54ffae98d50cdc6e98737b4482a06c29a6b71e",
+    "profile": "9c24aa9f5948767e10a45c53879631781f878082c9ed3c7b7a47675fb73c0168",
+    "layout": "ff6f696fd4113d47170e2cd949bd73f5dfa0a17f667766afd7f00aa5fd32326f",
+    "normals": "340f389081e9642bb11a858ddca1d56da775b38dcd9eeed13212acf16b9bbc5b",
+    "dialogs": "3dfcae087428b24371c1d67ce3fc5f4aa523f9895ffdac2030c7080e01063f4d",
+    "inventory": "89faaeee724ef577aa84a8115f7545c71d57a46319a8bdb787cef360a60d8dc1",
+    "plugin2": "5582cd0c37493f6709a3f134d00e5464727b449f6d4d28eecbe54134219d8858",
+    "startup": "c774bf189613af2ada791f8e6e9fe51da4bcd74cad227fd2d444913ff46ca699"
+  },
+  "uiRunnerSha256": "747c2223c6e4f07e52e8150d5452f94edb1a70918530d5d6aa14eece72d31c74",
+  "inventory": {
+    "commands": {
+      "current": 1731,
+      "previous": 1730,
+      "missing": 0,
+      "added": 1
+    },
+    "menu_actions": {
+      "current": 122,
+      "previous": 122,
+      "missing": 0,
+      "added": 0
+    },
+    "panels": {
+      "current": 24,
+      "previous": 24,
+      "missing": 0,
+      "added": 0
+    },
+    "tools": {
+      "current": 95,
+      "previous": 95,
+      "missing": 0,
+      "added": 0
+    },
+    "shelf": {
+      "current": 2327,
+      "previous": 2327,
+      "missing": 0,
+      "added": 0
+    },
+    "hotbox_commands": {
+      "current": 2071,
+      "previous": 2071,
+      "missing": 0,
+      "added": 0
+    },
+    "menu_ids": {
+      "current": 3804,
+      "previous": 3831,
+      "missing": 27,
+      "added": 0
+    },
+    "menu_entries": {
+      "current": 2007,
+      "previous": 2007,
+      "missing": 0,
+      "added": 0
+    },
+    "shortcuts": {
+      "current": 135,
+      "previous": 130,
+      "missing": 1,
+      "added": 6
+    }
+  },
+  "plugin": {
+    "name": "LoopTools",
+    "version": "4.7.7",
+    "sha256": "ff1ca3b3fff73094379da8b1fa2c1acbc9d88d26b7dfc73bb9de5941a6b50108",
+    "undo": [
+      "Maya",
+      "Blender"
+    ]
+  },
+  "startup": [
+    "legacy",
+    "clean",
+    "compat",
+    "return",
+    "migrate",
+    "open"
+  ],
+  "profileUpgrade": {
+    "presets": [
+      "Maya",
+      "Industry Compatible"
+    ],
+    "steps": [
+      "seed",
+      "upgrade",
+      "restart"
+    ]
+  },
+  "installer": [
+    "protected",
+    "corruptionRejected",
+    "legacyUpgrade",
+    "repeatedUpgrade",
+    "untrustedObsoleteRejected",
+    "legacyNotesPreserved",
+    "uninstall",
+    "lockedFileRejected",
+    "registryRemoved",
+    "customShortcutPreserved"
+  ],
+  "upgrade": {
+    "tracks": [
+      "portable",
+      "registered"
+    ],
+    "displayVersion": "0.1.7",
+    "uninstalled": true,
+    "testRegistrationRemoved": true,
+    "editedRetiredModuleRejected": null,
+    "removed": 0,
+    "added": 7,
+    "changed": 24
+  },
+  "focusedPackageLogSha256": {
+    "keymap_017_events": "669c7e4d41a71220f0c9ca074f16ca2c7c527cc26a957091563d6c1a31e5ce05",
+    "pivot_017_events": "144cdf16a3035499204f4a36bcf1997010f17c25f4ef74082c1d9ce8b3229ecf",
+    "hotbox017": "43a1f04f797d24fee24d6243c4dbab8ca5d7f949dca12301672aae386a5b8144",
+    "hotbox017_layers:AM_HOTBOX_SCALE=1.25": "a8020684df2b362559f991fc9e705fd34e17aa2778f21d7beb1852321a62e382",
+    "influence_events": "687bfe1480b47a6702be0481dbfa684aba239ed65e7da20f1e58d19c6b7491bc",
+    "017_transform_snap_events": "5a2189f4d49a5fb28ecbf5ebb7f07c43f377c081b91d18d2f9fc550260a815dd",
+    "sculpt_keys017": "c79aa5c13482a3938a2b592a3eff5658b66bc6787720b75c9ec4359be1bcf5ad",
+    "editor_keys_017": "9e5892c6779ac4243bc903ccde85f690ada0d4d6133c7806c0abf38bc2b51292",
+    "object_keys_017": "c77d04a587deb038da66dbfa88d33e006549b7358f0243eb7d90a1b313a4be8d",
+    "016_component_events:AM_POLY_016=wire": "79aae5ab0d6f5199623c6c65371f934784c6df37ab469a7dc7496f9074056b48",
+    "mcp_ui_events": "d5fc7ee5a8fa1ecdd8098ae5be33a187d67de3f1fad121b73633a8d0dbfb24be",
+    "mcp_catalog_events": "06d420c6750dd9c3a1f4a710cf492b539c919d69acddbaeff9ef1b890fd7d426",
+    "mcp_end_to_end": "0647bf083271f4b25cfd205300ea0ac730505e2d09c511b481f5bfb96a39d009",
+    "r3_window:AM_R3=import,export,selected,stale-export,virtual_knife,virtual_rebind:geometry=30,30,1920,1017": "a3dbd57b40afeed8f2ae9e581bf955b78d0db40086a066bcad9cfc6fe713e0a4",
+    "playback_events": "aa7befd76b8db3a4b2e139b0846cad90a2f8f4c7d7cf7d7eb601e1f6a65fb1d9"
+  },
+  "editDialogs": {
+    "confirm": 18,
+    "cancel": 5,
+    "changed": 5
+  },
+  "normalEditComparisons": 30,
+  "cycles": {
+    "payload": {
+      "oneAPI": "AOT",
+      "kernels": {
+        "kernel_compute_75.ptx.zst": "68b3785bd28f6d362128e95028266a3ed037d3092e5fecec738d38fed30d0f50",
+        "kernel_gfx1010.fatbin.zst": "5154f88abf523d5edd2abcc68941b875f420e8203af6d13b8878ee029ec00809",
+        "kernel_gfx1011.fatbin.zst": "990cd5757591f8d67f09072d57273598c692efb22ccf44b58279fa3aedb33d33",
+        "kernel_gfx1012.fatbin.zst": "19bcc39098c739de786741d71deb77b14258e666c90760967d05d44eeab17d11",
+        "kernel_gfx1030.fatbin.zst": "f25087bfda2d3015715dbc5592d841a7fdba3c2a87d917c4d425f1387cb857f2",
+        "kernel_gfx1031.fatbin.zst": "a34760df5b3e2604d486d383ca9fb398bce8be6d422c04f66cad61040aab5fbb",
+        "kernel_gfx1032.fatbin.zst": "376ef49d6ecf7ce6c50f5bf080cf43dade8fb159dbaa746ac0b81cc4728c41ed",
+        "kernel_gfx1034.fatbin.zst": "d6b9a32e7e0f558199ec75ae5ddc71e901b4a3f630dc307a19a4d495b69ca78a",
+        "kernel_gfx1035.fatbin.zst": "36dfc4b9c46e1966f01d39722e61f8e2be97ab8663b1c00b61b2092410791084",
+        "kernel_gfx1036.fatbin.zst": "6410ae1da4e582fc326bc4a1053e217cc2ee4c7112c61eadeebb1b5eb4de9200",
+        "kernel_gfx1100.fatbin.zst": "670875d569d2dc3f02aeb855434062c929f459dd5d6431693fe461bb08cd0fc3",
+        "kernel_gfx1101.fatbin.zst": "76309679e24c394fc672fe807c1c1e568edec42a4414707d7ef2324ee4f96e94",
+        "kernel_gfx1102.fatbin.zst": "cf586362fed87d8b03d1a5e93dcd23c3b7315a38b609840425d3b4d0e9e608f2",
+        "kernel_gfx1103.fatbin.zst": "88e79d038e7d707119a958506319b5e29e34bb0b4d8773f54f6003d2975f574a",
+        "kernel_gfx1150.fatbin.zst": "b7b3356521f66bff51b315ca817de84395a80110ace016adbfaf73d3c40a7fe1",
+        "kernel_gfx1151.fatbin.zst": "2d18c0b2bd27c2dc3b46beb2a2938ec9c05b582e6bfeba20a313a69f9c34ff8b",
+        "kernel_gfx1152.fatbin.zst": "465f626379a699f0b419989813f0dd365b01f5868bb1891a9530a413d1b9fd76",
+        "kernel_gfx1153.fatbin.zst": "78acaedc9df89ef8364ee4442468e0d1166ee17821f1838fdeca42ea26e87c72",
+        "kernel_gfx1200.fatbin.zst": "34560157d7ce0fb87e8fca4cace7d5cf4a69b7e3872cf8e100e4cbe318b7e16d",
+        "kernel_gfx1201.fatbin.zst": "4195d21c348f0790c15a52cf2febcacc638448ea5b1b777392425953c81781fa",
+        "kernel_optix.ptx.zst": "cfa71dda23a1fc909c5397c902cd947946301b3403b6a9c4f78c243652724d20",
+        "kernel_optix_mnee.ptx.zst": "ac183831e4b9594d7df8c94a5db4f8327ee03aa364be42804c29cfb70239d988",
+        "kernel_optix_osl.ptx.zst": "929b0f4cb22348898ab5f9566057b251639fcf6c11653879f358234145b326bb",
+        "kernel_optix_osl_camera.ptx.zst": "67e1b37629fcc8a2c7fa29305dd7e2ed9aae48f8dbcd16f40bc01558491af5a8",
+        "kernel_optix_osl_mnee.ptx.zst": "70c805de95c75d32d62a6bb8cf12ce0d6c9a7487d5a217f41b21fadaaea3f2cb",
+        "kernel_optix_osl_services.ptx.zst": "cd9fec0b6f2d4ba85479912df5de449cdd349e500ce2dace1776de2f67032fd9",
+        "kernel_optix_osl_shader_raytrace.ptx.zst": "04645dd5ca56f3499a568bb9a9ac87350b73871ab92beb114786fc5650dc7101",
+        "kernel_optix_osl_shadow.ptx.zst": "ae3b8fd0729a20db2ebf6ee9c84b776638798cdc2b18caf4eacead94626e0257",
+        "kernel_optix_osl_shadow_curve.ptx.zst": "009f9e4f1ee7c5c9484600fe308711fc655f8e1fea43d56a8561197be1e66f48",
+        "kernel_optix_osl_volume.ptx.zst": "0ee04296b843933408ad1715bb78d4cadf2b99d6632ac5d5403a8b61c8bc2d54",
+        "kernel_optix_shader_raytrace.ptx.zst": "5b2e9f8e4d4c07ae7c49dd0297de54b24bb0dca61ffd24b26f9fe5784e0ce851",
+        "kernel_sm_120.cubin.zst": "d83441f03d6d59a3d9428edd1c69b1063fe34312bc560220ac04b221ef1c009b",
+        "kernel_sm_50.cubin.zst": "01515eb87e80ece5a0ddf5be7d918c00075c16cc9c67df44c8567ea6dd71f0d4",
+        "kernel_sm_52.cubin.zst": "3b1276921246301ff35c1f33d45002f8aad242276bb5fe29cb43de7f3c65acbd",
+        "kernel_sm_60.cubin.zst": "8fdc7a2d4d37ce8cf26a168c8ddcb67be03577003cd9d91844ab698bda54eae5",
+        "kernel_sm_70.cubin.zst": "8b561588ff9733f4dce49e12d8f6dd059a825e876bb32a8620d7b4d19cd07b42",
+        "kernel_sm_75.cubin.zst": "73ee7d63b6695a2b81653a63efa783deca9e0fabb8686eb543465e09cb280f4f",
+        "kernel_sm_86.cubin.zst": "9c1d0e214a0cbb454bed2d0caf0a845ef997a6f8458c7e35723b4f29a13b6570"
+      },
+      "libraries": {
+        "cycles_kernel_oneapi_aot.dll": "65591e64240c43480c024a4d7c00233ec7f214c61e9a10c94953a9739da9ab25",
+        "blender.shared/sycl9.dll": "9db8e69070f372224e91b0e471c9e190016d191ae708c3adfd562d01e0a20c35",
+        "blender.shared/ur_loader.dll": "27acdd9c2be0ddcbaedabf8fc9a09f66297d42dcd166efd4c67a021ec0739db4",
+        "blender.shared/ur_adapter_level_zero_v2.dll": "974b3cd9bf5dd564a17061d97de3a143211d29e019b6d2c45629e40d6cb5c626",
+        "blender.shared/ur_win_proxy_loader.dll": "dac21337af48d1db08f486da4c68170fc2c91e2aed11184ecb53fc18c23b73c7",
+        "blender.shared/embree4.dll": "d0b84e426f897876711b0a8df0096f766ad9ab2bde31f6f93b3c4059a6d4ad4b",
+        "blender.shared/tbb12.dll": "6fa4a806fdc05c87c654ab28c925284c88fdf08aaee959005d858e4db0e1b33f",
+        "blender.shared/ze_loader.dll": "8182fcea084a09a7d41fc5a8a9a268180bc463c8423d4e4ac9c2d4691fc7bb93",
+        "blender.crt/msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+        "blender.crt/vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+        "blender.crt/vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e"
+      },
+      "assemblies": {
+        "blender.shared": "cf345e08f25d0ee25988ba563d2e260a2be1e6940630e4b9b6199d1be7c22a2a",
+        "blender.crt": "aac031a9d0738f25bfb56ae8c4f124625aa172014c30b6f3089601aaaad9f73f"
+      }
+    },
+    "hardware": {
+      "CUDA": {
+        "installed": {
+          "passed": true,
+          "backend": "CUDA",
+          "device": "NVIDIA GeForce RTX 4090",
+          "preview_pixels": 23353,
+          "final_pixels": 15172,
+          "batches": {
+            "preview": [
+              4,
+              4,
+              1,
+              3,
+              1,
+              3
+            ],
+            "final": [
+              1,
+              3
+            ]
+          },
+          "script": "a54a2ebbd99a6dc97b8d151fdc482c1fb18183447cea1d4d2f123876ce514d9f"
+        }
+      },
+      "OPTIX": {
+        "installed": {
+          "passed": true,
+          "backend": "OPTIX",
+          "device": "NVIDIA GeForce RTX 4090",
+          "preview_pixels": 23353,
+          "final_pixels": 15172,
+          "batches": {
+            "preview": [
+              4,
+              4,
+              1,
+              3,
+              1,
+              3,
+              1,
+              3
+            ],
+            "final": [
+              1,
+              3
+            ]
+          },
+          "script": "a54a2ebbd99a6dc97b8d151fdc482c1fb18183447cea1d4d2f123876ce514d9f"
+        }
+      }
+    }
+  },
+  "mcp": {
+    "access": [
+      "READ",
+      "EDIT",
+      "FULL"
+    ],
+    "sdkCalls": 54,
+    "calls": {
+      "READ": 25,
+      "EDIT": 25,
+      "FULL": 4
+    },
+    "python": "3.14.4",
+    "sdk": "mcp 1.30.0",
+    "catalog": {
+      "operators": {
+        "axismeld": {
+          "count": 880,
+          "missing": [],
+          "extra": []
+        },
+        "other": {
+          "count": 2604,
+          "missing": [],
+          "extra": []
+        }
+      },
+      "types": {
+        "axismeld": {
+          "count": 1446,
+          "missing": [],
+          "extra": []
+        },
+        "other": {
+          "count": 4174,
+          "missing": [],
+          "extra": []
+        }
+      }
+    },
+    "metadata": {
+      "operators_members": {
+        "axismeld": {
+          "properties": 3995,
+          "functions": 880,
+          "parameters": 1760
+        },
+        "native_or_other": {
+          "properties": 9095,
+          "functions": 2604,
+          "parameters": 5208
+        }
+      },
+      "types_members": {
+        "axismeld": {
+          "properties": 16777,
+          "functions": 9022,
+          "parameters": 17465
+        },
+        "native_or_other": {
+          "properties": 79745,
+          "functions": 27455,
+          "parameters": 41844
+        }
+      },
+      "registration": "added, described, denied poll, removed"
+    },
+    "nonSymbolicMetadata": {
+      "defaults": 1,
+      "subtypes": 45
+    },
+    "objectSelection": "soften sharp 12 to 0 and smooth faces 0 to 6, unselected unchanged, undo to 12/0",
+    "nativeSubdivide": [
+      26,
+      48,
+      24
+    ],
+    "method": "bpy.context.scene.axismeld_scaled_key_times",
+    "allOperatorsExecuted": false
+  },
+  "keyboard": {
+    "nonModal": 1561,
+    "enabled": 570,
+    "textFocus": 113,
+    "removedKeyboard": 1213,
+    "mayaDeclarations": 459,
+    "staticIntent": 188,
+    "unverifiedDeclarations": 271,
+    "runtimeTotals": {
+      "initial": {
+        "active": 589,
+        "user": 636,
+        "default": 1929
+      },
+      "reloaded": {
+        "active": 589,
+        "user": 636,
+        "default": 1929
+      },
+      "roundtrip": {
+        "active": 589,
+        "user": 636,
+        "default": 1929
+      },
+      "overrides": {
+        "active": 589,
+        "user": 637,
+        "default": 1929
+      },
+      "restored": {
+        "active": 589,
+        "user": 636,
+        "default": 1929
+      }
+    },
+    "scriptRegistered": 47,
+    "addonTableSha256": "057ff172405864b70d40129f376eedc557f2fbc6ae1c13c3bd16c66cf4946afc",
+    "runtimeScope": "Includes inactive items, seven window action zones and smart zoom. Empty private user profile."
+  },
+  "layoutUpgrade": [
+    "clean",
+    "seed",
+    "upgrade",
+    "restart"
+  ],
+  "driverMonitor": {
+    "sampleCount": 275,
+    "matchedEvents": 0
+  },
+  "newEnduranceRun": false,
+  "pending": [
+    "AMD HIP and Intel GPU hardware",
+    "physical mouse, display timing, tablet and multiple displays",
+    "unexecuted modeling combinations and live third-party asset libraries",
+    "extended endurance on this release",
+    "user production projects and plugins beyond the verification set"
+  ]
+}

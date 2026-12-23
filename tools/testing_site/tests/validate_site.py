@@ -104,11 +104,23 @@ def main():
         "RET-53": "菜单 · Mesh Display 网格显示",
         "RET-54": "其他 · 预览包与公开测试反馈",
         "RET-55": "其他 · 预览包与公开测试反馈",
+        "RET-56": "热盒 · Views 视图",
+        "RET-57": "通用 · 热盒布局、外划与取消",
+        "RET-58": "通用 · Q/W/E/R 工具热盒交互",
+        "RET-59": "通用 · Q/W/E/R 工具热盒交互",
+        "RET-60": "通用 · 改键、配置与输入隔离",
+        "RET-61": "通用 · 跨入口操作与回归",
+        "RET-62": "通用 · 时间轴与播放范围",
+        "RET-63": "菜单 · Preferences → Keymap 键位设置",
+        "RET-64": "通用 · Q/W/E/R 工具热盒交互",
+        "RET-65": "菜单 · File 文件",
+        "RET-66": "菜单 · Mesh Display 网格显示",
+        "RET-67": "其他 · 预览包与公开测试反馈",
     }
     assert {item["id"]: item["group"] for item in items if item["id"].startswith("RET-")} == retention_groups
     current = [item for item in items if not item["superseded"]]
-    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (602, 585, 197)
-    assert sum(item["maintainerStatus"] == "pending" for item in current) == 540
+    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (614, 597, 209)
+    assert sum(item["maintainerStatus"] == "pending" for item in current) == 552
     assert sum(item["maintainerStatus"] == "tested" for item in current) == 45
     assert sum(item["maintainerStatus"] == "tested" for item in items) == 47
     recent_ids = production_ids | docking_ids | set(bar_ids) | set(retention_groups)
