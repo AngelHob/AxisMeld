@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Compare raw and compressed saves in one isolated Windows session. This is a diagnostic, not a leak test."""
+"""Observe plain, compressed or recovery-file saves in an isolated Windows session."""
 import hashlib
 import json
 import os
@@ -13,8 +13,12 @@ import time
 import traceback
 
 
-# Use the same scene and destination for the whole ABA sequence.
-PHASES = (('plain', False, 32), ('compressed', True, 160), ('plain_after', False, 32), ('idle', None, 20))
+def phases(autosave):
+    """Bracket each writer with identical plain-save phases, then let the process idle."""
+    middle = ('autosave', 360) if autosave else ('compressed', 160)
+    return (('plain', 32), middle, ('plain_after', 32), ('idle', 20))
+
+
 KEYS = ('blenderMiB', 'privateMiB', 'rssMiB', 'handles', 'gdi', 'user')
 
 
@@ -31,6 +35,8 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--autosave', action='store_true',
+                        help='Use the recovery writer for the middle phase, independent of the timer')
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('Requires the Windows private desktop runner')
@@ -42,7 +48,8 @@ def launch():
     identity = digest(exe), digest(script)
     with tempfile.TemporaryDirectory(dir=out, prefix='profile-') as profile:
         env = isolated_environment(profile)
-        env.update(LOCALAPPDATA=str(Path(profile) / 'local'), AXISMELD_MEMORY_DIR=str(out))
+        env.update(LOCALAPPDATA=str(Path(profile) / 'local'), AXISMELD_MEMORY_DIR=str(out),
+                   AXISMELD_MEMORY_AUTOSAVE=str(int(args.autosave)))
         cmd = [str(exe), '--factory-startup', '--offline-mode', '--disable-autoexec', '--python-exit-code', '1',
                '--window-geometry', '80', '80', '1420', '850', '--python', str(script)]
         proc = run_private(cmd, env, log, timeout=300)
@@ -50,20 +57,36 @@ def launch():
     assert proc['returncode'] == proc['foreground'] == 0 and proc['samples'] > 0, proc
     assert 'SAVE_OBSERVATION_COMPLETE' in text and 'Blender quit' in text, text[-600:]
     assert 'Traceback' not in text and 'Not freed memory blocks' not in text
+    assert ('RECOVERY_OBJECTS_VERIFIED' in text) == args.autosave
     assert identity == (digest(exe), digest(script))
     rows = [json.loads(s) for s in (out / 'samples.jsonl').read_bytes().splitlines()]
     assert len({r['pid'] for r in rows}) == 1
     assert [(r['phase'], r['index']) for r in rows] == [
-        (phase, i) for phase, _, count in PHASES for i in range(1, count + 1)]
-    phases = {}
-    for phase, _, count in PHASES:
+        (phase, i) for phase, count in phases(args.autosave) for i in range(1, count + 1)]
+    medians = {}
+    for phase, count in phases(args.autosave):
         group = [r for r in rows if r['phase'] == phase]
-        phases[phase] = {k: [round(median(r[k] for r in group[i * count // 4:(i + 1) * count // 4]), 2)
+        medians[phase] = {k: [round(median(r[k] for r in group[i * count // 4:(i + 1) * count // 4]), 2)
                              for i in range(4)] for k in KEYS}
-        print(phase, phases[phase], flush=True)
+        print(phase, medians[phase], flush=True)
     result = dict(status='OBSERVED', binarySha256=identity[0], scriptSha256=identity[1],
-                  samplesSha256=digest(out / 'samples.jsonl'), process=proc, quarterMedians=phases)
+                  samplesSha256=digest(out / 'samples.jsonl'), process=proc, quarterMedians=medians)
     (out / 'summary.json').write_text(json.dumps(result, indent=2), encoding='utf8')
+
+
+def save_snapshot(bpy, phase, target):
+    if phase == 'autosave':
+        assert bpy.ops.wm.save_auto_save() == {'FINISHED'}
+    else:
+        assert bpy.ops.wm.save_as_mainfile(
+            filepath=str(target), copy=True, check_existing=False, compress=phase == 'compressed',
+        ) == {'FINISHED'}
+    assert not bpy.data.filepath
+    assert target.resolve(strict=True) == target
+    compressed = phase in {'compressed', 'autosave'}
+    with target.open('rb') as saved:
+        magic = saved.read(7)
+    assert magic.startswith(bytes.fromhex('28b52ffd') if compressed else b'BLENDER'), magic
 
 
 def observe(bpy, directory):
@@ -84,7 +107,15 @@ def observe(bpy, directory):
     prefs.view.show_splash = False
     prefs.filepaths.use_auto_save_temporary_files = False
     prefs.filepaths.save_version = 0
-    target = root / 'snapshot.blend'
+    # For unsaved files wm_autosave_location uses the process ID in the base temp directory.
+    # Never share a recovery target with a running application or a previous test.
+    autosave = os.environ['AXISMELD_MEMORY_AUTOSAVE'] == '1'
+    snapshot = root / 'snapshot.blend'
+    recovery = root / f'{os.getpid()}_autosave.blend'
+    last_write = 0
+    if autosave:
+        assert Path(bpy.app.tempdir).resolve().parent == root
+        assert not os.path.lexists(recovery)
     win = ctx.window_manager.windows[0]
     yield 1.0
     with ctx.temp_override(window=win):
@@ -94,18 +125,17 @@ def observe(bpy, directory):
     assert original
     start = time.monotonic()
     with (directory / 'samples.jsonl').open('x', encoding='utf8') as stream:
-        for phase, compress, count in PHASES:
+        for phase, count in phases(autosave):
+            target = recovery if phase == 'autosave' else snapshot
             for i in range(1, count + 1):
-                if compress is not None:
+                if phase != 'idle':
                     with ctx.temp_override(window=win):
-                        assert bpy.ops.wm.save_as_mainfile(
-                            filepath=str(target), copy=True, check_existing=False, compress=compress,
-                        ) == {'FINISHED'}
-                    assert not bpy.data.filepath
-                    with target.open('rb') as saved:
-                        magic = saved.read(7)
-                    assert magic.startswith(bytes.fromhex('28b52ffd') if compress else b'BLENDER'), magic
-                yield 1.0 if compress is None else 0.075
+                        save_snapshot(bpy, phase, target)
+                    if phase == 'autosave':
+                        modified = target.stat().st_mtime_ns
+                        assert modified > last_write
+                        last_write = modified
+                yield 1.0 if phase == 'idle' else 0.075
                 assert {obj.session_uid for obj in scene.objects} == original
                 stats = scene.statistics(layer)
                 match = re.search(r'Memory:\s*([\d.]+)\s*(KiB|MiB|GiB)', stats)
@@ -115,6 +145,11 @@ def observe(bpy, directory):
                            bytes=target.stat().st_size, blenderMiB=memory, **resources())
                 stream.write(json.dumps(row) + '\n')
                 stream.flush()
+    if autosave:
+        # Read only the ID listing. Loading the saved objects here would invalidate the memory sample.
+        with bpy.data.libraries.load(str(recovery), link=False) as (available, _):
+            assert set(available.objects) == {obj.name for obj in scene.objects}
+        print('RECOVERY_OBJECTS_VERIFIED', flush=True)
     print('SAVE_OBSERVATION_COMPLETE', flush=True)
 
 

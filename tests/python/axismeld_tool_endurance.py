@@ -278,7 +278,9 @@ def run_session(bpy, out):
             assert not modal() and signature() == before, (number, 'reset undo')
         assert len(context.window_manager.windows) == 1 and context.active_object.mode == ('EDIT' if is_mesh else 'OBJECT')
         now = time.monotonic()
-        sample = dict(pid=os.getpid(), round=number, elapsed=round(now - began, 3), cycleMs=round(1000 * (now - start), 2),
+        # Only use wall time to correlate external file timestamps. Durations use the monotonic clock.
+        sample = dict(pid=os.getpid(), round=number, wallTimeNs=time.time_ns(),
+                      elapsed=round(now - began, 3), cycleMs=round(1000 * (now - start), 2),
                       switchMs=round(max(costs), 2), handoffs=len(chain), undos=len(chain) * 2, redos=len(chain),
                       cancels=1, overlaps=int(overlap), **resources())
         with (out / 'samples.jsonl').open('a', encoding='utf8') as stream:
