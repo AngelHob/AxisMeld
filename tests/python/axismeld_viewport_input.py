@@ -198,7 +198,9 @@ def suite():
         print('LOCKED_CAMERA_SAFE', flush=True)
 
     elif CASE == 'local-views':
-        yield from gesture('front', 0, -80)
+        # The compact Views ring puts Front at -55. The old -80 hits Hotbox Style.
+        front_dy = -round(55 * prefs.system.ui_scale)
+        yield from gesture('front', 0, front_dy)
         front = state()
         assert front[0] == 'ORTHO'
         yield from isolate(True)
@@ -206,7 +208,7 @@ def suite():
         side = state()
         assert side[0] == 'ORTHO' and side[1] != front[1]
         obj.select_set(False)
-        yield from gesture('local-empty', 0, -80, hold=12)
+        yield from gesture('local-empty', 0, front_dy, hold=12)
         assert state()[:2] == front[:2]
         full = invariant()
         yield from key('SPACE')
@@ -217,7 +219,7 @@ def suite():
         yield from gesture('local-after-quad', 95, 0)
         assert state()[:2] == side[:2]
         yield from isolate(False)
-        yield from gesture('after-exit', 0, -80)
+        yield from gesture('after-exit', 0, front_dy)
         assert state()[:2] == front[:2]
         obj.select_set(True)
         with viewport():

@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-23 · R957 0.1.6 Windows 成品验证
+
+- [安装、升级与验证记录](compatibility/2026-12-23-0.1.6-windows.md)与[逐项数据](compatibility/2026-12-23-0.1.6-windows.json)对应源码 `3fcb3ff4dda`。核对 6 组原生测试、9 组便携版回放、安装与卸载、原目录升级、用户配置与旧脚本调用。
+- 便携版和独立安装版分别用 RTX 4090 核对 CUDA 与 OptiX 预览、成图和设备日志。AMD 与 Intel GPU 实机、目标工程和新版整包长测仍待验证。
+- [脚本对照](compatibility/operators-016.csv)、[多边形分项](compatibility/polygons-016.csv)与[计时明细](compatibility/interaction-016.csv)保留适用范围。三个小型 CSV 随仓库保存，确保可直接查看和下载。测试页增加 RET-47 至 RET-55，原 593 条逐项不变。
+
 ## 2026-12-23 · R956 0.1.6 追加试用版的功能与回归
 
 - [升级与默认布局](development/2026-12-23-016-feedback.md)处理 #74。升级后默认采用新分区，保留工具架、偏好和可显式恢复的旧布局。独立启动文件实测了 0.1.5 升级、新装、同版本重启和工作区恢复。

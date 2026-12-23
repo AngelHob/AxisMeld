@@ -470,10 +470,13 @@ def viewport_controls(win, area):
     # Two native spacers center transforms until the right group needs that space.
     # The preview stays after transforms with its full text, before visibility.
     preview = title(header, 'Viewport Default')
-    available_center = min(middle, preview - scaled(350))
+    # Grid, curve and vertex now sit next to the native magnet in this group.
+    snap_targets_width = 3 * 20
+    half_extra = snap_targets_width // 2
+    available_center = min(middle, preview - scaled(350 + half_extra))
     log('ALIGN', header.width, middle, label, preview, right, order)
-    assert abs(label + scaled(73) - available_center) < scaled(20)
-    assert label + scaled(395) < preview < right - scaled(305)
+    assert abs(label + scaled(73 + half_extra) - available_center) < scaled(20)
+    assert label + scaled(395 + snap_targets_width) < preview < right - scaled(305)
     for name, dx, owner, prop in (
             ('gizmo', 234, space, 'show_gizmo'),
             ('overlay', 190, space.overlay, 'show_overlays'),

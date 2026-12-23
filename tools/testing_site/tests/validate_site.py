@@ -95,11 +95,20 @@ def main():
         "RET-44": "通用 · Q/W/E/R 工具热盒交互",
         "RET-45": "菜单 · Edit 编辑",
         "RET-46": "菜单 · Curves 曲线",
+        "RET-47": "通用 · 全局栏与工作区",
+        "RET-48": "通用 · Q/W/E/R 工具热盒交互",
+        "RET-49": "通用 · 热盒布局、外划与取消",
+        "RET-50": "热盒 · RMB 组件切换与对象上下文",
+        "RET-51": "通用 · Q/W/E/R 工具热盒交互",
+        "RET-52": "菜单 · Windows 窗口",
+        "RET-53": "菜单 · Mesh Display 网格显示",
+        "RET-54": "其他 · 预览包与公开测试反馈",
+        "RET-55": "其他 · 预览包与公开测试反馈",
     }
     assert {item["id"]: item["group"] for item in items if item["id"].startswith("RET-")} == retention_groups
     current = [item for item in items if not item["superseded"]]
-    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (593, 576, 188)
-    assert sum(item["maintainerStatus"] == "pending" for item in current) == 531
+    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (602, 585, 197)
+    assert sum(item["maintainerStatus"] == "pending" for item in current) == 540
     assert sum(item["maintainerStatus"] == "tested" for item in current) == 45
     assert sum(item["maintainerStatus"] == "tested" for item in items) == 47
     recent_ids = production_ids | docking_ids | set(bar_ids) | set(retention_groups)

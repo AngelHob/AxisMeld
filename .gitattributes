@@ -113,6 +113,8 @@
 scripts/modules/_bpy_internal/assets/remote_library/*_openapi.py linguist-generated=true
 docs/design/references/2026-09-11-user-tool-hotbox.png !text !filter !merge !diff
 docs/compatibility/2026-12-21-0.1.1-viewport.png -filter -diff -merge -text
+# Keep the small 0.1.6 review tables directly readable on GitHub and in source archives.
+docs/compatibility/*-016.csv !filter !diff !merge text eol=lf
 # GitHub public forks cannot accept new LFS objects; keep our small default asset pullable.
 release/datafiles/startup.blend -filter -diff -merge -text
 release/datafiles/icons/ops.mesh.axismeld_target_weld.dat -filter -diff -merge -text
